@@ -23,7 +23,7 @@ public readonly struct ClipTransitionContext
 
     // How far a cross zoom magnifies: the outgoing clip zooms in to this scale and the incoming clip
     // settles from it.
-    private const float ZoomScale = 2;
+    internal const float ZoomScale = 2;
 
     private readonly GraphicsContext2D graphics;
     private readonly IReadOnlyList<Drawable.Resource> from;

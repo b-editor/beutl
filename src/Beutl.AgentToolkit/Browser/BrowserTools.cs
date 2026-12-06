@@ -770,11 +770,12 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 return new BrowserWaitResponse(State(page.Tab), true, "time", null, Waited());
             }
 
+            // Every poll sends the same script, which carries the whole page library.
+            string probeScript = BrowserPageScript.Call("waitProbe", arguments, page.Host);
             while (true)
             {
                 // A page that is being replaced answers nothing for a moment; the wait goes on in the next one.
-                string? raw = await page
-                    .RunScriptAsync(BrowserPageScript.Call("waitProbe", arguments, page.Host), cancellationToken).ConfigureAwait(false);
+                string? raw = await page.RunScriptAsync(probeScript, cancellationToken).ConfigureAwait(false);
                 if (BrowserPageScript.TryParse(raw, out JsonElement probe) && Text(probe, "matched") is { } matched)
                     return new BrowserWaitResponse(State(page.Tab, probe.GetProperty("page")), true, matched, Text(probe, "element"), Waited());
 
@@ -806,7 +807,8 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
 
             await using IBrowserPage page = await driver
                 .AcquirePageAsync(tabId, new BrowserPageRequest(BrowserAccess.Act), cancellationToken).ConfigureAwait(false);
-            HashSet<string> before = await TabIdsAsync(cancellationToken).ConfigureAwait(false);
+            // Opened tabs are reported only after an Enter.
+            HashSet<string>? before = pressEnter ? await TabIdsAsync(cancellationToken).ConfigureAwait(false) : null;
             JsonElement result = (await BrowserFrames.CallAsync(page, "type", arguments, cancellationToken).ConfigureAwait(false)).Result;
             IReadOnlyList<BrowserDialog>? dialogs = Dialogs(result);
             string? enterAction = null;
@@ -826,7 +828,7 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
                 : page.Tab;
             return new BrowserTypeResponse(
                 State(tab), Text(result, "element"), Text(result, "value"), enterAction,
-                pressEnter ? await OpenedSinceAsync(before, cancellationToken).ConfigureAwait(false) : null)
+                pressEnter ? await OpenedSinceAsync(before!, cancellationToken).ConfigureAwait(false) : null)
             {
                 Dialogs = dialogs
             };
@@ -1032,11 +1034,16 @@ public sealed class BrowserTools(IBrowserDriver driver) : ToolBase
 
             string id = started.GetProperty("pending").GetString()!;
             DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 60));
+            // Every poll but the last sends the same script, which carries the whole page library.
+            string? poll = null;
             while (true)
             {
                 bool last = DateTime.UtcNow >= deadline;
-                JsonElement polled = await CallAsync(
-                    page, "evaluatePoll", new JsonObject { ["id"] = id, ["abandon"] = last }, cancellationToken).ConfigureAwait(false);
+                string pollScript = last
+                    ? BrowserPageScript.Call("evaluatePoll", new JsonObject { ["id"] = id, ["abandon"] = true }, host)
+                    : (poll ??= BrowserPageScript.Call("evaluatePoll", new JsonObject { ["id"] = id, ["abandon"] = false }, host));
+                JsonElement polled = BrowserPageScript.Parse(
+                    await page.RunScriptAsync(pollScript, cancellationToken).ConfigureAwait(false));
                 if (!polled.TryGetProperty("pending", out _))
                 {
                     BrowserTabInfo tab = await page.SettleAsync(s_settleTimeout, cancellationToken).ConfigureAwait(false);

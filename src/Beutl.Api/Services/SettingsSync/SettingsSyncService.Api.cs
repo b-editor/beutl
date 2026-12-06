@@ -202,9 +202,7 @@ internal sealed partial class SettingsSyncService
             SettingsSyncStateFile state = _store.ReadState();
             SettingsSyncOutboxFile outbox = _store.ReadOutbox();
             return (_store.ReadDocument(SettingsSyncSettingsDocument.DocumentName),
-                outbox.AccountId == state.AccountId
-                    ? outbox.Entries.Where(entry => entry.Document == SettingsSyncSettingsDocument.DocumentName).ToArray()
-                    : []);
+                PendingOf(outbox, state.AccountId, SettingsSyncSettingsDocument.DocumentName).ToArray());
         });
 
         return SettingsSyncSettingsDocument.ReadKeys(cached?.Content, pending, keys, _environment.Id);

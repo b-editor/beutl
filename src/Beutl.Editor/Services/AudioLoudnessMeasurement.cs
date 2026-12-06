@@ -133,6 +133,8 @@ internal sealed class KWeightedEnergy
 // EBU Tech 3342, sample and true peak, clipping, and silence.
 internal sealed class AudioLoudnessAccumulator
 {
+    // 0 dBFS in float audio = ±1.0. Use slightly below 1.0 as the trigger so that
+    // values that round-trip through resampling/limiting still register.
     // Just below 1, so that 16-bit full scale (32767/32768) counts as clipped, as it does in the level meter.
     internal const float ClipThreshold = 0.999f;
 

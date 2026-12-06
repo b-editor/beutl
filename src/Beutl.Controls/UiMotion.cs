@@ -40,6 +40,12 @@ public static partial class UiMotion
         return ControlConfiguration.GetConfiguration(target)?.ViewConfig.ReduceMotion.Value ?? false;
     }
 
+    // Whether the target is shown in a window where motion is not reduced, so that what moves in it is seen moving.
+    internal static bool CanMove(Visual target)
+    {
+        return target.IsEffectivelyVisible && TopLevel.GetTopLevel(target) is not null && !IsReduced(target);
+    }
+
     // Calls apply with eased progress from 0 to 1 on each frame, then completed. A newer run on the same target
     // supersedes this one, which then stops without calling completed. A target not in a window finishes at once.
     public static void Run(Visual target, TimeSpan duration, Action<double> apply, Action? completed = null)

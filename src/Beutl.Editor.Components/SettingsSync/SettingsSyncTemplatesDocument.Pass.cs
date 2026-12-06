@@ -56,8 +56,7 @@ internal sealed partial class SettingsSyncTemplatesDocument
             _cancellationToken = cancellationToken;
             _logger = document._logger;
             _revision = remote?.Revision;
-            _content = remote is null ? [] : (JsonObject)remote.Content.DeepClone();
-            _content["schema"] ??= Schema;
+            _content = CopyOrCreate(remote?.Content);
             _entries = GetOrAddObject(_content, EntriesProperty);
             _cloud = TemplateEntry.ReadAll(_content, out _unreadable);
             _base = home;

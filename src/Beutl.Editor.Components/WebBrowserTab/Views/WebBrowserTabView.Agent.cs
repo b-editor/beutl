@@ -20,9 +20,7 @@ internal partial class WebBrowserTabView : IBrowserTabAgentPage
     // Set while the native web view exists, on engines that reach into frames.
     private IBrowserFrameScripts? _frameScripts;
 
-    internal IBrowserFrameScripts? PageFrames { get; set; }
-
-    IReadOnlyList<BrowserFrameScript> IBrowserTabAgentPage.Frames => (PageFrames ?? _frameScripts)?.Frames ?? [];
+    IReadOnlyList<BrowserFrameScript> IBrowserTabAgentPage.Frames => _frameScripts?.Frames ?? [];
 
     internal Func<Task<byte[]>>? PageCapturer { get; set; }
 

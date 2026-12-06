@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
-using Beutl.Editor;
 using Beutl.Graphics;
 using Beutl.Language;
 using Beutl.Media;
@@ -241,7 +240,7 @@ public sealed class MarkerTools(AgentSessionManager sessions) : ToolBase
             Color parsedColor = color is null ? Colors.Yellow : ParseColor(color, nameof(color));
 
             IEditingSession session = sessions.RequireSession();
-            return await ExecuteMutationAsync(session, (scene, history) =>
+            return await MutateSceneAsync(session, (scene, history) =>
             {
                 if (!isElementTarget)
                 {
@@ -261,7 +260,7 @@ public sealed class MarkerTools(AgentSessionManager sessions) : ToolBase
                 {
                     (Element element, IProperty? targetProperty) = ResolveElementAndPropertyTarget(
                         scene, parsedElementId, parsedObjectId, propertyName);
-                    EnsureElementUnlocked(scene, element);
+                    if (scene.IsElementLocked(element)) throw LockedEdit(scene, element);
 
                     MediaTime elementTime = ResolveElementMarkerTime(scene, element, timeSeconds, elementTimeSeconds);
                     string markerName = name ?? DefaultName(element.Markers.Count);
@@ -333,7 +332,7 @@ public sealed class MarkerTools(AgentSessionManager sessions) : ToolBase
             Color? parsedColor = color is null ? null : ParseColor(color, nameof(color));
 
             IEditingSession session = sessions.RequireSession();
-            return await ExecuteMutationAsync(session, (scene, history) =>
+            return await MutateSceneAsync(session, (scene, history) =>
             {
                 (Marker marker, Element? owner) = FindMarker(scene, id);
 
@@ -391,7 +390,7 @@ public sealed class MarkerTools(AgentSessionManager sessions) : ToolBase
                         throw ReconcileException.Rejected("position and clearPosition are only valid for scene markers.", nameof(position));
                     }
 
-                    EnsureElementUnlocked(scene, element);
+                    if (scene.IsElementLocked(element)) throw LockedEdit(scene, element);
 
                     MediaTime nextTime = timeSeconds.HasValue || elementTimeSeconds.HasValue
                         ? ResolveElementMarkerTime(scene, element, timeSeconds, elementTimeSeconds)
@@ -451,7 +450,7 @@ public sealed class MarkerTools(AgentSessionManager sessions) : ToolBase
         {
             Guid id = ParseRequiredId(markerId, nameof(markerId));
             IEditingSession session = sessions.RequireSession();
-            return await ExecuteMutationAsync(session, (scene, history) =>
+            return await MutateSceneAsync(session, (scene, history) =>
             {
                 (Marker marker, Element? owner) = FindMarker(scene, id);
                 if (marker is SceneMarker sceneMarker)
@@ -463,44 +462,12 @@ public sealed class MarkerTools(AgentSessionManager sessions) : ToolBase
 
                 var elementMarker = (ElementMarker)marker;
                 Element element = owner!;
-                EnsureElementUnlocked(scene, element);
+                if (scene.IsElementLocked(element)) throw LockedEdit(scene, element);
                 string elementScope = elementMarker.TargetsProperty ? ScopeProperty : ScopeElement;
                 history.ExecuteInTransaction(() => element.Markers.Remove(elementMarker), CommandNames.RemoveMarker, cancellationToken: cancellationToken);
                 return (true, new RemoveMarkerResponse(id.ToString(), elementScope, element.Id.Value.ToString()));
             }, cancellationToken).ConfigureAwait(false);
         });
-
-    private static async ValueTask<T> ExecuteMutationAsync<T>(
-        IEditingSession session,
-        Func<Scene, HistoryManager, (bool Changed, T Response)> mutate,
-        CancellationToken cancellationToken)
-    {
-        if (session is LiveEditingSession live)
-        {
-            return await live.ExecuteHistoryMutationAsync(
-                static _ => true,
-                history =>
-                {
-                    if (history.IsEditing) throw new UserEditingException();
-                    Scene scene = RequireSceneRoot(live);
-                    return mutate(scene, history).Response;
-                },
-                cancellationToken,
-                waitForEditSession: true).ConfigureAwait(false);
-        }
-
-        return session.EditOnSession(() =>
-        {
-            Scene scene = RequireSceneRoot(session);
-            (bool changed, T response) = mutate(scene, session.History);
-            if (changed)
-            {
-                session.MarkDirtyIfFileSession();
-            }
-
-            return response;
-        }, cancellationToken);
-    }
 
     private static string DefaultName(int count) => $"Marker {count + 1}";
 
@@ -741,32 +708,6 @@ public sealed class MarkerTools(AgentSessionManager sessions) : ToolBase
         }
 
         return new Point((float)point.X, (float)point.Y);
-    }
-
-    private static void EnsureElementUnlocked(Scene scene, Element element)
-    {
-        if (scene.IsElementLocked(element))
-        {
-            throw new ReconcileException(Reconciler.CreateLockedElementError(scene, element, element.Id.Value.ToString()));
-        }
-    }
-
-    private static MediaTime ReadFrameTime(Scene scene, double seconds, string target)
-    {
-        if (!double.IsFinite(seconds) || seconds < 0)
-        {
-            throw ReconcileException.Rejected("Supply finite, non-negative seconds.", target);
-        }
-
-        try
-        {
-            return MediaTime.FromSeconds(seconds).RoundToFrame(
-                scene.GetFrameRate(), MidpointRounding.AwayFromZero);
-        }
-        catch (OverflowException)
-        {
-            throw ReconcileException.Rejected("The time in seconds is outside the supported timeline range.", target);
-        }
     }
 
     private static Color ParseColor(string value, string paramName)

@@ -16,28 +16,12 @@ namespace Beutl.Services;
 // otherwise the scene file alone.
 internal sealed record SceneDiskRenameTarget(string SceneFile, string Path, bool IsFolder);
 
-internal enum SceneDiskRenameOutcome
-{
-    Renamed,
-    Missing,
-    Changed,
-    Conflict,
-}
-
 // Renames a scene on disk (its own folder and .scene file when laid out as <name>/<name>.scene, otherwise
 // the .scene file alone), updates the scene's Name property, the parent project's items reference, the
 // scene's view-state file, ProjectViewState's selected-scene path, and RecentFiles.
 internal sealed class SceneDiskRename(ProjectService projectService, EditorService editorService)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<SceneDiskRename>();
-
-    private static readonly EnumerationOptions s_folderScan = new()
-    {
-        RecurseSubdirectories = true,
-        AttributesToSkip = FileAttributes.ReparsePoint,
-        MatchCasing = MatchCasing.CaseInsensitive,
-        IgnoreInaccessible = false,
-    };
 
     private INotificationService Notifications => editorService.AppServices.GetRequiredService<INotificationService>();
 
@@ -158,7 +142,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             }
 
             (string newSceneFile, _) = ComputeDestination(target, newName);
-            SceneDiskRenameOutcome outcome;
+            DocumentRenameOutcome outcome;
             try
             {
                 outcome = await Task.Run(() =>
@@ -177,9 +161,9 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                 return null;
             }
 
-            if (outcome != SceneDiskRenameOutcome.Renamed)
+            if (outcome != DocumentRenameOutcome.Renamed)
             {
-                ReportNonSuccessOutcome(outcome);
+                DocumentRenameHelpers.ReportFailure(Notifications, Strings.RenameScene, outcome);
                 if (wasActive)
                 {
                     reservation.Dispose();
@@ -243,7 +227,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             }
 
             (string newSceneFile, _) = ComputeDestination(target, newName);
-            SceneDiskRenameOutcome outcome;
+            DocumentRenameOutcome outcome;
             try
             {
                 outcome = await Task.Run(() =>
@@ -258,11 +242,11 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                 return;
             }
 
-            if (outcome != SceneDiskRenameOutcome.Renamed)
+            if (outcome != DocumentRenameOutcome.Renamed)
             {
-                ReportNonSuccessOutcome(outcome);
+                DocumentRenameHelpers.ReportFailure(Notifications, Strings.RenameScene, outcome);
                 reservation.Dispose();
-                if (outcome != SceneDiskRenameOutcome.Missing)
+                if (outcome != DocumentRenameOutcome.Missing)
                     ReopenStandaloneScene(target.SceneFile, wasSelected);
                 return;
             }
@@ -313,25 +297,10 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
     internal static (string NewSceneFile, string NewPath) ComputeDestination(
         SceneDiskRenameTarget target,
         string newName)
-    {
-        string newFileName = $"{newName}.{EditorConstants.SceneFileExtension}";
-        if (target.IsFolder)
-        {
-            string parent = Path.GetDirectoryName(target.Path)
-                ?? throw new IOException($"Cannot determine parent directory of '{target.Path}'.");
-            string newFolder = Path.Combine(parent, newName);
-            return (Path.Combine(newFolder, newFileName), newFolder);
-        }
-        else
-        {
-            string dir = Path.GetDirectoryName(target.SceneFile)
-                ?? throw new IOException($"Cannot determine directory of '{target.SceneFile}'.");
-            string newFile = Path.Combine(dir, newFileName);
-            return (newFile, newFile);
-        }
-    }
+        => DocumentRenameHelpers.ComputeDestination(
+            target.SceneFile, target.Path, target.IsFolder, newName, EditorConstants.SceneFileExtension);
 
-    internal static SceneDiskRenameOutcome RenameIfUnchanged(
+    internal static DocumentRenameOutcome RenameIfUnchanged(
         string sceneFile,
         string? projectFile,
         SceneDiskRenameTarget confirmed,
@@ -343,21 +312,16 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
 
         SceneDiskRenameTarget? current = Resolve(sceneFile, projectFile, protectedFolders);
         if (current is null)
-            return SceneDiskRenameOutcome.Missing;
+            return DocumentRenameOutcome.Missing;
 
         if (current != confirmed)
-            return SceneDiskRenameOutcome.Changed;
+            return DocumentRenameOutcome.Changed;
 
         (string newSceneFile, string newPath) = ComputeDestination(current, newName);
-        if (DocumentRenameHelpers.HasPathConflict(current.Path, newPath))
-            return SceneDiskRenameOutcome.Conflict;
-
-        if (current.IsFolder)
+        if (DocumentRenameHelpers.HasRenameConflict(
+                current.SceneFile, current.Path, current.IsFolder, newSceneFile, newPath))
         {
-            string innerSource = Path.Combine(current.Path, Path.GetFileName(current.SceneFile));
-            string innerTarget = Path.Combine(current.Path, Path.GetFileName(newSceneFile));
-            if (DocumentRenameHelpers.HasPathConflict(innerSource, innerTarget))
-                return SceneDiskRenameOutcome.Conflict;
+            return DocumentRenameOutcome.Conflict;
         }
 
         // Read and prepare JSON updates before mutating disk so corrupt files fail cleanly without touching disk.
@@ -426,7 +390,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         if (projectFile is not null)
             ProjectViewState.UpdateSelectedScenePath(projectFile, current.SceneFile, newSceneFile);
 
-        return SceneDiskRenameOutcome.Renamed;
+        return DocumentRenameOutcome.Renamed;
     }
 
     private static JsonObject ParseJsonObject(byte[] bytes, string path)
@@ -540,11 +504,11 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                 return false;
 
             // A folder holding any project file or another scene file is shared.
-            if (Directory.EnumerateFiles(folder, $"*.{EditorConstants.ProjectFileExtension}", s_folderScan).Any())
+            if (Directory.EnumerateFiles(folder, $"*.{EditorConstants.ProjectFileExtension}", DocumentRenameHelpers.s_folderScan).Any())
                 return false;
 
             if (!Directory
-                    .EnumerateFiles(folder, $"*.{EditorConstants.SceneFileExtension}", s_folderScan)
+                    .EnumerateFiles(folder, $"*.{EditorConstants.SceneFileExtension}", DocumentRenameHelpers.s_folderScan)
                     .All(file => FilePathComparison.AreSameCanonicalPath(file, sceneFile)))
             {
                 return false;
@@ -577,10 +541,10 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             string? projectDir = Path.GetDirectoryName(projectFile);
             if (!string.IsNullOrEmpty(projectDir) && Directory.Exists(projectDir))
             {
-                foreach (string doc in Directory.EnumerateFiles(projectDir, $"*.{EditorConstants.SceneFileExtension}", s_folderScan))
+                foreach (string doc in Directory.EnumerateFiles(projectDir, $"*.{EditorConstants.SceneFileExtension}", DocumentRenameHelpers.s_folderScan))
                     pending.Enqueue(doc);
 
-                foreach (string doc in Directory.EnumerateFiles(projectDir, $"*.{EditorConstants.ElementFileExtension}", s_folderScan))
+                foreach (string doc in Directory.EnumerateFiles(projectDir, $"*.{EditorConstants.ElementFileExtension}", DocumentRenameHelpers.s_folderScan))
                     pending.Enqueue(doc);
             }
 
@@ -603,12 +567,12 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                             continue;
 
                         pending.Enqueue(itemPath);
-                        if (Path.GetExtension(itemPath).Equals("." + EditorConstants.SceneFileExtension, StringComparison.OrdinalIgnoreCase)
+                        if (HasExtension(itemPath, EditorConstants.SceneFileExtension)
                             && Path.GetDirectoryName(itemPath) is { Length: > 0 } sceneDir
                             && Directory.Exists(sceneDir)
                             && !FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalFolder, FilePathComparison.ResolveCanonicalPath(sceneDir)))
                         {
-                            foreach (string elem in Directory.EnumerateFiles(sceneDir, $"*.{EditorConstants.ElementFileExtension}", s_folderScan))
+                            foreach (string elem in Directory.EnumerateFiles(sceneDir, $"*.{EditorConstants.ElementFileExtension}", DocumentRenameHelpers.s_folderScan))
                                 pending.Enqueue(elem);
                         }
                     }
@@ -627,7 +591,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
                 using var stream = new FileStream(docPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var json = JsonDocument.Parse(stream);
                 Uri baseUri = UriHelper.CreateFromPath(docPath);
-                bool isScene = Path.GetExtension(docPath).Equals("." + EditorConstants.SceneFileExtension, StringComparison.OrdinalIgnoreCase);
+                bool isScene = HasExtension(docPath, EditorConstants.SceneFileExtension);
 
                 if (JsonReferencesFolder(json.RootElement, baseUri, canonicalFolder, pending, isSceneRoot: isScene, inFingerprintsObject: false))
                     return true;
@@ -768,11 +732,11 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
     }
 
     private static bool IsProjectDocument(string path)
-    {
-        string ext = Path.GetExtension(path);
-        return ext.Equals("." + EditorConstants.SceneFileExtension, StringComparison.OrdinalIgnoreCase)
-            || ext.Equals("." + EditorConstants.ElementFileExtension, StringComparison.OrdinalIgnoreCase);
-    }
+        => HasExtension(path, EditorConstants.SceneFileExtension)
+            || HasExtension(path, EditorConstants.ElementFileExtension);
+
+    private static bool HasExtension(string path, string extension)
+        => Path.GetExtension(path).Equals("." + extension, StringComparison.OrdinalIgnoreCase);
 
     private async Task<string?> AskNewNameAsync(SceneDiskRenameTarget target)
     {
@@ -804,22 +768,6 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         catch (Exception ex)
         {
             s_logger.LogError(ex, "Failed to reopen project after scene rename. File: {File}", projectFile);
-        }
-    }
-
-    private void ReportNonSuccessOutcome(SceneDiskRenameOutcome outcome)
-    {
-        switch (outcome)
-        {
-            case SceneDiskRenameOutcome.Missing:
-                Notifications.ShowInformation(Strings.RenameScene, MessageStrings.FileDoesNotExist);
-                break;
-            case SceneDiskRenameOutcome.Conflict:
-                Notifications.ShowError(Strings.RenameScene, MessageStrings.AlreadyExists);
-                break;
-            case SceneDiskRenameOutcome.Changed:
-                Notifications.ShowError(Strings.RenameScene, MessageStrings.OperationFailed);
-                break;
         }
     }
 

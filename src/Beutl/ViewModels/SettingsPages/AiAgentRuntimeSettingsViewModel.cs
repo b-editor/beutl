@@ -216,13 +216,7 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         TryReadCustomProviders(out var customProviders);
         _providers = AgentRuntimeConfiguration.GetProviders(_config, customProviders);
         // A provider added by hand still hides its preset when its command is the preset's.
-        var configuredPresets = _providers.Skip(2)
-            .Select(provider => AgentProviderPresets.FindForProvider(provider)?.Id)
-            .OfType<string>()
-            .ToHashSet(StringComparer.Ordinal);
-        _availablePresets = AgentProviderPresets.All
-            .Where(preset => !configuredPresets.Contains(preset.Id))
-            .ToArray();
+        _availablePresets = AgentProviderPresets.Unconfigured(_providers.Skip(2));
 
         if (updateChoices)
         {
@@ -331,20 +325,10 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
 
         List<AgentProviderRow> rows =
         [
-            new(AgentProviderRowKind.BuiltIn, AgentProviderDescriptor.ClaudeCode.Id,
-                AgentProviderDescriptor.ClaudeCode.DisplayName, AgentProviderBrand.ClaudeCode,
-                AgentProviderDescriptor.ClaudeCode.Command, ProviderStatus(AgentProviderDescriptor.ClaudeCode.Id),
-                ClaudeCodeExecutablePath,
-                AgentDiagnosticClassifier.GetInstallCommand(AgentProviderDescriptor.ClaudeCode)),
-            new(AgentProviderRowKind.BuiltIn, AgentProviderDescriptor.Codex.Id,
-                AgentProviderDescriptor.Codex.DisplayName, AgentProviderBrand.Codex,
-                AgentProviderDescriptor.Codex.Command, ProviderStatus(AgentProviderDescriptor.Codex.Id),
-                CodexExecutablePath,
-                AgentDiagnosticClassifier.GetInstallCommand(AgentProviderDescriptor.Codex)),
-            .. _providers.Skip(2).Select(provider => new AgentProviderRow(
-                AgentProviderRowKind.Custom, provider.Id, provider.DisplayName, provider.Brand,
-                AgentCommandLine(provider), ProviderStatus(provider.Id),
-                installCommand: AgentProviderPresets.FindForProvider(provider)?.InstallCommand)),
+            // The built-in rows use the static descriptors: in _providers their command is the path override.
+            Row(AgentProviderRowKind.BuiltIn, AgentProviderDescriptor.ClaudeCode, ClaudeCodeExecutablePath),
+            Row(AgentProviderRowKind.BuiltIn, AgentProviderDescriptor.Codex, CodexExecutablePath),
+            .. _providers.Skip(2).Select(provider => Row(AgentProviderRowKind.Custom, provider)),
             .. ProviderPresets.Value.Select(item => new AgentProviderRow(
                 AgentProviderRowKind.Preset, item.Id, item.DisplayName, item.Brand, item.CommandLine,
                 ProviderStatus(item.Id), installCommand: item.InstallCommand))
@@ -353,6 +337,10 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         // Keep the instances, so a probe updates the rows in place instead of building them again.
         SyncProviderRows(ProviderRows, rows.Where(row => !row.IsInstallable).ToArray());
         SyncProviderRows(InstallableProviderRows, rows.Where(row => row.IsInstallable).ToArray());
+
+        AgentProviderRow Row(AgentProviderRowKind kind, AgentProviderDescriptor provider, ReactivePropertySlim<string>? path = null)
+            => new(kind, provider.Id, provider.DisplayName, provider.Brand, CommandLineOf(provider.Command, provider.Arguments),
+                ProviderStatus(provider.Id), path, AgentDiagnosticClassifier.GetInstallCommand(provider));
     }
 
     private static void SyncProviderRows(ObservableCollection<AgentProviderRow> target, IReadOnlyList<AgentProviderRow> rows)
@@ -395,8 +383,8 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     private AgentProviderStatus ProviderStatus(string id) =>
         _providerStatuses.GetValueOrDefault(id) ?? new AgentProviderStatus(AgentProviderState.Checking, "");
 
-    private static string AgentCommandLine(AgentProviderDescriptor provider) =>
-        string.Join(' ', (provider.Arguments ?? []).Prepend(provider.Command));
+    internal static string CommandLineOf(string command, IReadOnlyList<string>? arguments) =>
+        string.Join(' ', (arguments ?? []).Prepend(command));
 
     // Adds a provider in the form Beutl already knows, so setting one up takes a click rather than a command line.
     public void AddProviderPreset(string id)
@@ -471,23 +459,13 @@ public sealed record AgentRuntimeSendOption(bool Steer, string Label);
 public sealed record AgentComposerSendKeyOption(AgentComposerSendKey Key, string Label);
 public sealed record AgentCustomProviderItem(
     string Id, string DisplayName, string Command, string Arguments, string Status,
-    AgentProviderBrand Brand = AgentProviderBrand.Acp)
-{
-    public string CommandLine
-    {
-        get
-        {
-            string[] arguments = Arguments.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            return arguments.Length == 0 ? Command : $"{Command} {string.Join(' ', arguments)}";
-        }
-    }
-}
+    AgentProviderBrand Brand = AgentProviderBrand.Acp);
 
 public sealed record AgentProviderPresetItem(AgentProviderPreset Preset, string Status, bool IsAvailable)
 {
     public string Id => Preset.Id;
     public string DisplayName => Preset.DisplayName;
-    public string CommandLine => string.Join(' ', Preset.Arguments.Prepend(Preset.Command));
+    public string CommandLine => AiAgentRuntimeSettingsViewModel.CommandLineOf(Preset.Command, Preset.Arguments);
     public AgentProviderBrand Brand => Preset.Brand;
     public string InstallCommand => Preset.InstallCommand ?? "";
 }

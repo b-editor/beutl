@@ -284,8 +284,7 @@ internal sealed class ExtrusionBandSteps
             if (end == first)
                 return;
 
-            // Mixed, so that the pairs of nearby numbers a band is made of do not share a few hash codes.
-            long key = unchecked((low < high ? ((long)low << 32) | (uint)high : ((long)high << 32) | (uint)low) * -7046029254386353131L);
+            long key = ExtrusionBandRoof.Undirected(low, high);
             ref int start = ref CollectionsMarshal.GetValueRefOrAddDefault(_cuts, key, out bool exists);
             if (!exists)
             {

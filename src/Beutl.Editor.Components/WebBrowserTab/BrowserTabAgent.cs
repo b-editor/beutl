@@ -368,7 +368,5 @@ internal sealed class BrowserTabAgentOperation(BrowserTabAgent agent, Cancellati
     // The site the call was made for, or empty for a tab that shows none. Its page scripts run nowhere else.
     internal string Host { get; } = host;
 
-    internal BrowserTabAgent Agent => agent;
-
     public void Dispose() => agent.Release(operation);
 }

@@ -252,6 +252,10 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public bool SuppressMissingSessionFailure { get; set; }
         public string? SuppressedMissingSessionError { get; set; }
         public Exception? PersistenceError { get; set; }
+
+        // A failure saying the provider lost the session before the turn did anything, so the turn can start again in a new one.
+        public bool CanRecoverMissingSession(string? error)
+            => SuppressMissingSessionFailure && !HasAssistantActivity && AgentDiagnosticClassifier.IsMissingProviderSession(error);
     }
 
     private sealed record TimelineWork(AgentTimelineEvent? Entry, TaskCompletionSource? Completion, long ReceivedTimestamp = 0);

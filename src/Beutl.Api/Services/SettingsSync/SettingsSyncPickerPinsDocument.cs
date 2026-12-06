@@ -86,16 +86,7 @@ internal sealed class SettingsSyncPickerPinsDocument : SettingsSyncDocument, ISe
             }
         }
 
-        foreach (SettingsSyncOutboxEntry entry in pending.OrderBy(entry => entry.Sequence))
-        {
-            if (entry.Slot != SettingsSyncSlot.Default || !Keys.Contains(entry.Key))
-                continue;
-
-            if (entry.Removed)
-                pins.Remove(entry.Key);
-            else
-                pins[entry.Key] = entry.Value?.DeepClone();
-        }
+        OverlayDefaults(pins, pending, key => Keys.Contains(key));
 
         return content;
     }

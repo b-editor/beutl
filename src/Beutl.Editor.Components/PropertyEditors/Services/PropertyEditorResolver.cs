@@ -40,7 +40,7 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
     {
         ExtensionIndex index = s_indexCache.GetOrCreateValue(registrations);
         int count = registrations.Count;
-        if (index.Count == count && (count > 0 || index.Match.Length == 0))
+        if (index.Count == count)
             return index;
 
         lock (index)

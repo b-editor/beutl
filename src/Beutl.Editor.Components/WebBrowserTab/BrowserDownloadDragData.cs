@@ -8,4 +8,20 @@ internal sealed record BrowserDownloadDragData(string FileName, string SourceUrl
 {
     public static readonly DataFormat<BrowserDownloadDragData> Format =
         DataFormat.CreateInProcessFormat<BrowserDownloadDragData>("Beutl.BrowserDownload");
+
+    // The file once the button has saved it, or null when the download failed or the file is gone.
+    internal async Task<string?> GetSavedFileAsync()
+    {
+        string? file;
+        try
+        {
+            file = await File;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
+        return !string.IsNullOrEmpty(file) && System.IO.File.Exists(file) ? file : null;
+    }
 }

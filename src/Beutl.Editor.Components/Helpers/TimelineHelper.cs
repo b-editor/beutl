@@ -16,6 +16,9 @@ public static class TimelineHelper
     // How far a press on a clip moves before it counts as a drag rather than a click.
     internal const double DragThreshold = 3;
 
+    internal static bool IsBeyondDragThreshold(Point press, Point current)
+        => Math.Abs(current.X - press.X) >= DragThreshold || Math.Abs(current.Y - press.Y) >= DragThreshold;
+
     internal static Vector GetScrollOffsetDelta(PointerWheelEventArgs e, bool gestureAxes, EditorConfig configuration)
     {
         Vector delta = e.Delta;

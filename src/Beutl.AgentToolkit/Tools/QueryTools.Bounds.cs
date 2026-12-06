@@ -152,11 +152,10 @@ public sealed partial class QueryTools
             ?? selectedScene3D.FindHierarchicalParent<Element>();
         if (!ReferenceEquals(owningElement, selectedElement))
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
+            throw ReconcileException.Rejected(
                 $"Scene3D '{objectId}' does not belong to Element '{elementId}'.",
                 objectId,
-                "Measure the Scene3D without elementId, or pass the Element that contains this Scene3D."));
+                "Measure the Scene3D without elementId, or pass the Element that contains this Scene3D.");
         }
     }
 
@@ -178,12 +177,7 @@ public sealed partial class QueryTools
         if (selectedDrawable is Scene3D selectedScene3D)
         {
             Scene3DInspector.Scene3DEntry? entry = scene3DEntries.FirstOrDefault(item => ReferenceEquals(item.Scene3D, selectedScene3D));
-            if (entry is not null && !entry.Element.Range.Contains(requestedAbsolute))
-            {
-                return ClampSceneRelative(entry.Element.Start.Value - scene.Start.Value);
-            }
-
-            return requestedTime;
+            return entry is null ? requestedTime : FallBackToElementStart(entry.Element, requestedTime, scene.Start.Value);
         }
 
         if (selectedObject3D is not null)
@@ -198,12 +192,7 @@ public sealed partial class QueryTools
             if (selectedObject3D.FindHierarchicalParent<Scene3D>() is { } enclosingScene3D)
             {
                 Scene3DInspector.Scene3DEntry? entry = scene3DEntries.FirstOrDefault(item => ReferenceEquals(item.Scene3D, enclosingScene3D));
-                if (entry is not null && !entry.Element.Range.Contains(requestedAbsolute))
-                {
-                    return ClampSceneRelative(entry.Element.Start.Value - scene.Start.Value);
-                }
-
-                return requestedTime;
+                return entry is null ? requestedTime : FallBackToElementStart(entry.Element, requestedTime, scene.Start.Value);
             }
 
             // For a flow/portal Object3D, pick a time where both the object's Element and a consuming Scene3D are active
@@ -305,17 +294,11 @@ public sealed partial class QueryTools
                 return candidateTimes.Min;
             }
 
-            if (!ownerElement.Range.Contains(requestedAbsolute))
-            {
-                return ClampSceneRelative(ownerElement.Start.Value - scene.Start.Value);
-            }
+            return FallBackToElementStart(ownerElement, requestedTime, scene.Start.Value);
         }
 
         return requestedTime;
     }
-
-    private static MediaTime ClampSceneRelative(MediaTime relative)
-        => relative > MediaTime.Zero ? relative : MediaTime.Zero;
 
     private static bool CanElementFeedScene3D(Element objectElement, Scene3DInspector.Scene3DEntry scene3DEntry)
     {
@@ -371,11 +354,10 @@ public sealed partial class QueryTools
         {
             if (selectedObject3D is not null)
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
+                throw ReconcileException.Rejected(
                     $"Object3D '{objectId}' does not belong to any Scene3D in the current scene.",
                     objectId,
-                    "Add a Scene3D that consumes this Object3D via PortalObject flow or Scene3D.Objects, then call measure_object_bounds or read_scene3d."));
+                    "Add a Scene3D that consumes this Object3D via PortalObject flow or Scene3D.Objects, then call measure_object_bounds or read_scene3d.");
             }
 
             return (null, null);
@@ -482,11 +464,10 @@ public sealed partial class QueryTools
             return (null, object3D);
         }
 
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
+        throw ReconcileException.Rejected(
             $"Object '{objectId}' is a {entity.GetType().FullName}, not a Drawable or Object3D.",
             objectId,
-            "Pass a Drawable or Object3D Id from read_document_summary/read_scene3d, or omit objectId to measure all objects."));
+            "Pass a Drawable or Object3D Id from read_document_summary/read_scene3d, or omit objectId to measure all objects.");
     }
 
     private static bool ShouldSkipElement(Element element, Element? selectedElement, bool timeFiltered, MediaTime absoluteTime)
@@ -516,11 +497,10 @@ public sealed partial class QueryTools
             Element? actualElement = selectedObject3D.FindHierarchicalParent<Element>();
             if (!ReferenceEquals(actualElement, selectedElement))
             {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
+                throw ReconcileException.Rejected(
                     $"Object3D '{objectId}' does not belong to Element '{elementId}'.",
                     objectId,
-                    "Measure the object without elementId, or pass the Element that contains this Object3D."));
+                    "Measure the object without elementId, or pass the Element that contains this Object3D.");
             }
         }
 
@@ -552,85 +532,17 @@ public sealed partial class QueryTools
     private static ObjectBoundsMeasurement MeasureNestedScene3D(
         Scene3D scene3D,
         Scene3DInspector.Scene3DPlacement placement)
-    {
-        Element element = placement.OwnerElement;
-        Rect transformedBounds = placement.CanvasBounds;
-        Rect localBounds = NormalizeBoundsSize(transformedBounds);
-        Matrix userTransform = placement.UserTransform;
-        ObjectBoundsPoint? userTranslate = userTransform.TryDecomposeTransform(out Vector translate, out _, out _, out _)
-            ? new ObjectBoundsPoint(translate.X, translate.Y)
-            : null;
-        string note = "Measured from Scene3D.RenderWidth/RenderHeight, its 2D alignment/transform, and enclosing DrawableGroup/DrawableDecorator transforms without requiring a GPU 3D context. LocalBounds is normalized from query extents for size only.";
-
-        return new ObjectBoundsMeasurement(
-            element.Id.Value.ToString(),
-            element.Name.Value,
-            element.Start.Value.ToTimeSpan().ToString("c"),
-            element.Length.Value.ToTimeSpan().ToString("c"),
-            element.ZIndex.Value,
-            scene3D.Id.Value.ToString(),
-            scene3D.Name.Value,
-            scene3D.GetType().FullName ?? scene3D.GetType().Name,
+        => CreateBoundsMeasurement(
+            placement.OwnerElement,
+            scene3D,
             placement.IsEnabled,
-            placement.AlignmentX.ToString(),
-            placement.AlignmentY.ToString(),
+            placement.AlignmentX,
+            placement.AlignmentY,
             "scene3d-render-target-bounds",
-            ToBoundsRect(localBounds),
-            ToBoundsRect(transformedBounds),
-            ToBoundsPoint(transformedBounds.Center),
-            userTranslate,
-            ToTransformMatrix(userTransform),
-            note,
+            placement.CanvasBounds,
+            placement.UserTransform,
+            "Measured from Scene3D.RenderWidth/RenderHeight, its 2D alignment/transform, and enclosing DrawableGroup/DrawableDecorator transforms without requiring a GPU 3D context. LocalBounds is normalized from query extents for size only.",
             null);
-    }
-
-    private static Guid? ParseOptionalGuid(string? value, string parameterName)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        if (Guid.TryParse(value, out Guid id))
-        {
-            return id;
-        }
-
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
-            $"{parameterName} must be a GUID.",
-            value));
-    }
-
-    private static MediaTime ParseMeasurementTime(double? timeSeconds, MediaTime sceneStart)
-    {
-        if (timeSeconds is not { } seconds)
-        {
-            return MediaTime.Zero;
-        }
-
-        if (!double.IsFinite(seconds) || seconds < 0)
-        {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "timeSeconds must be a finite non-negative number.",
-                seconds.ToString("R")));
-        }
-
-        try
-        {
-            MediaTime relative = MediaTime.FromSeconds(seconds);
-            _ = relative + sceneStart;
-            return relative;
-        }
-        catch (OverflowException)
-        {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "timeSeconds is outside the supported timeline range.",
-                "timeSeconds"));
-        }
-    }
 
     private static ObjectBoundsMeasurement MeasureDrawable(
         Element element,
@@ -639,8 +551,6 @@ public sealed partial class QueryTools
         CompositionContext context)
     {
         RenderNodeBounds renderNodeBounds = MeasureDrawableRenderNodeBounds(drawable, canvasSize, context);
-        Rect transformedBounds = renderNodeBounds.Bounds;
-        Rect localBounds = NormalizeBoundsSize(transformedBounds);
         AlignmentX alignmentX = context.Get(drawable.AlignmentX);
         AlignmentY alignmentY = context.Get(drawable.AlignmentY);
         Transform? transform = context.Get(drawable.Transform);
@@ -648,9 +558,6 @@ public sealed partial class QueryTools
         Matrix userTransform = transform != null && transform.IsEnabled.Value
             ? transform.CreateMatrix(context)
             : Matrix.Identity;
-        ObjectBoundsPoint? userTranslate = userTransform.TryDecomposeTransform(out Vector translate, out _, out _, out _)
-            ? new ObjectBoundsPoint(translate.X, translate.Y)
-            : null;
         string? note = renderNodeBounds.Note is null
             ? "Measured through DrawableRenderNode and RenderNodeRenderer.Measure().QueryBounds from contributing query fragments. LocalBounds is normalized from query extents for size only."
             : $"{renderNodeBounds.Note} LocalBounds is normalized from query extents for size only.";
@@ -670,6 +577,36 @@ public sealed partial class QueryTools
             }
         }
 
+        return CreateBoundsMeasurement(
+            element,
+            drawable,
+            drawable.IsEnabled.Value,
+            alignmentX,
+            alignmentY,
+            renderNodeBounds.MeasurementKind,
+            renderNodeBounds.Bounds,
+            userTransform,
+            note,
+            geometryBoundsOrigin);
+    }
+
+    private static ObjectBoundsMeasurement CreateBoundsMeasurement(
+        Element element,
+        Drawable drawable,
+        bool isEnabled,
+        AlignmentX alignmentX,
+        AlignmentY alignmentY,
+        string measurementKind,
+        Rect transformedBounds,
+        Matrix userTransform,
+        string? note,
+        ObjectBoundsPoint? geometryBoundsOrigin)
+    {
+        Rect localBounds = NormalizeBoundsSize(transformedBounds);
+        ObjectBoundsPoint? userTranslate = userTransform.TryDecomposeTransform(out Vector translate, out _, out _, out _)
+            ? new ObjectBoundsPoint(translate.X, translate.Y)
+            : null;
+
         return new ObjectBoundsMeasurement(
             element.Id.Value.ToString(),
             element.Name.Value,
@@ -679,10 +616,10 @@ public sealed partial class QueryTools
             drawable.Id.Value.ToString(),
             drawable.Name.Value,
             drawable.GetType().FullName ?? drawable.GetType().Name,
-            drawable.IsEnabled.Value,
+            isEnabled,
             alignmentX.ToString(),
             alignmentY.ToString(),
-            renderNodeBounds.MeasurementKind,
+            measurementKind,
             ToBoundsRect(localBounds),
             ToBoundsRect(transformedBounds),
             ToBoundsPoint(transformedBounds.Center),
@@ -698,23 +635,7 @@ public sealed partial class QueryTools
         CompositionContext context)
     {
         using var resource = (Drawable.Resource)drawable.ToResource(context);
-        using var node = new DrawableRenderNode(resource);
-        using (var graphicsContext = new GraphicsContext2D(node, canvasSize, outputScale: 1f))
-        {
-            resource.Render(graphicsContext);
-        }
-
-        using var renderer = new RenderNodeRenderer(
-            node,
-            new RenderNodeRenderRequest
-            {
-                Intent = RenderIntent.Preview,
-                TargetDomain = new Rect(default, canvasSize),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
-            });
-        RenderNodeMeasurement measurement = renderer.Measure();
+        RenderNodeMeasurement measurement = MeasureRenderNode(resource, canvasSize);
 
         if (measurement.HasFragments)
         {
@@ -739,6 +660,28 @@ public sealed partial class QueryTools
             "The drawable produced no contributing RenderNode query fragments at the requested time.");
     }
 
+    // Records what resource draws on a canvasSize frame and measures it, without the render cache.
+    internal static RenderNodeMeasurement MeasureRenderNode(Drawable.Resource resource, Size canvasSize)
+    {
+        using var node = new DrawableRenderNode(resource);
+        using (var graphicsContext = new GraphicsContext2D(node, canvasSize, outputScale: 1f))
+        {
+            resource.Render(graphicsContext);
+        }
+
+        using var renderer = new RenderNodeRenderer(
+            node,
+            new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(default, canvasSize),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+            });
+        return renderer.Measure();
+    }
+
     private static Rect NormalizeBoundsSize(Rect bounds)
     {
         return new Rect(0, 0, MathF.Max(0f, bounds.Width), MathF.Max(0f, bounds.Height));
@@ -746,7 +689,7 @@ public sealed partial class QueryTools
 
     private sealed record RenderNodeBounds(Rect Bounds, string MeasurementKind, string? Note);
 
-    private static ObjectBoundsRect ToBoundsRect(Rect rect)
+    internal static ObjectBoundsRect ToBoundsRect(Rect rect)
     {
         return new ObjectBoundsRect(rect.Left, rect.Top, rect.Right, rect.Bottom, rect.Width, rect.Height);
     }

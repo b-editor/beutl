@@ -1,7 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Numerics;
 using Beutl.Animation;
-using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.JsonConverters;
@@ -103,18 +102,10 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
                     animation.KeyFrames.RemoveAt(i);
                 }
             }
+        }
 
-            key.Value.Value = value;
-        }
-        else if (!EqualityComparer<T>.Default.Equals(property.Evaluate(new EvaluationContext(evaluationTime)), value))
-        {
-            animation.KeyFrames.Add(new KeyFrame<T>
-            {
-                Easing = { Value = new SplineEasing() },
-                KeyTime = { Value = localTime },
-                Value = { Value = value }
-            }, out _);
-        }
+        if (key is not null || !EqualityComparer<T>.Default.Equals(property.Evaluate(new EvaluationContext(evaluationTime)), value))
+            EffectEditingFrames.WriteKeyFrame(animation, key, localTime, value);
     }
 
     private (Rect Bounds, MediaTime Time) GetEditingFrame(EditingHandleQuery query)

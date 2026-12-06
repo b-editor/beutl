@@ -30,10 +30,6 @@ internal sealed class ExtrusionBandRoof
     // The share of the roof's scale within which two points are one.
     private const double Tolerance = 2e-3;
 
-    // Triangles around an inner point share its normal while their slopes turn by less than 30 degrees, as the
-    // edges of a ring do.
-    private static readonly double s_smoothTurnCosine = Math.Cos(30 * Math.PI / 180);
-
     private ExtrusionBandRoof(ExtrusionOutline band, float[] heights, (Vector2[] Slopes, int[] Groups) corners)
     {
         Band = band;
@@ -205,7 +201,7 @@ internal sealed class ExtrusionBandRoof
     // Mixed, so that the pairs of nearby numbers a band is made of do not share a few hash codes.
     private static long Key(int from, int to) => unchecked((((long)from << 32) | (uint)to) * -7046029254386353131L);
 
-    private static long Undirected(int a, int b) => a < b ? Key(a, b) : Key(b, a);
+    internal static long Undirected(int a, int b) => a < b ? Key(a, b) : Key(b, a);
 
     // The band's triangles with their neighbours, which points go into and whose edges turn.
     private sealed class Mesh
@@ -442,7 +438,7 @@ internal sealed class ExtrusionBandRoof
                         int count = 0;
                         foreach ((double ox, double oy, double other) in rises)
                         {
-                            if (other > 0 && (x * ox) + (y * oy) > s_smoothTurnCosine)
+                            if (other > 0 && (x * ox) + (y * oy) > ExtrusionVector.SmoothTurnCosine)
                             {
                                 sumX += ox;
                                 sumY += oy;

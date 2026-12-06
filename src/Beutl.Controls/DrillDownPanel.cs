@@ -70,7 +70,7 @@ public sealed partial class DrillDownPanel : Panel
         (Control shown, Control left) = IsPageOpen ? (page, list) : (list, page);
         // A push turned back halfway goes on from where both are. Otherwise what comes in has to wait at its edge.
         // Where motion is reduced the two swap at once.
-        if (!IsEffectivelyVisible || UiMotion.IsReduced(this) || TopLevel.GetTopLevel(this) is not { } topLevel
+        if (!UiMotion.CanMove(this) || TopLevel.GetTopLevel(this) is not { } topLevel
             || ElementComposition.GetElementVisual(shown) is not { } incoming
             || ElementComposition.GetElementVisual(left) is not { } outgoing
             || (!_moving && incoming.Translation == default))

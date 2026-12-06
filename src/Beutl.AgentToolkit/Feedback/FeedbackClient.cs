@@ -98,7 +98,7 @@ public sealed class FeedbackClient : IDisposable
 
             if (!response.IsSuccessStatusCode)
             {
-                string? errorMessage = ReadError(responseText);
+                string? errorMessage = ReadStringProperty(responseText, "message");
                 string messageFromServer = string.IsNullOrWhiteSpace(errorMessage)
                     ? $"The feedback service returned HTTP {(int)response.StatusCode}."
                     : errorMessage;
@@ -118,7 +118,8 @@ public sealed class FeedbackClient : IDisposable
                     : FeedbackSendResult.Unavailable(messageFromServer);
             }
 
-            string? feedbackId = ReadFeedbackId(responseText);
+            // A body that is not JSON reads as no Id, which is the same unexpected response.
+            string? feedbackId = ReadStringProperty(responseText, "id");
             return string.IsNullOrWhiteSpace(feedbackId)
                 ? FeedbackSendResult.Unavailable("The feedback service returned an unexpected response.")
                 : FeedbackSendResult.Sent(feedbackId);
@@ -148,25 +149,15 @@ public sealed class FeedbackClient : IDisposable
             : DefaultBaseUrl;
     }
 
-    private static string? ReadFeedbackId(string responseText)
-    {
-        using JsonDocument document = JsonDocument.Parse(responseText);
-        return document.RootElement.ValueKind == JsonValueKind.Object
-               && document.RootElement.TryGetProperty("id", out JsonElement id)
-               && id.ValueKind == JsonValueKind.String
-            ? id.GetString()
-            : null;
-    }
-
-    private static string? ReadError(string responseText)
+    private static string? ReadStringProperty(string responseText, string name)
     {
         try
         {
             using JsonDocument document = JsonDocument.Parse(responseText);
             return document.RootElement.ValueKind == JsonValueKind.Object
-                   && document.RootElement.TryGetProperty("message", out JsonElement messageElement)
-                   && messageElement.ValueKind == JsonValueKind.String
-                ? messageElement.GetString()
+                   && document.RootElement.TryGetProperty(name, out JsonElement value)
+                   && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
                 : null;
         }
         catch (JsonException)

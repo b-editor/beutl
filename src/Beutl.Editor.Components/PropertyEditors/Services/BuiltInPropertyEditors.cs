@@ -128,7 +128,7 @@ internal static class BuiltInPropertyEditors
         {
             Tier = PropertyEditorTier.Choices,
             CreateContext = properties => properties[0].GetAttributes().OfType<ChoicesProviderAttribute>().FirstOrDefault() is { } choices
-                ? Create(typeof(ProvidedChoiceEditorViewModel<,>), [properties[0].PropertyType, choices.ProviderType], properties[0])
+                ? Create(typeof(ProvidedChoiceEditorViewModel<,>), properties[0].PropertyType, choices.ProviderType, properties[0])
                 : null,
             CreateControl = (_, _) => new EnumEditor(),
             Connect = Connect,
@@ -272,15 +272,8 @@ internal static class BuiltInPropertyEditors
     private static IPropertyEditorContext? Create(Type viewModelType, Type typeArgument, IPropertyAdapter property)
         => CreateCached(viewModelType, typeArgument, null, property);
 
-    private static IPropertyEditorContext? Create(Type viewModelType, Type[] typeArguments, IPropertyAdapter property)
-    {
-        if (typeArguments.Length == 1)
-            return CreateCached(viewModelType, typeArguments[0], null, property);
-        if (typeArguments.Length == 2)
-            return CreateCached(viewModelType, typeArguments[0], typeArguments[1], property);
-
-        return Activator.CreateInstance(viewModelType.MakeGenericType(typeArguments), property) as IPropertyEditorContext;
-    }
+    private static IPropertyEditorContext? Create(Type viewModelType, Type typeArgument1, Type typeArgument2, IPropertyAdapter property)
+        => CreateCached(viewModelType, typeArgument1, typeArgument2, property);
 
     private static IPropertyEditorContext? CreateCached(Type viewModelType, Type arg1, Type? arg2, IPropertyAdapter property)
     {

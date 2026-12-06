@@ -55,17 +55,12 @@ public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? 
         bool includeMaterials)
     {
         Scene scene = RequireSceneRoot(session);
-        MediaTime requestedTime = ParseTime(timeSeconds, scene.Start.Value);
+        MediaTime requestedTime = ParseMeasurementTime(timeSeconds, scene.Start.Value);
         Scene3DInspector.Scene3DEntry? selected = ResolveSelectedScene3D(scene, scene3dId);
 
-        MediaTime evalTime = requestedTime;
-        if (!timeSeconds.HasValue
-            && selected is not null
-            && !selected.Element.Range.Contains(evalTime + scene.Start.Value))
-        {
-            MediaTime relativeStart = selected.Element.Start.Value - scene.Start.Value;
-            evalTime = relativeStart > MediaTime.Zero ? relativeStart : MediaTime.Zero;
-        }
+        MediaTime evalTime = !timeSeconds.HasValue && selected is not null
+            ? FallBackToElementStart(selected.Element, requestedTime, scene.Start.Value)
+            : requestedTime;
 
         Scene3DInspector.InspectionResult inspection = Scene3DInspector.Inspect(
             scene,
@@ -96,17 +91,9 @@ public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? 
 
     private static Scene3DInspector.Scene3DEntry? ResolveSelectedScene3D(Scene scene, string? scene3dId)
     {
-        if (string.IsNullOrWhiteSpace(scene3dId))
+        if (ParseOptionalGuid(scene3dId, nameof(scene3dId)) is not { } targetGuid)
         {
             return null;
-        }
-
-        if (!Guid.TryParse(scene3dId, out Guid targetGuid))
-        {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "scene3dId must be a GUID.",
-                scene3dId));
         }
 
         IReadOnlyList<Scene3DInspector.Scene3DEntry> entries = Scene3DInspector.FindAllScene3Ds(scene);
@@ -124,11 +111,10 @@ public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? 
 
         if (byElement.Length > 1)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
+            throw ReconcileException.Rejected(
                 $"Element '{scene3dId}' contains multiple Scene3D objects.",
                 scene3dId,
-                "Pass the specific Scene3D object Id instead of the Element Id."));
+                "Pass the specific Scene3D object Id instead of the Element Id.");
         }
 
         object? entity = scene.FindById(targetGuid);
@@ -140,40 +126,9 @@ public sealed class Scene3DTools(AgentSessionManager sessions, DecoderRegistry? 
                 scene3dId));
         }
 
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
+        throw ReconcileException.Rejected(
             $"Entity '{scene3dId}' is a {entity.GetType().FullName}, not a Scene3D.",
             scene3dId,
-            "Pass a Scene3D object Id (or an Element Id containing a Scene3D), or omit scene3dId to inspect all 3D scenes."));
-    }
-
-    private static MediaTime ParseTime(double? timeSeconds, MediaTime sceneStart)
-    {
-        if (timeSeconds is not { } seconds)
-        {
-            return MediaTime.Zero;
-        }
-
-        if (!double.IsFinite(seconds) || seconds < 0)
-        {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "timeSeconds must be a finite non-negative number.",
-                seconds.ToString("R")));
-        }
-
-        try
-        {
-            MediaTime relative = MediaTime.FromSeconds(seconds);
-            _ = relative + sceneStart;
-            return relative;
-        }
-        catch (OverflowException)
-        {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "timeSeconds is outside the supported timeline range.",
-                "timeSeconds"));
-        }
+            "Pass a Scene3D object Id (or an Element Id containing a Scene3D), or omit scene3dId to inspect all 3D scenes.");
     }
 }

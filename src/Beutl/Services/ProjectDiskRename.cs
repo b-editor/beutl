@@ -12,28 +12,12 @@ namespace Beutl.Services;
 // otherwise the project file alone.
 internal sealed record ProjectDiskRenameTarget(string ProjectFile, string Path, bool IsFolder);
 
-internal enum ProjectDiskRenameOutcome
-{
-    Renamed,
-    Missing,
-    Changed,
-    Conflict,
-}
-
 // Renames a project on disk (its own folder and .bep file when laid out as <name>/<name>.bep, otherwise
 // the .bep file alone) along with its sidecars (.palettes.json, thumbnail, view-state) and updates
 // recent-project entries. Loaded projects are saved, closed, renamed, and reopened when they were active.
 internal sealed class ProjectDiskRename(ProjectService projectService, EditorService editorService)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<ProjectDiskRename>();
-
-    private static readonly EnumerationOptions s_projectScan = new()
-    {
-        RecurseSubdirectories = true,
-        AttributesToSkip = FileAttributes.ReparsePoint,
-        MatchCasing = MatchCasing.CaseInsensitive,
-        IgnoreInaccessible = false,
-    };
 
     private INotificationService Notifications => editorService.AppServices.GetRequiredService<INotificationService>();
 
@@ -141,7 +125,7 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
                 return null;
             }
 
-            ProjectDiskRenameOutcome outcome;
+            DocumentRenameOutcome outcome;
             try
             {
                 outcome = await Task.Run(() => RenameIfUnchanged(projectFile, target, newName, protectedFolders));
@@ -159,10 +143,10 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
                 return null;
             }
 
-            if (outcome != ProjectDiskRenameOutcome.Renamed)
+            if (outcome != DocumentRenameOutcome.Renamed)
             {
-                ReportNonSuccessOutcome(outcome);
-                if (wasActive && outcome != ProjectDiskRenameOutcome.Missing)
+                DocumentRenameHelpers.ReportFailure(Notifications, Strings.RenameProject, outcome);
+                if (wasActive && outcome != DocumentRenameOutcome.Missing)
                 {
                     reservation.Dispose();
                     await TryReopenAsync(transition, projectFile);
@@ -188,41 +172,21 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
         }
     }
 
+    // The project's own folder is found as a deletion finds it.
     internal static ProjectDiskRenameTarget? Resolve(
         string projectFile,
         IReadOnlyCollection<string> protectedFolders)
-    {
-        if (!File.Exists(projectFile))
-            return null;
-
-        string? folder = Path.GetDirectoryName(projectFile);
-        return folder is not null && IsProjectsOwnFolder(projectFile, folder, protectedFolders)
-            ? new ProjectDiskRenameTarget(projectFile, folder, IsFolder: true)
-            : new ProjectDiskRenameTarget(projectFile, projectFile, IsFolder: false);
-    }
+        => ProjectDiskDeletion.Resolve(projectFile, protectedFolders, s_logger) is { } found
+            ? new ProjectDiskRenameTarget(found.ProjectFile, found.Path, found.IsFolder)
+            : null;
 
     internal static (string NewProjectFile, string NewPath) ComputeDestination(
         ProjectDiskRenameTarget target,
         string newName)
-    {
-        string newFileName = $"{newName}.{EditorConstants.ProjectFileExtension}";
-        if (target.IsFolder)
-        {
-            string parent = Path.GetDirectoryName(target.Path)
-                ?? throw new IOException($"Cannot determine parent directory of '{target.Path}'.");
-            string newFolder = Path.Combine(parent, newName);
-            return (Path.Combine(newFolder, newFileName), newFolder);
-        }
-        else
-        {
-            string dir = Path.GetDirectoryName(target.ProjectFile)
-                ?? throw new IOException($"Cannot determine directory of '{target.ProjectFile}'.");
-            string newFile = Path.Combine(dir, newFileName);
-            return (newFile, newFile);
-        }
-    }
+        => DocumentRenameHelpers.ComputeDestination(
+            target.ProjectFile, target.Path, target.IsFolder, newName, EditorConstants.ProjectFileExtension);
 
-    internal static ProjectDiskRenameOutcome RenameIfUnchanged(
+    internal static DocumentRenameOutcome RenameIfUnchanged(
         string projectFile,
         ProjectDiskRenameTarget confirmed,
         string newName,
@@ -233,25 +197,20 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
 
         ProjectDiskRenameTarget? current = Resolve(projectFile, protectedFolders);
         if (current is null)
-            return ProjectDiskRenameOutcome.Missing;
+            return DocumentRenameOutcome.Missing;
 
         if (current != confirmed)
-            return ProjectDiskRenameOutcome.Changed;
+            return DocumentRenameOutcome.Changed;
 
         (string newProjectFile, string newPath) = ComputeDestination(current, newName);
-        if (DocumentRenameHelpers.HasPathConflict(current.Path, newPath))
-            return ProjectDiskRenameOutcome.Conflict;
-
-        if (current.IsFolder)
+        if (DocumentRenameHelpers.HasRenameConflict(
+                current.ProjectFile, current.Path, current.IsFolder, newProjectFile, newPath))
         {
-            string innerSource = Path.Combine(current.Path, Path.GetFileName(current.ProjectFile));
-            string innerTarget = Path.Combine(current.Path, Path.GetFileName(newProjectFile));
-            if (DocumentRenameHelpers.HasPathConflict(innerSource, innerTarget))
-                return ProjectDiskRenameOutcome.Conflict;
+            return DocumentRenameOutcome.Conflict;
         }
 
         RenameOnDisk(current, newProjectFile, newPath);
-        return ProjectDiskRenameOutcome.Renamed;
+        return DocumentRenameOutcome.Renamed;
     }
 
     private static void RenameOnDisk(ProjectDiskRenameTarget target, string newProjectFile, string newPath)
@@ -307,43 +266,6 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
         }
     }
 
-    private static bool IsProjectsOwnFolder(
-        string projectFile,
-        string folder,
-        IReadOnlyCollection<string> protectedFolders)
-    {
-        if (Path.GetDirectoryName(folder) is null
-            || !string.Equals(
-                Path.GetFileName(folder),
-                Path.GetFileNameWithoutExtension(projectFile),
-                StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        try
-        {
-            if (DocumentRenameHelpers.IsLink(folder)
-                || DocumentRenameHelpers.IsLink(projectFile)
-                || protectedFolders.Any(path => FilePathComparison.IsSameOrDescendant(folder, path)))
-            {
-                return false;
-            }
-
-            return Directory
-                .EnumerateFiles(folder, $"*.{EditorConstants.ProjectFileExtension}", s_projectScan)
-                .All(file => FilePathComparison.AreSameCanonicalPath(file, projectFile));
-        }
-        catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
-        {
-            s_logger.LogWarning(ex, "Could not inspect the project folder {Folder}.", folder);
-            return false;
-        }
-    }
-
     private async Task<string?> AskNewNameAsync(ProjectDiskRenameTarget target)
     {
         if (PromptNewNameAsync is { } prompt)
@@ -374,22 +296,6 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
         catch (Exception ex)
         {
             s_logger.LogError(ex, "Failed to reopen project after rename. File: {File}", projectFile);
-        }
-    }
-
-    private void ReportNonSuccessOutcome(ProjectDiskRenameOutcome outcome)
-    {
-        switch (outcome)
-        {
-            case ProjectDiskRenameOutcome.Missing:
-                Notifications.ShowInformation(Strings.RenameProject, MessageStrings.FileDoesNotExist);
-                break;
-            case ProjectDiskRenameOutcome.Conflict:
-                Notifications.ShowError(Strings.RenameProject, MessageStrings.AlreadyExists);
-                break;
-            case ProjectDiskRenameOutcome.Changed:
-                Notifications.ShowError(Strings.RenameProject, MessageStrings.OperationFailed);
-                break;
         }
     }
 

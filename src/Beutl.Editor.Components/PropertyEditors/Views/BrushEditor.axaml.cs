@@ -1,6 +1,5 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -25,20 +24,20 @@ public sealed partial class BrushEditor : UserControl
     private BrushEditorFlyout? _flyout;
     private readonly LiveEditDrag _drag = new();
     private Media.DrawableBrush? _followedBrush;
-    private bool _referenceCreated;
-    private bool _contentCreated;
-    private IDisposable? _presenterSubscription;
+    private readonly LazyPresenterEditorParts _parts;
 
     public BrushEditor()
     {
         InitializeComponent();
-        expandToggle.GetObservable(ToggleButton.IsCheckedProperty)
-            .Where(v => v == true)
-            .Subscribe(_ => EnsureContent());
-        ExpandTransitionHelper.Attach(expandToggle, content, canShow: () => DataContext is not BrushEditorViewModel { IsPresenter.Value: true });
+        _parts = new LazyPresenterEditorParts(
+            expandToggle,
+            content,
+            () => DataContext is not BrushEditorViewModel { IsPresenter.Value: true },
+            BuildContent,
+            BuildReferenceEditor);
         FallbackObjectViewHelper.Attach(this, view =>
         {
-            EnsureContent();
+            _parts.EnsureContent();
             (content.Child as Panel)?.Children.Add(view);
         });
 
@@ -54,44 +53,19 @@ public sealed partial class BrushEditor : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        _presenterSubscription?.Dispose();
-        _presenterSubscription = null;
-        if (DataContext is BrushEditorViewModel vm)
-        {
-            _presenterSubscription = vm.IsPresenter.Subscribe(isPresenter =>
-            {
-                if (isPresenter)
-                {
-                    EnsureReferenceEditor();
-                    UiMotion.Cancel(content);
-                    content.Opacity = 1;
-                    content.IsVisible = false;
-                }
-                else if (expandToggle.IsChecked == true)
-                {
-                    EnsureContent();
-                    UiMotion.Cancel(content);
-                    content.Opacity = 1;
-                    content.IsVisible = true;
-                }
-            });
-        }
+        _parts.Follow((DataContext as BrushEditorViewModel)?.IsPresenter);
     }
 
-    private void EnsureContent()
+    private void BuildContent()
     {
-        if (_contentCreated) return;
-        _contentCreated = true;
         if (((IDataTemplate)Resources["ContentTemplate"]!).Build(null) is Control built)
         {
             content.Child = built;
         }
     }
 
-    private void EnsureReferenceEditor()
+    private void BuildReferenceEditor()
     {
-        if (_referenceCreated) return;
-        _referenceCreated = true;
         if (((IDataTemplate)Resources["ReferenceEditorTemplate"]!).Build(null) is ReferenceEditor reference)
         {
             if (reference.MenuContent is Button { Flyout: FAMenuFlyout refFlyout })
@@ -104,15 +78,7 @@ public sealed partial class BrushEditor : UserControl
     }
 
     private void AttachLazyBrushTypeItems(FAMenuFlyout flyout)
-    {
-        bool populated = false;
-        flyout.Opening += (_, _) =>
-        {
-            if (populated) return;
-            populated = true;
-            AddBrushTypeItems(flyout);
-        };
-    }
+        => LazyPresenterEditorParts.PopulateOnFirstOpening(flyout, () => AddBrushTypeItems(flyout));
 
     // The type menu and the reference editor's menu offer the same brush types.
     private void AddBrushTypeItems(FAMenuFlyout flyout)

@@ -18,9 +18,6 @@ public partial class RevealStackPanel : StackPanel
     // One for each child, in their order, and between them those of removed children that are still closing.
     private readonly List<Room> _rooms = [];
 
-    // Tells whether the stack can be seen moving. Each room that moves has a motion of its own.
-    private readonly HeightMotion _motion;
-
     // The rooms of the children that came and went since the last layout.
     private readonly List<Room> _changed = [];
 
@@ -41,17 +38,12 @@ public partial class RevealStackPanel : StackPanel
         });
     }
 
-    public RevealStackPanel()
-    {
-        _motion = new HeightMotion(this);
-    }
-
     // Set on a child in place of IsVisible. It hides when its room has closed, so its content should stay until then (see
     // KeepLastConverter).
     [GeneratedAttachedProperty(DefaultValue = true)]
     public static partial bool GetIsShown(Control control);
 
-    private bool CanMove => _laidOut && _motion.CanMove;
+    private bool CanMove => _laidOut && UiMotion.CanMove(this);
 
     private void Turn(Control child, bool shown)
     {

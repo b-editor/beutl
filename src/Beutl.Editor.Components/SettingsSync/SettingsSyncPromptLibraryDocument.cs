@@ -95,25 +95,8 @@ internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument, 
         if (TryGetLibrary() is not { } library)
             return null;
 
-        var templates = new Dictionary<Guid, PromptTemplate>();
-        var history = new Dictionary<Guid, PromptHistoryEntry>();
-        foreach ((string key, JsonNode? value) in part[EntriesProperty] as JsonObject ?? [])
-        {
-            if (!TryParseKey(key, out bool isTemplate, out Guid id))
-                continue;
-
-            // A template and a prompt never share an id; a load rejects a file where two do.
-            if (isTemplate && !history.ContainsKey(id)
-                && PersistentPromptLibrary.TryReadSyncTemplate(id, value, out PromptTemplate? template))
-            {
-                templates[id] = template;
-            }
-            else if (!isTemplate && !templates.ContainsKey(id)
-                     && PersistentPromptLibrary.TryReadSyncHistory(id, value, out PromptHistoryEntry? entry))
-            {
-                history[id] = entry;
-            }
-        }
+        (Dictionary<Guid, PromptTemplate> templates, Dictionary<Guid, PromptHistoryEntry> history) =
+            ReadSyncEntries(part[EntriesProperty] as JsonObject ?? []);
 
         PromptLibraryEdit? edit = null;
         // As an apply replaces them: saved and shown, and not published as an edit, which this returns.
@@ -129,15 +112,7 @@ internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument, 
             return target;
         });
 
-        return edit is null
-            ? []
-            :
-            [
-                .. edit.Templates.Select(template => new SettingsSyncLocalChange(
-                    TemplateKey(template.Id), PersistentPromptLibrary.ToSyncValue(template))),
-                .. edit.History.Select(entry => new SettingsSyncLocalChange(
-                    HistoryKey(entry.Id), PersistentPromptLibrary.ToSyncValue(entry))),
-            ];
+        return edit is null ? [] : [.. ChangesOf(edit)];
     }
 
     // The entries here with those of a file: each one here, or the file's version of it, and then the file's entries
@@ -172,6 +147,44 @@ internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument, 
         return entries;
     }
 
+    // The templates and pinned prompts this build can read, by id; the keys of the others go to unreadable when given.
+    private static (Dictionary<Guid, PromptTemplate> Templates, Dictionary<Guid, PromptHistoryEntry> History)
+        ReadSyncEntries(JsonObject entries, HashSet<string>? unreadable = null)
+    {
+        var templates = new Dictionary<Guid, PromptTemplate>();
+        var history = new Dictionary<Guid, PromptHistoryEntry>();
+        foreach ((string key, JsonNode? value) in entries)
+        {
+            if (!TryParseKey(key, out bool isTemplate, out Guid id))
+                continue;
+
+            // A template and a prompt never share an id; a load rejects a file where two do.
+            if (isTemplate && !history.ContainsKey(id)
+                && PersistentPromptLibrary.TryReadSyncTemplate(id, value, out PromptTemplate? template))
+            {
+                templates[id] = template;
+            }
+            else if (!isTemplate && !templates.ContainsKey(id)
+                     && PersistentPromptLibrary.TryReadSyncHistory(id, value, out PromptHistoryEntry? entry))
+            {
+                history[id] = entry;
+            }
+            else
+            {
+                unreadable?.Add(key);
+            }
+        }
+
+        return (templates, history);
+    }
+
+    // The templates and pinned prompts an edit saved, as changes.
+    private static IEnumerable<SettingsSyncLocalChange> ChangesOf(PromptLibraryEdit edit)
+        => edit.Templates.Select(template => new SettingsSyncLocalChange(
+                TemplateKey(template.Id), PersistentPromptLibrary.ToSyncValue(template)))
+            .Concat(edit.History.Select(entry => new SettingsSyncLocalChange(
+                HistoryKey(entry.Id), PersistentPromptLibrary.ToSyncValue(entry))));
+
     public override JsonObject Merge(
         JsonObject? cloud, JsonObject local, IReadOnlyList<SettingsSyncOutboxEntry> pending,
         SettingsSyncMergeContext context)
@@ -188,12 +201,7 @@ internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument, 
                 throw new SettingsSyncException(SettingsSyncErrorKind.Unknown, Name);
 
             // Both choices keep both sides' entries. The choice only settles an entry both have.
-            bool replace = context.EnableChoice == SettingsSyncEnableChoice.ReplaceCloud;
-            foreach ((string key, JsonNode? value) in local)
-            {
-                if (replace || !entries.ContainsKey(key))
-                    entries[key] = value?.DeepClone();
-            }
+            AddLocalEntries(entries, local, context.EnableChoice);
         }
 
         OverlayDefaults(entries, pending, key => TryParseKey(key, out _, out _));
@@ -211,32 +219,10 @@ internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument, 
             if (TryGetLibrary() is not { } library || library.StoragePath != _capturedPath)
                 return SettingsSyncApplyResult.None;
 
-            var templates = new Dictionary<Guid, PromptTemplate>();
-            var history = new Dictionary<Guid, PromptHistoryEntry>();
             // The keys of entries this build cannot read, which stay as they are here.
             var unreadable = new HashSet<string>(StringComparer.Ordinal);
-            JsonObject entries = content[EntriesProperty] as JsonObject ?? [];
-            foreach ((string key, JsonNode? value) in entries)
-            {
-                if (!TryParseKey(key, out bool isTemplate, out Guid id))
-                    continue;
-
-                // A template and a prompt never share an id; a load rejects a file where two do.
-                if (isTemplate && !history.ContainsKey(id)
-                    && PersistentPromptLibrary.TryReadSyncTemplate(id, value, out PromptTemplate? template))
-                {
-                    templates[id] = template;
-                }
-                else if (!isTemplate && !templates.ContainsKey(id)
-                         && PersistentPromptLibrary.TryReadSyncHistory(id, value, out PromptHistoryEntry? entry))
-                {
-                    history[id] = entry;
-                }
-                else
-                {
-                    unreadable.Add(key);
-                }
-            }
+            (Dictionary<Guid, PromptTemplate> templates, Dictionary<Guid, PromptHistoryEntry> history) =
+                ReadSyncEntries(content[EntriesProperty] as JsonObject ?? [], unreadable);
 
             string[] changed = [];
             library.ReplacePersisted(current =>
@@ -303,10 +289,7 @@ internal sealed class SettingsSyncPromptLibraryDocument : SettingsSyncDocument, 
 
             OnLocalChanged(
             [
-                .. edit.Templates.Select(template => new SettingsSyncLocalChange(
-                    TemplateKey(template.Id), PersistentPromptLibrary.ToSyncValue(template))),
-                .. edit.History.Select(entry => new SettingsSyncLocalChange(
-                    HistoryKey(entry.Id), PersistentPromptLibrary.ToSyncValue(entry))),
+                .. ChangesOf(edit),
                 .. edit.RemovedTemplates.Select(id => new SettingsSyncLocalChange(TemplateKey(id), null, Removed: true)),
                 .. edit.RemovedHistory.Select(id => new SettingsSyncLocalChange(HistoryKey(id), null, Removed: true)),
             ]);
