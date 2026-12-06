@@ -128,6 +128,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(resetItem),
             Text = Strings.Reset,
+            [!FAMenuFlyoutItem.CommandProperty] = new ReflectionBinding("Reset"),
             [!InputElement.IsEnabledProperty] = new MultiBinding
             {
                 Converter = BoolConverters.And,
@@ -138,12 +139,12 @@ public sealed partial class PropertyEditorMenu : UserControl
                 }
             }
         };
-        resetItem.Click += Reset_Click;
 
         matchOtherElementsItem = new FAMenuFlyoutItem
         {
             Name = nameof(matchOtherElementsItem),
             Text = Strings.MultipleElements_ApplyValueToAll,
+            [!FAMenuFlyoutItem.CommandProperty] = new ReflectionBinding("MatchOtherElements"),
             [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEdit.Value"),
             [!Visual.IsVisibleProperty] = new MultiBinding
             {
@@ -155,7 +156,6 @@ public sealed partial class PropertyEditorMenu : UserControl
                 }
             }
         };
-        matchOtherElementsItem.Click += MatchOtherElements_Click;
 
         separateComponentsItem = new FAMenuFlyoutItem
         {
@@ -460,18 +460,6 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             UpdateActionVisibility(null, false);
         }
-    }
-
-    private void Reset_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is PropertyEditorViewModel { IsDisposed: false } model)
-            model.Reset();
-    }
-
-    private void MatchOtherElements_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is PropertyEditorViewModel { IsDisposed: false } model)
-            model.MatchOtherElements();
     }
 
     private async void Menu_Opening(object? sender, EventArgs e)
