@@ -22,9 +22,14 @@ public sealed partial class ElementView
 {
     private sealed class _MoveBehavior : Behavior<ElementView>
     {
+        // A press that moves far enough is a drag. Below that the press stays a click, so a click that was meant
+        // to select does not nudge the clip, and a click on a selected clip can collapse the selection on release.
+        private const double MoveDragThreshold = TimelineHelper.DragThreshold;
+
         private readonly record struct SlipPreviewEntry(ElementViewModel ViewModel, SlippableMedia.Target? ResampleTarget);
 
         private bool _pressed;
+        private bool _dragPassedThreshold;
         private bool _duplicateMode;
         private bool _isSlipDrag;
         private Element[] _slipTargets = [];
@@ -76,6 +81,7 @@ public sealed partial class ElementView
         {
             _drag = null;
             _pressed = false;
+            _dragPassedThreshold = false;
             _isSlipDrag = false;
             _duplicateMode = false;
             _slipTargets = [];
@@ -122,10 +128,21 @@ public sealed partial class ElementView
         {
             if (AssociatedObject is { ViewModel: { } viewModel, _timeline: { } timeline } view && _pressed)
             {
+                Point point = e.GetPosition(view);
+                if (!_dragPassedThreshold)
+                {
+                    if (Math.Abs(point.X - _start.X) < MoveDragThreshold
+                        && Math.Abs(point.Y - _start.Y) < MoveDragThreshold)
+                    {
+                        return;
+                    }
+
+                    _dragPassedThreshold = true;
+                }
+
                 if (!EnsureDrag(view, viewModel))
                     return;
 
-                Point point = e.GetPosition(view);
                 _lastPosition = point;
                 _lastAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
                 float scale = viewModel.Timeline.Options.Value.Scale;
@@ -266,6 +283,7 @@ public sealed partial class ElementView
                     }
 
                     _pressed = true;
+                    _dragPassedThreshold = false;
                     _isSlipDrag = true;
                     _slipTargets = CollectTrimMembers(viewModel);
                     _start = _lastPosition = e.GetPosition(view);
@@ -285,6 +303,7 @@ public sealed partial class ElementView
                     }
 
                     _pressed = true;
+                    _dragPassedThreshold = false;
                     _duplicateMode = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
                     _relatedElements = viewModel.GetGroupOrSelectedElements()
                         .Where(el => el.IsEditable.Value)
@@ -370,6 +389,14 @@ public sealed partial class ElementView
                 _lastAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
             }
 
+            // The selection behavior handles a click on this release; it is not an edit.
+            if (!_dragPassedThreshold)
+            {
+                _pressed = false;
+                AssociatedObject?.ClearDragFeedback();
+                return;
+            }
+
             if (_drag is { } drag)
                 drag.Confirm();
             else
@@ -382,6 +409,7 @@ public sealed partial class ElementView
             AssociatedObject?.ClearDragFeedback();
             _drag = null;
             _pressed = false;
+            _dragPassedThreshold = false;
             bool duplicate = _duplicateMode;
             bool ghostShown = _ghosts.Count > 0;
             _duplicateMode = false;

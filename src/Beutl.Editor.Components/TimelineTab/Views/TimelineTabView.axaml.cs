@@ -76,6 +76,8 @@ public sealed partial class TimelineTabView : UserControl
         ContentScroll.ScrollChanged += ContentScroll_ScrollChanged;
         TimelinePanel.AddHandler(PointerReleasedEvent, (_, _) => InvalidateElementViewport(), RoutingStrategies.Tunnel, true);
         TimelinePanel.AddHandler(PointerCaptureLostEvent, (_, _) => InvalidateElementViewport(), RoutingStrategies.Bubble, true);
+        TimelinePanel.AddHandler(PointerCaptureLostEvent, RangeSelectionCaptureLost, RoutingStrategies.Bubble, true);
+        RulerBar.AddHandler(PointerCaptureLostEvent, RangeSelectionCaptureLost, RoutingStrategies.Bubble, true);
         TimelinePanel.AddHandler(PointerMovedEvent, OnElementPointerMoved, RoutingStrategies.Tunnel, true);
         TimelinePanel.PointerExited += OnElementPointerExited;
 
@@ -126,6 +128,10 @@ public sealed partial class TimelineTabView : UserControl
     private void OnDataContextDetached(TimelineTabViewModel obj)
     {
         ClearDragReadout();
+        _rangeSelectionBase = null;
+        overlay.SelectionRange = default;
+        if (_mouseFlag == MouseFlags.RangeSelectionPressed)
+            _mouseFlag = MouseFlags.Free;
         Scale.SetFrameSelection(null);
         ViewModel = null;
         ClearElementViewport();

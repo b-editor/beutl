@@ -25,12 +25,14 @@ public sealed partial class TimelineTabViewModel
         if (kind == ElementSelectionKind.Group)
         {
             ApplySelection(DuplicateHelper.FindWithGroupSiblings(Scene, GetGroupSelectionSeeds(reference)).ToHashSet());
+            SettleSelection();
             return;
         }
 
         if (kind == ElementSelectionKind.Invert)
         {
             ApplySelection(Scene.Children.Except(_selection.SelectedElements).ToHashSet());
+            SettleSelection();
             return;
         }
 
@@ -59,6 +61,7 @@ public sealed partial class TimelineTabViewModel
         }
 
         ApplySelection(selected);
+        SettleSelection();
     }
 
     internal bool CanSelectGroup(Element? reference) => GetGroupSelectionSeeds(reference).Any();

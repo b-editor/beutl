@@ -13,6 +13,9 @@ namespace Beutl.Editor.Components.Helpers;
 
 public static class TimelineHelper
 {
+    // How far a press on a clip moves before it counts as a drag rather than a click.
+    internal const double DragThreshold = 3;
+
     internal static Vector GetScrollOffsetDelta(PointerWheelEventArgs e, bool gestureAxes, EditorConfig configuration)
     {
         Vector delta = e.Delta;
