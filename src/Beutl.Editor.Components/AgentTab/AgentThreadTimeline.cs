@@ -156,7 +156,8 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         return merged ?? entries;
     }
 
-    private static bool CanMerge(AgentTimelineEvent first, AgentTimelineEvent next) => (first, next) switch
+    // Also joins the deltas that arrive in one UI pass: see AgentThreadController.DrainPendingTimeline.
+    internal static bool CanMerge(AgentTimelineEvent first, AgentTimelineEvent next) => (first, next) switch
     {
         (AgentReasoningDelta a, AgentReasoningDelta b) =>
             a.ThreadId == b.ThreadId && a.TurnId == b.TurnId && a.ParentToolCallId == b.ParentToolCallId,
@@ -166,14 +167,14 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _ => false
     };
 
-    private static string DeltaText(AgentTimelineEvent entry) => entry switch
+    internal static string DeltaText(AgentTimelineEvent entry) => entry switch
     {
         AgentReasoningDelta reasoning => reasoning.Text,
         AgentAssistantTextDelta delta => delta.Text,
         _ => ""
     };
 
-    private static AgentTimelineEvent WithText(AgentTimelineEvent entry, string text) => entry switch
+    internal static AgentTimelineEvent WithText(AgentTimelineEvent entry, string text) => entry switch
     {
         AgentReasoningDelta reasoning => reasoning with { Text = text },
         AgentAssistantTextDelta delta => delta with { Text = text },

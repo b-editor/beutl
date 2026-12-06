@@ -95,8 +95,7 @@ public sealed partial class AgentRuntimeManager
                 bool retried = false;
                 while (true)
                 {
-                    bool canRecoverMissingSession = !retried && thread.ExternalSessionId is not null;
-                    turn.SuppressMissingSessionFailure = canRecoverMissingSession;
+                    turn.SuppressMissingSessionFailure = !retried && thread.ExternalSessionId is not null;
                     turn.SuppressedMissingSessionError = null;
 
                     AgentTurnSummary result;
@@ -115,8 +114,7 @@ public sealed partial class AgentRuntimeManager
                         result = await _bridge.RunTurnAsync(turnRequest, linked.Token).ConfigureAwait(false);
                         await FlushTimelineAsync().ConfigureAwait(false);
                     }
-                    catch (Exception ex) when (canRecoverMissingSession && !linked.IsCancellationRequested
-                        && !turn.HasAssistantActivity && AgentDiagnosticClassifier.IsMissingProviderSession(ex.Message))
+                    catch (Exception ex) when (!linked.IsCancellationRequested && turn.CanRecoverMissingSession(ex.Message))
                     {
                         thread = await RecoverMissingSessionAsync(session, projectPath, threadId, turn, linked.Token).ConfigureAwait(false);
                         retried = true;
@@ -125,9 +123,8 @@ public sealed partial class AgentRuntimeManager
 
                     if (result.Status == AgentTurnStatus.Failed)
                     {
-                        string? failureError = result.Error ?? turn.SuppressedMissingSessionError;
-                        if (canRecoverMissingSession && !linked.IsCancellationRequested
-                            && !turn.HasAssistantActivity && AgentDiagnosticClassifier.IsMissingProviderSession(failureError))
+                        if (!linked.IsCancellationRequested
+                            && turn.CanRecoverMissingSession(result.Error ?? turn.SuppressedMissingSessionError))
                         {
                             thread = await RecoverMissingSessionAsync(session, projectPath, threadId, turn, linked.Token).ConfigureAwait(false);
                             retried = true;
@@ -301,10 +298,6 @@ public sealed partial class AgentRuntimeManager
                 texts.Add(steer.Text);
         }
 
-        List<AgentUserAttachment>? attachments = request.Attachments is { Count: > 0 } ? [.. request.Attachments] : null;
-        List<AgentContextMention>? mentions = request.Mentions is { Count: > 0 } ? [.. request.Mentions] : null;
-        List<AgentSkillInstruction>? bundledSkills = request.BundledSkills is { Count: > 0 } ? [.. request.BundledSkills] : null;
-        List<string>? providerSkills = request.ProviderSkills is { Count: > 0 } ? [.. request.ProviderSkills] : null;
         AgentContextSnapshot? context = request.Context;
         bool? includeSceneContext = request.IncludeSceneContext;
         List<AgentAttachedFile>? contextAttachedFiles = context?.AttachedFiles is { Count: > 0 } ? [.. context.AttachedFiles] : null;
@@ -312,35 +305,11 @@ public sealed partial class AgentRuntimeManager
 
         foreach (AgentTurnRequest steer in steers)
         {
-            if (steer.Attachments is { Count: > 0 })
-                (attachments ??= []).AddRange(steer.Attachments);
-            if (steer.Mentions is { Count: > 0 })
-                (mentions ??= []).AddRange(steer.Mentions);
-            if (steer.BundledSkills is { Count: > 0 })
-                (bundledSkills ??= []).AddRange(steer.BundledSkills);
-            if (steer.ProviderSkills is { Count: > 0 })
-                (providerSkills ??= []).AddRange(steer.ProviderSkills);
             if (steer.Context is { } steerContext)
             {
                 context = steerContext;
-                if (steerContext.AttachedFiles is { Count: > 0 })
-                {
-                    contextAttachedFiles ??= [];
-                    foreach (AgentAttachedFile file in steerContext.AttachedFiles)
-                    {
-                        if (!contextAttachedFiles.Contains(file))
-                            contextAttachedFiles.Add(file);
-                    }
-                }
-                if (steerContext.Mentions is { Count: > 0 })
-                {
-                    contextMentions ??= [];
-                    foreach (AgentContextMention mention in steerContext.Mentions)
-                    {
-                        if (!contextMentions.Contains(mention))
-                            contextMentions.Add(mention);
-                    }
-                }
+                AddMissing(ref contextAttachedFiles, steerContext.AttachedFiles);
+                AddMissing(ref contextMentions, steerContext.Mentions);
             }
             if (steer.IncludeSceneContext is true)
                 includeSceneContext = true;
@@ -361,12 +330,36 @@ public sealed partial class AgentRuntimeManager
         {
             Text = string.Join("\n\n", texts),
             Context = context,
-            Attachments = attachments,
-            Mentions = mentions,
-            BundledSkills = bundledSkills,
-            ProviderSkills = providerSkills,
+            Attachments = Concat(request.Attachments, steers, static steer => steer.Attachments),
+            Mentions = Concat(request.Mentions, steers, static steer => steer.Mentions),
+            BundledSkills = Concat(request.BundledSkills, steers, static steer => steer.BundledSkills),
+            ProviderSkills = Concat(request.ProviderSkills, steers, static steer => steer.ProviderSkills),
             IncludeSceneContext = includeSceneContext
         };
+
+        static List<T>? Concat<T>(
+            IReadOnlyList<T>? first, AgentTurnRequest[] steers, Func<AgentTurnRequest, IReadOnlyList<T>?> select)
+        {
+            List<T>? all = first is { Count: > 0 } ? [.. first] : null;
+            foreach (AgentTurnRequest steer in steers)
+            {
+                if (select(steer) is { Count: > 0 } items)
+                    (all ??= []).AddRange(items);
+            }
+            return all;
+        }
+
+        static void AddMissing<T>(ref List<T>? list, IReadOnlyList<T>? items)
+        {
+            if (items is not { Count: > 0 })
+                return;
+            list ??= [];
+            foreach (T item in items)
+            {
+                if (!list.Contains(item))
+                    list.Add(item);
+            }
+        }
     }
 
     public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(

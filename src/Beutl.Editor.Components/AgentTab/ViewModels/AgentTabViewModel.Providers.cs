@@ -44,13 +44,7 @@ internal sealed partial class AgentTabViewModel
         try
         {
             var providers = _host.GetProviders();
-            var configuredPresets = providers
-                .Select(provider => AgentProviderPresets.FindForProvider(provider)?.Id)
-                .OfType<string>()
-                .ToHashSet(StringComparer.Ordinal);
-            var setupCandidates = AgentProviderPresets.All
-                .Where(preset => !configuredPresets.Contains(preset.Id))
-                .ToArray();
+            var setupCandidates = AgentProviderPresets.Unconfigured(providers);
             var (probes, models, setupProbes) = await Task.Run(async () => (
                 await Task.WhenAll(providers.Select(provider => _host.Runtime.ProbeProviderAsync(provider, ct))),
                 await Task.WhenAll(providers.Select(provider => _host.Runtime.GetKnownModelsAsync(provider, ct))),

@@ -469,48 +469,18 @@ internal sealed partial class AgentThreadController : AgentBindable
         for (int i = 0; i < batch.Count; i++)
         {
             var (turn, entry) = batch[i];
-            entry = entry switch
+            StringBuilder? merged = null;
+            while (i + 1 < batch.Count && batch[i + 1].Turn == turn
+                && AgentThreadTimeline.CanMerge(entry, batch[i + 1].Entry))
             {
-                AgentAssistantTextDelta first => CoalesceDeltas(batch, ref i, turn, first,
-                    static (a, b) => b.ThreadId == a.ThreadId && b.TurnId == a.TurnId
-                        && b.ParentToolCallId == a.ParentToolCallId && b.MessageId == a.MessageId,
-                    static item => item.Text,
-                    static (item, text) => item with { Text = text }),
-                AgentReasoningDelta first => CoalesceDeltas(batch, ref i, turn, first,
-                    static (a, b) => b.ThreadId == a.ThreadId && b.TurnId == a.TurnId
-                        && b.ParentToolCallId == a.ParentToolCallId,
-                    static item => item.Text,
-                    static (item, text) => item with { Text = text }),
-                _ => entry
-            };
-            Receive(turn, entry);
+                merged ??= new StringBuilder(AgentThreadTimeline.DeltaText(entry));
+                merged.Append(AgentThreadTimeline.DeltaText(batch[++i].Entry));
+            }
+            Receive(turn, merged is null ? entry : AgentThreadTimeline.WithText(entry, merged.ToString()));
         }
 
         if (!_pendingTimeline.IsEmpty && Interlocked.Exchange(ref _drainScheduled, 1) == 0)
             Dispatcher.UIThread.Post(DrainPendingTimeline, DispatcherPriority.Normal);
-    }
-
-    private static TDelta CoalesceDeltas<TDelta>(
-        List<(ActiveTurn Turn, AgentTimelineEvent Entry)> batch,
-        ref int index,
-        ActiveTurn turn,
-        TDelta first,
-        Func<TDelta, TDelta, bool> canMerge,
-        Func<TDelta, string> getText,
-        Func<TDelta, string, TDelta> withText)
-        where TDelta : AgentTimelineEvent
-    {
-        StringBuilder? merged = null;
-        while (index + 1 < batch.Count
-            && batch[index + 1].Turn == turn
-            && batch[index + 1].Entry is TDelta next
-            && canMerge(first, next))
-        {
-            merged ??= new StringBuilder(getText(first));
-            merged.Append(getText(next));
-            index++;
-        }
-        return merged is not null ? withText(first, merged.ToString()) : first;
     }
 
     private void Receive(ActiveTurn turn, AgentTimelineEvent entry)

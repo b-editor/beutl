@@ -53,10 +53,7 @@ public sealed partial class AgentRuntimeManager
                         }
                         turn.UserMessageRecorded = true;
                     }
-                    else if (entry is AgentTurnFailed failed
-                        && turn.SuppressMissingSessionFailure
-                        && !turn.HasAssistantActivity
-                        && AgentDiagnosticClassifier.IsMissingProviderSession(failed.Error))
+                    else if (entry is AgentTurnFailed failed && turn.CanRecoverMissingSession(failed.Error))
                     {
                         turn.SuppressedMissingSessionError = failed.Error;
                         item.Completion?.TrySetResult();

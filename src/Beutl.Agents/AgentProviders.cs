@@ -91,34 +91,31 @@ public static class AgentProviderPresets
             "uv tool install mistral-vibe"),
     ];
 
-    public static AgentProviderPreset? Find(string id)
+    public static AgentProviderPreset? Find(string? id)
         => string.IsNullOrWhiteSpace(id)
             ? null
             : All.FirstOrDefault(preset => string.Equals(preset.Id, id.Trim(), StringComparison.Ordinal));
 
     public static AgentProviderPreset? FindForProvider(AgentProviderDescriptor provider)
-    {
-        string? command = CommandName(provider.Command);
-        if (command is not null
-            && All.FirstOrDefault(preset => string.Equals(preset.Command, command, StringComparison.OrdinalIgnoreCase)) is { } byCommand)
-        {
-            return byCommand;
-        }
+        => FindByCommand(provider.Command) ?? Find(provider.Id);
 
-        return Find(provider.Id);
+    // The presets that none of the providers is set up as, by its command or its id.
+    public static AgentProviderPreset[] Unconfigured(IEnumerable<AgentProviderDescriptor> providers)
+    {
+        HashSet<string> configured = providers
+            .Select(provider => FindForProvider(provider)?.Id)
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+        return [.. All.Where(preset => !configured.Contains(preset.Id))];
     }
 
     public static AgentProviderBrand ResolveBrand(string? id, string? command)
-    {
-        if (!string.IsNullOrWhiteSpace(id) && Find(id) is { } byId)
-            return byId.Brand;
+        => (Find(id) ?? FindByCommand(command))?.Brand ?? AgentProviderBrand.Acp;
 
-        string? name = CommandName(command);
-        return name is null
-            ? AgentProviderBrand.Acp
-            : All.FirstOrDefault(preset => string.Equals(preset.Command, name, StringComparison.OrdinalIgnoreCase))?.Brand
-              ?? AgentProviderBrand.Acp;
-    }
+    private static AgentProviderPreset? FindByCommand(string? command)
+        => CommandName(command) is { } name
+            ? All.FirstOrDefault(preset => string.Equals(preset.Command, name, StringComparison.OrdinalIgnoreCase))
+            : null;
 
     private static string? CommandName(string? command)
     {

@@ -58,7 +58,7 @@ internal sealed class AgentImagePreview : IDisposable
 
     public static AgentImagePreview? FromFile(string path, string caption, Func<string, bool>? canOpen = null)
     {
-        if (canOpen?.Invoke(path) == false || !ValidateFile(path, AgentAttachment.MaxImageBytes))
+        if (canOpen?.Invoke(path) == false || !Validate(() => File.OpenRead(path), AgentAttachment.MaxImageBytes))
             return null;
         return new AgentImagePreview(
             () => canOpen?.Invoke(path) != false ? AgentAttachment.DecodeThumbnail(path) : null,
@@ -89,20 +89,6 @@ internal sealed class AgentImagePreview : IDisposable
             () => Decode(Open, MaxToolImageBytes, MaxToolThumbnailWidth, MaxToolThumbnailHeight),
             caption, path,
             () => Decode(Open, MaxToolImageBytes));
-    }
-
-    private static bool ValidateFile(string path, long maxBytes)
-    {
-        try
-        {
-            using Stream stream = File.OpenRead(path);
-            AiImageDecodeValidator.ValidateEncoded(stream, maxBytes);
-            return true;
-        }
-        catch (Exception ex) when (IsImageFailure(ex))
-        {
-            return false;
-        }
     }
 
     private static bool Validate(Func<Stream?> open, long maxBytes)
