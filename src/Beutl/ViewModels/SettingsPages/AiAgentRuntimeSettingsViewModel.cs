@@ -35,7 +35,7 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         AiAgentConfig config, Action? refreshAgentProviders = null, bool probesProviders = true)
     {
         _config = config;
-        _refreshAgentProviders = refreshAgentProviders;
+        _refreshAgentProviders = probesProviders ? refreshAgentProviders : null;
         _probesProviders = probesProviders;
         _probe.DisposeWith(_disposables);
         DefaultModel = BindText(config.DefaultModel);
