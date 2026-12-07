@@ -247,6 +247,33 @@ public sealed class HostedGitLfsTransferAgentTests
     }
 
     [Test]
+    public async Task Does_not_retry_a_quota_429()
+    {
+        var file = new VirtualFile(9);
+        var server = new TusServer(file) { QuotaResponses = 1 };
+        (_, List<JsonElement> messages) = await RunAsync(server, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ErrorMessage(messages), Does.Contain("HTTP 429"));
+            Assert.That(ErrorMessage(messages), Does.Contain("quota"));
+            Assert.That(server.Published, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Retries_a_non_quota_429()
+    {
+        var file = new VirtualFile(9);
+        var server = new TusServer(file) { RateLimitedResponses = 1 };
+        (_, List<JsonElement> messages) = await RunAsync(server, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(server.Published, Is.True);
+            Assert.That(Completion(messages).TryGetProperty("error", out _), Is.False);
+        });
+    }
+
+    [Test]
     public async Task Reports_the_retryable_status_when_a_part_never_succeeds()
     {
         var file = new VirtualFile(9);
@@ -492,6 +519,8 @@ public sealed class HostedGitLfsTransferAgentTests
         public int LockedResponses { get; set; }
         public int UnavailablePatches { get; set; }
         public int TransportFailures { get; set; }
+        public int QuotaResponses { get; set; }
+        public int RateLimitedResponses { get; set; }
         public int ProxyErrors { get; set; }
         public bool RedirectCreation { get; init; }
         public Func<Stream> MismatchBody { get; init; } = () => new MemoryStream("LFS SHA-256 mismatch"u8.ToArray());
@@ -565,6 +594,22 @@ public sealed class HostedGitLfsTransferAgentTests
             }
 
             Assert.That(request.Method, Is.EqualTo(HttpMethod.Patch));
+            if (QuotaResponses > 0)
+            {
+                QuotaResponses--;
+                HttpResponseMessage quota = Tus(HttpStatusCode.TooManyRequests);
+                quota.Content = new StringContent("Account storage quota exceeded");
+                return quota;
+            }
+
+            if (RateLimitedResponses > 0)
+            {
+                RateLimitedResponses--;
+                HttpResponseMessage limited = Tus(HttpStatusCode.TooManyRequests);
+                limited.Content = new StringContent("slow down");
+                return limited;
+            }
+
             if (TransportFailures > 0)
             {
                 TransportFailures--;

@@ -303,7 +303,14 @@ internal static partial class HostedGitLfsTransferAgent
 
             // Another request still holds this part; the server says when to try again.
             retryAfter = response.Headers.RetryAfter?.Delta;
-            if (response.StatusCode is not (HttpStatusCode.Conflict or HttpStatusCode.Locked)
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                // A quota limit can share 429 with ordinary rate limiting. Only the latter is transient.
+                string failure = await FailureAsync(response, upload.Time, cancellationToken);
+                if (failure.Contains("quota", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(failure);
+            }
+            else if (response.StatusCode is not (HttpStatusCode.Conflict or HttpStatusCode.Locked)
                 && !Retryable(response.StatusCode))
             {
                 throw new InvalidOperationException(await FailureAsync(response, upload.Time, cancellationToken));
