@@ -21,20 +21,23 @@ internal sealed class BrowserAdBlockFilterStore
     private readonly string _cachePath;
     private readonly HttpClient _client;
     private readonly Func<string, CancellationToken, Task<BrowserAdBlockRules>> _parseRules;
+    private readonly TimeProvider _time;
     private readonly SemaphoreSlim _updateLock = new(1, 1);
     private readonly object _stateLock = new();
     private LoadRequest? _request;
+    private LoadRequest? _refreshing;
     private PublishedFilters? _current;
     internal BrowserAdBlockRules? Current { get { lock (_stateLock) return _current?.Rules; } }
     internal DateTimeOffset? UpdatedAt { get { lock (_stateLock) return _current?.UpdatedAt; } }
     internal event Action? Changed;
 
     internal BrowserAdBlockFilterStore(string cachePath, HttpClient? client = null,
-        Func<string, CancellationToken, Task<BrowserAdBlockRules>>? parseRules = null)
+        Func<string, CancellationToken, Task<BrowserAdBlockRules>>? parseRules = null, TimeProvider? timeProvider = null)
     {
         _cachePath = cachePath;
         _client = client ?? Client;
         _parseRules = parseRules ?? ((text, token) => Task.Run(() => BrowserAdBlockRules.Parse(text), token));
+        _time = timeProvider ?? TimeProvider.System;
     }
 
     internal static string[] ParseUrls(string text)
@@ -69,22 +72,47 @@ internal sealed class BrowserAdBlockFilterStore
         {
             if (!update && _request is { } pending && SourcesMatch(pending.Urls, urls)
                 && !pending.Completion.Task.IsFaulted && !pending.Completion.Task.IsCanceled)
-                return pending.Completion.Task;
-
-            // Each request object is a distinct generation, including forced updates to
-            // the same URLs. Install its URL/task pair before starting any asynchronous work.
-            request = new LoadRequest(urls);
-            _request = request;
-            if (!update && _current is { } current && SourcesMatch(current.Urls, urls))
             {
-                request.Completion.SetResult(current.Rules);
-                servedFromCache = true;
-                staleCache = IsStale(current.UpdatedAt);
+                // A completed generation outlives its cache's freshness: recheck the age so a store kept
+                // open across days still refreshes, and a later load retries a failed refresh. A refresh
+                // already in flight is joined as it is; a new one takes a completed generation of its own
+                // so the cached rules still go out at once.
+                if (pending.Completion.Task.IsCompleted && _refreshing == null
+                    && _current is { } aged && SourcesMatch(aged.Urls, urls) && IsStale(aged.UpdatedAt))
+                {
+                    request = new LoadRequest(urls);
+                    request.Completion.SetResult(aged.Rules);
+                    Supersede(request);
+                    servedFromCache = true;
+                    staleCache = true;
+                }
+                else return pending.Completion.Task;
+            }
+            else
+            {
+                // Each request object is a distinct generation, including forced updates to
+                // the same URLs. Install its URL/task pair before starting any asynchronous work.
+                request = new LoadRequest(urls);
+                Supersede(request);
+                if (!update && _current is { } current && SourcesMatch(current.Urls, urls))
+                {
+                    request.Completion.SetResult(current.Rules);
+                    servedFromCache = true;
+                    staleCache = IsStale(current.UpdatedAt);
+                }
             }
         }
         if (!servedFromCache) _ = RunRequestAsync(request, update, cancellationToken);
         else if (staleCache) _ = AutoUpdateAsync(request, cancellationToken);
         return request.Completion.Task;
+    }
+
+    // Installs the generation and stops the previous one's background refresh, so a newer subscription
+    // does not wait behind an obsolete download for the update lock.
+    private void Supersede(LoadRequest request)
+    {
+        if (_request is { } previous && !ReferenceEquals(previous, request)) previous.RefreshCancellation.Cancel();
+        _request = request;
     }
 
     private static bool SourcesMatch(string[]? cached, string[] requested) =>
@@ -122,22 +150,33 @@ internal sealed class BrowserAdBlockFilterStore
 
     // A stale cache is served at once and refreshed in the background. The refresh keeps the serving
     // request's generation until it publishes, so a newer subscription cancels it like any other
-    // download. A failed refresh leaves the cached rules in force; a new subscription or a restart
-    // tries again.
+    // download. A failed refresh leaves the cached rules in force; a later load tries again.
     private async Task AutoUpdateAsync(LoadRequest request, CancellationToken cancellationToken)
     {
+        lock (_stateLock) { _refreshing = request; }
         try
         {
-            await DownloadAsync(request, cancellationToken, replaceGeneration: true).ConfigureAwait(false);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, request.RefreshCancellation.Token);
+            await DownloadAsync(request, linked.Token, replaceGeneration: true).ConfigureAwait(false);
             Changed?.Invoke();
         }
         catch (Exception)
         {
             // The cached rules keep blocking; a background failure is not reported.
         }
+        finally
+        {
+            lock (_stateLock) { if (ReferenceEquals(_refreshing, request)) _refreshing = null; }
+        }
     }
 
-    private static bool IsStale(DateTimeOffset updatedAt) => DateTimeOffset.UtcNow - updatedAt >= AutoUpdateInterval;
+    // A timestamp ahead of the clock (a correction, or another instance's faster clock on a shared home)
+    // must not pass as fresh, or the skew would suppress refreshes until the clock catches up.
+    private bool IsStale(DateTimeOffset updatedAt)
+    {
+        TimeSpan age = _time.GetUtcNow() - updatedAt;
+        return age >= AutoUpdateInterval || age < TimeSpan.Zero;
+    }
 
     private async Task<PublishedFilters?> ReadCacheAsync(LoadRequest request, CancellationToken cancellationToken)
     {
@@ -205,7 +244,7 @@ internal sealed class BrowserAdBlockFilterStore
             BrowserAdBlockRules rules = await _parseRules(combined, cancellationToken).ConfigureAwait(false);
             if (rules.SupportedCount == 0) throw new InvalidDataException(Strings.BrowserAdBlockInvalidList);
             EnsureCurrent(request, cancellationToken);
-            DateTimeOffset now = DateTimeOffset.UtcNow;
+            DateTimeOffset now = _time.GetUtcNow();
             Directory.CreateDirectory(Path.GetDirectoryName(_cachePath)!);
             await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(new Cache(1, request.Urls, now, combined)), cancellationToken).ConfigureAwait(false);
             var filters = new PublishedFilters(request.Urls, rules, now);
@@ -268,5 +307,7 @@ internal sealed class BrowserAdBlockFilterStore
     {
         internal string[] Urls { get; } = urls;
         internal TaskCompletionSource<BrowserAdBlockRules> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Cancels only this generation's background refresh when a newer subscription supersedes it.
+        internal CancellationTokenSource RefreshCancellation { get; } = new();
     }
 }

@@ -420,36 +420,86 @@ public class BrowserAdBlockFilterConcurrencyTests
     }
 
     [Test]
-    public async Task FailedStaleRefreshKeepsTheCachedRules()
+    public async Task FailedStaleRefreshKeepsTheCachedRulesAndALaterLoadRetries()
     {
         string root = NewRoot();
         string path = Path.Combine(root, "filters.json");
         DateTimeOffset updatedAt = DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1);
         await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl], "[Adblock Plus 2.0]\n||original-ad.test^", updatedAt);
         string saved = await File.ReadAllTextAsync(path);
-        var attempted = Completion<bool>();
+        var first = Completion<bool>();
+        var second = Completion<bool>();
         int requests = 0;
         using var client = new HttpClient(new Handler((request, _) =>
         {
-            Interlocked.Increment(ref requests);
-            attempted.TrySetResult(true);
+            (Interlocked.Increment(ref requests) == 1 ? first : second).TrySetResult(true);
             throw new HttpRequestException("Subscription unavailable.");
         }));
         var store = new BrowserAdBlockFilterStore(path, client);
         try
         {
             BrowserAdBlockRules cached = await store.GetAsync([OriginalUrl]).WaitAsync(Timeout);
-            Assert.That(await attempted.Task.WaitAsync(Timeout), Is.True);
-            Assert.That(await store.GetAsync([OriginalUrl]), Is.SameAs(cached));
+            Assert.That(await first.Task.WaitAsync(Timeout), Is.True);
             Assert.Multiple(() =>
             {
                 Assert.That(store.Current, Is.SameAs(cached));
                 Assert.That(store.UpdatedAt, Is.EqualTo(updatedAt));
-                Assert.That(requests, Is.EqualTo(1));
+            });
+            // The failed refresh did not fault the serving generation: a later load still gets the
+            // cache at once and starts the retry.
+            Assert.That(await store.GetAsync([OriginalUrl]), Is.SameAs(cached));
+            Assert.That(await second.Task.WaitAsync(Timeout), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(requests, Is.EqualTo(2));
+                Assert.That(store.Current, Is.SameAs(cached));
+                Assert.That(store.UpdatedAt, Is.EqualTo(updatedAt));
             });
             Assert.That(await File.ReadAllTextAsync(path), Is.EqualTo(saved));
         }
         finally { DeleteRoot(root); }
+    }
+
+    [Test]
+    public async Task SupersedingSubscriptionCancelsTheObsoleteRefreshDownload()
+    {
+        string root = NewRoot();
+        string path = Path.Combine(root, "filters.json");
+        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl],
+            "[Adblock Plus 2.0]\n||original-ad.test^",
+            DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1));
+        var entered = Completion<bool>();
+        var requests = new ConcurrentQueue<string>();
+        using var client = new HttpClient(new Handler(async (request, cancellationToken) =>
+        {
+            string url = request.RequestUri!.AbsoluteUri;
+            requests.Enqueue(url);
+            if (url == OriginalUrl)
+            {
+                entered.TrySetResult(true);
+                // Outlives the test timeout unless supersession cancels the refresh's token.
+                await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+                return Response("original");
+            }
+            return Response("selected");
+        }));
+        var store = new BrowserAdBlockFilterStore(path, client);
+        var published = new ConcurrentQueue<BrowserAdBlockRules?>();
+        store.Changed += () => published.Enqueue(store.Current);
+        Task<BrowserAdBlockRules> cached = store.GetAsync([OriginalUrl]);
+        try
+        {
+            BrowserAdBlockRules served = await cached.WaitAsync(Timeout);
+            Assert.That(await entered.Task.WaitAsync(Timeout), Is.True);
+            BrowserAdBlockRules selected = await store.UpdateAsync([SelectedUrl], CancellationToken.None).WaitAsync(Timeout);
+            Assert.Multiple(() =>
+            {
+                Assert.That(store.Current, Is.SameAs(selected));
+                Assert.That(published, Is.EqualTo(new[] { served, selected }));
+                Assert.That(requests, Is.EqualTo(new[] { OriginalUrl, SelectedUrl }));
+            });
+        }
+        finally { await DrainAsync(cached); DeleteRoot(root); }
     }
 
     private static string NewRoot() => Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
