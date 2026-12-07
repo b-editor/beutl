@@ -224,19 +224,23 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
             }
         }
 
-        // When the caller's edit is still on the undo stack, use its stack position directly.
-        // When a branched undo removed it, fall back to its commit-order sequence so earlier
-        // transactions (including gestures created with higher Id values) are never reported as new.
+        // Use the caller's latest committed commit-order sequence as the cutoff (even if an older
+        // self-edit survives on the undo stack after a newer self-edit was undone), and include
+        // pending outside work from open edit sessions so in-flight user adjustments are not missed.
         long? lastCommittedSelfSequence = callerOrigin is null ? null : history.GetLastCommittedSequence(callerOrigin);
-        HistoryTransaction[] outside = callerOrigin is null
-            ? undo
-            : lastSelfIndex >= 0
-                ? [.. undo.Skip(lastSelfIndex + 1).Where(transaction => !transaction.Origin.IsSameActor(callerOrigin))]
-                : lastCommittedSelfSequence is { } cutoff
-                    ? [.. undo.Where(transaction => transaction.CommitSequence > cutoff && !transaction.Origin.IsSameActor(callerOrigin))]
-                    : [.. undo.Where(transaction => !transaction.Origin.IsSameActor(callerOrigin))];
+        IEnumerable<(HistoryTransaction Transaction, bool Pending)> committedOutside = callerOrigin is null
+            ? undo.Select(transaction => (Transaction: transaction, Pending: false))
+            : lastCommittedSelfSequence is { } cutoff
+                ? undo.Where(transaction => transaction.CommitSequence > cutoff && !transaction.Origin.IsSameActor(callerOrigin))
+                    .Select(transaction => (Transaction: transaction, Pending: false))
+                : undo.Where(transaction => !transaction.Origin.IsSameActor(callerOrigin))
+                    .Select(transaction => (Transaction: transaction, Pending: false));
+        IEnumerable<(HistoryTransaction Transaction, bool Pending)> pendingOutside = history.GetPendingTransactionsSnapshot()
+            .Where(transaction => callerOrigin is null || !transaction.Origin.IsSameActor(callerOrigin))
+            .Select(transaction => (Transaction: transaction, Pending: true));
+        (HistoryTransaction Transaction, bool Pending)[] outside = [.. committedOutside.Concat(pendingOutside)];
 
-        HistoryTransaction[] selected;
+        (HistoryTransaction Transaction, bool Pending)[] selected;
         if (sinceLastSelfEdit)
         {
             // Keep the most recent limit, still in chronological order.
@@ -244,13 +248,14 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
         }
         else
         {
-            selected = undo.Length <= limit ? undo : undo[^limit..];
+            HistoryTransaction[] undoSelected = undo.Length <= limit ? undo : undo[^limit..];
+            selected = [.. undoSelected.Select(transaction => (Transaction: transaction, Pending: false))];
         }
 
         Scene? scene = session.Root as Scene;
         var entries = new HistoryEntrySummary[selected.Length];
         for (int i = 0; i < selected.Length; i++)
-            entries[i] = ToSummary(selected[i], includeChanges, scene)!;
+            entries[i] = ToSummary(selected[i].Transaction, includeChanges, scene, selected[i].Pending)!;
 
         int externalCount = callerOrigin is null ? 0 : outside.Length;
         bool hasSelfEdit = lastSelfIndex >= 0;
@@ -330,15 +335,15 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
     }
 
     private static HistoryEntrySummary? ToSummary(
-        HistoryTransaction? transaction, bool includeChanges = false, Scene? scene = null)
+        HistoryTransaction? transaction, bool includeChanges = false, Scene? scene = null, bool pending = false)
     {
         return transaction is null
             ? null
             : new HistoryEntrySummary(
                 transaction.Id.ToString(CultureInfo.InvariantCulture),
-                transaction.DisplayName ?? transaction.Name,
+                transaction.DisplayName ?? transaction.Name ?? (pending ? "Pending edit" : null),
                 HistoryChangeSummarizer.ToOriginSummary(transaction.Origin),
-                transaction.Timestamp,
+                transaction.Timestamp == default ? null : transaction.Timestamp,
                 includeChanges ? HistoryChangeSummarizer.Summarize(transaction, scene) : null,
                 transaction.OperationCount);
     }

@@ -728,6 +728,72 @@ public sealed class HistoryToolsTests
         });
     }
 
+    [Test]
+    public async Task Read_history_since_last_self_edit_uses_latest_committed_self_boundary_even_when_an_older_self_edit_survives()
+    {
+        Scene scene = CreateSceneWithElement(out Element element);
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        (AgentToolkitTestSession session, EditTools edits, HistoryTools history) = CreateTools(scene);
+        using AgentToolkitTestSession ownedSession = session;
+
+        // A1 -> U2 -> A3 -> undo A3 -> U4. A1 survives on the undo stack, but U2 predates A3.
+        using (HistoryOriginScope.Enter(agent))
+            edits.ApplyEdit(patch: StartPatch(element, MediaTime.FromSeconds(2)), schemaVersion: SchemaVersion.Current);
+        element.Length.Value = MediaTime.FromSeconds(3);
+        session.History.Commit("U2 before A3");
+        using (HistoryOriginScope.Enter(agent))
+            edits.ApplyEdit(patch: StartPatch(element, MediaTime.FromSeconds(4)), schemaVersion: SchemaVersion.Current);
+        Assert.That(session.History.Undo(), Is.True);
+        element.Length.Value = MediaTime.FromSeconds(5);
+        session.History.Commit("U4 after A3");
+
+        ToolResult<HistoryStateResponse> state;
+        using (HistoryOriginScope.Enter(agent))
+            state = await history.ReadHistory(sinceLastSelfEdit: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(state.IsSuccess, Is.True, state.Error?.Message);
+            Assert.That(state.Value!.HasSelfEditInHistory, Is.True);
+            Assert.That(state.Value.Entries!.Select(entry => entry.Name),
+                Is.EqualTo(new[] { "U4 after A3" }), "U2 predated A3 and must not reappear as a new edit.");
+            Assert.That(state.Value.ExternalEditsSinceLastSelfEditCount, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Read_history_since_last_self_edit_includes_pending_edits_in_an_open_user_session()
+    {
+        Scene scene = CreateSceneWithElement(out Element element);
+        element.Name.Value = "Title";
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        (AgentToolkitTestSession session, EditTools edits, HistoryTools history) = CreateTools(scene);
+        using AgentToolkitTestSession ownedSession = session;
+
+        using (HistoryOriginScope.Enter(agent))
+            edits.ApplyEdit(patch: StartPatch(element, MediaTime.FromSeconds(2)), schemaVersion: SchemaVersion.Current);
+
+        using EditSession gesture = session.History.BeginEdit("Open user drag");
+        using (gesture.Enter())
+            element.Length.Value = MediaTime.FromSeconds(6);
+
+        ToolResult<HistoryStateResponse> state;
+        using (HistoryOriginScope.Enter(agent))
+            state = await history.ReadHistory(sinceLastSelfEdit: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(state.IsSuccess, Is.True, state.Error?.Message);
+            Assert.That(state.Value!.HasExternalEditsSinceLastSelfEdit, Is.True);
+            Assert.That(state.Value.ExternalEditsSinceLastSelfEditCount, Is.EqualTo(1));
+            Assert.That(state.Value.Entries, Has.Count.EqualTo(1));
+            Assert.That(state.Value.Entries![0].Origin?.Kind, Is.EqualTo("user"));
+            Assert.That(state.Value.Entries[0].Changes,
+                Has.Some.Matches<HistoryChangeSummary>(change => change?.Property == nameof(Element.Length)));
+            Assert.That(session.History.IsEditing, Is.True, "Reading history must not close the user's open edit session.");
+        });
+    }
+
     private static (AgentToolkitTestSession Session, EditTools Edits, HistoryTools History) CreateTools(Scene scene)
     {
         var session = new AgentToolkitTestSession(scene);

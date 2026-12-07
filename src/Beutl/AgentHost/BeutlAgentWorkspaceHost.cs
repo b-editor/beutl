@@ -361,29 +361,27 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             }
         }
 
-        // Use stack position when this thread's edit is still on the undo stack; fall back to its
-        // commit-order sequence after a branched undo so earlier gestures are never reported as new.
-        long? lastSelfSequence = lastSelfIndex >= 0
-            ? undo[lastSelfIndex].CommitSequence
-            : history.GetLastCommittedSequence(self);
+        // Use this thread's latest committed commit-order sequence as the cutoff (even if an older
+        // self-edit survives on the undo stack after a newer self-edit was undone), and bound to
+        // the last 10 transactions before building change summaries on the UI thread.
+        long? lastSelfSequence = history.GetLastCommittedSequence(self)
+                                 ?? (lastSelfIndex >= 0 ? undo[lastSelfIndex].CommitSequence : null);
         int undoneSelfCount = redo.Count(transaction => transaction.Origin.IsSameActor(self));
 
         Scene scene = editor.Scene;
         List<AgentManualEditSummary>? edits = null;
         if (lastSelfSequence is { } cutoff)
         {
-            IEnumerable<HistoryTransaction> committedOutside = lastSelfIndex >= 0
-                ? undo.Skip(lastSelfIndex + 1).Where(transaction => !transaction.Origin.IsSameActor(self))
-                : undo.Where(transaction => transaction.CommitSequence > cutoff && !transaction.Origin.IsSameActor(self));
-            IEnumerable<AgentManualEditSummary> outside = committedOutside
-                .Select(transaction => SummarizeEdit(transaction, scene))
+            IEnumerable<(HistoryTransaction Transaction, bool Pending)> outside = undo
+                .Where(transaction => transaction.CommitSequence > cutoff && !transaction.Origin.IsSameActor(self))
+                .Select(transaction => (Transaction: transaction, Pending: false))
                 .Concat(history.GetPendingTransactionsSnapshot()
                     .Where(transaction => !transaction.Origin.IsSameActor(self))
-                    .Select(transaction => SummarizeEdit(transaction, scene, pending: true)));
-            foreach (AgentManualEditSummary edit in outside.TakeLast(10))
+                    .Select(transaction => (Transaction: transaction, Pending: true)));
+            foreach ((HistoryTransaction transaction, bool pending) in outside.TakeLast(10))
             {
                 edits ??= [];
-                edits.Add(edit);
+                edits.Add(SummarizeEdit(transaction, scene, pending));
             }
         }
 
