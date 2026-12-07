@@ -1,13 +1,62 @@
 ﻿using System.ComponentModel;
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Editor;
+using Beutl.ProjectSystem;
 using ModelContextProtocol.Server;
 
 namespace Beutl.AgentToolkit.Tools;
 
-public sealed record HistoryEntrySummary(string Id, string? Name);
+public sealed record HistoryOriginSummary(
+    string Kind,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ThreadId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? TurnId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ClientId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ClientName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? SessionId = null);
+
+public sealed record HistoryChangeSummary(
+    string Kind,
+    string Description,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? TargetId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? TargetType = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? TargetName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Property = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? OldValue = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? NewValue = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? Items = null,
+    // The owning element, kept apart from the target so editing a nested object does not hide
+    // which object changed nor which element the reader has to look at.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ElementId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ElementName = null);
+
+public sealed record HistoryEntrySummary(
+    string Id,
+    string? Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    HistoryOriginSummary? Origin = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    DateTimeOffset? Timestamp = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<HistoryChangeSummary>? Changes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? OperationCount = null);
 
 public sealed record HistoryStateResponse(
     IReadOnlyList<HistoryEntrySummary> Applied,
@@ -17,7 +66,19 @@ public sealed record HistoryStateResponse(
     int RedoCount,
     HistoryEntrySummary? NextUndo,
     HistoryEntrySummary? NextRedo,
-    string Message);
+    string Message,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<HistoryEntrySummary>? Entries = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    HistoryOriginSummary? CallerOrigin = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    bool? HasExternalEditsSinceLastSelfEdit = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? ExternalEditsSinceLastSelfEditCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    bool? HasSelfEditInHistory = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? LastSelfEditId = null);
 
 [McpServerToolType]
 public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
@@ -45,17 +106,25 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
     }
 
     [McpServerTool(Name = "read_history")]
-    [Description("Reports the active session's undo/redo depth and the names of the next transaction in each direction without undoing or redoing anything. Pending editor work is flushed first so the reported stack is current. Call this before undo when you need to know what a step would revert. In a LiveEditor session, that flush runs through the shared history guard; preview playback is paused and drained first only when pending work can mutate history.")]
+    [Description("Reports the active session's undo/redo depth and the names of the next transaction in each direction without undoing or redoing anything. Pending editor work is flushed first so the reported stack is current. Call this before undo when you need to know what a step would revert. Pass sinceLastSelfEdit=true to get only the edits other actors (the user, another agent thread, another MCP client) made after this caller's own last edit, with their change details, so manual edits made between turns are not overwritten by mistake. Every entry carries its origin kind (user, agent_turn, external_mcp, file_session), timestamp and operation count; callerOrigin identifies the caller, and hasExternalEditsSinceLastSelfEdit, externalEditsSinceLastSelfEditCount, hasSelfEditInHistory and lastSelfEditId summarize the stack relative to it. limit caps the returned entries (0..100). In a LiveEditor session, that flush runs through the shared history guard; preview playback is paused and drained first only when pending work can mutate history.")]
     public ValueTask<ToolResult<HistoryStateResponse>> ReadHistory(
+        [Description("When true, return only the transactions other actors made after this caller's own last edit, newest limit kept in chronological order. Defaults to false (the most recent transactions of the whole stack).")]
+        bool sinceLastSelfEdit = false,
+        [Description("Maximum number of history entries to return, clamped to 0..100. Defaults to 20.")]
+        int limit = 20,
+        [Description("Whether entries include their change summaries. Defaults to true when sinceLastSelfEdit is true, otherwise false.")]
+        bool? includeChanges = null,
         CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(async () =>
         {
             IEditingSession session = sessions.RequireSession();
+            int entryLimit = Math.Clamp(limit, 0, 100);
+            bool withChanges = includeChanges ?? sinceLastSelfEdit;
             return await ExecuteHistoryOperationAsync(
                 session,
                 history => history.HasPendingOperations,
-                history => CreateState(history, [], "History state only; nothing was changed."),
+                history => CreateReadState(session, history, sinceLastSelfEdit, entryLimit, withChanges),
                 cancellationToken).ConfigureAwait(false);
         });
     }
@@ -127,6 +196,95 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
             message);
     }
 
+    private static HistoryStateResponse CreateReadState(
+        IEditingSession session,
+        HistoryManager history,
+        bool sinceLastSelfEdit,
+        int limit,
+        bool includeChanges)
+    {
+        // Inside the operation the ambient origin is the caller's: a live binding re-enters it on the
+        // UI thread, and a file session enters its own. Fall back to the file session's identity for
+        // a session that does not enter a scope.
+        HistoryOrigin? callerOrigin = HistoryOriginScope.Current;
+        if (callerOrigin is null && session is FileEditingSession fileSession)
+            callerOrigin = HistoryOrigin.ForFileSession(fileSession.SessionId);
+
+        // One atomic read of the whole stack relative to the caller: its own last edit, the
+        // commit-order boundary it left behind, and every later outside edit, including pending
+        // work from open edit sessions.
+        HistoryOutsideEditsSnapshot snapshot = history.CaptureOutsideEditsSnapshot(callerOrigin);
+        HistoryTransactionSnapshot[] outside = snapshot.OutsideEdits;
+
+        HistoryTransactionSnapshot[] selected;
+        if (sinceLastSelfEdit)
+        {
+            // Keep the most recent limit, still in chronological order.
+            selected = outside.Length <= limit ? outside : outside[^limit..];
+        }
+        else
+        {
+            HistoryTransaction[] undo = snapshot.Undo;
+            HistoryTransaction[] undoSelected = undo.Length <= limit ? undo : undo[^limit..];
+            selected = [.. undoSelected.Select(static transaction => new HistoryTransactionSnapshot(transaction, IsPending: false))];
+        }
+
+        Scene? scene = session.Root as Scene;
+        var entries = new HistoryEntrySummary[selected.Length];
+        for (int i = 0; i < selected.Length; i++)
+            entries[i] = ToSummary(selected[i].Transaction, includeChanges, scene, selected[i].IsPending)!;
+
+        int externalCount = callerOrigin is null ? 0 : outside.Length;
+        bool hasSelfEdit = snapshot.LastSelfUndoIndex >= 0;
+        string? lastSelfEditId = hasSelfEdit
+            ? snapshot.Undo[snapshot.LastSelfUndoIndex].Id.ToString(CultureInfo.InvariantCulture)
+            : null;
+
+        HistoryTransaction? nextUndo = snapshot.Undo.Length > 0 ? snapshot.Undo[^1] : null;
+        HistoryTransaction? nextRedo = snapshot.Redo.Length > 0 ? snapshot.Redo[0] : null;
+
+        return new HistoryStateResponse(
+            [],
+            history.CanUndo,
+            history.CanRedo,
+            snapshot.Undo.Length,
+            snapshot.Redo.Length,
+            ToSummary(nextUndo, includeChanges, scene),
+            ToSummary(nextRedo, includeChanges, scene),
+            CreateReadMessage(callerOrigin is not null, hasSelfEdit, snapshot.LastCommittedSelfSequence is not null, externalCount),
+            entries,
+            callerOrigin is null ? null : HistoryChangeSummarizer.ToOriginSummary(callerOrigin),
+            callerOrigin is null ? null : externalCount > 0,
+            callerOrigin is null ? null : externalCount,
+            callerOrigin is null ? null : hasSelfEdit,
+            lastSelfEditId);
+    }
+
+    private static string CreateReadMessage(bool hasCallerOrigin, bool hasSelfEdit, bool hasEarlierSelfEdit, int externalCount)
+    {
+        const string message = "History state only; nothing was changed.";
+        if (!hasCallerOrigin)
+            return message;
+
+        if (hasSelfEdit)
+        {
+            return message + (externalCount > 0
+                ? $" {externalCount} edit(s) from other actors happened since this caller's last edit."
+                : " No edits from other actors happened since this caller's last edit.");
+        }
+
+        if (hasEarlierSelfEdit)
+        {
+            return message + (externalCount > 0
+                ? $" This caller's earlier edit is no longer on the undo stack (undone or replaced); {externalCount} edit(s) from other actors happened after it."
+                : " This caller's earlier edit is no longer on the undo stack (undone or replaced).");
+        }
+
+        return message + (externalCount > 0
+            ? $" This caller has no edits in the history yet; {externalCount} edit(s) from other actors are committed or pending."
+            : " This caller has no edits in the history yet.");
+    }
+
     private static async ValueTask<TResult> ExecuteHistoryOperationAsync<TResult>(
         IEditingSession session,
         Func<HistoryManager, bool> shouldPause,
@@ -156,12 +314,17 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
         return result;
     }
 
-    private static HistoryEntrySummary? ToSummary(HistoryTransaction? transaction)
+    private static HistoryEntrySummary? ToSummary(
+        HistoryTransaction? transaction, bool includeChanges = false, Scene? scene = null, bool pending = false)
     {
         return transaction is null
             ? null
             : new HistoryEntrySummary(
                 transaction.Id.ToString(CultureInfo.InvariantCulture),
-                transaction.DisplayName ?? transaction.Name);
+                HistoryChangeSummarizer.TransactionDisplayName(transaction, pending),
+                HistoryChangeSummarizer.ToOriginSummary(transaction.Origin),
+                transaction.Timestamp == default ? null : transaction.Timestamp,
+                includeChanges ? HistoryChangeSummarizer.Summarize(transaction, scene) : null,
+                transaction.OperationCount);
     }
 }

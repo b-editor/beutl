@@ -260,10 +260,14 @@ export function formatPrompt({ text, context, bundledSkills, previousMessages }:
     const pastedTextHint = Array.isArray(files) && files.some(file => record(file)?.mediaType === "text/plain")
         ? "Read the text/plain files in attachedFiles at their supplied paths as part of the user's message.\n"
         : "";
+    const outsideEditHint = (Array.isArray(project?.editsSinceLastTurn) && project.editsSinceLastTurn.length > 0)
+        || (typeof project?.undoneSelfEditsCount === "number" && project.undoneSelfEditsCount > 0)
+        ? "The scene was modified outside this thread since your last edit (see editsSinceLastTurn and/or undoneSelfEditsCount). Treat those edits as the user's current intent, call read_history(sinceLastSelfEdit: true) or inspect the changed elements before editing, and preserve the user's adjustments unless asked to change them.\n"
+        : "";
     return prompt + "\n\n[Beutl project context]\n"
         + "Use instanceId for live Beutl MCP calls and sceneId for scene operations.\n"
         + "Link to Beutl targets in Markdown with beutl://time/<seconds> (relative to the scene start), beutl://element/<elementId>, beutl://object/<objectId>, or beutl://scene/<sceneId>. Use project-relative Markdown links for local files.\n"
-        + mentionHint + pastedTextHint
+        + mentionHint + pastedTextHint + outsideEditHint
         + JSON.stringify(context);
 }
 

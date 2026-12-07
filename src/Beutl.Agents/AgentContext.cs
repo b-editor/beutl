@@ -12,6 +12,14 @@ public sealed record StdioMcpServerSpec(
 
 public sealed record AgentAttachedFile(string Path, string? MediaType = null);
 
+// One transaction that another actor authored after the agent thread's own last edit.
+public sealed record AgentManualEditSummary(
+    string TransactionId,
+    string? Name,
+    string OriginKind,
+    IReadOnlyList<string> Changes,
+    string? OriginDetail = null);
+
 public enum AgentContextMentionKind { Scene, Element, File, Object }
 
 public sealed record AgentContextMention(
@@ -40,4 +48,6 @@ public sealed record AgentContextSnapshot(
     double? PlayheadSeconds,
     IReadOnlyList<string> SelectedElementIds,
     IReadOnlyList<AgentAttachedFile> AttachedFiles,
-    IReadOnlyList<AgentContextMention>? Mentions = null);
+    IReadOnlyList<AgentContextMention>? Mentions = null,
+    IReadOnlyList<AgentManualEditSummary>? EditsSinceLastTurn = null,
+    int? UndoneSelfEditsCount = null);

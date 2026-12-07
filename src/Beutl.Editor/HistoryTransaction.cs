@@ -18,6 +18,14 @@ public sealed class HistoryTransaction
 
     public long Id { get; }
 
+    // Monotonic commit order on the owning HistoryManager; unlike Id (creation order),
+    // this strictly increases as transactions commit even when an earlier empty slot is reused.
+    internal long CommitSequence { get; set; }
+
+    public HistoryOrigin Origin { get; internal set; } = HistoryOrigin.User;
+
+    public DateTimeOffset Timestamp { get; internal set; }
+
     internal bool HasUncertainFailure { get; private set; }
 
     private void ExecuteOperation(int index, bool apply)

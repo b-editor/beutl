@@ -495,6 +495,25 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             })
             .WithRequestFilters(filters =>
             {
+                // Fill in the name the MCP client gave at initialization, which the raw identity
+                // headers may lack, before any tool runs or forwards to another instance.
+                filters.AddCallToolFilter(next => async (context, cancellationToken) =>
+                {
+                    // The name comes from the peer, so it gets the same header hygiene as the raw
+                    // identity headers before it becomes part of a history origin.
+                    string? clientName = AgentHostPeerClient.SanitizeHeaderValue(context.Server.ClientInfo?.Name);
+                    if (clientName is not null
+                        && HistoryOriginScope.Current is { Kind: HistoryOriginKind.ExternalMcp, ClientName: null } origin)
+                    {
+                        using (HistoryOriginScope.Enter(
+                                   HistoryOrigin.ForExternalMcp(origin.ClientId, clientName)))
+                        {
+                            return await next(context, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+
+                    return await next(context, cancellationToken).ConfigureAwait(false);
+                });
                 AgentHostInstanceRouter.AddFilters(filters);
                 AgentEditFollower.AddFilters(filters);
                 AgentHostSceneRouter.AddFilters(filters);
@@ -610,10 +629,30 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         }
 
         if (Guid.TryParse(context.Request.Headers[AgentHostPeerClient.AgentThreadHeader].ToString(), out Guid threadId))
-            await TurnHistory.RunRequestAsync(threadId, () => next(context)).ConfigureAwait(false);
-        else
+        {
+            // The request's turn, not only its thread, so the stamp names the agent turn that made
+            // the edit. Agents that send only the thread header still count as that thread's actor.
+            await TurnHistory.RunRequestAsync(threadId, async () =>
+            {
+                using (HistoryOriginScope.Enter(
+                           HistoryOrigin.ForAgentTurn(threadId, AgentTurnHistoryTracker.RequestTurn?.Id)))
+                {
+                    await next(context).ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
+            return;
+        }
+
+        string? clientId = ReadOptionalHeader(context, AgentHostPeerClient.AgentClientIdHeader);
+        string? clientName = ReadOptionalHeader(context, AgentHostPeerClient.AgentClientNameHeader);
+        using (HistoryOriginScope.Enter(HistoryOrigin.ForExternalMcp(clientId, clientName)))
+        {
             await next(context).ConfigureAwait(false);
+        }
     }
+
+    private static string? ReadOptionalHeader(HttpContext context, string name)
+        => AgentHostPeerClient.SanitizeHeaderValue(context.Request.Headers[name].ToString());
 
     // Constant-time compare: the token drives the editing surface even on loopback.
     private static bool FixedTimeTokenEquals(string provided, string expected)

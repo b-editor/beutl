@@ -60,46 +60,65 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         Func<Scene, Action?> captureValidation, CancellationToken cancellationToken)
     {
         var turn = AgentTurnHistoryTracker.RequestTurn;
+        // The queued edit runs after this call may return; keep who asked for it.
+        HistoryOrigin? origin = HistoryOriginScope.Current;
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            if (!IsAlive || !ReferenceEquals(scene, ActiveScene)) throw new SessionUnavailableException();
-            var adder = (ElementAdderImpl)editViewModel.GetRequiredService<IElementAdder>();
-            return await adder.AddAsync(descriptions, cancellationToken,
-                (commit, token) => ExecuteHistoryMutationAsync(
-                    turn,
-                    _ => IsAlive,
-                    history =>
-                    {
-                        if (!IsAlive) throw new SessionUnavailableException();
-                        if (history.IsEditing) throw new UserEditingException();
-                        return commit();
-                    },
-                    token, LiveEditingSession.EditSessionWait),
-                captureValidation);
+            using (HistoryOriginScope.Enter(origin))
+            {
+                if (!IsAlive || !ReferenceEquals(scene, ActiveScene)) throw new SessionUnavailableException();
+                var adder = (ElementAdderImpl)editViewModel.GetRequiredService<IElementAdder>();
+                return await adder.AddAsync(descriptions, cancellationToken,
+                    (commit, token) => ExecuteHistoryMutationAsync(
+                        turn,
+                        _ => IsAlive,
+                        history =>
+                        {
+                            if (!IsAlive) throw new SessionUnavailableException();
+                            if (history.IsEditing) throw new UserEditingException();
+                            return commit();
+                        },
+                        token, LiveEditingSession.EditSessionWait),
+                    captureValidation);
+            }
         });
     }
 
     public void Invoke(Action action)
     {
+        HistoryOrigin? origin = HistoryOriginScope.Current;
         if (Dispatcher.UIThread.CheckAccess())
         {
-            InvokeAndFollow(action);
+            InvokeInOrigin(origin, action);
         }
         else
         {
-            Dispatcher.UIThread.Invoke(() => InvokeAndFollow(action));
+            Dispatcher.UIThread.Invoke(() => InvokeInOrigin(origin, action));
+        }
+    }
+
+    private void InvokeInOrigin(HistoryOrigin? origin, Action action)
+    {
+        using (HistoryOriginScope.Enter(origin))
+        {
+            InvokeAndFollow(action);
         }
     }
 
     public void InvokeEdit(Action action, TimeSpan sessionWait, CancellationToken cancellationToken)
     {
         var turn = AgentTurnHistoryTracker.RequestTurn;
+        HistoryOrigin? origin = HistoryOriginScope.Current;
         void Edit()
         {
-            if (turn is null)
-                InvokeAndFollow(action);
-            else
-                turn.TrackEdit(editViewModel.HistoryManager, () => InvokeAndFollow(action), editViewModel.Scene.Name.Value);
+            // A queued edit drains only after the user's gesture ends; it still belongs to its caller.
+            using (HistoryOriginScope.Enter(origin))
+            {
+                if (turn is null)
+                    InvokeAndFollow(action);
+                else
+                    turn.TrackEdit(editViewModel.HistoryManager, () => InvokeAndFollow(action), editViewModel.Scene.Name.Value);
+            }
         }
 
         if (Dispatcher.UIThread.CheckAccess())
@@ -169,16 +188,23 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         ArgumentNullException.ThrowIfNull(shouldPause);
         ArgumentNullException.ThrowIfNull(operation);
 
+        // Captured on the request's thread before the UI dispatch; the handler may wait for a user
+        // gesture to finish and must still record its edits as the agent's.
+        HistoryOrigin? origin = HistoryOriginScope.Current;
+
         async ValueTask<TResult> ExecuteCoreAsync()
         {
-            if (sessionWait is { } wait)
-                await RunAfterEditSessionAsync(static () => { }, wait, cancellationToken);
+            using (HistoryOriginScope.Enter(origin))
+            {
+                if (sessionWait is { } wait)
+                    await RunAfterEditSessionAsync(static () => { }, wait, cancellationToken);
 
-            HistoryManager history = editViewModel.HistoryManager;
-            return await editViewModel.ExecuteGuardedHistoryMutationAsync(
-                () => shouldPause(history),
-                () => TrackEdit(turn, history, () => InvokeAndFollow(() => operation(history))),
-                cancellationToken);
+                HistoryManager history = editViewModel.HistoryManager;
+                return await editViewModel.ExecuteGuardedHistoryMutationAsync(
+                    () => shouldPause(history),
+                    () => TrackEdit(turn, history, () => InvokeAndFollow(() => operation(history))),
+                    cancellationToken);
+            }
         }
 
         if (Dispatcher.UIThread.CheckAccess())

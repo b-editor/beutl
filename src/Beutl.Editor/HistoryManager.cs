@@ -20,10 +20,14 @@ public sealed partial class HistoryManager : IDisposable
     private readonly FaultIsolatedSubject<System.Reactive.Unit> _beforeMutation;
     private readonly List<IDisposable> _subscriptions = new();
     private readonly List<EntrySubscriber> _entrySubscribers = [];
+    // A branched undo can take an actor's last edit off the undo stack; the commit-order boundary
+    // it left behind still separates that actor's later work from edits that predate it.
+    private readonly List<(HistoryOrigin Actor, long LastCommitSequence)> _lastActorCommitSequences = [];
     private readonly object _lock = new();
     private readonly ObservableCollection<HistoryEntry> _entries = new();
     private readonly ReadOnlyObservableCollection<HistoryEntry> _readOnlyEntries;
     private long _transactionIdCounter;
+    private long _commitSequenceCounter;
     private HistoryTransaction _currentTransaction;
     private int _minimumReplayIndex;
     private int _maximumReplayIndex = int.MaxValue;
@@ -31,6 +35,7 @@ public sealed partial class HistoryManager : IDisposable
     private long _lastDescribedPendingSequence;
     private readonly AsyncLocal<BeforeMutationDispatch?> _beforeMutationDispatch = new();
     private bool _isolatedTransactionActive;
+    private HistoryTransaction? _activeIsolatedTransaction;
     private bool _isDisposed;
     private long _changeVersion;
 
@@ -94,6 +99,119 @@ public sealed partial class HistoryManager : IDisposable
         {
             return [.. _undoStack.Concat(_redoStack).SelectMany(transaction => transaction.Operations),
                 .. _currentTransaction.Operations, .. _activeSession?.Transaction.Operations ?? []];
+        }
+    }
+
+    // Oldest first, newest last, so a caller reading forward sees edits in the order they were made.
+    internal HistoryTransaction[] GetUndoTransactionsSnapshot()
+    {
+        ThrowIfDisposed();
+        lock (_lock)
+        {
+            return [.. _undoStack.Reverse()];
+        }
+    }
+
+    // Uncommitted work still belongs to its actor and may already have changed the scene, so a reader
+    // that only looks at committed transactions can miss a manual edit. Never commits or flushes.
+    private List<HistoryTransaction> CollectPendingTransactions_NoLock()
+    {
+        var pending = new List<HistoryTransaction>(2);
+        // A session's older entry stays below the pending transaction that follows it.
+        if (_activeSession is not null && _activeSession.Transaction.HasOperations)
+            pending.Add(_activeSession.Transaction);
+        if (_currentTransaction.HasOperations)
+            pending.Add(_currentTransaction);
+        return pending;
+    }
+
+    // The commit sequence of the newest transaction this actor committed to this history, even
+    // after a branched undo removed that transaction from the undo stack. Null when the actor never edited here.
+    internal long? GetLastCommittedSequence(HistoryOrigin actor)
+    {
+        ThrowIfDisposed();
+        lock (_lock)
+        {
+            return GetLastCommittedSequence_NoLock(actor);
+        }
+    }
+
+    private long? GetLastCommittedSequence_NoLock(HistoryOrigin actor)
+    {
+        foreach ((HistoryOrigin candidate, long commitSequence) in _lastActorCommitSequences)
+        {
+            if (candidate.IsSameActor(actor))
+                return commitSequence;
+        }
+
+        return null;
+    }
+
+    // Reads everything a reader outside the actor needs in one consistent snapshot, so an edit that
+    // lands between two stack reads cannot be counted twice or missed. Never commits or flushes.
+    internal HistoryOutsideEditsSnapshot CaptureOutsideEditsSnapshot(HistoryOrigin? actor)
+    {
+        ThrowIfDisposed();
+        lock (_lock)
+        {
+            HistoryTransaction[] undo = [.. _undoStack.Reverse()];
+            HistoryTransaction[] redo = [.. _redoStack];
+            List<HistoryTransaction> pending = CollectPendingTransactions_NoLock();
+
+            var outside = new List<HistoryTransactionSnapshot>(undo.Length + pending.Count);
+            int lastSelfUndoIndex = -1;
+            long? lastCommittedSelfSequence = null;
+            int undoneSelfEditsCount = 0;
+            if (actor is null)
+            {
+                outside.AddRange(undo.Select(static transaction => new HistoryTransactionSnapshot(transaction, IsPending: false)));
+                outside.AddRange(pending.Select(static transaction => new HistoryTransactionSnapshot(transaction, IsPending: true)));
+            }
+            else
+            {
+                for (int i = undo.Length - 1; i >= 0; i--)
+                {
+                    if (undo[i].Origin.IsSameActor(actor))
+                    {
+                        lastSelfUndoIndex = i;
+                        break;
+                    }
+                }
+
+                // The latest committed boundary still separates this actor's later work from edits
+                // that predate it, even when a branched undo took its newest edit off the stack.
+                lastCommittedSelfSequence = GetLastCommittedSequence_NoLock(actor)
+                                            ?? (lastSelfUndoIndex >= 0 ? undo[lastSelfUndoIndex].CommitSequence : null);
+                undoneSelfEditsCount = redo.Count(transaction => transaction.Origin.IsSameActor(actor));
+
+                foreach (HistoryTransaction transaction in undo)
+                {
+                    if ((lastCommittedSelfSequence is not { } cutoff || transaction.CommitSequence > cutoff)
+                        && !transaction.Origin.IsSameActor(actor))
+                    {
+                        outside.Add(new HistoryTransactionSnapshot(transaction, IsPending: false));
+                    }
+                }
+
+                foreach (HistoryTransaction transaction in pending)
+                {
+                    if (!transaction.Origin.IsSameActor(actor))
+                        outside.Add(new HistoryTransactionSnapshot(transaction, IsPending: true));
+                }
+            }
+
+            return new HistoryOutsideEditsSnapshot(
+                undo, redo, [.. outside], lastSelfUndoIndex, lastCommittedSelfSequence, undoneSelfEditsCount);
+        }
+    }
+
+    // Next to redo first, matching what Redo would replay.
+    internal HistoryTransaction[] GetRedoTransactionsSnapshot()
+    {
+        ThrowIfDisposed();
+        lock (_lock)
+        {
+            return [.. _redoStack];
         }
     }
 
@@ -261,6 +379,7 @@ public sealed partial class HistoryManager : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         FireBeforeMutation();
 
+        HistoryOrigin transactionOrigin = HistoryOriginScope.Current ?? HistoryOrigin.User;
         bool stateChanged = false;
         try
         {
@@ -271,10 +390,15 @@ public sealed partial class HistoryManager : IDisposable
                 _isolatedTransactionActive = true;
                 try
                 {
+                    // Pending edits keep their own origin: an agent transaction must not claim work
+                    // the user made before it started.
                     stateChanged |= CommitCurrentTransaction_NoLock(name: null, expression: null);
+                    _currentTransaction.Origin = transactionOrigin;
+                    _activeIsolatedTransaction = _currentTransaction;
                     try
                     {
                         action();
+                        _activeIsolatedTransaction = null;
                         stateChanged |= CommitCurrentTransaction_NoLock(name, expression, isIsolatedEdit: true);
                     }
                     catch (Exception actionFailure)
@@ -294,6 +418,7 @@ public sealed partial class HistoryManager : IDisposable
                 }
                 finally
                 {
+                    _activeIsolatedTransaction = null;
                     _isolatedTransactionActive = false;
                 }
             }
@@ -345,6 +470,9 @@ public sealed partial class HistoryManager : IDisposable
     {
         transaction.Name = expression;
         transaction.DisplayName = name;
+        transaction.Timestamp = DateTimeOffset.UtcNow;
+        transaction.CommitSequence = ++_commitSequenceCounter;
+        RecordActorCommit_NoLock(transaction);
         _logger.LogDebug(
             "Committing transaction: {TransactionName} (ID: {TransactionId}, Operations: {OperationCount})",
             expression,
@@ -358,6 +486,23 @@ public sealed partial class HistoryManager : IDisposable
         _maximumReplayIndex = int.MaxValue;
         TruncateEntriesAfter(currentEntryIndex);
         AddEntry(HistoryEntry.FromTransaction(transaction, isIsolatedEdit));
+    }
+
+    private void RecordActorCommit_NoLock(HistoryTransaction transaction)
+    {
+        for (int i = 0; i < _lastActorCommitSequences.Count; i++)
+        {
+            (HistoryOrigin actor, long lastCommitSequence) = _lastActorCommitSequences[i];
+            if (!actor.IsSameActor(transaction.Origin))
+                continue;
+
+            if (transaction.CommitSequence > lastCommitSequence)
+                _lastActorCommitSequences[i] = (actor, transaction.CommitSequence);
+            return;
+        }
+
+        // A scene has very few distinct actors, so a list stays small and reads without hashing.
+        _lastActorCommitSequences.Add((transaction.Origin, transaction.CommitSequence));
     }
 
     private void RollbackCurrentTransaction_NoLock()
@@ -438,6 +583,10 @@ public sealed partial class HistoryManager : IDisposable
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(operation);
 
+        // A pending transaction belongs to the actor that started it; a different one commits it first.
+        HistoryOrigin currentOrigin = HistoryOriginScope.Current ?? HistoryOrigin.User;
+        bool committedPrevious = false;
+        bool sessionCompleted = false;
         lock (_lock)
         {
             if (HistoryReplay.IsActive)
@@ -447,11 +596,53 @@ public sealed partial class HistoryManager : IDisposable
             }
 
             if (IsInSessionScope_NoLock())
-                _activeSession!.Transaction.AddOperation(operation);
+            {
+                // An open gesture owns its undo entry; another actor's write would silently merge into it.
+                if (_activeSession!.Transaction.Origin != currentOrigin)
+                {
+                    throw new InvalidOperationException(
+                        "Cannot record operations from a different history origin inside an active edit session.");
+                }
+
+                _activeSession.Transaction.AddOperation(operation);
+                Interlocked.Increment(ref _changeVersion);
+            }
             else
+            {
+                HistoryTransaction? previousToPublish = null;
+                if (!_currentTransaction.HasOperations)
+                {
+                    if (!ReferenceEquals(_currentTransaction, _activeIsolatedTransaction))
+                        _currentTransaction.Origin = currentOrigin;
+                }
+                else if (!_isolatedTransactionActive && _entryPublicationDepth == 0
+                         && _currentTransaction.Origin != currentOrigin)
+                {
+                    // Detach the earlier actor's pending transaction and stage the already-applied
+                    // incoming operation first, so a synchronous entry observer cannot record a
+                    // later mutation ahead of it. Complete any yielding session before publishing
+                    // the earlier entry so undo order stays chronological.
+                    previousToPublish = _currentTransaction;
+                    _currentTransaction = CreateTransaction();
+                    _currentTransaction.Origin = currentOrigin;
+                }
+
                 _currentTransaction.AddOperation(operation);
-            Interlocked.Increment(ref _changeVersion);
+                Interlocked.Increment(ref _changeVersion);
+
+                if (previousToPublish is not null)
+                {
+                    sessionCompleted = CompleteYieldingSessionBeforeCommit_NoLock();
+                    PushTransaction_NoLock(previousToPublish, name: null, expression: null);
+                    committedPrevious = true;
+                }
+            }
         }
+
+        if (committedPrevious || sessionCompleted)
+            NotifyStateChanged();
+        if (sessionCompleted)
+            DrainQueuedEdits();
     }
 
     public bool Undo() => MoveHistory(redo: false);
@@ -769,7 +960,12 @@ public sealed partial class HistoryManager : IDisposable
         _beforeMutationDispatch.Value = dispatch;
         try
         {
-            _beforeMutation.OnNext(System.Reactive.Unit.Default);
+            // A flushed debounced edit belongs to the user, not to an agent whose mutation is
+            // flushing it: a listener may record and commit its own pending work from here.
+            using (HistoryOriginScope.Enter(null))
+            {
+                _beforeMutation.OnNext(System.Reactive.Unit.Default);
+            }
         }
         finally
         {

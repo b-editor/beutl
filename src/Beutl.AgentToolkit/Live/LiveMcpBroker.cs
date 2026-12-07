@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -214,8 +215,14 @@ public sealed class LiveMcpBroker
             // The advertised schema stops requiring a session so that live calls validate.
             if (RequiresSession(context.Server, request.Name) && arguments?.ContainsKey(SessionArgument) != true)
                 return NoTarget(request.Name);
-            // Headless: the server's own file-backed tools.
-            return await next(context, cancellationToken).ConfigureAwait(false);
+            // Headless: the server's own file-backed tools. The editor gets this session's id as the
+            // client identity, so two MCP clients reaching the same broker stay distinct actors.
+            string clientId = AgentHostPeerClient.SanitizeHeaderValue(context.Server.SessionId) ?? _brokerId;
+            using (HistoryOriginScope.Enter(HistoryOrigin.ForExternalMcp(
+                       clientId, AgentHostPeerClient.SanitizeHeaderValue(context.Server.ClientInfo?.Name))))
+            {
+                return await next(context, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         if (!LiveToolRouting.TryGetInstanceId(request.Name, id, out string? instanceId))
@@ -247,7 +254,7 @@ public sealed class LiveMcpBroker
                 try
                 {
                     _peers = new AgentHostPeerClient(_registry, new AgentHostInstanceAuthentication(_tokenProvider(), _brokerId),
-                        _agentThreadId);
+                        _agentThreadId, _agentThreadId is null ? _brokerId : null);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                 {

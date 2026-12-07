@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -7,6 +8,7 @@ using Beutl.Agents;
 using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
+using Beutl.AgentToolkit.Tools;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
@@ -196,7 +198,8 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         IReadOnlyList<AgentAttachedFile> attachments =
             request.Attachments?.Select(attachment => new AgentAttachedFile(attachment.Path, attachment.MediaType)).ToArray() ?? [];
         var context = await Dispatcher.UIThread.InvokeAsync(
-            () => CaptureContext(edit, projectPath, request.IncludeSceneContext ?? true, attachments, request.Mentions),
+            () => CaptureContext(edit, request.ThreadId, projectPath, request.IncludeSceneContext ?? true, attachments,
+                request.Mentions),
             DispatcherPriority.Normal, cancellationToken);
         return request with
         {
@@ -315,7 +318,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         return [new StdioMcpServerSpec("beutl", server.Command, arguments, environment)];
     }
 
-    private AgentContextSnapshot CaptureContext(EditViewModel editor, string projectPath, bool includeScene,
+    private AgentContextSnapshot CaptureContext(EditViewModel editor, Guid threadId, string projectPath, bool includeScene,
         IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions)
     {
         EnsureEditorAvailable(editor);
@@ -330,11 +333,58 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         var size = scene.FrameSize.Value;
         var clock = editor.GetRequiredService<IEditorClock>();
         var selection = editor.GetRequiredService<IEditorSelection>();
+        (IReadOnlyList<AgentManualEditSummary>? editsSinceLastTurn, int? undoneSelfEditsCount) =
+            CaptureOutsideEdits(editor, threadId);
         return new(endpoint.InstanceId, projectPath, projectName, scene.Id.Value.ToString("D"), scene.Name.Value,
             size.Width, size.Height, scene.FrameRate.Value.ToDouble(), scene.Duration.Value.ToSeconds(),
             clock.CurrentTime.Value.ToSeconds(), selection.SelectedElements.Select(element => element.Id.Value.ToString("D")).ToArray(),
-            attachments, mentions);
+            attachments, mentions, editsSinceLastTurn, undoneSelfEditsCount);
     }
+
+    // What other actors changed since this thread's last edit, so a later turn knows the scene moved
+    // under it. Read-only: never commits, undoes or flushes history.
+    private static (IReadOnlyList<AgentManualEditSummary>? Edits, int? UndoneSelfEditsCount) CaptureOutsideEdits(
+        EditViewModel editor, Guid threadId)
+    {
+        HistoryOutsideEditsSnapshot snapshot =
+            editor.HistoryManager.CaptureOutsideEditsSnapshot(HistoryOrigin.ForAgentTurn(threadId));
+
+        List<AgentManualEditSummary>? edits = null;
+        // The commit-order boundary marks where this thread's work starts; without one every earlier
+        // edit is unrelated history, not work that happened after the thread's last edit.
+        if (snapshot.LastCommittedSelfSequence is not null && snapshot.OutsideEdits.Length > 0)
+        {
+            // Bound to the last 10 transactions before building change summaries on the UI thread.
+            HistoryTransactionSnapshot[] outside = snapshot.OutsideEdits.Length > 10
+                ? snapshot.OutsideEdits[^10..]
+                : snapshot.OutsideEdits;
+            Scene scene = editor.Scene;
+            edits = new List<AgentManualEditSummary>(outside.Length);
+            foreach (HistoryTransactionSnapshot item in outside)
+                edits.Add(SummarizeEdit(item.Transaction, scene, item.IsPending));
+        }
+
+        // With the agent's edits undone there is no self anchor in the undo stack; report the redo
+        // depth instead of listing the user's unrelated earlier history.
+        return (edits, snapshot.UndoneSelfEditsCount > 0 ? snapshot.UndoneSelfEditsCount : null);
+    }
+
+    private static AgentManualEditSummary SummarizeEdit(HistoryTransaction transaction, Scene scene, bool pending = false)
+        => new(
+            transaction.Id.ToString(CultureInfo.InvariantCulture),
+            HistoryChangeSummarizer.TransactionDisplayName(transaction, pending),
+            HistoryChangeSummarizer.ToOriginSummary(transaction.Origin).Kind,
+            HistoryChangeSummarizer.SummarizeStrings(transaction, scene),
+            DescribeOriginDetail(transaction.Origin));
+
+    private static string? DescribeOriginDetail(HistoryOrigin origin)
+        => origin.Kind switch
+        {
+            HistoryOriginKind.ExternalMcp => origin.ClientName ?? origin.ClientId,
+            HistoryOriginKind.AgentTurn => origin.ThreadId?.ToString("D"),
+            HistoryOriginKind.FileSession => origin.SessionId,
+            _ => null
+        };
 
     private static void EnsureEditorAvailable(EditViewModel editor)
     {

@@ -48,8 +48,11 @@ public sealed partial class HistoryManager
                 throw new InvalidOperationException("Another edit session is open.");
 
             // Earlier pending edits get their own entry, so undo replays them in the order they were made.
+            // The committed transaction keeps the origin it started with.
             committed = CommitCurrentTransaction_NoLock(name: null, expression: null);
-            session = new EditSession(this, CreateTransaction(), name, expression, yieldsToCommit);
+            HistoryTransaction transaction = CreateTransaction();
+            transaction.Origin = HistoryOriginScope.Current ?? HistoryOrigin.User;
+            session = new EditSession(this, transaction, name, expression, yieldsToCommit);
             _activeSession = session;
         }
 
