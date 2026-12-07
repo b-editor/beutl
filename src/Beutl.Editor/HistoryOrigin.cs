@@ -1,4 +1,4 @@
-namespace Beutl.Editor;
+﻿namespace Beutl.Editor;
 
 public enum HistoryOriginKind
 {
@@ -41,7 +41,10 @@ public sealed record HistoryOrigin(
             HistoryOriginKind.User => true,
             HistoryOriginKind.AgentTurn => ThreadId.HasValue && ThreadId == other.ThreadId,
             HistoryOriginKind.ExternalMcp => IsSameExternalMcp(other),
-            HistoryOriginKind.FileSession => StringComparer.Ordinal.Equals(SessionId, other.SessionId),
+            // A file session is one actor per client that reaches it, so two MCP clients sharing a
+            // session still see each other's edits as outside work.
+            HistoryOriginKind.FileSession =>
+                StringComparer.Ordinal.Equals(SessionId, other.SessionId) && IsSameExternalMcp(other),
             _ => false
         };
     }
@@ -50,16 +53,16 @@ public sealed record HistoryOrigin(
     {
         bool hasClientId = !string.IsNullOrEmpty(ClientId);
         bool otherHasClientId = !string.IsNullOrEmpty(other.ClientId);
-        if (hasClientId && otherHasClientId)
-            return StringComparer.Ordinal.Equals(ClientId, other.ClientId);
+        if (hasClientId || otherHasClientId)
+            return hasClientId && otherHasClientId && StringComparer.Ordinal.Equals(ClientId, other.ClientId);
 
         bool hasClientName = !string.IsNullOrEmpty(ClientName);
         bool otherHasClientName = !string.IsNullOrEmpty(other.ClientName);
-        if (hasClientName && otherHasClientName)
-            return StringComparer.Ordinal.Equals(ClientName, other.ClientName);
+        if (hasClientName || otherHasClientName)
+            return hasClientName && otherHasClientName && StringComparer.Ordinal.Equals(ClientName, other.ClientName);
 
         // A direct HTTP client that sends no identity headers is one anonymous actor.
-        return !hasClientId && !otherHasClientId && !hasClientName && !otherHasClientName;
+        return true;
     }
 }
 

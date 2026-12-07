@@ -1,9 +1,9 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Beutl.AgentHost;
-using Beutl.AgentToolkit.Live;
 using Beutl.Agents;
+using Beutl.AgentToolkit.Live;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.ProjectSystem;
@@ -260,10 +260,76 @@ public sealed class AgentHistoryOriginTests
     }
 
     [AvaloniaTest]
+    public async Task Capture_context_reports_pending_user_edits_without_committing_them()
+    {
+        (Scene scene, EditViewModel editor, Element element) = await CreateSceneAsync("Pending edits");
+        await using AgentHostEndpoint endpoint = CreateEndpoint();
+        (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) =
+            CreateWorkspace(endpoint);
+        await using var ownedRuntime = runtime;
+        var provider = workspace.GetProviders().Single(item => item.Id == "codex");
+        string projectPath = scene.FindHierarchicalParent<Project>()!.Uri!.LocalPath;
+        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Pending", workspace.DefaultPermissionMode);
+        AgentContextSnapshot? observed = null;
+        bridge.Script = (request, _) =>
+        {
+            observed = request.Context;
+            return Task.CompletedTask;
+        };
+        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+
+        await workspace.RunTurnAsync(editor, projectPath, provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "First"), callbacks, CancellationToken.None);
+
+        using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(thread.Id)))
+        {
+            editor.HistoryManager.ExecuteInTransaction(
+                () => element.Start.Value = MediaTime.FromSeconds(2), "Agent retime");
+        }
+
+        // A user edit still waiting for its debounce, then a gesture that is still open.
+        element.Length.Value = MediaTime.FromSeconds(3);
+        EditSession gesture = editor.HistoryManager.BeginEdit("User drag");
+        using (gesture.Enter())
+            element.Start.Value = MediaTime.FromSeconds(1);
+        int undoCountBefore = editor.HistoryManager.UndoCount;
+
+        try
+        {
+            await workspace.RunTurnAsync(editor, projectPath, provider,
+                new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Second"), callbacks, CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                IReadOnlyList<AgentManualEditSummary> edits = observed!.EditsSinceLastTurn!;
+                Assert.That(edits, Has.Count.EqualTo(2),
+                    "The waiting edit and the open gesture are both outside the agent's last edit.");
+                Assert.That(edits.Select(edit => edit.OriginKind), Is.All.EqualTo("user"));
+                Assert.That(edits[0].Changes,
+                    Has.Some.Matches<string>(change => change?.Contains("Length") == true));
+                Assert.That(edits[1].Name, Is.EqualTo("Pending edit"),
+                    "An uncommitted transaction has no name yet.");
+                Assert.That(edits[1].Changes,
+                    Has.Some.Matches<string>(change => change?.Contains("Start") == true));
+                Assert.That(editor.HistoryManager.IsEditing, Is.True,
+                    "Reading the context must not complete the open gesture.");
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCountBefore),
+                    "Reading the context must not commit the pending edits.");
+            });
+        }
+        finally
+        {
+            gesture.Complete();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Capture_context_reports_a_manual_edit_that_replaced_an_undone_agent_edit()
     {
         (Scene scene, EditViewModel editor, Element element) = await CreateSceneAsync("Replaced self edit");
-        editor.HistoryManager.Clear();
+        Assert.That(editor.HistoryManager.GetUndoTransactionsSnapshot().Single().DisplayName,
+            Is.EqualTo("Set up the scene"), "The user's earlier edit predates the agent's work.");
         await using AgentHostEndpoint endpoint = CreateEndpoint();
         await endpoint.StartAsync();
         (BeutlAgentWorkspaceHost workspace, AgentTabTestBridge bridge, AgentRuntimeManager runtime) =
@@ -290,7 +356,7 @@ public sealed class AgentHistoryOriginTests
 
         await workspace.RunTurnAsync(editor, projectPath, provider,
             new AgentTurnRequest(thread.Id, Guid.NewGuid(), "First"), callbacks, CancellationToken.None);
-        Assert.That(editor.HistoryManager.GetUndoTransactionsSnapshot().Single().Origin.Kind,
+        Assert.That(editor.HistoryManager.GetUndoTransactionsSnapshot()[^1].Origin.Kind,
             Is.EqualTo(HistoryOriginKind.AgentTurn));
 
         Assert.That(editor.HistoryManager.Undo(), Is.True, "The user undid the agent's edit.");
@@ -303,7 +369,7 @@ public sealed class AgentHistoryOriginTests
         Assert.Multiple(() =>
         {
             Assert.That(observed!.EditsSinceLastTurn, Has.Count.EqualTo(1),
-                "The branch that replaced the undone turn is the only outside edit.");
+                "Only the branch that replaced the undone turn is outside work; older edits that predate the agent's last edit are not.");
             Assert.That(observed.EditsSinceLastTurn![0].Name, Is.EqualTo("User length edit"));
             Assert.That(observed.EditsSinceLastTurn[0].OriginKind, Is.EqualTo("user"));
             Assert.That(observed.EditsSinceLastTurn[0].Changes,

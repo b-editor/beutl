@@ -361,35 +361,40 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             }
         }
 
+        // A branched undo takes this thread's edit off the undo stack, but the committed boundary it
+        // left still separates that thread's work from older transactions that predate it.
+        long? lastSelfId = lastSelfIndex >= 0 ? undo[lastSelfIndex].Id : history.GetLastCommittedTransactionId(self);
         int undoneSelfCount = redo.Count(transaction => transaction.Origin.IsSameActor(self));
-        // With the turn's edits undone and replaced, no self transaction anchors the undo stack,
-        // but the thread has edited this history before. Report the manual edits that replaced its
-        // work instead of letting the next turn assume nothing changed.
-        bool replacedSelfEdits = lastSelfIndex < 0 && undoneSelfCount == 0
-                                 && endpoint.TurnHistory.HasThreadEdited(history, threadId);
-        IEnumerable<HistoryTransaction> outside = lastSelfIndex >= 0
-            ? undo.Skip(lastSelfIndex + 1).Where(transaction => !transaction.Origin.IsSameActor(self))
-            : replacedSelfEdits
-                ? undo.Where(transaction => !transaction.Origin.IsSameActor(self))
-                : [];
 
-        List<AgentManualEditSummary>? edits = null;
         Scene scene = editor.Scene;
-        foreach (HistoryTransaction transaction in outside.TakeLast(10))
+        List<AgentManualEditSummary>? edits = null;
+        if (lastSelfId is { } cutoff)
         {
-            edits ??= [];
-            edits.Add(new AgentManualEditSummary(
-                transaction.Id.ToString(CultureInfo.InvariantCulture),
-                transaction.DisplayName ?? transaction.Name,
-                HistoryChangeSummarizer.ToOriginSummary(transaction.Origin).Kind,
-                HistoryChangeSummarizer.SummarizeStrings(transaction, scene),
-                DescribeOriginDetail(transaction.Origin)));
+            IEnumerable<AgentManualEditSummary> outside = undo
+                .Where(transaction => transaction.Id > cutoff && !transaction.Origin.IsSameActor(self))
+                .Select(transaction => SummarizeEdit(transaction, scene))
+                .Concat(history.GetPendingTransactionsSnapshot()
+                    .Where(transaction => !transaction.Origin.IsSameActor(self))
+                    .Select(transaction => SummarizeEdit(transaction, scene, pending: true)));
+            foreach (AgentManualEditSummary edit in outside.TakeLast(10))
+            {
+                edits ??= [];
+                edits.Add(edit);
+            }
         }
 
         // With the agent's edits undone there is no self anchor in the undo stack; report the redo
-        // depth instead of listing the user's unrelated earlier history as "edits since last turn".
+        // depth instead of listing the user's unrelated earlier history.
         return (edits, undoneSelfCount > 0 ? undoneSelfCount : null);
     }
+
+    private static AgentManualEditSummary SummarizeEdit(HistoryTransaction transaction, Scene scene, bool pending = false)
+        => new(
+            transaction.Id.ToString(CultureInfo.InvariantCulture),
+            transaction.DisplayName ?? transaction.Name ?? (pending ? "Pending edit" : null),
+            HistoryChangeSummarizer.ToOriginSummary(transaction.Origin).Kind,
+            HistoryChangeSummarizer.SummarizeStrings(transaction, scene),
+            DescribeOriginDetail(transaction.Origin));
 
     private static string? DescribeOriginDetail(HistoryOrigin origin)
         => origin.Kind switch

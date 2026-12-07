@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json.Nodes;
 using Beutl.Editor;
 using Beutl.Editor.Infrastructure;
@@ -26,9 +26,10 @@ internal static class HistoryChangeSummarizer
 
         List<HistoryChangeSummary> changes = [];
         // apply_edit deserializes nested objects (brushes, transforms, effects) of every element it
-        // writes, so its transaction also swaps untouched values for equal copies. Skip those to keep
-        // the summary on the edit that actually changed something.
-        var swappedIn = new HashSet<CoreObject>(ReferenceEqualityComparer.Instance);
+        // writes, so its transaction also swaps untouched values for equal copies. Skip writes inside
+        // those copies to keep the summary on the edit that actually changed something. A genuinely
+        // replaced object is not skipped: writes inside it are part of the same edit.
+        var equalSwappedCopies = new HashSet<CoreObject>(ReferenceEqualityComparer.Instance);
         foreach (ChangeOperation operation in transaction.Operations)
         {
             if (changes.Count >= MaxChangesPerTransaction)
@@ -37,13 +38,12 @@ internal static class HistoryChangeSummarizer
             switch (operation)
             {
                 case IUpdatePropertyValueOperation update:
-                    if (IsWithin(update.Object, swappedIn))
+                    if (IsWithin(update.Object, equalSwappedCopies))
                         break;
-                    if (update.NewValue is CoreObject replacement)
+                    if (update.NewValue is CoreObject replacement && IsEqualCopy(update.OldValue, replacement))
                     {
-                        swappedIn.Add(replacement);
-                        if (IsEqualCopy(update.OldValue, replacement))
-                            break;
+                        equalSwappedCopies.Add(replacement);
+                        break;
                     }
 
                     changes.Add(SummarizeProperty(update, scene));

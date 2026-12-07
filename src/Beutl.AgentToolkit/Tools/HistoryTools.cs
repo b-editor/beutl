@@ -224,14 +224,22 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
             }
         }
 
+        // A branched undo moves the caller's last edit to the redo stack, so the undo stack alone
+        // cannot say where its work ends. The committed boundary keeps older transactions out of
+        // "since last self edit" instead of reporting them as new outside work.
+        long? lastCommittedSelfId = callerOrigin is null ? null : history.GetLastCommittedTransactionId(callerOrigin);
+        long? boundaryId = lastSelfIndex >= 0 ? undo[lastSelfIndex].Id : lastCommittedSelfId;
+        HistoryTransaction[] outside = callerOrigin is null
+            ? undo
+            : boundaryId is { } cutoff
+                ? [.. undo.Where(transaction => transaction.Id > cutoff && !transaction.Origin.IsSameActor(callerOrigin))]
+                : [.. undo.Where(transaction => !transaction.Origin.IsSameActor(callerOrigin))];
+
         HistoryTransaction[] selected;
         if (sinceLastSelfEdit)
         {
-            HistoryTransaction[] candidates = callerOrigin is null
-                ? undo
-                : [.. undo.Skip(lastSelfIndex + 1).Where(transaction => !transaction.Origin.IsSameActor(callerOrigin))];
             // Keep the most recent limit, still in chronological order.
-            selected = candidates.Length <= limit ? candidates : candidates[^limit..];
+            selected = outside.Length <= limit ? outside : outside[^limit..];
         }
         else
         {
@@ -243,9 +251,7 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
         for (int i = 0; i < selected.Length; i++)
             entries[i] = ToSummary(selected[i], includeChanges, scene)!;
 
-        int externalCount = callerOrigin is null
-            ? 0
-            : undo.Skip(lastSelfIndex + 1).Count(transaction => !transaction.Origin.IsSameActor(callerOrigin));
+        int externalCount = callerOrigin is null ? 0 : outside.Length;
         bool hasSelfEdit = lastSelfIndex >= 0;
         string? lastSelfEditId = hasSelfEdit
             ? undo[lastSelfIndex].Id.ToString(CultureInfo.InvariantCulture)
@@ -259,7 +265,7 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
             history.RedoCount,
             ToSummary(history.PeekUndo(), includeChanges, scene),
             ToSummary(history.PeekRedo(), includeChanges, scene),
-            CreateReadMessage(callerOrigin is not null, hasSelfEdit, externalCount),
+            CreateReadMessage(callerOrigin is not null, hasSelfEdit, lastCommittedSelfId is not null, externalCount),
             entries,
             callerOrigin is null ? null : HistoryChangeSummarizer.ToOriginSummary(callerOrigin),
             callerOrigin is null ? null : externalCount > 0,
@@ -268,7 +274,7 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
             lastSelfEditId);
     }
 
-    private static string CreateReadMessage(bool hasCallerOrigin, bool hasSelfEdit, int externalCount)
+    private static string CreateReadMessage(bool hasCallerOrigin, bool hasSelfEdit, bool hasEarlierSelfEdit, int externalCount)
     {
         const string message = "History state only; nothing was changed.";
         if (!hasCallerOrigin)
@@ -279,6 +285,13 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
             return message + (externalCount > 0
                 ? $" {externalCount} edit(s) from other actors happened since this caller's last edit."
                 : " No edits from other actors happened since this caller's last edit.");
+        }
+
+        if (hasEarlierSelfEdit)
+        {
+            return message + (externalCount > 0
+                ? $" This caller's earlier edit is no longer on the undo stack (undone or replaced); {externalCount} edit(s) from other actors happened after it."
+                : " This caller's earlier edit is no longer on the undo stack (undone or replaced).");
         }
 
         return message + (externalCount > 0
@@ -326,6 +339,6 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
                 HistoryChangeSummarizer.ToOriginSummary(transaction.Origin),
                 transaction.Timestamp,
                 includeChanges ? HistoryChangeSummarizer.Summarize(transaction, scene) : null,
-                includeChanges ? transaction.OperationCount : null);
+                transaction.OperationCount);
     }
 }

@@ -145,8 +145,13 @@ public sealed class AgentHostPeerClient(
             return;
         }
 
-        string? resolvedClientId = SanitizeHeaderValue(clientId) ?? SanitizeHeaderValue(external?.ClientId);
-        string? resolvedClientName = SanitizeHeaderValue(server.ClientInfo?.Name) ?? SanitizeHeaderValue(external?.ClientName);
+        // Preserve the ambient caller identity first when forwarding across instances; otherwise
+        // fall back to this MCP session's id/client info and finally the broker's id.
+        string? resolvedClientId = SanitizeHeaderValue(external?.ClientId)
+                                   ?? SanitizeHeaderValue(server.SessionId)
+                                   ?? SanitizeHeaderValue(clientId);
+        string? resolvedClientName = SanitizeHeaderValue(external?.ClientName)
+                                     ?? SanitizeHeaderValue(server.ClientInfo?.Name);
         if (!string.IsNullOrEmpty(resolvedClientId))
             http.DefaultRequestHeaders.TryAddWithoutValidation(AgentClientIdHeader, resolvedClientId);
         if (!string.IsNullOrEmpty(resolvedClientName))

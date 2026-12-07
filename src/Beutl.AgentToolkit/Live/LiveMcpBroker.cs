@@ -215,10 +215,11 @@ public sealed class LiveMcpBroker
             // The advertised schema stops requiring a session so that live calls validate.
             if (RequiresSession(context.Server, request.Name) && arguments?.ContainsKey(SessionArgument) != true)
                 return NoTarget(request.Name);
-            // Headless: the server's own file-backed tools. The broker is this client's identity, so a
-            // file session stamps edits as external MCP work rather than as the user's.
+            // Headless: the server's own file-backed tools. The editor gets this session's id as the
+            // client identity, so two MCP clients reaching the same broker stay distinct actors.
+            string clientId = AgentHostPeerClient.SanitizeHeaderValue(context.Server.SessionId) ?? _brokerId;
             using (HistoryOriginScope.Enter(HistoryOrigin.ForExternalMcp(
-                       _brokerId, AgentHostPeerClient.SanitizeHeaderValue(context.Server.ClientInfo?.Name))))
+                       clientId, AgentHostPeerClient.SanitizeHeaderValue(context.Server.ClientInfo?.Name))))
             {
                 return await next(context, cancellationToken).ConfigureAwait(false);
             }

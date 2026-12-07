@@ -1,4 +1,4 @@
-using Beutl.Editor;
+﻿using Beutl.Editor;
 
 namespace Beutl.UnitTests.Editor;
 
@@ -234,9 +234,14 @@ public sealed class HistoryOriginTests
         {
             Assert.That(client.IsSameActor(HistoryOrigin.ForExternalMcp("client-1", "Other name")), Is.True);
             Assert.That(client.IsSameActor(HistoryOrigin.ForExternalMcp("client-2")), Is.False);
+            // A client that identifies itself by id never matches one that only shares its display name.
+            Assert.That(HistoryOrigin.ForExternalMcp(clientName: "Claude")
+                .IsSameActor(HistoryOrigin.ForExternalMcp("client-x", "Claude")), Is.False);
+            Assert.That(HistoryOrigin.ForExternalMcp("client-x", "Claude")
+                .IsSameActor(HistoryOrigin.ForExternalMcp(clientName: "Claude")), Is.False);
             // Clients without an ID fall back to the shared display name when both name themselves.
             Assert.That(HistoryOrigin.ForExternalMcp(clientName: "Claude")
-                .IsSameActor(HistoryOrigin.ForExternalMcp("client-x", "Claude")), Is.True);
+                .IsSameActor(HistoryOrigin.ForExternalMcp(clientName: "Claude")), Is.True);
             Assert.That(HistoryOrigin.ForExternalMcp(clientName: "Claude")
                 .IsSameActor(HistoryOrigin.ForExternalMcp(clientName: "Other")), Is.False);
             // Anonymous direct HTTP clients are one actor.
@@ -246,12 +251,147 @@ public sealed class HistoryOriginTests
     }
 
     [Test]
-    public void File_sessions_match_by_session_id()
+    public void File_sessions_match_by_session_id_and_client()
     {
         Assert.Multiple(() =>
         {
-            Assert.That(HistoryOrigin.ForFileSession("a").IsSameActor(HistoryOrigin.ForFileSession("a", "client", "Client")), Is.True);
+            Assert.That(HistoryOrigin.ForFileSession("a").IsSameActor(HistoryOrigin.ForFileSession("a")), Is.True);
+            Assert.That(HistoryOrigin.ForFileSession("a").IsSameActor(HistoryOrigin.ForFileSession("a", "client", "Client")), Is.False,
+                "A client that identifies itself is not the anonymous session actor.");
+            Assert.That(HistoryOrigin.ForFileSession("a", "client", "Client")
+                .IsSameActor(HistoryOrigin.ForFileSession("a", "client", "Client")), Is.True);
+            Assert.That(HistoryOrigin.ForFileSession("a", "client-1")
+                .IsSameActor(HistoryOrigin.ForFileSession("a", "client-2")), Is.False,
+                "Two MCP clients sharing a file session are distinct actors.");
             Assert.That(HistoryOrigin.ForFileSession("a").IsSameActor(HistoryOrigin.ForFileSession("b")), Is.False);
+        });
+    }
+
+    [Test]
+    public void Recording_from_another_origin_inside_an_open_session_throws_and_keeps_the_session_intact()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        using EditSession session = manager.BeginEdit("User drag");
+        using (session.Enter())
+            manager.Record(() => { }, () => { });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() =>
+            {
+                using (session.Enter())
+                using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(Guid.NewGuid())))
+                    manager.Record(() => { }, () => { });
+            }, Throws.InvalidOperationException);
+            Assert.That(session.Transaction.Origin, Is.EqualTo(HistoryOrigin.User));
+            Assert.That(session.Transaction.OperationCount, Is.EqualTo(1),
+                "The rejected write must not join the gesture's transaction.");
+            Assert.That(manager.IsEditing, Is.True);
+        });
+    }
+
+    [Test]
+    public void The_last_committed_transaction_boundary_survives_a_branched_undo()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        Commit(manager, "User setup");
+        using (HistoryOriginScope.Enter(agent))
+            manager.ExecuteInTransaction(() => manager.Record(() => { }, () => { }), "Agent edit");
+        long agentTransaction = manager.GetUndoTransactionsSnapshot()[^1].Id;
+
+        Assert.That(manager.Undo(), Is.True);
+        Commit(manager, "User replacement");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(manager.GetUndoTransactionsSnapshot().Select(transaction => transaction.Origin),
+                Is.EqualTo(new[] { HistoryOrigin.User, HistoryOrigin.User }));
+            Assert.That(manager.GetLastCommittedTransactionId(agent), Is.EqualTo(agentTransaction),
+                "The boundary remains after the agent's transaction leaves the undo stack.");
+            Assert.That(manager.GetLastCommittedTransactionId(HistoryOrigin.ForAgentTurn(Guid.NewGuid())), Is.Null);
+        });
+    }
+
+    [Test]
+    public void Record_auto_split_stages_the_incoming_operation_before_publishing_the_previous_entry()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        int value = 0;
+
+        // Pending user edit: 0 -> 1.
+        value = 1;
+        manager.Record(() => value = 1, () => value = 0);
+
+        bool observerRan = false;
+        var (subscription, _, _) = manager.SubscribeEntries((_, args) =>
+        {
+            if (observerRan || args.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+                return;
+            observerRan = true;
+            // Synchronous observer mutates 2 -> 3 while the previous user entry is being published.
+            value = 3;
+            manager.Record(() => value = 3, () => value = 2);
+        });
+
+        using (subscription)
+        using (HistoryOriginScope.Enter(agent))
+        {
+            value = 2;
+            manager.Record(() => value = 2, () => value = 1);
+        }
+
+        manager.Commit("Agent + observer");
+        Assert.That(observerRan, Is.True);
+        Assert.That(value, Is.EqualTo(3));
+
+        // Undoing the agent transaction must revert 2->3 first, then 1->2, leaving 1.
+        Assert.That(manager.Undo(), Is.True);
+        Assert.That(value, Is.EqualTo(1));
+
+        // Redoing must replay 1->2 first, then 2->3, restoring 3.
+        Assert.That(manager.Redo(), Is.True);
+        Assert.That(value, Is.EqualTo(3));
+
+        HistoryTransaction[] transactions = manager.GetUndoTransactionsSnapshot();
+        Assert.Multiple(() =>
+        {
+            Assert.That(transactions, Has.Length.EqualTo(2));
+            Assert.That(transactions[0].Origin, Is.EqualTo(HistoryOrigin.User));
+            Assert.That(transactions[1].Origin, Is.EqualTo(agent));
+        });
+    }
+
+    [Test]
+    public void Operations_recorded_during_final_isolated_entry_publication_keep_the_current_origin()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        bool observerRan = false;
+        var (subscription, _, _) = manager.SubscribeEntries((_, args) =>
+        {
+            if (observerRan || args.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+                return;
+            observerRan = true;
+            manager.Record(() => { }, () => { });
+        });
+
+        using (subscription)
+        using (HistoryOriginScope.Enter(agent))
+        {
+            manager.ExecuteInTransaction(() => manager.Record(() => { }, () => { }), "Isolated agent edit");
+        }
+
+        manager.Commit("Follow-up from observer");
+        HistoryTransaction[] transactions = manager.GetUndoTransactionsSnapshot();
+        Assert.Multiple(() =>
+        {
+            Assert.That(observerRan, Is.True);
+            Assert.That(transactions, Has.Length.EqualTo(2));
+            Assert.That(transactions[0].Origin, Is.EqualTo(agent));
+            Assert.That(transactions[1].Origin, Is.EqualTo(agent),
+                "An operation recorded during final isolated publication must not fall back to User.");
         });
     }
 

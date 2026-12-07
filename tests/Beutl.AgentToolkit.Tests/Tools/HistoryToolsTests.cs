@@ -371,6 +371,9 @@ public sealed class HistoryToolsTests
             Assert.That(value.Entries[1].Timestamp, Is.Not.Null);
             Assert.That(value.NextUndo?.Origin?.Kind, Is.EqualTo("user"));
             Assert.That(value.Entries[1].Changes, Is.Null, "includeChanges defaults to false without sinceLastSelfEdit.");
+            Assert.That(value.Entries[0].OperationCount, Is.GreaterThan(0),
+                "Every history entry reports its operation count, even without change details.");
+            Assert.That(value.Entries[1].OperationCount, Is.GreaterThan(0));
         });
     }
 
@@ -480,6 +483,46 @@ public sealed class HistoryToolsTests
     }
 
     [Test]
+    public async Task Read_history_since_last_self_edit_ignores_edits_older_than_the_callers_last_edit()
+    {
+        Scene scene = CreateSceneWithElement(out Element element);
+        element.Name.Value = "Title";
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        (AgentToolkitTestSession session, EditTools edits, HistoryTools history) = CreateTools(scene);
+        using AgentToolkitTestSession ownedSession = session;
+
+        // The user edits before the agent's first edit, so it predates everything the agent did.
+        element.Length.Value = MediaTime.FromSeconds(3);
+        session.History.Commit("User setup edit");
+
+        using (HistoryOriginScope.Enter(agent))
+            edits.ApplyEdit(patch: StartPatch(element, MediaTime.FromSeconds(4)), schemaVersion: SchemaVersion.Current);
+
+        // The user undoes the agent's edit and branches with a replacement edit.
+        Assert.That(session.History.Undo(), Is.True);
+        element.Name.Value = "Renamed by the user";
+        session.History.Commit("User rename");
+
+        ToolResult<HistoryStateResponse> state;
+        using (HistoryOriginScope.Enter(agent))
+            state = await history.ReadHistory(sinceLastSelfEdit: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(state.IsSuccess, Is.True, state.Error?.Message);
+            HistoryStateResponse value = state.Value!;
+            Assert.That(value.Entries!.Select(entry => entry.Name), Is.EqualTo(new[] { "User rename" }),
+                "The pre-existing edit from before the caller's last edit is not new work.");
+            Assert.That(value.ExternalEditsSinceLastSelfEditCount, Is.EqualTo(1));
+            Assert.That(value.HasExternalEditsSinceLastSelfEdit, Is.True);
+            Assert.That(value.HasSelfEditInHistory, Is.False,
+                "The branched undo took the caller's edit off the undo stack.");
+            Assert.That(value.LastSelfEditId, Is.Null);
+            Assert.That(value.Message, Does.Contain("no longer on the undo stack"));
+        });
+    }
+
+    [Test]
     public async Task File_session_edits_are_stamped_as_file_session_origin()
     {
         using var source = new FileSessionSource(TestFonts.Manager);
@@ -562,6 +605,36 @@ public sealed class HistoryToolsTests
             Assert.That(change.TargetName, Is.EqualTo("Shift"));
             Assert.That(change.ElementId, Is.EqualTo(element.Id.Value.ToString("D")));
             Assert.That(change.ElementName, Is.EqualTo("Title"));
+        });
+    }
+
+    [Test]
+    public void A_replaced_nested_object_keeps_the_writes_made_inside_it()
+    {
+        Scene scene = CreateSceneWithElement(out Element element);
+        var shape = new RectShape { Name = { Value = "Card" }, Transform = { Value = new TranslateTransform() } };
+        element.AddObject(shape);
+        using RecordingPipeline recording = RecordingPipeline.Create(scene);
+
+        var replacement = new TranslateTransform { Name = { Value = "Shift" } };
+        shape.Transform.Value = replacement;
+        replacement.X.Value = 12;
+        recording.History.Commit("Replace the transform and move it");
+
+        HistoryTransaction transaction = recording.History.GetUndoTransactionsSnapshot().Single();
+        IReadOnlyList<HistoryChangeSummary> changes = HistoryChangeSummarizer.Summarize(transaction, scene);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(changes.Any(change =>
+                    change.Property?.EndsWith(nameof(RectShape.Transform), StringComparison.Ordinal) == true),
+                Is.True, "The replacement itself is reported.");
+            HistoryChangeSummary move = changes.Single(change =>
+                change.TargetId == replacement.Id.Value.ToString("D")
+                && change.Property?.EndsWith(nameof(TranslateTransform.X), StringComparison.Ordinal) == true);
+            Assert.That(move.OldValue, Is.EqualTo("0"));
+            Assert.That(move.NewValue, Is.EqualTo("12"),
+                "A write inside a genuinely replaced object is part of the same edit, not an equal-copy swap.");
         });
     }
 

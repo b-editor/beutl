@@ -302,7 +302,9 @@ public sealed partial class AgentRuntimeManager
         bool? includeSceneContext = request.IncludeSceneContext;
         List<AgentAttachedFile>? contextAttachedFiles = context?.AttachedFiles is { Count: > 0 } ? [.. context.AttachedFiles] : null;
         List<AgentContextMention>? contextMentions = context?.Mentions is { Count: > 0 } ? [.. context.Mentions] : null;
-        // A steer captures a fresher view of the scene's outside edits; keep the newest non-null one.
+        // A steer with a scene snapshot is a fresher view of the scene's outside edits and replaces
+        // them, including clearing an obsolete warning. A steer without one captured no scene state,
+        // so it leaves the earlier values alone.
         IReadOnlyList<AgentManualEditSummary>? editsSinceLastTurn = context?.EditsSinceLastTurn;
         int? undoneSelfEditsCount = context?.UndoneSelfEditsCount;
 
@@ -313,8 +315,16 @@ public sealed partial class AgentRuntimeManager
                 context = steerContext;
                 AddMissing(ref contextAttachedFiles, steerContext.AttachedFiles);
                 AddMissing(ref contextMentions, steerContext.Mentions);
-                editsSinceLastTurn = steerContext.EditsSinceLastTurn ?? editsSinceLastTurn;
-                undoneSelfEditsCount = steerContext.UndoneSelfEditsCount ?? undoneSelfEditsCount;
+                if (steerContext.SceneId is not null)
+                {
+                    editsSinceLastTurn = steerContext.EditsSinceLastTurn;
+                    undoneSelfEditsCount = steerContext.UndoneSelfEditsCount;
+                }
+                else
+                {
+                    editsSinceLastTurn = steerContext.EditsSinceLastTurn ?? editsSinceLastTurn;
+                    undoneSelfEditsCount = steerContext.UndoneSelfEditsCount ?? undoneSelfEditsCount;
+                }
             }
             if (steer.IncludeSceneContext is true)
                 includeSceneContext = true;
@@ -322,10 +332,10 @@ public sealed partial class AgentRuntimeManager
                 includeSceneContext ??= steer.IncludeSceneContext;
         }
 
-        if (context is not null
-            && (contextAttachedFiles is not null || contextMentions is not null
-                || editsSinceLastTurn is not null || undoneSelfEditsCount is not null))
+        if (context is not null)
         {
+            // The merged values are the newest view; writing them even when null keeps an obsolete
+            // warning from surviving a fresher scene snapshot.
             context = context with
             {
                 AttachedFiles = contextAttachedFiles ?? context.AttachedFiles,

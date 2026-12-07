@@ -434,6 +434,88 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task A_steer_with_a_fresh_scene_snapshot_clears_stale_outside_edit_warnings()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-steer-context");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var runtime = new AgentRuntimeManager(bridge, store);
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "SteerContext.bep");
+            var thread = await runtime.CreateThreadAsync(project, provider, "SteerContext", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "Initial turn", []);
+
+            var steerAccepted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var firstAttemptStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var turnId = Guid.NewGuid();
+            int runAttempts = 0;
+            AgentTurnRequest? retriedRequest = null;
+
+            bridge.OnSteer = (steerRequest, emit) =>
+            {
+                emit(new AgentUserMessage(steerRequest.ThreadId, steerRequest.TurnId, DateTimeOffset.UtcNow, steerRequest.Text));
+                steerAccepted.TrySetResult();
+                return true;
+            };
+            bridge.OnRunTurnAsync = async (req, emit, ct) =>
+            {
+                runAttempts++;
+                if (runAttempts == 1)
+                {
+                    emit(new AgentTurnStarted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
+                    emit(new AgentUserMessage(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, req.Text));
+                    firstAttemptStarted.TrySetResult();
+                    await steerAccepted.Task.WaitAsync(ct);
+                    const string error = "No conversation found with session ID: saved-id";
+                    emit(new AgentTurnFailed(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, error));
+                    return new AgentTurnSummary(req.TurnId, AgentTurnStatus.Failed, error);
+                }
+
+                retriedRequest = req;
+                emit(new AgentTurnStarted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
+                emit(new AgentUserMessage(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, req.Text));
+                emit(new AgentSessionStateChanged(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow, AgentSessionState.Open, "fresh-id"));
+                emit(new AgentTurnCompleted(req.ThreadId, req.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(req.TurnId, AgentTurnStatus.Completed);
+            };
+
+            AgentManualEditSummary[] staleEdits =
+                [new AgentManualEditSummary("41", "User retime", "user", ["Element 'Title': Start 0s -> 2s"])];
+            var originalContext = new AgentContextSnapshot(
+                "inst-1", project, "SteerContext", "scene-1", "Main", 1920, 1080, 30, 10, 1,
+                ["el-1"], [], EditsSinceLastTurn: staleEdits, UndoneSelfEditsCount: 1);
+            // The steer captured a fresh scene snapshot in which nothing outside changed.
+            var steerContext = originalContext with { PlayheadSeconds = 2, EditsSinceLastTurn = null, UndoneSelfEditsCount = null };
+
+            Task<AgentTurnSummary> turnTask = runtime.RunTurnAsync(
+                project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext), [], s_callbacks);
+            await firstAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            bool steered = await runtime.SteerTurnAsync(
+                new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext));
+            AgentTurnSummary summary = await turnTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(steered, Is.True);
+                Assert.That(summary.Status, Is.EqualTo(AgentTurnStatus.Completed));
+                Assert.That(runAttempts, Is.EqualTo(2));
+                Assert.That(retriedRequest, Is.Not.Null);
+                Assert.That(retriedRequest!.Context, Is.Not.Null);
+                Assert.That(retriedRequest.Context!.EditsSinceLastTurn, Is.Null,
+                    "A fresher scene snapshot that saw no outside edits clears the older warning.");
+                Assert.That(retriedRequest.Context.UndoneSelfEditsCount, Is.Null);
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task KnownModelsAreTheOnesLastReportedAndOutliveAnAnswerThatFails()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-models-");
