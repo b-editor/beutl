@@ -8206,6 +8206,7 @@ public class VersionControlRestoreTests
         public Task ClearPendingUpstreamRewriteAsync(
             string upstreamRef,
             string localRef,
+            string upstreamCommit,
             CancellationToken cancellationToken)
         {
             ClearPendingRewriteCalls++;

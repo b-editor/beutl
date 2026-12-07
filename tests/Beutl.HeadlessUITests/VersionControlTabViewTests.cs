@@ -235,7 +235,7 @@ public class VersionControlTabViewTests
                     CultureInfo.CurrentCulture,
                     Strings.VersionControl_CompactHistoryConfirmationFormat,
                     9,
-                    "1.5 KiB",
+                    string.Format(CultureInfo.CurrentCulture, "{0:0.#} KiB", 1.5),
                     1)));
             Assert.That(
                 details.Header,

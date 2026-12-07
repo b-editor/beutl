@@ -12,7 +12,7 @@ internal partial class VersionControlCoordinator
         "beutl: local changes before resetting to the rewritten remote";
     private static readonly TimeSpan UpstreamRewriteCheckTimeout = TimeSpan.FromSeconds(10);
 
-    private (string UpstreamRef, string UpstreamCommit)? _dismissedRewrite;
+    private (string LocalRef, string UpstreamRef, string UpstreamCommit)? _dismissedRewrite;
     private int _upstreamRewriteCheckRunning;
 
     private async Task CheckUpstreamRewriteQuietlyAsync(CancellationToken cancellationToken)
@@ -105,14 +105,20 @@ internal partial class VersionControlCoordinator
                     return true;
                 }
 
-                if (_dismissedRewrite == (rewritten.UpstreamRef, rewritten.UpstreamCommit))
+                if (_dismissedRewrite == (
+                        rewritten.LocalRef,
+                        rewritten.UpstreamRef,
+                        rewritten.UpstreamCommit))
                 {
                     return true;
                 }
 
                 if (!await ConfirmRewrittenUpstreamAsync(rewritten, cancellationToken))
                 {
-                    _dismissedRewrite = (rewritten.UpstreamRef, rewritten.UpstreamCommit);
+                    _dismissedRewrite = (
+                        rewritten.LocalRef,
+                        rewritten.UpstreamRef,
+                        rewritten.UpstreamCommit);
                     await ClearPendingRewriteQuietlyAsync(rewritten);
                     return true;
                 }
@@ -123,7 +129,10 @@ internal partial class VersionControlCoordinator
                     CancellationToken.None);
                 if (result is RemoteOpResult.Success)
                 {
-                    _dismissedRewrite = null;
+                    if (_dismissedRewrite?.LocalRef == rewritten.LocalRef)
+                    {
+                        _dismissedRewrite = null;
+                    }
                 }
                 else if (result is not RemoteOpResult.Failed { Stderr.Length: 0 })
                 {
@@ -150,12 +159,18 @@ internal partial class VersionControlCoordinator
     {
         if (!await ConfirmRewrittenUpstreamAsync(rewritten, cancellationToken))
         {
-            _dismissedRewrite = (rewritten.UpstreamRef, rewritten.UpstreamCommit);
+            _dismissedRewrite = (
+                rewritten.LocalRef,
+                rewritten.UpstreamRef,
+                rewritten.UpstreamCommit);
             await ClearPendingRewriteQuietlyAsync(rewritten);
             return new RemoteOpResult.Failed(string.Empty);
         }
 
-        _dismissedRewrite = null;
+        if (_dismissedRewrite?.LocalRef == rewritten.LocalRef)
+        {
+            _dismissedRewrite = null;
+        }
         return await RunResetToRewrittenUpstreamAsync(
             rewritten,
             progress,
@@ -454,6 +469,7 @@ internal partial class VersionControlCoordinator
             await GetTrackedBackend().ClearPendingUpstreamRewriteAsync(
                 rewritten.UpstreamRef,
                 rewritten.LocalRef,
+                rewritten.UpstreamCommit,
                 CancellationToken.None);
         }
         catch (Exception ex)

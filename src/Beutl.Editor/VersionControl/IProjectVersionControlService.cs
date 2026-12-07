@@ -99,6 +99,7 @@ internal interface IProjectVersionControlBackend :
     Task ClearPendingUpstreamRewriteAsync(
         string upstreamRef,
         string localRef,
+        string upstreamCommit,
         CancellationToken cancellationToken);
 
     // Without a watcher, status changes made outside Beutl show only after its next operation.

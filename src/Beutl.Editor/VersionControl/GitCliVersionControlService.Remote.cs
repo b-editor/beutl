@@ -473,14 +473,24 @@ internal sealed partial class GitCliVersionControlService
         try
         {
             // Move the branch only if it still points at the commit the reset was prepared for.
-            // Then sync the worktree from HEAD. A commit that lands after the compare-and-swap is
-            // left at HEAD by the reset instead of being discarded.
             await runner.RunAsync(
                     repository,
                     ["update-ref", localRef, upstreamCommit, expectedLocalCommit],
                     GitCommandOptions.Local,
                     cancellationToken)
                 .ConfigureAwait(false);
+        }
+        catch (GitOperationException ex)
+        {
+            CaptureRecoverableLock(ex);
+            await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
+            return MapRemoteFailure(ex);
+        }
+
+        try
+        {
+            // Sync the worktree from HEAD. A commit that lands after the compare-and-swap is left
+            // at HEAD by the reset instead of being discarded.
             await runner.RunAsync(
                     repository,
                     [.. s_lfsPathFilterOverrides, "reset", "--hard"],
@@ -493,7 +503,25 @@ internal sealed partial class GitCliVersionControlService
         catch (GitOperationException ex)
         {
             CaptureRecoverableLock(ex);
-            await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                // The branch moved but the files did not. Put the branch back so the next check
+                // still offers the reset, but only if no other process moved it again.
+                await runner.RunAsync(
+                        repository,
+                        ["update-ref", localRef, expectedLocalCommit, upstreamCommit],
+                        GitCommandOptions.Local,
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception restoreFailure)
+            {
+                await TryQueueStatusChangedCoreAsync(CancellationToken.None).ConfigureAwait(false);
+                return new RemoteOpResult.Failed(
+                    JoinMessages(ex.Stderr, restoreFailure.Message));
+            }
+
+            await TryQueueStatusChangedCoreAsync(CancellationToken.None).ConfigureAwait(false);
             return MapRemoteFailure(ex);
         }
     }
@@ -654,7 +682,8 @@ internal sealed partial class GitCliVersionControlService
         // upstream does not contain it, the remote branch was force-updated (for example by another
         // computer compacting history). Write the old view before the fetch so a timeout or
         // cancellation after the fetch cannot lose it.
-        string rewriteMarkerRef = GetRewriteMarkerRef(
+        string rewriteMarkerRef = GetRewriteMarkerRef(fetchTarget.UpstreamRef);
+        string dismissalRef = GetRewriteDismissalRef(
             fetchTarget.UpstreamRef,
             expectedCurrent.RefName);
         string? previousCommit = await TryResolveCommitAsync(
@@ -667,6 +696,12 @@ internal sealed partial class GitCliVersionControlService
                 repository,
                 runner,
                 rewriteMarkerRef,
+                cancellationToken)
+            .ConfigureAwait(false);
+        string? dismissedCommit = await TryResolveCommitAsync(
+                repository,
+                runner,
+                dismissalRef,
                 cancellationToken)
             .ConfigureAwait(false);
         bool wroteMarkerBeforeFetch = false;
@@ -778,18 +813,15 @@ internal sealed partial class GitCliVersionControlService
                 .ConfigureAwait(false);
         }
 
-        if (pendingRewriteBase is not null
-            && await IsAncestorAsync(
-                    repository,
-                    runner,
-                    upstreamCommit,
-                    expectedCurrent.Commit,
-                    cancellationToken)
-                .ConfigureAwait(false))
+        if (remoteWasRewritten
+            && dismissedCommit is not null
+            && string.Equals(
+                dismissedCommit,
+                upstreamCommit,
+                StringComparison.OrdinalIgnoreCase))
         {
-            // The local branch now contains the rewritten upstream, so the pending rewrite is done.
-            await TryDeleteRewriteMarkerAsync(repository, runner, rewriteMarkerRef, cancellationToken)
-                .ConfigureAwait(false);
+            // The user chose Keep This Copy for this branch and this rewritten commit.
+            remoteWasRewritten = false;
         }
 
         return new FetchedUpstream(

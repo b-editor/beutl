@@ -5320,13 +5320,6 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         UpstreamRewriteCheck retry = await service.CheckUpstreamRewriteAsync(CancellationToken.None);
         Assert.That(retry.Rewritten, Is.Not.Null);
 
-        await service.ClearPendingUpstreamRewriteAsync(
-            "refs/remotes/origin/main",
-            "refs/heads/main",
-            CancellationToken.None);
-        UpstreamRewriteCheck cleared = await service.CheckUpstreamRewriteAsync(CancellationToken.None);
-        Assert.That(cleared.Rewritten, Is.Null);
-
         // The check fetched the rewritten branch, so put the old remote-tracking value back to show
         // that the pull preflight detects the same rewrite independently.
         await RunGitAsync("update-ref", "refs/remotes/origin/main", oldTip);

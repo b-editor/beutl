@@ -465,15 +465,24 @@ internal sealed partial class GitCliVersionControlService
         string logPath;
         try
         {
-            string gitDirectory = await GetLfsPurgeGitDirectoryAsync(
+            // --git-path resolves shared branch and tag logs through the common directory, which
+            // differs from --git-dir in a linked worktree.
+            GitCommandResult gitPath = await runner.RunAsync(
                     repository,
-                    runner,
+                    ["rev-parse", "--git-path", $"logs/{original.RefName}"],
+                    GitCommandOptions.Local,
                     cancellationToken)
                 .ConfigureAwait(false);
-            logPath = Path.Combine(
-                gitDirectory,
-                "logs",
-                original.RefName.Replace('/', Path.DirectorySeparatorChar));
+            string value = gitPath.Stdout.Trim();
+            if (value.Length == 0)
+            {
+                return null;
+            }
+
+            logPath = Path.GetFullPath(
+                Path.IsPathFullyQualified(value)
+                    ? value
+                    : Path.Combine(repository.RepoRoot, value));
         }
         catch (Exception ex) when (ex is GitOperationException
                                    or IOException
@@ -1018,11 +1027,25 @@ internal sealed partial class GitCliVersionControlService
 
         List<Exception>? failures = null;
         List<string>? conflicts = null;
+        List<string>? unresolved = null;
         foreach (LfsPurgeRefSnapshot snapshot in refs)
         {
             if (!rewritten.TryGetValue(snapshot.RefName, out string? rewrittenObject))
             {
-                // The rewrite never touched this ref, so it has nothing to roll back.
+                // If filter-branch left a backup but its output could not be read, keep the backup
+                // and report the ref instead of deleting the only recovery point.
+                string backupRef = $"{LfsPurgeOriginalRefsPrefix}{snapshot.RefName}";
+                if (await TryResolveCommitAsync(
+                            repository,
+                            runner,
+                            backupRef,
+                            cancellationToken)
+                        .ConfigureAwait(false)
+                    is not null)
+                {
+                    (unresolved ??= []).Add(snapshot.RefName);
+                }
+
                 continue;
             }
 
@@ -1050,6 +1073,13 @@ internal sealed partial class GitCliVersionControlService
             {
                 (failures ??= []).Add(ex);
             }
+        }
+
+        if (unresolved is not null)
+        {
+            throw new InvalidOperationException(
+                "The rewrite output for these refs could not be determined, so their backups were kept: "
+                + string.Join(", ", unresolved));
         }
 
         if (conflicts is not null)

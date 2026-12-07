@@ -7,22 +7,31 @@ internal sealed partial class GitCliVersionControlService
 {
     private const string UpstreamRewriteRefPrefix = "refs/beutl/upstream-rewrites/";
 
-    // Keeps the pre-rewrite upstream commit until the user resets this copy or chooses to keep it.
-    // The fetch in the first check already moved the remote-tracking ref, so without this marker a
-    // failed reset would make the next check see equal refs and lose the retry. The local branch is
-    // part of the key because several branches can track the same upstream branch.
-    private static string GetRewriteMarkerRef(string upstreamRef, string localRef)
+    // Keeps the pre-rewrite upstream commit until every affected local branch has handled it. The
+    // key is the upstream ref: several local branches can track it, and each must still see the
+    // pending rewrite after another branch resets or is dismissed.
+    private static string GetRewriteMarkerRef(string upstreamRef)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(upstreamRef));
+        return $"{UpstreamRewriteRefPrefix}{Convert.ToHexString(hash)[..16].ToLowerInvariant()}";
+    }
+
+    // A dismissal is per local branch and per rewritten upstream commit. Choosing Keep This Copy on
+    // main must not hide the prompt from topic, and a later rewrite is offered again.
+    private static string GetRewriteDismissalRef(string upstreamRef, string localRef)
     {
         byte[] hash = SHA256.HashData(
-            Encoding.UTF8.GetBytes($"{localRef}\0{upstreamRef}"));
-        return $"{UpstreamRewriteRefPrefix}{Convert.ToHexString(hash)[..16].ToLowerInvariant()}";
+            Encoding.UTF8.GetBytes($"dismiss\0{localRef}\0{upstreamRef}"));
+        return $"{UpstreamRewriteRefPrefix}dismissed/{Convert.ToHexString(hash)[..16].ToLowerInvariant()}";
     }
 
     public Task ClearPendingUpstreamRewriteAsync(
         string upstreamRef,
         string localRef,
+        string upstreamCommit,
         CancellationToken cancellationToken)
     {
+        GitRevisionValidator.ValidateCommitId(upstreamCommit, nameof(upstreamCommit));
         ThrowIfDisposed();
         return RunSerializedAsync(
             async () =>
@@ -30,10 +39,11 @@ internal sealed partial class GitCliVersionControlService
                 RepositoryInfo repository = GetRepository();
                 IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
                     .ConfigureAwait(false);
-                await TryDeleteRewriteMarkerAsync(
+                await TryWriteRewriteMarkerAsync(
                         repository,
                         runner,
-                        GetRewriteMarkerRef(upstreamRef, localRef),
+                        GetRewriteDismissalRef(upstreamRef, localRef),
+                        upstreamCommit,
                         cancellationToken)
                     .ConfigureAwait(false);
             },
