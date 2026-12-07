@@ -17,5 +17,6 @@
     <PackageReference Include="Microsoft.Extensions.DependencyModel" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Svg.Skia" />
   </ItemGroup>
 </Project>
