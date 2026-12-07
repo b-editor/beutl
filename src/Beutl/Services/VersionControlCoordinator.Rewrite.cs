@@ -196,8 +196,8 @@ internal partial class VersionControlCoordinator
                     transition,
                     rewritten,
                     progress,
-                    cancellationToken),
-                cancellationToken);
+                    operation.CancellationToken),
+                operation.CancellationToken);
         }
         finally
         {
@@ -387,6 +387,8 @@ internal partial class VersionControlCoordinator
         try
         {
             result = await service.ResetCheckedOutBranchAsync(
+                rewritten.LocalRef,
+                originalTip.Commit,
                 rewritten.UpstreamCommit,
                 CancellationToken.None);
         }
@@ -451,6 +453,7 @@ internal partial class VersionControlCoordinator
         {
             await GetTrackedBackend().ClearPendingUpstreamRewriteAsync(
                 rewritten.UpstreamRef,
+                rewritten.LocalRef,
                 CancellationToken.None);
         }
         catch (Exception ex)

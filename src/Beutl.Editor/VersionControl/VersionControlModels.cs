@@ -260,7 +260,8 @@ internal sealed record LfsPurgePreview(
     long ObjectSizeBytes,
     IReadOnlyList<LfsPurgeRefSnapshot> Refs,
     IReadOnlyList<LfsPurgePushTarget> PushTargets,
-    string PushUrl = "");
+    string PushUrl = "",
+    IReadOnlyList<LfsPurgeRefSnapshot>? TipRefs = null);
 
 // The outcome of a remote purge. LocalCleanupFailed is true when the remote refs were rewritten but
 // the local backups or LFS objects could not be cleaned up afterwards.

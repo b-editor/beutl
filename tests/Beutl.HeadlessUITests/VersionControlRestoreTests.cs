@@ -8190,6 +8190,8 @@ public class VersionControlRestoreTests
         }
 
         public Task<RemoteOpResult> ResetCheckedOutBranchAsync(
+            string localRef,
+            string expectedLocalCommit,
             string upstreamCommit,
             CancellationToken cancellationToken)
         {
@@ -8203,6 +8205,7 @@ public class VersionControlRestoreTests
 
         public Task ClearPendingUpstreamRewriteAsync(
             string upstreamRef,
+            string localRef,
             CancellationToken cancellationToken)
         {
             ClearPendingRewriteCalls++;

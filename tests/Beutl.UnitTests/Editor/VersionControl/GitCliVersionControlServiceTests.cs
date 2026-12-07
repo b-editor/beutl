@@ -5188,7 +5188,10 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
             Assert.That(runner.Commands, Has.Count.EqualTo(1));
             Assert.That(
                 runner.Commands[0],
-                Is.EqualTo(new[] { "lfs", "prune", "--recent" }));
+                Is.EqualTo(
+                    GitCliVersionControlService.LfsPathFilterOverrides
+                        .Concat(["lfs", "prune", "--recent", "--verify-remote"])
+                        .ToArray()));
         });
     }
 
@@ -5319,6 +5322,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
 
         await service.ClearPendingUpstreamRewriteAsync(
             "refs/remotes/origin/main",
+            "refs/heads/main",
             CancellationToken.None);
         UpstreamRewriteCheck cleared = await service.CheckUpstreamRewriteAsync(CancellationToken.None);
         Assert.That(cleared.Rewritten, Is.Null);
@@ -5339,6 +5343,8 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
 
         RemoteOpResult reset = await service.ExecuteExclusiveAsync(
             transaction => transaction.ResetCheckedOutBranchAsync(
+                "refs/heads/main",
+                oldTip,
                 newTip,
                 CancellationToken.None),
             CancellationToken.None);

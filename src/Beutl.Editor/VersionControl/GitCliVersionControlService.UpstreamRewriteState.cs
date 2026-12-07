@@ -9,15 +9,18 @@ internal sealed partial class GitCliVersionControlService
 
     // Keeps the pre-rewrite upstream commit until the user resets this copy or chooses to keep it.
     // The fetch in the first check already moved the remote-tracking ref, so without this marker a
-    // failed reset would make the next check see equal refs and lose the retry.
-    private static string GetRewriteMarkerRef(string upstreamRef)
+    // failed reset would make the next check see equal refs and lose the retry. The local branch is
+    // part of the key because several branches can track the same upstream branch.
+    private static string GetRewriteMarkerRef(string upstreamRef, string localRef)
     {
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(upstreamRef));
+        byte[] hash = SHA256.HashData(
+            Encoding.UTF8.GetBytes($"{localRef}\0{upstreamRef}"));
         return $"{UpstreamRewriteRefPrefix}{Convert.ToHexString(hash)[..16].ToLowerInvariant()}";
     }
 
     public Task ClearPendingUpstreamRewriteAsync(
         string upstreamRef,
+        string localRef,
         CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
@@ -30,7 +33,7 @@ internal sealed partial class GitCliVersionControlService
                 await TryDeleteRewriteMarkerAsync(
                         repository,
                         runner,
-                        GetRewriteMarkerRef(upstreamRef),
+                        GetRewriteMarkerRef(upstreamRef, localRef),
                         cancellationToken)
                     .ConfigureAwait(false);
             },

@@ -370,11 +370,12 @@ internal sealed partial class GitCliVersionControlService
         }
 
         // --recent drops only the age-based retention, so a file that old history still references is
-        // removed now. The current checkout, stashes, other worktrees and unpushed commits stay.
-        // Network policy covers a repository that configured verify-remote for every prune.
+        // removed now. --verify-remote keeps a local-only object when the remote does not have it,
+        // even if no branch or tag reaches the commit that introduced it. The current checkout,
+        // stashes and other worktrees stay.
         GitCommandResult result = await runner.RunAsync(
                 repository,
-                ["lfs", "prune", "--recent"],
+                [.. s_lfsPathFilterOverrides, "lfs", "prune", "--recent", "--verify-remote"],
                 new GitCommandOptions(
                     GitCommandExecutionKind.Network,
                     MaxStdoutBytes: MaxLfsPruneOutputBytes),
@@ -408,7 +409,7 @@ internal sealed partial class GitCliVersionControlService
     }
 
     [GeneratedRegex(
-        @"^(?<local>\d+) local objects?, (?<retained>\d+) retained, done\.$",
+        @"^(?<local>\d+) local objects?, (?<retained>\d+) retained\b.*done\.$",
         RegexOptions.CultureInvariant)]
     private static partial Regex LfsPruneSummaryRegex();
 

@@ -441,23 +441,49 @@ internal sealed partial class GitCliVersionControlService
     // Makes the checked-out branch and worktree match a fetched commit. Used after another computer
     // rewrote the remote history; the caller keeps the local history on a recovery branch first.
     private async Task<RemoteOpResult> ResetCheckedOutBranchCoreAsync(
+        string localRef,
+        string expectedLocalCommit,
         string upstreamCommit,
         CancellationToken cancellationToken)
     {
+        GitRevisionValidator.ValidateCommitId(expectedLocalCommit, nameof(expectedLocalCommit));
         GitRevisionValidator.ValidateCommitId(upstreamCommit, nameof(upstreamCommit));
+        if (!localRef.StartsWith("refs/heads/", StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                "The reset target must be a local branch.",
+                nameof(localRef));
+        }
+
         await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
         RepositoryInfo repository = GetRepository();
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
-        await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+        string attached = await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
+        if (!string.Equals(attached, localRef, StringComparison.Ordinal))
+        {
+            return new RemoteOpResult.Failed(
+                "The checked-out branch changed before the reset.");
+        }
+
         await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken)
             .ConfigureAwait(false);
         EnsureWorktreeMutationAllowed();
 
         try
         {
+            // Move the branch only if it still points at the commit the reset was prepared for.
+            // Then sync the worktree from HEAD. A commit that lands after the compare-and-swap is
+            // left at HEAD by the reset instead of being discarded.
             await runner.RunAsync(
                     repository,
-                    [.. s_lfsPathFilterOverrides, "reset", "--hard", upstreamCommit],
+                    ["update-ref", localRef, upstreamCommit, expectedLocalCommit],
+                    GitCommandOptions.Local,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            await runner.RunAsync(
+                    repository,
+                    [.. s_lfsPathFilterOverrides, "reset", "--hard"],
                     new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
                     cancellationToken)
                 .ConfigureAwait(false);
@@ -626,9 +652,11 @@ internal sealed partial class GitCliVersionControlService
 
         // The remote-tracking ref is this clone's last view of the remote history. If the new
         // upstream does not contain it, the remote branch was force-updated (for example by another
-        // computer compacting history). The pending-rewrite ref keeps that old view after a failed
-        // reset, when the fetch above has already moved the remote-tracking ref.
-        string rewriteMarkerRef = GetRewriteMarkerRef(fetchTarget.UpstreamRef);
+        // computer compacting history). Write the old view before the fetch so a timeout or
+        // cancellation after the fetch cannot lose it.
+        string rewriteMarkerRef = GetRewriteMarkerRef(
+            fetchTarget.UpstreamRef,
+            expectedCurrent.RefName);
         string? previousCommit = await TryResolveCommitAsync(
                 repository,
                 runner,
@@ -641,6 +669,18 @@ internal sealed partial class GitCliVersionControlService
                 rewriteMarkerRef,
                 cancellationToken)
             .ConfigureAwait(false);
+        bool wroteMarkerBeforeFetch = false;
+        if (pendingRewriteBase is null && previousCommit is not null)
+        {
+            await TryWriteRewriteMarkerAsync(
+                    repository,
+                    runner,
+                    rewriteMarkerRef,
+                    previousCommit,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            wroteMarkerBeforeFetch = true;
+        }
 
         try
         {
@@ -698,13 +738,16 @@ internal sealed partial class GitCliVersionControlService
                 .ConfigureAwait(false))
         {
             remoteWasRewritten = true;
-            await TryWriteRewriteMarkerAsync(
-                    repository,
-                    runner,
-                    rewriteMarkerRef,
-                    previousCommit,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            if (!wroteMarkerBeforeFetch)
+            {
+                await TryWriteRewriteMarkerAsync(
+                        repository,
+                        runner,
+                        rewriteMarkerRef,
+                        previousCommit,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         else if (pendingRewriteBase is not null
                  && !string.Equals(
@@ -722,6 +765,17 @@ internal sealed partial class GitCliVersionControlService
             // The first check already moved the remote-tracking ref, but the user has not reset
             // this copy yet. Keep offering the reset until they do or choose to keep the copy.
             remoteWasRewritten = true;
+        }
+        else if (wroteMarkerBeforeFetch
+                 || (pendingRewriteBase is not null
+                     && string.Equals(
+                         pendingRewriteBase,
+                         upstreamCommit,
+                         StringComparison.OrdinalIgnoreCase)))
+        {
+            // The fetch found no rewrite, so the guard written before it is not pending.
+            await TryDeleteRewriteMarkerAsync(repository, runner, rewriteMarkerRef, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         if (pendingRewriteBase is not null

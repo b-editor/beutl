@@ -98,6 +98,7 @@ internal interface IProjectVersionControlBackend :
     /// </summary>
     Task ClearPendingUpstreamRewriteAsync(
         string upstreamRef,
+        string localRef,
         CancellationToken cancellationToken);
 
     // Without a watcher, status changes made outside Beutl show only after its next operation.
@@ -238,6 +239,8 @@ internal interface IProjectVersionControlTransaction
     /// <c>git reset --hard</c>. The caller keeps local history elsewhere before calling this.
     /// </summary>
     Task<RemoteOpResult> ResetCheckedOutBranchAsync(
+        string localRef,
+        string expectedLocalCommit,
         string upstreamCommit,
         CancellationToken cancellationToken);
 
