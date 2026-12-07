@@ -24,6 +24,9 @@ public class FormerPersistedNameTests
     private const string LaterAssemblyName = "Beutl.UnitTests.FormerNameProbe";
     private const string LaterName = $"[{LaterAssemblyName}]Probe:Later";
 
+    // An assembly that the rebuilt-package test below defines twice.
+    private const string RebuiltAssemblyName = "Beutl.UnitTests.RebuiltProbe";
+
     [Test]
     public void A_renamed_type_loads_from_a_file_that_holds_its_former_name()
     {
@@ -137,6 +140,29 @@ public class FormerPersistedNameTests
         });
     }
 
+    // An unloaded package stays listed until its load context is collected, and a newer build with the same assembly
+    // name can load meanwhile, as when an extension is reloaded. Its names then resolve in the newer build, as a type
+    // argument too (b-editor/beutl#5381).
+    [Test]
+    public void A_newer_build_takes_the_names_of_an_unloaded_build_that_is_still_listed()
+    {
+        Type unloaded = DefineRebuiltType();
+        string name = TypeFormat.ToString(unloaded);
+        string argument = TypeFormat.ToString(typeof(Optional<>).MakeGenericType(unloaded));
+        TypeUnloadNotifier.NotifyUnloading([unloaded]);
+        Assert.That(TypeFormat.ToType(name), Is.Null, "Without a newer build the name stays unresolved.");
+
+        Type newer = DefineRebuiltType();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(newer, Is.Not.EqualTo(unloaded));
+            Assert.That(TypeFormat.ToType(name), Is.EqualTo(newer));
+            Assert.That(TypeFormat.ToType(argument), Is.EqualTo(typeof(Optional<>).MakeGenericType(newer)));
+        });
+        GC.KeepAlive(unloaded);
+    }
+
     // A name read through a former name is not cached, so a type that has the name and loads later, as an extension
     // installed afterwards would, takes it over. That holds for a former name in a type argument too.
     [Test]
@@ -235,6 +261,15 @@ public class FormerPersistedNameTests
             new AssemblyName(LaterAssemblyName), AssemblyBuilderAccess.Run);
         ModuleBuilder module = assembly.DefineDynamicModule(LaterAssemblyName);
         return module.DefineType("Probe.Later", TypeAttributes.Public | TypeAttributes.Class).CreateType();
+    }
+
+    // One build of a package: a collectible assembly that each call defines anew under the same name.
+    private static Type DefineRebuiltType()
+    {
+        AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName(RebuiltAssemblyName), AssemblyBuilderAccess.RunAndCollect);
+        ModuleBuilder module = assembly.DefineDynamicModule(RebuiltAssemblyName);
+        return module.DefineType("Probe.Rebuilt", TypeAttributes.Public | TypeAttributes.Class).CreateType();
     }
 
     private static void RenameKey(JsonObject json, string name, string newName)
