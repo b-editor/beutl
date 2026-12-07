@@ -176,6 +176,9 @@
   <data name="OpenSettingsMenu" xml:space="preserve">
     <value>설정…</value>
   </data>
+  <data name="OpenFullDiskAccessSettings" xml:space="preserve">
+    <value>전체 디스크 접근 권한 설정 열기</value>
+  </data>
   <data name="Properties" xml:space="preserve">
     <value>속성</value>
   </data>

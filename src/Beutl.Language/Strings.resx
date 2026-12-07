@@ -227,6 +227,9 @@
   <data name="OpenSettingsMenu" xml:space="preserve">
     <value>Settings…</value>
   </data>
+  <data name="OpenFullDiskAccessSettings" xml:space="preserve">
+    <value>Open Full Disk Access Settings</value>
+  </data>
   <data name="Properties" xml:space="preserve">
     <value>Properties</value>
   </data>

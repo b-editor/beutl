@@ -239,7 +239,14 @@ class Build : NukeBuild
                     new XElement("key", "CFBundleURLName"),
                     new XElement("string", "net.beditor.beutl"),
                     new XElement("key", "CFBundleURLSchemes"),
-                    new XElement("array", new XElement("string", "beutl")))));
+                    new XElement("array", new XElement("string", "beutl")))),
+                // macOS asks for access to removable and network volumes through TCC. The
+                // descriptions are the text of that consent prompt; without them recent
+                // macOS versions deny the access without showing one (27.2 does).
+                new XElement("key", "NSRemovableVolumesUsageDescription"),
+                new XElement("string", "Beutl needs access to project and media files on removable volumes."),
+                new XElement("key", "NSNetworkVolumesUsageDescription"),
+                new XElement("string", "Beutl needs access to project and media files on network volumes."));
             // XDocument emits an empty [] internal subset when re-serializing
             // this DTD, which makes the bundle's Info.plist invalid to plutil.
             plist.DocumentType?.Remove();

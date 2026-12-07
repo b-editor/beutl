@@ -37,7 +37,8 @@ public static class DefaultExceptionHandler
             // Log as well as show: a toast is transient and dropped if no handler is registered, so
             // this keeps a durable trace.
             s_logger.LogError(exception, "Unhandled exception surfaced to the user.");
-            notifications.ShowError(Strings.Error, exception.Message);
+            if (!MacFileAccessPermission.TryShow(notifications, exception))
+                notifications.ShowError(Strings.Error, exception.Message);
         }
     }
 }

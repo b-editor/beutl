@@ -591,7 +591,7 @@ public sealed partial class ProjectService
                 await (_editorService?.Window is { } window ? dialog.ShowForAsync(window) : dialog.ShowAsync());
                 usage?.Complete("skipped");
             }
-            else
+            else if (!MacFileAccessPermission.TryShow(_notifications, ex))
             {
                 _notifications.ShowInformation(Strings.Project, MessageStrings.FailedToOpenProject);
             }

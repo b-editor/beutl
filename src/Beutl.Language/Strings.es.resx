@@ -176,6 +176,9 @@
   <data name="OpenSettingsMenu" xml:space="preserve">
     <value>Configuración…</value>
   </data>
+  <data name="OpenFullDiskAccessSettings" xml:space="preserve">
+    <value>Abrir Ajustes de Acceso total al disco</value>
+  </data>
   <data name="Properties" xml:space="preserve">
     <value>Propiedades</value>
   </data>
