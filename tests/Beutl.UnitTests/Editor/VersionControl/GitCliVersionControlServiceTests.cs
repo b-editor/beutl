@@ -5334,6 +5334,30 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
             preflight.Result,
             Is.InstanceOf<RemoteOpResult.HistoryRewritten>());
 
+        string lockPath = Path.Combine(Root, ".git", "index.lock");
+        await File.WriteAllTextAsync(lockPath, string.Empty);
+        RemoteOpResult failedReset = await service.ExecuteExclusiveAsync(
+            transaction => transaction.ResetCheckedOutBranchAsync(
+                "refs/heads/main",
+                oldTip,
+                newTip,
+                CancellationToken.None),
+            CancellationToken.None);
+        string branchAfterFailure = (await RunGitAsync(
+                "rev-parse",
+                "refs/heads/main"))
+            .Stdout.Trim();
+        File.Delete(lockPath);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(failedReset, Is.InstanceOf<RemoteOpResult.Failed>());
+            Assert.That(
+                branchAfterFailure,
+                Is.EqualTo(oldTip),
+                "A failed worktree reset must put the branch back so the reset is offered again.");
+        });
+
         RemoteOpResult reset = await service.ExecuteExclusiveAsync(
             transaction => transaction.ResetCheckedOutBranchAsync(
                 "refs/heads/main",
