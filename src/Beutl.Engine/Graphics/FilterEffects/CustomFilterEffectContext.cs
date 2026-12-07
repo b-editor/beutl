@@ -360,7 +360,7 @@ public class CustomFilterEffectContext
     {
         PixelSize size = source.Placement.DeviceBounds.Size;
         RenderTargetLeaseSession? leaseSession = RenderTargetLeaseSession;
-        if (leaseSession is not null && (leaseSession.HasTargetFactory || native))
+        if (leaseSession is not null)
         {
             RenderTargetLease? lease = leaseSession.TryAcquire(size, clearContents: !native);
             if (lease is null)

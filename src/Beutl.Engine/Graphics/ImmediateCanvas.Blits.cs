@@ -25,6 +25,12 @@ public partial class ImmediateCanvas
     }
 
     public void DrawRenderTarget(RenderTarget renderTarget, Point point)
+        => DrawRenderTargetCore(renderTarget, point, flushSource: !CanConsumeWithoutFlush(renderTarget));
+
+    internal void DrawRenderTargetWithoutFlush(RenderTarget renderTarget, Point point)
+        => DrawRenderTargetCore(renderTarget, point, flushSource: !SharesContextWith(renderTarget.RawValue));
+
+    private void DrawRenderTargetCore(RenderTarget renderTarget, Point point, bool flushSource)
     {
         VerifyAccess();
         VerifyNativeTargetOperation();
@@ -34,7 +40,7 @@ public partial class ImmediateCanvas
 
         Canvas.DrawSurface(renderTarget.Value, point.X, point.Y, GetPointBlitSampling(), _sharedFillPaint);
 
-        if (!CanConsumeWithoutFlush(renderTarget))
+        if (flushSource)
         {
             renderTarget.Value.Flush(true, true);
             RecordFlush(ImmediateCanvasFlushKind.SourceSurface);
@@ -93,6 +99,25 @@ public partial class ImmediateCanvas
         if (!_allowDeferredSameContextSampling || _flushOnDispose)
             return false;
 
+        return SharesContextWith(surface);
+    }
+
+    internal bool SharesContextWith(RenderTarget renderTarget)
+    {
+        renderTarget.VerifyAccess();
+        return SharesContextWith(renderTarget.RawValue);
+    }
+
+    internal bool CanDrawGpuTargetDirectly(RenderTarget renderTarget)
+    {
+        if (IsDisposed || renderTarget.IsDisposed || IsGuardedCallbackCanvas || !renderTarget.CheckAccess())
+            return false;
+
+        return SharesContextWith(renderTarget.RawValue);
+    }
+
+    private bool SharesContextWith(SKSurface surface)
+    {
         GRRecordingContext? destinationContext = _renderTarget.RawValue.Context;
         GRRecordingContext? sourceContext = surface.Context;
         return destinationContext is null

@@ -19,15 +19,32 @@ public sealed class Bitmap : ICloneable, IDisposable
         BitmapColorType colorType = BitmapColorType.Bgra8888,
         BitmapAlphaType alphaType = BitmapAlphaType.Unpremul,
         BitmapColorSpace? colorSpace = null)
+        : this(width, height, colorType, alphaType, colorSpace, clear: true)
+    {
+    }
+
+    private Bitmap(int width, int height,
+        BitmapColorType colorType,
+        BitmapAlphaType alphaType,
+        BitmapColorSpace? colorSpace,
+        bool clear)
     {
         ThrowOutOfRange(width, height);
         _colorSpace = colorSpace ?? BitmapColorSpace.Srgb;
         var info = new SKImageInfo(width, height, colorType.ToSKColorType(), alphaType.ToSKAlphaType(), _colorSpace.SKColorSpace);
         _skBitmap = new SKBitmap(info);
-        _skBitmap.Erase(SKColor.Empty);
+        if (clear)
+            _skBitmap.Erase(SKColor.Empty);
         _ownsData = true;
         _fixedLayout = GetLayout(info);
     }
+
+    // Omits the full-buffer zero-fill when internal callers immediately overwrite every pixel.
+    internal static Bitmap CreateUninitialized(int width, int height,
+        BitmapColorType colorType = BitmapColorType.Bgra8888,
+        BitmapAlphaType alphaType = BitmapAlphaType.Unpremul,
+        BitmapColorSpace? colorSpace = null)
+        => new(width, height, colorType, alphaType, colorSpace, clear: false);
 
     public Bitmap(SKBitmap skBitmap)
         : this(skBitmap, ownsData: true, cacheLayout: false)
@@ -133,7 +150,7 @@ public sealed class Bitmap : ICloneable, IDisposable
         ThrowIfDisposed();
         ThrowOutOfRange(roi);
 
-        var result = new Bitmap(roi.Width, roi.Height, ColorType, AlphaType, _colorSpace);
+        var result = CreateUninitialized(roi.Width, roi.Height, ColorType, AlphaType, _colorSpace);
         int bytesPerRow = roi.Width * BytesPerPixel;
 
         unsafe

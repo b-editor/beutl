@@ -20,10 +20,58 @@ internal sealed partial class RenderRequestExecutor
             {
                 foreach ((IBuiltInBackdropCaptureSink sink, MaterializedRenderValue value) in captures)
                 {
+                    if (sink.GetType() == typeof(SnapshotBackdropRenderNode)
+                        && value.Target.RawValue.Context is { } gpuContext)
+                    {
+                        var snapshotSink = (SnapshotBackdropRenderNode)sink;
+                        RenderTarget? staging = snapshotSink.AcquireStagingGpuTarget(
+                            value.Target.Width,
+                            value.Target.Height,
+                            gpuContext);
+                        if (staging is not null
+                            && staging.RawValue.Context is { } stagingContext
+                            && stagingContext.Handle == gpuContext.Handle)
+                        {
+                            try
+                            {
+                                ImmediateCanvas copyCanvas = ImmediateCanvas.CreateExecutorManaged(
+                                    staging,
+                                    1f,
+                                    _options.MaxWorkingScale,
+                                    new Size(staging.Width, staging.Height),
+                                    _options.Intent);
+                                try
+                                {
+                                    copyCanvas.Clear();
+                                    copyCanvas.DrawRenderTargetPixelsWithoutFlush(value.Target, 0, 0);
+                                }
+                                finally
+                                {
+                                    copyCanvas.CloseWithoutFlush();
+                                }
+                            }
+                            catch
+                            {
+                                snapshotSink.ReturnUnusedStagingGpuTarget(staging);
+                                throw;
+                            }
+
+                            (_pendingBackdropPublications ??= []).Add(new PendingBackdropPublication(
+                                sink,
+                                bitmap: null,
+                                gpuTarget: staging,
+                                value.EffectiveScale.Value));
+                            continue;
+                        }
+
+                        staging?.Dispose();
+                    }
+
                     Bitmap bitmap = value.Target.Snapshot();
                     (_pendingBackdropPublications ??= []).Add(new PendingBackdropPublication(
                         sink,
                         bitmap,
+                        gpuTarget: null,
                         value.EffectiveScale.Value));
                 }
             }
@@ -35,6 +83,14 @@ internal sealed partial class RenderRequestExecutor
                     {
                         publications[index].Bitmap?.Dispose();
                         publications[index].Bitmap = null;
+                        if (publications[index].GpuTarget is { } gpuTarget)
+                        {
+                            publications[index].GpuTarget = null;
+                            if (publications[index].Sink is SnapshotBackdropRenderNode snapshotSink)
+                                snapshotSink.ReturnUnusedStagingGpuTarget(gpuTarget);
+                            else
+                                gpuTarget.Dispose();
+                        }
                     }
                     publications.RemoveRange(publicationStart, publications.Count - publicationStart);
                     if (publications.Count == 0)
@@ -64,6 +120,28 @@ internal sealed partial class RenderRequestExecutor
 
             foreach (PendingBackdropPublication publication in publications)
             {
+                if (publication.GpuTarget is { } gpuTarget)
+                {
+                    try
+                    {
+                        bool accepted = ((SnapshotBackdropRenderNode)publication.Sink)
+                            .TryCommitGpuBackdropCapture(gpuTarget, publication.Density);
+                        publication.GpuTarget = null;
+                        if (!accepted)
+                            gpuTarget.Dispose();
+                    }
+                    catch
+                    {
+                        if (publication.GpuTarget is not null)
+                        {
+                            publication.GpuTarget = null;
+                            gpuTarget.Dispose();
+                        }
+                        throw;
+                    }
+                    continue;
+                }
+
                 Bitmap bitmap = publication.Bitmap
                     ?? throw new InvalidOperationException("A backdrop capture was already discharged.");
                 try
@@ -100,15 +178,33 @@ internal sealed partial class RenderRequestExecutor
             {
                 Bitmap? bitmap = publication.Bitmap;
                 publication.Bitmap = null;
-                if (bitmap is null)
-                    continue;
-                try
+                if (bitmap is not null)
                 {
-                    bitmap.Dispose();
+                    try
+                    {
+                        bitmap.Dispose();
+                    }
+                    catch (Exception ex)
+                    {
+                        (failures ??= []).Add(ex);
+                    }
                 }
-                catch (Exception ex)
+
+                RenderTarget? gpuTarget = publication.GpuTarget;
+                publication.GpuTarget = null;
+                if (gpuTarget is not null)
                 {
-                    (failures ??= []).Add(ex);
+                    try
+                    {
+                        if (publication.Sink is SnapshotBackdropRenderNode snapshotSink)
+                            snapshotSink.ReturnUnusedStagingGpuTarget(gpuTarget);
+                        else
+                            gpuTarget.Dispose();
+                    }
+                    catch (Exception ex)
+                    {
+                        (failures ??= []).Add(ex);
+                    }
                 }
             }
             CleanupFailures.ThrowIfAny(failures, "One or more staged backdrop captures failed to dispose.");

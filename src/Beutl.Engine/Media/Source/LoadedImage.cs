@@ -18,12 +18,17 @@ internal sealed class LoadedImage : IDisposable
 
     private readonly SKSvg? _svg;
     private readonly Lazy<Bitmap?> _bitmap;
+    private readonly Lazy<SKImage?> _image;
     private readonly Uri? _uri;
 
     public LoadedImage(Bitmap bitmap, Uri? uri = null)
     {
         _uri = uri;
+        // Decoded ImageSource bitmaps are shared read-only assets; marking the SKBitmap immutable lets
+        // SKImage.FromBitmap share its pixel ref with zero CPU copy and a stable GPU texture cache ID.
+        bitmap.SKBitmap.SetImmutable();
         _bitmap = new Lazy<Bitmap?>(bitmap);
+        _image = new Lazy<SKImage?>(() => SKImage.FromBitmap(bitmap.SKBitmap));
         Size = new PixelSize(bitmap.Width, bitmap.Height);
     }
 
@@ -33,10 +38,13 @@ internal sealed class LoadedImage : IDisposable
         Picture = picture;
         Size = size;
         _bitmap = new Lazy<Bitmap?>(Rasterize);
+        _image = new Lazy<SKImage?>(() => null);
     }
 
     // Null for an SVG too large to turn into pixels.
     public Bitmap? Bitmap => _bitmap.Value;
+
+    public SKImage? CachedImage => _image.Value;
 
     public SKPicture? Picture { get; }
 
@@ -79,6 +87,8 @@ internal sealed class LoadedImage : IDisposable
 
     public void Dispose()
     {
+        if (_image.IsValueCreated)
+            _image.Value?.Dispose();
         if (_bitmap.IsValueCreated)
             _bitmap.Value?.Dispose();
         _svg?.Dispose();

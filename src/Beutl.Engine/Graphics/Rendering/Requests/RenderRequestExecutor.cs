@@ -848,12 +848,15 @@ internal sealed partial class RenderRequestExecutor
 
         private sealed class PendingBackdropPublication(
             IBuiltInBackdropCaptureSink sink,
-            Bitmap bitmap,
+            Bitmap? bitmap,
+            RenderTarget? gpuTarget,
             float density)
         {
             public IBuiltInBackdropCaptureSink Sink { get; } = sink;
 
             public Bitmap? Bitmap { get; set; } = bitmap;
+
+            public RenderTarget? GpuTarget { get; set; } = gpuTarget;
 
             public float Density { get; } = density;
         }

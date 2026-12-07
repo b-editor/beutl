@@ -219,13 +219,14 @@ public partial class ImmediateCanvas : IDisposable, IPopable
     /// <param name="brush">The brush to paint with, or <see langword="null"/> for no paint.</param>
     /// <param name="blendMode">The blend mode to configure.</param>
     public BrushConstructor CreateBrushConstructor(Rect bounds, Brush.Resource? brush, BlendMode blendMode)
-        => CreateCanvasBrushConstructor(bounds, brush, blendMode, _currentDensity);
+        => CreateCanvasBrushConstructor(bounds, brush, blendMode, _currentDensity, canvasTotalMatrix: null);
 
     private BrushConstructor CreateCanvasBrushConstructor(
         Rect bounds,
         Brush.Resource? brush,
         BlendMode blendMode,
-        float scale)
+        float scale,
+        SKMatrix? canvasTotalMatrix)
         => new(
             bounds,
             brush,
@@ -235,7 +236,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
             Intent,
             DrawableBrushMaterializer,
             RenderTargetLeaseSession,
-            ResolveCanvasSvgDensity(brush, scale));
+            ResolveCanvasSvgDensity(brush, scale),
+            canvasTotalMatrix);
 
     private float ResolveCanvasSvgDensity(Brush.Resource? brush, float fallbackScale)
     {
@@ -520,7 +522,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
                 bounds,
                 pen.Brush,
                 _directBlendMode ?? BlendMode.SrcOver,
-                scale ?? _currentDensity).ConfigurePaint(_sharedStrokePaint);
+                scale ?? _currentDensity,
+                Canvas.TotalMatrix).ConfigurePaint(_sharedStrokePaint);
             ApplyDirectOpacityToBrushPaint(_sharedStrokePaint);
         }
     }
@@ -532,7 +535,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
             bounds,
             brush,
             _directBlendMode ?? BlendMode.SrcOver,
-            scale ?? _currentDensity).ConfigurePaint(_sharedFillPaint);
+            scale ?? _currentDensity,
+            Canvas.TotalMatrix).ConfigurePaint(_sharedFillPaint);
         ApplyDirectOpacityToBrushPaint(_sharedFillPaint);
     }
 

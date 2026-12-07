@@ -18,18 +18,27 @@ public partial class RenderTarget : IDisposable
 
     private readonly SKSurfaceCounter<SKSurface> _surface;
     private readonly SKSurfaceCounter<ITexture2D>? _texture;
-    private readonly Dispatcher? _dispatcher = Dispatcher.Current;
+    private readonly Dispatcher? _dispatcher;
     private bool _hasTransparentContents;
 
     private RenderTarget(SKSurfaceCounter<SKSurface> surface, int width, int height,
         SKSurfaceCounter<ITexture2D>? texture = null,
         RenderTargetPixelFormat? knownPixelFormat = null)
+        : this(surface, width, height, texture, knownPixelFormat, Dispatcher.Current)
+    {
+    }
+
+    private RenderTarget(SKSurfaceCounter<SKSurface> surface, int width, int height,
+        SKSurfaceCounter<ITexture2D>? texture,
+        RenderTargetPixelFormat? knownPixelFormat,
+        Dispatcher? dispatcher)
     {
         _surface = surface;
         Width = width;
         Height = height;
         _texture = texture;
         KnownPixelFormat = knownPixelFormat;
+        _dispatcher = dispatcher;
     }
 
     /// <summary>
@@ -316,7 +325,7 @@ public partial class RenderTarget : IDisposable
     {
         VerifyAccess();
         PrepareForSampling(RenderTargetSamplingIntent.CpuReadback);
-        var result = CreateSnapshotBitmap();
+        var result = CreateUninitializedSnapshotBitmap();
         return ReadInto(result);
     }
 
@@ -332,7 +341,7 @@ public partial class RenderTarget : IDisposable
     {
         VerifyAccess();
         PrepareForSampling(RenderTargetSamplingIntent.CpuReadback);
-        var result = new Bitmap(
+        var result = Bitmap.CreateUninitialized(
             Width,
             Height,
             BitmapColorType.Alpha8,
@@ -371,6 +380,9 @@ public partial class RenderTarget : IDisposable
     /// </summary>
     public Bitmap CreateSnapshotBitmap() =>
         new(Width, Height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
+
+    private Bitmap CreateUninitializedSnapshotBitmap() =>
+        Bitmap.CreateUninitialized(Width, Height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
 
     /// <summary>
     /// Reads the current surface into an existing <paramref name="destination"/> bitmap so
@@ -425,7 +437,7 @@ public partial class RenderTarget : IDisposable
         VerifyAccess();
         PrepareForSampling(RenderTargetSamplingIntent.AsyncCpuReadback);
 
-        var readback = new SurfaceReadback(CreateSnapshotBitmap());
+        var readback = new SurfaceReadback(CreateUninitializedSnapshotBitmap());
         try
         {
             SKSurface surface = _surface.Value!;
@@ -482,11 +494,18 @@ public partial class RenderTarget : IDisposable
     {
         _surface.AddRef();
         _texture?.AddRef();
-        return new RenderTarget(_surface, Width, Height, _texture, KnownPixelFormat)
+        return new RenderTarget(_surface, Width, Height, _texture, KnownPixelFormat, _dispatcher)
         {
             _hasTransparentContents = _hasTransparentContents,
         };
     }
+
+    internal bool CheckAccess() => _dispatcher is null || _dispatcher.CheckAccess();
+
+    internal Bitmap SnapshotOnOwningDispatcher()
+        => _dispatcher is { } dispatcher && !dispatcher.CheckAccess()
+            ? dispatcher.Invoke(Snapshot)
+            : Snapshot();
 
     public void VerifyAccess()
     {
@@ -563,12 +582,10 @@ public partial class RenderTarget : IDisposable
         BeginDraw();
         _surface.Value!.Canvas.Clear(SKColors.Transparent);
 
-        // A canvas clear is a deferred Skia draw, and a custom effect that writes this image through
-        // the Vulkan backend does so outside Skia's task graph. PrepareForSampling only covers a
-        // target used as a source, so a write destination would keep the clear pending until after
-        // the native writer had already filled it. Submitting it here, without the sampling
-        // bookkeeping, keeps the clear ahead of any such writer.
-        _surface.Value.Flush(true, false);
+        // Leave the clear deferred in Skia's task graph so subsequent Skia draws coalesce it into
+        // LOAD_OP_CLEAR without an extra queue submit. Native Vulkan/Metal interop paths flush
+        // Skia automatically on texture transition (VulkanTexture2D.TransitionTo / MetalVulkanTexture2D.TransitionTo)
+        // and PrepareForSampling(BackendInterop).
         _hasTransparentContents = true;
 
         // HasTransparentContents prefers the backend's record when there is one, and the clear above went
@@ -623,11 +640,10 @@ public partial class RenderTarget : IDisposable
         }
 
         // A context-wide flush is a superset of this surface's, so reclaiming deferred targets here
-        // replaces the surface flush instead of adding a second submit - but only when it flushed this
-        // surface's own context. A target from a caller-supplied factory can live on another one.
-        // Reclaiming waits for that flush to finish, so an asynchronous readback leaves the queue to the
-        // next flush that synchronizes.
-        if (!intent.IsAsyncCpuReadback && GpuResourceReclaimQueue.FlushAndDrain(_surface.Value!.Context))
+        // replaces the surface flush instead of adding a second submit - but only when this sampling
+        // intent already requires CPU synchronization and flushed this surface's own context.
+        // Non-blocking intents leave the queue to the next synchronizing flush or budget cap.
+        if (waitForCompletion && GpuResourceReclaimQueue.FlushAndDrain(_surface.Value!.Context))
         {
             waitForCompletion = true;
         }

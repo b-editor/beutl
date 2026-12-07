@@ -80,9 +80,9 @@ internal sealed partial class RenderRequestExecutor
                 SkslBackendBudget shaderBudget = SkslBackendBudgetResolver.Resolve(
                     _targets.ExternalTarget?.RawValue.Context?.Backend);
 
-                CompiledRenderRequest Compile(Rect targetDomain)
+                (RenderRequest Request, RecordedRenderGraph Graph) Record(Rect targetDomain)
                 {
-                    request = new RenderRequest(
+                    var nextRequest = new RenderRequest(
                         new RenderRequestOptions(
                             _options.Intent,
                             _options.Purpose,
@@ -95,25 +95,42 @@ internal sealed partial class RenderRequestExecutor
                             supports3DRendering: _options.Supports3DRendering,
                             device3DExtentBudget: _options.Device3DExtentBudget,
                             suppressGizmos: _options.SuppressGizmos));
-                    var recorder = new RenderRequestRecorder(request);
+                    request = nextRequest;
+                    var recorder = new RenderRequestRecorder(nextRequest);
                     RecordedRenderGraph graph = recorder.Record(root);
-                    CompiledRenderRequest result = new RenderRequestCompiler(
-                            structuralPlanCache: null,
-                            renderCacheContext: cacheContext,
-                            renderCacheLookup: null)
-                        .Compile(request, graph, shaderBudget);
-                    request = null;
-                    return result;
+                    return (nextRequest, graph);
                 }
 
-                compiled = Compile(domain);
-                Rect intrinsicDomain = compiled.Measurement.QueryBounds;
-                if (intrinsicDomain.Width != 0
-                    && intrinsicDomain.Height != 0
-                    && intrinsicDomain != domain)
+                var compiler = new RenderRequestCompiler(
+                    structuralPlanCache: null,
+                    renderCacheContext: cacheContext,
+                    renderCacheLookup: null);
+
+                (RenderRequest initialRequest, RecordedRenderGraph initialGraph) = Record(domain);
+                if (compiler.TryCompileIfMeasurementMatches(
+                        initialRequest,
+                        initialGraph,
+                        shaderBudget,
+                        measurement =>
+                        {
+                            Rect measured = measurement.QueryBounds;
+                            return measured.Width == 0 || measured.Height == 0 || measured == domain;
+                        },
+                        out RenderNodeMeasurement initialMeasurement,
+                        out CompiledRenderRequest? initialCompiled))
                 {
-                    compiled.Dispose();
-                    compiled = Compile(intrinsicDomain);
+                    request = null;
+                    compiled = initialCompiled!;
+                }
+                else
+                {
+                    Rect intrinsicDomain = initialMeasurement.QueryBounds;
+                    request!.Dispose();
+                    request = null;
+
+                    (RenderRequest intrinsicRequest, RecordedRenderGraph intrinsicGraph) = Record(intrinsicDomain);
+                    compiled = compiler.Compile(intrinsicRequest, intrinsicGraph, shaderBudget);
+                    request = null;
                 }
 
                 Rect executionBounds = compiled.ExecutionTargetBounds;

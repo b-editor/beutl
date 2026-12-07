@@ -212,7 +212,8 @@ public partial class ImmediateCanvas
         var paint = new SKPaint();
 
         int count = Canvas.SaveLayer(paint);
-        CreateCanvasBrushConstructor(bounds, mask, (BlendMode)paint.BlendMode, _currentDensity).ConfigurePaint(paint);
+        CreateCanvasBrushConstructor(bounds, mask, (BlendMode)paint.BlendMode, _currentDensity, Canvas.TotalMatrix)
+            .ConfigurePaint(paint);
         return PushState(new CanvasPushedState.MaskPushedState(count, invert, paint));
     }
 

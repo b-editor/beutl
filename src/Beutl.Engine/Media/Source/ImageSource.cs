@@ -47,6 +47,8 @@ public sealed class ImageSource : MediaSource
 
         public Bitmap? Bitmap => _counter?.Value.Bitmap;
 
+        internal SKImage? CachedImage => _counter?.Value.CachedImage;
+
         public bool IsOffline { get; private set; }
 
         // The drawing of an SVG; null for an image that is only pixels.

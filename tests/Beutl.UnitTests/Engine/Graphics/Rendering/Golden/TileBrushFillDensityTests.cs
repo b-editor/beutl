@@ -377,4 +377,53 @@ public class TileBrushFillDensityTests
                 $"ImageBrush fill is not density-consistent across render scale: SSIM={ssim:F4}");
         });
     }
+
+    [Test]
+    public void ImageBrushFill_HighDensityCanvas_HonorsBitmapInterpolationMode()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            Uri uri = CreateQuadrantImageUri(2);
+
+            Bitmap RenderWithMode(BitmapInterpolationMode mode)
+            {
+                var source = new ImageSource();
+                source.ReadFrom(uri);
+                var brush = new ImageBrush(source);
+                brush.Stretch.Value = Stretch.Fill;
+                brush.TileMode.Value = TileMode.None;
+                brush.DestinationRect.Value = RelativeRect.Fill;
+                brush.BitmapInterpolationMode.Value = mode;
+
+                var rect = new RectShape();
+                rect.Width.Value = 2;
+                rect.Height.Value = 2;
+                rect.Fill.Value = brush;
+
+                using Drawable.Resource resource = rect.ToResource(CompositionContext.Default);
+                return GoldenImageHarness.RenderAtScale(resource, new PixelSize(2, 2), 4f);
+            }
+
+            using Bitmap highQuality = RenderWithMode(BitmapInterpolationMode.HighQuality);
+
+            // Nearest-neighbor upscaling of a 2x2 quadrant image produces only 0 or 1 per channel.
+            // Smooth interpolation must produce intermediate blended channel values across the boundary.
+            int blendedPixels = 0;
+            for (int y = 0; y < highQuality.Height; y++)
+            {
+                ReadOnlySpan<ushort> row = highQuality.GetRow<ushort>(y);
+                for (int x = 0; x < highQuality.Width; x++)
+                {
+                    float r = (float)BitConverter.UInt16BitsToHalf(row[x * 4]);
+                    float g = (float)BitConverter.UInt16BitsToHalf(row[(x * 4) + 1]);
+                    if (r is > 0.05f and < 0.95f && g is > 0.05f and < 0.95f)
+                        blendedPixels++;
+                }
+            }
+
+            Assert.That(blendedPixels, Is.GreaterThan(0),
+                "High-density ImageBrush must apply BitmapInterpolationMode even when the local brush transform is identity.");
+        });
+    }
 }

@@ -78,9 +78,7 @@ public partial class ImmediateCanvas
         Size size = destination?.Size ?? new Size(bmp.Width, bmp.Height);
         ConfigureFillPaint(new(size), fill);
 
-        using var img = colorSpaceOverride is null
-            ? SKImage.FromBitmap(bmp.SKBitmap)
-            : bmp.CreateImageWithoutCopy(colorSpaceOverride);
+        using var img = bmp.CreateImageWithoutCopy(colorSpaceOverride);
         if (img is null)
             return;
 
@@ -90,6 +88,25 @@ public partial class ImmediateCanvas
             Canvas.DrawImage(img, src, dest.ToSKRect(), s_bitmapSampling, _sharedFillPaint);
             return;
         }
+
+        SKSamplingOptions sampling = RenderScaleUtilities.IsExactIntegerReduction(SurfaceDensity)
+            ? s_compositeSampling
+            : s_bitmapSampling;
+        Canvas.DrawImage(img, 0, 0, sampling, _sharedFillPaint);
+    }
+
+    private void DrawCachedBitmapImage(Bitmap bmp, SKImage img, Brush.Resource? fill, Pen.Resource? pen)
+    {
+        ObjectDisposedException.ThrowIf(bmp.IsDisposed, bmp);
+
+        if (bmp.ByteCount <= 0)
+            return;
+
+        VerifyPixelOperation();
+        VerifyCallbackResource(bmp, nameof(bmp));
+        VerifyCallbackResource(fill, nameof(fill));
+        VerifyCallbackResource(pen, nameof(pen));
+        ConfigureFillPaint(new(new Size(bmp.Width, bmp.Height)), fill);
 
         SKSamplingOptions sampling = RenderScaleUtilities.IsExactIntegerReduction(SurfaceDensity)
             ? s_compositeSampling
@@ -122,10 +139,26 @@ public partial class ImmediateCanvas
         var bitmap = source.Bitmap;
         if (bitmap != null)
         {
+            SKImage? cachedImage = source.CachedImage;
             if (_executionToken is null)
-                DrawBitmap(bitmap, fill, pen);
+            {
+                if (cachedImage is not null)
+                    DrawCachedBitmapImage(bitmap, cachedImage, fill, pen);
+                else
+                    DrawBitmap(bitmap, fill, pen);
+            }
             else
-                _executionToken.AuthorizeResource(bitmap, () => DrawBitmap(bitmap, fill, pen));
+            {
+                _executionToken.AuthorizeResource(
+                    bitmap,
+                    () =>
+                    {
+                        if (cachedImage is not null)
+                            DrawCachedBitmapImage(bitmap, cachedImage, fill, pen);
+                        else
+                            DrawBitmap(bitmap, fill, pen);
+                    });
+            }
         }
     }
 
