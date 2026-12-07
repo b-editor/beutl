@@ -82,8 +82,8 @@ internal static class LoadedSceneObjectSwap
         for (int i = 0; i < sceneEditors.Length; i++)
         {
             EditViewModel editor = sceneEditors[i];
-            if (selected[i] is { } old && replacements.TryGetValue(old, out ICoreSerializable? replacement))
-                Selection(editor).Select(replacement as CoreObject);
+            if (selected[i] is { } old && FindReplacement(result, replacements, old) is { } replacement)
+                Selection(editor).Select(replacement);
 
             if (!changedScenes.Contains(editor.Scene)) continue;
             // The swap itself is a pending operation, which holds the old object until it is committed.
@@ -94,6 +94,30 @@ internal static class LoadedSceneObjectSwap
 
         return new LoadedSceneSwapResult(result, cleared);
     }
+
+    // The object that took the place of old: its replacement, or for an object inside a swapped one, the object with its
+    // Id in the replacement.
+    private static CoreObject? FindReplacement(
+        ObjectSwapResult result, Dictionary<object, ICoreSerializable> replacements, CoreObject old)
+    {
+        if (replacements.TryGetValue(old, out ICoreSerializable? replacement)) return replacement as CoreObject;
+        foreach (ObjectSwap swap in result.Swapped)
+        {
+            if (!ContainsObject(swap.Old, old)) continue;
+            CoreObject? found = null;
+            CoreSerializer.Visit(swap.New, visit =>
+            {
+                found = visit.Value is CoreObject created && created.Id.Value == old.Id.Value ? created : null;
+                return found is not null;
+            });
+            return found;
+        }
+
+        return null;
+    }
+
+    private static bool ContainsObject(object root, object value)
+        => CoreSerializer.Visit(root, visit => ReferenceEquals(visit.Value, value));
 
     private static IEditorSelection Selection(EditViewModel editor) => editor.GetRequiredService<IEditorSelection>();
 }

@@ -52,6 +52,7 @@ internal static class ExtensionObjectSwap
         // An object held in two slots is read once, so that both slots hold the same replacement.
         var replacements = new Dictionary<object, ICoreSerializable?>(ReferenceEqualityComparer.Instance);
         var swapped = new List<ObjectSwap>();
+        var swappedOld = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var left = new List<ICoreSerializable>();
         var changedRoots = new HashSet<object>(ReferenceEqualityComparer.Instance);
         foreach ((CoreSerializationVisit visit, object root) in targets)
@@ -67,36 +68,36 @@ internal static class ExtensionObjectSwap
             {
                 replacement = TryReadAgain(old, slot.DeclaredType, toFallback);
                 replacements.Add(old, replacement);
-                if (replacement is null) left.Add(old);
-                else swapped.Add(new ObjectSwap(old, replacement));
             }
 
-            if (replacement is null) continue;
-            slot.Set(replacement);
+            if (replacement is null || !TrySet(slot, replacement))
+            {
+                left.Add(old);
+                continue;
+            }
+
+            if (swappedOld.Add(old)) swapped.Add(new ObjectSwap(old, replacement));
             changedRoots.Add(root);
         }
 
         if (swapped.Count > 0) RepointReferences(rootList, swapped, changedRoots);
         return new ObjectSwapResult(
             swapped,
-            [
-                .. left.Distinct<ICoreSerializable>(ReferenceEqualityComparer.Instance)
-                    .Where(old => replacements.GetValueOrDefault(old) is null)
-            ],
+            [.. left.Distinct<ICoreSerializable>(ReferenceEqualityComparer.Instance)],
             [.. rootList.Where(changedRoots.Contains)]);
     }
 
     private static ICoreSerializable? TryReadAgain(ICoreSerializable old, Type declaredType, bool toFallback)
     {
-        JsonObject json = CoreSerializer.SerializeToJsonObject(old);
         object read;
         try
         {
-            read = CoreSerializer.DeserializeFromJsonObject(json, declaredType);
+            read = CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(old), declaredType);
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
-            // The slot's type has no fallback, so the object cannot be taken out of it.
+            // The extension failed to write the object, or the slot's type has no fallback. The object stays, and the
+            // rest of the swap goes on.
             return null;
         }
 
@@ -148,11 +149,27 @@ internal static class ExtensionObjectSwap
             bool fits = newObjects.TryGetValue(reference.Id, out CoreObject? replacement)
                         && reference.ObjectType.IsInstanceOfType(replacement);
             if (!fits && reference.Value is null || !TryFindSlot(visit, out Slot slot)) continue;
-            slot.Set(fits
-                ? reference.Resolved(replacement!)
-                // Left unresolved, it names the object by its Id until a swap brings one of a fitting type back.
-                : Activator.CreateInstance(reference.GetType(), reference.Id)!);
-            changedRoots.Add(root);
+            if (TrySet(slot, fits
+                    ? reference.Resolved(replacement!)
+                    // Left unresolved, it names the object by its Id until a swap brings one of a fitting type back.
+                    : Activator.CreateInstance(reference.GetType(), reference.Id)!))
+            {
+                changedRoots.Add(root);
+            }
+        }
+    }
+
+    // A setter can refuse the value; the slot then keeps the old object, and the rest of the swap goes on.
+    private static bool TrySet(Slot slot, object value)
+    {
+        try
+        {
+            slot.Set(value);
+            return true;
+        }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            return false;
         }
     }
 
@@ -213,8 +230,8 @@ internal static class ExtensionObjectSwap
 
 internal readonly record struct ObjectSwap(ICoreSerializable Old, ICoreSerializable New);
 
-// Swapped: each object read again and what took its place. Left: the objects that stayed, because their slot is not a
-// property value or a list item, or its type has no fallback. ChangedRoots: the roots in which a slot or a reference
+// Swapped: each object read again and what took its place in one slot or more. Left: the objects that stayed in a slot,
+// because the slot is not a property value or a list item, its type has no fallback, or the object failed to be read. ChangedRoots: the roots in which a slot or a reference
 // changed.
 internal sealed record ObjectSwapResult(
     IReadOnlyList<ObjectSwap> Swapped, IReadOnlyList<ICoreSerializable> Left, IReadOnlyList<object> ChangedRoots);

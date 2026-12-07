@@ -14,6 +14,7 @@ public class ExtensionObjectSwapTests
     // Each test has its own extension, as a build left loaded by one would take the type names of another.
     private const string SwappedName = "Beutl.UnitTests.SwapProbe";
     private const string CollectedName = "Beutl.UnitTests.CollectProbe";
+    private const string FailingName = "Beutl.UnitTests.FailingProbe";
 
     [Test]
     public void An_extension_effect_becomes_a_fallback_and_comes_back_as_the_newer_build()
@@ -61,6 +62,31 @@ public class ExtensionObjectSwapTests
             Assert.That(other.FilterEffect.Value, Is.TypeOf(newer));
             Assert.That(other.FilterEffect.Value!.Id.Value, Is.EqualTo(heldId));
             Assert.That(pointers.Targets[0].Value, Is.SameAs(group.Children[1]));
+        });
+    }
+
+    // An object the extension fails to write stays where it is, and the rest of the swap goes on.
+    [Test]
+    public void An_object_that_fails_to_write_stays_and_the_others_swap()
+    {
+        Type build = DefineEffectBuild(FailingName);
+        var failing = new FailingEffect();
+        var swappable = (FilterEffect)Activator.CreateInstance(build)!;
+        var shape = new RectShape();
+        var group = (FilterEffectGroup)shape.FilterEffect.Value!;
+        group.Children.Add(failing);
+        group.Children.Add(swappable);
+        TypeUnloadNotifier.NotifyUnloading([build]);
+
+        ObjectSwapResult result = ExtensionObjectSwap.TakeOut(
+            [shape], type => type == typeof(FailingEffect) || type.Assembly == build.Assembly);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Left, Is.EqualTo(new[] { failing }));
+            Assert.That(result.Swapped.Single().Old, Is.SameAs(swappable));
+            Assert.That(group.Children[0], Is.SameAs(failing));
+            Assert.That(group.Children[1], Is.TypeOf<FallbackFilterEffect>());
         });
     }
 
@@ -124,5 +150,16 @@ public class ExtensionObjectSwapTests
         public EffectPointers() => ScanProperties<EffectPointers>();
 
         public IListProperty<Reference<FilterEffect>> Targets { get; } = Property.CreateList<Reference<FilterEffect>>();
+    }
+
+    // Throws when written to JSON, though a serialization visitor can still walk it.
+    [SuppressResourceClassGeneration]
+    private sealed class FailingEffect : ColorShift
+    {
+        public override void Serialize(ICoreSerializationContext context)
+        {
+            if (context is not CoreSerializer.VisitorContext) throw new InvalidOperationException("The extension failed.");
+            base.Serialize(context);
+        }
     }
 }
