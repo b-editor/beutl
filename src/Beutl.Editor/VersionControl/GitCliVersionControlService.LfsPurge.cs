@@ -462,69 +462,65 @@ internal sealed partial class GitCliVersionControlService
         LfsPurgeRefSnapshot original,
         CancellationToken cancellationToken)
     {
-        string logPath;
-        try
+        for (int index = 0; index < 64; index++)
         {
-            // --git-path resolves shared branch and tag logs through the common directory, which
-            // differs from --git-dir in a linked worktree.
-            GitCommandResult gitPath = await runner.RunAsync(
+            string? newValue = await TryResolveReflogValueAsync(
                     repository,
-                    ["rev-parse", "--git-path", $"logs/{original.RefName}"],
-                    GitCommandOptions.Local,
+                    runner,
+                    original.RefName,
+                    index,
                     cancellationToken)
                 .ConfigureAwait(false);
-            string value = gitPath.Stdout.Trim();
-            if (value.Length == 0)
+            if (newValue is null)
             {
                 return null;
             }
 
-            logPath = Path.GetFullPath(
-                Path.IsPathFullyQualified(value)
-                    ? value
-                    : Path.Combine(repository.RepoRoot, value));
-        }
-        catch (Exception ex) when (ex is GitOperationException
-                                   or IOException
-                                   or UnauthorizedAccessException)
-        {
-            return null;
-        }
-
-        if (!File.Exists(logPath))
-        {
-            return null;
-        }
-
-        string? result = null;
-        try
-        {
-            // The raw reflog line is "<old> <new> <committer> <timestamp>\t<message>". The entry
-            // that starts at the previewed object is the one filter-branch wrote, even if another
-            // client moved the ref afterwards. Tags have no reflog subject, so match the old value.
-            foreach (string line in File.ReadLines(logPath))
+            string? oldValue = await TryResolveReflogValueAsync(
+                    repository,
+                    runner,
+                    original.RefName,
+                    index + 1,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (oldValue is null)
             {
-                int firstSpace = line.IndexOf(' ');
-                int secondSpace = firstSpace < 0 ? -1 : line.IndexOf(' ', firstSpace + 1);
-                if (firstSpace <= 0 || secondSpace <= firstSpace)
-                {
-                    continue;
-                }
+                return null;
+            }
 
-                string oldValue = line[..firstSpace];
-                string newValue = line[(firstSpace + 1)..secondSpace];
-                if (string.Equals(oldValue, original.ObjectName, StringComparison.OrdinalIgnoreCase))
-                {
-                    result = newValue;
-                }
+            if (string.Equals(oldValue, original.ObjectName, StringComparison.OrdinalIgnoreCase))
+            {
+                return newValue;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+
+        return null;
+    }
+
+    // Git resolves reflog selectors through the repository's storage backend, including reftable.
+    // Reading .git/logs directly would miss reflogs that are not stored as loose files.
+    private static async Task<string?> TryResolveReflogValueAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string refName,
+        int index,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            GitCommandResult result = await runner.RunAsync(
+                    repository,
+                    ["rev-parse", "--verify", "--quiet", $"{refName}@{{{index}}}"],
+                    GitCommandOptions.Local,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            string value = result.Stdout.Trim();
+            return value.Length == 0 ? null : value;
+        }
+        catch (GitOperationException ex) when (ex.ExitCode == 1)
         {
             return null;
         }
-
-        return result;
     }
 
     private static bool IsLfsPurgeRef(string refName)

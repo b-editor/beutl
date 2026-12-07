@@ -5517,7 +5517,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         await RunGitAsync("config", "remote.origin.pushurl", otherRoot);
         using var service = CreateService(locator: CreateInstalledLocator(lfsInstalled: true));
 
-        Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await service.PreviewUnusedLfsFilesAsync(
                 null,
                 CancellationToken.None));
