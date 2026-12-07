@@ -61,7 +61,7 @@ jobs:
         run: python3 native/SkiaSharp/verify.py
 
       - name: Setup Node.js for the agent bridge build
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
