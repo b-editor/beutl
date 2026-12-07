@@ -57,7 +57,11 @@ internal sealed partial class GitCliVersionControlService :
     private const int MaxIgnoredProjectFileOutputBytes = 64 * 1024;
     private const int MaxLfsAttributeOutputBytes = 256 * 1024;
     private const int MaxLfsFetchOutputBytes = 64 * 1024;
+    private const int MaxLfsPruneOutputBytes = 64 * 1024;
     private const int MaxLfsObjectListOutputBytes = 4 * 1024 * 1024;
+    private const int MaxLfsPurgeHistoryOutputBytes = 64 * 1024 * 1024;
+    private const int MaxLfsPurgeTreeOutputBytes = 64 * 1024 * 1024;
+    private const int MaxLfsPurgeGitOutputBytes = 4 * 1024 * 1024;
     private const int MaxLfsPointerCandidates = 256;
 
     private static readonly string[] s_textAttributeLines =
@@ -326,6 +330,36 @@ internal sealed partial class GitCliVersionControlService :
         ThrowIfDisposed();
         return RunSerializedAsync(
             () => EnsureRepositoryHygieneSerializedCoreAsync(cancellationToken),
+            cancellationToken);
+    }
+
+    public Task<LfsPruneResult> PruneLfsFilesAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        return RunSerializedAsync(
+            () => PruneLfsFilesCoreAsync(cancellationToken),
+            cancellationToken);
+    }
+
+    public Task<LfsPurgePreview> PreviewUnusedLfsFilesAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        return RunSerializedAsync(
+            () => PreviewUnusedLfsFilesCoreAsync(progress, cancellationToken),
+            cancellationToken);
+    }
+
+    public Task<LfsPurgeResult> PurgeUnusedLfsFilesAsync(
+        LfsPurgePreview preview,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(preview);
+        return RunSerializedAsync(
+            () => PurgeUnusedLfsFilesCoreAsync(preview, progress, cancellationToken),
             cancellationToken);
     }
 

@@ -20,6 +20,14 @@ internal partial class VersionControlCoordinator
                 CreateProjectServiceEpochCancellation(cancellationToken);
             RemoteOpResult? preliminaryResult =
                 await RunPullPreflightCycleAsync(progress, confirmationCancellation.Token);
+            if (preliminaryResult is RemoteOpResult.HistoryRewritten rewritten)
+            {
+                return await HandleRewrittenUpstreamAsync(
+                    rewritten,
+                    progress,
+                    confirmationCancellation.Token);
+            }
+
             if (preliminaryResult is not null)
             {
                 return preliminaryResult;

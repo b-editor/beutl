@@ -28,6 +28,12 @@ internal enum ProjectLifecycleActivity
     SwitchingBranch,
     ApplyingPull,
 
+    /// <summary>The project is being reset to a rewritten remote branch and reopened.</summary>
+    ResettingVersion,
+
+    /// <summary>History is being rewritten to remove unused LFS files and the rewritten refs pushed.</summary>
+    PurgingLfsHistory,
+
     /// <summary>A project is closing to rename its folder or file on disk and reopening at the new path.</summary>
     RenamingProject,
 

@@ -155,6 +155,7 @@ internal partial class VersionControlTabViewModel
     {
         if (visible)
         {
+            _ = CheckUpstreamRewriteAsync();
             if (_workingChangesStale && !HasBlockingGuidance.Value)
             {
                 RefreshWorkingChanges();

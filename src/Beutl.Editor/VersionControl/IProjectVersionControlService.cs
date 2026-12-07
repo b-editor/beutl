@@ -59,6 +59,39 @@ internal interface IProjectVersionControlBackend :
 
     Task EnsureRepositoryHygieneAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Deletes local copies of Git LFS objects that the current checkout, stashes and unpushed work do
+    /// not need, including copies that only old history still references. History and the remote keep
+    /// their copies, so a later checkout downloads them again.
+    /// </summary>
+    Task<LfsPruneResult> PruneLfsFilesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Fetches the remote and finds the Git LFS paths that no branch or tag tip still uses. The preview
+    /// captures the local refs and remote refs so <see cref="PurgeUnusedLfsFilesAsync"/> can refuse to
+    /// rewrite anything if they changed while the user was deciding.
+    /// </summary>
+    Task<LfsPurgePreview> PreviewUnusedLfsFilesAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Rewrites every branch and tag to remove the previewed paths from history, force-pushes the
+    /// rewritten remote refs, and prunes the local objects that are no longer referenced.
+    /// </summary>
+    Task<LfsPurgeResult> PurgeUnusedLfsFilesAsync(
+        LfsPurgePreview preview,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Fetches the current branch's upstream and reports whether the remote branch was force-updated
+    /// to a history this checkout is not based on. Used for a quiet check when the version-control tab
+    /// is opened; network failures leave <see cref="UpstreamRewriteCheck.Succeeded"/> false so a later
+    /// check can retry.
+    /// </summary>
+    Task<UpstreamRewriteCheck> CheckUpstreamRewriteAsync(CancellationToken cancellationToken);
+
     // Without a watcher, status changes made outside Beutl show only after its next operation.
     Exception? RepositoryWatcherFailure { get; }
 
@@ -189,6 +222,14 @@ internal interface IProjectVersionControlTransaction
     /// afterwards; when they cannot be popped, Git keeps the stash entry and the result says so.
     /// </summary>
     Task<RemoteOpResult> PullFastForwardAsync(
+        string upstreamCommit,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Makes the checked-out branch and worktree match <paramref name="upstreamCommit"/> with
+    /// <c>git reset --hard</c>. The caller keeps local history elsewhere before calling this.
+    /// </summary>
+    Task<RemoteOpResult> ResetCheckedOutBranchAsync(
         string upstreamCommit,
         CancellationToken cancellationToken);
 }

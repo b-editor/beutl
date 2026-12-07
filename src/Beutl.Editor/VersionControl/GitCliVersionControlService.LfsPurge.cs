@@ -1,0 +1,820 @@
+﻿using Beutl.Language;
+
+namespace Beutl.Editor.VersionControl;
+
+internal sealed partial class GitCliVersionControlService
+{
+    private const string LfsPurgeOriginalRefsPrefix = "refs/original/";
+    private const string LfsPurgeIndexFilterVariable = "GIT_LITERAL_PATHSPECS";
+
+    private async Task<LfsPurgePreview> PreviewUnusedLfsFilesCoreAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+    {
+        RepositoryInfo repository = GetRepository();
+        (GitAvailability availability, IGitCliRunner runner) =
+            await GetInstalledRuntimeCoreAsync(cancellationToken).ConfigureAwait(false);
+        if (!availability.LfsInstalled)
+        {
+            throw new InvalidOperationException(
+                "Git LFS is not installed. Install Git LFS to delete unused LFS files from the remote.");
+        }
+
+        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
+
+        progress?.Report(Strings.VersionControl_CheckingUnusedLfsFiles);
+        await FetchOriginForLfsPurgeAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
+
+        IReadOnlyList<LfsPurgeRefSnapshot> refs =
+            await GetLfsPurgeRefsAsync(repository, runner, cancellationToken)
+                .ConfigureAwait(false);
+        if (refs.Count == 0)
+        {
+            return new LfsPurgePreview([], 0, 0, [], []);
+        }
+
+        HashSet<string> tipPaths =
+            await GetPathsAtRefTipsAsync(
+                    repository,
+                    runner,
+                    await GetLfsPurgeTipRefsAsync(repository, runner, refs, cancellationToken)
+                        .ConfigureAwait(false),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        IReadOnlyList<LfsHistoryEntry> history =
+            await GetLfsHistoryAsync(repository, runner, cancellationToken)
+                .ConfigureAwait(false);
+
+        string[] unusedPaths = history
+            .Select(static entry => entry.Path)
+            .Where(path => !tipPaths.Contains(path))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        if (unusedPaths.Length == 0)
+        {
+            return new LfsPurgePreview([], 0, 0, refs, []);
+        }
+
+        var unusedPathSet = new HashSet<string>(unusedPaths, StringComparer.Ordinal);
+        var usedOids = new HashSet<string>(
+            history
+                .Where(entry => tipPaths.Contains(entry.Path))
+                .Select(static entry => entry.Oid),
+            StringComparer.Ordinal);
+        (string Oid, long Size)[] unusedObjects = history
+            .Where(entry => unusedPathSet.Contains(entry.Path) && !usedOids.Contains(entry.Oid))
+            .GroupBy(static entry => entry.Oid, StringComparer.Ordinal)
+            .Select(static group => (
+                group.Key,
+                group.Max(static entry => entry.Size)))
+            .ToArray();
+        long unusedBytes = unusedObjects.Aggregate(
+            0L,
+            static (total, item) => total > long.MaxValue - item.Size
+                ? long.MaxValue
+                : total + item.Size);
+
+        IReadOnlyList<LfsPurgePushTarget> targets = await GetLfsPurgePushTargetsAsync(
+                repository,
+                runner,
+                refs,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return new LfsPurgePreview(
+            unusedPaths,
+            unusedObjects.Length,
+            unusedBytes,
+            refs,
+            targets);
+    }
+
+    private async Task<LfsPurgeResult> PurgeUnusedLfsFilesCoreAsync(
+        LfsPurgePreview preview,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+    {
+        RepositoryInfo repository = GetRepository();
+        (GitAvailability availability, IGitCliRunner runner) =
+            await GetInstalledRuntimeCoreAsync(cancellationToken).ConfigureAwait(false);
+        if (!availability.LfsInstalled)
+        {
+            throw new InvalidOperationException(
+                "Git LFS is not installed. Install Git LFS to delete unused LFS files from the remote.");
+        }
+
+        if (preview.Paths.Count == 0)
+        {
+            return new LfsPurgeResult(0, 0, 0, 0, LocalCleanupFailed: false);
+        }
+
+        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureNoLfsPurgeBackupsAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
+
+        IReadOnlyList<LfsPurgeRefSnapshot> currentRefs =
+            await GetLfsPurgeRefsAsync(repository, runner, cancellationToken)
+                .ConfigureAwait(false);
+        EnsureLfsPurgeRefsUnchanged(preview.Refs, currentRefs);
+        IReadOnlyList<LfsPurgePushTarget> currentTargets =
+            await GetLfsPurgePushTargetsAsync(
+                    repository,
+                    runner,
+                    currentRefs,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        EnsureLfsPurgePushTargetsUnchanged(preview.PushTargets, currentTargets);
+
+        string pathsFile = await GetLfsPurgePathsFileAsync(
+                repository,
+                runner,
+                cancellationToken)
+            .ConfigureAwait(false);
+        bool rewritten = false;
+        try
+        {
+            await File.WriteAllBytesAsync(
+                    pathsFile,
+                    BuildLfsPurgePathSpecFile(preview.Paths),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            progress?.Report(Strings.VersionControl_RewritingLfsHistory);
+            await RunLfsPurgeFilterBranchAsync(
+                    repository,
+                    runner,
+                    preview.Refs,
+                    pathsFile,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            rewritten = true;
+
+            if (preview.PushTargets.Count > 0)
+            {
+                progress?.Report(Strings.VersionControl_ForcePushingLfsHistory);
+                await PushLfsPurgeRefsAsync(repository, runner, preview.PushTargets, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (rewritten || await HasLfsPurgeOriginalRefsAsync(repository, runner, cancellationToken)
+                    .ConfigureAwait(false))
+            {
+                try
+                {
+                    await RestoreLfsPurgeRefsAsync(repository, runner, preview.Refs, cancellationToken)
+                        .ConfigureAwait(false);
+                    await ResetWorktreeAfterLfsPurgeFailureAsync(
+                            repository,
+                            runner,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception rollbackFailure)
+                {
+                    throw new AggregateException(
+                        "The history rewrite failed and the original refs could not be restored.",
+                        ex,
+                        rollbackFailure);
+                }
+            }
+
+            throw;
+        }
+        finally
+        {
+            TryDeleteFile(pathsFile);
+        }
+
+        bool localCleanupFailed = false;
+        try
+        {
+            await DeleteLfsPurgeOriginalRefsAsync(repository, runner, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            LogWarningBestEffort(
+                ex,
+                "Could not remove the history-rewrite backup refs after an LFS purge.");
+            localCleanupFailed = true;
+        }
+
+        int? prunedObjectCount = null;
+        if (!localCleanupFailed)
+        {
+            try
+            {
+                progress?.Report(Strings.VersionControl_DeletingUnusedLfsFiles);
+                LfsPruneResult prune = await PruneLfsFilesCoreAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                prunedObjectCount = prune.DeletedObjectCount;
+            }
+            catch (Exception ex)
+            {
+                LogWarningBestEffort(
+                    ex,
+                    "Could not prune local LFS objects after a remote LFS purge.");
+                localCleanupFailed = true;
+            }
+        }
+
+        return new LfsPurgeResult(
+            preview.Paths.Count,
+            preview.Refs.Count,
+            preview.PushTargets.Count,
+            prunedObjectCount,
+            localCleanupFailed);
+    }
+
+    private static async Task FetchOriginForLfsPurgeAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await runner.RunAsync(
+                    repository,
+                    ["fetch", "--prune", "--tags", "origin"],
+                    new GitCommandOptions(
+                        GitCommandExecutionKind.Network,
+                        MaxStdoutBytes: MaxLfsPurgeGitOutputBytes),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (GitOperationException ex)
+        {
+            throw new InvalidOperationException(
+                $"The remote could not be fetched before rewriting history. {ex.Stderr}".TrimEnd(),
+                ex);
+        }
+    }
+
+    private static async Task<IReadOnlyList<LfsPurgeRefSnapshot>> GetLfsPurgeRefsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        GitCommandResult result = await runner.RunAsync(
+                repository,
+                [
+                    "for-each-ref",
+                    "--format=%(refname)%00%(objectname)%00%(symref)",
+                    "refs/heads",
+                    "refs/tags",
+                    "refs/remotes/origin",
+                ],
+                GitCommandOptions.Local,
+                cancellationToken)
+            .ConfigureAwait(false);
+        var refs = new List<LfsPurgeRefSnapshot>();
+        foreach (string rawLine in result.Stdout.Split('\n'))
+        {
+            string line = rawLine.TrimEnd('\r');
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            string[] fields = line.Split('\0');
+            if (fields.Length != 3)
+            {
+                throw new InvalidOperationException(
+                    "Git returned a malformed ref while preparing the LFS history rewrite.");
+            }
+
+            // A symbolic ref such as refs/remotes/origin/HEAD follows the branch it names.
+            if (fields[2].Length != 0)
+            {
+                continue;
+            }
+
+            string refName = fields[0];
+            if (!IsLfsPurgeRef(refName))
+            {
+                continue;
+            }
+
+            GitRevisionValidator.ValidateCommitId(fields[1], nameof(result));
+            refs.Add(new LfsPurgeRefSnapshot(refName, fields[1]));
+        }
+
+        refs.Sort(static (left, right) =>
+            string.CompareOrdinal(left.RefName, right.RefName));
+        return refs;
+    }
+
+    private static bool IsLfsPurgeRef(string refName)
+    {
+        return refName.StartsWith("refs/heads/", StringComparison.Ordinal)
+               || refName.StartsWith("refs/tags/", StringComparison.Ordinal)
+               || (refName.StartsWith(OriginRefPrefix, StringComparison.Ordinal)
+                   && refName.Length > OriginRefPrefix.Length
+                   && !string.Equals(
+                       refName,
+                       $"{OriginRefPrefix}HEAD",
+                       StringComparison.Ordinal));
+    }
+
+    private static async Task<IReadOnlyList<string>> GetLfsPurgeTipRefsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<LfsPurgeRefSnapshot> rewriteRefs,
+        CancellationToken cancellationToken)
+    {
+        var tipRefs = new HashSet<string>(
+            rewriteRefs.Select(static snapshot => snapshot.RefName),
+            StringComparer.Ordinal);
+        GitCommandResult remotes = await runner.RunAsync(
+                repository,
+                ["for-each-ref", "--format=%(refname)%00%(symref)", "refs/remotes"],
+                GitCommandOptions.Local,
+                cancellationToken)
+            .ConfigureAwait(false);
+        foreach (string rawLine in remotes.Stdout.Split('\n'))
+        {
+            string line = rawLine.TrimEnd('\r');
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            string[] fields = line.Split('\0');
+            if (fields.Length != 2)
+            {
+                throw new InvalidOperationException(
+                    "Git returned a malformed remote-tracking ref while preparing the LFS history rewrite.");
+            }
+
+            if (fields[1].Length == 0)
+            {
+                tipRefs.Add(fields[0]);
+            }
+        }
+
+        return tipRefs.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private static async Task<HashSet<string>> GetPathsAtRefTipsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<string> refs,
+        CancellationToken cancellationToken)
+    {
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string refName in refs)
+        {
+            GitCommandResult tree;
+            try
+            {
+                tree = await runner.RunAsync(
+                        repository,
+                        ["ls-tree", "-r", "-z", "--name-only", refName],
+                        new GitCommandOptions(
+                            GitCommandExecutionKind.LocalUnbounded,
+                            MaxStdoutBytes: MaxLfsPurgeTreeOutputBytes),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (GitOperationException ex)
+            {
+                throw new InvalidOperationException(
+                    $"The files at '{refName}' could not be listed.",
+                    ex);
+            }
+
+            if (tree.StdoutTruncated)
+            {
+                throw new InvalidOperationException(
+                    "The repository has too many files to find unused LFS files safely.");
+            }
+
+            foreach (string path in GitCliRunner.SplitNullSeparated(tree.Stdout))
+            {
+                paths.Add(path);
+            }
+        }
+
+        return paths;
+    }
+
+    private static async Task<IReadOnlyList<LfsHistoryEntry>> GetLfsHistoryAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        GitCommandResult result;
+        try
+        {
+            result = await runner.RunAsync(
+                    repository,
+                    ["lfs", "ls-files", "--all", "--json"],
+                    new GitCommandOptions(
+                        GitCommandExecutionKind.LocalUnbounded,
+                        MaxStdoutBytes: MaxLfsPurgeHistoryOutputBytes),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (GitOperationException ex)
+        {
+            throw new InvalidOperationException(
+                "The Git LFS history could not be read. Git LFS 3.2 or newer is required to delete unused LFS files from the remote. "
+                + ex.Stderr,
+                ex);
+        }
+
+        if (result.StdoutTruncated
+            || !GitLfsFormat.TryParseLfsHistory(result.Stdout, out IReadOnlyList<LfsHistoryEntry> history))
+        {
+            throw new InvalidOperationException(
+                "The repository's Git LFS history could not be listed safely.");
+        }
+
+        return history;
+    }
+
+    private static async Task<IReadOnlyList<LfsPurgePushTarget>> GetLfsPurgePushTargetsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<LfsPurgeRefSnapshot> refs,
+        CancellationToken cancellationToken)
+    {
+        GitCommandResult remote = await runner.RunAsync(
+                repository,
+                ["ls-remote", "--heads", "--tags", "origin"],
+                new GitCommandOptions(GitCommandExecutionKind.Network),
+                cancellationToken)
+            .ConfigureAwait(false);
+        var refsByName = refs.ToDictionary(
+            static snapshot => snapshot.RefName,
+            StringComparer.Ordinal);
+        var targets = new List<LfsPurgePushTarget>();
+        foreach (string rawLine in remote.Stdout.Split('\n'))
+        {
+            string line = rawLine.TrimEnd('\r');
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            int separator = line.IndexOf('\t');
+            if (separator <= 0 || separator == line.Length - 1)
+            {
+                throw new InvalidOperationException(
+                    "Git returned a malformed remote ref while preparing the LFS history rewrite.");
+            }
+
+            string objectName = line[..separator];
+            string remoteRef = line[(separator + 1)..];
+            if (remoteRef.EndsWith("^{}", StringComparison.Ordinal))
+            {
+                // The peeled line of an annotated tag names the commit, not the ref's object.
+                continue;
+            }
+
+            GitRevisionValidator.ValidateCommitId(objectName, nameof(remote));
+            if (remoteRef.StartsWith("refs/heads/", StringComparison.Ordinal))
+            {
+                string branchName = remoteRef["refs/heads/".Length..];
+                if (branchName.Length == 0)
+                {
+                    throw new InvalidOperationException(
+                        "Git returned an empty remote branch name while preparing the LFS history rewrite.");
+                }
+
+                string sourceRef = $"{OriginRefPrefix}{branchName}";
+                if (!refsByName.TryGetValue(sourceRef, out LfsPurgeRefSnapshot? source))
+                {
+                    throw new InvalidOperationException(
+                        $"The remote branch '{branchName}' is not available locally after fetching.");
+                }
+
+                if (!string.Equals(
+                        source.ObjectName,
+                        objectName,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"The remote branch '{branchName}' changed while preparing the LFS history rewrite. Fetch it and try again.");
+                }
+
+                targets.Add(new LfsPurgePushTarget(sourceRef, remoteRef, objectName));
+            }
+            else if (remoteRef.StartsWith("refs/tags/", StringComparison.Ordinal))
+            {
+                if (!refsByName.TryGetValue(remoteRef, out LfsPurgeRefSnapshot? source))
+                {
+                    throw new InvalidOperationException(
+                        $"The remote tag '{remoteRef["refs/tags/".Length..]}' is not available locally after fetching.");
+                }
+
+                if (!string.Equals(
+                        source.ObjectName,
+                        objectName,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"The remote tag '{remoteRef["refs/tags/".Length..]}' changed while preparing the LFS history rewrite. Fetch it and try again.");
+                }
+
+                targets.Add(new LfsPurgePushTarget(remoteRef, remoteRef, objectName));
+            }
+        }
+
+        targets.Sort(static (left, right) =>
+            string.CompareOrdinal(left.DestinationRef, right.DestinationRef));
+        return targets;
+    }
+
+    private static void EnsureLfsPurgeRefsUnchanged(
+        IReadOnlyList<LfsPurgeRefSnapshot> expected,
+        IReadOnlyList<LfsPurgeRefSnapshot> current)
+    {
+        if (expected.Count != current.Count)
+        {
+            throw new InvalidOperationException(
+                "The repository refs changed while the LFS history rewrite was waiting for confirmation.");
+        }
+
+        for (int i = 0; i < expected.Count; i++)
+        {
+            if (!string.Equals(expected[i].RefName, current[i].RefName, StringComparison.Ordinal)
+                || !string.Equals(
+                    expected[i].ObjectName,
+                    current[i].ObjectName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "The repository refs changed while the LFS history rewrite was waiting for confirmation.");
+            }
+        }
+    }
+
+    private static void EnsureLfsPurgePushTargetsUnchanged(
+        IReadOnlyList<LfsPurgePushTarget> expected,
+        IReadOnlyList<LfsPurgePushTarget> current)
+    {
+        if (expected.Count != current.Count)
+        {
+            throw new InvalidOperationException(
+                "The remote changed while the LFS history rewrite was waiting for confirmation.");
+        }
+
+        for (int i = 0; i < expected.Count; i++)
+        {
+            if (!string.Equals(
+                    expected[i].SourceRef,
+                    current[i].SourceRef,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    expected[i].DestinationRef,
+                    current[i].DestinationRef,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    expected[i].ExpectedObjectName,
+                    current[i].ExpectedObjectName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "The remote changed while the LFS history rewrite was waiting for confirmation.");
+            }
+        }
+    }
+
+    private static async Task EnsureNoLfsPurgeBackupsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        if (await HasLfsPurgeOriginalRefsAsync(repository, runner, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new InvalidOperationException(
+                "A previous history rewrite left backup refs under refs/original. Remove them before trying again.");
+        }
+    }
+
+    private static async Task<bool> HasLfsPurgeOriginalRefsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        GitCommandResult originals = await runner.RunAsync(
+                repository,
+                ["for-each-ref", "--format=%(refname)", "refs/original"],
+                GitCommandOptions.Local,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return originals.Stdout.Trim().Length != 0;
+    }
+
+    private static async Task RunLfsPurgeFilterBranchAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<LfsPurgeRefSnapshot> refs,
+        string pathsFile,
+        CancellationToken cancellationToken)
+    {
+        string quotedPath = QuoteForPosixShell(pathsFile.Replace('\\', '/'));
+        string indexFilter =
+            $"{LfsPurgeIndexFilterVariable}=1 git rm --cached --ignore-unmatch "
+            + $"--pathspec-from-file={quotedPath} --pathspec-file-nul";
+        var arguments = new List<string>
+        {
+            "filter-branch",
+            "--index-filter",
+            indexFilter,
+            "--tag-name-filter",
+            "cat",
+            "--",
+        };
+        arguments.AddRange(refs.Select(static snapshot => snapshot.RefName));
+        await runner.RunAsync(
+                repository,
+                arguments,
+                new GitCommandOptions(
+                    GitCommandExecutionKind.LocalUnbounded,
+                    MaxStdoutBytes: MaxLfsPurgeGitOutputBytes,
+                    EnvironmentOverrides: new Dictionary<string, string?>
+                    {
+                        ["FILTER_BRANCH_SQUELCH_WARNING"] = "1",
+                    }),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static async Task PushLfsPurgeRefsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<LfsPurgePushTarget> targets,
+        CancellationToken cancellationToken)
+    {
+        var arguments = new List<string>(s_lfsUploadAgentOverrides)
+        {
+            "push",
+            "--progress",
+            "--atomic",
+        };
+        foreach (LfsPurgePushTarget target in targets)
+        {
+            arguments.Add(
+                $"--force-with-lease={target.DestinationRef}:{target.ExpectedObjectName}");
+        }
+
+        arguments.Add("origin");
+        foreach (LfsPurgePushTarget target in targets)
+        {
+            arguments.Add($"{target.SourceRef}:{target.DestinationRef}");
+        }
+
+        await runner.RunAsync(
+                repository,
+                arguments,
+                new GitCommandOptions(
+                    GitCommandExecutionKind.Network,
+                    MaxStdoutBytes: MaxLfsPurgeGitOutputBytes),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static async Task RestoreLfsPurgeRefsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<LfsPurgeRefSnapshot> refs,
+        CancellationToken cancellationToken)
+    {
+        List<Exception>? failures = null;
+        foreach (LfsPurgeRefSnapshot snapshot in refs)
+        {
+            try
+            {
+                await runner.RunAsync(
+                        repository,
+                        ["update-ref", snapshot.RefName, snapshot.ObjectName],
+                        GitCommandOptions.Local,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                (failures ??= []).Add(ex);
+            }
+        }
+
+        if (failures is not null)
+        {
+            throw new AggregateException(
+                "Some refs could not be restored after the history rewrite failed.",
+                failures);
+        }
+
+        await DeleteLfsPurgeOriginalRefsAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static async Task ResetWorktreeAfterLfsPurgeFailureAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        await runner.RunAsync(
+                repository,
+                ["reset", "--hard"],
+                new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static async Task DeleteLfsPurgeOriginalRefsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        GitCommandResult originals = await runner.RunAsync(
+                repository,
+                ["for-each-ref", "--format=%(refname)", "refs/original"],
+                GitCommandOptions.Local,
+                cancellationToken)
+            .ConfigureAwait(false);
+        foreach (string refName in originals.Stdout.Split(
+                     '\n',
+                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!refName.StartsWith(LfsPurgeOriginalRefsPrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            await runner.RunAsync(
+                    repository,
+                    ["update-ref", "-d", refName],
+                    GitCommandOptions.Local,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<string> GetLfsPurgePathsFileAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        GitCommandResult gitDirectory = await runner.RunAsync(
+                repository,
+                ["rev-parse", "--git-dir"],
+                GitCommandOptions.Local,
+                cancellationToken)
+            .ConfigureAwait(false);
+        string value = gitDirectory.Stdout.Trim();
+        if (value.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "Git returned an empty directory while preparing the LFS history rewrite.");
+        }
+
+        string root = Path.GetFullPath(
+            Path.IsPathFullyQualified(value)
+                ? value
+                : Path.Combine(repository.RepoRoot, value));
+        return Path.Combine(root, $"beutl-lfs-purge-{Guid.NewGuid():N}");
+    }
+
+    private static byte[] BuildLfsPurgePathSpecFile(IReadOnlyList<string> paths)
+    {
+        using var output = new MemoryStream();
+        foreach (string path in paths)
+        {
+            if (path.Length == 0 || path.Contains('\0'))
+            {
+                throw new InvalidOperationException(
+                    "The Git LFS history names a path that cannot be rewritten safely.");
+            }
+
+            byte[] bytes = s_strictUtf8.GetBytes(path);
+            output.Write(bytes);
+            output.WriteByte(0);
+        }
+
+        return output.ToArray();
+    }
+
+    private static string QuoteForPosixShell(string value)
+    {
+        return "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}

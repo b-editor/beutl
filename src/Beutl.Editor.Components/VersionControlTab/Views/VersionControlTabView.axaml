@@ -255,6 +255,28 @@
                                         <ui:FAMenuFlyoutItem Command="{Binding OpenOnWebCommand}"
                                                              IsVisible="{Binding IsHostedGitRemote.Value}"
                                                              Text="{x:Static lang:Strings.HostedGit_OpenOnWeb}" />
+                                        <ui:FAMenuFlyoutItem x:Name="DeleteUnusedLfsFilesMenuItem"
+                                                             usage:UsageTracking.Feature="VersionControl.DeleteUnusedLfsFilesCommand"
+                                                             Command="{Binding DeleteUnusedLfsFilesCommand}"
+                                                             Text="{x:Static lang:Strings.VersionControl_DeleteUnusedLfsFiles}">
+                                            <ui:FAMenuFlyoutItem.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Path="IsLfsAvailable.Value" />
+                                                    <Binding Path="HasRemote.Value" />
+                                                </MultiBinding>
+                                            </ui:FAMenuFlyoutItem.IsVisible>
+                                        </ui:FAMenuFlyoutItem>
+                                        <ui:FAMenuFlyoutItem x:Name="DeleteUnusedLfsFilesFromRemoteMenuItem"
+                                                             usage:UsageTracking.Feature="VersionControl.DeleteUnusedLfsFilesFromRemoteCommand"
+                                                             Command="{Binding DeleteUnusedLfsFilesFromRemoteCommand}"
+                                                             Text="{x:Static lang:Strings.VersionControl_DeleteUnusedLfsFilesFromRemote}">
+                                            <ui:FAMenuFlyoutItem.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Path="IsLfsAvailable.Value" />
+                                                    <Binding Path="HasRemote.Value" />
+                                                </MultiBinding>
+                                            </ui:FAMenuFlyoutItem.IsVisible>
+                                        </ui:FAMenuFlyoutItem>
                                         <ui:FAMenuFlyoutItem x:Name="CancelRemoteOperationMenuItem"
                                                              usage:UsageTracking.Feature="VersionControl.CancelRemoteOperationCommand"
                                                              Command="{Binding CancelRemoteOperationCommand}"

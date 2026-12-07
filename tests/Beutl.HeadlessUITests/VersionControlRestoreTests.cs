@@ -5994,6 +5994,104 @@ public class VersionControlRestoreTests
     }
 
     [AvaloniaTest]
+    public async Task Opening_a_copy_with_a_rewritten_remote_offers_to_reset_it()
+    {
+        await using var session = await FakeVersionControlSession.CreateAsync(
+            "version-control-rewritten-check");
+        const string UpstreamCommit = "2222222222222222222222222222222222222222";
+        var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
+        var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
+        {
+            Status = new WorkspaceStatus("main", 0, 0, [], HasConflicts: false),
+        };
+        VersionControlCoordinator coordinator = session.Start(
+            new VersionControlConfig
+            {
+                AutoCommitOnSave = { Value = false },
+                AutoCommitOnClose = { Value = false },
+            },
+            candidate => candidate is null ? discovery : backend);
+        int confirmations = 0;
+        coordinator.ConfirmRewrittenUpstreamAsync = (_, _) =>
+        {
+            Interlocked.Increment(ref confirmations);
+            return Task.FromResult(true);
+        };
+        await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
+        // The activation's quiet check runs once with the fake's default "no rewrite" result.
+        await WaitUntilAsync(() => backend.UpstreamRewriteCheckCalls > 0);
+        backend.UpstreamRewriteCheckResult = new UpstreamRewriteCheck(
+            Succeeded: true,
+            new RemoteOpResult.HistoryRewritten(
+                UpstreamCommit,
+                MainTip.Commit,
+                "refs/remotes/origin/main"));
+
+        bool completed = await coordinator.CheckUpstreamRewriteAsync(CancellationToken.None);
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(completed, Is.True);
+            Assert.That(confirmations, Is.EqualTo(1));
+            Assert.That(backend.ResetCalls, Is.EqualTo(1));
+            Assert.That(backend.LastResetCommit, Is.EqualTo(UpstreamCommit));
+            Assert.That(backend.CreateBranchCalls, Is.EqualTo(1));
+            Assert.That(backend.LastBranchName, Does.StartWith("beutl/rewrite-"));
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Pull_asks_to_reset_when_the_remote_history_was_rewritten()
+    {
+        await using var session = await FakeVersionControlSession.CreateAsync(
+            "version-control-rewritten-reset");
+        const string UpstreamCommit = "2222222222222222222222222222222222222222";
+        var discovery = new PullCycleTestBackend(repository: null, session.Repository, MainTip);
+        var backend = new PullCycleTestBackend(session.Repository, session.Repository, MainTip)
+        {
+            Status = new WorkspaceStatus("main", 0, 0, [], HasConflicts: false),
+            PreflightResult = new PullPreflightResult(
+                new RemoteOpResult.HistoryRewritten(
+                    UpstreamCommit,
+                    MainTip.Commit,
+                    "refs/remotes/origin/main"),
+                RequiresTransition: true,
+                UpstreamCommit),
+        };
+        VersionControlCoordinator coordinator = session.Start(
+            new VersionControlConfig
+            {
+                AutoCommitOnSave = { Value = false },
+                AutoCommitOnClose = { Value = false },
+            },
+            candidate => candidate is null ? discovery : backend);
+        int confirmations = 0;
+        coordinator.ConfirmRewrittenUpstreamAsync = (_, _) =>
+        {
+            Interlocked.Increment(ref confirmations);
+            return Task.FromResult(true);
+        };
+        await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
+
+        RemoteOpResult result = await coordinator.PullAsync(null, CancellationToken.None);
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.InstanceOf<RemoteOpResult.Success>());
+            Assert.That(confirmations, Is.EqualTo(1));
+            Assert.That(backend.ResetCalls, Is.EqualTo(1));
+            Assert.That(backend.LastResetCommit, Is.EqualTo(UpstreamCommit));
+            Assert.That(backend.CreateBranchCalls, Is.EqualTo(1));
+            Assert.That(backend.LastBranchName, Does.StartWith("beutl/rewrite-"));
+            Assert.That(backend.LastBranchStartPoint, Is.EqualTo(MainTip.Commit));
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
+        });
+    }
+
+    [AvaloniaTest]
     public async Task Pull_reports_a_missing_git_lfs_instead_of_a_changed_project()
     {
         const string LfsMissing = "Git LFS is not installed. Install Git LFS to pull this project.";
@@ -7875,6 +7973,10 @@ public class VersionControlRestoreTests
 
         public string? LastPulledCommit { get; private set; }
 
+        public int ResetCalls { get; private set; }
+
+        public string? LastResetCommit { get; private set; }
+
         public int GetBranchesCalls { get; private set; }
 
         public int CanCreateBranchCalls { get; private set; }
@@ -7952,6 +8054,43 @@ public class VersionControlRestoreTests
         {
             return Task.FromResult(
                 DiscoverRepositoryOverride?.Invoke(projectRoot) ?? _discoveredRepository);
+        }
+
+        public Task<LfsPruneResult> PruneLfsFilesAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new LfsPruneResult(0));
+        }
+
+        public Task<UpstreamRewriteCheck> CheckUpstreamRewriteAsync(
+            CancellationToken cancellationToken)
+        {
+            UpstreamRewriteCheckCalls++;
+            return Task.FromResult(UpstreamRewriteCheckResult);
+        }
+
+        public int UpstreamRewriteCheckCalls { get; private set; }
+
+        public UpstreamRewriteCheck UpstreamRewriteCheckResult { get; set; } =
+            new(Succeeded: true, Rewritten: null);
+
+        public Task<LfsPurgePreview> PreviewUnusedLfsFilesAsync(
+            IProgress<string>? progress,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new LfsPurgePreview([], 0, 0, [], []));
+        }
+
+        public Task<LfsPurgeResult> PurgeUnusedLfsFilesAsync(
+            LfsPurgePreview preview,
+            IProgress<string>? progress,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new LfsPurgeResult(
+                preview.Paths.Count,
+                preview.Refs.Count,
+                preview.PushTargets.Count,
+                PrunedObjectCount: null,
+                LocalCleanupFailed: false));
         }
 
         public Task<bool> HasVersionTrackingOptInAsync(
@@ -8040,6 +8179,15 @@ public class VersionControlRestoreTests
             }
 
             return PullResult;
+        }
+
+        public Task<RemoteOpResult> ResetCheckedOutBranchAsync(
+            string upstreamCommit,
+            CancellationToken cancellationToken)
+        {
+            ResetCalls++;
+            LastResetCommit = upstreamCommit;
+            return Task.FromResult<RemoteOpResult>(new RemoteOpResult.Success());
         }
 
         public async Task<TResult> ExecuteExclusiveAsync<TResult>(
@@ -8264,12 +8412,15 @@ public class VersionControlRestoreTests
 
         public string? LastBranchStartPoint { get; private set; }
 
+        public string? LastBranchName { get; private set; }
+
         public Task CreateBranchAsync(
             string name,
             string startPoint,
             CancellationToken cancellationToken)
         {
             CreateBranchCalls++;
+            LastBranchName = name;
             LastBranchStartPoint = startPoint;
             return Task.CompletedTask;
         }

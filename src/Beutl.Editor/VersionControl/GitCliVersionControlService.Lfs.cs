@@ -1,5 +1,7 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Beutl.Language;
 using Microsoft.Extensions.Logging;
 
@@ -355,6 +357,60 @@ internal sealed partial class GitCliVersionControlService
 
         return false;
     }
+
+    private async Task<LfsPruneResult> PruneLfsFilesCoreAsync(CancellationToken cancellationToken)
+    {
+        RepositoryInfo repository = GetRepository();
+        (GitAvailability availability, IGitCliRunner runner) =
+            await GetInstalledRuntimeCoreAsync(cancellationToken).ConfigureAwait(false);
+        if (!availability.LfsInstalled)
+        {
+            throw new InvalidOperationException(
+                "Git LFS is not installed. Install Git LFS to delete unused LFS files.");
+        }
+
+        // --recent drops only the age-based retention, so a file that old history still references is
+        // removed now. The current checkout, stashes, other worktrees and unpushed commits stay.
+        // Network policy covers a repository that configured verify-remote for every prune.
+        GitCommandResult result = await runner.RunAsync(
+                repository,
+                ["lfs", "prune", "--recent"],
+                new GitCommandOptions(
+                    GitCommandExecutionKind.Network,
+                    MaxStdoutBytes: MaxLfsPruneOutputBytes),
+                cancellationToken)
+            .ConfigureAwait(false);
+        return new LfsPruneResult(ParsePrunedLfsObjectCount(result.Stdout));
+    }
+
+    private static int? ParsePrunedLfsObjectCount(string output)
+    {
+        foreach (string rawLine in output.Split('\n'))
+        {
+            Match match = LfsPruneSummaryRegex().Match(rawLine.TrimEnd('\r'));
+            if (match.Success
+                && int.TryParse(
+                    match.Groups["local"].Value,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out int local)
+                && int.TryParse(
+                    match.Groups["retained"].Value,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out int retained))
+            {
+                return Math.Max(0, local - retained);
+            }
+        }
+
+        return null;
+    }
+
+    [GeneratedRegex(
+        @"^(?<local>\d+) local objects?, (?<retained>\d+) retained, done\.$",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex LfsPruneSummaryRegex();
 
     private static async Task<bool> IsCachedLfsObjectValidAsync(
         string storage,

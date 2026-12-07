@@ -3306,6 +3306,87 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_LfsQuotaNotice" xml:space="preserve">
     <value>대용량 미디어는 Git LFS로 저장됩니다. 원격 호스팅에서 LFS 저장 공간과 대역폭에 한도가 적용될 수 있습니다.</value>
   </data>
+  <data name="VersionControl_DeleteUnusedLfsFiles" xml:space="preserve">
+    <value>사용하지 않는 LFS 파일 삭제…</value>
+  </data>
+  <data name="VersionControl_DeleteUnusedLfsFilesConfirmation" xml:space="preserve">
+    <value>더 이상 사용하지 않는 LFS 파일의 로컬 복사본을 삭제합니다. 기록이나 원격에 남아 있는 파일은 삭제되지 않으며 필요할 때 다시 다운로드됩니다.</value>
+  </data>
+  <data name="VersionControl_DeletingUnusedLfsFiles" xml:space="preserve">
+    <value>사용하지 않는 LFS 파일을 삭제하는 중…</value>
+  </data>
+  <data name="VersionControl_UnusedLfsFilesDeleted" xml:space="preserve">
+    <value>사용하지 않는 LFS 파일 삭제를 완료했습니다.</value>
+  </data>
+  <data name="VersionControl_UnusedLfsFilesDeletedFormat" xml:space="preserve">
+    <value>사용하지 않는 LFS 객체 {0}개를 로컬 저장소에서 삭제했습니다.</value>
+  </data>
+  <data name="VersionControl_NoUnusedLfsFiles" xml:space="preserve">
+    <value>삭제된 사용하지 않는 LFS 파일이 없습니다. 아직 푸시되지 않은 파일은 로컬에 보관됩니다.</value>
+  </data>
+  <data name="VersionControl_DeleteUnusedLfsFilesFromRemote" xml:space="preserve">
+    <value>원격의 사용하지 않는 LFS 파일 삭제…</value>
+  </data>
+  <data name="VersionControl_LfsPurgeConfirmationFormat" xml:space="preserve">
+    <value>어느 브랜치나 태그에도 더 이상 없는 LFS 파일 {0}개({1})를 모든 브랜치와 태그의 기록에서 제거한 다음 원격 ref {2}개를 강제 푸시합니다. 커밋 ID가 변경되므로 공동 작업자는 다시 복제하거나 재설정해야 합니다. 서명된 커밋과 태그의 서명은 사라집니다.</value>
+  </data>
+  <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
+    <value>Beutl Hosted Git는 참조되지 않는 LFS 객체를 약 7일의 유예 기간 후에 자동으로 삭제합니다. 다른 호스트는 참조되지 않는 객체를 가비지 컬렉션할 때까지 데이터를 보관할 수 있으며, 열린 풀 리퀘스트와 포크가 이전 객체를 계속 참조할 수 있습니다. GitHub에서는 저장 공간을 확보하려면 저장소를 삭제하고 다시 만들거나 지원팀에 문의해야 합니다.</value>
+  </data>
+  <data name="VersionControl_CheckingUnusedLfsFiles" xml:space="preserve">
+    <value>사용하지 않는 LFS 파일을 확인하는 중…</value>
+  </data>
+  <data name="VersionControl_RewritingLfsHistory" xml:space="preserve">
+    <value>사용하지 않는 LFS 파일을 제거하기 위해 기록을 다시 작성하는 중…</value>
+  </data>
+  <data name="VersionControl_ForcePushingLfsHistory" xml:space="preserve">
+    <value>다시 작성한 기록을 강제 푸시하는 중…</value>
+  </data>
+  <data name="VersionControl_PurgingLfsHistory" xml:space="preserve">
+    <value>원격에서 사용하지 않는 LFS 파일을 삭제하는 중…</value>
+  </data>
+  <data name="VersionControl_LfsPurgeSucceededFormat" xml:space="preserve">
+    <value>원격 ref {1}개에서 사용하지 않는 LFS 파일 {0}개를 제거하고 로컬 LFS 객체 {2}개를 삭제했습니다.</value>
+  </data>
+  <data name="VersionControl_LfsPurgeSucceededUnknownFormat" xml:space="preserve">
+    <value>원격 ref {1}개에서 사용하지 않는 LFS 파일 {0}개를 제거했습니다.</value>
+  </data>
+  <data name="VersionControl_LfsPurgeSucceededLocalCleanupFailedFormat" xml:space="preserve">
+    <value>원격 ref {1}개에서 사용하지 않는 LFS 파일 {0}개를 제거했습니다. 로컬 LFS 정리가 완료되지 않았습니다. '사용하지 않는 LFS 파일 삭제'를 실행하여 다시 시도하세요.</value>
+  </data>
+  <data name="VersionControl_LfsPurgeNeedsCleanWorktree" xml:space="preserve">
+    <value>원격에서 사용하지 않는 LFS 파일을 삭제하기 전에 변경 사항을 커밋하거나 버리세요.</value>
+  </data>
+  <data name="VersionControl_NoUnusedLfsFilesForRemote" xml:space="preserve">
+    <value>사용하지 않는 LFS 파일을 찾지 못했습니다.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamTitle" xml:space="preserve">
+    <value>원격 기록이 다시 작성되었습니다</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamConfirmationFormat" xml:space="preserve">
+    <value>원격 브랜치 '{0}'의 기록이 사용하지 않는 LFS 파일 삭제 등으로 다시 작성되었습니다. 이 복사본에는 이전 기록이 남아 있습니다. 이 복사본을 다시 작성된 원격으로 재설정할까요? 로컬 기록은 복구 브랜치에 보관됩니다. 깨끗한 복사본이 필요하면 '이 복사본 유지'를 선택하고 저장소를 다시 복제하세요.</value>
+  </data>
+  <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
+    <value>원격으로 재설정</value>
+  </data>
+  <data name="VersionControl_KeepThisCopy" xml:space="preserve">
+    <value>이 복사본 유지</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamResetFormat" xml:space="preserve">
+    <value>다시 작성된 원격으로 재설정했습니다. 로컬 기록은 '{0}' 브랜치에 보관되어 있습니다.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamResetNoBackup" xml:space="preserve">
+    <value>다시 작성된 원격으로 재설정했습니다.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamMissingProjectFormat" xml:space="preserve">
+    <value>다시 작성된 원격 브랜치 '{0}'에 이 프로젝트 파일이 없습니다. 이 복사본을 유지하고 저장소를 다시 복제하세요.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamRecoveryBranchFailed" xml:space="preserve">
+    <value>로컬 기록을 복구 브랜치에 보관할 수 없어 재설정을 취소했습니다.</value>
+  </data>
+  <data name="VersionControl_ResettingToRemote" xml:space="preserve">
+    <value>다시 작성된 원격으로 재설정하는 중…</value>
+  </data>
   <data name="VersionControl_IgnoredProjectFilesNoticeFormat" xml:space="preserve">
     <value>저장소의 무시 규칙 때문에 다음 프로젝트 파일은 버전에 저장되지 않습니다: {0}</value>
   </data>

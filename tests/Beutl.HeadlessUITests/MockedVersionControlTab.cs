@@ -33,12 +33,13 @@ internal sealed class MockedVersionControlTab : IDisposable
         string diff,
         WorkspaceStatus? status = null,
         IProjectVersionControlCoordinator? coordinator = null,
-        RemoteInfo? remote = null)
+        RemoteInfo? remote = null,
+        bool lfsInstalled = false)
     {
         var service = new Mock<IProjectVersionControlService>();
         service.SetupGet(x => x.Repository).Returns(new RepositoryInfo(root, root));
         service.Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 50), false));
+            .ReturnsAsync(new GitAvailability(GitAvailabilityState.Installed, "git", new Version(2, 50), lfsInstalled));
         service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(status ?? new WorkspaceStatus("main", 0, 0, [], false));
         service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(remote is null ? [] : [remote]);

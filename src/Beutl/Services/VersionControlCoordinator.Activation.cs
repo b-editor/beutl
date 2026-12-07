@@ -258,6 +258,9 @@ internal partial class VersionControlCoordinator
             {
                 TransitionOwnedService(trackedService, trackedService, activation.ProjectRoot, activation);
                 WarnIfRepositoryIsNotWatched(trackedService);
+                // A copy opened after another computer rewrote the remote history asks what to do.
+                // The project/service epoch stops the check and its prompt when the project changes.
+                _ = CheckUpstreamRewriteQuietlyAsync(_projectServiceEpochCancellation.Token);
             }
         }
         catch (OperationCanceledException) when (activation.CancellationToken.IsCancellationRequested)

@@ -79,10 +79,12 @@ internal partial class VersionControlTabViewModel
         _behindCount = 0;
         _hasUncommittedChanges = false;
         Interlocked.Increment(ref _statusRefreshRevision);
+        _upstreamRewriteCheck = null;
 
         bool isTracked = _service?.Repository is not null;
         IsTracked.Value = isTracked;
         IsGitAvailable.Value = false;
+        IsLfsAvailable.Value = false;
         IsUnavailable.Value = false;
         IsConflicted.Value = false;
         IsDetachedHead.Value = false;
@@ -135,6 +137,7 @@ internal partial class VersionControlTabViewModel
         }
 
         IsGitAvailable.Value = availability.State == GitAvailabilityState.Installed;
+        IsLfsAvailable.Value = availability.LfsInstalled;
         if (availability.State != GitAvailabilityState.Installed)
         {
             IsUnavailable.Value = true;
@@ -226,6 +229,11 @@ internal partial class VersionControlTabViewModel
                 _metadataRefreshFailed = true;
             }
             throw;
+        }
+
+        if (IsSelected.Value)
+        {
+            _ = CheckUpstreamRewriteAsync();
         }
     }
 

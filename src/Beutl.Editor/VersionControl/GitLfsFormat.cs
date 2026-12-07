@@ -3,6 +3,9 @@ using System.Text.Json;
 
 namespace Beutl.Editor.VersionControl;
 
+// One path and object version from `git lfs ls-files --all --json`.
+internal sealed record LfsHistoryEntry(string Path, string Oid, long Size);
+
 // The text formats of Git LFS: pointer files and the object listings of git lfs ls-files.
 internal static class GitLfsFormat
 {
@@ -115,6 +118,66 @@ internal static class GitLfsFormat
 
         oids = parsed;
         return parsed.Count > 0;
+    }
+
+    internal static bool TryParseLfsHistory(
+        string json,
+        out IReadOnlyList<LfsHistoryEntry> entries)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("files", out JsonElement files))
+            {
+                entries = [];
+                return false;
+            }
+
+            if (files.ValueKind == JsonValueKind.Null)
+            {
+                entries = [];
+                return true;
+            }
+
+            if (files.ValueKind != JsonValueKind.Array)
+            {
+                entries = [];
+                return false;
+            }
+
+            var parsed = new List<LfsHistoryEntry>(files.GetArrayLength());
+            foreach (JsonElement file in files.EnumerateArray())
+            {
+                if (file.ValueKind != JsonValueKind.Object
+                    || !file.TryGetProperty("name", out JsonElement nameElement)
+                    || nameElement.ValueKind != JsonValueKind.String
+                    || nameElement.GetString() is not { Length: > 0 } name
+                    || name.Contains('\0')
+                    || !file.TryGetProperty("oid", out JsonElement oidElement)
+                    || oidElement.ValueKind != JsonValueKind.String
+                    || oidElement.GetString() is not { Length: 64 } oid
+                    || !IsCanonicalLfsOid(oid)
+                    || !file.TryGetProperty("size", out JsonElement sizeElement)
+                    || sizeElement.ValueKind != JsonValueKind.Number
+                    || !sizeElement.TryGetInt64(out long size)
+                    || size < 0)
+                {
+                    entries = [];
+                    return false;
+                }
+
+                parsed.Add(new LfsHistoryEntry(name, oid, size));
+            }
+
+            entries = parsed;
+            return true;
+        }
+        catch (JsonException)
+        {
+            entries = [];
+            return false;
+        }
     }
 
     private static bool IsCanonicalLfsOid(ReadOnlySpan<char> value)

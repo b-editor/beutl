@@ -114,6 +114,9 @@ internal sealed partial class VersionControlCoordinator :
         ConfirmRestoreAsync = _prompts.ShowRestoreConfirmationAsync;
         ConfirmSwitchBranchAsync = ShowSwitchBranchConfirmationAsync;
         ConfirmPullAsync = _prompts.ShowPullConfirmationAsync;
+        ConfirmPruneLfsFilesAsync = _prompts.ShowDeleteUnusedLfsFilesConfirmationAsync;
+        ConfirmLfsPurgeAsync = _prompts.ShowLfsPurgeConfirmationAsync;
+        ConfirmRewrittenUpstreamAsync = _prompts.ShowRewrittenUpstreamConfirmationAsync;
         ConfirmUseEnclosingRepositoryAsync = _prompts.ShowEnclosingRepositoryConfirmationAsync;
         ConfirmAdoptExistingRepositoryAsync = ShowAdoptExistingRepositoryConfirmationAsync;
         ConfirmUntrackReservedPathsAsync = _prompts.ShowUntrackReservedPathsConfirmationAsync;
@@ -223,6 +226,13 @@ internal sealed partial class VersionControlCoordinator :
     internal Func<string, CancellationToken, Task<bool>> ConfirmSwitchBranchAsync { get; set; }
 
     internal Func<CancellationToken, Task<bool>> ConfirmPullAsync { get; set; }
+
+    internal Func<CancellationToken, Task<bool>> ConfirmPruneLfsFilesAsync { get; set; }
+
+    internal Func<LfsPurgePreview, CancellationToken, Task<bool>> ConfirmLfsPurgeAsync { get; set; }
+
+    internal Func<RemoteOpResult.HistoryRewritten, CancellationToken, Task<bool>>
+        ConfirmRewrittenUpstreamAsync { get; set; }
 
     internal Func<RepositoryInfo, CancellationToken, Task<bool>>
         ConfirmUseEnclosingRepositoryAsync
@@ -364,6 +374,36 @@ internal sealed partial class VersionControlCoordinator :
         CancellationToken cancellationToken)
     {
         return RunOnUiThreadAsync(() => RunPullCycleAsync(progress, cancellationToken));
+    }
+
+    public Task<LfsPruneResult?> PruneLfsFilesAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken = default)
+    {
+        return RunOnUiThreadAsync(async () =>
+        {
+            ThrowIfOperationUnavailable(lifecycle: false);
+            using var confirmationCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                _lifetimeCancellation.Token,
+                _operationEpochCancellation.Token);
+            if (!await ConfirmPruneLfsFilesAsync(confirmationCancellation.Token))
+            {
+                return (LfsPruneResult?)null;
+            }
+
+            using OperationLease operation = await BeginOperationAsync(cancellationToken);
+            progress?.Report(Strings.VersionControl_DeletingUnusedLfsFiles);
+            return await GetTrackedBackend().PruneLfsFilesAsync(operation.CancellationToken);
+        });
+    }
+
+    public Task<bool> PurgeUnusedLfsFilesFromRemoteAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken = default)
+    {
+        return RunOnUiThreadAsync(
+            () => RunLfsPurgeCycleAsync(progress, cancellationToken));
     }
 
     public void Dispose()

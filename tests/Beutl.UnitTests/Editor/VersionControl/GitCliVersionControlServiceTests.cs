@@ -5167,6 +5167,445 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task PruneLfsFiles_reports_the_objects_git_lfs_deleted()
+    {
+        var runner = new LfsPruneRunner(
+            CreateRunner(),
+            new GitCommandResult(
+                0,
+                "4 local objects, 1 retained, done.\n"
+                + "Deleting objects: 100% (3/3), done.\n",
+                ""));
+        using var service = CreateService(
+            runner: runner,
+            locator: CreateInstalledLocator(lfsInstalled: true));
+
+        LfsPruneResult result = await service.PruneLfsFilesAsync(CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.DeletedObjectCount, Is.EqualTo(3));
+            Assert.That(runner.Commands, Has.Count.EqualTo(1));
+            Assert.That(
+                runner.Commands[0],
+                Is.EqualTo(new[] { "lfs", "prune", "--recent" }));
+        });
+    }
+
+    [Test]
+    public async Task PruneLfsFiles_reports_an_unknown_count_when_git_lfs_changes_its_summary()
+    {
+        var runner = new LfsPruneRunner(
+            CreateRunner(),
+            new GitCommandResult(0, "pruned everything\n", ""));
+        using var service = CreateService(
+            runner: runner,
+            locator: CreateInstalledLocator(lfsInstalled: true));
+
+        LfsPruneResult result = await service.PruneLfsFilesAsync(CancellationToken.None);
+
+        Assert.That(result.DeletedObjectCount, Is.Null);
+    }
+
+    [Test]
+    public async Task PruneLfsFiles_requires_git_lfs()
+    {
+        var recording = new RecordingGitCliRunner(CreateRunner());
+        using var service = CreateService(
+            runner: recording,
+            locator: CreateInstalledLocator(lfsInstalled: false));
+
+        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.PruneLfsFilesAsync(CancellationToken.None));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception!.Message, Does.Contain("Git LFS is not installed"));
+            Assert.That(
+                recording.Commands.Any(static command =>
+                    command.Arguments.Contains("lfs") && command.Arguments.Contains("prune")),
+                Is.False);
+        });
+    }
+
+    [Test]
+    public async Task PruneLfsFiles_deletes_a_local_object_that_only_history_references()
+    {
+        if (!await IsGitLfsAvailableAsync())
+        {
+            Assert.Ignore("Git LFS is not installed.");
+        }
+
+        string remoteRoot = Path.Combine(CreateTemporaryDirectory(), "remote.git");
+        await RunGitAsync("init", "--bare", remoteRoot);
+        await RunGitAsync("remote", "add", "origin", remoteRoot);
+        await RunGitAsync("lfs", "install", "--local");
+        await File.WriteAllTextAsync(
+            Path.Combine(Root, ".gitattributes"),
+            "*.bin filter=lfs diff=lfs merge=lfs -text\n");
+        await File.WriteAllBytesAsync(Path.Combine(Root, "used.bin"), [1, 2, 3]);
+        await RunGitAsync("add", "--", ".gitattributes", "used.bin");
+        await RunGitAsync("commit", "-m", "media in the current checkout");
+        await File.WriteAllBytesAsync(Path.Combine(Root, "old.bin"), [4, 5, 6]);
+        await RunGitAsync("add", "--", "old.bin");
+        await RunGitAsync("commit", "-m", "media the project then removes");
+        await RunGitAsync("push", "origin", "main");
+        await RunGitAsync("rm", "--", "old.bin");
+        await RunGitAsync("commit", "-m", "remove the media from the project");
+        await RunGitAsync("push", "origin", "main");
+
+        string storage = Path.Combine(Root, ".git", "lfs", "objects");
+        string[] before = Directory.EnumerateFiles(
+                storage,
+                "*",
+                SearchOption.AllDirectories)
+            .ToArray();
+        using var service = CreateService(locator: CreateInstalledLocator(lfsInstalled: true));
+
+        LfsPruneResult result = await service.PruneLfsFilesAsync(CancellationToken.None);
+
+        string[] after = Directory.EnumerateFiles(
+                storage,
+                "*",
+                SearchOption.AllDirectories)
+            .ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(before, Has.Length.EqualTo(2));
+            Assert.That(result.DeletedObjectCount, Is.EqualTo(1));
+            Assert.That(after, Has.Length.EqualTo(1));
+            Assert.That(
+                after[0],
+                Does.EndWith(ComputeLfsOid([1, 2, 3])),
+                "The object the current checkout still needs must stay.");
+        });
+    }
+
+    [Test]
+    public async Task CheckUpstreamRewrite_detects_a_force_pushed_branch_and_resets_to_it()
+    {
+        string remoteRoot = Path.Combine(CreateTemporaryDirectory(), "remote.git");
+        await RunGitAsync("init", "--bare", remoteRoot);
+        await RunGitAsync("remote", "add", "origin", remoteRoot);
+        await CommitFileAsync("keep.txt", "keep\n", "keep");
+        await RunGitAsync("push", "origin", "main");
+        await RunGitAsync("fetch", "origin");
+        string oldTip = (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
+
+        await RunGitAsync("switch", "-c", "rewritten");
+        await File.WriteAllTextAsync(Path.Combine(Root, "rewrite.txt"), "rewrite\n");
+        await RunGitAsync("add", "--", "rewrite.txt");
+        await RunGitAsync("commit", "--amend", "--no-edit");
+        string newTip = (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
+        await RunGitAsync("push", "--force", "origin", "rewritten:main");
+        await RunGitAsync("switch", "main");
+        await RunGitAsync("update-ref", "refs/remotes/origin/main", oldTip);
+
+        using var service = CreateService();
+        UpstreamRewriteCheck check = await service.CheckUpstreamRewriteAsync(CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(check.Succeeded, Is.True);
+            Assert.That(check.Rewritten, Is.Not.Null);
+            Assert.That(check.Rewritten!.UpstreamCommit, Is.EqualTo(newTip));
+            Assert.That(check.Rewritten.PreviousUpstreamCommit, Is.EqualTo(oldTip));
+        });
+
+        // The check fetched the rewritten branch, so put the old remote-tracking value back to show
+        // that the pull preflight detects the same rewrite independently.
+        await RunGitAsync("update-ref", "refs/remotes/origin/main", oldTip);
+        PullPreflightResult preflight = await service.ExecuteExclusiveAsync(
+            transaction => transaction.PreflightPullAsync(
+                new CheckedOutBranchTip("refs/heads/main", oldTip),
+                CancellationToken.None,
+                null),
+            CancellationToken.None);
+
+        Assert.That(
+            preflight.Result,
+            Is.InstanceOf<RemoteOpResult.HistoryRewritten>());
+
+        RemoteOpResult reset = await service.ExecuteExclusiveAsync(
+            transaction => transaction.ResetCheckedOutBranchAsync(
+                newTip,
+                CancellationToken.None),
+            CancellationToken.None);
+        GitCommandResult head = await RunGitAsync("rev-parse", "HEAD");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reset, Is.InstanceOf<RemoteOpResult.Success>());
+            Assert.That(head.Stdout.Trim(), Is.EqualTo(newTip));
+            Assert.That(
+                File.Exists(Path.Combine(Root, "rewrite.txt")),
+                Is.True,
+                "The worktree must match the rewritten remote after the reset.");
+        });
+    }
+
+    [Test]
+    public async Task Lfs_purge_removes_unused_paths_from_all_refs_and_the_remote()
+    {
+        if (!await IsGitLfsAvailableAsync())
+        {
+            Assert.Ignore("Git LFS is not installed.");
+        }
+
+        string remoteRoot = await CreateLfsPurgeFixtureAsync();
+
+        using var service = CreateService(locator: CreateInstalledLocator(lfsInstalled: true));
+        LfsPurgePreview preview = await service.PreviewUnusedLfsFilesAsync(
+            null,
+            CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                preview.Paths,
+                Is.EqualTo(new[]
+                {
+                    "removed-feature.bin",
+                    "removed-main.bin",
+                    "removed-temp.bin",
+                }));
+            Assert.That(preview.ObjectCount, Is.EqualTo(3));
+            Assert.That(preview.ObjectSizeBytes, Is.GreaterThan(0));
+            Assert.That(
+                preview.PushTargets.Select(static target => target.DestinationRef),
+                Is.EquivalentTo(new[]
+                {
+                    "refs/heads/feature",
+                    "refs/heads/main",
+                    "refs/heads/temporary",
+                    "refs/tags/v1",
+                    "refs/tags/v2",
+                }));
+        });
+
+        LfsPurgeResult result = await service.PurgeUnusedLfsFilesAsync(
+            preview,
+            null,
+            CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.RemovedPathCount, Is.EqualTo(3));
+            Assert.That(result.PushedRefCount, Is.EqualTo(5));
+            Assert.That(result.PrunedObjectCount, Is.GreaterThanOrEqualTo(3));
+            Assert.That(result.LocalCleanupFailed, Is.False);
+        });
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That(
+                (await RunGitAsync("for-each-ref", "--format=%(refname)", "refs/original")).Stdout,
+                Is.Empty);
+            Assert.That(
+                (await RunGitAsync("log", "--all", "--oneline", "--", "removed-main.bin")).Stdout,
+                Is.Empty);
+            Assert.That(
+                (await RunGitAsync("log", "--all", "--oneline", "--", "removed-feature.bin")).Stdout,
+                Is.Empty);
+            Assert.That(
+                (await RunGitAsync("log", "--all", "--oneline", "--", "removed-temp.bin")).Stdout,
+                Is.Empty);
+            Assert.That(
+                (await RunGitAsync("--git-dir", remoteRoot, "ls-tree", "-r", "--name-only", "refs/heads/main")).Stdout,
+                Does.Not.Contain("removed-main.bin"));
+            Assert.That(
+                (await RunGitAsync("--git-dir", remoteRoot, "ls-tree", "-r", "--name-only", "refs/heads/feature")).Stdout,
+                Does.Not.Contain("removed-feature.bin"));
+            Assert.That(
+                (await RunGitAsync("--git-dir", remoteRoot, "ls-tree", "-r", "--name-only", "refs/heads/temporary")).Stdout,
+                Does.Not.Contain("removed-temp.bin"));
+            Assert.That(
+                (await RunGitAsync("--git-dir", remoteRoot, "ls-tree", "-r", "--name-only", "refs/tags/v1")).Stdout,
+                Does.Not.Contain("removed-feature.bin"));
+            Assert.That(
+                (await RunGitAsync("--git-dir", remoteRoot, "ls-tree", "-r", "--name-only", "refs/tags/v2")).Stdout,
+                Does.Not.Contain("removed-main.bin"));
+            Assert.That(
+                await File.ReadAllBytesAsync(Path.Combine(Root, "keep.bin")),
+                Is.EqualTo(LfsPurgeFileBytes(64, 1)));
+        });
+    }
+
+    [Test]
+    public async Task Lfs_purge_refuses_a_preview_whose_local_refs_changed()
+    {
+        if (!await IsGitLfsAvailableAsync())
+        {
+            Assert.Ignore("Git LFS is not installed.");
+        }
+
+        string remoteRoot = await CreateLfsPurgeFixtureAsync();
+        using var service = CreateService(locator: CreateInstalledLocator(lfsInstalled: true));
+        LfsPurgePreview preview = await service.PreviewUnusedLfsFilesAsync(
+            null,
+            CancellationToken.None);
+        string remoteMainBefore = (await RunGitAsync(
+                "--git-dir", remoteRoot, "rev-parse", "refs/heads/main")).Stdout.Trim();
+
+        await CommitFileAsync("after-preview.txt", "after\n", "commit after preview");
+
+        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.PurgeUnusedLfsFilesAsync(preview, null, CancellationToken.None));
+
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That(exception!.Message, Does.Contain("changed"));
+            Assert.That(
+                (await RunGitAsync("for-each-ref", "--format=%(refname)", "refs/original")).Stdout,
+                Is.Empty);
+            Assert.That(
+                (await RunGitAsync("--git-dir", remoteRoot, "rev-parse", "refs/heads/main")).Stdout.Trim(),
+                Is.EqualTo(remoteMainBefore));
+        });
+    }
+
+    [Test]
+    public async Task Lfs_purge_restores_every_ref_when_the_forced_push_is_rejected()
+    {
+        if (!await IsGitLfsAvailableAsync())
+        {
+            Assert.Ignore("Git LFS is not installed.");
+        }
+
+        string remoteRoot = await CreateLfsPurgeFixtureAsync();
+        await RunGitAsync(
+            "--git-dir",
+            remoteRoot,
+            "config",
+            "receive.denyNonFastForwards",
+            "true");
+        using var service = CreateService(locator: CreateInstalledLocator(lfsInstalled: true));
+        LfsPurgePreview preview = await service.PreviewUnusedLfsFilesAsync(
+            null,
+            CancellationToken.None);
+        var refsBefore = await GetRefsAsync(
+            "refs/heads",
+            "refs/tags",
+            "refs/remotes/origin");
+
+        await Assert.ThrowsAsync<GitOperationException>(
+            () => service.PurgeUnusedLfsFilesAsync(preview, null, CancellationToken.None));
+
+        var refsAfter = await GetRefsAsync(
+            "refs/heads",
+            "refs/tags",
+            "refs/remotes/origin");
+        string originals = (await RunGitAsync(
+            "for-each-ref", "--format=%(refname)", "refs/original")).Stdout;
+        string history = (await RunGitAsync(
+            "log", "--all", "--oneline", "--", "removed-main.bin")).Stdout;
+        Assert.Multiple(() =>
+        {
+            Assert.That(refsAfter, Is.EqualTo(refsBefore));
+            Assert.That(originals, Is.Empty);
+            Assert.That(history, Does.Contain("remove main media"));
+        });
+    }
+
+    private async Task<string> CreateLfsPurgeFixtureAsync()
+    {
+        string remoteRoot = Path.Combine(CreateTemporaryDirectory(), "remote.git");
+        await RunGitAsync("init", "--bare", remoteRoot);
+        await RunGitAsync("remote", "add", "origin", remoteRoot);
+        await RunGitAsync("lfs", "install", "--local");
+        await File.WriteAllTextAsync(
+            Path.Combine(Root, ".gitattributes"),
+            "*.bin filter=lfs diff=lfs merge=lfs -text\n");
+        await WriteLfsFileAsync("keep.bin", 64, 1);
+        await RunGitAsync("add", "--", ".gitattributes", "keep.bin");
+        await RunGitAsync("commit", "-m", "keep media");
+        await RunGitAsync("push", "origin", "main");
+
+        await WriteLfsFileAsync("removed-main.bin", 65, 2);
+        await RunGitAsync("add", "--", "removed-main.bin");
+        await RunGitAsync("commit", "-m", "add main media");
+        await RunGitAsync("rm", "--", "removed-main.bin");
+        await RunGitAsync("commit", "-m", "remove main media");
+        await RunGitAsync("tag", "v2");
+        await RunGitAsync("push", "origin", "main");
+        await RunGitAsync("push", "origin", "v2");
+
+        await RunGitAsync("switch", "-c", "feature");
+        await WriteLfsFileAsync("feature.bin", 66, 3);
+        await RunGitAsync("add", "--", "feature.bin");
+        await RunGitAsync("commit", "-m", "feature media");
+        await WriteLfsFileAsync("removed-feature.bin", 67, 4);
+        await RunGitAsync("add", "--", "removed-feature.bin");
+        await RunGitAsync("commit", "-m", "add feature media");
+        await RunGitAsync("rm", "--", "removed-feature.bin");
+        await RunGitAsync("commit", "-m", "remove feature media");
+        await RunGitAsync("tag", "-a", "v1", "-m", "v1");
+        await RunGitAsync("push", "origin", "feature");
+        await RunGitAsync("push", "origin", "v1");
+        await RunGitAsync("switch", "main");
+
+        // A branch only the remote keeps.
+        await RunGitAsync("switch", "-c", "temporary");
+        await WriteLfsFileAsync("removed-temp.bin", 68, 5);
+        await RunGitAsync("add", "--", "removed-temp.bin");
+        await RunGitAsync("commit", "-m", "add temp media");
+        await RunGitAsync("rm", "--", "removed-temp.bin");
+        await RunGitAsync("commit", "-m", "remove temp media");
+        await RunGitAsync("push", "origin", "temporary");
+        await RunGitAsync("switch", "main");
+        await RunGitAsync("branch", "-D", "temporary");
+        await RunGitAsync("fetch", "--prune", "--tags", "origin");
+        return remoteRoot;
+    }
+
+    private async Task WriteLfsFileAsync(string relativePath, int length, byte seed)
+    {
+        await File.WriteAllBytesAsync(
+            Path.Combine(Root, relativePath),
+            LfsPurgeFileBytes(length, seed));
+    }
+
+    private static byte[] LfsPurgeFileBytes(int length, byte seed)
+    {
+        byte[] contents = new byte[length];
+        for (int i = 0; i < contents.Length; i++)
+        {
+            contents[i] = (byte)(seed + i);
+        }
+
+        return contents;
+    }
+
+    private async Task<Dictionary<string, string>> GetRefsAsync(params string[] patterns)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var arguments = new List<string>
+        {
+            "for-each-ref",
+            "--format=%(refname) %(objectname)",
+        };
+        arguments.AddRange(patterns);
+        GitCommandResult refs = await Runner.RunAsync(
+            Repository,
+            arguments,
+            GitCommandOptions.Local,
+            CancellationToken.None);
+        foreach (string line in refs.Stdout.Split(
+                     '\n',
+                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int separator = line.IndexOf(' ');
+            if (separator <= 0)
+            {
+                continue;
+            }
+
+            result[line[..separator]] = line[(separator + 1)..];
+        }
+
+        return result;
+    }
+
+    [Test]
     public async Task Lfs_prefetch_without_an_installed_filter_honors_the_project_scope()
     {
         const string ProjectPathspec = "projects/edit";
@@ -5824,6 +6263,19 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
     private static string ComputeLfsOid(byte[] contents)
     {
         return Convert.ToHexString(SHA256.HashData(contents)).ToLowerInvariant();
+    }
+
+    private async Task<bool> IsGitLfsAvailableAsync()
+    {
+        try
+        {
+            await RunGitAsync("lfs", "version");
+            return true;
+        }
+        catch (GitOperationException)
+        {
+            return false;
+        }
     }
 
     private static string CreateLfsPointer(byte[] contents)
@@ -6937,6 +7389,28 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         {
             _entry.TrySetResult(
                 new LogEntry(logLevel, exception, formatter(state, exception)));
+        }
+    }
+
+    private sealed class LfsPruneRunner(IGitCliRunner inner, GitCommandResult pruneResult)
+        : DelegatingGitCliRunner(inner)
+    {
+        public List<IReadOnlyList<string>> Commands { get; } = [];
+
+        public override Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null)
+        {
+            if (arguments.Contains("lfs") && arguments.Contains("prune"))
+            {
+                Commands.Add([.. arguments]);
+                return Task.FromResult(pruneResult);
+            }
+
+            return base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
         }
     }
 

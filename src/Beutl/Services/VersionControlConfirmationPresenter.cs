@@ -40,6 +40,98 @@ internal sealed class VersionControlConfirmationPresenter(
             cancellationToken);
     }
 
+    internal Task<bool> ShowDeleteUnusedLfsFilesConfirmationAsync(
+        CancellationToken cancellationToken)
+    {
+        return ShowConfirmationAsync(
+            Strings.VersionControl,
+            Strings.VersionControl_DeleteUnusedLfsFilesConfirmation,
+            cancellationToken);
+    }
+
+    internal Task<bool> ShowLfsPurgeConfirmationAsync(
+        LfsPurgePreview preview,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+        return ShowConfirmationAsync(
+            Strings.VersionControl,
+            CreateLfsPurgeConfirmation(preview),
+            cancellationToken);
+    }
+
+    internal Task<bool> ShowRewrittenUpstreamConfirmationAsync(
+        RemoteOpResult.HistoryRewritten rewritten,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rewritten);
+        string branch = FormatUpstreamBranch(rewritten.UpstreamRef);
+        return ShowConfirmationAsync(
+            Strings.VersionControl_RewrittenUpstreamTitle,
+            string.Format(
+                CultureInfo.CurrentCulture,
+                Strings.VersionControl_RewrittenUpstreamConfirmationFormat,
+                branch),
+            cancellationToken,
+            acceptText: Strings.VersionControl_ResetToRewrittenRemote,
+            dismissText: Strings.VersionControl_KeepThisCopy);
+    }
+
+    private static string FormatUpstreamBranch(string upstreamRef)
+    {
+        const string Origin = "refs/remotes/origin/";
+        if (upstreamRef.StartsWith(Origin, StringComparison.Ordinal))
+        {
+            return upstreamRef[Origin.Length..];
+        }
+
+        const string Local = "refs/heads/";
+        return upstreamRef.StartsWith(Local, StringComparison.Ordinal)
+            ? upstreamRef[Local.Length..]
+            : upstreamRef;
+    }
+
+    internal static string CreateLfsPurgeConfirmation(LfsPurgePreview preview)
+    {
+        string message = string.Format(
+            CultureInfo.CurrentCulture,
+            Strings.VersionControl_LfsPurgeConfirmationFormat,
+            preview.Paths.Count,
+            FormatBytes(preview.ObjectSizeBytes),
+            preview.PushTargets.Count);
+        const int MaxListedPaths = 5;
+        string listed = string.Join(
+            '\n',
+            preview.Paths.Take(MaxListedPaths));
+        if (preview.Paths.Count > MaxListedPaths)
+        {
+            listed += "\n…";
+        }
+
+        if (listed.Length > 0)
+        {
+            message += "\n\n" + listed;
+        }
+
+        return $"{message}\n\n{Strings.VersionControl_LfsPurgeHostRetentionNotice}";
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = ["B", "KiB", "MiB", "GiB", "TiB"];
+        double value = bytes;
+        int unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+
+        return unit == 0
+            ? string.Format(CultureInfo.CurrentCulture, "{0} {1}", bytes, units[unit])
+            : string.Format(CultureInfo.CurrentCulture, "{0:0.#} {1}", value, units[unit]);
+    }
+
     internal Task<bool> ShowEnclosingRepositoryConfirmationAsync(
         RepositoryInfo repository,
         CancellationToken cancellationToken)
@@ -73,7 +165,9 @@ internal sealed class VersionControlConfirmationPresenter(
     internal async Task<bool> ShowConfirmationAsync(
         string title,
         string message,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? acceptText = null,
+        string? dismissText = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         VersionControlPickerFlyout? flyout = null;
@@ -86,7 +180,7 @@ internal sealed class VersionControlConfirmationPresenter(
             }
 
             flyout = new VersionControlPickerFlyout();
-            confirmation = flyout.ShowConfirmationAsync(anchor, title, message);
+            confirmation = flyout.ShowConfirmationAsync(anchor, title, message, acceptText, dismissText);
         });
 
         if (flyout is null || confirmation is null)

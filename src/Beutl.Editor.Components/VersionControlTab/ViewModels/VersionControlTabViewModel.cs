@@ -105,6 +105,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             .DisposeWith(_disposables);
         IsGitAvailable = new ReactivePropertySlim<bool>()
             .DisposeWith(_disposables);
+        IsLfsAvailable = new ReactivePropertySlim<bool>()
+            .DisposeWith(_disposables);
         IsUnavailable = new ReactivePropertySlim<bool>()
             .DisposeWith(_disposables);
         IsConflicted = new ReactivePropertySlim<bool>()
@@ -233,6 +235,18 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         PullCommand = new AsyncReactiveCommand(canRunRemoteOperation)
             .WithSubscribe(PullAsync)
             .DisposeWith(_disposables);
+        // Pruning only changes the local LFS object store, so a conflict or a detached HEAD does not
+        // block it; it does need a remote, because Git LFS keeps everything that has not been pushed.
+        DeleteUnusedLfsFilesCommand = new AsyncReactiveCommand(
+                IsTracked.CombineLatest(
+                    IsLfsAvailable,
+                    HasRemote,
+                    IsRemoteOperationRunning,
+                    _isConfiguringRemote,
+                    static (tracked, lfsAvailable, hasRemote, isRunning, isConfiguring) =>
+                        tracked && lfsAvailable && hasRemote && !isRunning && !isConfiguring))
+            .WithSubscribe(PruneLfsFilesAsync)
+            .DisposeWith(_disposables);
         CancelRemoteOperationCommand = new ReactiveCommandSlim(
                 IsRemoteOperationRunning)
             .WithSubscribe(CancelRemoteOperation)
@@ -260,6 +274,7 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         ObserveRepositoryAdoption();
         InitializeCommitChanges();
         InitializeWorkingChanges();
+        InitializeDeleteUnusedLfsFilesFromRemoteCommand(canMutate);
         BindServiceSource(serviceSource, service);
     }
 
@@ -373,6 +388,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
     public ReactivePropertySlim<bool> IsGitAvailable { get; }
 
+    public ReactivePropertySlim<bool> IsLfsAvailable { get; }
+
     public ReactivePropertySlim<bool> IsUnavailable { get; }
 
     public ReactivePropertySlim<bool> IsConflicted { get; }
@@ -454,6 +471,10 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
     public AsyncReactiveCommand PushCommand { get; }
 
     public AsyncReactiveCommand PullCommand { get; }
+
+    public AsyncReactiveCommand DeleteUnusedLfsFilesCommand { get; }
+
+    public AsyncReactiveCommand DeleteUnusedLfsFilesFromRemoteCommand { get; private set; } = null!;
 
     public ReactiveCommandSlim CancelRemoteOperationCommand { get; }
 

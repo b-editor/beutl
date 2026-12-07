@@ -73,6 +73,10 @@ public class EditorHostViewModel
                 Strings.VersionControl, Strings.VersionControl_SwitchingBranch),
             ProjectLifecycleActivity.ApplyingPull => new ProjectLifecycleProgress(
                 Strings.VersionControl, Strings.VersionControl_ApplyingPull),
+            ProjectLifecycleActivity.ResettingVersion => new ProjectLifecycleProgress(
+                Strings.VersionControl, Strings.VersionControl_ResettingToRemote),
+            ProjectLifecycleActivity.PurgingLfsHistory => new ProjectLifecycleProgress(
+                Strings.VersionControl, Strings.VersionControl_PurgingLfsHistory),
             ProjectLifecycleActivity.RenamingProject => new ProjectLifecycleProgress(
                 MessageStrings.RenamingProject,
                 MessageStrings.PleaseWaitAMoment),

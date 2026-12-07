@@ -130,6 +130,19 @@ internal sealed class VersionControlCoordinators :
     public Task<RemoteOpResult> PullAsync(IProgress<string>? progress, CancellationToken cancellationToken)
         => Current.PullAsync(progress, cancellationToken);
 
+    public Task<LfsPruneResult?> PruneLfsFilesAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+        => Current.PruneLfsFilesAsync(progress, cancellationToken);
+
+    public Task<bool> PurgeUnusedLfsFilesFromRemoteAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+        => Current.PurgeUnusedLfsFilesFromRemoteAsync(progress, cancellationToken);
+
+    public Task<bool> CheckUpstreamRewriteAsync(CancellationToken cancellationToken)
+        => Current.CheckUpstreamRewriteAsync(cancellationToken);
+
     public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken = default)
         => Current.GetAvailabilityAsync(cancellationToken);
 

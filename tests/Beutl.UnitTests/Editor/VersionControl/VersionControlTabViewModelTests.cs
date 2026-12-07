@@ -3561,6 +3561,187 @@ public class VersionControlTabViewModelTests
         Assert.That(revocations, Is.EqualTo(1));
     }
 
+    [Test]
+    public async Task Delete_unused_lfs_files_reports_the_number_deleted()
+    {
+        Mock<IProjectVersionControlService> service = CreateLfsServiceMock();
+        var coordinator = new Mock<IProjectVersionControlCoordinator>();
+        coordinator.Setup(x => x.PruneLfsFilesAsync(
+                It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LfsPruneResult(3));
+        using var viewModel = CreateViewModel(service.Object, coordinator.Object);
+        await viewModel.Initialization;
+        Assert.That(viewModel.DeleteUnusedLfsFilesCommand.CanExecute(), Is.True);
+
+        viewModel.DeleteUnusedLfsFilesCommand.Execute(null);
+        await WaitForCommandReadyAsync(viewModel.DeleteUnusedLfsFilesCommand);
+
+        Assert.That(
+            viewModel.StatusMessage.Value,
+            Is.EqualTo(string.Format(
+                CultureInfo.CurrentCulture,
+                Strings.VersionControl_UnusedLfsFilesDeletedFormat,
+                3)));
+    }
+
+    [Test]
+    public async Task Delete_unused_lfs_files_reports_when_nothing_was_deleted()
+    {
+        Mock<IProjectVersionControlService> service = CreateLfsServiceMock();
+        var coordinator = new Mock<IProjectVersionControlCoordinator>();
+        coordinator.Setup(x => x.PruneLfsFilesAsync(
+                It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LfsPruneResult(0));
+        using var viewModel = CreateViewModel(service.Object, coordinator.Object);
+        await viewModel.Initialization;
+
+        viewModel.DeleteUnusedLfsFilesCommand.Execute(null);
+        await WaitForCommandReadyAsync(viewModel.DeleteUnusedLfsFilesCommand);
+
+        Assert.That(
+            viewModel.StatusMessage.Value,
+            Is.EqualTo(Strings.VersionControl_NoUnusedLfsFiles));
+    }
+
+    [Test]
+    public async Task Delete_unused_lfs_files_needs_git_lfs_and_a_remote()
+    {
+        Mock<IProjectVersionControlService> withoutLfs = CreateServiceMock();
+        using (var viewModel = CreateViewModel(withoutLfs.Object))
+        {
+            await viewModel.Initialization;
+            Assert.Multiple(() =>
+            {
+                Assert.That(viewModel.IsLfsAvailable.Value, Is.False);
+                Assert.That(viewModel.DeleteUnusedLfsFilesCommand.CanExecute(), Is.False);
+            });
+        }
+
+        Mock<IProjectVersionControlService> withoutRemote = CreateServiceMock();
+        withoutRemote.Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GitAvailability(
+                GitAvailabilityState.Installed,
+                "git",
+                new Version(2, 50, 0),
+                LfsInstalled: true));
+        using (var viewModel = CreateViewModel(withoutRemote.Object))
+        {
+            await viewModel.Initialization;
+            Assert.Multiple(() =>
+            {
+                Assert.That(viewModel.IsLfsAvailable.Value, Is.True);
+                Assert.That(viewModel.DeleteUnusedLfsFilesCommand.CanExecute(), Is.False);
+            });
+        }
+    }
+
+    [Test]
+    public async Task Delete_unused_lfs_files_from_remote_runs_the_purge_command()
+    {
+        Mock<IProjectVersionControlService> service = CreateLfsServiceMock();
+        var coordinator = new Mock<IProjectVersionControlCoordinator>();
+        coordinator.Setup(x => x.PurgeUnusedLfsFilesFromRemoteAsync(
+                It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        using var viewModel = CreateViewModel(service.Object, coordinator.Object);
+        await viewModel.Initialization;
+        Assert.That(viewModel.DeleteUnusedLfsFilesFromRemoteCommand.CanExecute(), Is.True);
+
+        viewModel.DeleteUnusedLfsFilesFromRemoteCommand.Execute(null);
+        await WaitForCommandReadyAsync(viewModel.DeleteUnusedLfsFilesFromRemoteCommand);
+
+        coordinator.Verify(x => x.PurgeUnusedLfsFilesFromRemoteAsync(
+            It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task Delete_unused_lfs_files_from_remote_needs_a_clean_worktree()
+    {
+        Mock<IProjectVersionControlService> service = CreateLfsServiceMock();
+        service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkspaceStatus(
+                "main",
+                0,
+                0,
+                [new FileChange("project.bep", FileChangeStatus.Modified)],
+                HasConflicts: false));
+        using var viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.HasWorkingChanges.Value, Is.True);
+            Assert.That(viewModel.DeleteUnusedLfsFilesFromRemoteCommand.CanExecute(), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Delete_unused_lfs_files_from_remote_needs_git_lfs_and_a_remote()
+    {
+        Mock<IProjectVersionControlService> withoutLfs = CreateServiceMock();
+        withoutLfs.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new RemoteInfo("origin", "https://example.invalid/repo.git")]);
+        using (var viewModel = CreateViewModel(withoutLfs.Object))
+        {
+            await viewModel.Initialization;
+            Assert.That(viewModel.DeleteUnusedLfsFilesFromRemoteCommand.CanExecute(), Is.False);
+        }
+
+        Mock<IProjectVersionControlService> withoutRemote = CreateServiceMock();
+        withoutRemote.Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GitAvailability(
+                GitAvailabilityState.Installed,
+                "git",
+                new Version(2, 50, 0),
+                LfsInstalled: true));
+        using (var viewModel = CreateViewModel(withoutRemote.Object))
+        {
+            await viewModel.Initialization;
+            Assert.That(viewModel.DeleteUnusedLfsFilesFromRemoteCommand.CanExecute(), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task Showing_the_tab_checks_once_whether_the_remote_history_was_rewritten()
+    {
+        Mock<IProjectVersionControlService> service = CreateLfsServiceMock();
+        var checkedOnce = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var coordinator = new Mock<IProjectVersionControlCoordinator>();
+        coordinator.Setup(x => x.CheckUpstreamRewriteAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                checkedOnce.TrySetResult();
+                return Task.FromResult(true);
+            });
+        using var viewModel = CreateViewModel(service.Object, coordinator.Object);
+        await viewModel.Initialization;
+
+        viewModel.IsSelected.Value = true;
+        await checkedOnce.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        viewModel.IsSelected.Value = false;
+        viewModel.IsSelected.Value = true;
+        await Task.Yield();
+
+        coordinator.Verify(
+            x => x.CheckUpstreamRewriteAsync(It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    private static Mock<IProjectVersionControlService> CreateLfsServiceMock()
+    {
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        service.Setup(x => x.GetAvailabilityAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GitAvailability(
+                GitAvailabilityState.Installed,
+                "git",
+                new Version(2, 50, 0),
+                LfsInstalled: true));
+        service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new RemoteInfo("origin", "https://example.invalid/repo.git")]);
+        return service;
+    }
+
     private static async Task WaitForCommandReadyAsync(AsyncReactiveCommand command)
     {
         DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(2);

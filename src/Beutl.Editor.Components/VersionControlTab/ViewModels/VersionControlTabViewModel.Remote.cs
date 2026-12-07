@@ -480,6 +480,7 @@ internal partial class VersionControlTabViewModel
         {
             RemoteOpResult.AuthFailed authFailed => WithStderr(authFailed.Guidance, authFailed.Stderr),
             RemoteOpResult.Diverged diverged => WithStderr(Strings.VersionControl_Diverged, diverged.Stderr),
+            RemoteOpResult.HistoryRewritten => Strings.VersionControl_RewrittenUpstreamTitle,
             RemoteOpResult.Offline offline => WithStderr(Strings.VersionControl_Offline, offline.Stderr),
             RemoteOpResult.RepositoryDirty => Strings.VersionControl_RepositoryDirty,
             RemoteOpResult.Failed failed => failed.Stderr,

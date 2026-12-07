@@ -3306,6 +3306,87 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="VersionControl_LfsQuotaNotice" xml:space="preserve">
     <value>Los archivos multimedia grandes se almacenan con Git LFS. El alojamiento remoto puede aplicar cuotas al almacenamiento y al ancho de banda de LFS.</value>
   </data>
+  <data name="VersionControl_DeleteUnusedLfsFiles" xml:space="preserve">
+    <value>Eliminar archivos LFS sin usar…</value>
+  </data>
+  <data name="VersionControl_DeleteUnusedLfsFilesConfirmation" xml:space="preserve">
+    <value>Elimina las copias locales de los archivos LFS que ya no se usan. Los archivos que permanecen en el historial o en el remoto se conservan y se descargarán de nuevo cuando sea necesario.</value>
+  </data>
+  <data name="VersionControl_DeletingUnusedLfsFiles" xml:space="preserve">
+    <value>Eliminando archivos LFS sin usar…</value>
+  </data>
+  <data name="VersionControl_UnusedLfsFilesDeleted" xml:space="preserve">
+    <value>Se terminaron de eliminar los archivos LFS sin usar.</value>
+  </data>
+  <data name="VersionControl_UnusedLfsFilesDeletedFormat" xml:space="preserve">
+    <value>Se eliminaron {0} objetos LFS sin usar del almacenamiento local.</value>
+  </data>
+  <data name="VersionControl_NoUnusedLfsFiles" xml:space="preserve">
+    <value>No se eliminó ningún archivo LFS sin usar. Los archivos que aún no se han subido se conservan localmente.</value>
+  </data>
+  <data name="VersionControl_DeleteUnusedLfsFilesFromRemote" xml:space="preserve">
+    <value>Eliminar archivos LFS sin usar del remoto…</value>
+  </data>
+  <data name="VersionControl_LfsPurgeConfirmationFormat" xml:space="preserve">
+    <value>Elimina del historial, en todas las ramas y etiquetas, {0} archivos LFS ({1}) que ninguna rama ni etiqueta contiene ya, y luego fuerza la actualización de {2} refs remotas. Los ID de commit cambian y los colaboradores deben volver a clonar o restablecer. Las firmas de commits y etiquetas se pierden.</value>
+  </data>
+  <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
+    <value>Beutl Hosted Git elimina automáticamente los objetos LFS no referenciados tras un período de gracia de unos 7 días. Otros hosts pueden conservar los datos hasta que recolecten los objetos no referenciados; las solicitudes de extracción y los forks abiertos pueden mantener accesibles los objetos antiguos. GitHub requiere eliminar y recrear el repositorio, o contactar con soporte, para liberar el almacenamiento.</value>
+  </data>
+  <data name="VersionControl_CheckingUnusedLfsFiles" xml:space="preserve">
+    <value>Comprobando archivos LFS sin usar…</value>
+  </data>
+  <data name="VersionControl_RewritingLfsHistory" xml:space="preserve">
+    <value>Reescribiendo el historial para eliminar archivos LFS sin usar…</value>
+  </data>
+  <data name="VersionControl_ForcePushingLfsHistory" xml:space="preserve">
+    <value>Forzando la actualización del historial reescrito…</value>
+  </data>
+  <data name="VersionControl_PurgingLfsHistory" xml:space="preserve">
+    <value>Eliminando archivos LFS sin usar del remoto…</value>
+  </data>
+  <data name="VersionControl_LfsPurgeSucceededFormat" xml:space="preserve">
+    <value>Se eliminaron {0} archivos LFS sin usar de {1} refs remotas y se eliminaron {2} objetos LFS locales.</value>
+  </data>
+  <data name="VersionControl_LfsPurgeSucceededUnknownFormat" xml:space="preserve">
+    <value>Se eliminaron {0} archivos LFS sin usar de {1} refs remotas.</value>
+  </data>
+  <data name="VersionControl_LfsPurgeSucceededLocalCleanupFailedFormat" xml:space="preserve">
+    <value>Se eliminaron {0} archivos LFS sin usar de {1} refs remotas. La limpieza local de LFS no terminó; ejecuta Eliminar archivos LFS sin usar para reintentar.</value>
+  </data>
+  <data name="VersionControl_LfsPurgeNeedsCleanWorktree" xml:space="preserve">
+    <value>Confirma o descarta tus cambios antes de eliminar archivos LFS sin usar del remoto.</value>
+  </data>
+  <data name="VersionControl_NoUnusedLfsFilesForRemote" xml:space="preserve">
+    <value>No se encontraron archivos LFS sin usar.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamTitle" xml:space="preserve">
+    <value>El historial remoto se reescribió</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamConfirmationFormat" xml:space="preserve">
+    <value>El historial de la rama remota «{0}» se reescribió, por ejemplo para eliminar archivos LFS sin usar. Esta copia todavía tiene el historial antiguo. ¿Restablecer esta copia al remoto reescrito? El historial local se conserva en una rama de recuperación. Si necesitas una copia limpia, elige Conservar esta copia y vuelve a clonar el repositorio.</value>
+  </data>
+  <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
+    <value>Restablecer al remoto</value>
+  </data>
+  <data name="VersionControl_KeepThisCopy" xml:space="preserve">
+    <value>Conservar esta copia</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamResetFormat" xml:space="preserve">
+    <value>Se restableció al remoto reescrito. El historial local se conserva en la rama «{0}».</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamResetNoBackup" xml:space="preserve">
+    <value>Se restableció al remoto reescrito.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamMissingProjectFormat" xml:space="preserve">
+    <value>La rama remota reescrita «{0}» no contiene este archivo de proyecto. Conserva esta copia y vuelve a clonar el repositorio.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamRecoveryBranchFailed" xml:space="preserve">
+    <value>No se pudo conservar el historial local en una rama de recuperación, así que se canceló el restablecimiento.</value>
+  </data>
+  <data name="VersionControl_ResettingToRemote" xml:space="preserve">
+    <value>Restableciendo al remoto reescrito…</value>
+  </data>
   <data name="VersionControl_IgnoredProjectFilesNoticeFormat" xml:space="preserve">
     <value>Las reglas de exclusión del repositorio dejan fuera de las versiones estos archivos del proyecto: {0}</value>
   </data>

@@ -217,7 +217,52 @@ internal abstract record RemoteOpResult
     public sealed record RepositoryDirty : RemoteOpResult;
 
     public sealed record Failed(string Stderr) : RemoteOpResult;
+
+    // The remote branch was force-updated to a history this checkout is not based on, such as after
+    // another computer removed unused LFS files. UpstreamCommit is the fetched commit to reset to.
+    public sealed record HistoryRewritten(
+        string UpstreamCommit,
+        string? PreviousUpstreamCommit,
+        string UpstreamRef) : RemoteOpResult;
 }
+
+// Succeeded is false when the upstream could not be fetched or read, so a background check can try
+// again later without treating a network failure as "no rewrite".
+internal sealed record UpstreamRewriteCheck(
+    bool Succeeded,
+    RemoteOpResult.HistoryRewritten? Rewritten);
+
+// The number of local Git LFS objects a prune deleted, or null when Git LFS pruned successfully but
+// its summary was not in the form this client understands.
+internal sealed record LfsPruneResult(int? DeletedObjectCount);
+
+// One ref a history rewrite rewrites and its object ID before the rewrite. The object ID can name a
+// commit or, for an annotated tag, a tag object.
+internal sealed record LfsPurgeRefSnapshot(string RefName, string ObjectName);
+
+// A remote ref to force-update after the rewrite, its rewritten local source, and the object ID the
+// remote ref had when the preview was taken, which the push uses as its lease.
+internal sealed record LfsPurgePushTarget(
+    string SourceRef,
+    string DestinationRef,
+    string ExpectedObjectName);
+
+// What removing unused LFS paths from history would do, captured before the user is asked.
+internal sealed record LfsPurgePreview(
+    IReadOnlyList<string> Paths,
+    int ObjectCount,
+    long ObjectSizeBytes,
+    IReadOnlyList<LfsPurgeRefSnapshot> Refs,
+    IReadOnlyList<LfsPurgePushTarget> PushTargets);
+
+// The outcome of a remote purge. LocalCleanupFailed is true when the remote refs were rewritten but
+// the local backups or LFS objects could not be cleaned up afterwards.
+internal sealed record LfsPurgeResult(
+    int RemovedPathCount,
+    int RewrittenRefCount,
+    int PushedRefCount,
+    int? PrunedObjectCount,
+    bool LocalCleanupFailed);
 
 // IsRemote marks a branch that so far exists only on origin; switching to it creates the local branch.
 internal sealed record BranchInfo(string Name, bool IsCurrent, bool IsRemote = false);

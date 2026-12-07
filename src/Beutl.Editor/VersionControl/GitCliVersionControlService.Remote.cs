@@ -26,7 +26,10 @@ internal sealed partial class GitCliVersionControlService
     private sealed record FetchedUpstream(
         string Commit,
         PullRelation Relation,
-        RemoteOpResult? Failure = null);
+        RemoteOpResult? Failure = null,
+        string? PreviousCommit = null,
+        bool RemoteWasRewritten = false,
+        string UpstreamRef = "");
 
     private async Task SetRemoteCoreAsync(
         GitRemoteUrl remote,
@@ -337,11 +340,121 @@ internal sealed partial class GitCliVersionControlService
                 new RemoteOpResult.Success(),
                 RequiresTransition: false,
                 UpstreamCommit: null),
+            _ when upstream.RemoteWasRewritten => new PullPreflightResult(
+                new RemoteOpResult.HistoryRewritten(
+                    upstreamCommit,
+                    upstream.PreviousCommit,
+                    upstream.UpstreamRef),
+                RequiresTransition: true,
+                upstreamCommit),
             _ => new PullPreflightResult(
                 new RemoteOpResult.Diverged(string.Empty),
                 RequiresTransition: false,
                 UpstreamCommit: null),
         };
+    }
+
+    public Task<UpstreamRewriteCheck> CheckUpstreamRewriteAsync(
+        CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        return RunSerializedAsync(
+            () => CheckUpstreamRewriteCoreAsync(cancellationToken),
+            cancellationToken);
+    }
+
+    private async Task<UpstreamRewriteCheck> CheckUpstreamRewriteCoreAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            RepositoryInfo repository = GetRepository();
+            IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
+                .ConfigureAwait(false);
+            IReadOnlyList<RemoteInfo> remotes = await GetRemotesCoreAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (!remotes.Any(static remote =>
+                    string.Equals(remote.Name, "origin", StringComparison.Ordinal)))
+            {
+                // Beutl pulls only from origin; a branch following another remote is reported by the
+                // pull itself, not by a background check.
+                return new UpstreamRewriteCheck(Succeeded: true, Rewritten: null);
+            }
+
+            CheckedOutBranchTip current = await GetCheckedOutBranchTipCoreAsync(
+                    repository,
+                    runner,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            FetchedUpstream upstream = await FetchUpstreamAsync(
+                    repository,
+                    runner,
+                    current,
+                    cancellationToken,
+                    progress: null)
+                .ConfigureAwait(false);
+            if (upstream.Failure is not null)
+            {
+                return new UpstreamRewriteCheck(Succeeded: false, Rewritten: null);
+            }
+
+            return upstream.RemoteWasRewritten && upstream.Relation == PullRelation.Diverged
+                ? new UpstreamRewriteCheck(
+                    true,
+                    new RemoteOpResult.HistoryRewritten(
+                        upstream.Commit,
+                        upstream.PreviousCommit,
+                        upstream.UpstreamRef))
+                : new UpstreamRewriteCheck(Succeeded: true, Rewritten: null);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is GitOperationException
+                                   or InvalidOperationException
+                                   or IOException
+                                   or UnauthorizedAccessException)
+        {
+            LogWarningBestEffort(
+                ex,
+                "Could not check whether the remote branch was rewritten.");
+            return new UpstreamRewriteCheck(Succeeded: false, Rewritten: null);
+        }
+    }
+
+    // Makes the checked-out branch and worktree match a fetched commit. Used after another computer
+    // rewrote the remote history; the caller keeps the local history on a recovery branch first.
+    private async Task<RemoteOpResult> ResetCheckedOutBranchCoreAsync(
+        string upstreamCommit,
+        CancellationToken cancellationToken)
+    {
+        GitRevisionValidator.ValidateCommitId(upstreamCommit, nameof(upstreamCommit));
+        await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
+        RepositoryInfo repository = GetRepository();
+        IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+        await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
+        EnsureWorktreeMutationAllowed();
+
+        try
+        {
+            await runner.RunAsync(
+                    repository,
+                    [.. s_lfsPathFilterOverrides, "reset", "--hard", upstreamCommit],
+                    new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
+            return new RemoteOpResult.Success();
+        }
+        catch (GitOperationException ex)
+        {
+            CaptureRecoverableLock(ex);
+            await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
+            return MapRemoteFailure(ex);
+        }
     }
 
     // Fast-forwards to the commit the preflight fetched. The project's local changes would stop the
@@ -496,6 +609,16 @@ internal sealed partial class GitCliVersionControlService
             return new FetchedUpstream(string.Empty, default, fetchTarget.Refusal);
         }
 
+        // The remote-tracking ref is this clone's last view of the remote history. If the new
+        // upstream does not contain it, the remote branch was force-updated (for example by another
+        // computer removing unused LFS files).
+        string? previousCommit = await TryResolveCommitAsync(
+                repository,
+                runner,
+                fetchTarget.UpstreamRef,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         try
         {
             await runner.RunAsync(
@@ -537,7 +660,24 @@ internal sealed partial class GitCliVersionControlService
                 upstreamCommit,
                 cancellationToken)
             .ConfigureAwait(false);
-        return new FetchedUpstream(upstreamCommit, relation);
+        bool remoteWasRewritten = previousCommit is not null
+                                  && !string.Equals(
+                                      previousCommit,
+                                      upstreamCommit,
+                                      StringComparison.OrdinalIgnoreCase)
+                                  && !await IsAncestorAsync(
+                                          repository,
+                                          runner,
+                                          previousCommit,
+                                          upstreamCommit,
+                                          cancellationToken)
+                                      .ConfigureAwait(false);
+        return new FetchedUpstream(
+            upstreamCommit,
+            relation,
+            PreviousCommit: previousCommit,
+            RemoteWasRewritten: remoteWasRewritten,
+            UpstreamRef: fetchTarget.UpstreamRef);
     }
 
     private static async Task<PullFetchTarget> ResolvePullFetchTargetAsync(

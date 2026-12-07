@@ -82,5 +82,10 @@ internal sealed partial class GitCliVersionControlService
             string upstreamCommit,
             CancellationToken cancellationToken)
             => _service.PullFastForwardCoreAsync(upstreamCommit, cancellationToken);
+
+        public Task<RemoteOpResult> ResetCheckedOutBranchAsync(
+            string upstreamCommit,
+            CancellationToken cancellationToken)
+            => _service.ResetCheckedOutBranchCoreAsync(upstreamCommit, cancellationToken);
     }
 }

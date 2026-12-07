@@ -122,6 +122,219 @@ public class VersionControlTabViewTests
     }
 
     [AvaloniaTest]
+    public async Task Delete_unused_lfs_files_menu_item_runs_the_prune_command()
+    {
+        var coordinator = new Mock<IProjectVersionControlCoordinator>();
+        coordinator.Setup(x => x.PruneLfsFilesAsync(
+                It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LfsPruneResult(2));
+        coordinator.Setup(x => x.PurgeUnusedLfsFilesFromRemoteAsync(
+                It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        using MockedVersionControlTab tab = await MockedVersionControlTab.CreateAsync(
+            Path.GetTempPath(),
+            [new CommitInfo("0123456789abcdef", "0123456", "Update project", "Editor", DateTimeOffset.UtcNow, SnapshotKind.Manual)],
+            [],
+            string.Empty,
+            status: new WorkspaceStatus("main", 0, 0, [], false),
+            coordinator: coordinator.Object,
+            remote: new RemoteInfo("origin", "https://example.invalid/project.git"),
+            lfsInstalled: true);
+        var view = new VersionControlTabView { DataContext = tab.ViewModel };
+        var window = new Window { Content = view, Width = 380, Height = 460 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            var primaryAction =
+                view.FindControl<SplitButton>("PrimaryActionSplitButton")!;
+            var flyout = (FAMenuFlyout)primaryAction.Flyout!;
+            flyout.ShowAt(primaryAction);
+            HeadlessTestHelpers.Render();
+            FAMenuFlyoutItem item = flyout.Items.OfType<FAMenuFlyoutItem>()
+                .Single(candidate => candidate.Name == "DeleteUnusedLfsFilesMenuItem");
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.IsVisible, Is.True);
+                Assert.That(item.Command, Is.SameAs(tab.ViewModel.DeleteUnusedLfsFilesCommand));
+                Assert.That(item.IsEnabled, Is.True);
+            });
+
+            item.Command!.Execute(null);
+            await WaitUntilAsync(() => tab.ViewModel.StatusMessage.Value == string.Format(
+                CultureInfo.CurrentCulture,
+                Strings.VersionControl_UnusedLfsFilesDeletedFormat,
+                2));
+
+            FAMenuFlyoutItem remoteItem = flyout.Items.OfType<FAMenuFlyoutItem>()
+                .Single(candidate => candidate.Name == "DeleteUnusedLfsFilesFromRemoteMenuItem");
+            Assert.Multiple(() =>
+            {
+                Assert.That(remoteItem.IsVisible, Is.True);
+                Assert.That(
+                    remoteItem.Command,
+                    Is.SameAs(tab.ViewModel.DeleteUnusedLfsFilesFromRemoteCommand));
+                Assert.That(remoteItem.IsEnabled, Is.True);
+            });
+            remoteItem.Command!.Execute(null);
+            await WaitUntilAsync(() => coordinator.Invocations.Any(invocation =>
+                invocation.Method.Name == nameof(IProjectVersionControlCoordinator.PurgeUnusedLfsFilesFromRemoteAsync)));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Test]
+    public void Lfs_purge_confirmation_lists_paths_and_the_host_retention_caveat()
+    {
+        var preview = new LfsPurgePreview(
+            ["first.png", "second.png"],
+            2,
+            1536,
+            [],
+            [new LfsPurgePushTarget("refs/remotes/origin/main", "refs/heads/main", "0123456789abcdef")]);
+
+        string message = VersionControlConfirmationPresenter.CreateLfsPurgeConfirmation(preview);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(message, Does.Contain("first.png"));
+            Assert.That(message, Does.Contain("second.png"));
+            Assert.That(
+                message,
+                Does.Contain(Strings.VersionControl_LfsPurgeHostRetentionNotice));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Confirmation_flyout_uses_the_requested_button_labels()
+    {
+        var window = new Window { Width = 380, Height = 300 };
+        var anchor = new Button { Content = "anchor" };
+        window.Content = anchor;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            var flyout = new VersionControlPickerFlyout();
+            Task<bool> confirmation = flyout.ShowConfirmationAsync(
+                anchor,
+                "Title",
+                "Message",
+                "Reset to Remote",
+                "Keep This Copy");
+            HeadlessTestHelpers.Render();
+
+            Button accept = GetPickerButton(flyout, "AcceptButton");
+            Button dismiss = GetPickerButton(flyout, "DismissButton");
+            Assert.Multiple(() =>
+            {
+                Assert.That(accept.Content, Is.EqualTo("Reset to Remote"));
+                Assert.That(dismiss.Content, Is.EqualTo("Keep This Copy"));
+            });
+
+            accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.That(await confirmation, Is.True);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Remote_LFS_purge_rewrites_history_and_reopens_the_project()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: true);
+        Project project = await git.CreateProjectAsync(
+            "version-control-remote-lfs-purge",
+            "remote-lfs-purge");
+        GitAvailability availability = await TestShell.VersionControl.GetAvailabilityAsync();
+        if (!availability.LfsInstalled)
+        {
+            Assert.Ignore("Git LFS is not installed.");
+        }
+
+        string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
+        string remoteRoot = Path.Combine(
+            BeutlHomeIsolation.CurrentHome!,
+            "version-control-remote-lfs-purge.git");
+        await GitTestSupport.RunGitAsync(
+            git.GitPath,
+            BeutlHomeIsolation.CurrentHome!,
+            "init",
+            "--bare",
+            remoteRoot);
+        await GitTestSupport.RunGitAsync(
+            git.GitPath,
+            projectRoot,
+            "remote",
+            "add",
+            "origin",
+            remoteRoot);
+        await File.WriteAllBytesAsync(
+            Path.Combine(projectRoot, "keep.png"),
+            [1, 2, 3, 4]);
+        await GitTestSupport.RunGitAsync(git.GitPath, projectRoot, "add", "--", "keep.png");
+        await GitTestSupport.RunGitAsync(git.GitPath, projectRoot, "commit", "-m", "keep media");
+        await File.WriteAllBytesAsync(
+            Path.Combine(projectRoot, "removed.png"),
+            [5, 6, 7, 8]);
+        await GitTestSupport.RunGitAsync(git.GitPath, projectRoot, "add", "--", "removed.png");
+        await GitTestSupport.RunGitAsync(git.GitPath, projectRoot, "commit", "-m", "removed media");
+        await GitTestSupport.RunGitAsync(git.GitPath, projectRoot, "push", "origin", "main");
+        await GitTestSupport.RunGitAsync(git.GitPath, projectRoot, "rm", "--", "removed.png");
+        await GitTestSupport.RunGitAsync(git.GitPath, projectRoot, "commit", "-m", "remove media");
+        await GitTestSupport.RunGitAsync(git.GitPath, projectRoot, "push", "origin", "main");
+
+        Func<LfsPurgePreview, CancellationToken, Task<bool>> previousConfirmation =
+            TestShell.VersionControl.ConfirmLfsPurgeAsync;
+        TestShell.VersionControl.ConfirmLfsPurgeAsync = (_, _) => Task.FromResult(true);
+        try
+        {
+            bool purged = await TestShell.VersionControl.PurgeUnusedLfsFilesFromRemoteAsync(
+                null,
+                CancellationToken.None);
+            Assert.That(purged, Is.True);
+        }
+        finally
+        {
+            TestShell.VersionControl.ConfirmLfsPurgeAsync = previousConfirmation;
+        }
+
+        string history = await GitTestSupport.RunGitAsync(
+            git.GitPath,
+            projectRoot,
+            "log",
+            "--all",
+            "--oneline",
+            "--",
+            "removed.png");
+        Assert.Multiple(() =>
+        {
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null);
+            Assert.That(history, Is.Empty);
+        });
+        string remoteTree = await GitTestSupport.RunGitAsync(
+            git.GitPath,
+            remoteRoot,
+            "ls-tree",
+            "-r",
+            "--name-only",
+            "refs/heads/main");
+        Assert.Multiple(() =>
+        {
+            Assert.That(remoteTree, Does.Not.Contain("removed.png"));
+            Assert.That(remoteTree, Does.Contain("keep.png"));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task Title_bar_branch_widget_is_hidden_until_a_tracked_project_is_ready()
     {
         await using RealGitScope git = await RealGitScope.StartAsync();

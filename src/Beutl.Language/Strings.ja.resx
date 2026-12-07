@@ -3045,6 +3045,87 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_LfsQuotaNotice" xml:space="preserve">
     <value>大きなメディアは Git LFS で保存されます。リモートホスティングでは、LFS のストレージ容量と帯域幅に上限が適用される場合があります。</value>
   </data>
+  <data name="VersionControl_DeleteUnusedLfsFiles" xml:space="preserve">
+    <value>未使用の LFS ファイルを削除…</value>
+  </data>
+  <data name="VersionControl_DeleteUnusedLfsFilesConfirmation" xml:space="preserve">
+    <value>使われなくなった LFS ファイルのローカルコピーを削除します。履歴やリモートに残っているファイルは削除されず、必要になれば再びダウンロードされます。</value>
+  </data>
+  <data name="VersionControl_DeletingUnusedLfsFiles" xml:space="preserve">
+    <value>未使用の LFS ファイルを削除しています…</value>
+  </data>
+  <data name="VersionControl_UnusedLfsFilesDeleted" xml:space="preserve">
+    <value>未使用の LFS ファイルの削除が完了しました。</value>
+  </data>
+  <data name="VersionControl_UnusedLfsFilesDeletedFormat" xml:space="preserve">
+    <value>未使用の LFS オブジェクトを {0} 個ローカルストレージから削除しました。</value>
+  </data>
+  <data name="VersionControl_NoUnusedLfsFiles" xml:space="preserve">
+    <value>削除した未使用の LFS ファイルはありません。まだプッシュされていないファイルはローカルに保持されます。</value>
+  </data>
+  <data name="VersionControl_DeleteUnusedLfsFilesFromRemote" xml:space="preserve">
+    <value>リモートの未使用 LFS ファイルを削除…</value>
+  </data>
+  <data name="VersionControl_LfsPurgeConfirmationFormat" xml:space="preserve">
+    <value>全ブランチとタグのどれにも含まれていない LFS ファイル {0} 個（{1}）を履歴から取り除き、リモートの {2} 個の ref を強制更新します。コミット ID が変わるため、共同作業者は再クローンまたはリセットが必要です。署名付きコミットとタグの署名は失われます。</value>
+  </data>
+  <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
+    <value>Beutl Hosted Git では、参照されなくなった LFS オブジェクトは約 7 日の猶予期間の後に自動的に削除されます。その他のホストは、未参照のオブジェクトをガベージコレクションするまでデータを保持する場合があります。開いているプルリクエストやフォークは古いオブジェクトを参照したままにすることがあります。GitHub では、ストレージを解放するためにリポジトリの削除と再作成、またはサポートへの連絡が必要です。</value>
+  </data>
+  <data name="VersionControl_CheckingUnusedLfsFiles" xml:space="preserve">
+    <value>未使用の LFS ファイルを確認しています…</value>
+  </data>
+  <data name="VersionControl_RewritingLfsHistory" xml:space="preserve">
+    <value>未使用の LFS ファイルを削除するため履歴を書き換えています…</value>
+  </data>
+  <data name="VersionControl_ForcePushingLfsHistory" xml:space="preserve">
+    <value>書き換えた履歴を強制プッシュしています…</value>
+  </data>
+  <data name="VersionControl_PurgingLfsHistory" xml:space="preserve">
+    <value>リモートから未使用の LFS ファイルを削除しています…</value>
+  </data>
+  <data name="VersionControl_LfsPurgeSucceededFormat" xml:space="preserve">
+    <value>未使用の LFS ファイル {0} 個をリモートの {1} 個の ref から削除し、ローカルの LFS オブジェクト {2} 個を削除しました。</value>
+  </data>
+  <data name="VersionControl_LfsPurgeSucceededUnknownFormat" xml:space="preserve">
+    <value>未使用の LFS ファイル {0} 個をリモートの {1} 個の ref から削除しました。</value>
+  </data>
+  <data name="VersionControl_LfsPurgeSucceededLocalCleanupFailedFormat" xml:space="preserve">
+    <value>未使用の LFS ファイル {0} 個をリモートの {1} 個の ref から削除しました。ローカルの LFS クリーンアップが完了していません。「未使用の LFS ファイルを削除」を実行して再試行してください。</value>
+  </data>
+  <data name="VersionControl_LfsPurgeNeedsCleanWorktree" xml:space="preserve">
+    <value>リモートから未使用の LFS ファイルを削除する前に、変更をコミットするか破棄してください。</value>
+  </data>
+  <data name="VersionControl_NoUnusedLfsFilesForRemote" xml:space="preserve">
+    <value>未使用の LFS ファイルは見つかりませんでした。</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamTitle" xml:space="preserve">
+    <value>リモート履歴が書き換えられました</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamConfirmationFormat" xml:space="preserve">
+    <value>リモートブランチ「{0}」の履歴が、未使用の LFS ファイルの削除などによって書き換えられました。このコピーには古い履歴が残っています。このコピーを書き換え後のリモートにリセットしますか？ ローカル履歴は復旧用ブランチに保存されます。きれいなコピーが必要な場合は「このコピーを保持」を選び、リポジトリを再クローンしてください。</value>
+  </data>
+  <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
+    <value>リモートにリセット</value>
+  </data>
+  <data name="VersionControl_KeepThisCopy" xml:space="preserve">
+    <value>このコピーを保持</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamResetFormat" xml:space="preserve">
+    <value>書き換え後のリモートにリセットしました。ローカル履歴はブランチ「{0}」に保存されています。</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamResetNoBackup" xml:space="preserve">
+    <value>書き換え後のリモートにリセットしました。</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamMissingProjectFormat" xml:space="preserve">
+    <value>書き換え後のリモートブランチ「{0}」にこのプロジェクトファイルが含まれていません。「このコピーを保持」を選び、リポジトリを再クローンしてください。</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamRecoveryBranchFailed" xml:space="preserve">
+    <value>ローカル履歴を復旧用ブランチに保存できなかったため、リセットを中止しました。</value>
+  </data>
+  <data name="VersionControl_ResettingToRemote" xml:space="preserve">
+    <value>書き換え後のリモートにリセットしています…</value>
+  </data>
   <data name="VersionControl_IgnoredProjectFilesNoticeFormat" xml:space="preserve">
     <value>リポジトリの ignore ルールにより、次のプロジェクト内のファイルはバージョンに保存されません: {0}</value>
   </data>
