@@ -8203,7 +8203,7 @@ public class VersionControlRestoreTests
         public Task<bool> IsOutsideProjectCleanAsync(CancellationToken cancellationToken)
             => Task.FromResult(OutsideProjectClean);
 
-        public Task ClearPendingUpstreamRewriteAsync(
+        public Task MarkUpstreamRewriteHandledAsync(
             string upstreamRef,
             string localRef,
             string upstreamCommit,

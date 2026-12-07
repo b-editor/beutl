@@ -16,16 +16,17 @@ internal sealed partial class GitCliVersionControlService
         return $"{UpstreamRewriteRefPrefix}{Convert.ToHexString(hash)[..16].ToLowerInvariant()}";
     }
 
-    // A dismissal is per local branch and per rewritten upstream commit. Choosing Keep This Copy on
-    // main must not hide the prompt from topic, and a later rewrite is offered again.
-    private static string GetRewriteDismissalRef(string upstreamRef, string localRef)
+    // A handled rewrite is per local branch and records the rewritten upstream commit the branch
+    // has already reset to or chosen to keep. Normal descendants of that commit are not another
+    // rewrite, while a later force-push is offered again.
+    private static string GetRewriteHandledRef(string upstreamRef, string localRef)
     {
         byte[] hash = SHA256.HashData(
-            Encoding.UTF8.GetBytes($"dismiss\0{localRef}\0{upstreamRef}"));
-        return $"{UpstreamRewriteRefPrefix}dismissed/{Convert.ToHexString(hash)[..16].ToLowerInvariant()}";
+            Encoding.UTF8.GetBytes($"handled\0{localRef}\0{upstreamRef}"));
+        return $"{UpstreamRewriteRefPrefix}handled/{Convert.ToHexString(hash)[..16].ToLowerInvariant()}";
     }
 
-    public Task ClearPendingUpstreamRewriteAsync(
+    public Task MarkUpstreamRewriteHandledAsync(
         string upstreamRef,
         string localRef,
         string upstreamCommit,
@@ -42,7 +43,7 @@ internal sealed partial class GitCliVersionControlService
                 await TryWriteRewriteMarkerAsync(
                         repository,
                         runner,
-                        GetRewriteDismissalRef(upstreamRef, localRef),
+                        GetRewriteHandledRef(upstreamRef, localRef),
                         upstreamCommit,
                         cancellationToken)
                     .ConfigureAwait(false);

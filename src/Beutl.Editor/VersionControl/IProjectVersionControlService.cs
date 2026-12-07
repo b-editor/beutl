@@ -96,7 +96,7 @@ internal interface IProjectVersionControlBackend :
     /// Forgets a pending remote rewrite after the user chooses to keep this copy. Without this, the
     /// same reset prompt would return on the next check.
     /// </summary>
-    Task ClearPendingUpstreamRewriteAsync(
+    Task MarkUpstreamRewriteHandledAsync(
         string upstreamRef,
         string localRef,
         string upstreamCommit,

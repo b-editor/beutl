@@ -119,7 +119,7 @@ internal partial class VersionControlCoordinator
                         rewritten.LocalRef,
                         rewritten.UpstreamRef,
                         rewritten.UpstreamCommit);
-                    await ClearPendingRewriteQuietlyAsync(rewritten);
+                    await MarkRewriteHandledQuietlyAsync(rewritten);
                     return true;
                 }
 
@@ -133,6 +133,8 @@ internal partial class VersionControlCoordinator
                     {
                         _dismissedRewrite = null;
                     }
+
+                    await MarkRewriteHandledQuietlyAsync(rewritten);
                 }
                 else if (result is not RemoteOpResult.Failed { Stderr.Length: 0 })
                 {
@@ -163,7 +165,7 @@ internal partial class VersionControlCoordinator
                 rewritten.LocalRef,
                 rewritten.UpstreamRef,
                 rewritten.UpstreamCommit);
-            await ClearPendingRewriteQuietlyAsync(rewritten);
+            await MarkRewriteHandledQuietlyAsync(rewritten);
             return new RemoteOpResult.Failed(string.Empty);
         }
 
@@ -171,10 +173,16 @@ internal partial class VersionControlCoordinator
         {
             _dismissedRewrite = null;
         }
-        return await RunResetToRewrittenUpstreamAsync(
+        RemoteOpResult result = await RunResetToRewrittenUpstreamAsync(
             rewritten,
             progress,
             CancellationToken.None);
+        if (result is RemoteOpResult.Success)
+        {
+            await MarkRewriteHandledQuietlyAsync(rewritten);
+        }
+
+        return result;
     }
 
     private async Task<RemoteOpResult> RunResetToRewrittenUpstreamAsync(
@@ -461,12 +469,12 @@ internal partial class VersionControlCoordinator
         return new RemoteOpResult.Failed(message);
     }
 
-    private async Task ClearPendingRewriteQuietlyAsync(
+    private async Task MarkRewriteHandledQuietlyAsync(
         RemoteOpResult.HistoryRewritten rewritten)
     {
         try
         {
-            await GetTrackedBackend().ClearPendingUpstreamRewriteAsync(
+            await GetTrackedBackend().MarkUpstreamRewriteHandledAsync(
                 rewritten.UpstreamRef,
                 rewritten.LocalRef,
                 rewritten.UpstreamCommit,

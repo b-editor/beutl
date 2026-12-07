@@ -5352,6 +5352,36 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
                 Is.True,
                 "The worktree must match the rewritten remote after the reset.");
         });
+
+        await service.MarkUpstreamRewriteHandledAsync(
+            "refs/remotes/origin/main",
+            "refs/heads/main",
+            newTip,
+            CancellationToken.None);
+        await File.WriteAllTextAsync(Path.Combine(Root, "normal.txt"), "normal\n");
+        await RunGitAsync("add", "--", "normal.txt");
+        await RunGitAsync("commit", "-m", "normal advance");
+        await RunGitAsync("push", "origin", "main");
+
+        UpstreamRewriteCheck advanced = await service.CheckUpstreamRewriteAsync(
+            CancellationToken.None);
+        await File.WriteAllTextAsync(Path.Combine(Root, "local.txt"), "local\n");
+        await RunGitAsync("add", "--", "local.txt");
+        await RunGitAsync("commit", "-m", "local work");
+        UpstreamRewriteCheck localAhead = await service.CheckUpstreamRewriteAsync(
+            CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                advanced.Rewritten,
+                Is.Null,
+                "A normal descendant of the handled rewrite is not another rewrite.");
+            Assert.That(
+                localAhead.Rewritten,
+                Is.Null,
+                "Local commits on the handled rewrite are not another rewrite.");
+        });
     }
 
     [Test]

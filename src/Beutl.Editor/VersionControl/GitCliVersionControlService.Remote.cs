@@ -683,7 +683,7 @@ internal sealed partial class GitCliVersionControlService
         // computer compacting history). Write the old view before the fetch so a timeout or
         // cancellation after the fetch cannot lose it.
         string rewriteMarkerRef = GetRewriteMarkerRef(fetchTarget.UpstreamRef);
-        string dismissalRef = GetRewriteDismissalRef(
+        string handledRef = GetRewriteHandledRef(
             fetchTarget.UpstreamRef,
             expectedCurrent.RefName);
         string? previousCommit = await TryResolveCommitAsync(
@@ -698,10 +698,10 @@ internal sealed partial class GitCliVersionControlService
                 rewriteMarkerRef,
                 cancellationToken)
             .ConfigureAwait(false);
-        string? dismissedCommit = await TryResolveCommitAsync(
+        string? handledCommit = await TryResolveCommitAsync(
                 repository,
                 runner,
-                dismissalRef,
+                handledRef,
                 cancellationToken)
             .ConfigureAwait(false);
         bool wroteMarkerBeforeFetch = false;
@@ -759,18 +759,24 @@ internal sealed partial class GitCliVersionControlService
                 cancellationToken)
             .ConfigureAwait(false);
         bool remoteWasRewritten = false;
+        bool previousIsAncestor = previousCommit is not null
+                                  && !string.Equals(
+                                      previousCommit,
+                                      upstreamCommit,
+                                      StringComparison.OrdinalIgnoreCase)
+                                  && await IsAncestorAsync(
+                                          repository,
+                                          runner,
+                                          previousCommit,
+                                          upstreamCommit,
+                                          cancellationToken)
+                                      .ConfigureAwait(false);
         if (previousCommit is not null
             && !string.Equals(
                 previousCommit,
                 upstreamCommit,
                 StringComparison.OrdinalIgnoreCase)
-            && !await IsAncestorAsync(
-                    repository,
-                    runner,
-                    previousCommit,
-                    upstreamCommit,
-                    cancellationToken)
-                .ConfigureAwait(false))
+            && !previousIsAncestor)
         {
             remoteWasRewritten = true;
             if (!wroteMarkerBeforeFetch)
@@ -795,10 +801,24 @@ internal sealed partial class GitCliVersionControlService
                          pendingRewriteBase,
                          upstreamCommit,
                          cancellationToken)
-                     .ConfigureAwait(false))
+                     .ConfigureAwait(false)
+                 && (previousCommit is null
+                     || string.Equals(
+                         previousCommit,
+                         upstreamCommit,
+                         StringComparison.OrdinalIgnoreCase)
+                     || (previousIsAncestor
+                         && !await IsAncestorAsync(
+                                 repository,
+                                 runner,
+                                 previousCommit!,
+                                 expectedCurrent.Commit,
+                                 cancellationToken)
+                             .ConfigureAwait(false))))
         {
-            // The first check already moved the remote-tracking ref, but the user has not reset
-            // this copy yet. Keep offering the reset until they do or choose to keep the copy.
+            // The first check already moved the remote-tracking ref, or the remote advanced
+            // normally while this branch stayed on pre-rewrite history. Keep offering the reset
+            // until this branch resets or marks the rewrite handled.
             remoteWasRewritten = true;
         }
         else if (wroteMarkerBeforeFetch
@@ -814,13 +834,17 @@ internal sealed partial class GitCliVersionControlService
         }
 
         if (remoteWasRewritten
-            && dismissedCommit is not null
-            && string.Equals(
-                dismissedCommit,
-                upstreamCommit,
-                StringComparison.OrdinalIgnoreCase))
+            && handledCommit is not null
+            && await IsAncestorAsync(
+                    repository,
+                    runner,
+                    handledCommit,
+                    upstreamCommit,
+                    cancellationToken)
+                .ConfigureAwait(false))
         {
-            // The user chose Keep This Copy for this branch and this rewritten commit.
+            // This branch already reset to or kept the rewrite. Normal descendants are not another
+            // rewrite, while a later force-push that drops the handled commit is offered again.
             remoteWasRewritten = false;
         }
 
