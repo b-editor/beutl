@@ -188,6 +188,86 @@ public class VersionControlTabViewTests
     }
 
     [AvaloniaTest]
+    public void Local_lfs_cleanup_dialog_keeps_the_short_retention_summary()
+    {
+        FAContentDialog dialog = VersionControlConfirmationDialog.CreateLocalLfsCleanup();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dialog.Title, Is.EqualTo(Strings.VersionControl_LocalLfsCleanupTitle));
+            Assert.That(
+                ((TextBlock)dialog.Content!).Text,
+                Is.EqualTo(Strings.VersionControl_LocalLfsCleanupSummary));
+            Assert.That(
+                dialog.PrimaryButtonText,
+                Is.EqualTo(Strings.VersionControl_LocalLfsCleanupAction));
+            Assert.That(dialog.CloseButtonText, Is.EqualTo(Strings.Cancel));
+        });
+    }
+
+    [AvaloniaTest]
+    public void History_compaction_dialog_summarizes_the_preview()
+    {
+        var preview = new LfsPurgePreview(
+            Enumerable.Range(1, 9).Select(index => $"media/clip-{index}.png").ToArray(),
+            9,
+            1536,
+            [],
+            [new LfsPurgePushTarget("refs/remotes/origin/main", "refs/heads/main", "0123456789abcdef")]);
+
+        FAContentDialog dialog = VersionControlConfirmationDialog.CreateHistoryCompaction(preview);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dialog.Title, Is.EqualTo(Strings.VersionControl_CompactHistoryTitle));
+            Assert.That(
+                ((TextBlock)dialog.Content!).Text,
+                Is.EqualTo(string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_CompactHistoryConfirmationFormat,
+                    9,
+                    "1.5 KiB",
+                    1)));
+            Assert.That(
+                dialog.PrimaryButtonText,
+                Is.EqualTo(Strings.VersionControl_CompactHistoryAction));
+            Assert.That(dialog.CloseButtonText, Is.EqualTo(Strings.Cancel));
+        });
+    }
+
+    [AvaloniaTest]
+    public void Rewritten_upstream_dialog_offers_reset_and_keep()
+    {
+        var rewritten = new RemoteOpResult.HistoryRewritten(
+            "refs/heads/main",
+            "0123456789abcdef",
+            "refs/remotes/origin/main",
+            "fedcba9876543210",
+            "0123456789abcdef");
+
+        FAContentDialog dialog = VersionControlConfirmationDialog.CreateRewrittenUpstream(rewritten);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                dialog.Title,
+                Is.EqualTo(Strings.VersionControl_RewrittenUpstreamTitle));
+            Assert.That(
+                ((TextBlock)dialog.Content!).Text,
+                Is.EqualTo(string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_RewrittenUpstreamSummaryFormat,
+                    "main")));
+            Assert.That(
+                dialog.PrimaryButtonText,
+                Is.EqualTo(Strings.VersionControl_ResetToRewrittenRemote));
+            Assert.That(
+                dialog.CloseButtonText,
+                Is.EqualTo(Strings.VersionControl_KeepThisCopy));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task Remote_LFS_purge_rewrites_history_and_reopens_the_project()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(
