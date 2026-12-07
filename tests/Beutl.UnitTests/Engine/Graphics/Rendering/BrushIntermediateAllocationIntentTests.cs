@@ -31,6 +31,30 @@ public sealed class BrushIntermediateAllocationIntentTests
     }
 
     [Test]
+    public void ImageBrush_FullSourceRectUsesDirectShaderWithoutIntermediateAllocation()
+    {
+        var source = new ImageSource();
+        source.ReadFrom(TestMediaHelper.CreateTestImageUri(4, 4));
+        var brush = new ImageBrush(source);
+        brush.Stretch.Value = Stretch.Fill;
+        brush.TileMode.Value = TileMode.None;
+        brush.DestinationRect.Value = RelativeRect.Fill;
+        using var resource = (ImageBrush.Resource)brush.ToResource(CompositionContext.Default);
+
+        var constructor = new BrushConstructor(
+            s_bounds, resource, BlendMode.SrcOver, RenderIntent.Delivery,
+            drawableBrushMaterializer: null, scale: UnallocatableScale, maxWorkingScale: 4f);
+
+        using SKShader? shader = constructor.CreateShader();
+        Assert.Multiple(() =>
+        {
+            Assert.That(resource.Source?.CachedImage, Is.Not.Null);
+            Assert.That(shader, Is.Not.Null,
+                "An uncropped full-fill ImageBrush builds a direct SKShader without allocating a tile intermediate.");
+        });
+    }
+
+    [Test]
     public void TileBrush_PreviewDegradesEvenWithoutAWorkingScaleCeiling()
     {
         using ImageBrush.Resource brush = CreateImageBrush();
@@ -166,7 +190,7 @@ public sealed class BrushIntermediateAllocationIntentTests
         Assert.Multiple(() =>
         {
             Assert.That(failure!.IsBudgetRefusal, Is.True);
-            Assert.That(failure.MaxDimension, Is.Null);
+            Assert.That(failure.MaxDimension, Is.EqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
             Assert.That(failure.DeviceSize, Is.EqualTo(new PixelSize((int)UnallocatableScale, (int)UnallocatableScale)));
         });
     }
@@ -210,6 +234,8 @@ public sealed class BrushIntermediateAllocationIntentTests
         var brush = new ImageBrush(source);
         brush.Stretch.Value = Stretch.Fill;
         brush.TileMode.Value = TileMode.None;
+        // Crop a sub-region so the tile brush genuinely requires an intermediate rasterization target.
+        brush.SourceRect.Value = new RelativeRect(0, 0, 0.5f, 0.5f, RelativeUnit.Relative);
         brush.DestinationRect.Value = RelativeRect.Fill;
         return brush.ToResource(CompositionContext.Default);
     }

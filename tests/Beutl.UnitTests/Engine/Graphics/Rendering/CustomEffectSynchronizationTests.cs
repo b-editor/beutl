@@ -142,7 +142,7 @@ public sealed class CustomEffectSynchronizationTests
             Assert.That(actual.Bitmap!.GetPixelSpan().SequenceEqual(expected.Bitmap!.GetPixelSpan()), Is.True,
                 "A deferred draw must retain its source after the callback disposes the source target.");
             Assert.That(actual.Bitmap.GetPixelSpan().ToArray(), Has.Some.Not.Zero);
-            Assert.That(flushes, Is.EqualTo(new[] { ImmediateCanvasFlushKind.SourceSurface }),
+            Assert.That(flushes, Is.Empty,
                 "CPU executor canvases must not flush the initialized shared GPU context or submit a raster surface.");
         });
     }
@@ -202,9 +202,8 @@ public sealed class CustomEffectSynchronizationTests
                         {
                             ImmediateCanvasFlushKind.CanvasSubmit,
                             ImmediateCanvasFlushKind.CanvasSubmit,
-                            ImmediateCanvasFlushKind.SourceSurface,
                         }),
-                        "Each executor-owned GPU canvas submits its queued work; only the final caller-owned draw flushes a source.");
+                        "Each executor-owned GPU canvas submits its queued work without a synchronous SourceSurface stall on same-context final draw.");
                     Assert.That(callerCloseFlushes,
                         Is.EqualTo(new[] { ImmediateCanvasFlushKind.CanvasClose }),
                         "The caller-owned canvas retains its explicit close-time synchronization.");
@@ -289,8 +288,7 @@ public sealed class CustomEffectSynchronizationTests
             Assert.That(flushes, Is.EqualTo(new[]
             {
                 ImmediateCanvasFlushKind.PrepareForSamplingSubmit,
-                ImmediateCanvasFlushKind.SourceSurface,
-            }), "Same-context shader sampling submits without waiting before the final source draw.");
+            }), "Same-context shader sampling submits without waiting and final same-context draw avoids a synchronous SourceSurface flush.");
         });
     }
 

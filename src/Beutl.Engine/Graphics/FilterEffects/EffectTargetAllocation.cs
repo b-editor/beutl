@@ -25,7 +25,7 @@ internal static class EffectTargetAllocation
         bool preferLease = false,
         bool clearContents = true)
     {
-        if (leaseSession is not null && (leaseSession.HasTargetFactory || preferLease))
+        if (leaseSession is not null)
         {
             RenderTargetLease? lease = leaseSession.TryAcquire(deviceBounds.Size, clearContents);
             if (lease is null)

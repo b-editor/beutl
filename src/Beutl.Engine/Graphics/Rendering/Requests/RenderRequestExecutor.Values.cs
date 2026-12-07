@@ -243,7 +243,7 @@ internal sealed partial class RenderRequestExecutor
                 && value.EffectiveScale.Value == 1f
                 && destination.Density == 1f)
             {
-                destination.DrawRenderTarget(value.Target, value.RasterBounds.Position);
+                destination.DrawRenderTargetWithoutFlush(value.Target, value.RasterBounds.Position);
             }
             else
             {

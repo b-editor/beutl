@@ -94,6 +94,18 @@ internal sealed unsafe class MetalVulkanTexture2D : VulkanTexture2D
     // A Vulkan pass that reads what Skia drew waits for Skia on the CPU; see MetalVulkanTimeline for why.
     internal override bool OrdersSkiaWritesOnGpu => false;
 
+    public override void TransitionTo(ImageLayout layout)
+    {
+        if (RequiresSkiaFlushForBackendInterop)
+        {
+            // Flush any deferred Skia draw/clear on the separate Metal queue before MoltenVK
+            // transitions or writes this shared MTLTexture.
+            _metalContext.SkiaContext.Flush(submit: true, synchronous: true);
+        }
+
+        base.TransitionTo(layout);
+    }
+
     private IntPtr ExportMetalTexture()
     {
         ExtMetalObjects metalObjects = CompositeContext.GetMetalObjects(_context);

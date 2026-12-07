@@ -76,6 +76,40 @@ internal sealed class RenderRequestCompiler
         }
     }
 
+    internal bool TryCompileIfMeasurementMatches(
+        RenderRequest request,
+        RecordedRenderGraph graph,
+        SkslBackendBudget shaderBudget,
+        Func<RenderNodeMeasurement, bool> shouldCompile,
+        out RenderNodeMeasurement measurement,
+        out CompiledRenderRequest? compiled)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(shaderBudget);
+        ArgumentNullException.ThrowIfNull(shouldCompile);
+        try
+        {
+            var resolved = new Dictionary<RenderRequest, ResolvedMetadataEntry>(
+                ReferenceEqualityComparer.Instance);
+            ResolveMetadataFamily(request, graph, resolved);
+            measurement = resolved[request].Measurement;
+            if (!shouldCompile(measurement))
+            {
+                compiled = null;
+                return false;
+            }
+
+            compiled = CompileFamilyAndRetainSlots(request, graph, resolved, shaderBudget);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            FailFamily(request, graph, ex);
+            throw;
+        }
+    }
+
     private CompiledRenderRequest CompileFamilyAndRetainSlots(
         RenderRequest request,
         RecordedRenderGraph graph,
