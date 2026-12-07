@@ -394,6 +394,8 @@ internal sealed partial class VersionControlCoordinator :
             }
 
             using OperationLease operation = await BeginOperationAsync(cancellationToken);
+            using IDisposable presentation = Workspace.BeginLifecycleActivity(
+                ProjectLifecycleActivity.PruningLfsFiles);
             progress?.Report(Strings.VersionControl_DeletingUnusedLfsFiles);
             return await GetTrackedBackend().PruneLfsFilesAsync(operation.CancellationToken);
         });

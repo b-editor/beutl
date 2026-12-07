@@ -36,6 +36,7 @@ internal static class VersionControlConfirmationDialog
             Children =
             {
                 CreateMessage(message),
+                CreateSecondaryNote(Strings.VersionControl_CompactHistoryHostWarning),
                 new Expander
                 {
                     Header = Strings.VersionControl_CompactHistoryDetails,
@@ -88,6 +89,20 @@ internal static class VersionControlConfirmationDialog
             Text = message,
             TextWrapping = TextWrapping.Wrap,
         };
+    }
+
+    private static TextBlock CreateSecondaryNote(string message)
+    {
+        var block = new TextBlock
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+        };
+        block[!TextBlock.ForegroundProperty] =
+            new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(
+                "TextFillColorSecondaryBrush");
+        return block;
     }
 
     private static Control CreateCompactionDetails(LfsPurgePreview preview)

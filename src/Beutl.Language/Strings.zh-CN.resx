@@ -3342,6 +3342,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>压缩</value>
   </data>
+  <data name="VersionControl_CompactHistoryHostWarning" xml:space="preserve">
+    <value>在 GitHub 上，强制推送不会释放 LFS 存储空间；请重新创建仓库或联系支持人员。</value>
+  </data>
   <data name="VersionControl_CompactHistoryDetails" xml:space="preserve">
     <value>详细信息</value>
   </data>

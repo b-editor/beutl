@@ -31,6 +31,9 @@ internal enum ProjectLifecycleActivity
     /// <summary>The project is being reset to a rewritten remote branch and reopened.</summary>
     ResettingVersion,
 
+    /// <summary>Unused LFS objects are being removed from the local store.</summary>
+    PruningLfsFiles,
+
     /// <summary>History is being rewritten to remove unused LFS files and the rewritten refs pushed.</summary>
     PurgingLfsHistory,
 

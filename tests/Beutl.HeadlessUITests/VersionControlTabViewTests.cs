@@ -219,7 +219,8 @@ public class VersionControlTabViewTests
 
         var content = (StackPanel)dialog.Content!;
         var message = (TextBlock)content.Children[0];
-        var details = (Expander)content.Children[1];
+        var warning = (TextBlock)content.Children[1];
+        var details = (Expander)content.Children[2];
         string detailsText = string.Join(
             "\n",
             ((StackPanel)details.Content!)
@@ -237,6 +238,9 @@ public class VersionControlTabViewTests
                     9,
                     string.Format(CultureInfo.CurrentCulture, "{0:0.#} KiB", 1.5),
                     1)));
+            Assert.That(
+                warning.Text,
+                Is.EqualTo(Strings.VersionControl_CompactHistoryHostWarning));
             Assert.That(
                 details.Header,
                 Is.EqualTo(Strings.VersionControl_CompactHistoryDetails));

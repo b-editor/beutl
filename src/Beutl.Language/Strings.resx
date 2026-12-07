@@ -3087,6 +3087,9 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>Compact</value>
   </data>
+  <data name="VersionControl_CompactHistoryHostWarning" xml:space="preserve">
+    <value>GitHub does not free LFS storage after a force push; recreate the repository or contact support.</value>
+  </data>
   <data name="VersionControl_CompactHistoryDetails" xml:space="preserve">
     <value>Details</value>
   </data>

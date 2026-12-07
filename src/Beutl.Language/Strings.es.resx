@@ -3342,6 +3342,9 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>Compactar</value>
   </data>
+  <data name="VersionControl_CompactHistoryHostWarning" xml:space="preserve">
+    <value>GitHub no libera el almacenamiento LFS tras un force push; vuelve a crear el repositorio o contacta con soporte.</value>
+  </data>
   <data name="VersionControl_CompactHistoryDetails" xml:space="preserve">
     <value>Detalles</value>
   </data>

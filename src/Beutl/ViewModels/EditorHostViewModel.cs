@@ -75,6 +75,8 @@ public class EditorHostViewModel
                 Strings.VersionControl, Strings.VersionControl_ApplyingPull),
             ProjectLifecycleActivity.ResettingVersion => new ProjectLifecycleProgress(
                 Strings.VersionControl, Strings.VersionControl_ResettingToRemote),
+            ProjectLifecycleActivity.PruningLfsFiles => new ProjectLifecycleProgress(
+                Strings.VersionControl, Strings.VersionControl_DeletingUnusedLfsFiles),
             ProjectLifecycleActivity.PurgingLfsHistory => new ProjectLifecycleProgress(
                 Strings.VersionControl, Strings.VersionControl_PurgingLfsHistory),
             ProjectLifecycleActivity.RenamingProject => new ProjectLifecycleProgress(
