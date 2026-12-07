@@ -61,6 +61,19 @@ public sealed class FFmpegInstallServiceReleaseTests
     }
 
     [Test]
+    public async Task Find_ReturnsNoAssetForAForbiddenResponseThatIsNotARateLimit()
+    {
+        var handler = new RecordingHandler(request => request.RequestUri!.AbsoluteUri == ApiUrl
+            ? Forbidden("""{"message":"Access to this API has been blocked."}""")
+            : new HttpResponseMessage(HttpStatusCode.InternalServerError));
+
+        GitHubAsset? asset = await FindAsync(handler);
+
+        Assert.That(asset, Is.Null);
+        Assert.That(handler.Requests, Is.EqualTo(new[] { ApiUrl, AssetsPageUrl }));
+    }
+
+    [Test]
     public async Task Find_DoesNotReadTheReleasePageWhenTheApiFailsForAnotherReason()
     {
         var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
@@ -102,6 +115,7 @@ public sealed class FFmpegInstallServiceReleaseTests
     private static HttpResponseMessage RateLimited(long? resetEpochSeconds = null)
     {
         var response = new HttpResponseMessage(HttpStatusCode.Forbidden) { ReasonPhrase = "rate limit exceeded" };
+        response.Headers.TryAddWithoutValidation("x-ratelimit-remaining", "0");
         if (resetEpochSeconds is { } reset)
         {
             response.Headers.TryAddWithoutValidation(
@@ -109,6 +123,9 @@ public sealed class FFmpegInstallServiceReleaseTests
         }
         return response;
     }
+
+    private static HttpResponseMessage Forbidden(string body)
+        => new(HttpStatusCode.Forbidden) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
     private static async Task<GitHubAsset?> FindAsync(HttpMessageHandler handler)
     {

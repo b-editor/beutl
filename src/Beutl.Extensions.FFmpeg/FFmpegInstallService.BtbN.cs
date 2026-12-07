@@ -69,7 +69,19 @@ public partial class FFmpegInstallService
 
             using HttpResponseMessage response = await client.SendAsync(request, ct);
             if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            {
+                string body = await response.Content.ReadAsStringAsync(ct);
+                if (!IsRateLimited(response, body))
+                {
+                    // A 403 can also mean blocked access. The release page may still answer, but
+                    // do not send the user to wait for a quota reset that is not coming.
+                    _logger.LogWarning("GitHub API answered {StatusCode}: {Body}", (int)response.StatusCode, body);
+                    return await TryFindAssetFromReleasePageAsync(client, regex, ct);
+                }
+
                 throw new GitHubRateLimitException(GetRateLimitResetAt(response));
+            }
+
             response.EnsureSuccessStatusCode();
 
             GitHubRelease[]? releases = await response.Content.ReadFromJsonAsync<GitHubRelease[]>(ct);
@@ -152,6 +164,26 @@ public partial class FFmpegInstallService
             _logger.LogWarning(ex, "Failed to read the release page");
             return null;
         }
+    }
+
+    private static bool IsRateLimited(HttpResponseMessage response, string body)
+    {
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            return true;
+
+        if (response.Headers.RetryAfter != null)
+            return true;
+
+        if (response.Headers.TryGetValues("x-ratelimit-remaining", out IEnumerable<string>? remaining)
+            && remaining.FirstOrDefault() == "0")
+        {
+            return true;
+        }
+
+        // Primary and secondary limits both name themselves in the body; the rate-limited
+        // responses seen in the wild also use it as the reason phrase.
+        return response.ReasonPhrase?.Contains("rate limit", StringComparison.OrdinalIgnoreCase) == true
+            || body.Contains("rate limit", StringComparison.OrdinalIgnoreCase);
     }
 
     private static DateTimeOffset? GetRateLimitResetAt(HttpResponseMessage response)
