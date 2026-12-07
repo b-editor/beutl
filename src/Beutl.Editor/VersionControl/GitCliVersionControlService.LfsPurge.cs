@@ -472,7 +472,7 @@ internal sealed partial class GitCliVersionControlService
             {
                 // If filter-branch left a backup but its output could not be read, keep the backup
                 // and fail before publication instead of using the pre-rewrite object.
-                string? current = await TryResolveCommitAsync(
+                string? current = await TryResolveRawRefAsync(
                         repository,
                         runner,
                         original.RefName,
@@ -498,6 +498,29 @@ internal sealed partial class GitCliVersionControlService
         }
 
         return rewritten;
+    }
+
+    private static async Task<string?> TryResolveRawRefAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string refName,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            GitCommandResult result = await runner.RunAsync(
+                    repository,
+                    ["rev-parse", "--verify", "--quiet", "--end-of-options", refName],
+                    GitCommandOptions.Local,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            string value = result.Stdout.Trim();
+            return value.Length == 0 ? null : value;
+        }
+        catch (GitOperationException ex) when (ex.ExitCode is 1 or 128)
+        {
+            return null;
+        }
     }
 
     private static async Task<string?> TryGetFilterBranchOutputAsync(

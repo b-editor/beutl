@@ -5528,6 +5528,51 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task Lfs_purge_keeps_an_unchanged_annotated_tag()
+    {
+        if (!await IsGitLfsAvailableAsync())
+        {
+            Assert.Ignore("Git LFS is not installed.");
+        }
+
+        string remoteRoot = Path.Combine(CreateTemporaryDirectory(), "remote.git");
+        await RunGitAsync("init", "--bare", remoteRoot);
+        await RunGitAsync("remote", "add", "origin", remoteRoot);
+        await RunGitAsync("lfs", "install", "--local");
+        await File.WriteAllTextAsync(
+            Path.Combine(Root, ".gitattributes"),
+            "*.bin filter=lfs diff=lfs merge=lfs -text\n");
+        await WriteLfsFileAsync("keep.bin", 64, 1);
+        await RunGitAsync("add", "--", ".gitattributes", "keep.bin");
+        await RunGitAsync("commit", "-m", "keep media");
+        await RunGitAsync("tag", "-a", "v0", "-m", "before media");
+        await RunGitAsync("push", "origin", "main");
+        await RunGitAsync("push", "origin", "v0");
+        await WriteLfsFileAsync("removed.bin", 65, 2);
+        await RunGitAsync("add", "--", "removed.bin");
+        await RunGitAsync("commit", "-m", "add media");
+        await RunGitAsync("rm", "--", "removed.bin");
+        await RunGitAsync("commit", "-m", "remove media");
+        await RunGitAsync("push", "origin", "main");
+
+        using var service = CreateService(locator: CreateInstalledLocator(lfsInstalled: true));
+        LfsPurgePreview preview = await service.PreviewUnusedLfsFilesAsync(
+            null,
+            CancellationToken.None);
+        LfsPurgeResult result = await service.PurgeUnusedLfsFilesAsync(
+            preview,
+            null,
+            CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview.Paths, Is.EqualTo(new[] { "removed.bin" }));
+            Assert.That(result.RemovedPathCount, Is.EqualTo(1));
+            Assert.That(result.LocalCleanupFailed, Is.False);
+        });
+    }
+
+    [Test]
     public async Task Lfs_purge_refuses_when_the_push_url_differs_from_the_fetch_url()
     {
         if (!await IsGitLfsAvailableAsync())
