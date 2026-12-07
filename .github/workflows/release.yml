@@ -113,15 +113,3 @@ jobs:
           draft: true
           makeLatest: true
           generateReleaseNotes: true
-
-      - name: Trigger release notes formatting
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh workflow run format-release-notes.yml \
-            -R ${{ github.repository }} \
-            --ref main \
-            -f tag=v${{ needs.determine-version.outputs.semVer }} \
-            -f semVer=${{ needs.determine-version.outputs.semVer }} \
-            -f simpleVer=${{ needs.determine-version.outputs.simpleVer }} \
-            -f revision=${{ needs.determine-version.outputs.revision }}
