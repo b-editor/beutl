@@ -3854,7 +3854,7 @@ cuando el registro del historial está activado.</value>
     <value>URL de filtros (HTTPS, una por línea)</value>
   </data>
   <data name="BrowserAdBlockCompatibility" xml:space="preserve">
-    <value>Compatible con EasyList con algunas limitaciones de reglas. Las actualizaciones son manuales.</value>
+    <value>Compatible con EasyList con algunas limitaciones de reglas. Las listas se actualizan automáticamente cuando tienen más de un día.</value>
   </data>
   <data name="BrowserAdBlockUpdate" xml:space="preserve">
     <value>Actualizar filtros</value>

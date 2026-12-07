@@ -3885,7 +3885,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>フィルターURL（HTTPS、1行に1件）</value>
   </data>
   <data name="BrowserAdBlockCompatibility" xml:space="preserve">
-    <value>EasyList対応（一部のルールを除く）。更新は手動です。</value>
+    <value>EasyList対応（一部のルールを除く）。1日以上経過したリストは自動で更新されます。</value>
   </data>
   <data name="BrowserAdBlockUpdate" xml:space="preserve">
     <value>フィルターを更新</value>
