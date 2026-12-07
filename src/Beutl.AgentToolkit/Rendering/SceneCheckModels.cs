@@ -1,0 +1,112 @@
+﻿using System.Text.Json.Serialization;
+using Beutl.AgentToolkit.Tools;
+using Beutl.Editor.Services;
+
+namespace Beutl.AgentToolkit.Rendering;
+
+public static class SceneCheckCategories
+{
+    public const string TextBounds = "text_bounds";
+    public const string TextOverlap = "text_overlap";
+    public const string ReadingTime = "reading_time";
+    public const string BlankFrames = "blank_frames";
+    public const string StaticStretches = "static_stretches";
+    public const string Audio = "audio";
+
+    public static readonly IReadOnlyList<string> All =
+    [
+        TextBounds,
+        TextOverlap,
+        ReadingTime,
+        BlankFrames,
+        StaticStretches,
+        Audio
+    ];
+}
+
+public static class SceneCheckCodes
+{
+    public const string TextOutsideFrame = "text_outside_frame";
+    public const string TextOutsideTitleSafe = "text_outside_title_safe";
+    public const string TextOverlap = "text_overlap";
+    public const string TextReadingTime = "text_reading_time";
+    public const string FirstFrameEmpty = "first_frame_empty";
+    public const string BlankSpan = "blank_span";
+    public const string StaticStretch = "static_stretch";
+    public const string AudioMissingOrUnreadable = "audio_missing_or_unreadable";
+    public const string AudioClipSilent = "audio_clip_silent";
+}
+
+public sealed record SceneCheckTimeRange(double StartSeconds, double EndSeconds);
+
+public sealed record SceneCheckFinding(
+    string Code,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ElementId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ObjectId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? RelatedElementId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? RelatedObjectId,
+    SceneCheckTimeRange TimeRange,
+    string Measured,
+    string Reference,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    ObjectBoundsRect? Bounds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? SampleCount = null,
+    bool SingleSample = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Detail = null);
+
+public sealed record SceneCheckUnmeasuredObject(
+    string ElementId,
+    string ObjectId,
+    string Type,
+    string Reason);
+
+public sealed record CheckSceneResponse(
+    string SchemaVersion,
+    string SceneId,
+    int FrameWidth,
+    int FrameHeight,
+    ObjectBoundsRect TitleSafeBounds,
+    SceneCheckTimeRange CheckedWindow,
+    double SampleIntervalSeconds,
+    int SampleCount,
+    IReadOnlyList<string> ChecksRun,
+    IReadOnlyList<SceneCheckFinding> Findings,
+    IReadOnlyList<SceneCheckUnmeasuredObject> UnmeasuredObjects,
+    IReadOnlyList<string> Warnings);
+
+public sealed record SceneCheckOptions
+{
+    public double StartSeconds { get; init; }
+
+    public double? DurationSeconds { get; init; }
+
+    public double SampleIntervalSeconds { get; init; } = 0.25;
+
+    public int MaxSamples { get; init; } = 120;
+
+    public float RenderScale { get; init; } = 0.5f;
+
+    public IReadOnlyList<string>? Checks { get; init; }
+
+    public IReadOnlySet<Guid>? IgnoreIds { get; init; }
+
+    public double TitleSafeScale { get; init; } = 0.9;
+
+    public double StaticStretchMinSeconds { get; init; } = 3.0;
+
+    public int PixelDeltaThreshold { get; init; } = 48;
+
+    public int ForegroundLumaThreshold { get; init; } = 24;
+
+    public double StaticChangedPixelRatioThreshold { get; init; } = 0.002;
+
+    public double SilenceThresholdDb { get; init; } = AudioLoudnessOptions.DefaultSilenceThresholdDb;
+
+    public double SilenceMinDurationSeconds { get; init; } = AudioLoudnessOptions.DefaultSilenceMinDurationSeconds;
+}

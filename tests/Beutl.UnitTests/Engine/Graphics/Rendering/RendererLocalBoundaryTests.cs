@@ -1,7 +1,9 @@
 ﻿using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Media;
 using static Beutl.UnitTests.Engine.Graphics.Rendering.RendererTestSupport;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering;
@@ -174,6 +176,134 @@ public class RendererLocalBoundaryTests
             Assert.That(local.Value.Transform, Is.EqualTo(expected.Value.Transform * Matrix.CreateTranslation(40, 30)));
         });
     }
+
+    // A group draws its children in its own entry, so GetBoundary has to map a nested child through the
+    // group's transform instead of returning null.
+    [Test]
+    public void Boundary_OfADrawableAGroupDraws_IsPlacedThroughTheGroupsTransform()
+    {
+        EllipseShape alone = CreateShadowedEllipse();
+        EllipseShape child = CreateShadowedEllipse();
+        var group = new DrawableGroup();
+        group.Children.Add(child);
+        group.Transform.Value = new TranslateTransform(40, 30);
+
+        Rect? expected = QueryFrame(Width, Height, renderer => renderer.GetBoundary(alone), alone);
+        Rect? actual = QueryFrame(Width, Height, renderer => renderer.GetBoundary(child), group);
+
+        Assert.That(expected, Is.Not.Null);
+        Assert.That(actual, Is.Not.Null);
+        AssertRect(actual!.Value, expected!.Value.Translate(new Vector(40, 30)));
+    }
+
+    // A decorator applies its transform to each child, so the child's boundary is placed through it too.
+    [Test]
+    public void Boundary_OfADrawableADecoratorDraws_IsPlacedThroughTheDecoratorsTransform()
+    {
+        EllipseShape alone = CreateShadowedEllipse();
+        EllipseShape child = CreateShadowedEllipse();
+        var decorator = new DrawableDecorator();
+        decorator.Children.Add(child);
+        decorator.Transform.Value = new TranslateTransform(40, 30);
+
+        Rect? expected = QueryFrame(Width, Height, renderer => renderer.GetBoundary(alone), alone);
+        Rect? actual = QueryFrame(Width, Height, renderer => renderer.GetBoundary(child), decorator);
+
+        Assert.That(expected, Is.Not.Null);
+        Assert.That(actual, Is.Not.Null);
+        AssertRect(actual!.Value, expected!.Value.Translate(new Vector(40, 30)));
+    }
+
+    // A drawable that was drawn on its own in an earlier frame keeps a cached entry. Once a group draws it, that
+    // entry is stale; the boundary must still resolve through the group rather than report nothing.
+    [Test]
+    public void Boundary_OfAStaleDrawableThatMovedIntoAGroup_ResolvesThroughTheGroup()
+    {
+        EllipseShape alone = CreateShadowedEllipse();
+        EllipseShape child = CreateShadowedEllipse();
+        var group = new DrawableGroup();
+        group.Children.Add(child);
+        group.Transform.Value = new TranslateTransform(40, 30);
+
+        Rect? expected = QueryFrame(Width, Height, renderer => renderer.GetBoundary(alone), alone);
+        Rect? actual = RenderThread.Dispatcher.Invoke(() =>
+        {
+            using Renderer renderer = CreateCpuRenderer(Width, Height);
+            // First frame: the child is a top-level entry.
+            renderer.UpdateFrame(CreateFrame(new PixelSize(Width, Height), child));
+            // Second frame: only the group is in the frame, so the child's cached entry is stale.
+            renderer.UpdateFrame(CreateFrame(new PixelSize(Width, Height), group));
+            return renderer.GetBoundary(child);
+        });
+
+        Assert.That(expected, Is.Not.Null);
+        Assert.That(actual, Is.Not.Null);
+        AssertRect(actual!.Value, expected!.Value.Translate(new Vector(40, 30)));
+    }
+
+    // GetBoundary answers in logical scene pixels; a half-size render must not halve the boundary the caller
+    // compares with the frame size.
+    [Test]
+    public void Boundary_OfADrawableAGroupDraws_StaysInLogicalPixelsAtHalfRenderScale()
+    {
+        EllipseShape child = CreateShadowedEllipse();
+        var group = new DrawableGroup();
+        group.Children.Add(child);
+        group.Transform.Value = new TranslateTransform(40, 30);
+
+        Rect? fullScale = QueryFrame(Width, Height, renderer => renderer.GetBoundary(child), group);
+        Rect? halfScale = QueryFrameAtScale(Width, Height, 0.5f, renderer => renderer.GetBoundary(child), group);
+
+        Assert.That(fullScale, Is.Not.Null);
+        Assert.That(halfScale, Is.Not.Null);
+        AssertRect(halfScale!.Value, fullScale!.Value);
+    }
+
+    // Nested +45° and -45° rotations cancel out; composing transforms before AABB keeps the upright size intact.
+    [Test]
+    public void Boundary_OfCancelingNestedRotations_DoesNotInflateAabb()
+    {
+        var rect = new RectShape
+        {
+            Width = { Value = 40 },
+            Height = { Value = 10 },
+            AlignmentX = { Value = AlignmentX.Center },
+            AlignmentY = { Value = AlignmentY.Center },
+            Fill = { Value = Brushes.White }
+        };
+        var inner = new DrawableGroup();
+        inner.Children.Add(rect);
+        inner.Transform.Value = new RotationTransform(45);
+        var outer = new DrawableGroup();
+        outer.Children.Add(inner);
+        outer.Transform.Value = new RotationTransform(-45);
+
+        Rect? bounds = QueryFrame(Width, Height, renderer => renderer.GetBoundary(rect), outer);
+
+        Assert.That(bounds, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(bounds!.Value.Width, Is.EqualTo(40).Within(0.5));
+            Assert.That(bounds.Value.Height, Is.EqualTo(10).Within(0.5));
+        });
+    }
+
+    private static T QueryFrameAtScale<T>(int width, int height, float renderScale, Func<Renderer, T> query, params Drawable[] drawables)
+        => RenderThread.Dispatcher.Invoke(() =>
+        {
+            var deviceSize = new PixelSize(
+                (int)MathF.Ceiling(width * renderScale),
+                (int)MathF.Ceiling(height * renderScale));
+            using var renderer = new Renderer(
+                width,
+                height,
+                RenderIntent.Preview,
+                renderScale,
+                float.PositiveInfinity,
+                new CpuRenderTarget(deviceSize));
+            renderer.UpdateFrame(CreateFrame(new PixelSize(width, height), drawables));
+            return query(renderer);
+        });
 
     private static EllipseShape CreateShadowedEllipse()
     {

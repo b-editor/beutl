@@ -633,12 +633,12 @@ public class Renderer : IRenderer
 
     // The node another entry, such as a group's, draws drawable with, and the container nodes above it, outermost
     // first. Null when no entry draws it inside itself.
-    private (DrawableRenderNode Node, RenderNode[] Path)? FindNestedNode(Drawable drawable)
+    private (Entry Owner, DrawableRenderNode Node, RenderNode[] Path)? FindNestedNode(Drawable drawable)
     {
         var path = new List<RenderNode>();
         foreach (Entry entry in _allCurrentEntries)
         {
-            if (Find(entry.Node) is { } node) return (node, [.. path]);
+            if (Find(entry.Node) is { } node) return (entry, node, [.. path]);
         }
 
         return null;
@@ -675,22 +675,83 @@ public class Renderer : IRenderer
         return MapOutOfDrawable(renderer.Measure().QueryBounds, child.Path);
     }
 
-    private static Rect MapOutOfDrawable(Rect bounds, RenderNode[] path)
+    private static Rect MapOutOfDrawable(Rect bounds, RenderNode[] path, Matrix? initialTransform = null)
     {
+        Matrix pending = initialTransform ?? Matrix.Identity;
+        bool hasPending = initialTransform.HasValue;
         for (int i = path.Length - 1; i >= 0; i--)
         {
             switch (path[i])
             {
                 case RectClipRenderNode { Operation: ClipOperation.Intersect } clip:
+                    if (hasPending)
+                    {
+                        bounds = bounds.TransformToAABB(pending);
+                        pending = Matrix.Identity;
+                        hasPending = false;
+                    }
+
                     bounds = bounds.Intersect(clip.Clip);
                     break;
                 case TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform:
-                    bounds = bounds.TransformToAABB(transform.Transform);
+                    pending *= transform.Transform;
+                    hasPending = true;
+                    break;
+                case DrawableGroup.CustomTransformRenderNode group:
+                    pending *= group.Matrix;
+                    hasPending = true;
                     break;
             }
         }
 
+        if (hasPending)
+        {
+            bounds = bounds.TransformToAABB(pending);
+        }
+
         return bounds;
+    }
+
+    // The bounds of drawable as a group or decorator draws it: measured on its own and mapped out through the
+    // transforms above it. Null when no entry draws it inside itself.
+    private Rect? GetNestedBoundary(Drawable drawable)
+    {
+        if (FindNestedNode(drawable) is not { } child) return null;
+
+        // A group's CustomTransformRenderNode reads bounds recorded when its owning entry is measured/rendered.
+        // Ensure the owning entry has measured once so callers need not query the group before querying its child.
+        if (Array.Exists(child.Path, static node => node is DrawableGroup.CustomTransformRenderNode))
+        {
+            child.Owner.GetBounds();
+        }
+
+        // Compose the drawable's own affine transform with enclosing group/decorator transforms before computing
+        // an axis-aligned bounding box so canceling rotations (e.g. +45° inside -45°) do not inflate the result.
+        if (child.Node.Children is [BlendModeRenderNode
+            {
+                Children: [TransformRenderNode { TransformOperator: TransformOperator.Prepend } localTransform],
+            }]
+            && !localTransform.Transform.ContainsPerspective())
+        {
+            Rect localBounds = default;
+            bool hasBounds = false;
+            foreach (RenderNode content in localTransform.Children)
+            {
+                using RenderNodeRenderer contentRenderer = CreateEntryRenderer(content);
+                RenderNodeMeasurement measurement = contentRenderer.Measure();
+                if (!measurement.HasFragments) continue;
+                localBounds = hasBounds ? localBounds.Union(measurement.QueryBounds) : measurement.QueryBounds;
+                hasBounds = true;
+            }
+
+            if (hasBounds)
+            {
+                return MapOutOfDrawable(localBounds, child.Path, localTransform.Transform);
+            }
+        }
+
+        using RenderNodeRenderer renderer = CreateEntryRenderer(child.Node);
+        return MapOutOfDrawable(renderer.Measure().QueryBounds, child.Path);
     }
 
     // Maps a point into the space a drawable is drawn in through the transforms above it, or returns null
@@ -731,12 +792,26 @@ public class Renderer : IRenderer
             return transitioned;
         }
 
+        bool staleEntry = false;
         if (_nodeCache.TryGetValue(drawable, out Entry? entry))
         {
             if (_allCurrentEntries.Contains(entry))
             {
                 return entry.GetBounds();
             }
+
+            staleEntry = true;
+        }
+
+        // A group or decorator draws its children inside its own entry. This still resolves a drawable whose
+        // cached entry is stale because it moved into a group after it was last drawn on its own.
+        if (GetNestedBoundary(drawable) is { } nested)
+        {
+            return nested;
+        }
+
+        if (staleEntry)
+        {
             // An entry exists but is not included in the current frame (stale). Suggests a draw-lifecycle mismatch.
             if (s_logger.IsEnabled(LogLevel.Debug))
             {
@@ -744,16 +819,15 @@ public class Renderer : IRenderer
                     "GetBoundary: stale entry for {DrawableType}#{DrawableHash:X} (cached but not in current frame).",
                     drawable.GetType().Name, RuntimeHelpers.GetHashCode(drawable));
             }
-            return null;
         }
-
         // Cache miss that also occurs in normal operation (not yet drawn or already evicted).
-        if (s_logger.IsEnabled(LogLevel.Trace))
+        else if (s_logger.IsEnabled(LogLevel.Trace))
         {
             s_logger.LogTrace(
                 "GetBoundary: drawable {DrawableType}#{DrawableHash:X} not in render-node cache.",
                 drawable.GetType().Name, RuntimeHelpers.GetHashCode(drawable));
         }
+
         return null;
     }
 
@@ -789,7 +863,15 @@ public class Renderer : IRenderer
             found = (entry.Node, []);
         }
 
-        found ??= FindNestedNode(drawable);
+        if (found is null && FindNestedNode(drawable) is { } nested)
+        {
+            if (Array.Exists(nested.Path, static node => node is DrawableGroup.CustomTransformRenderNode))
+            {
+                nested.Owner.GetBounds();
+            }
+
+            found = (nested.Node, nested.Path);
+        }
 
         if (found is not { } drawn) return null;
 

@@ -105,7 +105,10 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
                 frame.Bitmap.Height))
             .ToArray();
         MotionVariationPair[] variations = frames
-            .Zip(frames.Skip(1), (previous, next) => Compare(previous, next, normalizedDeltaThreshold))
+            .Zip(frames.Skip(1), (previous, next) => CompareBitmaps(
+                previous.Time, previous.Bitmap,
+                next.Time, next.Bitmap,
+                normalizedDeltaThreshold))
             .ToArray();
         MotionFrameCoverage[] coverage = frames
             .Select(frame => AnalyzeFrameCoverage(frame, normalizedForegroundThreshold))
@@ -123,37 +126,42 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
             coverage);
     }
 
-    private static MotionVariationPair Compare(
-        (MediaTime Time, Bitmap Bitmap) previous,
-        (MediaTime Time, Bitmap Bitmap) next,
+    internal static MotionVariationPair CompareBitmaps(
+        MediaTime previousTime,
+        Bitmap previous,
+        MediaTime nextTime,
+        Bitmap next,
         int pixelDeltaThreshold)
     {
-        if (previous.Bitmap.Width != next.Bitmap.Width || previous.Bitmap.Height != next.Bitmap.Height)
+        ArgumentNullException.ThrowIfNull(previous);
+        ArgumentNullException.ThrowIfNull(next);
+        if (previous.Width != next.Width || previous.Height != next.Height)
         {
             throw new InvalidOperationException("Motion variation samples must have matching frame sizes.");
         }
 
+        int normalizedDeltaThreshold = Math.Clamp(pixelDeltaThreshold, 1, 3 * byte.MaxValue);
         // Both frames are read as sRGB bytes, as render_still reads its frame.
-        StillRenderer.LumaPixelReader firstReader = StillRenderer.GetLumaPixelReader(previous.Bitmap);
-        StillRenderer.LumaPixelReader secondReader = StillRenderer.GetLumaPixelReader(next.Bitmap);
-        int width = previous.Bitmap.Width;
-        int height = previous.Bitmap.Height;
+        StillRenderer.LumaPixelReader firstReader = StillRenderer.GetLumaPixelReader(previous);
+        StillRenderer.LumaPixelReader secondReader = StillRenderer.GetLumaPixelReader(next);
+        int width = previous.Width;
+        int height = previous.Height;
         int totalPixels = width * height;
         int changedPixels = 0;
         long totalDelta = 0;
 
         for (int y = 0; y < height; y++)
         {
-            Span<byte> first = previous.Bitmap.GetRow(y);
-            Span<byte> second = next.Bitmap.GetRow(y);
+            Span<byte> first = previous.GetRow(y);
+            Span<byte> second = next.GetRow(y);
             for (int x = 0; x < width; x++)
             {
-                firstReader.Read(first, x * previous.Bitmap.BytesPerPixel, out byte r1, out byte g1, out byte b1);
-                secondReader.Read(second, x * next.Bitmap.BytesPerPixel, out byte r2, out byte g2, out byte b2);
+                firstReader.Read(first, x * previous.BytesPerPixel, out byte r1, out byte g1, out byte b1);
+                secondReader.Read(second, x * next.BytesPerPixel, out byte r2, out byte g2, out byte b2);
                 int pixelDelta = Math.Abs(r1 - r2) + Math.Abs(g1 - g2) + Math.Abs(b1 - b2);
 
                 totalDelta += pixelDelta;
-                if (pixelDelta > pixelDeltaThreshold)
+                if (pixelDelta > normalizedDeltaThreshold)
                 {
                     changedPixels++;
                 }
@@ -164,8 +172,8 @@ public sealed class FrameDifferenceAnalyzer(StillRenderer stillRenderer)
         double meanDelta = totalPixels == 0 ? 0 : totalDelta / (totalPixels * 3d * byte.MaxValue);
 
         return new MotionVariationPair(
-            previous.Time.ToTimeSpan().ToString("c"),
-            next.Time.ToTimeSpan().ToString("c"),
+            previousTime.ToTimeSpan().ToString("c"),
+            nextTime.ToTimeSpan().ToString("c"),
             changedPixels,
             totalPixels,
             changedRatio,

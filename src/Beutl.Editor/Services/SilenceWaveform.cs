@@ -19,7 +19,7 @@ internal static class SilenceWaveform
     internal static bool HasAnalyzableAudio(Element element)
         => element.Length.Value > MediaTime.Zero && element.Objects.Any(HasAudioSource);
 
-    private static bool HasAudioSource(EngineObject obj) => obj switch
+    private static bool HasAudioSource(EngineObject obj) => obj.IsEnabled.Value && obj switch
     {
         SourceSound sound => sound.Source.Value != null || sound.Source.HasExpression,
         SceneSound sound => sound.ReferencedScene.Value != null || sound.ReferencedScene.HasExpression,
@@ -32,13 +32,16 @@ internal static class SilenceWaveform
 
     public static async IAsyncEnumerable<WaveformChunk> GetChunksAsync(
         FontManager fonts, Scene scene, Element element, int chunkCount, [EnumeratorCancellation] CancellationToken cancellationToken = default,
-        Action<Scene>? observeScene = null, DecoderRegistry? decoders = null, Action<Action>? invokeOnOwner = null)
+        Action<Scene>? observeScene = null, DecoderRegistry? decoders = null, Action<Action>? invokeOnOwner = null,
+        TimeRange? analysisRange = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(chunkCount);
         TaskScheduler owner = SynchronizationContext.Current is null
             ? TaskScheduler.Current : TaskScheduler.FromCurrentSynchronizationContext();
-        var range = element.Range;
+        TimeRange range = analysisRange is { } requested
+            ? element.Range.Intersect(requested)
+            : element.Range;
         int sampleRate = scene.GetSampleRate();
         AudioChannelLayout channelLayout = scene.GetChannelLayout();
         if (range.Duration <= MediaTime.Zero) yield break;
