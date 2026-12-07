@@ -10,6 +10,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics3D;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Models;
@@ -26,11 +27,13 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
     private const double OverlapTolerancePixels = 1.0;
     private const double Epsilon = 0.001;
     private const int MaxGapSamples = 32;
+    private const int MaxOverlapPairChecks = 200_000;
+    private const int MaxOverlapRuns = 256;
 
     private const string UnmeasuredReason =
         "The text bounds could not be measured at any rendered sample.";
-    private const string GpuUnavailableReason =
-        "The scene contains 3D content, but no GPU context with 3D rendering support is available, so text bounds could not be measured.";
+    private const string SceneDrawableReason =
+        "Text inside a referenced SceneDrawable is not inspected for bounds or reading time.";
 
     private static readonly string[] s_renderChecks =
     [
@@ -125,20 +128,25 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         var measurements = new List<IReadOnlyList<MeasuredText>>();
         var coverage = new List<FrameCoverage>();
         var changedRatios = new List<double>();
+        IReadOnlyList<string> completedChecks = checks;
 
         if (needsRenderSweep)
         {
             bool gpuOnlyContent = StillRenderer.ContainsGpuOnlyContent(scene, null);
             if (gpuOnlyContent && !await StillRenderer.Has3DGraphicsContextAsync(cancellationToken).ConfigureAwait(false))
             {
-                warnings.Add(GpuUnavailableReason);
+                string[] skippedChecks = [.. checks.Where(s_renderChecks.Contains)];
+                completedChecks = [.. checks.Where(check => !s_renderChecks.Contains(check))];
+                string gpuWarning =
+                    $"The scene contains 3D content, but no GPU context with 3D rendering support is available; skipped render checks: {string.Join(", ", skippedChecks)}.";
+                warnings.Add(gpuWarning);
                 if (wantsTextBounds || wantsTextOverlap)
                 {
-                    CollectVisibleTexts(scene, windowStart, windowEnd, fonts, ignoreIds, visibleTexts);
+                    CollectVisibleTexts(scene, windowStart, windowEnd, fonts, ignoreIds, visibleTexts, unmeasured);
                     foreach (VisibleText text in visibleTexts.Values)
                     {
                         unmeasured.Add(new SceneCheckUnmeasuredObject(
-                            text.ElementId, text.ObjectId, nameof(TextBlock), GpuUnavailableReason));
+                            text.ElementId, text.ObjectId, nameof(TextBlock), gpuWarning));
                     }
                 }
             }
@@ -160,6 +168,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                 coverage = sweep.Coverage;
                 changedRatios = sweep.ChangedRatios;
                 warnings.AddRange(sweep.Warnings);
+                unmeasured.AddRange(sweep.Unmeasured);
                 foreach (VisibleText text in sweep.VisibleTexts.Values)
                 {
                     visibleTexts[text.Key] = text;
@@ -180,7 +189,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
                 if (wantsTextOverlap)
                 {
-                    AddTextOverlapFindings(findings, measurements, samplePlan.Times);
+                    AddTextOverlapFindings(findings, warnings, measurements, samplePlan.Times, frameSize);
                 }
 
                 if (wantsTextBounds || wantsTextOverlap)
@@ -205,6 +214,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         {
             AddReadingTimeFindings(
                 findings,
+                unmeasured,
                 scene,
                 windowStart,
                 windowEnd,
@@ -269,7 +279,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             new SceneCheckTimeRange(Round(windowStart), Round(windowEnd)),
             Round(samplePlan.EffectiveInterval),
             renderedSampleCount,
-            checks,
+            completedChecks,
             orderedFindings,
             orderedUnmeasured,
             orderedWarnings);
@@ -314,36 +324,51 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
         if (includeGapSamples)
         {
-            foreach (double midpoint in FindTimelineGapMidpoints(scene, windowStart, windowEnd))
+            int gapAdded = 0;
+            foreach (double gapSample in FindTimelineGapSamples(scene, windowStart, windowEnd))
             {
-                AddTime(midpoint);
-                if (times.Count >= maxSamples + MaxGapSamples) break;
+                if (gapAdded >= MaxGapSamples) break;
+                if (AddTime(gapSample)) gapAdded++;
             }
         }
 
+        MediaTime windowStartTime = MediaTime.FromSeconds(windowStart);
+        MediaTime windowEndTime = MediaTime.FromSeconds(windowEnd);
         MediaTime lastRenderable = sceneDuration - new MediaTime(1);
+        MediaTime lastInWindow = windowEndTime > windowStartTime
+            ? windowEndTime - new MediaTime(1)
+            : windowStartTime;
+        MediaTime upperBound = lastInWindow < lastRenderable ? lastInWindow : lastRenderable;
         MediaTime[] normalized =
         [
             .. times
-                .Select(time => time > lastRenderable ? lastRenderable : time)
+                .Select(time => time > upperBound ? upperBound : time < windowStartTime ? windowStartTime : time)
                 .Distinct()
                 .OrderBy(time => time)
         ];
         return new SamplePlan(normalized, effectiveInterval);
 
-        void AddTime(double seconds)
+        bool AddTime(double seconds)
         {
             MediaTime time = MediaTime.FromSeconds(seconds);
-            if (!times.Contains(time)) times.Add(time);
+            if (times.Contains(time)) return false;
+            times.Add(time);
+            return true;
         }
     }
 
-    private static IEnumerable<double> FindTimelineGapMidpoints(Scene scene, double windowStart, double windowEnd)
+    private static IEnumerable<double> FindTimelineGapSamples(Scene scene, double windowStart, double windowEnd)
     {
         var intervals = new List<(double Start, double End)>();
         foreach (Element element in scene.Children)
         {
-            if (!element.IsEnabled.Value || !element.IsVisibleInOutput.Value) continue;
+            if (!element.IsEnabled.Value
+                || !element.IsVisibleInOutput.Value
+                || !HasVisualObject(element))
+            {
+                continue;
+            }
+
             double start = scene.ToWindowTime(element.Range.Start).ToSeconds();
             double end = scene.ToWindowTime(element.Range.End).ToSeconds();
             start = Math.Max(windowStart, start);
@@ -370,16 +395,23 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             }
         }
 
-        int emitted = 0;
-        for (int index = 0; index + 1 < merged.Count && emitted < MaxGapSamples; index++)
+        for (int index = 0; index + 1 < merged.Count; index++)
         {
             double gapStart = merged[index].End;
             double gapEnd = merged[index + 1].Start;
             if (gapEnd - gapStart <= Epsilon) continue;
+
+            // Sample the gap midpoint and both neighboring cuts so short edge cuts remain visible neighbors.
             yield return (gapStart + gapEnd) / 2;
-            emitted++;
+            double beforeMargin = Math.Min(0.01, (merged[index].End - merged[index].Start) / 2);
+            yield return Math.Max(merged[index].Start, gapStart - beforeMargin);
+            double afterMargin = Math.Min(0.01, (merged[index + 1].End - merged[index + 1].Start) / 2);
+            yield return Math.Min(merged[index + 1].End - 1e-4, gapEnd + afterMargin);
         }
     }
+
+    private static bool HasVisualObject(Element element)
+        => element.Objects.Any(static obj => obj.IsEnabled.Value && obj is Drawable or Object3D or PortalObject);
 
     private async ValueTask<SweepResult> SweepAsync(
         Scene scene,
@@ -447,7 +479,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
                             foreach (EngineObject obj in element.Objects)
                             {
-                                foreach (TextBlock textBlock in EnumerateTextBlocks(obj, context, ignoreIds))
+                                foreach (TextBlock textBlock in EnumerateTextBlocks(obj, context, ignoreIds, element, result.Unmeasured))
                                 {
                                     string? text = textBlock.Text.Evaluate(context);
                                     if (string.IsNullOrWhiteSpace(text)) continue;
@@ -528,6 +560,8 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         EngineObject obj,
         CompositionContext context,
         IReadOnlySet<Guid> ignoreIds,
+        Element element,
+        List<SceneCheckUnmeasuredObject>? unmeasured = null,
         float parentOpacity = 1f)
     {
         if (!obj.IsEnabled.Value || ignoreIds.Contains(obj.Id.Value)) yield break;
@@ -537,6 +571,17 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         {
             opacity *= drawable.Opacity.Evaluate(context) / 100f;
             if (opacity <= 0) yield break;
+        }
+
+        if (obj is SceneDrawable sceneDrawable
+            && (sceneDrawable.ReferencedScene.Value is not null || sceneDrawable.ReferencedScene.HasExpression))
+        {
+            unmeasured?.Add(new SceneCheckUnmeasuredObject(
+                element.Id.Value.ToString(),
+                sceneDrawable.Id.Value.ToString(),
+                nameof(SceneDrawable),
+                SceneDrawableReason));
+            yield break;
         }
 
         if (obj is TextBlock text)
@@ -553,7 +598,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         };
         foreach (EngineObject child in children)
         {
-            foreach (TextBlock nested in EnumerateTextBlocks(child, context, ignoreIds, opacity))
+            foreach (TextBlock nested in EnumerateTextBlocks(child, context, ignoreIds, element, unmeasured, opacity))
             {
                 yield return nested;
             }
@@ -566,7 +611,8 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         double windowEnd,
         FontManager fonts,
         IReadOnlySet<Guid> ignoreIds,
-        Dictionary<TextKey, VisibleText> texts)
+        Dictionary<TextKey, VisibleText> texts,
+        List<SceneCheckUnmeasuredObject> unmeasured)
     {
         double midpoint = (windowStart + windowEnd) / 2;
         MediaTime absoluteMidpoint = scene.Start.Value + MediaTime.FromSeconds(midpoint);
@@ -583,7 +629,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
             foreach (EngineObject obj in element.Objects)
             {
-                foreach (TextBlock textBlock in EnumerateTextBlocks(obj, context, ignoreIds))
+                foreach (TextBlock textBlock in EnumerateTextBlocks(obj, context, ignoreIds, element, unmeasured))
                 {
                     string? text = textBlock.Text.Evaluate(context);
                     if (string.IsNullOrWhiteSpace(text)) continue;
@@ -685,23 +731,42 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
     private static void AddTextOverlapFindings(
         List<SceneCheckFinding> findings,
+        List<string> warnings,
         IReadOnlyList<IReadOnlyList<MeasuredText>> measurements,
-        IReadOnlyList<MediaTime> sampleTimes)
+        IReadOnlyList<MediaTime> sampleTimes,
+        PixelSize frameSize)
     {
+        var canvas = new Rect(0, 0, frameSize.Width, frameSize.Height);
         var runs = new Dictionary<(TextKey First, TextKey Second), OverlapRun>();
-        for (int index = 0; index < measurements.Count; index++)
+        int pairChecks = 0;
+        int emittedRuns = 0;
+        bool truncated = false;
+
+        for (int index = 0; index < measurements.Count && !truncated; index++)
         {
             var current = new Dictionary<(TextKey First, TextKey Second), (Rect Bounds, MeasuredText First, MeasuredText Second)>();
             IReadOnlyList<MeasuredText> items = measurements[index];
-            for (int leftIndex = 0; leftIndex < items.Count; leftIndex++)
+            for (int leftIndex = 0; leftIndex < items.Count && !truncated; leftIndex++)
             {
+                Rect leftClipped = items[leftIndex].Bounds.Intersect(canvas);
+                if (leftClipped.Width <= OverlapTolerancePixels || leftClipped.Height <= OverlapTolerancePixels)
+                {
+                    continue;
+                }
+
                 for (int rightIndex = leftIndex + 1; rightIndex < items.Count; rightIndex++)
                 {
+                    if (++pairChecks > MaxOverlapPairChecks)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
                     MeasuredText left = items[leftIndex];
                     MeasuredText right = items[rightIndex];
                     if (left.Key == right.Key) continue;
 
-                    Rect overlap = left.Bounds.Intersect(right.Bounds);
+                    Rect overlap = leftClipped.Intersect(right.Bounds.Intersect(canvas));
                     if (overlap.Width <= OverlapTolerancePixels || overlap.Height <= OverlapTolerancePixels)
                     {
                         continue;
@@ -728,6 +793,12 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                 }
                 else
                 {
+                    if (emittedRuns + runs.Count >= MaxOverlapRuns)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
                     runs[pair.Key] = new OverlapRun(
                         pair.Key,
                         index,
@@ -739,10 +810,17 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         }
 
         foreach (OverlapRun run in runs.Values) Add(run);
+        if (truncated)
+        {
+            warnings.Add(
+                $"Text overlap scan stopped after reaching the scan budget ({MaxOverlapPairChecks} pair checks / {MaxOverlapRuns} findings); overlap findings may be incomplete.");
+        }
+
         return;
 
         void Add(OverlapRun run)
         {
+            emittedRuns++;
             findings.Add(new SceneCheckFinding(
                 SceneCheckCodes.TextOverlap,
                 run.First.ElementId,
@@ -771,6 +849,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
     private static void AddReadingTimeFindings(
         List<SceneCheckFinding> findings,
+        List<SceneCheckUnmeasuredObject> unmeasured,
         Scene scene,
         double windowStart,
         double windowEnd,
@@ -790,18 +869,29 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
             double elementStart = scene.ToWindowTime(element.Range.Start).ToSeconds();
             double elementEnd = scene.ToWindowTime(element.Range.End).ToSeconds();
-            double clampedStart = Math.Max(0, elementStart);
-            double clampedEnd = Math.Min(sceneDuration, elementEnd);
-            double visibleDuration = Math.Max(0, clampedEnd - clampedStart);
-            if (visibleDuration <= 0) continue;
+            double overlapStart = Math.Max(windowStart, elementStart);
+            double overlapEnd = Math.Min(windowEnd, elementEnd);
+            if (overlapEnd <= overlapStart) continue;
 
-            MediaTime midpoint = element.Start.Value
-                                 + MediaTime.FromSeconds(element.Length.Value.ToSeconds() / 2);
-            var context = new CompositionContext(midpoint) { Fonts = fonts };
+            // Evaluate visibility inside the checked window so captions faded out before it are not flagged.
+            MediaTime sampleTime = scene.Start.Value + MediaTime.FromSeconds((overlapStart + overlapEnd) / 2);
+            var context = new CompositionContext(sampleTime) { Fonts = fonts };
             foreach (EngineObject obj in element.Objects)
             {
-                foreach (TextBlock textBlock in EnumerateTextBlocks(obj, context, ignoreIds))
+                foreach (TextBlock textBlock in EnumerateTextBlocks(obj, context, ignoreIds, element, unmeasured))
                 {
+                    // Intersect the text's own TimeRange when narrower than its containing Element, and keep
+                    // full on-screen duration (clamped to the scene) so narrow queries do not undercount it.
+                    TimeRange activeRange = textBlock.TimeRange.Value.Duration > MediaTime.Zero
+                        ? element.Range.Intersect(textBlock.TimeRange.Value)
+                        : element.Range;
+                    double activeStart = Math.Max(0, scene.ToWindowTime(activeRange.Start).ToSeconds());
+                    double activeEnd = Math.Min(sceneDuration, scene.ToWindowTime(activeRange.End).ToSeconds());
+                    if (activeEnd <= windowStart || activeStart >= windowEnd) continue;
+
+                    double visibleDuration = Math.Max(0, activeEnd - activeStart);
+                    if (visibleDuration <= 0) continue;
+
                     string? text = textBlock.Text.Evaluate(context);
                     if (string.IsNullOrWhiteSpace(text)) continue;
 
@@ -820,7 +910,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                         textBlock.Id.Value.ToString(),
                         null,
                         null,
-                        new SceneCheckTimeRange(Round(clampedStart), Round(clampedEnd)),
+                        new SceneCheckTimeRange(Round(activeStart), Round(activeEnd)),
                         $"visible {N(visibleDuration)} s for {DescribeTextUnits(cjkCharacters, words)}",
                         $"about {N(referenceSeconds)} s at 4 CJK characters per second plus 0.3 s per word",
                         null,
@@ -840,10 +930,12 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
     {
         if (coverage.Count == 0) return;
 
+        bool reportedFirstFrame = false;
         if (windowStart == 0
             && sampleTimes[0] == MediaTime.Zero
             && coverage[0].ForegroundPixels == 0)
         {
+            reportedFirstFrame = true;
             findings.Add(new SceneCheckFinding(
                 SceneCheckCodes.FirstFrameEmpty,
                 null,
@@ -874,7 +966,22 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
             int end = index;
             index++;
-            if (start == 0 || end == coverage.Count - 1) continue;
+
+            // Avoid duplicating a single-sample empty first frame already emitted as first_frame_empty.
+            if (reportedFirstFrame && start == 0 && end == 0) continue;
+
+            bool touchesStart = start == 0;
+            bool touchesEnd = end == coverage.Count - 1;
+            string reference = touchesStart || touchesEnd
+                ? "foreground pixels within the checked window"
+                : "foreground pixels in the samples before and after the gap";
+            string detail = (touchesStart, touchesEnd) switch
+            {
+                (true, true) => "Entire checked window rendered blank.",
+                (true, false) => "Leading blank stretch at the start of the checked window.",
+                (false, true) => "Trailing blank stretch reaching the end of the checked window.",
+                (false, false) => "Interior blank gap between visible frames."
+            };
 
             findings.Add(new SceneCheckFinding(
                 SceneCheckCodes.BlankSpan,
@@ -886,10 +993,11 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                     Round(sampleTimes[start].ToSeconds()),
                     Round(sampleTimes[end].ToSeconds())),
                 $"0 foreground pixels across {end - start + 1} consecutive samples",
-                "foreground pixels in the samples before and after the gap",
+                reference,
                 null,
                 end - start + 1,
-                start == end));
+                start == end,
+                detail));
         }
     }
 
@@ -983,7 +1091,6 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             ? options.SilenceMinDurationSeconds
             : AudioLoudnessOptions.DefaultSilenceMinDurationSeconds;
         MediaTime silenceMinimum = MediaTime.FromSeconds(silenceMinDurationSeconds);
-        double silenceAmplitude = Math.Pow(10, silenceThresholdDb / 20);
 
         var missingService = new MissingMediaService(fonts, decoders);
         IReadOnlyList<MissingMedia> missingMedia = await missingService
@@ -991,22 +1098,19 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             .ConfigureAwait(false);
 
         var reportedMissing = new HashSet<(Guid ElementId, string? ObjectId, string Media)>();
-        var audioFlaggedElements = new HashSet<(Guid ElementId, string? ObjectId)>();
+        var audioFlaggedElements = new HashSet<Guid>();
 
         foreach (MissingMedia media in missingMedia)
         {
-            bool audioMissing = media.Kind == MissingMediaKind.Sound
-                                || (media.Kind == MissingMediaKind.Video
-                                    && media.References.Any(reference =>
-                                        reference.Element is { } element
-                                        && SilenceWaveform.HasAnalyzableAudio(element)));
-            if (!audioMissing)
+            bool isSoundMedia = media.Kind == MissingMediaKind.Sound;
+            if (!isSoundMedia && media.Kind != MissingMediaKind.Video)
             {
                 warnings.Add(
                     $"Missing {media.Kind.ToString().ToLowerInvariant()} media '{media.Name}' is not part of the audio checks.");
                 continue;
             }
 
+            bool matchedAnyAudioReference = false;
             bool reported = false;
             foreach (MissingMediaReference reference in media.References)
             {
@@ -1018,33 +1122,83 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                     continue;
                 }
 
-                EngineObject? audioObject = FindAudioObject(element, media.ExpectedUri);
-                if (audioObject is not null && ignoreIds.Contains(audioObject.Id.Value)) continue;
-                string? objectId = audioObject?.Id.Value.ToString();
-                string mediaKey = media.ExpectedUri?.AbsoluteUri ?? media.Name;
-                if (!reportedMissing.Add((element.Id.Value, objectId, mediaKey))) continue;
+                // Walk enabled, non-ignored audio objects (skipping ignored SoundGroups too). For MissingMediaKind.Video,
+                // only treat it as an audio failure when an enabled audio source actually references this URI.
+                EngineObject[] matchingSources =
+                [
+                    .. EnumerateAudioObjects(element.Objects, ignoreIds)
+                        .Where(obj => media.ExpectedUri is not null && ReferencesUri(obj, media.ExpectedUri))
+                ];
+                if (matchingSources.Length == 0)
+                {
+                    // Check if a matching source existed but was ignored or disabled: skip silently for Sound,
+                    // and treat Video without any matching audio source as non-audio media.
+                    if (isSoundMedia
+                        && media.ExpectedUri is not null
+                        && EnumerateAudioObjects(element.Objects, null).Any(obj => ReferencesUri(obj, media.ExpectedUri)))
+                    {
+                        matchedAnyAudioReference = true;
+                        continue;
+                    }
 
-                audioFlaggedElements.Add((element.Id.Value, objectId));
-                audioFlaggedElements.Add((element.Id.Value, null));
-                reported = true;
+                    if (!isSoundMedia) continue;
 
-                TimeRange range = element.Range.Intersect(absoluteWindow);
-                findings.Add(new SceneCheckFinding(
-                    SceneCheckCodes.AudioMissingOrUnreadable,
-                    element.Id.Value.ToString(),
-                    objectId,
-                    null,
-                    null,
-                    ToSceneRange(scene, range, windowStart, windowEnd),
-                    $"missing or unreadable {media.Kind.ToString().ToLowerInvariant()} source '{media.Name}'",
-                    "a readable audio source within the checked window",
-                    null,
-                    null,
-                    false,
-                    media.ExpectedUri?.LocalPath));
+                    // Sound reference without a resolved matching object: report at element level.
+                    string mediaKey = media.ExpectedUri?.AbsoluteUri ?? media.Name;
+                    if (!reportedMissing.Add((element.Id.Value, null, mediaKey))) continue;
+                    matchedAnyAudioReference = true;
+                    audioFlaggedElements.Add(element.Id.Value);
+                    reported = true;
+                    TimeRange range = element.Range.Intersect(absoluteWindow);
+                    findings.Add(new SceneCheckFinding(
+                        SceneCheckCodes.AudioMissingOrUnreadable,
+                        element.Id.Value.ToString(),
+                        null,
+                        null,
+                        null,
+                        ToSceneRange(scene, range, windowStart, windowEnd),
+                        $"missing or unreadable {media.Kind.ToString().ToLowerInvariant()} source '{media.Name}'",
+                        "a readable audio source within the checked window",
+                        null,
+                        null,
+                        false,
+                        media.ExpectedUri?.LocalPath));
+                    continue;
+                }
+
+                matchedAnyAudioReference = true;
+                foreach (EngineObject audioObject in matchingSources)
+                {
+                    string objectId = audioObject.Id.Value.ToString();
+                    string mediaKey = media.ExpectedUri?.AbsoluteUri ?? media.Name;
+                    if (!reportedMissing.Add((element.Id.Value, objectId, mediaKey))) continue;
+
+                    audioFlaggedElements.Add(element.Id.Value);
+                    reported = true;
+
+                    TimeRange range = element.Range.Intersect(absoluteWindow);
+                    findings.Add(new SceneCheckFinding(
+                        SceneCheckCodes.AudioMissingOrUnreadable,
+                        element.Id.Value.ToString(),
+                        objectId,
+                        null,
+                        null,
+                        ToSceneRange(scene, range, windowStart, windowEnd),
+                        $"missing or unreadable {media.Kind.ToString().ToLowerInvariant()} source '{media.Name}'",
+                        "a readable audio source within the checked window",
+                        null,
+                        null,
+                        false,
+                        media.ExpectedUri?.LocalPath));
+                }
             }
 
-            if (!reported && media.References.All(reference => reference.Element is null))
+            if (!isSoundMedia && !matchedAnyAudioReference)
+            {
+                warnings.Add(
+                    $"Missing {media.Kind.ToString().ToLowerInvariant()} media '{media.Name}' is not part of the audio checks.");
+            }
+            else if (isSoundMedia && !reported && media.References.All(reference => reference.Element is null))
             {
                 warnings.Add($"Missing audio media '{media.Name}' is not referenced by an element.");
             }
@@ -1056,21 +1210,27 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             if (!element.IsEnabled.Value
                 || ignoreIds.Contains(element.Id.Value)
                 || !element.Range.Intersects(absoluteWindow)
+                || audioFlaggedElements.Contains(element.Id.Value)
                 || !SilenceWaveform.HasAnalyzableAudio(element))
             {
                 continue;
             }
 
-            EngineObject? audioObject = FindAudioObject(element, expectedUri: null);
-            if (audioObject is not null && ignoreIds.Contains(audioObject.Id.Value)) continue;
-            string? objectId = audioObject?.Id.Value.ToString();
-            if (audioFlaggedElements.Contains((element.Id.Value, objectId))
-                || audioFlaggedElements.Contains((element.Id.Value, null)))
-            {
-                continue;
-            }
+            EngineObject[] audioObjects = [.. EnumerateAudioObjects(element.Objects, ignoreIds)];
+            if (audioObjects.Length == 0) continue;
 
-            int chunkCount = SilenceWaveform.GetChunkCount(element.Range.Duration);
+            // SilenceWaveform composes the element's audio flow; attach an objectId only when a single enabled
+            // source represents that mix, and report at element level when multiple enabled sources contribute.
+            EngineObject[] allEnabledAudio = [.. EnumerateAudioObjects(element.Objects, null)];
+            string? objectId = allEnabledAudio.Length == 1 && audioObjects.Length == 1
+                ? audioObjects[0].Id.Value.ToString()
+                : null;
+
+            TimeRange playedRange = element.Range.Intersect(absoluteWindow);
+            double playedDuration = playedRange.Duration.ToSeconds();
+            if (playedDuration < silenceMinDurationSeconds - Epsilon) continue;
+
+            int chunkCount = SilenceWaveform.GetChunkCount(playedRange.Duration);
             var chunks = new WaveformChunk[chunkCount];
             Array.Fill(chunks, new WaveformChunk(-1, float.NaN, float.NaN));
             bool receivedAnyChunk = false;
@@ -1082,7 +1242,8 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                     element,
                     chunkCount,
                     cancellationToken,
-                    decoders: decoders).ConfigureAwait(false))
+                    decoders: decoders,
+                    analysisRange: playedRange).ConfigureAwait(false))
                 {
                     if ((uint)chunk.Index < (uint)chunks.Length)
                     {
@@ -1099,7 +1260,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                     objectId,
                     null,
                     null,
-                    ToSceneRange(scene, element.Range.Intersect(absoluteWindow), windowStart, windowEnd),
+                    ToSceneRange(scene, playedRange, windowStart, windowEnd),
                     "the element's audio could not be read",
                     "a readable audio source within the checked window",
                     null,
@@ -1112,78 +1273,58 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
             IReadOnlyList<TimeRange> silentRanges = SilenceDetector.Detect(
                 chunks,
-                element.Range.Duration,
+                playedRange.Duration,
                 silenceThresholdDb,
                 silenceMinimum,
                 padding: MediaTime.Zero);
 
-            double elementStart = scene.ToWindowTime(element.Range.Start).ToSeconds();
-            double elementEnd = elementStart + element.Range.Duration.ToSeconds();
-            double playedStart = Math.Max(elementStart, windowStart);
-            double playedEnd = Math.Min(elementEnd, windowEnd);
-            double playedDuration = Math.Max(0, playedEnd - playedStart);
-            if (playedDuration <= 0) continue;
-
-            double silentDuration = 0;
+            double playedStart = scene.ToWindowTime(playedRange.Start).ToSeconds();
+            double binDuration = playedDuration / chunks.Length;
             foreach (TimeRange silent in silentRanges)
             {
-                double start = Math.Max(playedStart, elementStart + silent.Start.ToSeconds());
-                double end = Math.Min(playedEnd, elementStart + silent.End.ToSeconds());
-                if (end > start) silentDuration += end - start;
-            }
+                double silentStart = Math.Max(windowStart, playedStart + silent.Start.ToSeconds());
+                double silentEnd = Math.Min(windowEnd, playedStart + silent.End.ToSeconds());
+                double silentDuration = silentEnd - silentStart;
+                if (silentDuration < silenceMinDurationSeconds - Epsilon) continue;
 
-            double binDuration = element.Range.Duration.ToSeconds() / chunks.Length;
-            int validChunksInWindow = 0;
-            double maxPeak = 0;
-            foreach (WaveformChunk chunk in chunks)
-            {
-                if (!float.IsFinite(chunk.MinValue) || !float.IsFinite(chunk.MaxValue)) continue;
-                double start = Math.Max(playedStart, elementStart + (chunk.Index * binDuration));
-                double end = Math.Min(playedEnd, elementStart + ((chunk.Index + 1) * binDuration));
-                if (end <= start) continue;
-                validChunksInWindow++;
-                maxPeak = Math.Max(maxPeak, Math.Max(Math.Abs(chunk.MinValue), Math.Abs(chunk.MaxValue)));
-            }
+                double maxPeak = 0;
+                foreach (WaveformChunk chunk in chunks)
+                {
+                    if (!float.IsFinite(chunk.MinValue) || !float.IsFinite(chunk.MaxValue)) continue;
+                    double chunkStart = playedStart + (chunk.Index * binDuration);
+                    double chunkEnd = playedStart + ((chunk.Index + 1) * binDuration);
+                    if (chunkEnd <= silentStart || chunkStart >= silentEnd) continue;
+                    maxPeak = Math.Max(maxPeak, Math.Max(Math.Abs(chunk.MinValue), Math.Abs(chunk.MaxValue)));
+                }
 
-            bool mostlySilent = silentDuration / playedDuration >= 0.95;
-            bool belowThreshold = validChunksInWindow > 0 && maxPeak <= silenceAmplitude;
-            if (playedDuration < silenceMinDurationSeconds - Epsilon || (!mostlySilent && !belowThreshold))
-            {
-                continue;
+                findings.Add(new SceneCheckFinding(
+                    SceneCheckCodes.AudioClipSilent,
+                    element.Id.Value.ToString(),
+                    objectId,
+                    null,
+                    null,
+                    new SceneCheckTimeRange(Round(silentStart), Round(silentEnd)),
+                    $"silent {N(silentDuration)} s of {N(playedDuration)} s played; peak {FormatPeak(maxPeak)}",
+                    $"silence at or below {N(silenceThresholdDb)} dBFS for at least {N(silenceMinDurationSeconds)} s",
+                    null,
+                    null,
+                    false,
+                    $"{Describe(element)} plays a silent part of its audio."));
             }
-
-            findings.Add(new SceneCheckFinding(
-                SceneCheckCodes.AudioClipSilent,
-                element.Id.Value.ToString(),
-                objectId,
-                null,
-                null,
-                new SceneCheckTimeRange(Round(playedStart), Round(playedEnd)),
-                $"silent {N(silentDuration)} s of {N(playedDuration)} s played; peak {FormatPeak(maxPeak)}",
-                $"silence at or below {N(silenceThresholdDb)} dBFS for at least {N(silenceMinDurationSeconds)} s",
-                null,
-                null,
-                false,
-                $"{Describe(element)} plays a silent part of its audio."));
         }
 
         return (findings, warnings);
     }
 
-    private static EngineObject? FindAudioObject(Element element, Uri? expectedUri)
-    {
-        foreach (EngineObject obj in EnumerateAudioObjects(element.Objects))
-        {
-            if (expectedUri is null || ReferencesUri(obj, expectedUri)) return obj;
-        }
-
-        return null;
-    }
-
-    private static IEnumerable<EngineObject> EnumerateAudioObjects(IEnumerable<EngineObject> objects)
+    private static IEnumerable<EngineObject> EnumerateAudioObjects(
+        IEnumerable<EngineObject> objects,
+        IReadOnlySet<Guid>? ignoreIds)
     {
         foreach (EngineObject obj in objects)
         {
+            if (!obj.IsEnabled.Value) continue;
+            if (ignoreIds is not null && ignoreIds.Contains(obj.Id.Value)) continue;
+
             if (obj is SourceSound or SceneSound) yield return obj;
             IEnumerable<EngineObject> children = obj switch
             {
@@ -1192,7 +1333,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             };
             foreach (EngineObject child in children)
             {
-                foreach (EngineObject nested in EnumerateAudioObjects(new[] { child }))
+                foreach (EngineObject nested in EnumerateAudioObjects([child], ignoreIds))
                 {
                     yield return nested;
                 }
@@ -1358,6 +1499,8 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         public List<double> ChangedRatios { get; } = [];
 
         public Dictionary<TextKey, VisibleText> VisibleTexts { get; } = [];
+
+        public List<SceneCheckUnmeasuredObject> Unmeasured { get; } = [];
 
         public List<string> Warnings { get; } = [];
     }

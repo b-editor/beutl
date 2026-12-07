@@ -675,22 +675,38 @@ public class Renderer : IRenderer
         return MapOutOfDrawable(renderer.Measure().QueryBounds, child.Path);
     }
 
-    private static Rect MapOutOfDrawable(Rect bounds, RenderNode[] path)
+    private static Rect MapOutOfDrawable(Rect bounds, RenderNode[] path, Matrix? initialTransform = null)
     {
+        Matrix pending = initialTransform ?? Matrix.Identity;
+        bool hasPending = initialTransform.HasValue;
         for (int i = path.Length - 1; i >= 0; i--)
         {
             switch (path[i])
             {
                 case RectClipRenderNode { Operation: ClipOperation.Intersect } clip:
+                    if (hasPending)
+                    {
+                        bounds = bounds.TransformToAABB(pending);
+                        pending = Matrix.Identity;
+                        hasPending = false;
+                    }
+
                     bounds = bounds.Intersect(clip.Clip);
                     break;
                 case TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform:
-                    bounds = bounds.TransformToAABB(transform.Transform);
+                    pending *= transform.Transform;
+                    hasPending = true;
                     break;
                 case DrawableGroup.CustomTransformRenderNode group:
-                    bounds = bounds.TransformToAABB(group.Matrix);
+                    pending *= group.Matrix;
+                    hasPending = true;
                     break;
             }
+        }
+
+        if (hasPending)
+        {
+            bounds = bounds.TransformToAABB(pending);
         }
 
         return bounds;
@@ -707,6 +723,31 @@ public class Renderer : IRenderer
         if (Array.Exists(child.Path, static node => node is DrawableGroup.CustomTransformRenderNode))
         {
             child.Owner.GetBounds();
+        }
+
+        // Compose the drawable's own affine transform with enclosing group/decorator transforms before computing
+        // an axis-aligned bounding box so canceling rotations (e.g. +45° inside -45°) do not inflate the result.
+        if (child.Node.Children is [BlendModeRenderNode
+            {
+                Children: [TransformRenderNode { TransformOperator: TransformOperator.Prepend } localTransform],
+            }]
+            && !localTransform.Transform.ContainsPerspective())
+        {
+            Rect localBounds = default;
+            bool hasBounds = false;
+            foreach (RenderNode content in localTransform.Children)
+            {
+                using RenderNodeRenderer contentRenderer = CreateEntryRenderer(content);
+                RenderNodeMeasurement measurement = contentRenderer.Measure();
+                if (!measurement.HasFragments) continue;
+                localBounds = hasBounds ? localBounds.Union(measurement.QueryBounds) : measurement.QueryBounds;
+                hasBounds = true;
+            }
+
+            if (hasBounds)
+            {
+                return MapOutOfDrawable(localBounds, child.Path, localTransform.Transform);
+            }
         }
 
         using RenderNodeRenderer renderer = CreateEntryRenderer(child.Node);

@@ -11,7 +11,7 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class RenderTools
 {
     [McpServerTool(Name = "check_scene", ReadOnly = true)]
-    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, and audio findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, static stretches, missing or unreadable audio, and audio clips playing silence. Reports each finding as a code with the Element/object IDs, time range, measured value, and the reference it was compared with. Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
+    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, and audio findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, static stretches, missing or unreadable audio, and audio clips playing silence. Reports each finding as a code with its time range, measured value, and reference, plus Element/object IDs for element- and object-scoped findings (omitted for scene-wide findings such as first_frame_empty, blank_span, and static_stretch). Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
     public ValueTask<ToolResult<CheckSceneResponse>> CheckScene(
         [Description("Start of the checked window in seconds from the scene's visible start. Defaults to 0.")]
         double startSeconds = 0,

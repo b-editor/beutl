@@ -216,6 +216,10 @@ public sealed class CheckSceneTests
         Element second = AddElement(scene, 1.5, 1.5);
         second.AddObject(CreateFullFrameRect(160, 90, Colors.White));
 
+        // A full-length audio-only soundtrack must not hide the short visual gap between cuts.
+        Element soundtrack = AddElement(scene, 0, 3);
+        soundtrack.AddObject(new SourceSound());
+
         CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
         {
             Checks = [SceneCheckCategories.BlankFrames],
@@ -345,6 +349,34 @@ public sealed class CheckSceneTests
             IgnoreIds = new HashSet<Guid> { silentSound.Id.Value }
         });
         Assert.That(ignoredAudio.Findings.Any(item => item.Code == SceneCheckCodes.AudioClipSilent), Is.False);
+
+        // Ignoring a SoundGroup suppresses silence findings from its nested sources too.
+        Scene groupedScene = CreateScene(160, 90, 2);
+        groupedScene.SampleRate.Value = SampleRate;
+        string groupedPath = Path.Combine(_directory, "grouped-silent.wav");
+        WriteWave(groupedPath, levelDb: null, seconds: 2);
+        Element groupedElement = AddElement(groupedScene, 0, 2);
+        var silentSource = new SoundSource();
+        silentSource.ReadFrom(new Uri(groupedPath));
+        var groupedSound = new SourceSound { Source = { Value = silentSource } };
+        var soundGroup = new SoundGroup();
+        soundGroup.Children.Add(groupedSound);
+        groupedElement.AddObject(soundGroup);
+
+        CheckSceneResponse ignoredGroup = await AnalyzeAsync(groupedScene, new SceneCheckOptions
+        {
+            Checks = [SceneCheckCategories.Audio],
+            IgnoreIds = new HashSet<Guid> { soundGroup.Id.Value }
+        });
+        Assert.That(ignoredGroup.Findings.Any(item => item.Code == SceneCheckCodes.AudioClipSilent), Is.False);
+
+        // Disabled audio objects must not produce silence findings.
+        groupedSound.IsEnabled.Value = false;
+        CheckSceneResponse disabledAudio = await AnalyzeAsync(groupedScene, new SceneCheckOptions
+        {
+            Checks = [SceneCheckCategories.Audio]
+        });
+        Assert.That(disabledAudio.Findings.Any(item => item.Code == SceneCheckCodes.AudioClipSilent), Is.False);
     }
 
     [Test]

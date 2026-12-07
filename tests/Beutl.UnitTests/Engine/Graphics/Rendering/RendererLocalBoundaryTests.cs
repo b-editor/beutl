@@ -259,6 +259,35 @@ public class RendererLocalBoundaryTests
         AssertRect(halfScale!.Value, fullScale!.Value);
     }
 
+    // Nested +45° and -45° rotations cancel out; composing transforms before AABB keeps the upright size intact.
+    [Test]
+    public void Boundary_OfCancelingNestedRotations_DoesNotInflateAabb()
+    {
+        var rect = new RectShape
+        {
+            Width = { Value = 40 },
+            Height = { Value = 10 },
+            AlignmentX = { Value = AlignmentX.Center },
+            AlignmentY = { Value = AlignmentY.Center },
+            Fill = { Value = Brushes.White }
+        };
+        var inner = new DrawableGroup();
+        inner.Children.Add(rect);
+        inner.Transform.Value = new RotationTransform(45);
+        var outer = new DrawableGroup();
+        outer.Children.Add(inner);
+        outer.Transform.Value = new RotationTransform(-45);
+
+        Rect? bounds = QueryFrame(Width, Height, renderer => renderer.GetBoundary(rect), outer);
+
+        Assert.That(bounds, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(bounds!.Value.Width, Is.EqualTo(40).Within(0.5));
+            Assert.That(bounds.Value.Height, Is.EqualTo(10).Within(0.5));
+        });
+    }
+
     private static T QueryFrameAtScale<T>(int width, int height, float renderScale, Func<Renderer, T> query, params Drawable[] drawables)
         => RenderThread.Dispatcher.Invoke(() =>
         {
