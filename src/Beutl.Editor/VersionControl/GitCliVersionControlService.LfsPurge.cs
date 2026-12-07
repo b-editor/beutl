@@ -160,6 +160,8 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
         bool rewritten = false;
         IReadOnlyList<LfsPurgeRefSnapshot>? rewrittenRefs = null;
+        IReadOnlyDictionary<string, string>? pushSources = null;
+        bool pushStarted = false;
         try
         {
             await File.WriteAllBytesAsync(
@@ -205,12 +207,15 @@ internal sealed partial class GitCliVersionControlService
                 }
 
                 progress?.Report(Strings.VersionControl_ForcePushingLfsHistory);
+                pushSources = CreateLfsPurgeSourceMap(
+                    preview.Refs,
+                    rewrittenRefs ?? []);
+                pushStarted = true;
                 await PushLfsPurgeRefsAsync(
                         repository,
                         runner,
                         preview.PushTargets,
-                        preview.Refs,
-                        rewrittenRefs ?? [],
+                        pushSources,
                         preview.PushUrl.Length > 0 ? preview.PushUrl : currentPushUrl,
                         CancellationToken.None)
                     .ConfigureAwait(false);
@@ -218,36 +223,51 @@ internal sealed partial class GitCliVersionControlService
         }
         catch (Exception ex)
         {
-            if (rewritten || await HasLfsPurgeOriginalRefsAsync(repository, runner, CancellationToken.None)
-                    .ConfigureAwait(false))
+            bool published = pushStarted
+                             && pushSources is not null
+                             && await RemoteHasLfsPurgeTargetsAsync(
+                                     repository,
+                                     runner,
+                                     preview.PushTargets,
+                                     pushSources,
+                                     CancellationToken.None)
+                                 .ConfigureAwait(false);
+            if (!published)
             {
-                try
+                if (rewritten || await HasLfsPurgeOriginalRefsAsync(repository, runner, CancellationToken.None)
+                        .ConfigureAwait(false))
                 {
-                    IReadOnlyList<LfsPurgeRefSnapshot> rewrittenSnapshots = rewrittenRefs
-                        ?? await GetLfsPurgeRewrittenRefsAsync(
+                    try
+                    {
+                        IReadOnlyList<LfsPurgeRefSnapshot> rewrittenSnapshots = rewrittenRefs
+                            ?? await GetLfsPurgeRewrittenRefsAsync(
+                                    repository,
+                                    runner,
+                                    preview.Refs,
+                                    CancellationToken.None)
+                                .ConfigureAwait(false);
+                        await RestoreLfsPurgeRefsAsync(
                                 repository,
                                 runner,
                                 preview.Refs,
+                                rewrittenSnapshots,
                                 CancellationToken.None)
                             .ConfigureAwait(false);
-                    await RestoreLfsPurgeRefsAsync(
-                            repository,
-                            runner,
-                            preview.Refs,
-                            rewrittenSnapshots,
-                            CancellationToken.None)
-                        .ConfigureAwait(false);
+                    }
+                    catch (Exception rollbackFailure)
+                    {
+                        throw new AggregateException(
+                            "The history rewrite failed and the original refs could not be restored.",
+                            ex,
+                            rollbackFailure);
+                    }
                 }
-                catch (Exception rollbackFailure)
-                {
-                    throw new AggregateException(
-                        "The history rewrite failed and the original refs could not be restored.",
-                        ex,
-                        rollbackFailure);
-                }
+
+                throw;
             }
 
-            throw;
+            // The atomic push reached the remote even though the client lost the acknowledgement.
+            // Keep the rewritten local refs and finish the local cleanup.
         }
         finally
         {
@@ -849,14 +869,9 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
     }
 
-    private static async Task PushLfsPurgeRefsAsync(
-        RepositoryInfo repository,
-        IGitCliRunner runner,
-        IReadOnlyList<LfsPurgePushTarget> targets,
+    private static Dictionary<string, string> CreateLfsPurgeSourceMap(
         IReadOnlyList<LfsPurgeRefSnapshot> originalRefs,
-        IReadOnlyList<LfsPurgeRefSnapshot> rewrittenRefs,
-        string pushUrl,
-        CancellationToken cancellationToken)
+        IReadOnlyList<LfsPurgeRefSnapshot> rewrittenRefs)
     {
         var sources = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (LfsPurgeRefSnapshot snapshot in originalRefs)
@@ -869,6 +884,73 @@ internal sealed partial class GitCliVersionControlService
             sources[snapshot.RefName] = snapshot.ObjectName;
         }
 
+        return sources;
+    }
+
+    private static async Task<bool> RemoteHasLfsPurgeTargetsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<LfsPurgePushTarget> targets,
+        IReadOnlyDictionary<string, string> sources,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            GitCommandResult remote = await runner.RunAsync(
+                    repository,
+                    ["ls-remote", "--heads", "--tags", "origin"],
+                    new GitCommandOptions(GitCommandExecutionKind.Network),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            var remoteRefs = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string rawLine in remote.Stdout.Split('\n'))
+            {
+                string line = rawLine.TrimEnd('\r');
+                int separator = line.IndexOf('\t');
+                if (separator <= 0 || separator == line.Length - 1)
+                {
+                    continue;
+                }
+
+                string objectName = line[..separator];
+                string refName = line[(separator + 1)..];
+                if (!refName.EndsWith("^{}", StringComparison.Ordinal))
+                {
+                    remoteRefs[refName] = objectName;
+                }
+            }
+
+            foreach (LfsPurgePushTarget target in targets)
+            {
+                if (!sources.TryGetValue(target.SourceRef, out string? sourceObject)
+                    || !remoteRefs.TryGetValue(target.DestinationRef, out string? remoteObject)
+                    || !string.Equals(
+                        sourceObject,
+                        remoteObject,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is GitOperationException
+                                   or IOException
+                                   or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static async Task PushLfsPurgeRefsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<LfsPurgePushTarget> targets,
+        IReadOnlyDictionary<string, string> sources,
+        string pushUrl,
+        CancellationToken cancellationToken)
+    {
         var arguments = new List<string>(s_lfsUploadAgentOverrides)
         {
             "push",
