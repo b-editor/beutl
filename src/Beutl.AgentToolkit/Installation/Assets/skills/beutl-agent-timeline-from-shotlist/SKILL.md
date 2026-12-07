@@ -39,11 +39,11 @@ Start with `AlignmentX=Center` and `AlignmentY=Center`, then choose each axis in
 
 ## Sound
 
-- Use `analyze_audio_rhythm` to place cuts and hits on the music's beats and onsets.
+- Use `analyze_audio_rhythm` to place cuts and hits on the music's beats and onsets. Unlike scene-window tool times, it returns file-relative times; map them onto the timeline as `Start + (fileTime - OffsetPosition) / (Speed / 100)` (where `Speed` is a percentage, `100` = 1x).
 - Measure the mix with `measure_audio_loudness` after mix changes, and check the exported file's `audioIntegratedLufs` and `audioTruePeakDbtp` from `export_video` (or `measure_audio_loudness(path: ...)`), because lossy encoding can raise true peak above the mix's.
-- Compare against the delivery target (for example, around -14 LUFS for web video, -16 LUFS for podcasts, or -23 LUFS for broadcast, with true peak at or below -1 dBTP).
+- Compare against the delivery target (for example, around -14 LUFS for web video, -16 LUFS for podcasts, or -23 LUFS for broadcast, with true peak at or below -1 dBTP). Null loudness fields are expected for silent or very quiet audio, so confirm whether silence is intended before changing the mix.
 - Fix levels in the mix rather than post-processing the export; do not normalize individual sound effects to the program loudness target, and do not remove intended silence to satisfy a meter.
-- Because agents cannot listen to rendered audio, state in the final report that the sound was measured rather than heard.
+- Because agents cannot listen to rendered audio, report which audio measurements succeeded—noting that sound was measured rather than heard—and state why any audio could not be measured or remains unverified.
 
 ## Output
 
