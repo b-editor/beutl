@@ -128,7 +128,7 @@ public class VersionControlTabViewTests
         coordinator.Setup(x => x.PruneLfsFilesAsync(
                 It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new LfsPruneResult(2));
-        coordinator.Setup(x => x.PurgeUnusedLfsFilesFromRemoteAsync(
+        coordinator.Setup(x => x.CompactHistoryAsync(
                 It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         using MockedVersionControlTab tab = await MockedVersionControlTab.CreateAsync(
@@ -177,13 +177,13 @@ public class VersionControlTabViewTests
                 Assert.That(remoteItem.IsVisible, Is.True);
                 Assert.That(
                     remoteItem.Command,
-                    Is.SameAs(tab.ViewModel.DeleteUnusedLfsFilesFromRemoteCommand));
+                    Is.SameAs(tab.ViewModel.CompactHistoryCommand));
                 Assert.That(remoteItem.Text, Is.EqualTo(Strings.VersionControl_CompactHistory));
                 Assert.That(remoteItem.IsEnabled, Is.True);
             });
             remoteItem.Command!.Execute(null);
             await WaitUntilAsync(() => coordinator.Invocations.Any(invocation =>
-                invocation.Method.Name == nameof(IProjectVersionControlCoordinator.PurgeUnusedLfsFilesFromRemoteAsync)));
+                invocation.Method.Name == nameof(IProjectVersionControlCoordinator.CompactHistoryAsync)));
 
             flyout.Hide();
             tab.ViewModel.IsLfsMaintenanceRunning.Value = true;
@@ -420,7 +420,7 @@ public class VersionControlTabViewTests
         TestShell.VersionControl.ConfirmLfsPurgeAsync = (_, _) => Task.FromResult(true);
         try
         {
-            bool purged = await TestShell.VersionControl.PurgeUnusedLfsFilesFromRemoteAsync(
+            bool purged = await TestShell.VersionControl.CompactHistoryAsync(
                 null,
                 CancellationToken.None);
             Assert.That(purged, Is.True);

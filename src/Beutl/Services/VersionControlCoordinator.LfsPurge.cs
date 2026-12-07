@@ -7,7 +7,7 @@ namespace Beutl.Services;
 
 internal partial class VersionControlCoordinator
 {
-    private Task<bool> RunLfsPurgeCycleAsync(
+    private Task<bool> RunHistoryCompactionCycleAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken)
     {
@@ -17,7 +17,7 @@ internal partial class VersionControlCoordinator
                 Project project = GetOpenProject();
                 string projectFile = GetProjectFile(project);
                 IProjectVersionControlBackend service = GetTrackedBackend();
-                return PurgeUnusedLfsFilesWithinTransitionAsync(
+                return CompactHistoryWithinTransitionAsync(
                     service,
                     project,
                     projectFile,
@@ -28,7 +28,7 @@ internal partial class VersionControlCoordinator
             cancellationToken);
     }
 
-    private async Task<bool> PurgeUnusedLfsFilesWithinTransitionAsync(
+    private async Task<bool> CompactHistoryWithinTransitionAsync(
         IProjectVersionControlBackend service,
         Project project,
         string projectFile,
@@ -113,7 +113,7 @@ internal partial class VersionControlCoordinator
                     CancellationToken.None);
                 await ReopenProjectAsync(transition, projectFile);
                 projectClosed = false;
-                PublishLfsPurgeSuccess(result);
+                PublishHistoryCompactionSuccess(result);
                 return true;
             }
             catch (Exception ex)
@@ -165,7 +165,7 @@ internal partial class VersionControlCoordinator
         }
     }
 
-    private void PublishLfsPurgeSuccess(LfsPurgeResult result)
+    private void PublishHistoryCompactionSuccess(LfsPurgeResult result)
     {
         string message = result switch
         {

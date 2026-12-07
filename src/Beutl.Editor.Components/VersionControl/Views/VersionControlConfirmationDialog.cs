@@ -73,7 +73,7 @@ internal static class VersionControlConfirmationDialog
         RemoteOpResult.HistoryRewritten rewritten)
     {
         ArgumentNullException.ThrowIfNull(rewritten);
-        string branch = FormatUpstreamBranch(rewritten.UpstreamRef);
+        string branch = GitRefName.GetShortName(rewritten.UpstreamRef);
         var content = new StackPanel
         {
             Width = ContentWidth,
@@ -314,19 +314,5 @@ internal static class VersionControlConfirmationDialog
         return unit == 0
             ? string.Format(CultureInfo.CurrentCulture, "{0} {1}", bytes, units[unit])
             : string.Format(CultureInfo.CurrentCulture, "{0:0.#} {1}", value, units[unit]);
-    }
-
-    private static string FormatUpstreamBranch(string upstreamRef)
-    {
-        const string Origin = "refs/remotes/origin/";
-        if (upstreamRef.StartsWith(Origin, StringComparison.Ordinal))
-        {
-            return upstreamRef[Origin.Length..];
-        }
-
-        const string Local = "refs/heads/";
-        return upstreamRef.StartsWith(Local, StringComparison.Ordinal)
-            ? upstreamRef[Local.Length..]
-            : upstreamRef;
     }
 }

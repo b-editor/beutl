@@ -233,7 +233,7 @@ internal partial class VersionControlCoordinator
                     string.Format(
                         CultureInfo.CurrentCulture,
                         Strings.VersionControl_RewrittenUpstreamMissingProjectFormat,
-                        GetUpstreamBranchName(rewritten.UpstreamRef))));
+                        GitRefName.GetShortName(rewritten.UpstreamRef))));
             return new RemoteOpResult.Failed(string.Empty);
         }
 
@@ -465,19 +465,5 @@ internal partial class VersionControlCoordinator
                 Strings.VersionControl,
                 message,
                 NotificationType.Success));
-    }
-
-    private static string GetUpstreamBranchName(string upstreamRef)
-    {
-        const string Origin = "refs/remotes/origin/";
-        if (upstreamRef.StartsWith(Origin, StringComparison.Ordinal))
-        {
-            return upstreamRef[Origin.Length..];
-        }
-
-        const string Local = "refs/heads/";
-        return upstreamRef.StartsWith(Local, StringComparison.Ordinal)
-            ? upstreamRef[Local.Length..]
-            : upstreamRef;
     }
 }

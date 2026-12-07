@@ -287,8 +287,8 @@
                                             </ui:FAMenuFlyoutItem.IsVisible>
                                         </ui:FAMenuFlyoutItem>
                                         <ui:FAMenuFlyoutItem x:Name="CompactHistoryMenuItem"
-                                                             usage:UsageTracking.Feature="VersionControl.DeleteUnusedLfsFilesFromRemoteCommand"
-                                                             Command="{Binding DeleteUnusedLfsFilesFromRemoteCommand}"
+                                                             usage:UsageTracking.Feature="VersionControl.CompactHistoryCommand"
+                                                             Command="{Binding CompactHistoryCommand}"
                                                              Text="{x:Static lang:Strings.VersionControl_CompactHistory}">
                                             <ui:FAMenuFlyoutItem.IconSource>
                                                 <icons:FluentIconSource Icon="History" />

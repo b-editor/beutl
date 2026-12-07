@@ -3640,17 +3640,17 @@ public class VersionControlTabViewModelTests
     {
         Mock<IProjectVersionControlService> service = CreateLfsServiceMock();
         var coordinator = new Mock<IProjectVersionControlCoordinator>();
-        coordinator.Setup(x => x.PurgeUnusedLfsFilesFromRemoteAsync(
+        coordinator.Setup(x => x.CompactHistoryAsync(
                 It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         using var viewModel = CreateViewModel(service.Object, coordinator.Object);
         await viewModel.Initialization;
-        Assert.That(viewModel.DeleteUnusedLfsFilesFromRemoteCommand.CanExecute(), Is.True);
+        Assert.That(viewModel.CompactHistoryCommand.CanExecute(), Is.True);
 
-        viewModel.DeleteUnusedLfsFilesFromRemoteCommand.Execute(null);
-        await WaitForCommandReadyAsync(viewModel.DeleteUnusedLfsFilesFromRemoteCommand);
+        viewModel.CompactHistoryCommand.Execute(null);
+        await WaitForCommandReadyAsync(viewModel.CompactHistoryCommand);
 
-        coordinator.Verify(x => x.PurgeUnusedLfsFilesFromRemoteAsync(
+        coordinator.Verify(x => x.CompactHistoryAsync(
             It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -3671,7 +3671,7 @@ public class VersionControlTabViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.HasWorkingChanges.Value, Is.True);
-            Assert.That(viewModel.DeleteUnusedLfsFilesFromRemoteCommand.CanExecute(), Is.False);
+            Assert.That(viewModel.CompactHistoryCommand.CanExecute(), Is.False);
         });
     }
 
@@ -3684,7 +3684,7 @@ public class VersionControlTabViewModelTests
         using (var viewModel = CreateViewModel(withoutLfs.Object))
         {
             await viewModel.Initialization;
-            Assert.That(viewModel.DeleteUnusedLfsFilesFromRemoteCommand.CanExecute(), Is.False);
+            Assert.That(viewModel.CompactHistoryCommand.CanExecute(), Is.False);
         }
 
         Mock<IProjectVersionControlService> withoutRemote = CreateServiceMock();
@@ -3697,7 +3697,7 @@ public class VersionControlTabViewModelTests
         using (var viewModel = CreateViewModel(withoutRemote.Object))
         {
             await viewModel.Initialization;
-            Assert.That(viewModel.DeleteUnusedLfsFilesFromRemoteCommand.CanExecute(), Is.False);
+            Assert.That(viewModel.CompactHistoryCommand.CanExecute(), Is.False);
         }
     }
 

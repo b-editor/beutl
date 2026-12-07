@@ -135,10 +135,10 @@ internal sealed class VersionControlCoordinators :
         CancellationToken cancellationToken)
         => Current.PruneLfsFilesAsync(progress, cancellationToken);
 
-    public Task<bool> PurgeUnusedLfsFilesFromRemoteAsync(
+    public Task<bool> CompactHistoryAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken)
-        => Current.PurgeUnusedLfsFilesFromRemoteAsync(progress, cancellationToken);
+        => Current.CompactHistoryAsync(progress, cancellationToken);
 
     public Task<bool> CheckUpstreamRewriteAsync(CancellationToken cancellationToken)
         => Current.CheckUpstreamRewriteAsync(cancellationToken);

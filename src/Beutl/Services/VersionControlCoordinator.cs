@@ -232,7 +232,8 @@ internal sealed partial class VersionControlCoordinator :
     internal Func<LfsPurgePreview, CancellationToken, Task<bool>> ConfirmLfsPurgeAsync { get; set; }
 
     internal Func<RemoteOpResult.HistoryRewritten, CancellationToken, Task<bool>>
-        ConfirmRewrittenUpstreamAsync { get; set; }
+        ConfirmRewrittenUpstreamAsync
+    { get; set; }
 
     internal Func<RepositoryInfo, CancellationToken, Task<bool>>
         ConfirmUseEnclosingRepositoryAsync
@@ -398,12 +399,12 @@ internal sealed partial class VersionControlCoordinator :
         });
     }
 
-    public Task<bool> PurgeUnusedLfsFilesFromRemoteAsync(
+    public Task<bool> CompactHistoryAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken = default)
     {
         return RunOnUiThreadAsync(
-            () => RunLfsPurgeCycleAsync(progress, cancellationToken));
+            () => RunHistoryCompactionCycleAsync(progress, cancellationToken));
     }
 
     public void Dispose()

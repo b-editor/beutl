@@ -46,7 +46,7 @@ internal interface IProjectVersionControlCoordinator
     /// refs to origin, and prunes the local objects that are no longer referenced. Returns false when
     /// the user declines, the repository is not ready, or the operation fails.
     /// </summary>
-    Task<bool> PurgeUnusedLfsFilesFromRemoteAsync(
+    Task<bool> CompactHistoryAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken);
 

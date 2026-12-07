@@ -278,7 +278,7 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         ObserveRepositoryAdoption();
         InitializeCommitChanges();
         InitializeWorkingChanges();
-        InitializeDeleteUnusedLfsFilesFromRemoteCommand(canMutate);
+        InitializeCompactHistoryCommand(canMutate);
         BindServiceSource(serviceSource, service);
     }
 
@@ -482,7 +482,7 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
     public AsyncReactiveCommand DeleteUnusedLfsFilesCommand { get; }
 
-    public AsyncReactiveCommand DeleteUnusedLfsFilesFromRemoteCommand { get; private set; } = null!;
+    public AsyncReactiveCommand CompactHistoryCommand { get; private set; } = null!;
 
     public ReactiveCommandSlim CancelRemoteOperationCommand { get; }
 
