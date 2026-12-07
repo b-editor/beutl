@@ -22,6 +22,6 @@ To edit a running Beutl editor, call `list_instances` to identify the requested 
 
 ## Runtime evidence
 
-A schema validates serialized types and properties; it does not establish the visible result. Check relevant frames and, for temporal behavior, playable output. `render_still` reports dimensions, active elements, and pixel measurements. `measure_frame_differences` reports changes and coverage. Dark frames, small occupied areas, and low motion are measurements, not failures.
+A schema validates serialized types and properties; it does not establish the visible result. Check relevant frames and, for temporal behavior, playable output. `render_still` reports dimensions, active elements, and pixel measurements. `measure_frame_differences` reports changes and coverage. `check_scene` sweeps direct and nested text bounds, timing, and audio measurements without a verdict; its findings describe what was measured and the reference it was compared with. Dark frames, small occupied areas, and low motion are measurements, not failures.
 
 If results contradict these contracts, verify the active session and running application version before inventing a workaround. For development only, a matching checkout can help resolve an uncertainty in `Drawable.cs`, `TransformGroup.cs`, `Shape.cs`, `KeyFrameAnimation{T}.cs`, or the toolkit renderer. Production editing continues through runtime evidence. Describe any remaining uncertainty in the conversation; no separate investigation document is required.

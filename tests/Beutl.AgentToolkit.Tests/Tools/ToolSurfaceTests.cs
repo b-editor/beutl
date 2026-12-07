@@ -110,6 +110,7 @@ public sealed class ToolSurfaceTests
             "render_still",
             "render_storyboard",
             "measure_frame_differences",
+            "check_scene",
             "analyze_audio_rhythm",
             "measure_audio_loudness",
             "export_video",
