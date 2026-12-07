@@ -54,6 +54,13 @@ internal sealed class IpcFrameProvider : IFrameProvider
         else
         {
             readBufferIndex = _bufferIndex;
+            // BuildBitmap never leases both slots simultaneously, so if the alternating slot is still
+            // held by an earlier undisposed frame, the opposite slot is guaranteed writable.
+            if (Volatile.Read(ref _slotLeaseActive[readBufferIndex]) != 0)
+            {
+                readBufferIndex = 1 - readBufferIndex;
+            }
+
             var request = IpcMessage.Create(_connection.NextId(), MessageType.RequestFrame,
                 new RequestFrameMessage { FrameIndex = frame, BufferIndex = readBufferIndex });
             response = await _connection.SendAndReceiveAsync(request);

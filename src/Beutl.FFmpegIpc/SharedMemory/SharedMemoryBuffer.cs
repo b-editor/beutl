@@ -20,9 +20,10 @@ public sealed class SharedMemoryBuffer : IDisposable
     private readonly string? _posixName;
     private readonly string? _filePath;
     private readonly bool _ownsBacking;
-    // 1 for the owner of this SharedMemoryBuffer + 1 per active zero-copy lease or POSIX pointer acquisition.
-    private int _refCount = 1;
-    private int _disposed;
+    // Bit 31 = disposed flag; bits 0..30 = live reference count (1 owner + active leases/POSIX pointers).
+    private const int DisposedBit = unchecked((int)0x80000000);
+    private const int RefCountMask = 0x7FFFFFFF;
+    private int _refState = 1;
     private int _posixUnlinked;
 
     private SharedMemoryBuffer(
@@ -141,12 +142,20 @@ public sealed class SharedMemoryBuffer : IDisposable
         }
     }
 
+    internal static void TryUnlinkPosixBackingName(string? name)
+    {
+        if (OperatingSystem.IsMacOS() && !string.IsNullOrEmpty(name))
+        {
+            _ = MacOsShm.ShmUnlink(ToMacOsPosixShmName(name));
+        }
+    }
+
     private bool TryAddRef()
     {
-        int current = Volatile.Read(ref _refCount);
-        while (current > 0)
+        int current = Volatile.Read(ref _refState);
+        while ((current & DisposedBit) == 0 && (current & RefCountMask) > 0)
         {
-            int observed = Interlocked.CompareExchange(ref _refCount, current + 1, current);
+            int observed = Interlocked.CompareExchange(ref _refState, current + 1, current);
             if (observed == current)
                 return true;
 
@@ -253,16 +262,33 @@ public sealed class SharedMemoryBuffer : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        int current = Volatile.Read(ref _refState);
+        while ((current & DisposedBit) == 0)
         {
-            ReleaseRef();
+            int next = (current | DisposedBit) - 1;
+            int observed = Interlocked.CompareExchange(ref _refState, next, current);
+            if (observed == current)
+            {
+                if ((next & RefCountMask) == 0)
+                    ReleaseNativeResources();
+                return;
+            }
+
+            current = observed;
         }
     }
 
     private void ReleaseRef()
     {
-        if (Interlocked.Decrement(ref _refCount) != 0)
-            return;
+        int next = Interlocked.Decrement(ref _refState);
+        if ((next & RefCountMask) == 0)
+        {
+            ReleaseNativeResources();
+        }
+    }
+
+    private void ReleaseNativeResources()
+    {
 
         _accessor?.Dispose();
         _mmf?.Dispose();

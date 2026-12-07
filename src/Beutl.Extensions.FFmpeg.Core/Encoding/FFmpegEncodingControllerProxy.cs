@@ -136,19 +136,44 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
             ?? throw new InvalidOperationException("StartEncodeAck missing payload");
 
         // 共有メモリオープン (ダブルバッファリング: Worker側で作成済み、名前はACKから取得)
-        using var videoBuffer0 = SharedMemoryBuffer.Open(ackPayload.VideoSharedMemoryName, ackPayload.VideoBufferSize);
-        using var videoBuffer1 = SharedMemoryBuffer.Open(ackPayload.VideoSharedMemoryName2, ackPayload.VideoBufferSize);
-        using var audioBuffer0 = SharedMemoryBuffer.Open(ackPayload.AudioSharedMemoryName, ackPayload.AudioBufferSize);
-        using var audioBuffer1 = SharedMemoryBuffer.Open(ackPayload.AudioSharedMemoryName2, ackPayload.AudioBufferSize);
+        SharedMemoryBuffer? videoBuffer0 = null;
+        SharedMemoryBuffer? videoBuffer1 = null;
+        SharedMemoryBuffer? audioBuffer0 = null;
+        SharedMemoryBuffer? audioBuffer1 = null;
+        try
+        {
+            videoBuffer0 = SharedMemoryBuffer.Open(ackPayload.VideoSharedMemoryName, ackPayload.VideoBufferSize);
+            videoBuffer1 = SharedMemoryBuffer.Open(ackPayload.VideoSharedMemoryName2, ackPayload.VideoBufferSize);
+            audioBuffer0 = SharedMemoryBuffer.Open(ackPayload.AudioSharedMemoryName, ackPayload.AudioBufferSize);
+            audioBuffer1 = SharedMemoryBuffer.Open(ackPayload.AudioSharedMemoryName2, ackPayload.AudioBufferSize);
+        }
+        catch
+        {
+            videoBuffer0?.Dispose();
+            videoBuffer1?.Dispose();
+            audioBuffer0?.Dispose();
+            audioBuffer1?.Dispose();
+            // Unlink all advertised POSIX names even on partial open failure so killing the worker cannot leak them.
+            SharedMemoryBuffer.TryUnlinkPosixBackingName(ackPayload.VideoSharedMemoryName);
+            SharedMemoryBuffer.TryUnlinkPosixBackingName(ackPayload.VideoSharedMemoryName2);
+            SharedMemoryBuffer.TryUnlinkPosixBackingName(ackPayload.AudioSharedMemoryName);
+            SharedMemoryBuffer.TryUnlinkPosixBackingName(ackPayload.AudioSharedMemoryName2);
+            throw;
+        }
+
+        using var v0 = videoBuffer0;
+        using var v1 = videoBuffer1;
+        using var a0 = audioBuffer0;
+        using var a1 = audioBuffer1;
 
         // Both endpoints now hold live mappings; unlink macOS POSIX names so SIGKILL never leaks kernel SHM objects.
-        videoBuffer0.UnlinkPosixBackingName();
-        videoBuffer1.UnlinkPosixBackingName();
-        audioBuffer0.UnlinkPosixBackingName();
-        audioBuffer1.UnlinkPosixBackingName();
+        v0.UnlinkPosixBackingName();
+        v1.UnlinkPosixBackingName();
+        a0.UnlinkPosixBackingName();
+        a1.UnlinkPosixBackingName();
 
-        SharedMemoryBuffer[] videoBuffers = [videoBuffer0, videoBuffer1];
-        SharedMemoryBuffer[] audioBuffers = [audioBuffer0, audioBuffer1];
+        SharedMemoryBuffer[] videoBuffers = [v0, v1];
+        SharedMemoryBuffer[] audioBuffers = [a0, a1];
 
         // Dispatch video and audio requests to independent serialized pumps so video prefetch never blocks audio.
         using var loopCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -342,12 +367,11 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         try { loopCts.Cancel(); }
         catch (ObjectDisposedException) { }
 
-        // Bound shutdown wait so a blocked non-cancellable provider read cannot hang error reporting or cancellation.
-        // Late provider completions observe loopCts.IsCancellationRequested / TryWrite == false and dispose cleanly.
-        Task allPumps = Task.WhenAll(videoPump, audioPump);
+        // Wait for both pumps to finish any already-started ReadNextFrame/ReadNextSamples call before returning,
+        // because the caller owns and disposes the providers (and underlying decoders/buffers) once Encode exits.
         try
         {
-            await Task.WhenAny(allPumps, Task.Delay(250));
+            await Task.WhenAll(videoPump, audioPump);
         }
         catch
         {

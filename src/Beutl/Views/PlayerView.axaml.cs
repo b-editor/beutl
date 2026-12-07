@@ -527,17 +527,20 @@ public partial class PlayerView : UserControl
         MediaTime ctxTime = time;
 
         // On paused cache misses (e.g. clicking a newly selected drawable or point-pick placement),
-        // try a bounded RenderThread query so handles update on the first click without stalling the UI
-        // if RenderThread is busy. If RenderThread times out (or playback is active), fall back to
-        // coalesced async delivery.
+        // try a short UI-sized RenderThread query (capped at 50 ms) so handles update on the first click
+        // without risking a multi-second UI freeze if RenderThread is busy. On timeout (or during playback),
+        // fall back to coalesced async delivery.
         if (!vm.IsPlaybackActive)
         {
+            TimeSpan immediateWait = RenderThreadWait < TimeSpan.FromMilliseconds(50)
+                ? RenderThreadWait
+                : TimeSpan.FromMilliseconds(50);
             try
             {
                 (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? immediate =
                     RenderThread.Dispatcher.Invoke(
                         () => ComputeOverlayGeometry(renderer, target, availableSize, ctxTime, allowLayoutFallback),
-                        RenderThreadWait);
+                        immediateWait);
                 ApplyTransformHandleGeometry(vm, target, element, provider, ctxTime, viewport, immediate);
                 return;
             }
