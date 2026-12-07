@@ -148,7 +148,7 @@ jobs:
         run: python3 build/check_third_party_notices.py
 
       - name: Setup Node.js for the agent bridge build
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
@@ -506,7 +506,7 @@ jobs:
           global-json-file: global.json
 
       - name: Setup Node.js for the agent bridge build
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
@@ -603,7 +603,7 @@ jobs:
           retention-days: 7
 
       - name: Setup Node.js for the agent bridge build
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
@@ -678,7 +678,7 @@ jobs:
           global-json-file: global.json
 
       - name: Setup Node.js for the agent bridge build
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
