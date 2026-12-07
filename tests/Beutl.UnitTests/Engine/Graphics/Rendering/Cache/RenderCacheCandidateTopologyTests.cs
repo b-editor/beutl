@@ -91,6 +91,74 @@ public sealed class RenderCacheCandidateTopologyTests
         }
     }
 
+    [TestCaseSource(nameof(s_graphs))]
+    public void BuildCandidateTopology_SparseFallbackMatchesThePairWiseReference(string name)
+    {
+        GraphCase graphCase = RenderThread.Dispatcher.Invoke(() => CreateGraph(name));
+        try
+        {
+            RenderCacheResolver.CandidateTopology actual =
+                RenderCacheResolver.BuildCandidateTopology(graphCase.Graph, maxDenseBitsetWords: 0);
+            ReferenceTopology expected = BuildReferenceTopology(graphCase.Graph);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual.Descendants.Keys, Is.EquivalentTo(expected.Descendants.Keys));
+                foreach ((RenderCacheCandidateId parent, HashSet<RenderCacheCandidateId> reference)
+                         in expected.Descendants)
+                {
+                    Assert.That(actual.Descendants[parent], Is.EquivalentTo(reference));
+                }
+
+                Assert.That(actual.ParentFirst, Has.Length.EqualTo(expected.ParentFirst.Length));
+                for (int index = 0; index < Math.Min(actual.ParentFirst.Length, expected.ParentFirst.Length); index++)
+                {
+                    Assert.That(actual.ParentFirst[index], Is.SameAs(expected.ParentFirst[index]));
+                }
+            });
+        }
+        finally
+        {
+            graphCase.Dispose();
+        }
+    }
+
+    [Test]
+    public void BuildCandidateTopology_LargeDisconnectedGraphUsesBoundedMemory()
+    {
+        const int branchCount = 2_500;
+        var references = new List<RenderFragmentReference>(branchCount * 2);
+        var roots = new List<RenderFragmentReference>(branchCount);
+        var candidates = new List<(RenderFragmentReference Reference, object Key)>(branchCount * 2);
+
+        for (int i = 0; i < branchCount; i++)
+        {
+            RenderFragmentReference leaf = Pure();
+            RenderFragmentReference root = Pure([leaf]);
+            references.Add(leaf);
+            references.Add(root);
+            roots.Add(root);
+            candidates.Add((leaf, new object()));
+            candidates.Add((root, new object()));
+        }
+
+        using GraphCase large = BuildSynthetic(references, roots, candidates);
+
+        RenderCacheResolver.CandidateTopology topology = RenderCacheResolver.BuildCandidateTopology(large.Graph);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(topology.Descendants, Has.Count.EqualTo(branchCount * 2));
+            for (int i = 0; i < branchCount; i++)
+            {
+                RenderCacheCandidate leafCandidate = large.Graph.CacheCandidates[i * 2];
+                RenderCacheCandidate rootCandidate = large.Graph.CacheCandidates[i * 2 + 1];
+                Assert.That(topology.Descendants[leafCandidate.Id], Is.Empty);
+                Assert.That(topology.Descendants[rootCandidate.Id], Is.EquivalentTo([leafCandidate.Id]));
+            }
+        });
+    }
+
     [Test]
     public void BuildCandidateTopology_DoesNotGrowQuadraticallyWithCandidateCount()
     {

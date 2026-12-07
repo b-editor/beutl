@@ -560,8 +560,15 @@ internal sealed partial class RenderCacheResolver
         }
     }
 
+    private const int MaxDenseTopologyBitsetWords = 65_536;
+
     internal static CandidateTopology BuildCandidateTopology(
         RecordedRenderGraph graph)
+        => BuildCandidateTopology(graph, MaxDenseTopologyBitsetWords);
+
+    internal static CandidateTopology BuildCandidateTopology(
+        RecordedRenderGraph graph,
+        int maxDenseBitsetWords)
     {
         ImmutableArray<RenderCacheCandidate> candidates = graph.CacheCandidates;
         int candidateCount = candidates.Length;
@@ -577,12 +584,6 @@ internal sealed partial class RenderCacheResolver
 
         ImmutableArray<RenderFragmentReference> fragments = graph.Fragments;
         int fragmentCount = fragments.Length;
-        int words = (candidateCount + 63) >> 6;
-
-        // ownBits[frag * words + w]: candidates attached directly to frag.
-        // strictDescBits[frag * words + w]: candidates reachable strictly through frag.Inputs.
-        var ownBits = new ulong[fragmentCount * words];
-        var strictDescBits = new ulong[fragmentCount * words];
         Dictionary<int, List<int>>? sameFragmentGroups = null;
         var candidateFragIndices = new int[candidateCount];
         var firstCandidateAtFragment = new int[fragmentCount];
@@ -592,7 +593,6 @@ internal sealed partial class RenderCacheResolver
         {
             int fragIdx = checked((int)candidates[c].FragmentId.Value - 1);
             candidateFragIndices[c] = fragIdx;
-            ownBits[fragIdx * words + (c >> 6)] |= 1UL << (c & 63);
             int first = firstCandidateAtFragment[fragIdx];
             if (first < 0)
             {
@@ -610,6 +610,54 @@ internal sealed partial class RenderCacheResolver
             }
         }
 
+        int words = (candidateCount + 63) >> 6;
+        if ((long)fragmentCount * words <= maxDenseBitsetWords)
+        {
+            PopulateDenseCandidateDescendants(
+                fragments,
+                candidates,
+                candidateFragIndices,
+                firstCandidateAtFragment,
+                sameFragmentGroups,
+                words,
+                result);
+        }
+        else
+        {
+            PopulateSparseCandidateDescendants(
+                fragments,
+                candidates,
+                candidateFragIndices,
+                firstCandidateAtFragment,
+                sameFragmentGroups,
+                result);
+        }
+
+        var parentFirst = new RenderCacheCandidate[candidateCount];
+        candidates.CopyTo(parentFirst);
+        Array.Sort(parentFirst, (left, right) =>
+        {
+            int countCmp = result[right.Id].Count.CompareTo(result[left.Id].Count);
+            return countCmp != 0 ? countCmp : right.AuthoredOrder.CompareTo(left.AuthoredOrder);
+        });
+        return new CandidateTopology(result, parentFirst);
+    }
+
+    private static void PopulateDenseCandidateDescendants(
+        ImmutableArray<RenderFragmentReference> fragments,
+        ImmutableArray<RenderCacheCandidate> candidates,
+        int[] candidateFragIndices,
+        int[] firstCandidateAtFragment,
+        Dictionary<int, List<int>>? sameFragmentGroups,
+        int words,
+        Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>> result)
+    {
+        int fragmentCount = fragments.Length;
+        int candidateCount = candidates.Length;
+
+        // strictDescBits[frag * words + w]: candidates reachable strictly through frag.Inputs.
+        var strictDescBits = new ulong[fragmentCount * words];
+
         // Forward topological pass: each fragment's strict descendants are the union of its inputs'
         // own candidates and strict descendants.
         for (int f = 0; f < fragmentCount; f++)
@@ -621,10 +669,25 @@ internal sealed partial class RenderCacheResolver
             int dstBase = f * words;
             for (int k = 0; k < inputs.Length; k++)
             {
-                int srcBase = checked((int)inputs[k].Id!.Value.Value - 1) * words;
+                int srcIdx = checked((int)inputs[k].Id!.Value.Value - 1);
+                int srcBase = srcIdx * words;
                 for (int w = 0; w < words; w++)
                 {
-                    strictDescBits[dstBase + w] |= ownBits[srcBase + w] | strictDescBits[srcBase + w];
+                    strictDescBits[dstBase + w] |= strictDescBits[srcBase + w];
+                }
+
+                int first = firstCandidateAtFragment[srcIdx];
+                if (first >= 0)
+                {
+                    strictDescBits[dstBase + (first >> 6)] |= 1UL << (first & 63);
+                    if (sameFragmentGroups is not null && sameFragmentGroups.TryGetValue(srcIdx, out List<int>? srcGroup))
+                    {
+                        for (int g = 1; g < srcGroup.Count; g++)
+                        {
+                            int other = srcGroup[g];
+                            strictDescBits[dstBase + (other >> 6)] |= 1UL << (other & 63);
+                        }
+                    }
                 }
             }
         }
@@ -647,26 +710,100 @@ internal sealed partial class RenderCacheResolver
                 }
             }
 
-            if (sameFragmentGroups is not null && sameFragmentGroups.TryGetValue(fragIdx, out List<int>? group))
+            AddSameFragmentDescendants(parent, c, fragIdx, candidates, sameFragmentGroups, descendants);
+            result.Add(parent.Id, descendants);
+        }
+    }
+
+    private static void PopulateSparseCandidateDescendants(
+        ImmutableArray<RenderFragmentReference> fragments,
+        ImmutableArray<RenderCacheCandidate> candidates,
+        int[] candidateFragIndices,
+        int[] firstCandidateAtFragment,
+        Dictionary<int, List<int>>? sameFragmentGroups,
+        Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>> result)
+    {
+        int fragmentCount = fragments.Length;
+        int candidateCount = candidates.Length;
+        var visitStamp = new int[fragmentCount];
+        var stack = new Stack<int>();
+        int stamp = 0;
+
+        for (int c = 0; c < candidateCount; c++)
+        {
+            RenderCacheCandidate parent = candidates[c];
+            int fragIdx = candidateFragIndices[c];
+            var descendants = new HashSet<RenderCacheCandidateId>();
+
+            ImmutableArray<RenderFragmentReference> rootInputs = fragments[fragIdx].Inputs;
+            if (!rootInputs.IsDefaultOrEmpty)
             {
-                for (int g = 0; g < group.Count; g++)
+                if (stamp == int.MaxValue)
                 {
-                    int otherIdx = group[g];
-                    if (otherIdx != c && parent.AuthoredOrder > candidates[otherIdx].AuthoredOrder)
-                        descendants.Add(candidates[otherIdx].Id);
+                    Array.Clear(visitStamp);
+                    stamp = 0;
+                }
+
+                stamp++;
+                for (int k = 0; k < rootInputs.Length; k++)
+                {
+                    stack.Push(checked((int)rootInputs[k].Id!.Value.Value - 1));
+                }
+
+                while (stack.TryPop(out int cur))
+                {
+                    if (visitStamp[cur] == stamp)
+                        continue;
+
+                    visitStamp[cur] = stamp;
+
+                    int first = firstCandidateAtFragment[cur];
+                    if (first >= 0)
+                    {
+                        descendants.Add(candidates[first].Id);
+                        if (sameFragmentGroups is not null && sameFragmentGroups.TryGetValue(cur, out List<int>? curGroup))
+                        {
+                            for (int g = 1; g < curGroup.Count; g++)
+                            {
+                                descendants.Add(candidates[curGroup[g]].Id);
+                            }
+                        }
+                    }
+
+                    ImmutableArray<RenderFragmentReference> curInputs = fragments[cur].Inputs;
+                    if (!curInputs.IsDefaultOrEmpty)
+                    {
+                        for (int k = 0; k < curInputs.Length; k++)
+                        {
+                            int nextIdx = checked((int)curInputs[k].Id!.Value.Value - 1);
+                            if (visitStamp[nextIdx] != stamp)
+                                stack.Push(nextIdx);
+                        }
+                    }
                 }
             }
 
+            AddSameFragmentDescendants(parent, c, fragIdx, candidates, sameFragmentGroups, descendants);
             result.Add(parent.Id, descendants);
         }
+    }
 
-        var parentFirst = new RenderCacheCandidate[candidateCount];
-        candidates.CopyTo(parentFirst);
-        Array.Sort(parentFirst, (left, right) =>
+    private static void AddSameFragmentDescendants(
+        RenderCacheCandidate parent,
+        int candidateIndex,
+        int fragIdx,
+        ImmutableArray<RenderCacheCandidate> candidates,
+        Dictionary<int, List<int>>? sameFragmentGroups,
+        HashSet<RenderCacheCandidateId> descendants)
+    {
+        if (sameFragmentGroups is not null && sameFragmentGroups.TryGetValue(fragIdx, out List<int>? group))
         {
-            int countCmp = result[right.Id].Count.CompareTo(result[left.Id].Count);
-            return countCmp != 0 ? countCmp : right.AuthoredOrder.CompareTo(left.AuthoredOrder);
-        });
-        return new CandidateTopology(result, parentFirst);
+            for (int g = 0; g < group.Count; g++)
+            {
+                int otherIdx = group[g];
+                if (otherIdx != candidateIndex && parent.AuthoredOrder > candidates[otherIdx].AuthoredOrder)
+                    descendants.Add(candidates[otherIdx].Id);
+            }
+        }
     }
 }
