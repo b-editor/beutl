@@ -1,4 +1,6 @@
-﻿using Beutl.Configuration;
+﻿using Avalonia;
+using Avalonia.Controls.Recycling;
+using Beutl.Configuration;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.ProjectSystem;
@@ -611,7 +613,23 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
         if (dockable is BeutlToolDockable beutlToolDockable)
         {
+            ForgetRecycledContent(beutlToolDockable);
             beutlToolDockable.Dispose();
+        }
+    }
+
+    // Dock keeps the content it built for each dockable until no DockControl shows the layout any more, and that
+    // content holds the tool context as its DataContext. A tool that goes away while the editor stays open would
+    // stay in memory until the editor closes, with the load context of the extension that made it (b-editor/beutl#5383).
+    private void ForgetRecycledContent(BeutlToolDockable dockable)
+    {
+        foreach (IDockControl dockControl in DockControls)
+        {
+            if (dockControl is AvaloniaObject owner
+                && ControlRecyclingDataTemplate.GetControlRecycling(owner) is ControlRecycling recycling)
+            {
+                recycling.Remove(dockable);
+            }
         }
     }
 
