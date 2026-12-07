@@ -23,9 +23,28 @@ internal class TypeNameParser
     // once a type with that name loads, which then takes its place.
     public bool UsedFormerName { get; private set; }
 
+    // An unloaded package's assembly stays listed until its load context is collected, and a newer build with the
+    // same name can load meanwhile. The name means the first copy still loaded, and the first copy when none is, so
+    // that an unloaded type is still found and rejected (b-editor/beutl#5381).
     private static Assembly? DefaultAssemblyResolver(string s)
     {
-        return AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(x => x.GetName().Name == s);
+        Assembly? first = null;
+        foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            if (assembly.GetName().Name != s)
+            {
+                continue;
+            }
+
+            if (!TypeFormat.IsUnloadedAssembly(assembly))
+            {
+                return assembly;
+            }
+
+            first ??= assembly;
+        }
+
+        return first;
     }
 
     public Type? Parse()

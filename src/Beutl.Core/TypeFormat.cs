@@ -26,6 +26,11 @@ internal static class TypeFormat
     // that holds one stops resolving, and they are neither kept in s_resolved nor scanned for former names again.
     // Written under s_sync, with s_unloadGeneration.
     private static readonly ConditionalWeakTable<Type, object> s_unloadedTypes = new();
+
+    // Collectible assemblies that a type was announced from. Another assembly with the same name, such as a newer
+    // build of the same package, is preferred over them. An assembly that cannot be collected stays loaded whatever
+    // is announced, so it is not listed.
+    private static readonly ConditionalWeakTable<Assembly, object> s_unloadedAssemblies = new();
     private static int s_unloadGeneration;
 
     private static ILogger? s_logger;
@@ -161,6 +166,10 @@ internal static class TypeFormat
             foreach (Type type in types)
             {
                 s_unloadedTypes.AddOrUpdate(type, s_marker);
+                if (type.Assembly.IsCollectible)
+                {
+                    s_unloadedAssemblies.AddOrUpdate(type.Assembly, s_marker);
+                }
             }
 
             foreach (KeyValuePair<string, Type> entry in s_resolved)
@@ -185,6 +194,8 @@ internal static class TypeFormat
     private static string AliasKey(string assemblyName, string fullName) => $"[{assemblyName}]{fullName}";
 
     private static bool IsUnloaded(Type type) => s_unloadedTypes.TryGetValue(type, out _);
+
+    internal static bool IsUnloadedAssembly(Assembly assembly) => s_unloadedAssemblies.TryGetValue(assembly, out _);
 
     // Whether type, its generic type definition or one of its type arguments matches.
     private static bool ContainsType(Type type, Func<Type, bool> match)
