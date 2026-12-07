@@ -23,6 +23,7 @@ public sealed class OpaqueRenderDescription
         RenderBackendBoundary backendBoundary,
         Action<EngineDirectRenderSession>? directReplay,
         bool supportsDirectDstOut,
+        bool supportsDirectOpacity = false,
         bool hasDirectReplayMaterializationContract = false,
         bool directReplayAtExactIntegerReduction = false)
     {
@@ -39,6 +40,7 @@ public sealed class OpaqueRenderDescription
         BackendBoundary = backendBoundary;
         DirectReplay = directReplay;
         SupportsDirectDstOut = supportsDirectDstOut;
+        SupportsDirectOpacity = supportsDirectOpacity;
         HasDirectReplayMaterializationContract = hasDirectReplayMaterializationContract;
         DirectReplayAtExactIntegerReduction = directReplayAtExactIntegerReduction;
     }
@@ -74,6 +76,8 @@ public sealed class OpaqueRenderDescription
     internal Action<EngineDirectRenderSession>? DirectReplay { get; }
 
     internal bool SupportsDirectDstOut { get; }
+
+    internal bool SupportsDirectOpacity { get; }
 
     internal bool HasDirectReplayMaterializationContract { get; }
 
@@ -252,6 +256,7 @@ public sealed class OpaqueRenderDescription
         RenderDeviceGridSensitivity deviceGridSensitivity,
         bool directReplayAtExactIntegerReduction = false,
         bool supportsDirectDstOut = true,
+        bool supportsDirectOpacity = false,
         IReadOnlyList<RenderResourceBinding>? resources = null)
         where TState : notnull
     {
@@ -287,6 +292,7 @@ public sealed class OpaqueRenderDescription
             RenderBackendBoundary.None,
             boundDirectReplay,
             supportsDirectDstOut && directReplay is not null,
+            supportsDirectOpacity: supportsDirectOpacity && directReplay is not null,
             hasDirectReplayMaterializationContract:
                 directReplay is not null && scale.DeclaresNoSupplyDensity,
             directReplayAtExactIntegerReduction:

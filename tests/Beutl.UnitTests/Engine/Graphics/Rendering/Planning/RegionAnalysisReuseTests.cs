@@ -24,6 +24,7 @@ public sealed class RegionAnalysisReuseTests
         Assert.Multiple(() =>
         {
             Assert.That(compiler.RegionAnalysisCount, Is.EqualTo(1));
+            Assert.That(compiler.ForwardMetadataPassCount, Is.EqualTo(1));
             Assert.That(compiled.Regions.FinalCommitBounds, Is.EqualTo(s_bounds));
             Assert.That(
                 compiled.Regions.FragmentRequirements,
@@ -45,6 +46,7 @@ public sealed class RegionAnalysisReuseTests
         Assert.Multiple(() =>
         {
             Assert.That(compiler.RegionAnalysisCount, Is.Zero);
+            Assert.That(compiler.ForwardMetadataPassCount, Is.EqualTo(1));
             Assert.That(measurement.OutputBounds, Is.EqualTo(s_bounds));
         });
     }
@@ -64,7 +66,28 @@ public sealed class RegionAnalysisReuseTests
         {
             Assert.That(graph.NestedRequests, Has.Length.EqualTo(1));
             Assert.That(compiler.RegionAnalysisCount, Is.EqualTo(2));
+            Assert.That(compiler.ForwardMetadataPassCount, Is.EqualTo(2));
             Assert.That(compiled.NestedRequests, Has.Length.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void Compile_RerunsForwardMetadataWhenSymbolicMetadataMutates()
+    {
+        using var node = new SnapshotBackdropRenderNode();
+        using var request = new RenderRequest(Options());
+        RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(node);
+        var compiler = new RenderRequestCompiler();
+
+        using CompiledRenderRequest compiled = compiler.Compile(request, graph);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(compiler.RegionAnalysisCount, Is.EqualTo(1));
+            Assert.That(compiler.ForwardMetadataPassCount, Is.EqualTo(2));
+            RenderFragmentReference capture = graph.Fragments.Single(
+                static f => f.Kind == RenderFragmentKind.BuiltInBackdropCapture);
+            Assert.That(compiled.Regions.Metadata[capture.Id!.Value].Bounds, Is.EqualTo(s_bounds));
         });
     }
 

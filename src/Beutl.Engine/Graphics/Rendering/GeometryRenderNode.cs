@@ -59,6 +59,7 @@ public sealed class GeometryRenderNode(Geometry.Resource geometry, Brush.Resourc
         RenderResource<Geometry.Resource> geometryResource = context.Borrow(geometry);
         var hitTestState = new GeometryHitTestState(fill is not null, pen);
 
+        bool hasStroke = pen is not null && pen.Thickness > 0;
         context.Publish(context.PaintedSourceWithBindings(
             _textPart,
             geometry,
@@ -71,7 +72,8 @@ public sealed class GeometryRenderNode(Geometry.Resource geometry, Brush.Resourc
                 hitTestState,
                 static (value, state, _, point) => state.HitTest(value, point)),
             RenderScaleContract.Vector,
-            bindings: [s_geometrySlot.Bind(geometryResource)]));
+            bindings: [s_geometrySlot.Bind(geometryResource)],
+            supportsDirectOpacity: (fill is not null) != hasStroke));
     }
 
     protected override void OnDispose(bool disposing)

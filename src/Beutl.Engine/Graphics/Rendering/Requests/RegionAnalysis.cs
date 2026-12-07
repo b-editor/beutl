@@ -7,9 +7,9 @@ internal sealed class RegionAnalysis
     public RegionAnalysis(
         RenderNodeMeasurement measurement,
         Rect finalCommitBounds,
-        ImmutableDictionary<RenderFragmentId, RequiredRegion> fragmentRequirements,
-        ImmutableDictionary<RenderFragmentId, RequiredRegion> targetAccessRequirements,
-        ImmutableDictionary<RenderFragmentId, ResolvedFragmentMetadata> metadata,
+        IReadOnlyDictionary<RenderFragmentId, RequiredRegion> fragmentRequirements,
+        IReadOnlyDictionary<RenderFragmentId, RequiredRegion> targetAccessRequirements,
+        IReadOnlyDictionary<RenderFragmentId, ResolvedFragmentMetadata> metadata,
         ImmutableHashSet<RenderFragmentId> backingTargetBackdropCaptures,
         bool isPreviewWorkingScaleClamped)
     {
@@ -26,11 +26,11 @@ internal sealed class RegionAnalysis
 
     public Rect FinalCommitBounds { get; }
 
-    public ImmutableDictionary<RenderFragmentId, RequiredRegion> FragmentRequirements { get; }
+    public IReadOnlyDictionary<RenderFragmentId, RequiredRegion> FragmentRequirements { get; }
 
-    public ImmutableDictionary<RenderFragmentId, RequiredRegion> TargetAccessRequirements { get; }
+    public IReadOnlyDictionary<RenderFragmentId, RequiredRegion> TargetAccessRequirements { get; }
 
-    public ImmutableDictionary<RenderFragmentId, ResolvedFragmentMetadata> Metadata { get; }
+    public IReadOnlyDictionary<RenderFragmentId, ResolvedFragmentMetadata> Metadata { get; }
 
     public ImmutableHashSet<RenderFragmentId> BackingTargetBackdropCaptures { get; }
     public bool IsPreviewWorkingScaleClamped { get; }

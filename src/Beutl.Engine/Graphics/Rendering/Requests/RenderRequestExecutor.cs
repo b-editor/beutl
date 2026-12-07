@@ -651,8 +651,16 @@ internal sealed partial class RenderRequestExecutor
                         fragment,
                         () =>
                         {
-                            using (destination.PushOpacity(((OpacityRenderFragmentPayload)fragment.Payload!).Opacity))
-                                Replay(fragment.Inputs.Single(), destination, callerScale);
+                            float opacity = ((OpacityRenderFragmentPayload)fragment.Payload!).Opacity;
+                            RenderFragmentReference child = fragment.Inputs.Single();
+                            using (destination.CanUseDirectOpacity
+                                   && !fragment.HasTargetEffects
+                                   && CanReplayWithDirectOpacity(child)
+                                ? destination.PushDirectOpacity(opacity)
+                                : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment)))
+                            {
+                                Replay(child, destination, callerScale);
+                            }
                         });
                     return;
                 case RenderFragmentKind.Blend:
@@ -662,15 +670,27 @@ internal sealed partial class RenderRequestExecutor
                         {
                             BlendMode blendMode =
                                 ((BlendRenderFragmentPayload)fragment.Payload!).BlendMode;
+                            RenderFragmentReference child = fragment.Inputs.Single();
                             // DstOut leaves the destination unchanged for a transparent source,
                             // so a replay-safe source can erase directly without a coverage-changing
-                            // intermediate layer. Other destructive modes still require the scope layer.
-                            using (blendMode == BlendMode.DstOut
-                                   && CanReplayWithDirectDstOut(fragment.Inputs.Single())
+                            // intermediate layer. Any other non-destructive mode can also draw directly
+                            // when the child emits a single non-overlapping draw.
+                            bool useDirect =
+                                (blendMode == BlendMode.DstOut && CanReplayWithDirectDstOut(child))
+                                || (blendMode != BlendMode.DstOut
+                                    && !BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
+                                    && destination.CanUseDirectBlendMode
+                                    && !child.HasTargetEffects
+                                    && CanReplayWithDirectOpacity(child));
+                            using (useDirect
                                 ? destination.PushDirectBlendMode(blendMode)
-                                : destination.PushBlendMode(blendMode))
+                                : destination.PushBlendMode(
+                                    blendMode,
+                                    BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
+                                        ? null
+                                        : ResolveSaveLayerBounds(fragment)))
                             {
-                                Replay(fragment.Inputs.Single(), destination, callerScale);
+                                Replay(child, destination, callerScale);
                             }
                         });
                     return;
@@ -740,6 +760,80 @@ internal sealed partial class RenderRequestExecutor
                 default:
                     throw new InvalidOperationException("The recorded render-fragment kind is invalid.");
             }
+        }
+
+        /// <summary>
+        /// Reports whether replaying <paramref name="fragment"/> emits at most one non-overlapping draw
+        /// whose paint honors direct opacity and blend state, allowing isolation SaveLayer elision.
+        /// </summary>
+        private bool CanReplayWithDirectOpacity(RenderFragmentReference fragment)
+        {
+            if (fragment.HasTargetEffects)
+                return false;
+
+            if (fragment.Id is { } boundaryId
+                && _cacheResolution.HasSelectedProducer(boundaryId))
+            {
+                return fragment.ValueCardinality.Equals(RenderValueCardinality.Single);
+            }
+
+            if (fragment.Kind != RenderFragmentKind.BuiltInBackdropCapture
+                && _values.TryGetValue(fragment, out IReadOnlyList<MaterializedRenderValue>? cachedValues))
+            {
+                return cachedValues.Count <= 1;
+            }
+
+            if (fragment.CanBeUsedAsValueInput
+                && fragment.Kind != RenderFragmentKind.BuiltInBackdropCapture
+                && _resourceUses.GetRemainingUseCount(fragment) > 1)
+            {
+                return fragment.ValueCardinality.Equals(RenderValueCardinality.Single);
+            }
+
+            if (_executionPlan.TryGetMembership(_graph, fragment, out ExecutionIslandMembership membership)
+                && membership.Island.ShaderRun is not null)
+            {
+                return fragment.ValueCardinality.Equals(RenderValueCardinality.Single);
+            }
+
+            return fragment.Kind switch
+            {
+                RenderFragmentKind.OpaqueSource
+                    => ((OpaqueRenderFragmentPayload)fragment.Payload!).Description.SupportsDirectOpacity,
+                RenderFragmentKind.OpaqueMap
+                    or RenderFragmentKind.OpaqueExpand
+                    or RenderFragmentKind.MaterializedInput
+                    or RenderFragmentKind.Shader
+                    or RenderFragmentKind.ShaderGraph
+                    or RenderFragmentKind.Geometry
+                    or RenderFragmentKind.Layer
+                    or RenderFragmentKind.ContributeValues
+                    => fragment.ValueCardinality.Equals(RenderValueCardinality.Single),
+                RenderFragmentKind.Opacity
+                    or RenderFragmentKind.TargetScope
+                    => fragment.Inputs.Length == 1 && CanReplayWithDirectOpacity(fragment.Inputs[0]),
+                _ => false,
+            };
+        }
+
+        /// <summary>
+        /// Bounds for a bounded isolation SaveLayer (Opacity or non-destructive Blend), or null when the
+        /// fragment can affect the target outside its value bounds.
+        /// </summary>
+        private Rect? ResolveSaveLayerBounds(RenderFragmentReference fragment)
+        {
+            if (fragment.HasTargetEffects)
+                return null;
+
+            Rect required = ResolveFragmentRequirement(fragment, fragment.Bounds);
+            if (RenderRectValidation.IsFiniteNonNegative(required) && required.Width > 0 && required.Height > 0)
+                return required;
+
+            return RenderRectValidation.IsFiniteNonNegative(fragment.Bounds)
+                   && fragment.Bounds.Width > 0
+                   && fragment.Bounds.Height > 0
+                ? fragment.Bounds
+                : null;
         }
 
         /// <summary>Opens a canvas over one materialized value's buffer, sized and placed from the value.</summary>

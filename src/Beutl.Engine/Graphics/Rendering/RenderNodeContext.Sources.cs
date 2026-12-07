@@ -57,7 +57,8 @@ public sealed partial class RenderNodeContext
         bool supportsDirectDstOut = true,
         IReadOnlyList<RenderResource>? resources = null,
         Thickness rasterOutset = default,
-        TextPartTag? textPart = null)
+        TextPartTag? textPart = null,
+        bool supportsDirectOpacity = false)
     {
         ThrowIfPaintedSourceInvalid(draw, hitTest, scale, outputBounds);
 
@@ -82,6 +83,7 @@ public sealed partial class RenderNodeContext
             directReplayAtExactIntegerReduction,
             deviceGridSensitivity,
             supportsDirectDstOut,
+            supportsDirectOpacity,
             engineBindings,
             textPart);
     }
@@ -163,7 +165,8 @@ public sealed partial class RenderNodeContext
         RenderDeviceGridSensitivity deviceGridSensitivity = RenderDeviceGridSensitivity.PhaseDependent,
         bool supportsDirectDstOut = true,
         IReadOnlyList<RenderResourceBinding>? bindings = null,
-        Thickness rasterOutset = default)
+        Thickness rasterOutset = default,
+        bool supportsDirectOpacity = false)
         where TState : notnull
     {
         ThrowIfPaintedSourceInvalid(draw, hitTest, scale, outputBounds);
@@ -182,6 +185,7 @@ public sealed partial class RenderNodeContext
             directReplayAtExactIntegerReduction: false,
             deviceGridSensitivity,
             supportsDirectDstOut,
+            supportsDirectOpacity,
             declaredBindings,
             textPart);
     }
@@ -211,6 +215,7 @@ public sealed partial class RenderNodeContext
         bool directReplayAtExactIntegerReduction,
         RenderDeviceGridSensitivity deviceGridSensitivity,
         bool supportsDirectDstOut,
+        bool supportsDirectOpacity,
         IReadOnlyList<RenderResourceBinding> declaredBindings,
         TextPartTag? textPart)
     {
@@ -252,6 +257,7 @@ public sealed partial class RenderNodeContext
             directReplayAtExactIntegerReduction: directReplayAtExactIntegerReduction,
             deviceGridSensitivity: deviceGridSensitivity,
             supportsDirectDstOut: supportsDirectDstOut,
+            supportsDirectOpacity: supportsDirectOpacity,
             resources: bindings);
         return OpaqueSource(description, textPart);
     }

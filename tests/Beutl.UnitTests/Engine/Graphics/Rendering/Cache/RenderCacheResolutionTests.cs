@@ -567,7 +567,7 @@ public sealed class RenderCacheResolutionTests
             RenderFragmentHitTest.Bounds);
 
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands =
-            RenderMaterializationDemandResolver.Resolve(
+            ResolveSyntheticDemands(
                 [opacityMask],
                 outputScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
@@ -605,7 +605,7 @@ public sealed class RenderCacheResolutionTests
         };
 
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands =
-            RenderMaterializationDemandResolver.Resolve(
+            ResolveSyntheticDemands(
                 [opacityMask],
                 outputScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
@@ -636,13 +636,15 @@ public sealed class RenderCacheResolutionTests
                 unitRoots,
                 outputScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
-                cacheBoundaries: ImmutableHashSet<RenderFragmentReference>.Empty).Demands;
+                cacheBoundaries: ImmutableHashSet<RenderFragmentReference>.Empty,
+                unitScale.Graph).Demands;
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> doubleDemands =
             RenderMaterializationDemandResolver.Resolve(
                 doubleRoots,
                 outputScale: 2,
                 maxWorkingScale: float.PositiveInfinity,
-                cacheBoundaries: ImmutableHashSet<RenderFragmentReference>.Empty).Demands;
+                cacheBoundaries: ImmutableHashSet<RenderFragmentReference>.Empty,
+                doubleScale.Graph).Demands;
 
         RenderFragmentOutputIdentity unitIdentity = RenderFragmentOutputIdentity.Create(
             unitRoots.Single(),
@@ -951,7 +953,7 @@ public sealed class RenderCacheResolutionTests
             RenderFragmentHitTest.None);
 
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands =
-            RenderMaterializationDemandResolver.Resolve(
+            ResolveSyntheticDemands(
                 [command],
                 outputScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
@@ -974,7 +976,7 @@ public sealed class RenderCacheResolutionTests
             RenderScopeTransformSpace.InputLogical);
 
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands =
-            RenderMaterializationDemandResolver.Resolve(
+            ResolveSyntheticDemands(
                 [scope],
                 outputScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
@@ -993,7 +995,7 @@ public sealed class RenderCacheResolutionTests
             RenderScopeTransformSpace.AmbientTarget);
 
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands =
-            RenderMaterializationDemandResolver.Resolve(
+            ResolveSyntheticDemands(
                 [scope],
                 outputScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
@@ -1011,7 +1013,7 @@ public sealed class RenderCacheResolutionTests
             RenderScaleContract.MapInputSupply(ReduceSupplyByFour, QuadrupleDemand));
 
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands =
-            RenderMaterializationDemandResolver.Resolve(
+            ResolveSyntheticDemands(
                 [scope],
                 outputScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
@@ -1029,7 +1031,7 @@ public sealed class RenderCacheResolutionTests
             RenderScaleContract.MapInputSupplyPreservingDemand(ReduceSupplyByFour));
 
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands =
-            RenderMaterializationDemandResolver.Resolve(
+            ResolveSyntheticDemands(
                 [scope],
                 outputScale: 1,
                 maxWorkingScale: float.PositiveInfinity,
@@ -1066,7 +1068,7 @@ public sealed class RenderCacheResolutionTests
                 ScaleDemandByOneMillion));
 
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands =
-            RenderMaterializationDemandResolver.Resolve(
+            ResolveSyntheticDemands(
                 [transform],
                 outputScale: 1,
                 maxWorkingScale: maxWorkingScale,
@@ -1082,6 +1084,68 @@ public sealed class RenderCacheResolutionTests
             Assert.That(allocated.Width, Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
             Assert.That(allocated.Height, Is.LessThanOrEqualTo(BufferDimensionBudget.EngineCeiling.MaxDimension));
         });
+    }
+
+    [Test]
+    public void MaterializationDemands_PreviewDropEligibleTracksEffectOnlyConsumers()
+    {
+        RenderFragmentReference effectOnlySource = Pure();
+        RenderFragmentReference sharedSource = Pure();
+        RenderFragmentReference shaderForEffectOnly = Shader(
+            effectOnlySource,
+            ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }"));
+        RenderFragmentReference shaderForShared = Shader(
+            sharedSource,
+            ShaderDescription.CurrentPixel("half4 apply(half4 color) { return color; }"));
+        RenderFragmentReference nonEffectConsumer = Pure([sharedSource]);
+
+        RenderMaterializationDemandResolution resolution = ResolveSyntheticDemands(
+            [shaderForEffectOnly, shaderForShared, nonEffectConsumer],
+            outputScale: 1,
+            maxWorkingScale: float.PositiveInfinity,
+            cacheBoundaries: ImmutableHashSet<RenderFragmentReference>.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resolution.PreviewDropEligibleMaterializations, Does.Contain(effectOnlySource));
+            Assert.That(resolution.PreviewDropEligibleMaterializations, Does.Not.Contain(sharedSource));
+            Assert.That(resolution.PreviewDropEligibleMaterializations, Does.Not.Contain(shaderForEffectOnly));
+            Assert.That(resolution.PreviewDropEligibleMaterializations, Does.Not.Contain(shaderForShared));
+        });
+    }
+
+    private static RenderMaterializationDemandResolution ResolveSyntheticDemands(
+        IReadOnlyList<RenderFragmentReference> roots,
+        float outputScale,
+        float maxWorkingScale,
+        IReadOnlySet<RenderFragmentReference> cacheBoundaries)
+    {
+        var builder = new RecordedRenderGraphBuilder(new RenderRequestId(1));
+        var visited = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
+
+        void Visit(RenderFragmentReference fragment)
+        {
+            if (!visited.Add(fragment))
+                return;
+
+            foreach (RenderFragmentReference input in fragment.Inputs)
+                Visit(input);
+
+            builder.AddFragment(fragment);
+        }
+
+        foreach (RenderFragmentReference root in roots)
+        {
+            Visit(root);
+            builder.PublishRoot(root.Id!.Value);
+        }
+
+        return RenderMaterializationDemandResolver.Resolve(
+            roots,
+            outputScale,
+            maxWorkingScale,
+            cacheBoundaries,
+            builder.Build());
     }
 
     [Test]

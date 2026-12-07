@@ -147,7 +147,10 @@ internal sealed partial class RenderRequestExecutor
                     nameof(physicalDeviceBounds));
             }
             // The session applies the preview fallback to both budget refusals and eligible allocator refusals.
-            RenderTargetLease? lease = _targets.TryAcquire(deviceBounds.Size, allowPreviewDrop: allowPreviewDrop);
+            RenderTargetLease? lease = _targets.TryAcquire(
+                deviceBounds.Size,
+                clearContents: initializeTarget,
+                allowPreviewDrop: allowPreviewDrop);
             if (lease is null)
                 throw new PreviewAllocationDropException();
             _intermediateTargetAcquisitions++;

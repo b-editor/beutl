@@ -398,7 +398,6 @@ public sealed class RenderNodeRenderer : IDisposable
                     rasterBounds.Size,
                     effectiveRequest.Intent,
                     deviceBounds.Position);
-                canvas.Clear();
 
                 IDisposable? transform = canvas.PushTransform(
                     Matrix.CreateTranslation(-rasterBounds.X, -rasterBounds.Y));

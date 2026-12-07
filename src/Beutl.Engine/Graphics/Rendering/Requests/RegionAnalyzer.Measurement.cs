@@ -4,7 +4,8 @@ internal sealed partial class RegionAnalyzer
 {
     private static RenderNodeMeasurement Measure(
         RenderRequestOptions options,
-        IReadOnlyList<RenderFragmentReference> roots)
+        IReadOnlyList<RenderFragmentReference> roots,
+        Rect[] queryBoundsByIndex)
     {
         Rect outputBounds = default;
         Rect queryBounds = default;
@@ -14,8 +15,9 @@ internal sealed partial class RegionAnalyzer
         bool hasContributingValues = false;
         bool hasTargetEffects = false;
 
-        foreach (RenderFragmentReference root in roots)
+        for (int i = 0; i < roots.Count; i++)
         {
+            RenderFragmentReference root = roots[i];
             minimum = checked(minimum + root.ValueCardinality.Minimum);
             maximum = maximum is null || root.ValueCardinality.Maximum is null
                 ? null
@@ -27,7 +29,7 @@ internal sealed partial class RegionAnalyzer
                 outputBounds = outputBounds.Union(root.Bounds);
             if (TargetWriteMetadataResolver.Resolve(root, options.TargetDomain) is { } affected)
                 outputBounds = outputBounds.Union(affected);
-            queryBounds = queryBounds.Union(ResolveQueryBounds(root));
+            queryBounds = queryBounds.Union(queryBoundsByIndex[GetIndex(root)]);
 
             if (!root.EffectiveScale.IsUnbounded)
                 densestSupply = MathF.Max(densestSupply, root.EffectiveScale.Value);
@@ -49,7 +51,12 @@ internal sealed partial class RegionAnalyzer
             hasTargetEffects);
     }
 
-    private static Rect ResolveQueryBounds(RenderFragmentReference reference)
+    private static Rect ComputeQueryBounds(
+        RenderFragmentReference reference,
+        int maxFragmentIndex,
+        Rect[] queryBoundsByIndex,
+        ref Rect[]? declaredFootprintsByIndex,
+        ref bool[]? declaredFootprintComputed)
     {
         if (reference.Kind is RenderFragmentKind.TargetCapture
             or RenderFragmentKind.BuiltInBackdropCapture)
@@ -67,42 +74,122 @@ internal sealed partial class RegionAnalyzer
                 return queryFootprint;
 
             Rect layerQuery = Rect.Empty;
-            foreach (RenderFragmentReference input in reference.Inputs)
-                layerQuery = layerQuery.Union(ResolveQueryBounds(input));
+            for (int i = 0; i < reference.Inputs.Length; i++)
+                layerQuery = layerQuery.Union(queryBoundsByIndex[GetIndex(reference.Inputs[i])]);
             return layerQuery.Intersect(layerPayload.Domain ?? reference.Bounds);
         }
         if (reference.ContributesValuesToTarget)
-            return reference.Bounds.Union(ResolveDeclaredQueryFootprint(reference));
+        {
+            declaredFootprintsByIndex ??= new Rect[maxFragmentIndex];
+            declaredFootprintComputed ??= new bool[maxFragmentIndex];
+            Rect declaredQueryFootprint = ResolveDeclaredQueryFootprint(
+                reference,
+                declaredFootprintsByIndex,
+                declaredFootprintComputed);
+            return reference.Bounds.Union(declaredQueryFootprint);
+        }
         if (reference.Kind == RenderFragmentKind.OpacityMask)
         {
             return reference.Inputs.IsDefaultOrEmpty
                 ? Rect.Empty
-                : ResolveQueryBounds(reference.Inputs[0]);
+                : queryBoundsByIndex[GetIndex(reference.Inputs[0])];
         }
 
         Rect result = default;
-        foreach (RenderFragmentReference input in reference.Inputs)
-            result = result.Union(ResolveQueryBounds(input));
+        for (int i = 0; i < reference.Inputs.Length; i++)
+            result = result.Union(queryBoundsByIndex[GetIndex(reference.Inputs[i])]);
 
         return MapQueryBoundsThroughScope(reference, result);
     }
 
     // A fixed-size viewport declares a query footprint wider than what it draws, and every value-contributing
-    // ancestor above it reports only its own content-derived bounds. The footprint is therefore resolved on its
-    // own descent, mapped through the same scopes the ordinary descent maps through.
-    private static Rect ResolveDeclaredQueryFootprint(RenderFragmentReference reference)
+    // ancestor above it reports only its own content-derived bounds. Computed lazily and memoized by fragment
+    // index so non-value scopes wrapping clipping layers never transform an unclipped union.
+    private static Rect ResolveDeclaredQueryFootprint(
+        RenderFragmentReference root,
+        Rect[] declaredFootprintsByIndex,
+        bool[] computedByIndex)
     {
-        if (reference.Payload is LayerRenderFragmentPayload
-            { DomainIsQueryFootprint: true, Domain: { } queryFootprint })
+        int rootIdx = GetIndex(root);
+        if (computedByIndex[rootIdx])
+            return declaredFootprintsByIndex[rootIdx];
+
+        if (root.Payload is LayerRenderFragmentPayload
+            { DomainIsQueryFootprint: true, Domain: { } rootQueryFootprint })
         {
-            return queryFootprint;
+            declaredFootprintsByIndex[rootIdx] = rootQueryFootprint;
+            computedByIndex[rootIdx] = true;
+            return rootQueryFootprint;
         }
 
-        Rect result = default;
-        foreach (RenderFragmentReference input in reference.Inputs)
-            result = result.Union(ResolveDeclaredQueryFootprint(input));
+        if (root.Inputs.IsDefaultOrEmpty)
+        {
+            declaredFootprintsByIndex[rootIdx] = Rect.Empty;
+            computedByIndex[rootIdx] = true;
+            return Rect.Empty;
+        }
 
-        return MapQueryBoundsThroughScope(reference, result);
+        // Fast path: all direct inputs already computed (no Stack allocation needed).
+        bool allInputsComputed = true;
+        for (int i = 0; i < root.Inputs.Length; i++)
+        {
+            if (!computedByIndex[GetIndex(root.Inputs[i])])
+            {
+                allInputsComputed = false;
+                break;
+            }
+        }
+
+        if (allInputsComputed)
+        {
+            Rect directResult = default;
+            for (int i = 0; i < root.Inputs.Length; i++)
+                directResult = directResult.Union(declaredFootprintsByIndex[GetIndex(root.Inputs[i])]);
+
+            Rect mapped = MapQueryBoundsThroughScope(root, directResult);
+            declaredFootprintsByIndex[rootIdx] = mapped;
+            computedByIndex[rootIdx] = true;
+            return mapped;
+        }
+
+        var stack = new Stack<(RenderFragmentReference Fragment, bool Expanded)>();
+        stack.Push((root, false));
+        while (stack.TryPop(out var item))
+        {
+            RenderFragmentReference current = item.Fragment;
+            int idx = GetIndex(current);
+            if (computedByIndex[idx])
+                continue;
+
+            if (current.Payload is LayerRenderFragmentPayload
+                { DomainIsQueryFootprint: true, Domain: { } queryFootprint })
+            {
+                declaredFootprintsByIndex[idx] = queryFootprint;
+                computedByIndex[idx] = true;
+                continue;
+            }
+
+            if (!item.Expanded && !current.Inputs.IsDefaultOrEmpty)
+            {
+                stack.Push((current, true));
+                for (int i = current.Inputs.Length - 1; i >= 0; i--)
+                {
+                    RenderFragmentReference input = current.Inputs[i];
+                    if (!computedByIndex[GetIndex(input)])
+                        stack.Push((input, false));
+                }
+                continue;
+            }
+
+            Rect result = default;
+            for (int i = 0; i < current.Inputs.Length; i++)
+                result = result.Union(declaredFootprintsByIndex[GetIndex(current.Inputs[i])]);
+
+            declaredFootprintsByIndex[idx] = MapQueryBoundsThroughScope(current, result);
+            computedByIndex[idx] = true;
+        }
+
+        return declaredFootprintsByIndex[rootIdx];
     }
 
     private static Rect MapQueryBoundsThroughScope(RenderFragmentReference reference, Rect result)

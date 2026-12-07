@@ -45,6 +45,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
     private CallbackCanvasCapability? _callbackCapability;
     private bool _isReplayingTargetScope;
     private BlendMode? _directBlendMode;
+    private float? _directOpacity;
+    private SKColorFilter? _directOpacityFilter;
     private bool _productRectangleCoverage;
     private int _callbackStateFloor;
     private readonly bool _flushOnDispose;
@@ -129,6 +131,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         SurfaceDensity = parent.SurfaceDensity;
         _currentDensity = parent._currentDensity;
         _directBlendMode = parent._directBlendMode;
+        _directOpacity = parent._directOpacity;
+        _directOpacityFilter = parent._directOpacityFilter;
         _productRectangleCoverage = parent._productRectangleCoverage;
         _allowDeferredSameContextSampling = parent._allowDeferredSameContextSampling;
         MaxWorkingScale = parent.MaxWorkingScale;
@@ -502,6 +506,10 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         }
     }
 
+    internal bool CanUseDirectOpacity => _directBlendMode != BlendMode.DstOut && !_productRectangleCoverage;
+
+    internal bool CanUseDirectBlendMode => _directBlendMode is null && _directOpacityFilter is null && !_productRectangleCoverage;
+
     private void ConfigureStrokePaint(Rect bounds, Pen.Resource? pen, float? scale = null)
     {
         _sharedStrokePaint.Reset();
@@ -513,6 +521,7 @@ public partial class ImmediateCanvas : IDisposable, IPopable
                 pen.Brush,
                 _directBlendMode ?? BlendMode.SrcOver,
                 scale ?? _currentDensity).ConfigurePaint(_sharedStrokePaint);
+            ApplyDirectOpacityToBrushPaint(_sharedStrokePaint);
         }
     }
 
@@ -524,11 +533,41 @@ public partial class ImmediateCanvas : IDisposable, IPopable
             brush,
             _directBlendMode ?? BlendMode.SrcOver,
             scale ?? _currentDensity).ConfigurePaint(_sharedFillPaint);
+        ApplyDirectOpacityToBrushPaint(_sharedFillPaint);
     }
 
-    private void ApplyDirectBlendMode(SKPaint paint)
+    private void ApplyDirectOpacityToBrushPaint(SKPaint paint)
+    {
+        if (_directOpacity is not { } opacity)
+            return;
+
+        if (paint.Shader is null && paint.ColorFilter is null)
+        {
+            SKColorF color = paint.ColorF;
+            paint.ColorF = new SKColorF(color.Red, color.Green, color.Blue, color.Alpha * opacity);
+            return;
+        }
+
+        if (_directOpacityFilter is not null)
+            paint.ColorFilter = _directOpacityFilter;
+    }
+
+    internal SKColorFilter? ApplyDirectPaintState(SKPaint paint)
     {
         if (_directBlendMode is { } blendMode)
             paint.BlendMode = (SKBlendMode)blendMode;
+        if (_directOpacityFilter is { } opacityFilter)
+        {
+            if (paint.ColorFilter is { } existingFilter)
+            {
+                SKColorFilter composed = SKColorFilter.CreateCompose(opacityFilter, existingFilter);
+                paint.ColorFilter = composed;
+                return composed;
+            }
+
+            paint.ColorFilter = opacityFilter;
+        }
+
+        return null;
     }
 }

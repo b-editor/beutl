@@ -66,7 +66,8 @@ internal sealed partial class RenderRequestExecutor
                         requiredRegion,
                         outputScale,
                         outputBounds,
-                        allowPreviewDrop: true);
+                        allowPreviewDrop: true,
+                        initializeTarget: false);
                     output.TextPart = input.TextPart;
                     bool succeeded = false;
                     try

@@ -224,7 +224,6 @@ internal sealed partial class RenderRequestExecutor
             try
             {
                 using var canvas = CreateValueCanvas(output);
-                canvas.Clear();
                 using (canvas.PushTransform(output.RasterAlignmentTransform))
                 {
                     ExecuteTargetScope(fragment, canvas, requestedScale ?? scale);

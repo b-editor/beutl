@@ -39,6 +39,7 @@ public sealed class EllipseRenderNode(Rect rect, Brush.Resource? fill, Pen.Resou
         if (bounds.Width == 0 || bounds.Height == 0)
             return;
 
+        bool hasStroke = pen is not null && pen.Thickness != 0;
         context.Publish(context.PaintedSource(
             rect,
             draw: static (canvas, fill, pen, rect) =>
@@ -47,7 +48,9 @@ public sealed class EllipseRenderNode(Rect rect, Brush.Resource? fill, Pen.Resou
             pen: pen,
             outputBounds: bounds,
             hitTest: RenderHitTestContract.Custom(HitTest),
-            scale: RenderScaleContract.Vector));
+            scale: RenderScaleContract.Vector,
+            directReplayAtExactIntegerReduction: false,
+            supportsDirectOpacity: (fill is not null) != hasStroke));
     }
 
     //https://github.com/AvaloniaUI/Avalonia/blob/release/0.10.21/src/Avalonia.Visuals/Rendering/SceneGraph/EllipseNode.cs
