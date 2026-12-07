@@ -146,7 +146,10 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
                     {
                         while (inFlight.Count > 0)
                         {
-                            checkpointFrames.Add(await inFlight.Dequeue().WaitAsync(_cts.Token));
+                            // Keep the task queued until WaitAsync succeeds so finally still awaits and disposes it on cancellation.
+                            Bitmap completed = await inFlight.Peek().WaitAsync(_cts.Token);
+                            _ = inFlight.Dequeue();
+                            checkpointFrames.Add(completed);
                         }
 
                         await RenderThread.Dispatcher.InvokeAsync(
@@ -174,14 +177,16 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
 
                 if (inFlight.Count >= MaxInFlightReadbacks)
                 {
-                    Bitmap completed = await inFlight.Dequeue().WaitAsync(_cts.Token);
+                    Bitmap completed = await inFlight.Peek().WaitAsync(_cts.Token);
+                    _ = inFlight.Dequeue();
                     await WriteFrameAsync(_channel.Writer, completed, _cts.Token);
                 }
             }
 
             while (inFlight.Count > 0 && !_cts.Token.IsCancellationRequested)
             {
-                Bitmap completed = await inFlight.Dequeue().WaitAsync(_cts.Token);
+                Bitmap completed = await inFlight.Peek().WaitAsync(_cts.Token);
+                _ = inFlight.Dequeue();
                 await WriteFrameAsync(_channel.Writer, completed, _cts.Token);
             }
         }

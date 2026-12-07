@@ -180,9 +180,13 @@ public sealed partial class FrameCacheManager : IDisposable
 
     private void DrainPendingAdds()
     {
+        const int PublishBatchSize = 15;
+        int sinceLastPublish = 0;
+
         while (true)
         {
-            PendingCacheAdd item;
+            PendingCacheAdd item = default;
+            bool hasItem = false;
             lock (_pendingAddsLock)
             {
                 if (_isDisposed || _pendingAdds.Count == 0)
@@ -190,10 +194,22 @@ public sealed partial class FrameCacheManager : IDisposable
                     while (_pendingAdds.Count > 0)
                         _pendingAdds.Dequeue().Bitmap.Dispose();
                     _backgroundWorkerRunning = false;
-                    return;
+                }
+                else
+                {
+                    item = _pendingAdds.Dequeue();
+                    hasItem = true;
+                }
+            }
+
+            if (!hasItem)
+            {
+                if (sinceLastPublish > 0 && !_isDisposed)
+                {
+                    UpdateBlocks();
                 }
 
-                item = _pendingAdds.Dequeue();
+                return;
             }
 
             try
@@ -201,6 +217,12 @@ public sealed partial class FrameCacheManager : IDisposable
                 if (!_isDisposed && IsEnabled)
                 {
                     Add(item.Frame, item.Bitmap, item.Diagnostics, item.Invalidations);
+                    sinceLastPublish++;
+                    if (sinceLastPublish >= PublishBatchSize)
+                    {
+                        sinceLastPublish = 0;
+                        UpdateBlocks();
+                    }
                 }
             }
             catch
