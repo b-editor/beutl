@@ -224,16 +224,17 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
             }
         }
 
-        // A branched undo moves the caller's last edit to the redo stack, so the undo stack alone
-        // cannot say where its work ends. The committed boundary keeps older transactions out of
-        // "since last self edit" instead of reporting them as new outside work.
-        long? lastCommittedSelfId = callerOrigin is null ? null : history.GetLastCommittedTransactionId(callerOrigin);
-        long? boundaryId = lastSelfIndex >= 0 ? undo[lastSelfIndex].Id : lastCommittedSelfId;
+        // When the caller's edit is still on the undo stack, use its stack position directly.
+        // When a branched undo removed it, fall back to its commit-order sequence so earlier
+        // transactions (including gestures created with higher Id values) are never reported as new.
+        long? lastCommittedSelfSequence = callerOrigin is null ? null : history.GetLastCommittedSequence(callerOrigin);
         HistoryTransaction[] outside = callerOrigin is null
             ? undo
-            : boundaryId is { } cutoff
-                ? [.. undo.Where(transaction => transaction.Id > cutoff && !transaction.Origin.IsSameActor(callerOrigin))]
-                : [.. undo.Where(transaction => !transaction.Origin.IsSameActor(callerOrigin))];
+            : lastSelfIndex >= 0
+                ? [.. undo.Skip(lastSelfIndex + 1).Where(transaction => !transaction.Origin.IsSameActor(callerOrigin))]
+                : lastCommittedSelfSequence is { } cutoff
+                    ? [.. undo.Where(transaction => transaction.CommitSequence > cutoff && !transaction.Origin.IsSameActor(callerOrigin))]
+                    : [.. undo.Where(transaction => !transaction.Origin.IsSameActor(callerOrigin))];
 
         HistoryTransaction[] selected;
         if (sinceLastSelfEdit)
@@ -265,7 +266,7 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
             history.RedoCount,
             ToSummary(history.PeekUndo(), includeChanges, scene),
             ToSummary(history.PeekRedo(), includeChanges, scene),
-            CreateReadMessage(callerOrigin is not null, hasSelfEdit, lastCommittedSelfId is not null, externalCount),
+            CreateReadMessage(callerOrigin is not null, hasSelfEdit, lastCommittedSelfSequence is not null, externalCount),
             entries,
             callerOrigin is null ? null : HistoryChangeSummarizer.ToOriginSummary(callerOrigin),
             callerOrigin is null ? null : externalCount > 0,

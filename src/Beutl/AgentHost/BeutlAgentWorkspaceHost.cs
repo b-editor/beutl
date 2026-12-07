@@ -361,17 +361,21 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             }
         }
 
-        // A branched undo takes this thread's edit off the undo stack, but the committed boundary it
-        // left still separates that thread's work from older transactions that predate it.
-        long? lastSelfId = lastSelfIndex >= 0 ? undo[lastSelfIndex].Id : history.GetLastCommittedTransactionId(self);
+        // Use stack position when this thread's edit is still on the undo stack; fall back to its
+        // commit-order sequence after a branched undo so earlier gestures are never reported as new.
+        long? lastSelfSequence = lastSelfIndex >= 0
+            ? undo[lastSelfIndex].CommitSequence
+            : history.GetLastCommittedSequence(self);
         int undoneSelfCount = redo.Count(transaction => transaction.Origin.IsSameActor(self));
 
         Scene scene = editor.Scene;
         List<AgentManualEditSummary>? edits = null;
-        if (lastSelfId is { } cutoff)
+        if (lastSelfSequence is { } cutoff)
         {
-            IEnumerable<AgentManualEditSummary> outside = undo
-                .Where(transaction => transaction.Id > cutoff && !transaction.Origin.IsSameActor(self))
+            IEnumerable<HistoryTransaction> committedOutside = lastSelfIndex >= 0
+                ? undo.Skip(lastSelfIndex + 1).Where(transaction => !transaction.Origin.IsSameActor(self))
+                : undo.Where(transaction => transaction.CommitSequence > cutoff && !transaction.Origin.IsSameActor(self));
+            IEnumerable<AgentManualEditSummary> outside = committedOutside
                 .Select(transaction => SummarizeEdit(transaction, scene))
                 .Concat(history.GetPendingTransactionsSnapshot()
                     .Where(transaction => !transaction.Origin.IsSameActor(self))

@@ -672,6 +672,62 @@ public sealed class HistoryToolsTests
         });
     }
 
+    [Test]
+    public async Task Read_history_since_last_self_edit_does_not_report_an_earlier_gesture_with_a_higher_id()
+    {
+        Scene scene = CreateSceneWithElement(out Element element);
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        (AgentToolkitTestSession session, EditTools edits, HistoryTools history) = CreateTools(scene);
+        using AgentToolkitTestSession ownedSession = session;
+
+        // BeginEdit allocates a gesture transaction with a higher Id than the existing empty
+        // _currentTransaction, which the later agent ExecuteInTransaction reuses.
+        using (EditSession gesture = session.History.BeginEdit("Earlier user gesture"))
+        {
+            using (gesture.Enter())
+                element.Length.Value = MediaTime.FromSeconds(3);
+            gesture.Complete();
+        }
+
+        using (HistoryOriginScope.Enter(agent))
+            edits.ApplyEdit(patch: StartPatch(element, MediaTime.FromSeconds(4)), schemaVersion: SchemaVersion.Current);
+
+        HistoryTransaction[] stack = session.History.GetUndoTransactionsSnapshot();
+        Assert.That(stack[0].Id, Is.GreaterThan(stack[1].Id),
+            "Sanity check: the earlier gesture has a higher Id than the later agent transaction.");
+
+        ToolResult<HistoryStateResponse> afterAgent;
+        using (HistoryOriginScope.Enter(agent))
+            afterAgent = await history.ReadHistory(sinceLastSelfEdit: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterAgent.IsSuccess, Is.True, afterAgent.Error?.Message);
+            Assert.That(afterAgent.Value!.Entries, Is.Empty,
+                "An earlier gesture must not appear as an edit made after the agent's later transaction.");
+            Assert.That(afterAgent.Value.HasExternalEditsSinceLastSelfEdit, Is.False);
+            Assert.That(afterAgent.Value.ExternalEditsSinceLastSelfEditCount, Is.Zero);
+        });
+
+        // Even after the user undoes the agent's edit and branches with a new edit,
+        // the earlier gesture stays excluded by commit order while the new edit is reported.
+        Assert.That(session.History.Undo(), Is.True);
+        element.Length.Value = MediaTime.FromSeconds(5);
+        session.History.Commit("Later user replacement");
+
+        ToolResult<HistoryStateResponse> afterBranch;
+        using (HistoryOriginScope.Enter(agent))
+            afterBranch = await history.ReadHistory(sinceLastSelfEdit: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterBranch.IsSuccess, Is.True, afterBranch.Error?.Message);
+            Assert.That(afterBranch.Value!.Entries!.Select(entry => entry.Name),
+                Is.EqualTo(new[] { "Later user replacement" }));
+            Assert.That(afterBranch.Value.ExternalEditsSinceLastSelfEditCount, Is.EqualTo(1));
+        });
+    }
+
     private static (AgentToolkitTestSession Session, EditTools Edits, HistoryTools History) CreateTools(Scene scene)
     {
         var session = new AgentToolkitTestSession(scene);

@@ -20,13 +20,14 @@ public sealed partial class HistoryManager : IDisposable
     private readonly FaultIsolatedSubject<System.Reactive.Unit> _beforeMutation;
     private readonly List<IDisposable> _subscriptions = new();
     private readonly List<EntrySubscriber> _entrySubscribers = [];
-    // A branched undo can take an actor's last edit off the undo stack; the boundary it left behind
-    // still separates that actor's later work from edits that predate it.
-    private readonly List<(HistoryOrigin Actor, long LastTransactionId)> _lastActorTransactionIds = [];
+    // A branched undo can take an actor's last edit off the undo stack; the commit-order boundary
+    // it left behind still separates that actor's later work from edits that predate it.
+    private readonly List<(HistoryOrigin Actor, long LastCommitSequence)> _lastActorCommitSequences = [];
     private readonly object _lock = new();
     private readonly ObservableCollection<HistoryEntry> _entries = new();
     private readonly ReadOnlyObservableCollection<HistoryEntry> _readOnlyEntries;
     private long _transactionIdCounter;
+    private long _commitSequenceCounter;
     private HistoryTransaction _currentTransaction;
     private int _minimumReplayIndex;
     private int _maximumReplayIndex = int.MaxValue;
@@ -128,17 +129,17 @@ public sealed partial class HistoryManager : IDisposable
         }
     }
 
-    // The id of the newest transaction this actor committed to this history, even after a branched
-    // undo removed that transaction from the undo stack. Null when the actor never edited here.
-    internal long? GetLastCommittedTransactionId(HistoryOrigin actor)
+    // The commit sequence of the newest transaction this actor committed to this history, even
+    // after a branched undo removed that transaction from the undo stack. Null when the actor never edited here.
+    internal long? GetLastCommittedSequence(HistoryOrigin actor)
     {
         ThrowIfDisposed();
         lock (_lock)
         {
-            foreach ((HistoryOrigin candidate, long transactionId) in _lastActorTransactionIds)
+            foreach ((HistoryOrigin candidate, long commitSequence) in _lastActorCommitSequences)
             {
                 if (candidate.IsSameActor(actor))
-                    return transactionId;
+                    return commitSequence;
             }
 
             return null;
@@ -411,6 +412,7 @@ public sealed partial class HistoryManager : IDisposable
         transaction.Name = expression;
         transaction.DisplayName = name;
         transaction.Timestamp = DateTimeOffset.UtcNow;
+        transaction.CommitSequence = ++_commitSequenceCounter;
         RecordActorCommit_NoLock(transaction);
         _logger.LogDebug(
             "Committing transaction: {TransactionName} (ID: {TransactionId}, Operations: {OperationCount})",
@@ -429,19 +431,19 @@ public sealed partial class HistoryManager : IDisposable
 
     private void RecordActorCommit_NoLock(HistoryTransaction transaction)
     {
-        for (int i = 0; i < _lastActorTransactionIds.Count; i++)
+        for (int i = 0; i < _lastActorCommitSequences.Count; i++)
         {
-            (HistoryOrigin actor, long lastTransactionId) = _lastActorTransactionIds[i];
+            (HistoryOrigin actor, long lastCommitSequence) = _lastActorCommitSequences[i];
             if (!actor.IsSameActor(transaction.Origin))
                 continue;
 
-            if (transaction.Id > lastTransactionId)
-                _lastActorTransactionIds[i] = (actor, transaction.Id);
+            if (transaction.CommitSequence > lastCommitSequence)
+                _lastActorCommitSequences[i] = (actor, transaction.CommitSequence);
             return;
         }
 
         // A scene has very few distinct actors, so a list stays small and reads without hashing.
-        _lastActorTransactionIds.Add((transaction.Origin, transaction.Id));
+        _lastActorCommitSequences.Add((transaction.Origin, transaction.CommitSequence));
     }
 
     private void RollbackCurrentTransaction_NoLock()

@@ -298,7 +298,7 @@ public sealed class HistoryOriginTests
         Commit(manager, "User setup");
         using (HistoryOriginScope.Enter(agent))
             manager.ExecuteInTransaction(() => manager.Record(() => { }, () => { }), "Agent edit");
-        long agentTransaction = manager.GetUndoTransactionsSnapshot()[^1].Id;
+        long agentCommitSequence = manager.GetUndoTransactionsSnapshot()[^1].CommitSequence;
 
         Assert.That(manager.Undo(), Is.True);
         Commit(manager, "User replacement");
@@ -307,9 +307,9 @@ public sealed class HistoryOriginTests
         {
             Assert.That(manager.GetUndoTransactionsSnapshot().Select(transaction => transaction.Origin),
                 Is.EqualTo(new[] { HistoryOrigin.User, HistoryOrigin.User }));
-            Assert.That(manager.GetLastCommittedTransactionId(agent), Is.EqualTo(agentTransaction),
+            Assert.That(manager.GetLastCommittedSequence(agent), Is.EqualTo(agentCommitSequence),
                 "The boundary remains after the agent's transaction leaves the undo stack.");
-            Assert.That(manager.GetLastCommittedTransactionId(HistoryOrigin.ForAgentTurn(Guid.NewGuid())), Is.Null);
+            Assert.That(manager.GetLastCommittedSequence(HistoryOrigin.ForAgentTurn(Guid.NewGuid())), Is.Null);
         });
     }
 
