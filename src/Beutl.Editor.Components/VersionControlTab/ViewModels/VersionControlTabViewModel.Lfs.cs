@@ -86,7 +86,10 @@ internal partial class VersionControlTabViewModel
         }
         finally
         {
-            IsLfsMaintenanceRunning.Value = false;
+            if (!_disposed)
+            {
+                IsLfsMaintenanceRunning.Value = false;
+            }
         }
     }
 
@@ -136,7 +139,10 @@ internal partial class VersionControlTabViewModel
         }
         finally
         {
-            IsLfsMaintenanceRunning.Value = false;
+            if (!_disposed)
+            {
+                IsLfsMaintenanceRunning.Value = false;
+            }
         }
     }
 }
