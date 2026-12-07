@@ -370,12 +370,12 @@ internal sealed partial class GitCliVersionControlService
         }
 
         // --recent drops only the age-based retention, so a file that old history still references is
-        // removed now. --verify-remote keeps a local-only object when the remote does not have it,
-        // even if no branch or tag reaches the commit that introduced it. The current checkout,
-        // stashes and other worktrees stay.
+        // removed now. --verify-remote checks reachable objects, and --verify-unreachable checks
+        // commits that only the reflog still reaches; when the remote lacks either, the default
+        // halt leaves the object local. The current checkout, stashes and other worktrees stay.
         GitCommandResult result = await runner.RunAsync(
                 repository,
-                [.. s_lfsPathFilterOverrides, "lfs", "prune", "--recent", "--verify-remote"],
+                [.. s_lfsPathFilterOverrides, "lfs", "prune", "--recent", "--verify-remote", "--verify-unreachable"],
                 new GitCommandOptions(
                     GitCommandExecutionKind.Network,
                     MaxStdoutBytes: MaxLfsPruneOutputBytes),

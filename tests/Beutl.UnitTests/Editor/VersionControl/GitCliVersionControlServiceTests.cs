@@ -5190,7 +5190,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
                 runner.Commands[0],
                 Is.EqualTo(
                     GitCliVersionControlService.LfsPathFilterOverrides
-                        .Concat(["lfs", "prune", "--recent", "--verify-remote"])
+                        .Concat(["lfs", "prune", "--recent", "--verify-remote", "--verify-unreachable"])
                         .ToArray()));
         });
     }

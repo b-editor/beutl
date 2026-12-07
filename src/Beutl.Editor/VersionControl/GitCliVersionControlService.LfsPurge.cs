@@ -125,6 +125,9 @@ internal sealed partial class GitCliVersionControlService
                 runner,
                 cancellationToken)
             .ConfigureAwait(false);
+        string effectivePushUrl = preview.PushUrl.Length > 0
+            ? preview.PushUrl
+            : currentPushUrl;
         if (preview.PushUrl.Length > 0
             && !string.Equals(preview.PushUrl, currentPushUrl, StringComparison.Ordinal))
         {
@@ -207,6 +210,21 @@ internal sealed partial class GitCliVersionControlService
                 }
 
                 progress?.Report(Strings.VersionControl_ForcePushingLfsHistory);
+                string? resolvedPushUrl = await ResolveEffectiveLfsPurgePushUrlAsync(
+                        repository,
+                        runner,
+                        effectivePushUrl,
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
+                if (!string.Equals(
+                        resolvedPushUrl,
+                        effectivePushUrl,
+                        StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        "The push URL resolves to a different endpoint than the one verified.");
+                }
+
                 pushSources = CreateLfsPurgeSourceMap(
                     preview.Refs,
                     rewrittenRefs ?? []);
@@ -216,23 +234,33 @@ internal sealed partial class GitCliVersionControlService
                         runner,
                         preview.PushTargets,
                         pushSources,
-                        preview.PushUrl.Length > 0 ? preview.PushUrl : currentPushUrl,
+                        effectivePushUrl,
                         CancellationToken.None)
                     .ConfigureAwait(false);
             }
         }
         catch (Exception ex)
         {
-            bool published = pushStarted
-                             && pushSources is not null
-                             && await RemoteHasLfsPurgeTargetsAsync(
-                                     repository,
-                                     runner,
-                                     preview.PushTargets,
-                                     pushSources,
-                                     CancellationToken.None)
-                                 .ConfigureAwait(false);
-            if (!published)
+            bool? published = pushStarted && pushSources is not null
+                ? await RemoteHasLfsPurgeTargetsAsync(
+                        repository,
+                        runner,
+                        preview.PushTargets,
+                        pushSources,
+                        effectivePushUrl,
+                        CancellationToken.None)
+                    .ConfigureAwait(false)
+                : false;
+            if (published is null)
+            {
+                // The push may have reached the remote. Keep the rewritten refs and their backups
+                // for reconciliation instead of restoring over a publication we cannot see.
+                throw new InvalidOperationException(
+                    "The push outcome could not be confirmed. Local refs and backups were kept for reconciliation.",
+                    ex);
+            }
+
+            if (published == false)
             {
                 if (rewritten || await HasLfsPurgeOriginalRefsAsync(repository, runner, CancellationToken.None)
                         .ConfigureAwait(false))
@@ -442,8 +470,24 @@ internal sealed partial class GitCliVersionControlService
                 .ConfigureAwait(false);
             if (commit is null)
             {
-                // Without the exact value filter-branch produced, rolling this ref back could
-                // overwrite a change another client made. Leave it alone.
+                // If filter-branch left a backup but its output could not be read, keep the backup
+                // and fail before publication instead of using the pre-rewrite object.
+                string? current = await TryResolveCommitAsync(
+                        repository,
+                        runner,
+                        original.RefName,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (current is null
+                    || !string.Equals(
+                        current,
+                        original.ObjectName,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"The rewrite output for '{original.RefName}' could not be determined.");
+                }
+
                 continue;
             }
 
@@ -573,6 +617,16 @@ internal sealed partial class GitCliVersionControlService
             if (fields[2].Length == 0)
             {
                 GitRevisionValidator.ValidateCommitId(fields[1], nameof(remotes));
+                if (tips.TryGetValue(fields[0], out LfsPurgeRefSnapshot? existing)
+                    && !string.Equals(
+                        existing.ObjectName,
+                        fields[1],
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"The remote-tracking ref '{fields[0]}' changed while preparing the LFS history rewrite.");
+                }
+
                 tips[fields[0]] = new LfsPurgeRefSnapshot(fields[0], fields[1]);
             }
         }
@@ -894,20 +948,71 @@ internal sealed partial class GitCliVersionControlService
         return sources;
     }
 
-    private static async Task<bool> RemoteHasLfsPurgeTargetsAsync(
+    private static GitCommandOptions CreateLfsPurgeNetworkOptions(
+        string pushUrl,
+        int? maxStdoutBytes = null)
+    {
+        var options = new GitCommandOptions(
+            GitCommandExecutionKind.Network,
+            MaxStdoutBytes: maxStdoutBytes);
+        if (pushUrl.Length == 0)
+        {
+            return options;
+        }
+
+        // Bind this invocation to the URL that the preview verified. Environment configuration
+        // keeps a URL with credentials out of the process arguments.
+        return options with
+        {
+            EnvironmentOverrides = new Dictionary<string, string?>
+            {
+                ["GIT_CONFIG_COUNT"] = "1",
+                ["GIT_CONFIG_KEY_0"] = "remote.origin.pushurl",
+                ["GIT_CONFIG_VALUE_0"] = pushUrl,
+            },
+        };
+    }
+
+    private static async Task<string?> ResolveEffectiveLfsPurgePushUrlAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string pushUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            GitCommandResult result = await runner.RunAsync(
+                    repository,
+                    ["remote", "get-url", "--push", "origin"],
+                    CreateLfsPurgeNetworkOptions(pushUrl),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            string value = result.Stdout.Trim();
+            return value.Length == 0 ? null : value;
+        }
+        catch (GitOperationException)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<bool?> RemoteHasLfsPurgeTargetsAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
         IReadOnlyList<LfsPurgePushTarget> targets,
         IReadOnlyDictionary<string, string> sources,
+        string pushUrl,
         CancellationToken cancellationToken)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
             GitCommandResult remote = await runner.RunAsync(
                     repository,
                     ["ls-remote", "--heads", "--tags", "origin"],
-                    new GitCommandOptions(GitCommandExecutionKind.Network),
-                    cancellationToken)
+                    CreateLfsPurgeNetworkOptions(pushUrl),
+                    timeout.Token)
                 .ConfigureAwait(false);
             var remoteRefs = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string rawLine in remote.Stdout.Split('\n'))
@@ -942,11 +1047,15 @@ internal sealed partial class GitCliVersionControlService
 
             return true;
         }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            return null;
+        }
         catch (Exception ex) when (ex is GitOperationException
                                    or IOException
                                    or UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
     }
 
@@ -984,28 +1093,10 @@ internal sealed partial class GitCliVersionControlService
             arguments.Add($"{sourceObject}:{target.DestinationRef}");
         }
 
-        var options = new GitCommandOptions(
-            GitCommandExecutionKind.Network,
-            MaxStdoutBytes: MaxLfsPurgeGitOutputBytes);
-        if (pushUrl.Length > 0)
-        {
-            // Bind this invocation to the URL that the preview verified. Environment configuration
-            // keeps a URL with credentials out of the process arguments.
-            options = options with
-            {
-                EnvironmentOverrides = new Dictionary<string, string?>
-                {
-                    ["GIT_CONFIG_COUNT"] = "1",
-                    ["GIT_CONFIG_KEY_0"] = "remote.origin.pushurl",
-                    ["GIT_CONFIG_VALUE_0"] = pushUrl,
-                },
-            };
-        }
-
         await runner.RunAsync(
                 repository,
                 arguments,
-                options,
+                CreateLfsPurgeNetworkOptions(pushUrl, MaxLfsPurgeGitOutputBytes),
                 cancellationToken)
             .ConfigureAwait(false);
     }
