@@ -71,6 +71,9 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
 
     private readonly FrameSlot[] _frameSlots = new FrameSlot[MaxFramesInFlight];
     private VkSemaphore[] _renderFinishedSemaphores = [];
+    // Previous swapchain's render-finished semaphores kept alive across one resize cycle because
+    // vkDeviceWaitIdle does not wait on vkQueuePresentKHR presentation-engine waits.
+    private VkSemaphore[] _retiredRenderFinishedSemaphores = [];
     private int _currentFrame;
     private uint _lastAcquiredImageIndex;
     private PendingImageUpload? _pendingSourceUpload;

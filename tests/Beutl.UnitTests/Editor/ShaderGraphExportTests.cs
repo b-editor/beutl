@@ -69,6 +69,8 @@ public sealed class ShaderGraphExportTests
                 {
                     float a = (float)BitConverter.UInt16BitsToHalf(actualPixels[i]);
                     float e = (float)BitConverter.UInt16BitsToHalf(frames[index][i]);
+                    Assert.That(float.IsFinite(a) && float.IsFinite(e), Is.True,
+                        $"Exported frame {index} had non-finite channel at index {i} (actual={a}, expected={e})");
                     float diff = MathF.Abs(a - e);
                     if (diff > maxDiff)
                     {

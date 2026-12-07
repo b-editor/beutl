@@ -506,19 +506,56 @@ public partial class PlayerView : UserControl
         }
 
         bool allowLayoutFallback = provider is not null;
-        int generation = Interlocked.Increment(ref _transformHandleGeneration);
 
         if (vm.TryGetPrecomputedOverlayGeometry(drawable, time, allowLayoutFallback, out var precomputed))
         {
+            Interlocked.Increment(ref _transformHandleGeneration);
             ApplyTransformHandleGeometry(vm, drawable, element, provider, time, viewport, precomputed);
             return;
         }
 
-        // Cache miss (e.g. selection changed without a preview render): query RenderThread asynchronously
-        // so the UI thread never blocks waiting for RenderThread, coalescing stale results by generation.
+        // Clear stale handles immediately if the selection moved to a different drawable so the wrong
+        // selection overlay never lingers while waiting for RenderThread.
+        if (!ReferenceEquals(transformHandlesOverlay.Drawable, drawable))
+        {
+            ClearTransformHandleOverlay();
+        }
+
+        int generation = Interlocked.Increment(ref _transformHandleGeneration);
         BtlDrawable target = drawable;
         BtlSize availableSize = scene.FrameSize.Value.ToSize(1.0f);
         MediaTime ctxTime = time;
+
+        // On paused cache misses (e.g. clicking a newly selected drawable or point-pick placement),
+        // try a bounded RenderThread query so handles update on the first click without stalling the UI
+        // if RenderThread is busy. If RenderThread times out (or playback is active), fall back to
+        // coalesced async delivery.
+        if (!vm.IsPlaybackActive)
+        {
+            try
+            {
+                (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? immediate =
+                    RenderThread.Dispatcher.Invoke(
+                        () => ComputeOverlayGeometry(renderer, target, availableSize, ctxTime, allowLayoutFallback),
+                        RenderThreadWait);
+                ApplyTransformHandleGeometry(vm, target, element, provider, ctxTime, viewport, immediate);
+                return;
+            }
+            catch (TimeoutException ex)
+            {
+                s_logger.LogWarning(ex, "The render thread did not answer an overlay geometry query in time; continuing asynchronously.");
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
+            {
+                _logger.LogError(
+                    ex,
+                    "Unexpected exception while querying transform overlay geometry (drawable={DrawableType}, element='{Element}').",
+                    target.GetType().Name, element.Name.Value);
+                ClearTransformHandleOverlay();
+                return;
+            }
+        }
+
         _ = UpdateTransformHandlesAsync(
             generation, vm, renderer, target, element, provider, availableSize, ctxTime, allowLayoutFallback);
     }

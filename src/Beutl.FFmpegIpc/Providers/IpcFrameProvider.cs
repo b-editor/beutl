@@ -116,9 +116,10 @@ internal sealed class IpcFrameProvider : IFrameProvider
         int rowBytes = checked(frameInfo.Width * bytesPerPixel);
         SharedMemoryBuffer sharedBuffer = _videoBuffers[bufferIndex];
 
-        // Wrap shared memory zero-copy via InstallPixels when this double-buffer slot is not currently leased.
-        // Callers dispose each frame before requesting the next-next frame, so the slot is always free in normal encoding.
-        if (Interlocked.CompareExchange(ref _slotLeaseActive[bufferIndex], 1, 0) == 0)
+        // Wrap shared memory zero-copy via InstallPixels when this double-buffer slot is free AND the other
+        // slot is not also held, guaranteeing at least one slot remains writable if a caller retains a frame.
+        if (Volatile.Read(ref _slotLeaseActive[1 - bufferIndex]) == 0
+            && Interlocked.CompareExchange(ref _slotLeaseActive[bufferIndex], 1, 0) == 0)
         {
             unsafe
             {

@@ -103,7 +103,12 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
 
     private void RecreateRenderFinishedSemaphores(int imageCount)
     {
-        DestroyRenderFinishedSemaphores();
+        // Destroy semaphores retired by an earlier resize; keep the just-replaced swapchain's semaphores
+        // alive until the next resize or Dispose because vkDeviceWaitIdle does not wait on vkQueuePresentKHR.
+        DestroySemaphoreArray(ref _retiredRenderFinishedSemaphores);
+        _retiredRenderFinishedSemaphores = _renderFinishedSemaphores;
+        _renderFinishedSemaphores = [];
+
         var semaphoreInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo };
         var semaphores = new VkSemaphore[imageCount];
         for (int i = 0; i < imageCount; i++)
@@ -114,7 +119,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             {
                 for (int j = 0; j < i; j++)
                     _vk.DestroySemaphore(_device, semaphores[j], null);
-                throw new InvalidOperationException($"Failed to create renderFinished semaphore: {result}");
+                throw new VulkanPresentException("vkCreateSemaphore", result);
             }
 
             semaphores[i] = sem;
@@ -125,13 +130,19 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
 
     private void DestroyRenderFinishedSemaphores()
     {
-        foreach (VkSemaphore sem in _renderFinishedSemaphores)
+        DestroySemaphoreArray(ref _renderFinishedSemaphores);
+        DestroySemaphoreArray(ref _retiredRenderFinishedSemaphores);
+    }
+
+    private void DestroySemaphoreArray(ref VkSemaphore[] semaphores)
+    {
+        foreach (VkSemaphore sem in semaphores)
         {
             if (sem.Handle != 0)
                 _vk.DestroySemaphore(_device, sem, null);
         }
 
-        _renderFinishedSemaphores = [];
+        semaphores = [];
     }
 
     private void CreateSourceImage(int width, int height, Format format)

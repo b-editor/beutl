@@ -84,10 +84,12 @@ public sealed partial class FrameCacheManager : IDisposable
         if (!IsEnabled || _isDisposed) return;
 
         FrameCacheOptions options;
+        int expectedInvalidations;
         lock (_lock)
         {
             if (_isDisposed || !IsEnabled) return;
             if (invalidations.HasValue && invalidations != _invalidations) return;
+            expectedInvalidations = invalidations ?? _invalidations;
             options = _options;
         }
 
@@ -100,7 +102,7 @@ public sealed partial class FrameCacheManager : IDisposable
             if (_isDisposed
                 || !IsEnabled
                 || !_options.ProducesSameCacheData(options)
-                || (invalidations.HasValue && invalidations != _invalidations))
+                || expectedInvalidations != _invalidations)
             {
                 replacedPayload = payload;
             }

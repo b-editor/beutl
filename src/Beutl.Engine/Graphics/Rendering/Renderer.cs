@@ -1034,7 +1034,7 @@ public class Renderer : IRenderer
         _dispatcher.VerifyAccess();
         bool needsDownscale = DeviceSize != FrameSize;
         if (!needsDownscale && sdrTargetColorSpace is null)
-            return _surface.SnapshotAsync();
+            return _surface.SnapshotAsync(drainReclaimOnCompletion: true);
 
         if (_surface.RawValue.Context is GRContext grContext)
         {
@@ -1073,13 +1073,17 @@ public class Renderer : IRenderer
                             BitmapAlphaType.Premul,
                             BitmapColorSpace.LinearSrgb);
 
-                    return RenderTarget.ReadSurfaceAsync(exportSurface, destination, _dispatcher);
+                    return RenderTarget.ReadSurfaceAsync(
+                        exportSurface,
+                        destination,
+                        _dispatcher,
+                        drainReclaimOnCompletion: true);
                 }
             }
         }
 
         // CPU fallback (or GPU surface allocation failure): downscale / convert off-GPU.
-        Task<Bitmap> rawTask = _surface.SnapshotAsync();
+        Task<Bitmap> rawTask = _surface.SnapshotAsync(drainReclaimOnCompletion: true);
         return FinalizeExportFrameOnCpuAsync(rawTask, FrameSize, OutputScale, sdrTargetColorSpace);
     }
 

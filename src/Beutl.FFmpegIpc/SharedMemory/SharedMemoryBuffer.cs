@@ -20,9 +20,10 @@ public sealed class SharedMemoryBuffer : IDisposable
     private readonly string? _posixName;
     private readonly string? _filePath;
     private readonly bool _ownsBacking;
-    // 1 for the owner of this SharedMemoryBuffer + 1 per active zero-copy lease.
+    // 1 for the owner of this SharedMemoryBuffer + 1 per active zero-copy lease or POSIX pointer acquisition.
     private int _refCount = 1;
     private int _disposed;
+    private int _posixUnlinked;
 
     private SharedMemoryBuffer(
         MemoryMappedFile mmf, MemoryMappedViewAccessor accessor,
@@ -111,12 +112,48 @@ public sealed class SharedMemoryBuffer : IDisposable
             return ptr;
         }
 
+        if (!TryAddRef())
+            throw new ObjectDisposedException(nameof(SharedMemoryBuffer));
+
         return (byte*)_posixPtr;
     }
 
     public void ReleasePointer()
     {
-        _accessor?.SafeMemoryMappedViewHandle.ReleasePointer();
+        if (_accessor is not null)
+        {
+            _accessor.SafeMemoryMappedViewHandle.ReleasePointer();
+            return;
+        }
+
+        ReleaseRef();
+    }
+
+    /// <summary>
+    /// Unlinks the macOS POSIX shared memory directory entry once both endpoints have opened the mapping.
+    /// Existing mappings remain valid until unmapped or process exit, preventing leaks if a worker is killed.
+    /// </summary>
+    internal void UnlinkPosixBackingName()
+    {
+        if (_posixName is not null && Interlocked.Exchange(ref _posixUnlinked, 1) == 0)
+        {
+            _ = MacOsShm.ShmUnlink(_posixName);
+        }
+    }
+
+    private bool TryAddRef()
+    {
+        int current = Volatile.Read(ref _refCount);
+        while (current > 0)
+        {
+            int observed = Interlocked.CompareExchange(ref _refCount, current + 1, current);
+            if (observed == current)
+                return true;
+
+            current = observed;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -125,40 +162,60 @@ public sealed class SharedMemoryBuffer : IDisposable
     /// </summary>
     internal unsafe bool TryAcquireLease(out byte* pointer)
     {
-        int current = Volatile.Read(ref _refCount);
-        while (current > 0)
+        if (!TryAddRef())
         {
-            int observed = Interlocked.CompareExchange(ref _refCount, current + 1, current);
-            if (observed == current)
-            {
-                try
-                {
-                    pointer = AcquirePointer();
-                    return true;
-                }
-                catch
-                {
-                    ReleaseRef();
-                    throw;
-                }
-            }
-
-            current = observed;
+            pointer = null;
+            return false;
         }
 
-        pointer = null;
-        return false;
+        try
+        {
+            if (_accessor is not null)
+            {
+                byte* ptr = null;
+                _accessor.SafeMemoryMappedViewHandle.AcquirePointer(ref ptr);
+                pointer = ptr;
+                return true;
+            }
+
+            pointer = (byte*)_posixPtr;
+            return true;
+        }
+        catch
+        {
+            ReleaseRef();
+            throw;
+        }
     }
 
     internal void ReleaseLease()
     {
         try
         {
-            ReleasePointer();
+            _accessor?.SafeMemoryMappedViewHandle.ReleasePointer();
         }
         finally
         {
             ReleaseRef();
+        }
+    }
+
+    internal unsafe bool TryWrite(ReadOnlySpan<byte> data)
+    {
+        if (data.Length > Capacity)
+            throw new ArgumentOutOfRangeException(nameof(data), "Write exceeds buffer capacity.");
+
+        if (!TryAcquireLease(out byte* ptr))
+            return false;
+
+        try
+        {
+            data.CopyTo(new Span<byte>(ptr, data.Length));
+            return true;
+        }
+        finally
+        {
+            ReleaseLease();
         }
     }
 
@@ -213,9 +270,9 @@ public sealed class SharedMemoryBuffer : IDisposable
         if (_posixPtr != 0)
         {
             _ = MacOsShm.Munmap(_posixPtr, (nuint)Capacity);
-            if (_ownsBacking && _posixName is not null)
+            if (_ownsBacking)
             {
-                _ = MacOsShm.ShmUnlink(_posixName);
+                UnlinkPosixBackingName();
             }
         }
 

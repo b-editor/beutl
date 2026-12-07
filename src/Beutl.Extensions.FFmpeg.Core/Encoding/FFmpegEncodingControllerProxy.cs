@@ -58,6 +58,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         bool isRgbOrJpegCodec = codecName.Contains("mjpeg", StringComparison.OrdinalIgnoreCase)
             || codecName.Contains("png", StringComparison.OrdinalIgnoreCase)
             || codecName.Contains("qtrle", StringComparison.OrdinalIgnoreCase)
+            || codecName.Contains("x264rgb", StringComparison.OrdinalIgnoreCase)
             || codecName.Contains("utvideo", StringComparison.OrdinalIgnoreCase)
             || codecName.Contains("rawvideo", StringComparison.OrdinalIgnoreCase);
         if (!isStandardContainer || isRgbOrJpegCodec)
@@ -140,6 +141,12 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         using var audioBuffer0 = SharedMemoryBuffer.Open(ackPayload.AudioSharedMemoryName, ackPayload.AudioBufferSize);
         using var audioBuffer1 = SharedMemoryBuffer.Open(ackPayload.AudioSharedMemoryName2, ackPayload.AudioBufferSize);
 
+        // Both endpoints now hold live mappings; unlink macOS POSIX names so SIGKILL never leaks kernel SHM objects.
+        videoBuffer0.UnlinkPosixBackingName();
+        videoBuffer1.UnlinkPosixBackingName();
+        audioBuffer0.UnlinkPosixBackingName();
+        audioBuffer1.UnlinkPosixBackingName();
+
         SharedMemoryBuffer[] videoBuffers = [videoBuffer0, videoBuffer1];
         SharedMemoryBuffer[] audioBuffers = [audioBuffer0, audioBuffer1];
 
@@ -176,13 +183,20 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
                             $"The worker asked for frame {frameReq.FrameIndex}, but the next frame is {nextFrame}.");
                     using var bitmap = await frameProvider.ReadNextFrame()
                         ?? throw new InvalidOperationException($"The frame provider ended before frame {nextFrame}.");
+                    if (loopCts.IsCancellationRequested)
+                        break;
+
                     nextFrame++;
 
                     var targetVideoBuffer = videoBuffers[frameReq.BufferIndex];
+                    bool wrote;
                     unsafe
                     {
-                        targetVideoBuffer.Write(new ReadOnlySpan<byte>((void*)bitmap.Data, bitmap.ByteCount));
+                        wrote = targetVideoBuffer.TryWrite(new ReadOnlySpan<byte>((void*)bitmap.Data, bitmap.ByteCount));
                     }
+
+                    if (!wrote || loopCts.IsCancellationRequested)
+                        break;
 
                     await connection.SendAsync(
                         IpcMessage.Create(msg.Id, MessageType.ProvideFrame, CreateFrameMessage(bitmap)),
@@ -217,6 +231,8 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
                             $"The worker asked for samples from {sampleReq.Offset}, but the next sample is {nextSample}.");
                     using var audio = await sampleProvider.ReadNextSamples(checked((int)sampleReq.Length))
                         ?? throw new InvalidOperationException($"The sample provider ended before sample {nextSample}.");
+                    if (loopCts.IsCancellationRequested)
+                        break;
                     if (audio.ChannelCount != sampleProvider.ChannelLayout.ChannelCount)
                         throw new InvalidOperationException("The audio buffer does not match the provider channel layout.");
 
@@ -225,15 +241,19 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
                     var targetAudioBuffer = audioBuffers[sampleReq.BufferIndex];
                     int length = checked(audio.SampleCount * sampleProvider.ChannelLayout.ChannelCount);
                     float[] interleaved = ArrayPool<float>.Shared.Rent(length);
+                    bool wrote;
                     try
                     {
                         AudioConversion.Interleave(audio, interleaved);
-                        targetAudioBuffer.Write(MemoryMarshal.AsBytes(interleaved.AsSpan(0, length)));
+                        wrote = targetAudioBuffer.TryWrite(MemoryMarshal.AsBytes(interleaved.AsSpan(0, length)));
                     }
                     finally
                     {
                         ArrayPool<float>.Shared.Return(interleaved);
                     }
+
+                    if (!wrote || loopCts.IsCancellationRequested)
+                        break;
 
                     await connection.SendAsync(IpcMessage.Create(msg.Id, MessageType.ProvideSample,
                         new ProvideSampleMessage
@@ -272,10 +292,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
                         break;
 
                     case MessageType.EncodeComplete:
-                        videoRequests.Writer.TryComplete();
-                        audioRequests.Writer.TryComplete();
-                        loopCts.Cancel();
-                        await Task.WhenAll(videoPump, audioPump);
+                        await StopPumpsAsync(videoRequests, audioRequests, loopCts, videoPump, audioPump);
                         ThrowIfEncodeFailed(msg);
                         return;
 
@@ -324,8 +341,17 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         audioRequests.Writer.TryComplete();
         try { loopCts.Cancel(); }
         catch (ObjectDisposedException) { }
-        try { await Task.WhenAll(videoPump, audioPump); }
-        catch { }
+
+        // Bound shutdown wait so a blocked non-cancellable provider read cannot hang error reporting or cancellation.
+        // Late provider completions observe loopCts.IsCancellationRequested / TryWrite == false and dispose cleanly.
+        Task allPumps = Task.WhenAll(videoPump, audioPump);
+        try
+        {
+            await Task.WhenAny(allPumps, Task.Delay(250));
+        }
+        catch
+        {
+        }
     }
 
     // What the worker needs to read a frame from the shared buffer, its color space included.

@@ -433,13 +433,20 @@ public partial class RenderTarget : IDisposable
     /// the caller has to be on the thread that owns its context.
     /// </remarks>
     public Task<Bitmap> SnapshotAsync()
+        => SnapshotAsync(drainReclaimOnCompletion: false);
+
+    internal Task<Bitmap> SnapshotAsync(bool drainReclaimOnCompletion)
     {
         VerifyAccess();
         PrepareForSampling(RenderTargetSamplingIntent.AsyncCpuReadback);
-        return ReadSurfaceAsync(_surface.Value!, CreateUninitializedSnapshotBitmap(), _dispatcher);
+        return ReadSurfaceAsync(_surface.Value!, CreateUninitializedSnapshotBitmap(), _dispatcher, drainReclaimOnCompletion);
     }
 
-    internal static Task<Bitmap> ReadSurfaceAsync(SKSurface surface, Bitmap destination, Dispatcher? dispatcher)
+    internal static Task<Bitmap> ReadSurfaceAsync(
+        SKSurface surface,
+        Bitmap destination,
+        Dispatcher? dispatcher,
+        bool drainReclaimOnCompletion = false)
     {
         var readback = new SurfaceReadback(destination);
         try
@@ -456,7 +463,7 @@ public partial class RenderTarget : IDisposable
                 // Complete any previously submitted async readbacks that have already finished on the GPU
                 // before queuing the next submit, avoiding unnecessary timer polling latency during streams.
                 context.CheckAsyncWorkCompletion();
-                if (ReferenceEquals(context, GraphicsContextFactory.SharedContext?.SkiaContext))
+                if (drainReclaimOnCompletion && ReferenceEquals(context, GraphicsContextFactory.SharedContext?.SkiaContext))
                 {
                     readback.SetReclaimWatermark(GpuResourceReclaimQueue.CaptureWatermark());
                 }

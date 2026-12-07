@@ -32,6 +32,7 @@ public sealed class IpcConnection : IDisposable
     // 受信ループ終了後の新規リクエストを fail-fast させるための終端例外。
     // Volatile アクセスでループ→送信側に公開する。
     private Exception? _receiveLoopFault;
+    private volatile bool _encodeCanceled;
 
     public IpcConnection(PipeStream pipe)
     {
@@ -131,6 +132,7 @@ public sealed class IpcConnection : IDisposable
 
                 if (msg.Type == MessageType.CancelEncode && CancelEncodeHandler is { } onCancel)
                 {
+                    _encodeCanceled = true;
                     FailPendingRequests(terminationError: null, CancellationToken.None);
                     try
                     {
@@ -326,12 +328,11 @@ public sealed class IpcConnection : IDisposable
             ?? throw new InvalidOperationException($"Failed to deserialize response payload for {responseType}");
     }
 
-    // CancelEncode-as-cancellation is recognized only on the sequential SendAndReceiveAsync path, not here:
-    // the encode connection is never multiplexed (WorkerHost dispatches StartEncode sequentially), so a
-    // CancelEncode never arrives on this path.
     private async ValueTask<IpcMessage> SendAndReceiveMultiplexedAsync(IpcMessage request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (_encodeCanceled)
+            throw new OperationCanceledException("Encoding was canceled by host.");
 
         // 受信ループが既に死んでいたら、TCS をハングさせずに即時失敗する。
         // 同じ fault インスタンスが複数 caller に rethrow されるため、各 caller の
@@ -349,10 +350,14 @@ public sealed class IpcConnection : IDisposable
                 $"Request id {request.Id} is already in flight on this multiplexed connection.");
         }
 
-        // TryAdd の後に acquire-read で fault を再読する。受信ループ finally の
-        // Volatile.Write (release) と対になり、ループが foreach を抜けた後の状態
-        // (fault 公開済み) を必ず観測できる。「fault 読み (null)」→「ループ finally で
-        // fault 書き & foreach (空)」→「登録」のレースで永久 await になるのを防ぐ。
+        // TryAdd の後に acquire-read で fault / cancel を再読する。受信ループ側の
+        // Volatile.Write (release) と対になり、ドレイン後の登録による永久 await を防ぐ。
+        if (_encodeCanceled)
+        {
+            _pendingRequests.TryRemove(new KeyValuePair<int, TaskCompletionSource<IpcMessage>>(request.Id, tcs));
+            throw new OperationCanceledException("Encoding was canceled by host.");
+        }
+
         fault = Volatile.Read(ref _receiveLoopFault);
         if (fault != null)
         {

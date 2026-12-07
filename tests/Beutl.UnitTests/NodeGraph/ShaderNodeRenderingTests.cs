@@ -673,7 +673,34 @@ public partial class ShaderNodeRenderingTests
         {
             using Bitmap? bitmap = await provider.ReadNextFrame().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
             Assert.That(bitmap, Is.Not.Null);
-            Assert.That(bitmap!.GetPixelSpan<ushort>().ToArray(), Is.EqualTo(frames[frame]), $"Export at {frame}");
+            ushort[] actualPixels = bitmap!.GetPixelSpan<ushort>().ToArray();
+            if (scale == 1f)
+            {
+                Assert.That(actualPixels, Is.EqualTo(frames[frame]), $"Export at {frame}");
+            }
+            else
+            {
+                // Supersampled export downscales on the GPU with the same Mitchell kernel as SupersampleDownscaler.
+                Assert.That(actualPixels.Length, Is.EqualTo(frames[frame].Length), $"Export at {frame} length");
+                float maxDiff = 0f;
+                int worstIndex = -1;
+                for (int i = 0; i < actualPixels.Length; i++)
+                {
+                    float a = (float)BitConverter.UInt16BitsToHalf(actualPixels[i]);
+                    float e = (float)BitConverter.UInt16BitsToHalf(frames[frame][i]);
+                    Assert.That(float.IsFinite(a) && float.IsFinite(e), Is.True,
+                        $"Export at {frame} had non-finite channel at index {i} (actual={a}, expected={e})");
+                    float diff = MathF.Abs(a - e);
+                    if (diff > maxDiff)
+                    {
+                        maxDiff = diff;
+                        worstIndex = i;
+                    }
+                }
+
+                Assert.That(maxDiff, Is.LessThanOrEqualTo(1e-3f),
+                    $"Export at {frame} differed at channel index {worstIndex}");
+            }
         }
 
         Assert.That(await provider.ReadNextFrame(), Is.Null);
