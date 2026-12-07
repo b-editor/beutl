@@ -101,13 +101,14 @@ public sealed class HostedGitLfsTransferAgentTests
         {
             Parallel = true,
             LoseResponseAt = Part,
-            LostResponses = 6,
-            HoldFirstUntil = s => s.Attempts.Count(offset => offset == Part) == 6 && s.HeadsSinceLastPatch > 0,
+            LostResponses = HostedGitLfsTransferAgent.MaxAttempts + 1,
+            HoldFirstUntil = s => s.Attempts.Count(offset => offset == Part) == HostedGitLfsTransferAgent.MaxAttempts + 1
+                && s.HeadsSinceLastPatch > 0,
         };
         (_, List<JsonElement> messages) = await RunAsync(server, file);
         Assert.Multiple(() =>
         {
-            Assert.That(server.Attempts.Count(offset => offset == Part), Is.EqualTo(6));
+            Assert.That(server.Attempts.Count(offset => offset == Part), Is.EqualTo(HostedGitLfsTransferAgent.MaxAttempts + 1));
             Assert.That(Completion(messages).TryGetProperty("error", out _), Is.False);
             Assert.That(server.Published, Is.True);
         });
@@ -222,13 +223,95 @@ public sealed class HostedGitLfsTransferAgentTests
     public async Task Finds_the_stored_part_when_the_last_attempt_loses_its_response()
     {
         var file = new VirtualFile(9);
-        // Five unavailable answers use every retry; the last attempt is stored but its response is lost.
-        var server = new TusServer(file) { UnavailablePatches = 5, LoseResponseAt = 0 };
+        // Every attempt is unavailable but the last; the last is stored but its response is lost.
+        var server = new TusServer(file) { UnavailablePatches = HostedGitLfsTransferAgent.MaxAttempts, LoseResponseAt = 0 };
         (_, List<JsonElement> messages) = await RunAsync(server, file);
         Assert.Multiple(() =>
         {
             Assert.That(server.Published, Is.True);
             Assert.That(Completion(messages).TryGetProperty("error", out _), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Recovers_after_six_transient_part_failures()
+    {
+        var file = new VirtualFile(9);
+        var server = new TusServer(file) { UnavailablePatches = HostedGitLfsTransferAgent.MaxAttempts - 2 };
+        (_, List<JsonElement> messages) = await RunAsync(server, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(server.Published, Is.True);
+            Assert.That(Completion(messages).TryGetProperty("error", out _), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Does_not_retry_a_quota_429()
+    {
+        var file = new VirtualFile(9);
+        var server = new TusServer(file) { QuotaResponses = 1 };
+        (_, List<JsonElement> messages) = await RunAsync(server, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ErrorMessage(messages), Does.Contain("HTTP 429"));
+            Assert.That(ErrorMessage(messages), Does.Contain("quota"));
+            Assert.That(server.Published, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Retries_a_non_quota_429()
+    {
+        var file = new VirtualFile(9);
+        var server = new TusServer(file) { RateLimitedResponses = 1 };
+        (_, List<JsonElement> messages) = await RunAsync(server, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(server.Published, Is.True);
+            Assert.That(Completion(messages).TryGetProperty("error", out _), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Reports_the_retryable_status_when_a_part_never_succeeds()
+    {
+        var file = new VirtualFile(9);
+        var server = new TusServer(file) { UnavailablePatches = 100 };
+        (_, List<JsonElement> messages) = await RunAsync(server, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ErrorMessage(messages), Does.Contain("The tus upload did not advance"));
+            Assert.That(ErrorMessage(messages), Does.Contain("HTTP 503"));
+            Assert.That(server.Published, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Reports_the_retryable_status_for_a_parallel_part()
+    {
+        var file = new VirtualFile(Part + 1);
+        var server = new TusServer(file) { Parallel = true, UnavailablePatches = 100 };
+        (_, List<JsonElement> messages) = await RunAsync(server, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ErrorMessage(messages), Does.Contain("Hosted Git did not accept an LFS part"));
+            Assert.That(ErrorMessage(messages), Does.Contain("HTTP 503"));
+            Assert.That(server.Published, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Reports_the_transport_failure_when_a_part_never_reaches_hosted_Git()
+    {
+        var file = new VirtualFile(9);
+        var server = new TusServer(file) { TransportFailures = 100 };
+        (_, List<JsonElement> messages) = await RunAsync(server, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ErrorMessage(messages), Does.Contain("The tus upload did not advance"));
+            Assert.That(ErrorMessage(messages), Does.Contain("connection reset"));
+            Assert.That(server.Published, Is.False);
         });
     }
 
@@ -435,6 +518,9 @@ public sealed class HostedGitLfsTransferAgentTests
         public long? LoseResponseAt { get; set; }
         public int LockedResponses { get; set; }
         public int UnavailablePatches { get; set; }
+        public int TransportFailures { get; set; }
+        public int QuotaResponses { get; set; }
+        public int RateLimitedResponses { get; set; }
         public int ProxyErrors { get; set; }
         public bool RedirectCreation { get; init; }
         public Func<Stream> MismatchBody { get; init; } = () => new MemoryStream("LFS SHA-256 mismatch"u8.ToArray());
@@ -508,6 +594,28 @@ public sealed class HostedGitLfsTransferAgentTests
             }
 
             Assert.That(request.Method, Is.EqualTo(HttpMethod.Patch));
+            if (QuotaResponses > 0)
+            {
+                QuotaResponses--;
+                HttpResponseMessage quota = Tus(HttpStatusCode.TooManyRequests);
+                quota.Content = new StringContent("Account storage quota exceeded");
+                return quota;
+            }
+
+            if (RateLimitedResponses > 0)
+            {
+                RateLimitedResponses--;
+                HttpResponseMessage limited = Tus(HttpStatusCode.TooManyRequests);
+                limited.Content = new StringContent("slow down");
+                return limited;
+            }
+
+            if (TransportFailures > 0)
+            {
+                TransportFailures--;
+                throw new HttpRequestException("connection reset");
+            }
+
             if (LockedResponses > 0)
             {
                 LockedResponses--;

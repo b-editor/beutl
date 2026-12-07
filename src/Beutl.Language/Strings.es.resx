@@ -3276,6 +3276,9 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="VersionControl_Pushing" xml:space="preserve">
     <value>Enviando versiones…</value>
   </data>
+  <data name="VersionControl_PushRetryingAfterLfsFailure" xml:space="preserve">
+    <value>Reintentando el envío tras un fallo de transferencia LFS…</value>
+  </data>
   <data name="VersionControl_FetchingLfs" xml:space="preserve">
     <value>Descargando archivos de Git LFS…</value>
   </data>

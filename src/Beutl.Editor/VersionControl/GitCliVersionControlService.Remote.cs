@@ -171,26 +171,71 @@ internal sealed partial class GitCliVersionControlService
                 && IsValidLocalBranchRef(upstream.RemoteRef)
                 ? upstream.RemoteRef
                 : $"refs/heads/{branchName}";
+            // A config write interrupted between the remote and merge keys leaves a non-null
+            // upstream that the next push would otherwise accept. Repair that half too.
+            bool needsUpstream = upstream is null
+                || upstream.RemoteName.Length == 0
+                || (string.Equals(upstream.RemoteName, "origin", StringComparison.Ordinal)
+                    && upstream.RemoteRef.Length == 0);
             var arguments = new List<string>(s_lfsUploadAgentOverrides)
             {
                 "push",
                 "--progress",
             };
-            if (upstream is null)
-            {
-                arguments.Add("-u");
-            }
-
             arguments.Add("origin");
-            arguments.Add($"{currentTip.RefName}:{remoteRef}");
-            await runner.RunAsync(
+            // Both attempts push the tip captured before the first one. A branch that advances
+            // while the retry waits must not publish a commit the user has not seen pushed.
+            arguments.Add($"{currentTip.Commit}:{remoteRef}");
+            string? originUrl = await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<string> pushUrls = await GetOriginPushUrlsAsync(repository, runner, cancellationToken)
+                .ConfigureAwait(false);
+            // A hosted repository can advertise a Git origin on another host. Its push URLs are
+            // the effective destinations; the fetch URL is the fallback when Git reports none.
+            bool isHosted = pushUrls.Count > 0
+                ? pushUrls.Any(IsHostedRemote)
+                : IsHostedRemote(originUrl);
+            Task RunPushAsync() => runner.RunAsync(
                 repository,
                 arguments,
                 NetworkOptions(progress),
                 cancellationToken,
-                progress).ConfigureAwait(false);
-            IReadOnlyList<string>? pushUrls = await TryGetOriginPushUrlsBestEffortAsync(repository, runner)
-                .ConfigureAwait(false);
+                progress);
+
+            try
+            {
+                await RunPushAsync().ConfigureAwait(false);
+            }
+            catch (GitOperationException ex) when (isHosted && IsTransientLfsFailure(ex.Stderr))
+            {
+                // Git LFS keeps the parts hosted Git already stored, so one more push resumes
+                // the failed object instead of uploading the whole project again.
+                progress?.Report(Strings.VersionControl_PushRetryingAfterLfsFailure);
+                try
+                {
+                    await RunPushAsync().ConfigureAwait(false);
+                }
+                catch (GitOperationException retryFailure)
+                {
+                    CaptureRecoverableLock(retryFailure);
+                    return MapRemoteFailure(retryFailure);
+                }
+            }
+
+            if (needsUpstream)
+            {
+                try
+                {
+                    // The push has already completed; a local config lock must not turn it into a
+                    // canceled or failed operation. The next push repairs the tracking if this fails.
+                    await SetPushUpstreamAsync(repository, runner, branchName, remoteRef, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    LogWarningBestEffort(ex, "Failed to set the push upstream after a completed push.");
+                }
+            }
+
             await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
             return new RemoteOpResult.Success(pushUrls);
         }
@@ -201,21 +246,105 @@ internal sealed partial class GitCliVersionControlService
         }
     }
 
-    // Best-effort lookup after git push has already succeeded so cancellation or timeout never turns a
-    // completed push into an error.
-    private static async Task<IReadOnlyList<string>?> TryGetOriginPushUrlsBestEffortAsync(
+    private static async Task SetPushUpstreamAsync(
         RepositoryInfo repository,
-        IGitCliRunner runner)
+        IGitCliRunner runner,
+        string branchName,
+        string remoteRef,
+        CancellationToken cancellationToken)
     {
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            return await GetOriginPushUrlsAsync(repository, runner, timeout.Token).ConfigureAwait(false);
+            await runner.RunAsync(
+                repository,
+                ["config", "--local", "--replace-all", $"branch.{branchName}.remote", "origin"],
+                GitCommandOptions.Local,
+                cancellationToken).ConfigureAwait(false);
+            await runner.RunAsync(
+                repository,
+                ["config", "--local", "--replace-all", $"branch.{branchName}.merge", remoteRef],
+                GitCommandOptions.Local,
+                cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch
         {
-            return null;
+            await TryUnsetUpstreamAsync(repository, runner, branchName).ConfigureAwait(false);
+            throw;
         }
+    }
+
+    private static async Task TryUnsetUpstreamAsync(RepositoryInfo repository, IGitCliRunner runner, string branchName)
+    {
+        foreach (string key in new[] { $"branch.{branchName}.remote", $"branch.{branchName}.merge" })
+        {
+            try
+            {
+                await runner.RunAsync(
+                    repository,
+                    ["config", "--local", "--unset-all", key],
+                    GitCommandOptions.Local,
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (GitOperationException ex) when (ex.ExitCode == 5)
+            {
+                // The key was not written.
+            }
+            catch (Exception)
+            {
+                // A failed rollback must not replace the completed push's result.
+            }
+        }
+    }
+
+    internal static bool IsHostedRemote(string? url)
+    {
+        return url is not null
+            && (HostedGitRemoteUrl.TryParse(url, out _)
+                || HostedGitRemoteUrl.TryGetRepositoryId(url, out _));
+    }
+
+    private static bool IsTransientLfsFailure(string stderr)
+    {
+        return !HasPermanentLfsFailure(stderr)
+            && ContainsAny(
+                stderr,
+                "Hosted Git did not accept an LFS part",
+                "Hosted Git did not accept every LFS part",
+                "Hosted Git did not confirm the upload",
+                "The tus upload did not advance",
+                "The LFS upload stalled",
+                "Hosted Git did not answer the LFS request",
+                "Hosted Git rejected the LFS upload: HTTP 5",
+                "Hosted Git rejected the LFS upload: HTTP 408",
+                "Hosted Git rejected the LFS upload: HTTP 429");
+    }
+
+    // One push can report a transient failure for one object and a permanent one for another.
+    // A permanent or quota failure makes the whole push fail again, so do not retry it.
+    private static bool HasPermanentLfsFailure(string stderr)
+    {
+        if (ContainsAny(
+                stderr,
+                "quota",
+                "Account storage quota exceeded",
+                "10,000 LFS objects",
+                "LFS objects are limited",
+                "LFS objects over 5 GB",
+                "LFS SHA-256 mismatch"))
+        {
+            return true;
+        }
+
+        for (int status = 400; status < 500; status++)
+        {
+            if (status is not (408 or 429)
+                && stderr.Contains($"Hosted Git rejected the LFS upload: HTTP {status}", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static async Task<BranchUpstreamConfiguration?> GetBranchUpstreamConfigurationAsync(

@@ -107,6 +107,289 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task Hosted_push_retries_once_after_a_transient_LFS_failure()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", hostedUrl);
+        await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
+        var runner = new FirstPushRejectedRunner(CreateRunner(), """
+            error transferring "563b57327630e2e6bf7f4e3e40447406c5fafb39d5c98ab50e61127e42c41747": [2] Hosted Git did not accept an LFS part (connection reset)
+            error: failed to push some refs to 'https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git'
+            """, reportedPushUrl: hostedUrl);
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+        string localHead = (await RunGitAsync("rev-parse", "HEAD")).Stdout.Trim();
+        string remoteHead = await ReadRemoteHeadAsync(remoteRoot);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(2));
+            Assert.That(runner.PushArguments[1][^1], Is.EqualTo($"{localHead}:refs/heads/main"));
+            Assert.That(remoteHead, Is.EqualTo(localHead));
+        });
+    }
+
+    [Test]
+    public async Task Hosted_push_retries_once_after_a_transient_LFS_upload_status()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", hostedUrl);
+        await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
+        var runner = new FirstPushRejectedRunner(CreateRunner(),
+            """error transferring "563b": [2] Hosted Git rejected the LFS upload: HTTP 503 ServiceUnavailable""",
+            reportedPushUrl: hostedUrl);
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task Non_hosted_push_does_not_retry_a_transient_LFS_failure()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        await RunGitAsync("remote", "add", "origin", remoteRoot);
+        var runner = new FirstPushRejectedRunner(CreateRunner(),
+            """error transferring "563b": [2] Hosted Git did not accept an LFS part""");
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Failed>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Hosted_push_does_not_retry_a_rejected_LFS_upload()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", hostedUrl);
+        await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
+        var runner = new FirstPushRejectedRunner(CreateRunner(),
+            """error transferring "563b": [2] Hosted Git rejected the LFS upload: HTTP 422 LFS SHA-256 mismatch""",
+            reportedPushUrl: hostedUrl);
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Failed>());
+            Assert.That(((RemoteOpResult.Failed)result).Stderr, Does.Contain("HTTP 422"));
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Hosted_push_retries_after_an_advertised_Git_origin()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        const string advertised = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", advertised);
+        await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
+        // An empty push URL listing makes the service fall back to the advertised fetch origin.
+        var runner = new FirstPushRejectedRunner(CreateRunner(),
+            """error transferring "563b": [2] Hosted Git did not accept an LFS part""", reportedPushUrl: "");
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task Hosted_push_does_not_retry_when_the_effective_push_url_is_not_hosted()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", hostedUrl);
+        await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
+        // The real push URL is the local bare path; the hosted fetch URL must not enable the retry.
+        var runner = new FirstPushRejectedRunner(CreateRunner(),
+            """error transferring "563b": [2] Hosted Git did not accept an LFS part""");
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Failed>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Non_hosted_fetch_with_a_hosted_push_url_retries()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        await RunGitAsync("remote", "add", "origin", remoteRoot);
+        await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
+        const string hostedPushUrl = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        var runner = new FirstPushRejectedRunner(CreateRunner(),
+            """error transferring "563b": [2] Hosted Git did not accept an LFS part""",
+            reportedPushUrl: hostedPushUrl);
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task Hosted_push_does_not_retry_when_a_permanent_LFS_failure_accompanies_a_transient_one()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", hostedUrl);
+        await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
+        var runner = new FirstPushRejectedRunner(CreateRunner(), """
+            error transferring "a": [2] Hosted Git rejected the LFS upload: HTTP 422 LFS SHA-256 mismatch
+            error transferring "b": [2] Hosted Git did not accept an LFS part
+            """, reportedPushUrl: hostedUrl);
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Failed>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Hosted_push_does_not_retry_a_quota_failure()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        const string hostedUrl = "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", hostedUrl);
+        await RunGitAsync("remote", "set-url", "--add", "--push", "origin", remoteRoot);
+        var runner = new FirstPushRejectedRunner(CreateRunner(), """
+            error transferring "a": [2] Hosted Git did not accept an LFS part (HTTP 429)
+            error: batch response: Account storage quota exceeded
+            """, reportedPushUrl: hostedUrl);
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Failed>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Push_repairs_a_half_written_upstream()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        using var service = CreateService();
+        await service.SetRemoteAsync(remoteRoot, CancellationToken.None);
+        await RunGitAsync("config", "--local", "branch.main.remote", "origin");
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+        string remote = (await RunGitAsync("config", "--local", "--get", "branch.main.remote")).Stdout.Trim();
+        string merge = (await RunGitAsync("config", "--local", "--get", "branch.main.merge")).Stdout.Trim();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(remote, Is.EqualTo("origin"));
+            Assert.That(merge, Is.EqualTo("refs/heads/main"));
+        });
+    }
+
+    [Test]
+    public async Task Push_succeeds_when_setting_the_upstream_fails()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        var runner = new FailingUpstreamRunner(CreateRunner());
+        using var service = CreateService(runner: runner);
+        await service.SetRemoteAsync(remoteRoot, CancellationToken.None);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+        GitOperationException? remote = await Assert.ThrowsAsync<GitOperationException>(
+            () => RunGitAsync("config", "--local", "--get", "branch.main.remote"));
+        GitOperationException? merge = await Assert.ThrowsAsync<GitOperationException>(
+            () => RunGitAsync("config", "--local", "--get", "branch.main.merge"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(remote!.ExitCode, Is.EqualTo(1));
+            Assert.That(merge!.ExitCode, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Hosted_push_retries_after_a_pushInsteadOf_rewrite()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        const string hostedUrl = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", remoteRoot);
+        await RunGitAsync("config", "--local", $"url.{hostedUrl}.pushInsteadOf", remoteRoot);
+        var runner = new FirstPushRejectedRunner(CreateRunner(),
+            """error transferring "563b": [2] Hosted Git did not accept an LFS part""",
+            succeedAfterFirst: true);
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void Hosted_remote_classification_accepts_advertised_origins()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(GitCliVersionControlService.IsHostedRemote(
+                "https://beutl.beditor.net/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git"), Is.True);
+            Assert.That(GitCliVersionControlService.IsHostedRemote(
+                "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git"), Is.True);
+            Assert.That(GitCliVersionControlService.IsHostedRemote("https://example.invalid/other.git"), Is.False);
+            Assert.That(GitCliVersionControlService.IsHostedRemote(null), Is.False);
+        });
+    }
+
+    [Test]
     public async Task Push_offers_Beutls_LFS_agent_to_Git_LFS_for_uploads_only()
     {
         await CommitFileAsync("project.bep", "initial\n", "initial");
@@ -1109,6 +1392,66 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             GitCommandOptions.Local,
             CancellationToken.None);
         return result.Stdout.Trim();
+    }
+
+    private sealed class FirstPushRejectedRunner(
+        IGitCliRunner inner, string stderr, string? reportedPushUrl = null, bool succeedAfterFirst = false)
+        : DelegatingGitCliRunner(inner)
+    {
+        private int _pushCount;
+
+        public List<IReadOnlyList<string>> PushArguments { get; } = [];
+
+        public override async Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null)
+        {
+            if (reportedPushUrl is not null
+                && arguments.SequenceEqual(["remote", "get-url", "--push", "--all", "origin"]))
+            {
+                return new GitCommandResult(0, reportedPushUrl.Length == 0 ? "" : reportedPushUrl + "\n", "");
+            }
+
+            if (GetGitSubcommand(arguments) != "push")
+            {
+                return await base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+            }
+
+            PushArguments.Add([.. arguments]);
+            if (Interlocked.Increment(ref _pushCount) == 1)
+            {
+                throw new GitOperationException(128, stderr);
+            }
+
+            return succeedAfterFirst
+                ? new GitCommandResult(0, "", "")
+                : await base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+        }
+    }
+
+    private sealed class FailingUpstreamRunner(IGitCliRunner inner) : DelegatingGitCliRunner(inner)
+    {
+        public override async Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null)
+        {
+            if (arguments.Count >= 5
+                && arguments[0] == "config"
+                && arguments[1] == "--local"
+                && arguments[2] == "--replace-all"
+                && arguments[3].EndsWith(".merge", StringComparison.Ordinal))
+            {
+                throw new GitOperationException(1, "config lock");
+            }
+
+            return await base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+        }
     }
 
     private sealed class InterceptingRunner(
