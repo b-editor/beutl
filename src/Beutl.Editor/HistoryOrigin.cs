@@ -66,6 +66,20 @@ public sealed record HistoryOrigin(
     }
 }
 
+// A transaction as a reader sees it: committed ones sit on the undo stack, while pending ones belong
+// to an open session or the in-flight transaction and have no entry yet.
+internal readonly record struct HistoryTransactionSnapshot(HistoryTransaction Transaction, bool IsPending);
+
+// One consistent read of everything outside a caller's own work: both stacks, the actor's
+// commit-order boundary, and the pending transactions it has not committed.
+internal sealed record HistoryOutsideEditsSnapshot(
+    HistoryTransaction[] Undo,
+    HistoryTransaction[] Redo,
+    HistoryTransactionSnapshot[] OutsideEdits,
+    int LastSelfUndoIndex,
+    long? LastCommittedSelfSequence,
+    int UndoneSelfEditsCount);
+
 // The origin of the edit the current async call is making. It flows across awaits, so a tool call
 // that dispatches onto the editor's UI thread still records its edits as its own.
 internal static class HistoryOriginScope

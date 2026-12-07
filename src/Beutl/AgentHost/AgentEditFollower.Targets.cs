@@ -1,11 +1,9 @@
-﻿using System.Text.Json.Nodes;
+﻿using Beutl.AgentToolkit.Tools;
 using Beutl.Animation;
-using Beutl.Editor;
 using Beutl.Editor.Infrastructure;
 using Beutl.Editor.Operations;
 using Beutl.Media;
 using Beutl.ProjectSystem;
-using Beutl.Serialization;
 
 namespace Beutl.AgentHost;
 
@@ -23,12 +21,12 @@ public sealed partial class AgentEditFollower
             switch (operation)
             {
                 case IUpdatePropertyValueOperation update:
-                    if (IsWithin(update.Object, swappedIn))
+                    if (HistoryChangeSummarizer.IsWithin(update.Object, swappedIn))
                         break;
                     if (update.NewValue is CoreObject replacement)
                     {
                         swappedIn.Add(replacement);
-                        if (IsEqualCopy(update.OldValue, replacement))
+                        if (HistoryChangeSummarizer.IsEqualCopy(update.OldValue, replacement))
                             break;
                     }
 
@@ -54,25 +52,6 @@ public sealed partial class AgentEditFollower
 
         return removed;
     }
-
-    private static bool IsWithin(CoreObject obj, HashSet<CoreObject> roots)
-    {
-        if (roots.Contains(obj))
-            return true;
-
-        for (IHierarchical? current = (obj as IHierarchical)?.HierarchicalParent; current is not null; current = current.HierarchicalParent)
-        {
-            if (current is CoreObject core && roots.Contains(core))
-                return true;
-        }
-
-        return false;
-    }
-
-    private static bool IsEqualCopy(object? original, CoreObject copy)
-        => original is CoreObject source
-           && source.GetType() == copy.GetType()
-           && JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(source), CoreSerializer.SerializeToJsonObject(copy));
 
     private static EditTarget? CreateTarget(Scene scene, CoreObject obj, string? propertyName)
     {

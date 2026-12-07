@@ -73,6 +73,10 @@ internal static class HistoryChangeSummarizer
     internal static IReadOnlyList<string> SummarizeStrings(HistoryTransaction transaction, Scene? scene = null)
         => [.. Summarize(transaction, scene).Take(MaxStringsPerTransaction).Select(change => change.Description)];
 
+    // A pending transaction has no commit name yet but still needs a label when a reader lists it.
+    internal static string? TransactionDisplayName(HistoryTransaction transaction, bool isPending = false)
+        => transaction.DisplayName ?? transaction.Name ?? (isPending ? "Pending edit" : null);
+
     internal static HistoryOriginSummary ToOriginSummary(HistoryOrigin origin)
     {
         ArgumentNullException.ThrowIfNull(origin);
@@ -301,8 +305,8 @@ internal static class HistoryChangeSummarizer
     private static string Truncate(string text)
         => text.Length <= MaxTextLength ? text : text[..(MaxTextLength - 3)] + "...";
 
-    // The same copy-detection AgentEditFollower uses: an apply_edit may swap untouched nested objects.
-    private static bool IsWithin(CoreObject obj, HashSet<CoreObject> roots)
+    // The same copy detection AgentEditFollower uses: an apply_edit may swap untouched nested objects.
+    internal static bool IsWithin(CoreObject obj, HashSet<CoreObject> roots)
     {
         if (roots.Contains(obj))
             return true;
@@ -316,7 +320,7 @@ internal static class HistoryChangeSummarizer
         return false;
     }
 
-    private static bool IsEqualCopy(object? original, CoreObject copy)
+    internal static bool IsEqualCopy(object? original, CoreObject copy)
         => original is CoreObject source
            && source.GetType() == copy.GetType()
            && JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(source), CoreSerializer.SerializeToJsonObject(copy));

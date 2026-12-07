@@ -343,57 +343,36 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     // What other actors changed since this thread's last edit, so a later turn knows the scene moved
     // under it. Read-only: never commits, undoes or flushes history.
-    private (IReadOnlyList<AgentManualEditSummary>? Edits, int? UndoneSelfEditsCount) CaptureOutsideEdits(
+    private static (IReadOnlyList<AgentManualEditSummary>? Edits, int? UndoneSelfEditsCount) CaptureOutsideEdits(
         EditViewModel editor, Guid threadId)
     {
-        HistoryManager history = editor.HistoryManager;
-        HistoryOrigin self = HistoryOrigin.ForAgentTurn(threadId);
-        HistoryTransaction[] undo = history.GetUndoTransactionsSnapshot();
-        HistoryTransaction[] redo = history.GetRedoTransactionsSnapshot();
+        HistoryOutsideEditsSnapshot snapshot =
+            editor.HistoryManager.CaptureOutsideEditsSnapshot(HistoryOrigin.ForAgentTurn(threadId));
 
-        int lastSelfIndex = -1;
-        for (int i = undo.Length - 1; i >= 0; i--)
-        {
-            if (undo[i].Origin.IsSameActor(self))
-            {
-                lastSelfIndex = i;
-                break;
-            }
-        }
-
-        // Use this thread's latest committed commit-order sequence as the cutoff (even if an older
-        // self-edit survives on the undo stack after a newer self-edit was undone), and bound to
-        // the last 10 transactions before building change summaries on the UI thread.
-        long? lastSelfSequence = history.GetLastCommittedSequence(self)
-                                 ?? (lastSelfIndex >= 0 ? undo[lastSelfIndex].CommitSequence : null);
-        int undoneSelfCount = redo.Count(transaction => transaction.Origin.IsSameActor(self));
-
-        Scene scene = editor.Scene;
         List<AgentManualEditSummary>? edits = null;
-        if (lastSelfSequence is { } cutoff)
+        // The commit-order boundary marks where this thread's work starts; without one every earlier
+        // edit is unrelated history, not work that happened after the thread's last edit.
+        if (snapshot.LastCommittedSelfSequence is not null && snapshot.OutsideEdits.Length > 0)
         {
-            IEnumerable<(HistoryTransaction Transaction, bool Pending)> outside = undo
-                .Where(transaction => transaction.CommitSequence > cutoff && !transaction.Origin.IsSameActor(self))
-                .Select(transaction => (Transaction: transaction, Pending: false))
-                .Concat(history.GetPendingTransactionsSnapshot()
-                    .Where(transaction => !transaction.Origin.IsSameActor(self))
-                    .Select(transaction => (Transaction: transaction, Pending: true)));
-            foreach ((HistoryTransaction transaction, bool pending) in outside.TakeLast(10))
-            {
-                edits ??= [];
-                edits.Add(SummarizeEdit(transaction, scene, pending));
-            }
+            // Bound to the last 10 transactions before building change summaries on the UI thread.
+            HistoryTransactionSnapshot[] outside = snapshot.OutsideEdits.Length > 10
+                ? snapshot.OutsideEdits[^10..]
+                : snapshot.OutsideEdits;
+            Scene scene = editor.Scene;
+            edits = new List<AgentManualEditSummary>(outside.Length);
+            foreach (HistoryTransactionSnapshot item in outside)
+                edits.Add(SummarizeEdit(item.Transaction, scene, item.IsPending));
         }
 
         // With the agent's edits undone there is no self anchor in the undo stack; report the redo
         // depth instead of listing the user's unrelated earlier history.
-        return (edits, undoneSelfCount > 0 ? undoneSelfCount : null);
+        return (edits, snapshot.UndoneSelfEditsCount > 0 ? snapshot.UndoneSelfEditsCount : null);
     }
 
     private static AgentManualEditSummary SummarizeEdit(HistoryTransaction transaction, Scene scene, bool pending = false)
         => new(
             transaction.Id.ToString(CultureInfo.InvariantCulture),
-            transaction.DisplayName ?? transaction.Name ?? (pending ? "Pending edit" : null),
+            HistoryChangeSummarizer.TransactionDisplayName(transaction, pending),
             HistoryChangeSummarizer.ToOriginSummary(transaction.Origin).Kind,
             HistoryChangeSummarizer.SummarizeStrings(transaction, scene),
             DescribeOriginDetail(transaction.Origin));

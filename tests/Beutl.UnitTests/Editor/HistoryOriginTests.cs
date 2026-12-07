@@ -314,6 +314,78 @@ public sealed class HistoryOriginTests
     }
 
     [Test]
+    public void CaptureOutsideEditsSnapshot_reports_a_surviving_self_edit_and_the_edits_after_it()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        Commit(manager, "User setup");
+        using (HistoryOriginScope.Enter(agent))
+            manager.ExecuteInTransaction(() => manager.Record(() => { }, () => { }), "Agent edit");
+        long agentSequence = manager.GetUndoTransactionsSnapshot()[^1].CommitSequence;
+        Commit(manager, "User after");
+        // Uncommitted user work already changed the scene, so the snapshot must still list it.
+        manager.Record(() => { }, () => { });
+
+        HistoryOutsideEditsSnapshot snapshot = manager.CaptureOutsideEditsSnapshot(agent);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(snapshot.Undo.Select(transaction => transaction.DisplayName),
+                Is.EqualTo(new[] { "User setup", "Agent edit", "User after" }));
+            Assert.That(snapshot.Redo, Is.Empty);
+            Assert.That(snapshot.LastSelfUndoIndex, Is.EqualTo(1));
+            Assert.That(snapshot.LastCommittedSelfSequence, Is.EqualTo(agentSequence));
+            Assert.That(snapshot.UndoneSelfEditsCount, Is.Zero);
+            Assert.That(snapshot.OutsideEdits.Select(edit => (edit.Transaction.DisplayName, edit.IsPending)),
+                Is.EqualTo(new (string?, bool)[] { ("User after", false), (null, true) }),
+                "Only edits after the caller's boundary are outside work, and pending work still counts.");
+        });
+
+        HistoryOutsideEditsSnapshot anonymous = manager.CaptureOutsideEditsSnapshot(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(anonymous.LastSelfUndoIndex, Is.EqualTo(-1));
+            Assert.That(anonymous.LastCommittedSelfSequence, Is.Null);
+            Assert.That(anonymous.UndoneSelfEditsCount, Is.Zero);
+            Assert.That(anonymous.OutsideEdits, Has.Length.EqualTo(4),
+                "Without an actor every committed and pending edit is outside work.");
+        });
+    }
+
+    [Test]
+    public void CaptureOutsideEditsSnapshot_uses_the_commit_boundary_after_a_branched_undo()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        using (HistoryOriginScope.Enter(agent))
+        {
+            manager.ExecuteInTransaction(() => manager.Record(() => { }, () => { }), "Agent first");
+            manager.ExecuteInTransaction(() => manager.Record(() => { }, () => { }), "Agent second");
+        }
+
+        long lastAgentSequence = manager.GetUndoTransactionsSnapshot()[^1].CommitSequence;
+        Assert.That(manager.Undo(), Is.True);
+        manager.Record(() => { }, () => { });
+
+        HistoryOutsideEditsSnapshot snapshot = manager.CaptureOutsideEditsSnapshot(agent);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(snapshot.Undo.Select(transaction => transaction.DisplayName),
+                Is.EqualTo(new[] { "Agent first" }));
+            Assert.That(snapshot.Redo, Has.Length.EqualTo(1));
+            Assert.That(snapshot.LastSelfUndoIndex, Is.EqualTo(0),
+                "The older self-edit survives on the undo stack.");
+            Assert.That(snapshot.LastCommittedSelfSequence, Is.EqualTo(lastAgentSequence),
+                "The undone self-edit still holds the commit-order boundary.");
+            Assert.That(snapshot.UndoneSelfEditsCount, Is.EqualTo(1));
+            Assert.That(snapshot.OutsideEdits.Select(edit => (edit.IsPending, edit.Transaction.Origin.Kind)),
+                Is.EqualTo(new[] { (true, HistoryOriginKind.User) }),
+                "The pending user edit is the only edit made after the caller's last commit.");
+        });
+    }
+
+    [Test]
     public void Record_auto_split_stages_the_incoming_operation_before_publishing_the_previous_entry()
     {
         using var manager = new HistoryManager(_sequenceGenerator);
