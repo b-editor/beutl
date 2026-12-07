@@ -446,9 +446,17 @@ public class BrowserAdBlockFilterConcurrencyTests
                 Assert.That(store.UpdatedAt, Is.EqualTo(updatedAt));
             });
             // The failed refresh did not fault the serving generation: a later load still gets the
-            // cache at once and starts the retry.
-            Assert.That(await store.GetAsync([OriginalUrl]), Is.SameAs(cached));
-            Assert.That(await second.Task.WaitAsync(Timeout), Is.True);
+            // cache at once and starts the retry. A failed refresh winds down without any event, so
+            // keep loading until the retry is under way: a load landing during the wind-down joins
+            // the in-flight refresh and starts nothing.
+            using var deadline = new CancellationTokenSource(Timeout);
+            while (!second.Task.IsCompleted && !deadline.IsCancellationRequested)
+            {
+                Assert.That(await store.GetAsync([OriginalUrl]).WaitAsync(Timeout), Is.SameAs(cached));
+                try { await Task.Delay(10, deadline.Token); }
+                catch (OperationCanceledException) { }
+            }
+            Assert.That(second.Task.IsCompleted, Is.True, "A later load must retry the failed refresh.");
             Assert.Multiple(() =>
             {
                 Assert.That(requests, Is.EqualTo(2));

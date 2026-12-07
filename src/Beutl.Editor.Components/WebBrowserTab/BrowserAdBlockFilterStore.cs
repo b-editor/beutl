@@ -158,6 +158,9 @@ internal sealed class BrowserAdBlockFilterStore
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, request.RefreshCancellation.Token);
             await DownloadAsync(request, linked.Token, replaceGeneration: true).ConfigureAwait(false);
+            // Settle the refresh state before notifying: a load made from a Changed subscriber must
+            // not see this refresh as still in flight (and skip starting a new one) after it published.
+            lock (_stateLock) { if (ReferenceEquals(_refreshing, request)) _refreshing = null; }
             Changed?.Invoke();
         }
         catch (Exception)
