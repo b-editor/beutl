@@ -578,17 +578,46 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         if (bitmap is null)
             return null;
 
-        using (var converted = _isHdr
-            // Match both the transfer function and primaries declared by the encoder.
-            ? bitmap.Convert(BitmapColorType.Rgba16161616, BitmapAlphaType.Unpremul, _targetColorSpace!)
-            : bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, _targetColorSpace!))
+        BitmapColorType targetColorType = _isHdr ? BitmapColorType.Rgba16161616 : BitmapColorType.Bgra8888;
+        BitmapAlphaType targetAlphaType = _isHdr ? BitmapAlphaType.Unpremul : BitmapAlphaType.Premul;
+        BitmapColorSpace targetColorSpace = _targetColorSpace!;
+
+        if (bitmap.ColorType == targetColorType
+            && bitmap.AlphaType == targetAlphaType
+            && bitmap.ColorSpace.Equals(targetColorSpace))
         {
             unsafe
             {
-                // FFmpeg aligns each row independently, so its stride can exceed the bitmap's row size.
-                FFmpegUtil.CopyPlane(converted.Data, converted.RowBytes,
+                // Already in the encoder's target format/color space (e.g. GPU-converted SDR); copy directly.
+                FFmpegUtil.CopyPlane(bitmap.Data, bitmap.RowBytes,
                     (IntPtr)srcFrame.Data[0], srcFrame.Linesize[0],
-                    converted.Width * converted.BytesPerPixel, converted.Height);
+                    bitmap.Width * bitmap.BytesPerPixel, bitmap.Height);
+            }
+        }
+        else
+        {
+            bool convertedDirectly;
+            unsafe
+            {
+                // Convert directly into FFmpeg's AVFrame buffer without allocating an intermediate Bitmap.
+                convertedDirectly = bitmap.TryConvertInto(
+                    (IntPtr)srcFrame.Data[0],
+                    srcFrame.Linesize[0],
+                    targetColorType,
+                    targetAlphaType,
+                    targetColorSpace);
+            }
+
+            if (!convertedDirectly)
+            {
+                using var converted = bitmap.Convert(targetColorType, targetAlphaType, targetColorSpace);
+                unsafe
+                {
+                    // FFmpeg aligns each row independently, so its stride can exceed the bitmap's row size.
+                    FFmpegUtil.CopyPlane(converted.Data, converted.RowBytes,
+                        (IntPtr)srcFrame.Data[0], srcFrame.Linesize[0],
+                        converted.Width * converted.BytesPerPixel, converted.Height);
+                }
             }
         }
 

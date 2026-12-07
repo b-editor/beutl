@@ -115,7 +115,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                             }
                         }
                     }
-                });
+                },
+                sdrOutputColorSpace: controller.PreferredSdrFrameColorSpace);
             IFrameProvider frameProvider = providers.FrameProvider;
             ISampleProvider sampleProvider = providers.SampleProvider;
             long totalProgress = videoEnabled ? frameProvider.FrameCount : ToMilliseconds(scene.Duration.Value);

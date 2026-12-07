@@ -80,31 +80,58 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         var semaphoreInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo };
         var fenceInfo = new FenceCreateInfo { SType = StructureType.FenceCreateInfo, Flags = FenceCreateFlags.SignaledBit };
 
-        VkSemaphore imageAvailable, renderFinished;
-        Fence fence;
-
-        var result = _vk.CreateSemaphore(_device, &semaphoreInfo, null, &imageAvailable);
-        if (result != Result.Success)
-            throw new InvalidOperationException($"Failed to create imageAvailable semaphore: {result}");
-
-        result = _vk.CreateSemaphore(_device, &semaphoreInfo, null, &renderFinished);
-        if (result != Result.Success)
+        for (int i = 0; i < MaxFramesInFlight; i++)
         {
-            _vk.DestroySemaphore(_device, imageAvailable, null);
-            throw new InvalidOperationException($"Failed to create renderFinished semaphore: {result}");
+            VkSemaphore imageAvailable;
+            Fence fence;
+
+            var result = _vk.CreateSemaphore(_device, &semaphoreInfo, null, &imageAvailable);
+            if (result != Result.Success)
+                throw new InvalidOperationException($"Failed to create imageAvailable semaphore: {result}");
+
+            result = _vk.CreateFence(_device, &fenceInfo, null, &fence);
+            if (result != Result.Success)
+            {
+                _vk.DestroySemaphore(_device, imageAvailable, null);
+                throw new InvalidOperationException($"Failed to create fence: {result}");
+            }
+
+            _frameSlots[i].ImageAvailableSemaphore = imageAvailable;
+            _frameSlots[i].InFlightFence = fence;
+        }
+    }
+
+    private void RecreateRenderFinishedSemaphores(int imageCount)
+    {
+        DestroyRenderFinishedSemaphores();
+        var semaphoreInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo };
+        var semaphores = new VkSemaphore[imageCount];
+        for (int i = 0; i < imageCount; i++)
+        {
+            VkSemaphore sem;
+            var result = _vk.CreateSemaphore(_device, &semaphoreInfo, null, &sem);
+            if (result != Result.Success)
+            {
+                for (int j = 0; j < i; j++)
+                    _vk.DestroySemaphore(_device, semaphores[j], null);
+                throw new InvalidOperationException($"Failed to create renderFinished semaphore: {result}");
+            }
+
+            semaphores[i] = sem;
         }
 
-        result = _vk.CreateFence(_device, &fenceInfo, null, &fence);
-        if (result != Result.Success)
+        _renderFinishedSemaphores = semaphores;
+    }
+
+    private void DestroyRenderFinishedSemaphores()
+    {
+        foreach (VkSemaphore sem in _renderFinishedSemaphores)
         {
-            _vk.DestroySemaphore(_device, imageAvailable, null);
-            _vk.DestroySemaphore(_device, renderFinished, null);
-            throw new InvalidOperationException($"Failed to create fence: {result}");
+            if (sem.Handle != 0)
+                _vk.DestroySemaphore(_device, sem, null);
         }
 
-        _imageAvailableSemaphore = imageAvailable;
-        _renderFinishedSemaphore = renderFinished;
-        _inFlightFence = fence;
+        _renderFinishedSemaphores = [];
     }
 
     private void CreateSourceImage(int width, int height, Format format)
@@ -138,6 +165,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         _overlayHeight = 0;
         _overlayImageLayout = ImageLayout.Undefined;
         _overlayShown = false;
+        _pendingOverlayUpload = null;
 
         // The binding must not keep the view just destroyed, in case no new overlay image follows.
         if (_descriptorSet.Handle != 0 && _sourceImageView.Handle != 0 && _pipeline != null)
@@ -236,41 +264,29 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         _sourceWidth = 0;
         _sourceHeight = 0;
         _sourceImageLayout = ImageLayout.Undefined;
+        _pendingSourceUpload = null;
     }
 
-    private void EnsureStagingBuffer(ulong requiredSize)
+    private void EnsureStagingBuffer(
+        ref Silk.NET.Vulkan.Buffer buffer,
+        ref DeviceMemory memory,
+        ref ulong currentSize,
+        ref void* mapped,
+        ulong requiredSize)
     {
-        if (_stagingSize >= requiredSize)
+        if (currentSize >= requiredSize && mapped != null)
             return;
 
-        DestroyStagingBuffer();
-        CreateStagingBuffer(requiredSize, out _stagingBuffer, out _stagingMemory);
-        _stagingSize = requiredSize;
+        DestroyStagingBuffer(ref buffer, ref memory, ref currentSize, ref mapped);
+        CreateStagingBuffer(requiredSize, out buffer, out memory, out mapped);
+        currentSize = requiredSize;
     }
 
-    private void DestroyStagingBuffer()
-    {
-        DestroyStagingBuffer(ref _stagingBuffer, ref _stagingMemory);
-        _stagingSize = 0;
-    }
-
-    private void EnsureOverlayStagingBuffer(ulong requiredSize)
-    {
-        if (_overlayStagingSize >= requiredSize)
-            return;
-
-        DestroyOverlayStagingBuffer();
-        CreateStagingBuffer(requiredSize, out _overlayStagingBuffer, out _overlayStagingMemory);
-        _overlayStagingSize = requiredSize;
-    }
-
-    private void DestroyOverlayStagingBuffer()
-    {
-        DestroyStagingBuffer(ref _overlayStagingBuffer, ref _overlayStagingMemory);
-        _overlayStagingSize = 0;
-    }
-
-    private void CreateStagingBuffer(ulong size, out Silk.NET.Vulkan.Buffer buffer, out DeviceMemory memory)
+    private void CreateStagingBuffer(
+        ulong size,
+        out Silk.NET.Vulkan.Buffer buffer,
+        out DeviceMemory memory,
+        out void* mapped)
     {
         var bufferInfo = new BufferCreateInfo
         {
@@ -284,6 +300,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         Check(_vk.CreateBuffer(_device, &bufferInfo, null, &newBuffer), "vkCreateBuffer");
         buffer = newBuffer;
         memory = default;
+        mapped = null;
 
         MemoryRequirements memReqs;
         _vk.GetBufferMemoryRequirements(_device, newBuffer, &memReqs);
@@ -300,10 +317,24 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         Check(_vk.AllocateMemory(_device, &allocInfo, null, &newMemory), "vkAllocateMemory");
         memory = newMemory;
         Check(_vk.BindBufferMemory(_device, newBuffer, newMemory, 0), "vkBindBufferMemory");
+
+        void* ptr;
+        Check(_vk.MapMemory(_device, newMemory, 0, size, 0, &ptr), "vkMapMemory");
+        mapped = ptr;
     }
 
-    private void DestroyStagingBuffer(ref Silk.NET.Vulkan.Buffer buffer, ref DeviceMemory memory)
+    private void DestroyStagingBuffer(
+        ref Silk.NET.Vulkan.Buffer buffer,
+        ref DeviceMemory memory,
+        ref ulong size,
+        ref void* mapped)
     {
+        if (mapped != null && memory.Handle != 0)
+        {
+            _vk.UnmapMemory(_device, memory);
+            mapped = null;
+        }
+
         if (buffer.Handle != 0)
         {
             _vk.DestroyBuffer(_device, buffer, null);
@@ -315,28 +346,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             _vk.FreeMemory(_device, memory, null);
             memory = default;
         }
-    }
 
-    // The CPU copy of the overlay that Skia draws into, kept between draws.
-    private void EnsureOverlayPixels(ulong size)
-    {
-        if (_overlayPixelsSize >= size)
-            return;
-
-        FreeOverlayPixels();
-        _overlayPixels = System.Runtime.InteropServices.NativeMemory.AlignedAlloc((nuint)size, 64);
-        _overlayPixelsSize = size;
-    }
-
-    private void FreeOverlayPixels()
-    {
-        if (_overlayPixels != null)
-        {
-            System.Runtime.InteropServices.NativeMemory.AlignedFree(_overlayPixels);
-            _overlayPixels = null;
-        }
-
-        _overlayPixelsSize = 0;
+        size = 0;
     }
 
     private uint FindMemoryType(uint typeFilter, MemoryPropertyFlags properties)
@@ -366,20 +377,6 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         };
 
         Check(_vk.BeginCommandBuffer(cmdBuf, &beginInfo), "vkBeginCommandBuffer");
-    }
-
-    private void EndAndSubmitUploadCommands(CommandBuffer cmdBuf)
-    {
-        Check(_vk.EndCommandBuffer(cmdBuf), "vkEndCommandBuffer");
-
-        var submitInfo = new SubmitInfo
-        {
-            SType = StructureType.SubmitInfo,
-            CommandBufferCount = 1,
-            PCommandBuffers = &cmdBuf
-        };
-
-        Check(_vk.QueueSubmit(_graphicsQueue, 1, &submitInfo, default), "vkQueueSubmit (upload)");
     }
 
     private void TransitionImageLayout(CommandBuffer cmdBuf, Image image, ImageLayout oldLayout, ImageLayout newLayout)

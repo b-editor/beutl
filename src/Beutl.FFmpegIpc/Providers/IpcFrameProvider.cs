@@ -16,6 +16,7 @@ internal sealed class IpcFrameProvider : IFrameProvider
     private readonly int _sourceWidth;
     private readonly int _sourceHeight;
     private readonly PrefetchSlot<long, IpcMessage> _prefetch = new();
+    private readonly int[] _slotLeaseActive = new int[2];
     private int _bufferIndex;
     private long _nextFrame;
     private volatile bool _disposed;
@@ -67,14 +68,18 @@ internal sealed class IpcFrameProvider : IFrameProvider
         // an unobserved _prefetchTask in flight nor mask the failure behind an extra RequestFrame.
         Bitmap bmp = BuildBitmap(frameInfo, readBufferIndex);
 
-        // Prefetch the next frame into the opposite slot (double buffering).
+        // Prefetch the next frame into the opposite slot (double buffering), provided the caller has already
+        // released any zero-copy bitmap lease on that slot.
         long nextFrame = frame + 1;
         if (nextFrame < FrameCount)
         {
             int prefetchBufferIndex = 1 - readBufferIndex;
-            var nextRequest = IpcMessage.Create(_connection.NextId(), MessageType.RequestFrame,
-                new RequestFrameMessage { FrameIndex = nextFrame, BufferIndex = prefetchBufferIndex });
-            _prefetch.Arm(nextFrame, prefetchBufferIndex, _connection.SendAndReceiveAsync(nextRequest).AsTask());
+            if (Volatile.Read(ref _slotLeaseActive[prefetchBufferIndex]) == 0)
+            {
+                var nextRequest = IpcMessage.Create(_connection.NextId(), MessageType.RequestFrame,
+                    new RequestFrameMessage { FrameIndex = nextFrame, BufferIndex = prefetchBufferIndex });
+                _prefetch.Arm(nextFrame, prefetchBufferIndex, _connection.SendAndReceiveAsync(nextRequest).AsTask());
+            }
         }
 
         _bufferIndex = 1 - readBufferIndex;
@@ -108,12 +113,63 @@ internal sealed class IpcFrameProvider : IFrameProvider
                 $"Frame size {expected} exceeds the shared buffer capacity {_videoBuffers[bufferIndex].Capacity}.");
 
         var alphaType = frameInfo.Premul ? BitmapAlphaType.Premul : BitmapAlphaType.Unpremul;
+        int rowBytes = checked(frameInfo.Width * bytesPerPixel);
+        SharedMemoryBuffer sharedBuffer = _videoBuffers[bufferIndex];
+
+        // Wrap shared memory zero-copy via InstallPixels when this double-buffer slot is not currently leased.
+        // Callers dispose each frame before requesting the next-next frame, so the slot is always free in normal encoding.
+        if (Interlocked.CompareExchange(ref _slotLeaseActive[bufferIndex], 1, 0) == 0)
+        {
+            unsafe
+            {
+                if (sharedBuffer.TryAcquireLease(out byte* ptr))
+                {
+                    try
+                    {
+                        return Bitmap.WrapExternalMemory(
+                            (IntPtr)ptr,
+                            frameInfo.Width,
+                            frameInfo.Height,
+                            rowBytes,
+                            colorType,
+                            alphaType,
+                            colorSpace,
+                            () =>
+                            {
+                                try
+                                {
+                                    sharedBuffer.ReleaseLease();
+                                }
+                                finally
+                                {
+                                    Volatile.Write(ref _slotLeaseActive[bufferIndex], 0);
+                                }
+                            });
+                    }
+                    catch
+                    {
+                        sharedBuffer.ReleaseLease();
+                        Volatile.Write(ref _slotLeaseActive[bufferIndex], 0);
+                        throw;
+                    }
+                }
+            }
+
+            Volatile.Write(ref _slotLeaseActive[bufferIndex], 0);
+        }
+
         var bmp = Bitmap.CreateUninitialized(frameInfo.Width, frameInfo.Height, colorType, alphaType, colorSpace);
+        if (bmp.ByteCount != expected)
+        {
+            bmp.Dispose();
+            throw new InvalidOperationException(
+                $"Allocated bitmap byte count {bmp.ByteCount} does not match expected frame size {expected}.");
+        }
 
         try
         {
             // Read into the bitmap's own span, and dispose the bitmap if Read throws so it doesn't leak.
-            _videoBuffers[bufferIndex].Read(bmp.GetPixelSpan());
+            sharedBuffer.Read(bmp.GetPixelSpan());
             return bmp;
         }
         catch

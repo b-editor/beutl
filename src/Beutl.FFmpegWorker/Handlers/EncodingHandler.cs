@@ -49,16 +49,37 @@ internal sealed class EncodingHandler
                     AudioSharedMemoryName2 = audioShmName1,
                 }));
 
+            // Enable multiplexed receive on this dedicated encode connection so IpcFrameProvider's video prefetch
+            // never blocks IpcSampleProvider's audio sample requests (and CancelEncode still cancels cleanly).
+            using var encodeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            connection.StopReceiveLoopOnShutdown = true;
+            connection.CancelEncodeHandler = () =>
+            {
+                try { encodeCts.Cancel(); }
+                catch (ObjectDisposedException) { }
+            };
+            if (!connection.IsMultiplexed)
+            {
+                connection.StartMultiplexedReceive(ct);
+            }
+
             // Dispose the providers once Encode returns or throws so any in-flight prefetch is observed
             // (drained) and the cached chunk is freed — preventing a faulted background task from later
             // surfacing as an UnobservedTaskException.
-            using var frameProvider = new IpcFrameProvider(connection, videoBuffers,
-                request.FrameCount, new Rational(request.FrameRateNum, request.FrameRateDen),
-                request.SourceWidth, request.SourceHeight);
-            using var sampleProvider = new IpcSampleProvider(connection, audioBuffers,
-                request.SampleCount, request.ProviderSampleRate, layout);
+            try
+            {
+                using var frameProvider = new IpcFrameProvider(connection, videoBuffers,
+                    request.FrameCount, new Rational(request.FrameRateNum, request.FrameRateDen),
+                    request.SourceWidth, request.SourceHeight);
+                using var sampleProvider = new IpcSampleProvider(connection, audioBuffers,
+                    request.SampleCount, request.ProviderSampleRate, layout);
 
-            await controller.Encode(frameProvider, sampleProvider, ct);
+                await controller.Encode(frameProvider, sampleProvider, encodeCts.Token);
+            }
+            finally
+            {
+                connection.CancelEncodeHandler = null;
+            }
 
             return IpcMessage.Create(msg.Id, MessageType.EncodeComplete,
                 new EncodeCompleteMessage { Success = true });

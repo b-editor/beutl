@@ -54,7 +54,32 @@ public sealed class ShaderGraphExportTests
         {
             using Bitmap? bitmap = await provider.ReadNextFrame().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
             Assert.That(bitmap, Is.Not.Null);
-            Assert.That(bitmap!.GetPixelSpan<ushort>().ToArray(), Is.EqualTo(frames[index]), $"Exported frame {index}");
+            ushort[] actualPixels = bitmap!.GetPixelSpan<ushort>().ToArray();
+            if (scale == 1f)
+            {
+                Assert.That(actualPixels, Is.EqualTo(frames[index]), $"Exported frame {index}");
+            }
+            else
+            {
+                // Supersampled export downscales on the GPU using the same Mitchell kernel as SupersampleDownscaler.
+                Assert.That(actualPixels.Length, Is.EqualTo(frames[index].Length), $"Exported frame {index} length");
+                float maxDiff = 0f;
+                int worstIndex = -1;
+                for (int i = 0; i < actualPixels.Length; i++)
+                {
+                    float a = (float)BitConverter.UInt16BitsToHalf(actualPixels[i]);
+                    float e = (float)BitConverter.UInt16BitsToHalf(frames[index][i]);
+                    float diff = MathF.Abs(a - e);
+                    if (diff > maxDiff)
+                    {
+                        maxDiff = diff;
+                        worstIndex = i;
+                    }
+                }
+
+                Assert.That(maxDiff, Is.LessThanOrEqualTo(1e-3f),
+                    $"Exported frame {index} differed at channel index {worstIndex} (actual={BitConverter.UInt16BitsToHalf(actualPixels[Math.Max(0, worstIndex)])}, expected={BitConverter.UInt16BitsToHalf(frames[index][Math.Max(0, worstIndex)])})");
+            }
             if (index == 2)
             {
                 string directory = Path.Combine(TestContext.CurrentContext.TestDirectory, "Artifacts");

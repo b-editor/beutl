@@ -65,6 +65,20 @@ public sealed class IpcConnection : IDisposable
     public Action<IpcMessage>? DroppedResponseHandler { get; set; }
 
     /// <summary>
+    /// 多重化モードでホストからの <see cref="MessageType.CancelEncode"/> 制御メッセージを受信したときのフック。
+    /// 待機中のすべてのリクエストはキャンセルされ、このコールバックが呼ばれる。
+    /// </summary>
+    public Action? CancelEncodeHandler { get; set; }
+
+    /// <summary>
+    /// 多重化モードで <see cref="MessageType.Shutdown"/> を受信したときに受信ループを正常終了するかどうか。
+    /// </summary>
+    public bool StopReceiveLoopOnShutdown { get; set; }
+
+    public Task WaitForReceiveLoopAsync(CancellationToken ct = default)
+        => _receiveLoopTask is { } task ? task.WaitAsync(ct) : Task.CompletedTask;
+
+    /// <summary>
     /// 異常時の診断メッセージ (と関連例外) の出力先。null なら
     /// <see cref="System.Diagnostics.Trace.TraceError(string)"/> に出し、フックの例外は Trace に記録して無視する。
     /// </summary>
@@ -115,10 +129,33 @@ public sealed class IpcConnection : IDisposable
                     break;
                 }
 
+                if (msg.Type == MessageType.CancelEncode && CancelEncodeHandler is { } onCancel)
+                {
+                    FailPendingRequests(terminationError: null, CancellationToken.None);
+                    try
+                    {
+                        onCancel();
+                    }
+                    catch (Exception ex) when (!IsFatal(ex))
+                    {
+                        WriteDiagnostic("IpcConnection.CancelEncodeHandler threw.", ex);
+                    }
+                    continue;
+                }
+
+                if (msg.Type == MessageType.Shutdown && StopReceiveLoopOnShutdown)
+                {
+                    break;
+                }
+
                 RouteResponse(msg);
             }
         }
-        catch (OperationCanceledException oce) when (oce.CancellationToken == loopCt && loopCt.IsCancellationRequested) { }
+        catch (OperationCanceledException oce) when (
+            (oce.CancellationToken == loopCt || oce.CancellationToken == CancellationToken.None)
+            && loopCt.IsCancellationRequested)
+        {
+        }
         catch (ObjectDisposedException) when (loopCt.IsCancellationRequested) { }
         catch (IOException ex)
         {

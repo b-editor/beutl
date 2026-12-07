@@ -12,49 +12,124 @@ namespace Beutl.Models;
 
 public partial class FrameCacheManager
 {
+    private sealed class CachePayload(byte[] data, int dataLength, int width, int height, bool isYuv)
+    {
+        private int _refCount = 1;
+
+        public byte[] Data { get; } = data;
+        public int DataLength { get; } = dataLength;
+        public int Width { get; } = width;
+        public int Height { get; } = height;
+        public bool IsYuv { get; } = isYuv;
+
+        public bool TryAddRef()
+        {
+            int current = Volatile.Read(ref _refCount);
+            while (current > 0)
+            {
+                int observed = Interlocked.CompareExchange(ref _refCount, current + 1, current);
+                if (observed == current)
+                    return true;
+                current = observed;
+            }
+
+            return false;
+        }
+
+        public void Release()
+        {
+            if (Interlocked.Decrement(ref _refCount) == 0 && Data.Length > 0)
+            {
+                ArrayPool<byte>.Shared.Return(Data);
+            }
+        }
+
+        public unsafe Bitmap DecodeBitmap()
+        {
+            var bitmap = Bitmap.CreateUninitialized(Width, Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
+            try
+            {
+                if (!IsYuv)
+                {
+                    int srcStride = Width * 4;
+                    int dstStride = bitmap.RowBytes;
+
+                    if (srcStride == dstStride)
+                    {
+                        Marshal.Copy(Data, 0, bitmap.Data, DataLength);
+                    }
+                    else
+                    {
+                        fixed (byte* srcBase = Data)
+                        {
+                            byte* dstBase = (byte*)bitmap.Data;
+                            for (int y = 0; y < Height; y++)
+                            {
+                                Buffer.MemoryCopy(
+                                    srcBase + (long)y * srcStride,
+                                    dstBase + (long)y * dstStride,
+                                    srcStride, srcStride);
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    fixed (byte* yuvPtr = Data)
+                    {
+                        YuvConversion.I420ToBgra(yuvPtr, (byte*)bitmap.Data, bitmap.RowBytes, Width, Height);
+                    }
+                }
+
+                return bitmap;
+            }
+            catch
+            {
+                bitmap.Dispose();
+                throw;
+            }
+        }
+    }
+
     private class CacheEntry : IDisposable
     {
-        private byte[] _data;
-        private int _dataLength;
-        private int _width;
-        private int _height;
-        private bool _isYuv;
+        private CachePayload? _payload;
 
-        public CacheEntry(Ref<Bitmap> bitmap, FrameCacheOptions options, PreviewRenderDiagnostics diagnostics)
+        public CacheEntry(CachePayload payload, PreviewRenderDiagnostics diagnostics)
         {
-            _data = [];
-            SetBitmap(bitmap, options, diagnostics);
+            _payload = payload;
+            Diagnostics = diagnostics;
+            LastAccessTime = DateTime.UtcNow;
         }
 
         public DateTime LastAccessTime { get; private set; }
 
-        public int ByteCount => _dataLength;
+        public int ByteCount => _payload?.DataLength ?? 0;
 
         public bool IsLocked { get; set; }
 
         public PreviewRenderDiagnostics Diagnostics { get; private set; }
 
-        [MemberNotNull(nameof(_data))]
-        public void SetBitmap(Ref<Bitmap> bitmap, FrameCacheOptions options, PreviewRenderDiagnostics diagnostics)
+        public CachePayload? ReplacePayload(CachePayload payload, PreviewRenderDiagnostics diagnostics)
         {
-            ReturnBuffer();
-            using Ref<Bitmap> t = bitmap.Clone();
-            (_data, _dataLength, _width, _height, _isYuv) = ToCacheData(t, options);
-
+            CachePayload? old = _payload;
+            _payload = payload;
             Diagnostics = diagnostics;
             LastAccessTime = DateTime.UtcNow;
+            return old;
         }
 
-        public Ref<Bitmap> GetBitmap()
+        public CachePayload? AcquirePayload()
         {
             LastAccessTime = DateTime.UtcNow;
-            return Ref<Bitmap>.Create(ToBitmap());
+            CachePayload? payload = _payload;
+            return payload is not null && payload.TryAddRef() ? payload : null;
         }
 
-        private static unsafe (byte[] Data, int DataLength, int Width, int Height, bool IsYuv) ToCacheData(
-            Ref<Bitmap> bitmapRef, FrameCacheOptions options)
+        public static unsafe CachePayload Encode(Ref<Bitmap> bitmapRef, FrameCacheOptions options)
         {
-            var bitmap = bitmapRef.Value;
+            using Ref<Bitmap> retained = bitmapRef.Clone();
+            var bitmap = retained.Value;
             PixelSize size = new(bitmap.Width, bitmap.Height);
             PixelSize newSize = options.GetSize(size);
             Bitmap current = bitmap;
@@ -95,13 +170,20 @@ public partial class FrameCacheManager
                     int h = current.Height;
                     int yuvSize = YuvConversion.GetI420BufferSize(w, h);
                     byte[] yuvData = ArrayPool<byte>.Shared.Rent(yuvSize);
-
-                    fixed (byte* yuvPtr = yuvData)
+                    try
                     {
-                        YuvConversion.BgraToI420((byte*)current.Data, current.RowBytes, yuvPtr, w, h);
-                    }
+                        fixed (byte* yuvPtr = yuvData)
+                        {
+                            YuvConversion.BgraToI420((byte*)current.Data, current.RowBytes, yuvPtr, w, h);
+                        }
 
-                    return (yuvData, yuvSize, w, h, true);
+                        return new CachePayload(yuvData, yuvSize, w, h, isYuv: true);
+                    }
+                    catch
+                    {
+                        ArrayPool<byte>.Shared.Return(yuvData);
+                        throw;
+                    }
                 }
                 else
                 {
@@ -110,28 +192,36 @@ public partial class FrameCacheManager
                     int dstStride = w * 4;
                     int bgraSize = dstStride * h;
                     byte[] bgraData = ArrayPool<byte>.Shared.Rent(bgraSize);
-                    int srcStride = current.RowBytes;
+                    try
+                    {
+                        int srcStride = current.RowBytes;
 
-                    if (srcStride == dstStride)
-                    {
-                        Marshal.Copy(current.Data, bgraData, 0, bgraSize);
-                    }
-                    else
-                    {
-                        byte* srcBase = (byte*)current.Data;
-                        fixed (byte* dstBase = bgraData)
+                        if (srcStride == dstStride)
                         {
-                            for (int y = 0; y < h; y++)
+                            Marshal.Copy(current.Data, bgraData, 0, bgraSize);
+                        }
+                        else
+                        {
+                            byte* srcBase = (byte*)current.Data;
+                            fixed (byte* dstBase = bgraData)
                             {
-                                Buffer.MemoryCopy(
-                                    srcBase + (long)y * srcStride,
-                                    dstBase + (long)y * dstStride,
-                                    dstStride, dstStride);
+                                for (int y = 0; y < h; y++)
+                                {
+                                    Buffer.MemoryCopy(
+                                        srcBase + (long)y * srcStride,
+                                        dstBase + (long)y * dstStride,
+                                        dstStride, dstStride);
+                                }
                             }
                         }
-                    }
 
-                    return (bgraData, bgraSize, w, h, false);
+                        return new CachePayload(bgraData, bgraSize, w, h, isYuv: false);
+                    }
+                    catch
+                    {
+                        ArrayPool<byte>.Shared.Return(bgraData);
+                        throw;
+                    }
                 }
             }
             finally
@@ -140,61 +230,11 @@ public partial class FrameCacheManager
             }
         }
 
-        private unsafe Bitmap ToBitmap()
-        {
-            if (!_isYuv)
-            {
-                // ToCacheData draws into a Premul surface; labelling those pixels Unpremul makes the
-                // preview premultiply them a second time and darkens every translucent area.
-                var bitmap = Bitmap.CreateUninitialized(_width, _height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
-                int srcStride = _width * 4;
-                int dstStride = bitmap.RowBytes;
-
-                if (srcStride == dstStride)
-                {
-                    Marshal.Copy(_data, 0, bitmap.Data, _dataLength);
-                }
-                else
-                {
-                    fixed (byte* srcBase = _data)
-                    {
-                        byte* dstBase = (byte*)bitmap.Data;
-                        for (int y = 0; y < _height; y++)
-                        {
-                            Buffer.MemoryCopy(
-                                srcBase + (long)y * srcStride,
-                                dstBase + (long)y * dstStride,
-                                srcStride, srcStride);
-                        }
-                    }
-                }
-
-                return bitmap;
-            }
-            else
-            {
-                var bitmap = Bitmap.CreateUninitialized(_width, _height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
-                fixed (byte* yuvPtr = _data)
-                {
-                    YuvConversion.I420ToBgra(yuvPtr, (byte*)bitmap.Data, bitmap.RowBytes, _width, _height);
-                }
-
-                return bitmap;
-            }
-        }
-
-        private void ReturnBuffer()
-        {
-            if (_data is { Length: > 0 })
-            {
-                ArrayPool<byte>.Shared.Return(_data);
-            }
-        }
-
         public void Dispose()
         {
-            ReturnBuffer();
-            _data = null!;
+            CachePayload? payload = _payload;
+            _payload = null;
+            payload?.Release();
         }
     }
 }

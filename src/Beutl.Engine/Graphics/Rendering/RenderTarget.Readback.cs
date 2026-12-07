@@ -20,8 +20,11 @@ public partial class RenderTarget
         // ShutdownFinished on its own thread while the thread that subscribed fails the read after finding the shutdown
         // already over, so the claim has to be atomic rather than a check of the task.
         private int _settled;
+        private long _reclaimWatermark;
 
         private bool IsSettled => Volatile.Read(ref _settled) != 0;
+
+        public void SetReclaimWatermark(long watermark) => _reclaimWatermark = watermark;
 
         // Skia calls this once, on the thread that polled the context, and the result is valid only during the call.
         public void Complete(SKImageReadPixelsResult? result)
@@ -44,6 +47,13 @@ public partial class RenderTarget
             {
                 FailSettled(ex);
                 return;
+            }
+
+            if (_reclaimWatermark > 0)
+            {
+                // Every GPU draw recorded before this readback's submission has now completed on the device,
+                // so deferred intermediate targets up to this watermark can safely return to the pool.
+                GpuResourceReclaimQueue.DrainUpTo(_reclaimWatermark);
             }
 
             _completion.TrySetResult(destination);

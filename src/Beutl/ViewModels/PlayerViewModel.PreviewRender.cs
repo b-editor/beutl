@@ -22,6 +22,36 @@ public partial class PlayerViewModel
     private bool _previewEditPending;
     // An edit of a nested scene changed the shown frame while this editor was not on screen. Used on the UI thread only.
     private bool _nestedEditPending;
+    // Precomputed on RenderThread at the end of RenderPreviewFrame so PlayerView.UpdateTransformHandles never blocks UI.
+    private PrecomputedOverlayGeometry? _precomputedOverlayGeometry;
+
+    internal Func<Element, Drawable?>? OverlayDrawableResolver { get; set; }
+
+    internal sealed record PrecomputedOverlayGeometry(
+        Drawable Target,
+        MediaTime Time,
+        bool AllowLayoutFallback,
+        (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? Geometry);
+
+    internal bool TryGetPrecomputedOverlayGeometry(
+        Drawable target,
+        MediaTime time,
+        bool allowLayoutFallback,
+        out (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? geometry)
+    {
+        PrecomputedOverlayGeometry? snapshot = Volatile.Read(ref _precomputedOverlayGeometry);
+        if (snapshot is not null
+            && ReferenceEquals(snapshot.Target, target)
+            && snapshot.Time == time
+            && snapshot.AllowLayoutFallback == allowLayoutFallback)
+        {
+            geometry = snapshot.Geometry;
+            return true;
+        }
+
+        geometry = null;
+        return false;
+    }
 
     // Both displayed images retain their own reference; the caller still owns the supplied frames.
     private void UpdateImage(Ref<Bitmap> source, Ref<Bitmap>? cleanSource, MediaTime time, long playbackId = 0,
@@ -203,11 +233,35 @@ public partial class PlayerViewModel
         EffectComparisonCapture? capture = comparison is null ? null : GetComparisonCapture(comparison);
         IEditingStageProvider? stage = IsPlaybackActive || comparison is not null ? null : _editingStageEffect.Value;
         IReadOnlySet<EngineObject>? disabledEffects = GetEditingStageDisabledEffects(stage);
+        (Drawable Target, bool AllowLayoutFallback)? overlayTarget = ResolvePrecomputeOverlayTarget();
         RenderThread.Dispatcher.Dispatch(
             () => RenderPreviewFrame(
                 token, onionEnabled, onionPrevCount, onionNextCount, onionPrevOpacity, onionNextOpacity,
-                stage, disabledEffects, capture),
+                stage, disabledEffects, capture, overlayTarget),
             ct: token);
+    }
+
+    private (Drawable Target, bool AllowLayoutFallback)? ResolvePrecomputeOverlayTarget()
+    {
+        if (IsPlaybackActive || !AreEditingHandlesShown.Value)
+            return null;
+
+        var selection = EditViewModel.GetRequiredService<Beutl.Editor.Services.IEditorSelection>();
+        object? selected = selection.SelectedObject.Value;
+        Element? element = selected as Element
+            ?? (selected as IHierarchical)?.FindHierarchicalParent<Element>();
+        if (element is null)
+            return null;
+
+        MediaTime time = _editorClock.CurrentTime.Value;
+        if (time < element.Start.Value || time >= element.Range.End)
+            return null;
+
+        var provider = selected as IEditingHandleProvider;
+        Drawable? drawable = provider is null
+            ? OverlayDrawableResolver?.Invoke(element) ?? element.Objects.OfType<Drawable>().FirstOrDefault()
+            : selected as Drawable ?? (selected as IHierarchical)?.FindHierarchicalParent<Drawable>();
+        return drawable is not null ? (drawable, provider is not null) : null;
     }
 
     // Runs on the render thread, with the settings RenderOnRenderThread read on the UI thread.
@@ -220,7 +274,8 @@ public partial class PlayerViewModel
         float onionNextOpacity,
         IEditingStageProvider? stage,
         IReadOnlySet<EngineObject>? disabledEffects,
-        EffectComparisonCapture? comparison)
+        EffectComparisonCapture? comparison,
+        (Drawable Target, bool AllowLayoutFallback)? overlayTarget)
     {
         int frame = 0;
         bool useOnionSkin = false;
@@ -300,12 +355,26 @@ public partial class PlayerViewModel
             if (comparisonFrame is not null && !IsCurrentComparisonRender(token, comparisonFrame.Target))
                 return;
 
-            UpdateImage(bitmapRef, wholeChainClean ?? cleanFrame, time, editingStage: disabledEffects is null ? null : stage,
-                graphEditingFrame: graphEditingFrame, comparison: comparisonFrame);
-
-            // The tool handles query the live drawables' geometry. Prepare it before another job can query it.
+            // The tool handles query the live drawables' geometry. Prepare it before UpdateImage raises
+            // PreviewInvalidated so the UI thread can apply precomputed overlay geometry without blocking.
             if (comparisonFrame is not null && (IsMoveMode.Value || IsCameraMode.Value))
                 renderer.UpdateFrame(renderer.Compositor.EvaluateGraphics(time));
+
+            if (overlayTarget is { } target)
+            {
+                (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? geometry = ComputeOverlayGeometryOnRenderThread(
+                    renderer, target.Target, scene.FrameSize.Value.ToSize(1.0f), time, target.AllowLayoutFallback);
+                Volatile.Write(
+                    ref _precomputedOverlayGeometry,
+                    new PrecomputedOverlayGeometry(target.Target, time, target.AllowLayoutFallback, geometry));
+            }
+            else
+            {
+                Volatile.Write(ref _precomputedOverlayGeometry, null);
+            }
+
+            UpdateImage(bitmapRef, wholeChainClean ?? cleanFrame, time, editingStage: disabledEffects is null ? null : stage,
+                graphEditingFrame: graphEditingFrame, comparison: comparisonFrame);
 
             // Dispose と並走した場合に AfterRendered が破棄されている可能性があるためトークンを確認する
             if (!token.IsCancellationRequested)
@@ -330,6 +399,63 @@ public partial class PlayerViewModel
         finally
         {
             CompletePreviewRender(token);
+        }
+    }
+
+    private (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? ComputeOverlayGeometryOnRenderThread(
+        SceneRenderer renderer,
+        Drawable target,
+        Size availableSize,
+        MediaTime ctxTime,
+        bool allowLayoutFallback)
+    {
+        try
+        {
+            Rect? bounds = renderer.GetBoundary(target);
+            if (!allowLayoutFallback && bounds is not { Width: > 0, Height: > 0 })
+                return null;
+
+            Drawable.Resource? renderedResource = renderer.Time == ctxTime
+                ? renderer.TryGetRenderedDrawableResource(target)
+                : null;
+            Drawable.Resource? ownedResource = null;
+            try
+            {
+                Drawable.Resource resource = renderedResource
+                    ?? (ownedResource = target.ToResource(new CompositionContext(ctxTime)
+                    {
+                        Fonts = renderer.Compositor.Fonts,
+                        Decoders = renderer.Compositor.Decoders,
+                    }));
+
+                Size localSize = resource.Measure(availableSize);
+                if (localSize.Width <= 0 || localSize.Height <= 0)
+                    return null;
+
+                Point pivot = resource.TransformOrigin.ToPixels(localSize);
+
+                if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback, precomputedLocalSize: localSize) is { } drawn)
+                {
+                    return (drawn.Bounds, drawn.Transform, pivot);
+                }
+
+                Matrix userMatrix = resource.GetTransformMatrix(availableSize, localSize);
+                if (bounds is not { Width: > 0, Height: > 0 } renderedBounds)
+                    return (new Rect(localSize), userMatrix, pivot);
+
+                Matrix adjusted = TransformHandleMath.AlignUserMatrixToRenderedBounds(
+                    userMatrix, localSize, renderedBounds, new Rect(availableSize));
+                return (new Rect(localSize), adjusted, pivot);
+            }
+            finally
+            {
+                ownedResource?.Dispose();
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
+        {
+            _logger.LogDebug(ex, "Failed to precompute overlay geometry for {DrawableType}.", target.GetType().Name);
+            return null;
         }
     }
 

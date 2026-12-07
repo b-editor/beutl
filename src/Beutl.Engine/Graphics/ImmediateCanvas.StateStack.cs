@@ -163,14 +163,18 @@ public partial class ImmediateCanvas
         // A float color filter preserves 16-bit opacity; SaveLayer alpha and DstIn masks quantize to 8 bits.
         // SaveLayer copies the paint, so the filter need not outlive this call.
         int count;
-        SKColorFilter filter = GetOrCreateOpacityColorFilter(opacity, out SKColorFilter? ownedFilter);
-        using (var paint = new SKPaint())
-        using (ownedFilter)
+        CachedOpacityColorFilter filterLease = AcquireOpacityColorFilter(opacity);
+        try
         {
-            paint.ColorFilter = filter;
+            using var paint = new SKPaint();
+            paint.ColorFilter = filterLease.Filter;
             count = bounds is { } rect
                 ? Canvas.SaveLayer(InflateByOneDevicePixel(rect, _currentTransform).ToSKRect(), paint)
                 : Canvas.SaveLayer(paint);
+        }
+        finally
+        {
+            filterLease.Release();
         }
 
         return PushState(new CanvasPushedState.OpacityPushedState(oldOpacity, count));
@@ -189,20 +193,20 @@ public partial class ImmediateCanvas
                 oldOpacity,
                 _directOpacity,
                 _directOpacityFilter,
-                OwnedFilter: null));
+                FilterLease: null));
         }
 
         float? previousDirectOpacity = _directOpacity;
         SKColorFilter? previousFilter = _directOpacityFilter;
         float combinedOpacity = (previousDirectOpacity ?? 1f) * opacity;
-        SKColorFilter filter = GetOrCreateOpacityColorFilter(combinedOpacity, out SKColorFilter? ownedFilter);
+        CachedOpacityColorFilter filterLease = AcquireOpacityColorFilter(combinedOpacity);
         _directOpacity = combinedOpacity;
-        _directOpacityFilter = filter;
+        _directOpacityFilter = filterLease.Filter;
         return PushState(new CanvasPushedState.DirectOpacityPushedState(
             oldOpacity,
             previousDirectOpacity,
             previousFilter,
-            ownedFilter));
+            filterLease));
     }
 
     public PushedState PushOpacityMask(Brush.Resource mask, Rect bounds, bool invert = false)
@@ -327,33 +331,105 @@ public partial class ImmediateCanvas
 
     private const int MaxCachedOpacityColorFilters = 256;
 
-    [ThreadStatic]
-    private static Dictionary<int, SKColorFilter>? t_opacityColorFilters;
+    private static readonly Lock s_opacityColorFilterLock = new();
+    private static readonly Dictionary<int, CachedOpacityColorFilter> s_opacityColorFilters = new(32);
+    private static readonly LinkedList<CachedOpacityColorFilter> s_opacityColorFilterLru = new();
+
+    internal sealed class CachedOpacityColorFilter(int key, SKColorFilter filter)
+    {
+        private int _refCount = 2; // 1 for cache + 1 for the creating caller
+
+        public int Key { get; } = key;
+
+        public SKColorFilter Filter { get; } = filter;
+
+        public LinkedListNode<CachedOpacityColorFilter>? LruNode { get; set; }
+
+        public bool TryAddRef()
+        {
+            int current = Volatile.Read(ref _refCount);
+            while (current > 0)
+            {
+                int observed = Interlocked.CompareExchange(ref _refCount, current + 1, current);
+                if (observed == current)
+                    return true;
+                current = observed;
+            }
+
+            return false;
+        }
+
+        public void Release()
+        {
+            if (Interlocked.Decrement(ref _refCount) == 0)
+            {
+                Filter.Dispose();
+            }
+        }
+    }
 
     /// <summary>
-    /// Returns a thread-local cached float-precision opacity color filter for common opacities,
-    /// falling back to a caller-owned instance once the cache is full.
+    /// Acquires a reference-counted float-precision opacity color filter from a bounded shared LRU cache.
+    /// Evicted filters stay alive until all active callers release them, then dispose deterministically.
     /// </summary>
-    private static SKColorFilter GetOrCreateOpacityColorFilter(float opacity, out SKColorFilter? ownedFilter)
+    private static CachedOpacityColorFilter AcquireOpacityColorFilter(float opacity)
     {
-        Dictionary<int, SKColorFilter> cache = t_opacityColorFilters ??= new Dictionary<int, SKColorFilter>(32);
         int key = BitConverter.SingleToInt32Bits(opacity);
-        if (cache.TryGetValue(key, out SKColorFilter? cached))
+        lock (s_opacityColorFilterLock)
         {
-            ownedFilter = null;
-            return cached;
+            if (s_opacityColorFilters.TryGetValue(key, out CachedOpacityColorFilter? cached)
+                && cached.TryAddRef())
+            {
+                MoveToLruHead(cached);
+                return cached;
+            }
         }
 
         SKColorFilter created = CreateOpacityColorFilter(opacity);
-        if (cache.Count < MaxCachedOpacityColorFilters)
+        CachedOpacityColorFilter? evicted = null;
+        CachedOpacityColorFilter result;
+        bool disposeCreated = false;
+
+        lock (s_opacityColorFilterLock)
         {
-            cache.Add(key, created);
-            ownedFilter = null;
-            return created;
+            if (s_opacityColorFilters.TryGetValue(key, out CachedOpacityColorFilter? existing)
+                && existing.TryAddRef())
+            {
+                MoveToLruHead(existing);
+                result = existing;
+                disposeCreated = true;
+            }
+            else
+            {
+                var entry = new CachedOpacityColorFilter(key, created);
+                entry.LruNode = s_opacityColorFilterLru.AddFirst(entry);
+                s_opacityColorFilters[key] = entry;
+                result = entry;
+
+                if (s_opacityColorFilters.Count > MaxCachedOpacityColorFilters
+                    && s_opacityColorFilterLru.Last is { } tailNode)
+                {
+                    evicted = tailNode.Value;
+                    s_opacityColorFilterLru.RemoveLast();
+                    evicted.LruNode = null;
+                    s_opacityColorFilters.Remove(evicted.Key);
+                }
+            }
         }
 
-        ownedFilter = created;
-        return created;
+        if (disposeCreated)
+            created.Dispose();
+        evicted?.Release();
+        return result;
+
+        static void MoveToLruHead(CachedOpacityColorFilter entry)
+        {
+            if (entry.LruNode is { } node && node != s_opacityColorFilterLru.First)
+            {
+                s_opacityColorFilterLru.Remove(node);
+                s_opacityColorFilterLru.AddFirst(node);
+            }
+        }
     }
 
     /// <summary>Builds the float-precision group-opacity color filter for one normalized opacity.</summary>

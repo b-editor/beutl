@@ -26,10 +26,10 @@ public static class SupersampleDownscaler
         SKSamplingOptions sampling = SamplingFor(renderScale);
 
         using (var canvas = new SKCanvas(dst))
-        using (SKImage img = SKImage.FromBitmap(source.SKBitmap))
+        using (var paint = new SKPaint { BlendMode = SKBlendMode.Src })
+        using (SKImage img = source.CreateImageWithoutCopy() ?? SKImage.FromBitmap(source.SKBitmap))
         {
-            canvas.Clear(SKColors.Transparent);
-            canvas.DrawImage(img, new SKRect(0, 0, target.Width, target.Height), sampling);
+            canvas.DrawImage(img, new SKRect(0, 0, target.Width, target.Height), sampling, paint);
         }
 
         return Bitmap.FromFixedLayout(dst);

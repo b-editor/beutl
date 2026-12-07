@@ -9,8 +9,13 @@ namespace Beutl.Models;
 
 public sealed partial class FrameCacheManager : IDisposable
 {
+    private const int MaxPendingBackgroundAdds = 4;
+
     private readonly SortedDictionary<int, CacheEntry> _entries = [];
     private readonly object _lock = new();
+    private readonly Lock _pendingAddsLock = new();
+    private readonly Queue<PendingCacheAdd> _pendingAdds = new(MaxPendingBackgroundAdds);
+    private bool _backgroundWorkerRunning;
     private readonly ReadOnlyReactivePropertySlim<long> _maxSize;
     private long _size;
     private FrameCacheOptions _options;
@@ -76,40 +81,144 @@ public sealed partial class FrameCacheManager : IDisposable
     // may show what they did and is not added.
     internal void Add(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics, int? invalidations = null)
     {
-        if (!IsEnabled) return;
+        if (!IsEnabled || _isDisposed) return;
 
+        FrameCacheOptions options;
         lock (_lock)
         {
+            if (_isDisposed || !IsEnabled) return;
             if (invalidations.HasValue && invalidations != _invalidations) return;
+            options = _options;
+        }
 
-            if (_entries.TryGetValue(frame, out CacheEntry? old))
+        // Run CPU format conversion and YUV compression outside _lock so TryGet/Clear/Delete never block on it.
+        CachePayload payload = CacheEntry.Encode(bitmap, options);
+        CachePayload? replacedPayload = null;
+        bool shouldAutoDelete = false;
+        lock (_lock)
+        {
+            if (_isDisposed
+                || !IsEnabled
+                || !_options.ProducesSameCacheData(options)
+                || (invalidations.HasValue && invalidations != _invalidations))
+            {
+                replacedPayload = payload;
+            }
+            else if (_entries.TryGetValue(frame, out CacheEntry? old))
             {
                 if (old.IsLocked)
                 {
                     // Locked pins an entry against eviction and deletion; it does not freeze the
                     // picture. Locked entries are excluded from _size (see Lock).
-                    old.SetBitmap(bitmap, Options, diagnostics);
+                    replacedPayload = old.ReplacePayload(payload, diagnostics);
                 }
                 else
                 {
                     _size -= old.ByteCount;
-                    old.SetBitmap(bitmap, Options, diagnostics);
+                    replacedPayload = old.ReplacePayload(payload, diagnostics);
                     _size += old.ByteCount;
                 }
+                shouldAutoDelete = _size > _maxSize.Value;
             }
             else
             {
-                var entry = new CacheEntry(bitmap, Options, diagnostics);
+                var entry = new CacheEntry(payload, diagnostics);
                 _size += entry.ByteCount;
                 _entries.Add(frame, entry);
+                shouldAutoDelete = _size > _maxSize.Value;
             }
         }
 
-        if (_size > _maxSize.Value)
+        replacedPayload?.Release();
+
+        if (shouldAutoDelete)
         {
             Task.Run(AutoDelete);
         }
     }
+
+    /// <summary>
+    /// Enqueues cache compression onto a bounded background worker so the caller (e.g. RenderThread during playback)
+    /// does not block on CPU format conversion or YUV encoding. Takes ownership of <paramref name="bitmap"/>.
+    /// </summary>
+    internal void EnqueueAdd(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics, int? invalidations = null)
+    {
+        if (!IsEnabled || _isDisposed)
+        {
+            bitmap.Dispose();
+            return;
+        }
+
+        PendingCacheAdd? dropped = null;
+        bool startWorker = false;
+        lock (_pendingAddsLock)
+        {
+            if (_isDisposed)
+            {
+                dropped = new PendingCacheAdd(frame, bitmap, diagnostics, invalidations);
+            }
+            else
+            {
+                if (_pendingAdds.Count >= MaxPendingBackgroundAdds)
+                    dropped = _pendingAdds.Dequeue();
+
+                _pendingAdds.Enqueue(new PendingCacheAdd(frame, bitmap, diagnostics, invalidations));
+                if (!_backgroundWorkerRunning)
+                {
+                    _backgroundWorkerRunning = true;
+                    startWorker = true;
+                }
+            }
+        }
+
+        dropped?.Bitmap.Dispose();
+        if (startWorker)
+        {
+            _ = Task.Run(DrainPendingAdds);
+        }
+    }
+
+    private void DrainPendingAdds()
+    {
+        while (true)
+        {
+            PendingCacheAdd item;
+            lock (_pendingAddsLock)
+            {
+                if (_isDisposed || _pendingAdds.Count == 0)
+                {
+                    while (_pendingAdds.Count > 0)
+                        _pendingAdds.Dequeue().Bitmap.Dispose();
+                    _backgroundWorkerRunning = false;
+                    return;
+                }
+
+                item = _pendingAdds.Dequeue();
+            }
+
+            try
+            {
+                if (!_isDisposed && IsEnabled)
+                {
+                    Add(item.Frame, item.Bitmap, item.Diagnostics, item.Invalidations);
+                }
+            }
+            catch
+            {
+                // Best-effort background caching; never crash the thread pool on a dropped/disposed frame.
+            }
+            finally
+            {
+                item.Bitmap.Dispose();
+            }
+        }
+    }
+
+    private readonly record struct PendingCacheAdd(
+        int Frame,
+        Ref<Bitmap> Bitmap,
+        PreviewRenderDiagnostics Diagnostics,
+        int? Invalidations);
 
     public bool TryGet(int frame, [MaybeNullWhen(false)] out Ref<Bitmap> bitmap)
         => TryGetWithDiagnostics(frame, out bitmap, out _);
@@ -118,25 +227,40 @@ public sealed partial class FrameCacheManager : IDisposable
         int frame, [MaybeNullWhen(false)] out Ref<Bitmap> bitmap, out PreviewRenderDiagnostics diagnostics)
     {
         diagnostics = default;
-        if (!IsEnabled)
+        if (!IsEnabled || _isDisposed)
         {
             bitmap = null;
             return false;
         }
 
+        CachePayload? payload = null;
         lock (_lock)
         {
             if (_entries.TryGetValue(frame, out CacheEntry? e))
             {
-                bitmap = e.GetBitmap();
-                diagnostics = e.Diagnostics;
-                return true;
+                payload = e.AcquirePayload();
+                if (payload is not null)
+                {
+                    diagnostics = e.Diagnostics;
+                }
             }
-            else
-            {
-                bitmap = null;
-                return false;
-            }
+        }
+
+        if (payload is null)
+        {
+            bitmap = null;
+            return false;
+        }
+
+        try
+        {
+            // Decode BGRA/YUV outside _lock so concurrent cache readers and writers do not serialize.
+            bitmap = Ref<Bitmap>.Create(payload.DecodeBitmap());
+            return true;
+        }
+        finally
+        {
+            payload.Release();
         }
     }
 
@@ -224,6 +348,23 @@ public sealed partial class FrameCacheManager : IDisposable
     public void Dispose()
     {
         _isDisposed = true;
+        List<PendingCacheAdd>? dropped = null;
+        lock (_pendingAddsLock)
+        {
+            if (_pendingAdds.Count > 0)
+            {
+                dropped = new List<PendingCacheAdd>(_pendingAdds.Count);
+                while (_pendingAdds.Count > 0)
+                    dropped.Add(_pendingAdds.Dequeue());
+            }
+        }
+
+        if (dropped is not null)
+        {
+            foreach (PendingCacheAdd item in dropped)
+                item.Bitmap.Dispose();
+        }
+
         Clear();
         _maxSize.Dispose();
     }

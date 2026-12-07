@@ -14,6 +14,8 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
 {
     // The buffer size before the read-ahead budget, still the most frames an export renders ahead by default.
     private const int MaxBufferedFrames = 100;
+    // Keep up to 2 async GPU readbacks in flight so the GPU renders frame N+1 while frame N transfers over PCIe.
+    private const int MaxInFlightReadbacks = 2;
 
     private readonly ILogger _logger = Log.CreateLogger<FrameProviderImpl>();
     private readonly Scene _scene;
@@ -21,6 +23,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     private readonly SceneRenderer _renderer;
     private readonly Subject<MediaTime> _progress;
     private readonly Action<Scene>? _onFrameRendered;
+    private readonly BitmapColorSpace? _sdrOutputColorSpace;
     private readonly long _frameCount;
     private readonly Channel<Bitmap> _channel;
     private readonly CancellationTokenSource _cts = new();
@@ -40,22 +43,26 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         SceneRenderer renderer,
         Subject<MediaTime> progress,
         int retainedRenderTargetReleaseInterval = RetainedRenderTargetCheckpoint.DefaultReleaseInterval,
-        Action<Scene>? onFrameRendered = null)
+        Action<Scene>? onFrameRendered = null,
+        BitmapColorSpace? sdrOutputColorSpace = null)
     {
         _scene = scene;
         _rate = rate;
         _renderer = renderer;
         _progress = progress;
         _onFrameRendered = onFrameRendered;
+        _sdrOutputColorSpace = sdrOutputColorSpace;
         // Fixed at the start, so a duration edited during the export cannot end the frames early.
         _frameCount = ToFrameCount(scene.Duration.Value, rate);
         _retentionCheckpoint = new RetainedRenderTargetCheckpoint(retainedRenderTargetReleaseInterval);
 
-        // A buffered frame is an RgbaF16 snapshot at the frame size, so by default the buffer holds what fits the
-        // read-ahead budget. An Output.FrameBufferSize preference still overrides it.
+        // A buffered frame is an RgbaF16 snapshot (or 4-byte Bgra8888 for SDR GPU conversion) at the frame size.
+        long frameBytes = sdrOutputColorSpace is not null
+            ? (long)renderer.FrameSize.Width * renderer.FrameSize.Height * 4
+            : ReadAheadBudget.SnapshotBytes(renderer.FrameSize);
         int bufferSize = Preferences.Default.Get(
             "Output.FrameBufferSize",
-            ReadAheadBudget.FrameCount(ReadAheadBudget.SnapshotBytes(renderer.FrameSize), MaxBufferedFrames));
+            ReadAheadBudget.FrameCount(frameBytes, MaxBufferedFrames));
         _channel = Channel.CreateBounded<Bitmap>(
             new BoundedChannelOptions(bufferSize)
             {
@@ -71,26 +78,21 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
 
     public Rational FrameRate => _rate;
 
-    private Bitmap RenderCore(MediaTime time, CancellationToken cancellationToken)
+    private (Task<Bitmap> ReadbackTask, bool ShouldReleaseRetained) RenderCore(MediaTime time, CancellationToken cancellationToken)
     {
         var frame = _renderer.Compositor.EvaluateGraphics(_scene.FromWindowTime(time), _rate, cancellationToken);
         _renderer.Render(frame);
-        Bitmap snapshot = _renderer.Snapshot();
+        Task<Bitmap> snapshotTask = _renderer.SnapshotExportFrameAsync(_sdrOutputColorSpace);
         try
         {
             // Read diagnostics while the renderer still owns the pictures that report them.
             _onFrameRendered?.Invoke(_scene);
-
-            if (_retentionCheckpoint.Advance())
-            {
-                _renderer.ReleaseRetainedRenderTargets();
-            }
-
-            return snapshot;
+            bool shouldReleaseRetained = _retentionCheckpoint.Advance();
+            return (snapshotTask, shouldReleaseRetained);
         }
         catch
         {
-            snapshot.Dispose();
+            ObserveAndDispose(snapshotTask);
             throw;
         }
     }
@@ -109,7 +111,8 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         return duration.ToFrame(rate, MidpointRounding.AwayFromZero);
     }
 
-    private async ValueTask<Bitmap> RenderFrameCore(long frame, CancellationToken cancellationToken)
+    private async ValueTask<(Task<Bitmap> ReadbackTask, bool ShouldReleaseRetained)> RenderFrameCore(
+        long frame, CancellationToken cancellationToken)
     {
         var time = FrameToTime(frame);
 
@@ -119,36 +122,67 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         }
         else
         {
-            return await RenderThread.Dispatcher.InvokeAsync(() => RenderCore(time, cancellationToken), ct: cancellationToken);
+            return await RenderThread.Dispatcher.InvokeAsync(
+                () => RenderCore(time, cancellationToken), ct: cancellationToken);
         }
     }
 
     private async Task RenderFramesAsync()
     {
+        var inFlight = new Queue<Task<Bitmap>>(MaxInFlightReadbacks);
         try
         {
             for (long frame = 0; frame < _frameCount && !_cts.Token.IsCancellationRequested; frame++)
             {
-                Bitmap snapshot = await RenderFrameCore(frame, _cts.Token);
-                Bitmap normalized = snapshot;
-                try
+                (Task<Bitmap> readbackTask, bool shouldReleaseRetained) = await RenderFrameCore(frame, _cts.Token);
+                inFlight.Enqueue(readbackTask);
+
+                if (shouldReleaseRetained)
                 {
-                    // Downscale supersampled render to FrameSize off the render thread (no-op when OutputScale == 1).
-                    normalized = SupersampleDownscaler.ToFrameSize(snapshot, _renderer.FrameSize, _renderer.OutputScale);
-                    if (!ReferenceEquals(normalized, snapshot))
+                    // Drain all pending readbacks, release retained targets BEFORE publishing the checkpoint frame
+                    // so callers observing retention after reading the checkpoint frame see the purged state.
+                    var checkpointFrames = new List<Bitmap>(inFlight.Count);
+                    try
                     {
-                        snapshot.Dispose();
+                        while (inFlight.Count > 0)
+                        {
+                            checkpointFrames.Add(await inFlight.Dequeue().WaitAsync(_cts.Token));
+                        }
+
+                        await RenderThread.Dispatcher.InvokeAsync(
+                            () => _renderer.ReleaseRetainedRenderTargets(), ct: _cts.Token);
+
+                        for (int i = 0; i < checkpointFrames.Count; i++)
+                        {
+                            Bitmap completed = checkpointFrames[i];
+                            checkpointFrames[i] = null!;
+                            await WriteFrameAsync(_channel.Writer, completed, _cts.Token);
+                        }
                     }
-                }
-                catch
-                {
-                    normalized.Dispose();
-                    if (!ReferenceEquals(normalized, snapshot))
-                        snapshot.Dispose();
-                    throw;
+                    catch
+                    {
+                        foreach (Bitmap? pending in checkpointFrames)
+                        {
+                            pending?.Dispose();
+                        }
+
+                        throw;
+                    }
+
+                    continue;
                 }
 
-                await WriteFrameAsync(_channel.Writer, normalized, _cts.Token);
+                if (inFlight.Count >= MaxInFlightReadbacks)
+                {
+                    Bitmap completed = await inFlight.Dequeue().WaitAsync(_cts.Token);
+                    await WriteFrameAsync(_channel.Writer, completed, _cts.Token);
+                }
+            }
+
+            while (inFlight.Count > 0 && !_cts.Token.IsCancellationRequested)
+            {
+                Bitmap completed = await inFlight.Dequeue().WaitAsync(_cts.Token);
+                await WriteFrameAsync(_channel.Writer, completed, _cts.Token);
             }
         }
         catch (OperationCanceledException)
@@ -160,9 +194,41 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
             _channel.Writer.TryComplete(ex);
             return;
         }
+        finally
+        {
+            // Ensure every remaining in-flight readback completes and disposes its bitmap before RenderFramesAsync exits
+            // (so Renderer.Dispose never races with an active GPU readback and no Bitmap leaks).
+            while (inFlight.Count > 0)
+            {
+                Task<Bitmap> pending = inFlight.Dequeue();
+                try
+                {
+                    Bitmap leftover = await pending;
+                    leftover.Dispose();
+                }
+                catch
+                {
+                }
+            }
+        }
 
         _logger.LogDebug("Frame rendering completed.");
         _channel.Writer.TryComplete();
+    }
+
+    private static void ObserveAndDispose(Task<Bitmap> task)
+    {
+        _ = task.ContinueWith(
+            static t =>
+            {
+                if (t.IsCompletedSuccessfully)
+                    t.Result.Dispose();
+                else
+                    _ = t.Exception;
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
     // Ownership passes to the channel only after the write succeeds. Cancellation can arrive while

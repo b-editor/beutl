@@ -470,7 +470,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             renderScale,
             videoSettings.FrameRate.Value,
             audioSettings.SampleRate.Value,
-            audioSettings.GetChannelLayout(), decoders: _editViewModel.GetRequiredService<DecoderRegistry>());
+            audioSettings.GetChannelLayout(),
+            decoders: _editViewModel.GetRequiredService<DecoderRegistry>(),
+            sdrOutputColorSpace: controller.PreferredSdrFrameColorSpace);
         IObservable<MediaTime> frameProgress = providers.FrameProgress;
         IObservable<MediaTime> sampleProgress = providers.SampleProgress;
 

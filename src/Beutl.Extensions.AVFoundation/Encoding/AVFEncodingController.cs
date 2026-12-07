@@ -20,6 +20,20 @@ public class AVFEncodingController : EncodingController
 
     public override AVFAudioEncoderSettings AudioSettings { get; } = new();
 
+    public override BitmapColorSpace? PreferredSdrFrameColorSpace
+    {
+        get
+        {
+            if (!IsVideoEnabled || VideoSettings.IsHdr)
+                return null;
+            var videoConfig = BuildVideoConfig();
+            return ColorSpaceMapper.BuildColorSpace(
+                isHdr: false,
+                (BitmapColorTransfer)videoConfig.ColorTransfer,
+                (BitmapColorPrimaries)videoConfig.ColorPrimaries);
+        }
+    }
+
     public override async ValueTask Encode(
         IFrameProvider frameProvider,
         ISampleProvider sampleProvider,
@@ -112,12 +126,19 @@ public class AVFEncodingController : EncodingController
 
         long ptsNum = frame * frameRateDen;
 
-        using var converted = isHdr
-            // Skia converts the renderer's LinearSrgb working space to the HDR target
-            // (e.g. Rec.2020 + PQ, where linear 1.0 is the 203 nit reference white),
-            // emitting 16-bit-per-channel unpremultiplied RGBA for the Writer input.
-            ? image.Convert(BitmapColorType.Rgba16161616, BitmapAlphaType.Unpremul, targetColorSpace)
-            : image.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, targetColorSpace);
+        bool alreadyTarget = !isHdr
+            && image.ColorType == BitmapColorType.Bgra8888
+            && image.AlphaType == BitmapAlphaType.Premul
+            && image.ColorSpace.Equals(targetColorSpace);
+        using Bitmap? ownedConverted = alreadyTarget
+            ? null
+            : isHdr
+                // Skia converts the renderer's LinearSrgb working space to the HDR target
+                // (e.g. Rec.2020 + PQ, where linear 1.0 is the 203 nit reference white),
+                // emitting 16-bit-per-channel unpremultiplied RGBA for the Writer input.
+                ? image.Convert(BitmapColorType.Rgba16161616, BitmapAlphaType.Unpremul, targetColorSpace)
+                : image.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, targetColorSpace);
+        Bitmap converted = ownedConverted ?? image;
         BeutlAVFException.ThrowIfFailed(
             BeutlAVFNative.beutl_avf_writer_append_video(
                 handle,
