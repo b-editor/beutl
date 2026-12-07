@@ -3313,10 +3313,7 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
     <value>Eliminar archivos LFS sin usar</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupSummary" xml:space="preserve">
-    <value>Elimina los archivos LFS locales que ningún commit usa.</value>
-  </data>
-  <data name="VersionControl_LocalLfsCleanupRetention" xml:space="preserve">
-    <value>Se conservan los archivos usados por la copia de trabajo actual, los stashes, otros árboles de trabajo o commits sin subir. Se descargarán de nuevo cuando sea necesario.</value>
+    <value>Elimina los archivos LFS locales que las copias de trabajo conservadas y el trabajo sin subir no necesitan. Los archivos se descargan de nuevo cuando hacen falta.</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupAction" xml:space="preserve">
     <value>Eliminar</value>
@@ -3339,32 +3336,8 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="VersionControl_CompactHistoryTitle" xml:space="preserve">
     <value>Compactar historial</value>
   </data>
-  <data name="VersionControl_CompactHistorySummary" xml:space="preserve">
-    <value>Elimina del historial los archivos LFS que ninguna rama ni etiqueta usa y reescribe el remoto.</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFilesLabel" xml:space="preserve">
-    <value>Archivos LFS</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFileCountFormat" xml:space="preserve">
-    <value>{0} archivos</value>
-  </data>
-  <data name="VersionControl_CompactHistorySizeLabel" xml:space="preserve">
-    <value>Tamaño total</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefsLabel" xml:space="preserve">
-    <value>Refs remotas</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefCountFormat" xml:space="preserve">
-    <value>{0} refs</value>
-  </data>
-  <data name="VersionControl_CompactHistoryPathsHeader" xml:space="preserve">
-    <value>Archivos que se eliminarán</value>
-  </data>
-  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
-    <value>y {0} más</value>
-  </data>
-  <data name="VersionControl_CompactHistoryWarning" xml:space="preserve">
-    <value>Los ID de commit cambian. Los colaboradores deben volver a clonar o restablecer, y las firmas de commits y etiquetas se pierden.</value>
+  <data name="VersionControl_CompactHistoryConfirmationFormat" xml:space="preserve">
+    <value>Elimina del historial {0} archivos LFS sin usar ({1}) y reescribe {2} refs remotas. Los ID de commit cambian, así que los colaboradores deben volver a clonar o restablecer; las firmas de commits y etiquetas se pierden.</value>
   </data>
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>Compactar</value>
@@ -3406,10 +3379,7 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
     <value>El historial remoto se reescribió</value>
   </data>
   <data name="VersionControl_RewrittenUpstreamSummaryFormat" xml:space="preserve">
-    <value>El historial de la rama remota «{0}» se reescribió, por ejemplo al compactar el historial. Esta copia todavía tiene el historial antiguo.</value>
-  </data>
-  <data name="VersionControl_RewrittenUpstreamRecoveryNote" xml:space="preserve">
-    <value>Al restablecer, el historial local de esta copia se conserva en una rama de recuperación. Si necesitas una copia limpia, elige Conservar esta copia y vuelve a clonar el repositorio.</value>
+    <value>El historial de la rama remota «{0}» se reescribió. ¿Restablecer esta copia? El historial local se conserva en una rama de recuperación.</value>
   </data>
   <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
     <value>Restablecer al remoto</value>

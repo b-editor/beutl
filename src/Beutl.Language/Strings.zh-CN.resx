@@ -3313,10 +3313,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>删除未使用的 LFS 文件</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupSummary" xml:space="preserve">
-    <value>删除任何提交都不使用的本地 LFS 文件。</value>
-  </data>
-  <data name="VersionControl_LocalLfsCleanupRetention" xml:space="preserve">
-    <value>当前检出、暂存、其他工作树或未推送提交所使用的文件会被保留。需要时会从远程重新下载。</value>
+    <value>删除保留的检出和未推送工作不需要的本地 LFS 文件。需要时会重新下载。</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupAction" xml:space="preserve">
     <value>删除</value>
@@ -3339,32 +3336,8 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_CompactHistoryTitle" xml:space="preserve">
     <value>压缩历史</value>
   </data>
-  <data name="VersionControl_CompactHistorySummary" xml:space="preserve">
-    <value>从历史中删除任何分支或标签都不使用的 LFS 文件，并重写远程历史。</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFilesLabel" xml:space="preserve">
-    <value>LFS 文件</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFileCountFormat" xml:space="preserve">
-    <value>{0} 个</value>
-  </data>
-  <data name="VersionControl_CompactHistorySizeLabel" xml:space="preserve">
-    <value>总大小</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefsLabel" xml:space="preserve">
-    <value>远程引用</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefCountFormat" xml:space="preserve">
-    <value>{0} 个</value>
-  </data>
-  <data name="VersionControl_CompactHistoryPathsHeader" xml:space="preserve">
-    <value>要删除的文件</value>
-  </data>
-  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
-    <value>另有 {0} 个</value>
-  </data>
-  <data name="VersionControl_CompactHistoryWarning" xml:space="preserve">
-    <value>提交 ID 会改变，协作者必须重新克隆或重置，已签名的提交和标签将失去签名。</value>
+  <data name="VersionControl_CompactHistoryConfirmationFormat" xml:space="preserve">
+    <value>从历史中删除 {0} 个未使用的 LFS 文件（{1}），并重写 {2} 个远程引用。提交 ID 会改变，因此协作者必须重新克隆或重置；已签名的提交和标签将失去签名。</value>
   </data>
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>压缩</value>
@@ -3406,10 +3379,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>远程历史已被重写</value>
   </data>
   <data name="VersionControl_RewrittenUpstreamSummaryFormat" xml:space="preserve">
-    <value>远程分支“{0}”的历史已被重写（例如通过压缩历史）。此副本仍保留旧历史。</value>
-  </data>
-  <data name="VersionControl_RewrittenUpstreamRecoveryNote" xml:space="preserve">
-    <value>重置会将此副本的本地历史保存在恢复分支中。如果需要干净的副本，请选择“保留此副本”并重新克隆仓库。</value>
+    <value>远程分支“{0}”的历史已被重写。要重置此副本吗？本地历史会保存在恢复分支中。</value>
   </data>
   <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
     <value>重置到远程</value>

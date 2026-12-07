@@ -3313,10 +3313,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>사용하지 않는 LFS 파일 삭제</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupSummary" xml:space="preserve">
-    <value>어떤 커밋에서도 사용하지 않는 로컬 LFS 파일을 삭제합니다.</value>
-  </data>
-  <data name="VersionControl_LocalLfsCleanupRetention" xml:space="preserve">
-    <value>현재 체크아웃, 스태시, 다른 작업 트리 또는 푸시되지 않은 커밋에서 사용하는 파일은 유지됩니다. 필요한 파일은 원격에서 다시 다운로드됩니다.</value>
+    <value>보관된 체크아웃과 푸시되지 않은 작업에 필요하지 않은 로컬 LFS 파일을 삭제합니다. 필요한 파일은 다시 다운로드됩니다.</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupAction" xml:space="preserve">
     <value>삭제</value>
@@ -3339,32 +3336,8 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_CompactHistoryTitle" xml:space="preserve">
     <value>기록 압축</value>
   </data>
-  <data name="VersionControl_CompactHistorySummary" xml:space="preserve">
-    <value>어느 브랜치나 태그에서도 사용하지 않는 LFS 파일을 기록에서 제거하고 원격 기록을 다시 작성합니다.</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFilesLabel" xml:space="preserve">
-    <value>LFS 파일</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFileCountFormat" xml:space="preserve">
-    <value>{0}개</value>
-  </data>
-  <data name="VersionControl_CompactHistorySizeLabel" xml:space="preserve">
-    <value>전체 크기</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefsLabel" xml:space="preserve">
-    <value>원격 ref</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefCountFormat" xml:space="preserve">
-    <value>{0}개</value>
-  </data>
-  <data name="VersionControl_CompactHistoryPathsHeader" xml:space="preserve">
-    <value>삭제할 파일</value>
-  </data>
-  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
-    <value>외 {0}개</value>
-  </data>
-  <data name="VersionControl_CompactHistoryWarning" xml:space="preserve">
-    <value>커밋 ID가 변경되므로 공동 작업자는 다시 복제하거나 재설정해야 합니다. 서명된 커밋과 태그의 서명은 사라집니다.</value>
+  <data name="VersionControl_CompactHistoryConfirmationFormat" xml:space="preserve">
+    <value>사용하지 않는 LFS 파일 {0}개({1})를 기록에서 제거하고 원격 ref {2}개를 다시 작성합니다. 커밋 ID가 변경되므로 공동 작업자는 다시 복제하거나 재설정해야 하며, 서명된 커밋과 태그의 서명은 사라집니다.</value>
   </data>
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>압축</value>
@@ -3406,10 +3379,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>원격 기록이 다시 작성되었습니다</value>
   </data>
   <data name="VersionControl_RewrittenUpstreamSummaryFormat" xml:space="preserve">
-    <value>원격 브랜치 '{0}'의 기록이 기록 압축 등으로 다시 작성되었습니다. 이 복사본에는 이전 기록이 남아 있습니다.</value>
-  </data>
-  <data name="VersionControl_RewrittenUpstreamRecoveryNote" xml:space="preserve">
-    <value>재설정하면 이 복사본의 로컬 기록이 복구 브랜치에 보관됩니다. 깨끗한 복사본이 필요하면 '이 복사본 유지'를 선택하고 저장소를 다시 복제하세요.</value>
+    <value>원격 브랜치 '{0}'의 기록이 다시 작성되었습니다. 이 복사본을 재설정할까요? 로컬 기록은 복구 브랜치에 보관됩니다.</value>
   </data>
   <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
     <value>원격으로 재설정</value>

@@ -165,7 +165,11 @@ internal sealed partial class GitCliVersionControlService
                     cancellationToken)
                 .ConfigureAwait(false);
             rewritten = true;
-            rewrittenRefs = await GetLfsPurgeRefsAsync(repository, runner, cancellationToken)
+            rewrittenRefs = await GetLfsPurgeRewrittenRefsAsync(
+                    repository,
+                    runner,
+                    preview.Refs,
+                    cancellationToken)
                 .ConfigureAwait(false);
 
             if (preview.PushTargets.Count > 0)
@@ -206,7 +210,11 @@ internal sealed partial class GitCliVersionControlService
                 try
                 {
                     IReadOnlyList<LfsPurgeRefSnapshot> rewrittenSnapshots = rewrittenRefs
-                        ?? await GetLfsPurgeRefsAsync(repository, runner, CancellationToken.None)
+                        ?? await GetLfsPurgeRewrittenRefsAsync(
+                                repository,
+                                runner,
+                                preview.Refs,
+                                CancellationToken.None)
                             .ConfigureAwait(false);
                     await RestoreLfsPurgeRefsAsync(
                             repository,
@@ -386,6 +394,105 @@ internal sealed partial class GitCliVersionControlService
         refs.Sort(static (left, right) =>
             string.CompareOrdinal(left.RefName, right.RefName));
         return refs;
+    }
+
+    private static async Task<IReadOnlyList<LfsPurgeRefSnapshot>> GetLfsPurgeRewrittenRefsAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<LfsPurgeRefSnapshot> originalRefs,
+        CancellationToken cancellationToken)
+    {
+        var rewritten = new List<LfsPurgeRefSnapshot>(originalRefs.Count);
+        foreach (LfsPurgeRefSnapshot original in originalRefs)
+        {
+            string? commit = await TryGetFilterBranchOutputAsync(
+                    repository,
+                    runner,
+                    original,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (commit is null)
+            {
+                // A ref without a reflog still has a current value; keep the old fallback but only
+                // use it when the rewrite actually changed the ref.
+                commit = await TryResolveCommitAsync(
+                        repository,
+                        runner,
+                        original.RefName,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            if (commit is not null
+                && !string.Equals(commit, original.ObjectName, StringComparison.OrdinalIgnoreCase))
+            {
+                rewritten.Add(new LfsPurgeRefSnapshot(original.RefName, commit));
+            }
+        }
+
+        return rewritten;
+    }
+
+    private static async Task<string?> TryGetFilterBranchOutputAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        LfsPurgeRefSnapshot original,
+        CancellationToken cancellationToken)
+    {
+        string logPath;
+        try
+        {
+            string gitDirectory = await GetLfsPurgeGitDirectoryAsync(
+                    repository,
+                    runner,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            logPath = Path.Combine(
+                gitDirectory,
+                "logs",
+                original.RefName.Replace('/', Path.DirectorySeparatorChar));
+        }
+        catch (Exception ex) when (ex is GitOperationException
+                                   or IOException
+                                   or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        if (!File.Exists(logPath))
+        {
+            return null;
+        }
+
+        string? result = null;
+        try
+        {
+            // The raw reflog line is "<old> <new> <committer> <timestamp>\t<message>". The entry
+            // that starts at the previewed object is the one filter-branch wrote, even if another
+            // client moved the ref afterwards. Tags have no reflog subject, so match the old value.
+            foreach (string line in File.ReadLines(logPath))
+            {
+                int firstSpace = line.IndexOf(' ');
+                int secondSpace = firstSpace < 0 ? -1 : line.IndexOf(' ', firstSpace + 1);
+                if (firstSpace <= 0 || secondSpace <= firstSpace)
+                {
+                    continue;
+                }
+
+                string oldValue = line[..firstSpace];
+                string newValue = line[(firstSpace + 1)..secondSpace];
+                if (string.Equals(oldValue, original.ObjectName, StringComparison.OrdinalIgnoreCase))
+                {
+                    result = newValue;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        return result;
     }
 
     private static bool IsLfsPurgeRef(string refName)
@@ -705,6 +812,10 @@ internal sealed partial class GitCliVersionControlService
             + $"--pathspec-from-file={quotedPath} --pathspec-file-nul";
         var arguments = new List<string>
         {
+            // Give tags a reflog too, so the exact commit filter-branch produced can be recovered
+            // even if another client moves the ref before the push or the rollback.
+            "-c",
+            "core.logAllRefUpdates=always",
             "filter-branch",
             "--index-filter",
             indexFilter,
@@ -870,7 +981,7 @@ internal sealed partial class GitCliVersionControlService
         }
     }
 
-    private static async Task<string> GetLfsPurgePathsFileAsync(
+    private static async Task<string> GetLfsPurgeGitDirectoryAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
         CancellationToken cancellationToken)
@@ -888,10 +999,22 @@ internal sealed partial class GitCliVersionControlService
                 "Git returned an empty directory while preparing the LFS history rewrite.");
         }
 
-        string root = Path.GetFullPath(
+        return Path.GetFullPath(
             Path.IsPathFullyQualified(value)
                 ? value
                 : Path.Combine(repository.RepoRoot, value));
+    }
+
+    private static async Task<string> GetLfsPurgePathsFileAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        string root = await GetLfsPurgeGitDirectoryAsync(
+                repository,
+                runner,
+                cancellationToken)
+            .ConfigureAwait(false);
         return Path.Combine(root, $"beutl-lfs-purge-{Guid.NewGuid():N}");
     }
 

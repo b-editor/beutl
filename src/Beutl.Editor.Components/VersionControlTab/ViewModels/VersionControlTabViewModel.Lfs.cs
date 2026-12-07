@@ -25,7 +25,6 @@ internal partial class VersionControlTabViewModel
     public Task PruneLfsFilesAsync()
     {
         return RunLfsMaintenanceAsync(
-            Strings.VersionControl_DeletingUnusedLfsFiles,
             "Deleting unused LFS files failed.",
             static (coordinator, progress, cancellationToken) =>
                 coordinator.PruneLfsFilesAsync(progress, cancellationToken),
@@ -51,7 +50,6 @@ internal partial class VersionControlTabViewModel
     public Task CompactHistoryAsync()
     {
         return RunLfsMaintenanceAsync<bool>(
-            Strings.VersionControl_PurgingLfsHistory,
             "Deleting unused LFS files from the remote failed.",
             async (coordinator, progress, cancellationToken) =>
                 await coordinator.CompactHistoryAsync(
@@ -59,10 +57,10 @@ internal partial class VersionControlTabViewModel
                     cancellationToken));
     }
 
-    // Runs a maintenance action that only reports through the in-tab banner and the notification
-    // service. Both LFS actions need the same context capture, progress callback and error handling.
+    // Runs a maintenance action with the same context capture, progress forwarding and error
+    // handling. The coordinator shows the long-running history rewrite through the project
+    // lifecycle overlay.
     private async Task RunLfsMaintenanceAsync<T>(
-        string initialMessage,
         string logMessage,
         Func<IProjectVersionControlCoordinator, IProgress<string>, CancellationToken, Task<T?>> operation,
         Func<T, Task>? onSuccess = null)
@@ -81,12 +79,9 @@ internal partial class VersionControlTabViewModel
             if (IsCurrentService(service, revision, cancellationToken))
             {
                 StatusMessage.Value = message;
-                LfsMaintenanceMessage.Value = message;
             }
         }));
 
-        IsLfsMaintenanceRunning.Value = true;
-        LfsMaintenanceMessage.Value = initialMessage;
         try
         {
             T? result = await operation(coordinator, progress, cancellationToken);
@@ -112,13 +107,6 @@ internal partial class VersionControlTabViewModel
 
             _logger.LogError(ex, logMessage);
             Notifications.ShowError(Strings.VersionControl_ErrorTitle, ex.Message);
-        }
-        finally
-        {
-            if (!_disposed)
-            {
-                IsLfsMaintenanceRunning.Value = false;
-            }
         }
     }
 }

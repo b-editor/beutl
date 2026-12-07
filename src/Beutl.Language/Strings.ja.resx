@@ -3052,10 +3052,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>未使用の LFS ファイルを削除</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupSummary" xml:space="preserve">
-    <value>どのコミットでも使われていないローカルの LFS ファイルを削除します。</value>
-  </data>
-  <data name="VersionControl_LocalLfsCleanupRetention" xml:space="preserve">
-    <value>現在のチェックアウト、スタッシュ、他のワークツリー、未プッシュのコミットで使われているファイルは残ります。必要なファイルはリモートから再ダウンロードされます。</value>
+    <value>保持しているチェックアウトと未プッシュの作業で不要なローカルの LFS ファイルを削除します。必要なファイルは再ダウンロードされます。</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupAction" xml:space="preserve">
     <value>削除する</value>
@@ -3078,32 +3075,8 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_CompactHistoryTitle" xml:space="preserve">
     <value>履歴を圧縮</value>
   </data>
-  <data name="VersionControl_CompactHistorySummary" xml:space="preserve">
-    <value>どのブランチやタグでも使われていない LFS ファイルを履歴から削除し、リモート履歴を書き換えます。</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFilesLabel" xml:space="preserve">
-    <value>LFS ファイル</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFileCountFormat" xml:space="preserve">
-    <value>{0} 個</value>
-  </data>
-  <data name="VersionControl_CompactHistorySizeLabel" xml:space="preserve">
-    <value>合計サイズ</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefsLabel" xml:space="preserve">
-    <value>リモート ref</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefCountFormat" xml:space="preserve">
-    <value>{0} 個</value>
-  </data>
-  <data name="VersionControl_CompactHistoryPathsHeader" xml:space="preserve">
-    <value>削除するファイル</value>
-  </data>
-  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
-    <value>ほか {0} 個</value>
-  </data>
-  <data name="VersionControl_CompactHistoryWarning" xml:space="preserve">
-    <value>コミット ID が変わるため、共同作業者は再クローンまたはリセットが必要です。署名付きコミットとタグの署名は失われます。</value>
+  <data name="VersionControl_CompactHistoryConfirmationFormat" xml:space="preserve">
+    <value>未使用の LFS ファイル {0} 個（{1}）を履歴から削除し、リモートの {2} 個の ref を書き換えます。コミット ID が変わるため、共同作業者は再クローンまたはリセットが必要です。署名付きコミットとタグの署名は失われます。</value>
   </data>
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>圧縮する</value>
@@ -3145,10 +3118,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>リモート履歴が書き換えられました</value>
   </data>
   <data name="VersionControl_RewrittenUpstreamSummaryFormat" xml:space="preserve">
-    <value>リモートブランチ「{0}」の履歴が書き換えられました（履歴の圧縮など）。このコピーには古い履歴が残っています。</value>
-  </data>
-  <data name="VersionControl_RewrittenUpstreamRecoveryNote" xml:space="preserve">
-    <value>リセットすると、このコピーのローカル履歴は復旧用ブランチに保存されます。きれいなコピーが必要な場合は「このコピーを保持」を選び、リポジトリを再クローンしてください。</value>
+    <value>リモートブランチ「{0}」の履歴が書き換えられました。このコピーをリセットしますか？ ローカル履歴は復旧用ブランチに保存されます。</value>
   </data>
   <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
     <value>リモートにリセット</value>

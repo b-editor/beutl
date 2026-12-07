@@ -3058,10 +3058,7 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>Delete Unused LFS Files</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupSummary" xml:space="preserve">
-    <value>Deletes local LFS files that no commit uses.</value>
-  </data>
-  <data name="VersionControl_LocalLfsCleanupRetention" xml:space="preserve">
-    <value>Files used by the current checkout, stashes, other worktrees, or unpushed commits are kept. They are downloaded again when needed.</value>
+    <value>Deletes local LFS files that the retained checkouts and unpushed work do not need. Files are downloaded again when needed.</value>
   </data>
   <data name="VersionControl_LocalLfsCleanupAction" xml:space="preserve">
     <value>Delete</value>
@@ -3084,32 +3081,8 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionControl_CompactHistoryTitle" xml:space="preserve">
     <value>Compact History</value>
   </data>
-  <data name="VersionControl_CompactHistorySummary" xml:space="preserve">
-    <value>Removes LFS files that no branch or tag uses from history and rewrites the remote.</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFilesLabel" xml:space="preserve">
-    <value>LFS files</value>
-  </data>
-  <data name="VersionControl_CompactHistoryFileCountFormat" xml:space="preserve">
-    <value>{0} files</value>
-  </data>
-  <data name="VersionControl_CompactHistorySizeLabel" xml:space="preserve">
-    <value>Total size</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefsLabel" xml:space="preserve">
-    <value>Remote refs</value>
-  </data>
-  <data name="VersionControl_CompactHistoryRefCountFormat" xml:space="preserve">
-    <value>{0} refs</value>
-  </data>
-  <data name="VersionControl_CompactHistoryPathsHeader" xml:space="preserve">
-    <value>Files to remove</value>
-  </data>
-  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
-    <value>and {0} more</value>
-  </data>
-  <data name="VersionControl_CompactHistoryWarning" xml:space="preserve">
-    <value>Commit IDs change. Collaborators must re-clone or reset, and signed commits and tags lose their signatures.</value>
+  <data name="VersionControl_CompactHistoryConfirmationFormat" xml:space="preserve">
+    <value>Removes {0} unused LFS files ({1}) from history and rewrites {2} remote refs. Commit IDs change, so collaborators must re-clone or reset; signed commits and tags lose their signatures.</value>
   </data>
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>Compact</value>
@@ -3151,10 +3124,7 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>Remote History Was Rewritten</value>
   </data>
   <data name="VersionControl_RewrittenUpstreamSummaryFormat" xml:space="preserve">
-    <value>The history of remote branch '{0}' was rewritten, for example by compacting history. This copy still has the old history.</value>
-  </data>
-  <data name="VersionControl_RewrittenUpstreamRecoveryNote" xml:space="preserve">
-    <value>Resetting keeps this copy's local history on a recovery branch. If you need a clean copy instead, choose Keep This Copy and re-clone the repository.</value>
+    <value>The history of remote branch '{0}' was rewritten. Reset this copy? Local history is kept on a recovery branch.</value>
   </data>
   <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
     <value>Reset to Remote</value>

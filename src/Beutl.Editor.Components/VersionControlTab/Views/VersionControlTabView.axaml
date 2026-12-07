@@ -161,22 +161,6 @@
                             IsVisible="{Binding HasRecoverableLock.Value}">
                         <TextBlock Text="{Binding StaleLockGuidance.Value}" TextWrapping="Wrap" />
                     </Border>
-                    <Border x:Name="LfsMaintenanceBanner"
-                            Margin="8,4"
-                            Padding="10,8"
-                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                            BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                            BorderThickness="3,0,0,0"
-                            CornerRadius="4"
-                            IsVisible="{Binding IsLfsMaintenanceRunning.Value}">
-                        <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
-                            <TextBlock Text="{Binding LfsMaintenanceMessage.Value}"
-                                       TextWrapping="Wrap" />
-                            <ProgressBar Grid.Row="1"
-                                         Height="3"
-                                         IsIndeterminate="True" />
-                        </Grid>
-                    </Border>
                 </StackPanel>
 
                 <Grid Grid.Row="2">

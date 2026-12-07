@@ -125,16 +125,13 @@ internal partial class VersionControlCoordinator
                 {
                     _dismissedRewrite = null;
                 }
-                else
+                else if (result is not RemoteOpResult.Failed { Stderr.Length: 0 })
                 {
-                    _dismissedRewrite = (rewritten.UpstreamRef, rewritten.UpstreamCommit);
-                    if (result is not RemoteOpResult.Failed { Stderr.Length: 0 })
-                    {
-                        PublishNotification(() =>
-                            _notifications.ShowError(
-                                Strings.VersionControl_ErrorTitle,
-                                VersionControlTabViewModel.GetRemoteResultMessage(result)));
-                    }
+                    // A failed reset stays eligible for another check; only declining dismisses it.
+                    PublishNotification(() =>
+                        _notifications.ShowError(
+                            Strings.VersionControl_ErrorTitle,
+                            VersionControlTabViewModel.GetRemoteResultMessage(result)));
                 }
 
                 return true;
@@ -341,12 +338,45 @@ internal partial class VersionControlCoordinator
         if (!string.Equals(
                 branchAfterClose.RefName,
                 rewritten.LocalRef,
-                StringComparison.Ordinal))
+                StringComparison.Ordinal)
+            || !string.Equals(
+                branchAfterClose.Commit,
+                originalTip.Commit,
+                StringComparison.OrdinalIgnoreCase))
         {
             PublishNotification(() =>
                 _notifications.ShowWarning(
                     Strings.VersionControl,
                     Strings.VersionControl_RewrittenUpstreamBranchChanged));
+            return await ReopenAfterResetFailureAsync(
+                transition,
+                projectFile,
+                string.Empty);
+        }
+
+        bool outsideProjectClean;
+        try
+        {
+            outsideProjectClean = await service.IsOutsideProjectCleanAsync(
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to check for uncommitted changes outside the project before resetting.");
+            return await ReopenAfterResetFailureAsync(
+                transition,
+                projectFile,
+                GetErrorText(ex));
+        }
+
+        if (!outsideProjectClean)
+        {
+            PublishNotification(() =>
+                _notifications.ShowWarning(
+                    Strings.VersionControl,
+                    Strings.VersionControl_RewrittenUpstreamOutsideProjectChanges));
             return await ReopenAfterResetFailureAsync(
                 transition,
                 projectFile,
