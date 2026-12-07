@@ -3276,6 +3276,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_Pushing" xml:space="preserve">
     <value>正在推送版本…</value>
   </data>
+  <data name="VersionControl_PushRetryingAfterLfsFailure" xml:space="preserve">
+    <value>LFS 传输失败，正在重试推送…</value>
+  </data>
   <data name="VersionControl_FetchingLfs" xml:space="preserve">
     <value>正在下载 Git LFS 文件…</value>
   </data>

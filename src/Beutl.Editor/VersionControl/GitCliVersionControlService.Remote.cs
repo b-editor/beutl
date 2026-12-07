@@ -183,12 +183,35 @@ internal sealed partial class GitCliVersionControlService
 
             arguments.Add("origin");
             arguments.Add($"{currentTip.RefName}:{remoteRef}");
-            await runner.RunAsync(
+            string? originUrl = await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+            bool isHosted = originUrl is not null && HostedGitRemoteUrl.TryParse(originUrl, out _);
+            Task RunPushAsync() => runner.RunAsync(
                 repository,
                 arguments,
                 NetworkOptions(progress),
                 cancellationToken,
-                progress).ConfigureAwait(false);
+                progress);
+
+            try
+            {
+                await RunPushAsync().ConfigureAwait(false);
+            }
+            catch (GitOperationException ex) when (isHosted && IsTransientLfsFailure(ex.Stderr))
+            {
+                // Git LFS keeps the parts hosted Git already stored, so one more push resumes
+                // the failed object instead of uploading the whole project again.
+                progress?.Report(Strings.VersionControl_PushRetryingAfterLfsFailure);
+                try
+                {
+                    await RunPushAsync().ConfigureAwait(false);
+                }
+                catch (GitOperationException retryFailure)
+                {
+                    CaptureRecoverableLock(retryFailure);
+                    return MapRemoteFailure(retryFailure);
+                }
+            }
+
             IReadOnlyList<string>? pushUrls = await TryGetOriginPushUrlsBestEffortAsync(repository, runner)
                 .ConfigureAwait(false);
             await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -199,6 +222,21 @@ internal sealed partial class GitCliVersionControlService
             CaptureRecoverableLock(ex);
             return MapRemoteFailure(ex);
         }
+    }
+
+    private static bool IsTransientLfsFailure(string stderr)
+    {
+        return ContainsAny(
+            stderr,
+            "Hosted Git did not accept an LFS part",
+            "Hosted Git did not accept every LFS part",
+            "Hosted Git did not confirm the upload",
+            "The tus upload did not advance",
+            "The LFS upload stalled",
+            "Hosted Git did not answer the LFS request",
+            "Hosted Git rejected the LFS upload: HTTP 5",
+            "Hosted Git rejected the LFS upload: HTTP 408",
+            "Hosted Git rejected the LFS upload: HTTP 429");
     }
 
     // Best-effort lookup after git push has already succeeded so cancellation or timeout never turns a

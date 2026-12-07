@@ -30,7 +30,7 @@ internal static partial class HostedGitLfsTransferAgent
     private const string HashStateHeader = "Beutl-Sha256-State";
     // Divides a part, so every read but the file's last is whole SHA-256 blocks.
     private const int HashBufferSize = 1024 * 1024;
-    private const int MaxAttempts = 5;
+    internal const int MaxAttempts = 8;
     internal static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(2);
     private const int MaxFailureDetailBytes = 1024;
     internal static readonly TimeSpan FailureDetailTimeout = TimeSpan.FromSeconds(10);
@@ -53,7 +53,8 @@ internal static partial class HostedGitLfsTransferAgent
 
     /// <summary>One PATCH: whether hosted Git stored the part (with the state it answered, when read), or what the next attempt needs.</summary>
     private readonly record struct PatchAttempt(
-        bool Stored, TusState State, TimeSpan? RetryAfter, HttpRequestException? TransportFailure);
+        bool Stored, TusState State, TimeSpan? RetryAfter, HttpRequestException? TransportFailure,
+        HttpStatusCode? Status = null);
 
     [GeneratedRegex("^[0-9a-f]{64}$")]
     private static partial Regex OidPattern();
@@ -268,7 +269,8 @@ internal static partial class HostedGitLfsTransferAgent
             if (current.Offset > offset) return current;
             if (current.Offset < offset) throw new InvalidOperationException("The tus offset moved backwards");
             if (attempt >= MaxAttempts)
-                throw new InvalidOperationException("The tus upload did not advance", sent.TransportFailure);
+                throw new InvalidOperationException(
+                    DescribeFailure("The tus upload did not advance", sent), sent.TransportFailure);
             await Task.Delay(sent.RetryAfter ?? Backoff(attempt), upload.Time, cancellationToken);
         }
     }
@@ -283,6 +285,7 @@ internal static partial class HostedGitLfsTransferAgent
         CancellationToken cancellationToken)
     {
         TimeSpan? retryAfter = null;
+        HttpStatusCode? status = null;
         try
         {
             using HttpRequestMessage request = Request(HttpMethod.Patch, upload.Url, upload.Headers);
@@ -294,6 +297,7 @@ internal static partial class HostedGitLfsTransferAgent
             file.Position = offset;
             request.Content = new PartContent(file, length);
             using HttpResponseMessage response = await SendAsync(upload.Http, request, upload.Time, cancellationToken);
+            status = response.StatusCode;
             if (response.StatusCode == HttpStatusCode.NoContent)
                 return new PatchAttempt(true, readStoredState ? ReadState(response) : default, null, null);
 
@@ -310,7 +314,7 @@ internal static partial class HostedGitLfsTransferAgent
             return new PatchAttempt(false, default, retryAfter, ex);
         }
 
-        return new PatchAttempt(false, default, retryAfter, null);
+        return new PatchAttempt(false, default, retryAfter, null, status);
     }
 
     /// <summary>
@@ -423,7 +427,8 @@ internal static partial class HostedGitLfsTransferAgent
                 // One of the lost responses may have stored the part behind an earlier one still in flight.
                 await earlierPartsFinished();
                 if ((await GetStateAsync(upload, cancellationToken)).Offset >= offset + length) return;
-                throw new InvalidOperationException("Hosted Git did not accept an LFS part", sent.TransportFailure);
+                throw new InvalidOperationException(
+                    DescribeFailure("Hosted Git did not accept an LFS part", sent), sent.TransportFailure);
             }
 
             await Task.Delay(sent.RetryAfter ?? Backoff(attempt), upload.Time, cancellationToken);
@@ -450,6 +455,10 @@ internal static partial class HostedGitLfsTransferAgent
             catch (HttpRequestException) when (attempt < MaxAttempts)
             {
                 // A transport failure is retried like a temporary server error.
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new InvalidOperationException($"Hosted Git did not answer the LFS request ({ex.Message})", ex);
             }
 
             await Task.Delay(Backoff(attempt), time, cancellationToken);
@@ -569,7 +578,15 @@ internal static partial class HostedGitLfsTransferAgent
     private static bool Retryable(HttpStatusCode status)
         => status is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || (int)status >= 500;
 
-    private static TimeSpan Backoff(int attempt) => TimeSpan.FromSeconds(1 << Math.Min(attempt, 4));
+    private static TimeSpan Backoff(int attempt) => TimeSpan.FromSeconds(Math.Min(30, 1 << Math.Min(attempt, 5)));
+
+    private static string DescribeFailure(string message, PatchAttempt attempt)
+    {
+        string? detail = attempt.TransportFailure?.Message;
+        if (string.IsNullOrEmpty(detail) && attempt.Status is { } status)
+            detail = $"HTTP {(int)status} {status}";
+        return detail is null ? message : $"{message} ({detail})";
+    }
 
     private static Task ProgressAsync(TextWriter output, string oid, long total, long delta)
         => WriteAsync(output, new { @event = "progress", oid, bytesSoFar = total, bytesSinceLast = delta });

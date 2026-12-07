@@ -3021,6 +3021,9 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionControl_Pushing" xml:space="preserve">
     <value>Pushing versions…</value>
   </data>
+  <data name="VersionControl_PushRetryingAfterLfsFailure" xml:space="preserve">
+    <value>Retrying the push after an LFS transfer failure…</value>
+  </data>
   <data name="VersionControl_FetchingLfs" xml:space="preserve">
     <value>Downloading Git LFS files…</value>
   </data>
