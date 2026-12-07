@@ -1,0 +1,80 @@
+﻿using Avalonia.Threading;
+using Beutl.Editor.Services;
+using Beutl.ProjectSystem;
+using Beutl.Serialization;
+using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Beutl.Services;
+
+// Swaps an extension's objects in every scene loaded in any window, for fallbacks and back, while the projects stay open
+// (b-editor/beutl#5384). A selected object stays selected through its replacement. Each scene editor that held a swapped
+// object loses its undo history, whose operations hold the old objects and would keep the extension loaded; the
+// operation that reloads the extension tells the user.
+internal static class LoadedSceneObjectSwap
+{
+    // Call it once TypeUnloadNotifier announced the extension's types.
+    public static LoadedSceneSwapResult TakeOut(EditorService editors, Func<Type, bool> belongsToExtension)
+        => Swap(editors, scenes => ExtensionObjectSwap.TakeOut(scenes, belongsToExtension));
+
+    // Call it once a build of the extension is loaded.
+    public static LoadedSceneSwapResult PutBack(EditorService editors, Func<Type, bool> belongsToExtension)
+        => Swap(editors, scenes => ExtensionObjectSwap.PutBack(scenes, belongsToExtension));
+
+    private static LoadedSceneSwapResult Swap(EditorService editors, Func<IEnumerable<object>, ObjectSwapResult> swap)
+    {
+        ArgumentNullException.ThrowIfNull(editors);
+        Dispatcher.UIThread.VerifyAccess();
+        EditViewModel[] sceneEditors =
+        [
+            .. editors.EditorsOfEveryWindow
+                .SelectMany(service => service.Workspaces)
+                .SelectMany(workspace => workspace.TabItems)
+                .Select(tab => tab.Context.Value)
+                .OfType<EditViewModel>()
+                .Where(editor => !editor.IsDisposingOrDisposed)
+                .Distinct()
+        ];
+        Scene[] scenes =
+        [
+            .. editors.Sessions.Ledger.Sessions
+                .SelectMany(session => session.Project.Items.OfType<Scene>())
+                .Concat(sceneEditors.Select(editor => editor.Scene))
+                .Distinct()
+        ];
+
+        // The user's last edit stays an operation of its own rather than taking in the swap.
+        foreach (EditViewModel editor in sceneEditors) editor.HistoryManager.Commit();
+        // Read before the swap, as an editor drops a selected object once it leaves the scene.
+        CoreObject?[] selected = [.. sceneEditors.Select(editor => Selection(editor).SelectedObject.Value)];
+        ObjectSwapResult result = swap(scenes);
+        if (result.Swapped.Count == 0) return new LoadedSceneSwapResult(result, []);
+
+        var replacements = result.Swapped.ToDictionary(
+            swapped => (object)swapped.Old, swapped => swapped.New, ReferenceEqualityComparer.Instance);
+        var changedScenes = result.Swapped
+            .Select(swapped => (swapped.New as IHierarchical)?.FindHierarchicalParent<Scene>())
+            .OfType<Scene>()
+            .ToHashSet();
+        var cleared = new List<EditViewModel>();
+        for (int i = 0; i < sceneEditors.Length; i++)
+        {
+            EditViewModel editor = sceneEditors[i];
+            if (selected[i] is { } old && replacements.TryGetValue(old, out ICoreSerializable? replacement))
+                Selection(editor).Select(replacement as CoreObject);
+
+            if (!changedScenes.Contains(editor.Scene)) continue;
+            // The swap itself is a pending operation, which holds the old object until it is committed.
+            editor.HistoryManager.Commit();
+            editor.HistoryManager.Clear();
+            cleared.Add(editor);
+        }
+
+        return new LoadedSceneSwapResult(result, cleared);
+    }
+
+    private static IEditorSelection Selection(EditViewModel editor) => editor.GetRequiredService<IEditorSelection>();
+}
+
+// HistoryCleared: the scene editors whose undo history the swap cleared.
+internal sealed record LoadedSceneSwapResult(ObjectSwapResult Objects, IReadOnlyList<EditViewModel> HistoryCleared);

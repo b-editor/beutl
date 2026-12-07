@@ -1,0 +1,127 @@
+﻿using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
+using Beutl.Engine;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Shapes;
+using Beutl.Serialization;
+
+namespace Beutl.UnitTests.Serialization;
+
+// Reloading an extension swaps its objects in the open scenes for fallbacks and back (b-editor/beutl#5384).
+public class ExtensionObjectSwapTests
+{
+    // Each test has its own extension, as a build left loaded by one would take the type names of another.
+    private const string SwappedName = "Beutl.UnitTests.SwapProbe";
+    private const string CollectedName = "Beutl.UnitTests.CollectProbe";
+
+    [Test]
+    public void An_extension_effect_becomes_a_fallback_and_comes_back_as_the_newer_build()
+    {
+        Type older = DefineEffectBuild(SwappedName);
+        var grouped = (FilterEffect)Activator.CreateInstance(older)!;
+        var held = (FilterEffect)Activator.CreateInstance(older)!;
+        var blur = new Blur();
+        var shape = new RectShape();
+        var group = (FilterEffectGroup)shape.FilterEffect.Value!;
+        group.Children.Add(blur);
+        group.Children.Add(grouped);
+        var other = new RectShape { FilterEffect = { Value = held } };
+        var pointers = new EffectPointers { Targets = { new Reference<FilterEffect>(grouped) } };
+        object[] roots = [shape, other, pointers];
+        Guid groupedId = grouped.Id.Value;
+        Guid heldId = held.Id.Value;
+        TypeUnloadNotifier.NotifyUnloading([older]);
+
+        ObjectSwapResult takenOut = ExtensionObjectSwap.TakeOut(roots, type => type.Assembly == older.Assembly);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(takenOut.Swapped.Select(swap => swap.Old), Is.EquivalentTo(new[] { grouped, held }));
+            Assert.That(takenOut.Left, Is.Empty);
+            Assert.That(group.Children[0], Is.SameAs(blur), "Built-in objects stay as they are.");
+            Assert.That(group.Children[1], Is.TypeOf<FallbackFilterEffect>());
+            Assert.That(group.Children[1].Id.Value, Is.EqualTo(groupedId), "Agents refer to objects by Id.");
+            Assert.That(other.FilterEffect.Value, Is.TypeOf<FallbackFilterEffect>());
+            Assert.That(other.FilterEffect.Value!.Id.Value, Is.EqualTo(heldId));
+            Assert.That(pointers.Targets[0].Value, Is.SameAs(group.Children[1]), "A reference follows the swap.");
+        });
+
+        Type newer = DefineEffectBuild(SwappedName);
+        ObjectSwapResult putBack = ExtensionObjectSwap.PutBack(roots, type => type.Assembly == newer.Assembly);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(putBack.Swapped, Has.Count.EqualTo(2));
+            Assert.That(putBack.Left, Is.Empty);
+            Assert.That(group.Children[0], Is.SameAs(blur));
+            Assert.That(group.Children[1], Is.TypeOf(newer));
+            Assert.That(group.Children[1].Id.Value, Is.EqualTo(groupedId));
+            Assert.That(other.FilterEffect.Value, Is.TypeOf(newer));
+            Assert.That(other.FilterEffect.Value!.Id.Value, Is.EqualTo(heldId));
+            Assert.That(pointers.Targets[0].Value, Is.SameAs(group.Children[1]));
+        });
+    }
+
+    // Nothing in the graph holds an object of the old build once it is taken out, so its assembly can be collected.
+    [Test]
+    public void Taking_an_extension_out_lets_its_build_be_collected()
+    {
+        var shape = new RectShape();
+        var pointers = new EffectPointers();
+        object[] roots = [shape, pointers];
+        WeakReference build = TakeOutAnEffectOfANewBuild(roots);
+
+        for (int i = 0; build.IsAlive && i < 10; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(build.IsAlive, Is.False);
+            Assert.That(((FilterEffectGroup)shape.FilterEffect.Value!).Children.Single(), Is.TypeOf<FallbackFilterEffect>());
+        });
+        GC.KeepAlive(roots);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference TakeOutAnEffectOfANewBuild(object[] roots)
+    {
+        Type build = DefineEffectBuild(CollectedName);
+        var effect = (FilterEffect)Activator.CreateInstance(build)!;
+        ((FilterEffectGroup)((RectShape)roots[0]).FilterEffect.Value!).Children.Add(effect);
+        ((EffectPointers)roots[1]).Targets.Add(new Reference<FilterEffect>(effect));
+        TypeUnloadNotifier.NotifyUnloading([build]);
+        ExtensionObjectSwap.TakeOut(roots, type => type.Assembly == build.Assembly);
+        return new WeakReference(build.Assembly);
+    }
+
+    // One build of an extension: a collectible assembly with an effect, which each call defines anew under the same
+    // name. It derives from a built-in effect, which leaves nothing abstract to emit.
+    private static Type DefineEffectBuild(string name)
+    {
+        AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName(name), AssemblyBuilderAccess.RunAndCollect);
+        ModuleBuilder module = assembly.DefineDynamicModule(name);
+        TypeBuilder type = module.DefineType(
+            "Probe.Effect", TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed, typeof(ColorShift));
+        ConstructorInfo baseConstructor = typeof(ColorShift).GetConstructor(
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, Type.EmptyTypes)!;
+        ILGenerator il = type.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, Type.EmptyTypes)
+            .GetILGenerator();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Call, baseConstructor);
+        il.Emit(OpCodes.Ret);
+        return type.CreateType();
+    }
+
+    [SuppressResourceClassGeneration]
+    private sealed class EffectPointers : EngineObject
+    {
+        public EffectPointers() => ScanProperties<EffectPointers>();
+
+        public IListProperty<Reference<FilterEffect>> Targets { get; } = Property.CreateList<Reference<FilterEffect>>();
+    }
+}
