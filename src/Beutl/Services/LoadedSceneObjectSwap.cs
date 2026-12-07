@@ -36,7 +36,7 @@ internal static class LoadedSceneObjectSwap
                 .SelectMany(workspace => workspace.TabItems)
                 .Distinct()];
             if (!tabs.Any(tab => tab.Context.Value is EditViewModel
-                    { IsDisposingOrDisposed: false, HistoryManager.IsEditing: true }))
+                { IsDisposingOrDisposed: false, HistoryManager.IsEditing: true }))
             {
                 break;
             }
