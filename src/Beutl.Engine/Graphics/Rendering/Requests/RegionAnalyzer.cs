@@ -507,19 +507,20 @@ internal sealed partial class RegionAnalyzer
             return RequiredRegion.Region(mapped);
         }
 
-        // General path: reuse dense scratch arrays keyed by scope ID.
-        int maxScopeId = scopes.Length;
-        for (int i = 0; i < scopes.Length; i++)
+        // General path: size dense scratch arrays once per analysis (scopes is invariant).
+        if (scopeAncestorScratch is null || destinationPathScratch is null)
         {
-            if (scopes[i].Id.Value > maxScopeId)
-                maxScopeId = scopes[i].Id.Value;
-        }
+            int maxScopeId = scopes.Length;
+            for (int i = 0; i < scopes.Length; i++)
+            {
+                if (scopes[i].Id.Value > maxScopeId)
+                    maxScopeId = scopes[i].Id.Value;
+            }
 
-        int requiredLength = maxScopeId + 1;
-        if (scopeAncestorScratch is null || scopeAncestorScratch.Length < requiredLength)
-            scopeAncestorScratch = new int[requiredLength];
-        if (destinationPathScratch is null || destinationPathScratch.Length < requiredLength)
-            destinationPathScratch = new int[requiredLength];
+            int requiredLength = maxScopeId + 1;
+            scopeAncestorScratch ??= new int[requiredLength];
+            destinationPathScratch ??= new int[requiredLength];
+        }
 
         // Mark source ancestors using a cleared slice.
         int markedCount = 0;

@@ -552,11 +552,22 @@ public partial class ImmediateCanvas : IDisposable, IPopable
             paint.ColorFilter = _directOpacityFilter;
     }
 
-    internal void ApplyDirectPaintState(SKPaint paint)
+    internal SKColorFilter? ApplyDirectPaintState(SKPaint paint)
     {
         if (_directBlendMode is { } blendMode)
             paint.BlendMode = (SKBlendMode)blendMode;
         if (_directOpacityFilter is { } opacityFilter)
+        {
+            if (paint.ColorFilter is { } existingFilter)
+            {
+                SKColorFilter composed = SKColorFilter.CreateCompose(opacityFilter, existingFilter);
+                paint.ColorFilter = composed;
+                return composed;
+            }
+
             paint.ColorFilter = opacityFilter;
+        }
+
+        return null;
     }
 }

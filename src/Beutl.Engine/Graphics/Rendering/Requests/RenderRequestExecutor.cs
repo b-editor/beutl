@@ -680,7 +680,7 @@ internal sealed partial class RenderRequestExecutor
                                 || (blendMode != BlendMode.DstOut
                                     && !BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
                                     && destination.CanUseDirectBlendMode
-                                    && !fragment.HasTargetEffects
+                                    && !child.HasTargetEffects
                                     && CanReplayWithDirectOpacity(child));
                             using (useDirect
                                 ? destination.PushDirectBlendMode(blendMode)

@@ -11,10 +11,16 @@ internal sealed class RenderRequestCompiler
     private readonly IRenderCacheLookup? _renderCacheLookup;
 
     /// <summary>
-    /// Counts the full <see cref="RegionAnalyzer.Analyze"/> runs this compiler drove, so a test can pin how
+    /// Counts the region requirement propagation passes this compiler drove, so a test can pin how
     /// many region analyses one request pays for.
     /// </summary>
     internal int RegionAnalysisCount { get; private set; }
+
+    /// <summary>
+    /// Counts forward metadata resolution passes (initial measurement plus any re-analysis after
+    /// symbolic metadata mutation), so tests can verify concrete requests reuse the initial pass.
+    /// </summary>
+    internal int ForwardMetadataPassCount { get; private set; }
 
     public RenderRequestCompiler(
         StructuralPlanCache? structuralPlanCache = null,
@@ -107,7 +113,7 @@ internal sealed class RenderRequestCompiler
         resolved.Add(request, entry);
     }
 
-    private static ResolvedMetadataEntry MeasureRoots(RenderRequest request, RecordedRenderGraph graph)
+    private ResolvedMetadataEntry MeasureRoots(RenderRequest request, RecordedRenderGraph graph)
     {
         ImmutableArray<RenderFragmentReference> roots = ResolveRoots(graph);
         // Before anything reads a scope's transform: lowering, region analysis and execution all have to see
@@ -116,6 +122,7 @@ internal sealed class RenderRequestCompiler
         TargetDependencyPlan targetDependencies = TargetDependencyLowerer.Lower(
             roots,
             request.Options.TargetDomain);
+        ForwardMetadataPassCount++;
         RegionAnalyzer.MetadataPass pass = new RegionAnalyzer()
             .ResolveMeasurementPass(request.Options, roots, targetDependencies);
         return new ResolvedMetadataEntry(roots, targetDependencies, pass);
@@ -146,6 +153,7 @@ internal sealed class RenderRequestCompiler
             targetDependencies = TargetDependencyLowerer.Lower(
                 roots,
                 request.Options.TargetDomain);
+            ForwardMetadataPassCount++;
             regions = new RegionAnalyzer().Analyze(
                 request.Options,
                 roots,

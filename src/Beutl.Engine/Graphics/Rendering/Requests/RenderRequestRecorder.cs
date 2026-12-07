@@ -129,15 +129,29 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         if (node is ContainerRenderNode container && container.Children.Count > 0)
         {
             IReadOnlyList<RenderNode> children = container.Children;
-            if (children.Count == 1)
+            if (children is List<RenderNode> childList)
             {
-                inputs = RecordSubtreeCore(children[0], parent);
+                if (childList.Count == 1)
+                {
+                    List<RenderNode>.Enumerator enumerator = childList.GetEnumerator();
+                    enumerator.MoveNext();
+                    inputs = RecordSubtreeCore(enumerator.Current, parent);
+                    // Detect collection mutation during the child's Process callback.
+                    _ = enumerator.MoveNext();
+                }
+                else
+                {
+                    var list = new List<RenderFragmentReference>(childList.Count);
+                    foreach (RenderNode child in childList)
+                        list.AddRange(RecordSubtreeCore(child, parent));
+                    inputs = list;
+                }
             }
             else
             {
                 var list = new List<RenderFragmentReference>(children.Count);
-                for (int i = 0; i < children.Count; i++)
-                    list.AddRange(RecordSubtreeCore(children[i], parent));
+                foreach (RenderNode child in children)
+                    list.AddRange(RecordSubtreeCore(child, parent));
                 inputs = list;
             }
         }

@@ -166,7 +166,8 @@ internal sealed partial class RegionAnalyzer
         out bool hasSymbolicMutation)
     {
         var entries = new DenseFragmentMap<ResolvedFragmentMetadata>.Entry[maxFragmentIndex];
-        var declaredFootprints = new Rect[maxFragmentIndex];
+        Rect[]? declaredFootprints = null;
+        bool[]? declaredFootprintComputed = null;
         queryBounds = new Rect[maxFragmentIndex];
         hasSymbolicMutation = false;
 
@@ -220,9 +221,12 @@ internal sealed partial class RegionAnalyzer
                 hasSymbolicMutation = true;
             }
 
-            Rect declaredFootprint = ComputeDeclaredQueryFootprint(reference, declaredFootprints);
-            declaredFootprints[idx] = declaredFootprint;
-            Rect fragmentQueryBounds = ComputeQueryBounds(reference, declaredFootprint, queryBounds);
+            Rect fragmentQueryBounds = ComputeQueryBounds(
+                reference,
+                maxFragmentIndex,
+                queryBounds,
+                ref declaredFootprints,
+                ref declaredFootprintComputed);
             queryBounds[idx] = fragmentQueryBounds;
 
             entries[idx] = new DenseFragmentMap<ResolvedFragmentMetadata>.Entry
