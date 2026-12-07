@@ -159,7 +159,8 @@ internal static class ExtensionObjectSwap
         }
     }
 
-    // A setter can refuse the value; the slot then keeps the old object, and the rest of the swap goes on.
+    // A setter can refuse the value; the slot then keeps the old object, and the rest of the swap goes on. A handler
+    // that throws after the value was stored does not undo it, so the slot is read again to tell.
     private static bool TrySet(Slot slot, object value)
     {
         try
@@ -169,7 +170,7 @@ internal static class ExtensionObjectSwap
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
-            return false;
+            return IsSame(slot.Get(), value);
         }
     }
 
@@ -220,6 +221,8 @@ internal static class ExtensionObjectSwap
 
     private readonly record struct Slot(IList? List, IProperty? Property, int Index, Type DeclaredType)
     {
+        public object? Get() => List is not null ? List[Index] : Property!.Value;
+
         public void Set(object value)
         {
             if (List is not null) List[Index] = value;
