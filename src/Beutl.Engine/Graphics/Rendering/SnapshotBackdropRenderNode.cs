@@ -5,8 +5,10 @@ namespace Beutl.Graphics.Rendering;
 
 public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdropCaptureSink
 {
+    private readonly Lock _sync = new();
     private BackdropCapture? _fallback;
     private RenderTarget? _spareGpuTarget;
+    private bool _disposed;
 
     public override void Process(RenderNodeContext context)
     {
@@ -16,39 +18,65 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
 
     public void Draw(ImmediateCanvas canvas)
     {
-        BackdropCapture? fallback = Volatile.Read(ref _fallback);
-        if (fallback is null)
-            return;
-
-        if (fallback.GpuTarget is { IsDisposed: false } gpuTarget)
+        RenderTarget? gpuCopy = null;
+        Bitmap? bitmap = null;
+        float density;
+        lock (_sync)
         {
-            if (canvas.CanDrawGpuTargetDirectly(gpuTarget))
-            {
-                if (fallback.Density == 1f)
-                {
-                    canvas.DrawRenderTargetWithoutFlush(gpuTarget, default);
-                }
-                else
-                {
-                    var dest = new Rect(
-                        0,
-                        0,
-                        gpuTarget.Width / fallback.Density,
-                        gpuTarget.Height / fallback.Density);
-                    canvas.DrawRenderTargetScaledWithoutFlush(gpuTarget, dest);
-                }
+            if (_disposed || _fallback is not { } fallback)
+                return;
 
+            density = fallback.Density;
+            if (fallback.GpuTarget is { IsDisposed: false } gpuTarget)
+            {
+                gpuCopy = gpuTarget.ShallowCopy();
+            }
+            else if (fallback.Bitmap is { IsDisposed: false } cpuBitmap)
+            {
+                bitmap = cpuBitmap;
+            }
+            else
+            {
                 return;
             }
-
-            using Bitmap snapshot = gpuTarget.Snapshot();
-            DrawBitmapFallback(canvas, snapshot, fallback.Density);
-            return;
         }
 
-        if (fallback.Bitmap is { IsDisposed: false } bitmap)
+        if (gpuCopy is not null)
         {
-            DrawBitmapFallback(canvas, bitmap, fallback.Density);
+            try
+            {
+                if (canvas.CanDrawGpuTargetDirectly(gpuCopy))
+                {
+                    if (density == 1f)
+                    {
+                        canvas.DrawRenderTargetWithoutFlush(gpuCopy, default);
+                    }
+                    else
+                    {
+                        var dest = new Rect(
+                            0,
+                            0,
+                            gpuCopy.Width / density,
+                            gpuCopy.Height / density);
+                        canvas.DrawRenderTargetScaledWithoutFlush(gpuCopy, dest);
+                    }
+
+                    return;
+                }
+
+                using Bitmap snapshot = gpuCopy.SnapshotOnOwningDispatcher();
+                DrawBitmapFallback(canvas, snapshot, density);
+                return;
+            }
+            finally
+            {
+                gpuCopy.Dispose();
+            }
+        }
+
+        if (bitmap is { IsDisposed: false })
+        {
+            DrawBitmapFallback(canvas, bitmap, density);
         }
     }
 
@@ -72,13 +100,20 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
 
     internal RenderTarget? AcquireStagingGpuTarget(int width, int height, GRRecordingContext context)
     {
-        if (IsDisposed)
-            return null;
+        RenderTarget? spare;
+        lock (_sync)
+        {
+            if (_disposed || IsDisposed)
+                return null;
 
-        RenderTarget? spare = Interlocked.Exchange(ref _spareGpuTarget, null);
+            spare = _spareGpuTarget;
+            _spareGpuTarget = null;
+        }
+
         if (spare is not null)
         {
             if (!spare.IsDisposed
+                && !spare.SharesSurfaceOwnership
                 && spare.Width == width
                 && spare.Height == height
                 && spare.RawValue.Context is { } spareContext
@@ -95,24 +130,30 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
 
     internal void ReturnUnusedStagingGpuTarget(RenderTarget target)
     {
-        if (IsDisposed || target.IsDisposed)
+        bool shouldDispose = false;
+        lock (_sync)
         {
-            target.Dispose();
-            return;
+            if (_disposed
+                || IsDisposed
+                || target.IsDisposed
+                || target.SharesSurfaceOwnership
+                || _spareGpuTarget is not null)
+            {
+                shouldDispose = true;
+            }
+            else
+            {
+                _spareGpuTarget = target;
+            }
         }
 
-        if (Interlocked.CompareExchange(ref _spareGpuTarget, target, null) is not null)
-        {
+        if (shouldDispose)
             target.Dispose();
-        }
     }
 
     internal bool TryCommitGpuBackdropCapture(RenderTarget gpuTarget, float density)
     {
         ArgumentNullException.ThrowIfNull(gpuTarget);
-        if (IsDisposed)
-            return false;
-
         if (!float.IsFinite(density) || density <= 0f)
         {
             throw new ArgumentOutOfRangeException(
@@ -121,18 +162,12 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
                 "Capture density must be positive and finite.");
         }
 
-        var next = new BackdropCapture(Bitmap: null, gpuTarget, density);
-        BackdropCapture? previous = Interlocked.Exchange(ref _fallback, next);
-        ReleaseReplacedFallback(previous);
-        return true;
+        return TryCommitCapture(new BackdropCapture(Bitmap: null, gpuTarget, density));
     }
 
     bool IBuiltInBackdropCaptureSink.TryCommitBackdropCapture(Bitmap bitmap, float density)
     {
         ArgumentNullException.ThrowIfNull(bitmap);
-        if (IsDisposed)
-            return false;
-
         if (!float.IsFinite(density) || density <= 0f)
         {
             throw new ArgumentOutOfRangeException(
@@ -141,28 +176,59 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
                 "Capture density must be positive and finite.");
         }
 
-        var next = new BackdropCapture(bitmap, GpuTarget: null, density);
-        BackdropCapture? previous = Interlocked.Exchange(ref _fallback, next);
-        ReleaseReplacedFallback(previous);
-        return true;
+        return TryCommitCapture(new BackdropCapture(bitmap, GpuTarget: null, density));
     }
 
-    private void ReleaseReplacedFallback(BackdropCapture? previous)
+    private bool TryCommitCapture(BackdropCapture next)
     {
-        if (previous is null)
-            return;
+        Bitmap? bitmapToDispose = null;
+        RenderTarget? gpuToDispose = null;
+        lock (_sync)
+        {
+            if (_disposed || IsDisposed)
+                return false;
 
-        previous.Bitmap?.Dispose();
-        if (previous.GpuTarget is { } prevGpu)
-            ReturnUnusedStagingGpuTarget(prevGpu);
+            BackdropCapture? previous = _fallback;
+            _fallback = next;
+            if (previous is not null)
+            {
+                bitmapToDispose = previous.Bitmap;
+                if (previous.GpuTarget is { } prevGpu)
+                {
+                    if (!prevGpu.IsDisposed
+                        && !prevGpu.SharesSurfaceOwnership
+                        && _spareGpuTarget is null)
+                    {
+                        _spareGpuTarget = prevGpu;
+                    }
+                    else
+                    {
+                        gpuToDispose = prevGpu;
+                    }
+                }
+            }
+        }
+
+        bitmapToDispose?.Dispose();
+        gpuToDispose?.Dispose();
+        return true;
     }
 
     protected override void OnDispose(bool disposing)
     {
         base.OnDispose(disposing);
-        BackdropCapture? previous = Interlocked.Exchange(ref _fallback, null);
+        BackdropCapture? previous;
+        RenderTarget? spare;
+        lock (_sync)
+        {
+            _disposed = true;
+            previous = _fallback;
+            _fallback = null;
+            spare = _spareGpuTarget;
+            _spareGpuTarget = null;
+        }
+
         previous?.Dispose();
-        RenderTarget? spare = Interlocked.Exchange(ref _spareGpuTarget, null);
         spare?.Dispose();
     }
 

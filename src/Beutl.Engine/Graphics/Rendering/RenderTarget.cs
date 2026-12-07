@@ -18,18 +18,27 @@ public partial class RenderTarget : IDisposable
 
     private readonly SKSurfaceCounter<SKSurface> _surface;
     private readonly SKSurfaceCounter<ITexture2D>? _texture;
-    private readonly Dispatcher? _dispatcher = Dispatcher.Current;
+    private readonly Dispatcher? _dispatcher;
     private bool _hasTransparentContents;
 
     private RenderTarget(SKSurfaceCounter<SKSurface> surface, int width, int height,
         SKSurfaceCounter<ITexture2D>? texture = null,
         RenderTargetPixelFormat? knownPixelFormat = null)
+        : this(surface, width, height, texture, knownPixelFormat, Dispatcher.Current)
+    {
+    }
+
+    private RenderTarget(SKSurfaceCounter<SKSurface> surface, int width, int height,
+        SKSurfaceCounter<ITexture2D>? texture,
+        RenderTargetPixelFormat? knownPixelFormat,
+        Dispatcher? dispatcher)
     {
         _surface = surface;
         Width = width;
         Height = height;
         _texture = texture;
         KnownPixelFormat = knownPixelFormat;
+        _dispatcher = dispatcher;
     }
 
     /// <summary>
@@ -485,11 +494,18 @@ public partial class RenderTarget : IDisposable
     {
         _surface.AddRef();
         _texture?.AddRef();
-        return new RenderTarget(_surface, Width, Height, _texture, KnownPixelFormat)
+        return new RenderTarget(_surface, Width, Height, _texture, KnownPixelFormat, _dispatcher)
         {
             _hasTransparentContents = _hasTransparentContents,
         };
     }
+
+    internal bool CheckAccess() => _dispatcher is null || _dispatcher.CheckAccess();
+
+    internal Bitmap SnapshotOnOwningDispatcher()
+        => _dispatcher is { } dispatcher && !dispatcher.CheckAccess()
+            ? dispatcher.Invoke(Snapshot)
+            : Snapshot();
 
     public void VerifyAccess()
     {

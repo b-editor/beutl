@@ -23,6 +23,7 @@ public readonly struct BrushConstructor(
     private readonly DrawableBrushMaterializer? _drawableBrushMaterializer = drawableBrushMaterializer;
     private readonly RenderTargetLeaseSession? _renderTargetLeaseSession;
     private readonly float _svgCanvasDensity = scale;
+    private readonly SKMatrix? _canvasTotalMatrix;
 
     /// <summary>
     /// Binds the constructor to the render pass's lease session so a tile-brush intermediate is allocated
@@ -37,11 +38,13 @@ public readonly struct BrushConstructor(
         RenderIntent intent,
         DrawableBrushMaterializer? drawableBrushMaterializer,
         RenderTargetLeaseSession? renderTargetLeaseSession,
-        float? svgCanvasDensity = null)
+        float? svgCanvasDensity = null,
+        SKMatrix? canvasTotalMatrix = null)
         : this(bounds, brush, blendMode, intent, drawableBrushMaterializer, scale, maxWorkingScale)
     {
         _renderTargetLeaseSession = renderTargetLeaseSession;
         _svgCanvasDensity = svgCanvasDensity ?? scale;
+        _canvasTotalMatrix = canvasTotalMatrix;
     }
 
     public Rect Bounds { get; } = bounds;
@@ -372,16 +375,21 @@ public readonly struct BrushConstructor(
                 SKMatrix directTransform = tileTransform
                     .PreConcat(calc.IntermediateTransform.ToSKMatrix())
                     .PreConcat(SKMatrix.CreateScale(1f / contentDensity, 1f / contentDensity));
-                bool isUnscaledPixelAligned =
-                    MathF.Abs(directTransform.ScaleX - 1f) < 1e-4f
-                    && MathF.Abs(directTransform.ScaleY - 1f) < 1e-4f
-                    && directTransform.SkewX == 0f
-                    && directTransform.SkewY == 0f
-                    && directTransform.Persp0 == 0f
-                    && directTransform.Persp1 == 0f
-                    && directTransform.Persp2 == 1f
-                    && MathF.Abs(directTransform.TransX - MathF.Round(directTransform.TransX)) < 1e-4f
-                    && MathF.Abs(directTransform.TransY - MathF.Round(directTransform.TransY)) < 1e-4f;
+                bool isUnscaledPixelAligned = false;
+                if (_canvasTotalMatrix is { } canvasTotalMatrix)
+                {
+                    SKMatrix imageToDevice = canvasTotalMatrix.PreConcat(directTransform);
+                    isUnscaledPixelAligned =
+                        MathF.Abs(imageToDevice.ScaleX - 1f) < 1e-4f
+                        && MathF.Abs(imageToDevice.ScaleY - 1f) < 1e-4f
+                        && MathF.Abs(imageToDevice.SkewX) < 1e-4f
+                        && MathF.Abs(imageToDevice.SkewY) < 1e-4f
+                        && imageToDevice.Persp0 == 0f
+                        && imageToDevice.Persp1 == 0f
+                        && imageToDevice.Persp2 == 1f
+                        && MathF.Abs(imageToDevice.TransX - MathF.Round(imageToDevice.TransX)) < 1e-4f
+                        && MathF.Abs(imageToDevice.TransY - MathF.Round(imageToDevice.TransY)) < 1e-4f;
+                }
                 return isUnscaledPixelAligned
                     ? skImage.ToShader(tileX, tileY, directTransform)
                     : skImage.ToShader(

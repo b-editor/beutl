@@ -108,7 +108,7 @@ internal sealed class IpcFrameProvider : IFrameProvider
                 $"Frame size {expected} exceeds the shared buffer capacity {_videoBuffers[bufferIndex].Capacity}.");
 
         var alphaType = frameInfo.Premul ? BitmapAlphaType.Premul : BitmapAlphaType.Unpremul;
-        var bmp = new Bitmap(frameInfo.Width, frameInfo.Height, colorType, alphaType, colorSpace);
+        var bmp = Bitmap.CreateUninitialized(frameInfo.Width, frameInfo.Height, colorType, alphaType, colorSpace);
 
         try
         {

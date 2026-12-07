@@ -110,7 +110,7 @@ public partial class ImmediateCanvas
 
     internal bool CanDrawGpuTargetDirectly(RenderTarget renderTarget)
     {
-        if (IsDisposed || renderTarget.IsDisposed || IsGuardedCallbackCanvas)
+        if (IsDisposed || renderTarget.IsDisposed || IsGuardedCallbackCanvas || !renderTarget.CheckAccess())
             return false;
 
         return SharesContextWith(renderTarget.RawValue);

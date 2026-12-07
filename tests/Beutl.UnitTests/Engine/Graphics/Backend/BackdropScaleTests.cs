@@ -153,4 +153,42 @@ public class BackdropScaleTests
             });
         });
     }
+
+    [Test]
+    public void SnapshotBackdropRenderNode_GpuCapture_ReplayedOnAnotherThreadCpuCanvas_Succeeds()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        using var snapshot = new SnapshotBackdropRenderNode();
+        using var renderer = new RenderNodeRenderer(snapshot, new RenderNodeRenderRequest
+        {
+            Intent = RenderIntent.Preview,
+            CacheOptions = Beutl.Graphics.Rendering.Cache.RenderCacheOptions.Disabled,
+        });
+
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using RenderTarget captureTarget = RenderTarget.Create(64, 64)!;
+            using var capCanvas = new ImmediateCanvas(captureTarget, RenderIntent.Preview);
+            capCanvas.Clear(Colors.Black);
+            capCanvas.DrawRectangle(new Rect(16, 16, 32, 32), Brushes.Resource.White, null);
+            renderer.Render(capCanvas);
+        });
+
+        using var cpuTarget = new Beutl.UnitTests.Engine.Graphics.Rendering.CpuRenderTarget(new PixelSize(64, 64));
+        using (var cpuCanvas = new ImmediateCanvas(cpuTarget, RenderIntent.Preview))
+        {
+            cpuCanvas.Clear(Colors.Black);
+            snapshot.Draw(cpuCanvas);
+        }
+
+        using Bitmap cpuSnap = cpuTarget.Snapshot();
+        (double cx, double cy, int n) = WhiteCentroid(cpuSnap);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(n, Is.GreaterThan(800));
+            Assert.That(cx, Is.EqualTo(32.0).Within(2.0));
+            Assert.That(cy, Is.EqualTo(32.0).Within(2.0));
+        });
+    }
 }

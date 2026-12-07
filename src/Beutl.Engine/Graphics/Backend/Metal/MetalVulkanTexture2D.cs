@@ -94,6 +94,19 @@ internal sealed unsafe class MetalVulkanTexture2D : VulkanTexture2D
     // A Vulkan pass that reads what Skia drew waits for Skia on the CPU; see MetalVulkanTimeline for why.
     internal override bool OrdersSkiaWritesOnGpu => false;
 
+    public override void PrepareForSkiaRendering()
+    {
+        // Metal Skia surfaces do not hold a Vulkan GRBackendTexture handle, so consecutive Skia
+        // draws stay on Skia's Metal queue without a Vulkan transition or synchronous Skia flush.
+        if (RequiresSkiaFlushForBackendInterop)
+        {
+            MarkContentsUnknown();
+            return;
+        }
+
+        base.PrepareForSkiaRendering();
+    }
+
     public override void TransitionTo(ImageLayout layout)
     {
         if (RequiresSkiaFlushForBackendInterop)
