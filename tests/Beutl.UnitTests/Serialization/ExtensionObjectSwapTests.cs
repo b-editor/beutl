@@ -39,6 +39,7 @@ public class ExtensionObjectSwapTests
         {
             Assert.That(takenOut.Swapped.Select(swap => swap.Old), Is.EquivalentTo(new[] { grouped, held }));
             Assert.That(takenOut.Left, Is.Empty);
+            Assert.That(takenOut.ChangedRoots, Is.EqualTo(roots), "The pointers changed through their reference alone.");
             Assert.That(group.Children[0], Is.SameAs(blur), "Built-in objects stay as they are.");
             Assert.That(group.Children[1], Is.TypeOf<FallbackFilterEffect>());
             Assert.That(group.Children[1].Id.Value, Is.EqualTo(groupedId), "Agents refer to objects by Id.");

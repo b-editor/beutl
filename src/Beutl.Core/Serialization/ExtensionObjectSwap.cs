@@ -37,14 +37,14 @@ internal static class ExtensionObjectSwap
     {
         ArgumentNullException.ThrowIfNull(roots);
         object[] rootList = [.. roots];
-        var targets = new List<CoreSerializationVisit>();
+        var targets = new List<(CoreSerializationVisit Visit, object Root)>();
         foreach (object root in rootList)
         {
             CoreSerializer.Visit(root, visit =>
             {
                 if (visit.Parent is null || visit.Value is not ICoreSerializable || !isTarget(visit.Value))
                     return CoreSerializationVisitAction.Continue;
-                targets.Add(visit);
+                targets.Add((visit, root));
                 return CoreSerializationVisitAction.SkipChildren;
             });
         }
@@ -53,7 +53,8 @@ internal static class ExtensionObjectSwap
         var replacements = new Dictionary<object, ICoreSerializable?>(ReferenceEqualityComparer.Instance);
         var swapped = new List<ObjectSwap>();
         var left = new List<ICoreSerializable>();
-        foreach (CoreSerializationVisit visit in targets)
+        var changedRoots = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach ((CoreSerializationVisit visit, object root) in targets)
         {
             var old = (ICoreSerializable)visit.Value;
             if (!TryFindSlot(visit, out Slot slot))
@@ -70,16 +71,19 @@ internal static class ExtensionObjectSwap
                 else swapped.Add(new ObjectSwap(old, replacement));
             }
 
-            if (replacement is not null) slot.Set(replacement);
+            if (replacement is null) continue;
+            slot.Set(replacement);
+            changedRoots.Add(root);
         }
 
-        if (swapped.Count > 0) RepointReferences(rootList, swapped);
+        if (swapped.Count > 0) RepointReferences(rootList, swapped, changedRoots);
         return new ObjectSwapResult(
             swapped,
             [
                 .. left.Distinct<ICoreSerializable>(ReferenceEqualityComparer.Instance)
                     .Where(old => replacements.GetValueOrDefault(old) is null)
-            ]);
+            ],
+            [.. rootList.Where(changedRoots.Contains)]);
     }
 
     private static ICoreSerializable? TryReadAgain(ICoreSerializable old, Type declaredType, bool toFallback)
@@ -103,7 +107,7 @@ internal static class ExtensionObjectSwap
     // reference to an object of an old tree, such as a port of a swapped node, is pointed at the object of the new tree
     // with the same Id, or left unresolved when there is none of a fitting type. A reference left unresolved by an
     // earlier swap takes the object of a new tree with its Id.
-    private static void RepointReferences(object[] roots, IReadOnlyList<ObjectSwap> swapped)
+    private static void RepointReferences(object[] roots, IReadOnlyList<ObjectSwap> swapped, HashSet<object> changedRoots)
     {
         var oldObjects = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var newObjects = new Dictionary<Guid, CoreObject>();
@@ -121,7 +125,7 @@ internal static class ExtensionObjectSwap
             });
         }
 
-        var stale = new List<(CoreSerializationVisit Visit, IReference Reference)>();
+        var stale = new List<(CoreSerializationVisit Visit, IReference Reference, object Root)>();
         foreach (object root in roots)
         {
             CoreSerializer.Visit(root, visit =>
@@ -132,14 +136,14 @@ internal static class ExtensionObjectSwap
                         ? oldObjects.Contains(target)
                         : !reference.IsNull && newObjects.ContainsKey(reference.Id)))
                 {
-                    stale.Add((visit, reference));
+                    stale.Add((visit, reference, root));
                 }
 
                 return false;
             });
         }
 
-        foreach ((CoreSerializationVisit visit, IReference reference) in stale)
+        foreach ((CoreSerializationVisit visit, IReference reference, object root) in stale)
         {
             bool fits = newObjects.TryGetValue(reference.Id, out CoreObject? replacement)
                         && reference.ObjectType.IsInstanceOfType(replacement);
@@ -148,6 +152,7 @@ internal static class ExtensionObjectSwap
                 ? reference.Resolved(replacement!)
                 // Left unresolved, it names the object by its Id until a swap brings one of a fitting type back.
                 : Activator.CreateInstance(reference.GetType(), reference.Id)!);
+            changedRoots.Add(root);
         }
     }
 
@@ -209,5 +214,7 @@ internal static class ExtensionObjectSwap
 internal readonly record struct ObjectSwap(ICoreSerializable Old, ICoreSerializable New);
 
 // Swapped: each object read again and what took its place. Left: the objects that stayed, because their slot is not a
-// property value or a list item, or its type has no fallback.
-internal sealed record ObjectSwapResult(IReadOnlyList<ObjectSwap> Swapped, IReadOnlyList<ICoreSerializable> Left);
+// property value or a list item, or its type has no fallback. ChangedRoots: the roots in which a slot or a reference
+// changed.
+internal sealed record ObjectSwapResult(
+    IReadOnlyList<ObjectSwap> Swapped, IReadOnlyList<ICoreSerializable> Left, IReadOnlyList<object> ChangedRoots);

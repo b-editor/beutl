@@ -20,6 +20,7 @@ namespace Beutl.HeadlessUITests;
 public sealed class ExtensionObjectSwapEditorTests
 {
     private const string BuildName = "Beutl.HeadlessUITests.SwapProbe";
+    private const string GestureBuildName = "Beutl.HeadlessUITests.GestureSwapProbe";
 
     [AvaloniaTest]
     public async Task An_open_editor_keeps_the_selection_and_lets_the_old_build_go()
@@ -36,8 +37,8 @@ public sealed class ExtensionObjectSwapEditorTests
         });
         Assert.That(await IsCollectedAsync(older), Is.True, "The old build must go while the editor stays open.");
 
-        Type newer = DefineEffectBuild();
-        LoadedSceneSwapResult putBack = LoadedSceneObjectSwap.PutBack(TestShell.Editor, type => type.Assembly == newer.Assembly);
+        Type newer = DefineEffectBuild(BuildName);
+        LoadedSceneSwapResult putBack = await LoadedSceneObjectSwap.PutBackAsync(TestShell.Editor, type => type.Assembly == newer.Assembly);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -51,10 +52,40 @@ public sealed class ExtensionObjectSwapEditorTests
         TypeUnloadNotifier.NotifyUnloading([newer]);
     }
 
+    // A history cannot be cleared during a gesture, so the swap waits for it to end.
+    [AvaloniaTest]
+    public async Task A_swap_waits_for_a_gesture_to_end()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("extension-object-swap-gesture");
+        Type build = DefineEffectBuild(GestureBuildName);
+        await TestShell.AddElementAsync(editor, () =>
+        {
+            var shape = new RectShape();
+            ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add((FilterEffect)Activator.CreateInstance(build)!);
+            return shape;
+        }, MediaTime.Zero, MediaTime.FromSeconds(2));
+        TypeUnloadNotifier.NotifyUnloading([build]);
+
+        Task<LoadedSceneSwapResult> swap;
+        using (editor.HistoryManager.BeginEdit())
+        {
+            swap = LoadedSceneObjectSwap.TakeOutAsync(TestShell.Editor, type => type.Assembly == build.Assembly);
+            HeadlessTestHelpers.Settle();
+            Assert.That(swap.IsCompleted, Is.False);
+        }
+
+        LoadedSceneSwapResult result = await swap.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Objects.Swapped, Has.Count.EqualTo(1));
+            Assert.That(result.HistoryCleared, Is.EqualTo(new[] { editor }));
+        });
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static async Task<(WeakReference Build, Guid Id)> AddAndTakeOutAnEffectAsync(EditViewModel editor)
     {
-        Type older = DefineEffectBuild();
+        Type older = DefineEffectBuild(BuildName);
         var effect = (FilterEffect)Activator.CreateInstance(older)!;
         await TestShell.AddElementAsync(editor, () =>
         {
@@ -67,7 +98,7 @@ public sealed class ExtensionObjectSwapEditorTests
         Assert.That(editor.HistoryManager.UndoCount, Is.Positive, "The history must hold the effect, or the test proves less.");
 
         TypeUnloadNotifier.NotifyUnloading([older]);
-        LoadedSceneSwapResult takenOut = LoadedSceneObjectSwap.TakeOut(TestShell.Editor, type => type.Assembly == older.Assembly);
+        LoadedSceneSwapResult takenOut = await LoadedSceneObjectSwap.TakeOutAsync(TestShell.Editor, type => type.Assembly == older.Assembly);
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
@@ -96,11 +127,11 @@ public sealed class ExtensionObjectSwapEditorTests
 
     // One build of an extension: a collectible assembly with an effect, which each call defines anew under the same
     // name. It derives from a built-in effect, which leaves nothing abstract to emit.
-    private static Type DefineEffectBuild()
+    private static Type DefineEffectBuild(string name)
     {
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
-            new AssemblyName(BuildName), AssemblyBuilderAccess.RunAndCollect);
-        ModuleBuilder module = assembly.DefineDynamicModule(BuildName);
+            new AssemblyName(name), AssemblyBuilderAccess.RunAndCollect);
+        ModuleBuilder module = assembly.DefineDynamicModule(name);
         TypeBuilder type = module.DefineType(
             "Probe.Effect", TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed, typeof(ColorShift));
         ConstructorInfo baseConstructor = typeof(ColorShift).GetConstructor(Type.EmptyTypes)!;

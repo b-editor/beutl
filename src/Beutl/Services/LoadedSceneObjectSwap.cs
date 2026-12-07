@@ -9,28 +9,44 @@ namespace Beutl.Services;
 
 // Swaps an extension's objects in every scene loaded in any window, for fallbacks and back, while the projects stay open
 // (b-editor/beutl#5384). A selected object stays selected through its replacement. Each scene editor that held a swapped
-// object loses its undo history, whose operations hold the old objects and would keep the extension loaded; the
-// operation that reloads the extension tells the user.
+// object, or a reference to one, loses its undo history, whose operations hold the old objects and would keep the
+// extension loaded; the operation that reloads the extension tells the user.
 internal static class LoadedSceneObjectSwap
 {
     // Call it once TypeUnloadNotifier announced the extension's types.
-    public static LoadedSceneSwapResult TakeOut(EditorService editors, Func<Type, bool> belongsToExtension)
-        => Swap(editors, scenes => ExtensionObjectSwap.TakeOut(scenes, belongsToExtension));
+    public static Task<LoadedSceneSwapResult> TakeOutAsync(EditorService editors, Func<Type, bool> belongsToExtension)
+        => SwapAsync(editors, scenes => ExtensionObjectSwap.TakeOut(scenes, belongsToExtension));
 
     // Call it once a build of the extension is loaded.
-    public static LoadedSceneSwapResult PutBack(EditorService editors, Func<Type, bool> belongsToExtension)
-        => Swap(editors, scenes => ExtensionObjectSwap.PutBack(scenes, belongsToExtension));
+    public static Task<LoadedSceneSwapResult> PutBackAsync(EditorService editors, Func<Type, bool> belongsToExtension)
+        => SwapAsync(editors, scenes => ExtensionObjectSwap.PutBack(scenes, belongsToExtension));
 
-    private static LoadedSceneSwapResult Swap(EditorService editors, Func<IEnumerable<object>, ObjectSwapResult> swap)
+    private static async Task<LoadedSceneSwapResult> SwapAsync(
+        EditorService editors, Func<IEnumerable<object>, ObjectSwapResult> swap)
     {
         ArgumentNullException.ThrowIfNull(editors);
         Dispatcher.UIThread.VerifyAccess();
-        EditViewModel[] sceneEditors =
-        [
-            .. editors.EditorsOfEveryWindow
+        EditorTabItem[] tabs;
+        // A history cannot be cleared while a gesture edits it, so the swap waits for every gesture to end. It runs
+        // without awaiting from here on, so no new one starts in between.
+        while (true)
+        {
+            tabs = [.. editors.EditorsOfEveryWindow
                 .SelectMany(service => service.Workspaces)
                 .SelectMany(workspace => workspace.TabItems)
-                .Select(tab => tab.Context.Value)
+                .Distinct()];
+            if (!tabs.Any(tab => tab.Context.Value is EditViewModel
+                    { IsDisposingOrDisposed: false, HistoryManager.IsEditing: true }))
+            {
+                break;
+            }
+
+            await EditorService.WaitForEditSessionsAsync(tabs);
+        }
+
+        EditViewModel[] sceneEditors =
+        [
+            .. tabs.Select(tab => tab.Context.Value)
                 .OfType<EditViewModel>()
                 .Where(editor => !editor.IsDisposingOrDisposed)
                 .Distinct()
@@ -47,15 +63,21 @@ internal static class LoadedSceneObjectSwap
         foreach (EditViewModel editor in sceneEditors) editor.HistoryManager.Commit();
         // Read before the swap, as an editor drops a selected object once it leaves the scene.
         CoreObject?[] selected = [.. sceneEditors.Select(editor => Selection(editor).SelectedObject.Value)];
-        ObjectSwapResult result = swap(scenes);
-        if (result.Swapped.Count == 0) return new LoadedSceneSwapResult(result, []);
+        // One project at a time: two copies of a project share Ids, and a reference must not move to the other copy.
+        ObjectSwapResult[] results =
+        [
+            .. scenes.GroupBy(scene => scene.FindHierarchicalParent<Project>())
+                .Select(project => swap(project))
+        ];
+        var result = new ObjectSwapResult(
+            [.. results.SelectMany(part => part.Swapped)],
+            [.. results.SelectMany(part => part.Left)],
+            [.. results.SelectMany(part => part.ChangedRoots)]);
+        if (result.ChangedRoots.Count == 0) return new LoadedSceneSwapResult(result, []);
 
         var replacements = result.Swapped.ToDictionary(
             swapped => (object)swapped.Old, swapped => swapped.New, ReferenceEqualityComparer.Instance);
-        var changedScenes = result.Swapped
-            .Select(swapped => (swapped.New as IHierarchical)?.FindHierarchicalParent<Scene>())
-            .OfType<Scene>()
-            .ToHashSet();
+        var changedScenes = result.ChangedRoots.ToHashSet(ReferenceEqualityComparer.Instance);
         var cleared = new List<EditViewModel>();
         for (int i = 0; i < sceneEditors.Length; i++)
         {
