@@ -759,6 +759,7 @@ internal sealed partial class GitCliVersionControlService
                 cancellationToken)
             .ConfigureAwait(false);
         bool remoteWasRewritten = false;
+        bool detectedNewRewrite = false;
         bool previousIsAncestor = previousCommit is not null
                                   && !string.Equals(
                                       previousCommit,
@@ -779,6 +780,7 @@ internal sealed partial class GitCliVersionControlService
             && !previousIsAncestor)
         {
             remoteWasRewritten = true;
+            detectedNewRewrite = true;
             if (!wroteMarkerBeforeFetch)
             {
                 await TryWriteRewriteMarkerAsync(
@@ -834,17 +836,19 @@ internal sealed partial class GitCliVersionControlService
         }
 
         if (remoteWasRewritten
+            && !detectedNewRewrite
+            && pendingRewriteBase is not null
             && handledCommit is not null
             && await IsAncestorAsync(
                     repository,
                     runner,
+                    pendingRewriteBase,
                     handledCommit,
-                    upstreamCommit,
                     cancellationToken)
                 .ConfigureAwait(false))
         {
-            // This branch already reset to or kept the rewrite. Normal descendants are not another
-            // rewrite, while a later force-push that drops the handled commit is offered again.
+            // This branch already reset to or kept the pending rewrite. A newly detected force-push
+            // is not suppressed, even when it still contains the handled commit.
             remoteWasRewritten = false;
         }
 

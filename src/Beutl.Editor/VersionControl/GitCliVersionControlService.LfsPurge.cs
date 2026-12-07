@@ -517,8 +517,10 @@ internal sealed partial class GitCliVersionControlService
             string value = result.Stdout.Trim();
             return value.Length == 0 ? null : value;
         }
-        catch (GitOperationException ex) when (ex.ExitCode == 1)
+        catch (GitOperationException ex) when (ex.ExitCode is 1 or 128)
         {
+            // An out-of-range selector exits 128 even with --quiet. Treat the exhausted reflog as
+            // no match; a branch that never contained the removed files has no rewrite entry.
             return null;
         }
     }
