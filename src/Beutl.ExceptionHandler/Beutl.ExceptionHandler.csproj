@@ -25,6 +25,7 @@
     <PackageReference Include="ReactiveProperty" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
+    <PackageReference Include="Tmds.DBus.Protocol" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Beutl.Core\BeutlEnvironment.cs" />
