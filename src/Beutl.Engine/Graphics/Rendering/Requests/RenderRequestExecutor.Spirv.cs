@@ -91,6 +91,8 @@ internal sealed partial class RenderRequestExecutor
                     : lowering.Bind(stageDescription, context: null, sourceTexelOffset);
 
                 input.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
+                if (destinationTexture!.RequiresSkiaFlushForBackendInterop)
+                    output.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
                 lease.Program.Execute(sourceTexture!, destinationTexture!, pushConstants);
                 lease.Program.SubmitPendingCommands();
 

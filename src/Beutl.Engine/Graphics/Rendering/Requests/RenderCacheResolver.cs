@@ -1,4 +1,6 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Collections.Immutable;
+using System.Numerics;
+using System.Runtime.InteropServices;
 using Beutl.Media;
 
 namespace Beutl.Graphics.Rendering.Requests;
@@ -15,6 +17,8 @@ internal sealed record RenderMaterializationDemandResolution(
 internal sealed partial class RenderCacheResolver
 {
     private const int MaximumResolutionPasses = 4;
+    private static readonly IReadOnlySet<RenderFragmentReference> s_emptyBoundaries =
+        new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
 
     public RenderCachePlanningResult Resolve(
         RenderRequest request,
@@ -29,6 +33,39 @@ internal sealed partial class RenderCacheResolver
         ArgumentNullException.ThrowIfNull(regions);
         ArgumentNullException.ThrowIfNull(roots);
         ValidateRequest(request, graph);
+
+        // Fast path: when caching is inactive or there are no candidates, every candidate (if any) bypasses.
+        // Skip ResolverIndex construction and fixed-point iteration completely.
+        if (graph.CacheCandidates.IsDefaultOrEmpty
+            || !request.Options.CachePolicy.IsEnabled
+            || request.Options.Purpose is RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest
+            || (!context.AllowPersistentLookup && !context.AllowCapturePublication))
+        {
+            RenderMaterializationDemandResolution demandResolution =
+                RenderMaterializationDemandResolver.Resolve(
+                    roots,
+                    request.Options.OutputScale,
+                    request.Options.MaxWorkingScale,
+                    s_emptyBoundaries,
+                    graph);
+            ImmutableArray<RenderCacheDecision> bypassDecisions;
+            if (graph.CacheCandidates.IsDefaultOrEmpty)
+            {
+                bypassDecisions = [];
+            }
+            else
+            {
+                var array = new RenderCacheDecision[graph.CacheCandidates.Length];
+                for (int i = 0; i < array.Length; i++)
+                    array[i] = Bypass(graph.CacheCandidates[i]);
+                bypassDecisions = ImmutableCollectionsMarshal.AsImmutableArray(array);
+            }
+
+            return new RenderCachePlanningResult(
+                new RenderCacheResolution(bypassDecisions),
+                demandResolution.Demands,
+                demandResolution.PreviewDropEligibleMaterializations);
+        }
 
         var index = new ResolverIndex(graph);
         var lookupMemo = new LookupMemo(lookup);
@@ -47,7 +84,8 @@ internal sealed partial class RenderCacheResolver
                     roots,
                     request.Options.OutputScale,
                     request.Options.MaxWorkingScale,
-                    planningBoundaries);
+                    planningBoundaries,
+                    graph);
             IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> demands = demandResolution.Demands;
             uncachedDemandResolution ??= demandResolution;
             HashSet<RenderFragmentReference> nextPlanningBoundaries =
@@ -102,8 +140,7 @@ internal sealed partial class RenderCacheResolver
                 regions,
                 context,
                 materializationDemands,
-                index.DeviceGridAffectedReferences,
-                index.TransformDependentReferences);
+                index);
             if (!evaluation.IsEligible)
                 continue;
 
@@ -182,8 +219,7 @@ internal sealed partial class RenderCacheResolver
                 materializationDemands,
                 lookupMemo,
                 identityMemo,
-                index.DeviceGridAffectedReferences,
-                index.TransformDependentReferences);
+                index);
             decisions[GetCandidateIndex(candidate.Id)] = decision;
             if (decision.Kind == RenderCacheResolutionKind.Hit)
                 selectedHits.Add(candidate.Id);
@@ -240,8 +276,7 @@ internal sealed partial class RenderCacheResolver
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
         LookupMemo lookupMemo,
         IDictionary<RenderFragmentReference, RenderFragmentOutputIdentity> identityMemo,
-        IReadOnlySet<RenderFragmentReference> deviceGridAffectedReferences,
-        IReadOnlySet<RenderFragmentReference> transformDependentReferences)
+        ResolverIndex index)
     {
         CandidateEvaluation evaluation = EvaluateCandidate(
             request,
@@ -249,8 +284,7 @@ internal sealed partial class RenderCacheResolver
             regions,
             context,
             materializationDemands,
-            deviceGridAffectedReferences,
-            transformDependentReferences);
+            index);
         if (!evaluation.IsEligible)
             return Bypass(candidate);
 
@@ -316,18 +350,13 @@ internal sealed partial class RenderCacheResolver
         RegionAnalysis regions,
         RenderCacheResolutionContext context,
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
-        IReadOnlySet<RenderFragmentReference> deviceGridAffectedReferences,
-        IReadOnlySet<RenderFragmentReference> transformDependentReferences)
+        ResolverIndex index)
     {
         if (!request.Options.CachePolicy.IsEnabled || request.HasCacheDisabledInput(reference))
             return CandidateEvaluation.Bypass;
         if (request.Options.Purpose is RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest)
             return CandidateEvaluation.Bypass;
         if (!context.AllowPersistentLookup && !context.AllowCapturePublication)
-            return CandidateEvaluation.Bypass;
-        if (ContainsRawTargetWork(reference))
-            return CandidateEvaluation.Bypass;
-        if (RenderFragmentTargetDependency.HasExternalTargetDependency(reference))
             return CandidateEvaluation.Bypass;
         if (!reference.CanBeUsedAsValueInput || reference.ValueCardinality.Maximum == 0)
             return CandidateEvaluation.Bypass;
@@ -340,6 +369,11 @@ internal sealed partial class RenderCacheResolver
 
         RenderFragmentId fragmentId = reference.Id
             ?? throw new InvalidOperationException("A cache candidate refers to an uncommitted fragment.");
+        int fragmentIndex = checked((int)fragmentId.Value - 1);
+        if (index.ContainsRawTargetWork(fragmentIndex))
+            return CandidateEvaluation.Bypass;
+        if (index.HasExternalTargetDependency(fragmentIndex))
+            return CandidateEvaluation.Bypass;
         if (!regions.FragmentRequirements.TryGetValue(fragmentId, out RequiredRegion requirement)
             || !regions.Metadata.TryGetValue(fragmentId, out ResolvedFragmentMetadata metadata))
         {
@@ -352,8 +386,9 @@ internal sealed partial class RenderCacheResolver
             reference,
             materializationDemands,
             regions);
-        if (transformDependentReferences.Contains(reference)
-            || (deviceGridAffectedReferences.Contains(reference)
+        bool isDeviceGridAffected = index.IsDeviceGridAffected(fragmentIndex);
+        if (index.IsTransformDependent(fragmentIndex)
+            || (isDeviceGridAffected
                 && DeviceGridAlignment.NormalizePhase(context.DeviceGridOffset, density) != default))
         {
             return CandidateEvaluation.Bypass;
@@ -378,7 +413,7 @@ internal sealed partial class RenderCacheResolver
             metadata,
             requirement,
             density,
-            deviceGridAffectedReferences.Contains(reference)
+            isDeviceGridAffected
                 ? context.DeviceGridOffset
                 : default);
     }
@@ -460,29 +495,6 @@ internal sealed partial class RenderCacheResolver
         return RenderMaterializationDensityPolicy.Clamp(reference, density, regions);
     }
 
-    private static bool ContainsRawTargetWork(RenderFragmentReference reference)
-    {
-        var visited = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
-        var pending = new Stack<RenderFragmentReference>();
-        pending.Push(reference);
-        while (pending.TryPop(out RenderFragmentReference? current))
-        {
-            if (!visited.Add(current))
-                continue;
-            if (current.Kind is RenderFragmentKind.RawTargetScope
-                or RenderFragmentKind.RawTargetCommand
-                || current.Kind == RenderFragmentKind.FilterEffectSegment
-                && !FilterEffectSegmentDirectReplaySupport.CanMaterialize(current))
-            {
-                return true;
-            }
-
-            foreach (RenderFragmentReference input in current.Inputs)
-                pending.Push(input);
-        }
-        return false;
-    }
-
     private static RenderCacheDecision Bypass(RenderCacheCandidate candidate)
         => new(
             candidate,
@@ -551,56 +563,110 @@ internal sealed partial class RenderCacheResolver
     internal static CandidateTopology BuildCandidateTopology(
         RecordedRenderGraph graph)
     {
-        var result = new Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>>();
-        var reachable = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
-        var pending = new Stack<RenderFragmentReference>();
-        foreach (RenderCacheCandidate parent in graph.CacheCandidates)
+        ImmutableArray<RenderCacheCandidate> candidates = graph.CacheCandidates;
+        int candidateCount = candidates.Length;
+        var result = new Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>>(candidateCount);
+        if (candidateCount == 0)
+            return new CandidateTopology(result, []);
+
+        if (candidateCount == 1)
         {
-            var descendants = new HashSet<RenderCacheCandidateId>();
-            bool reachableResolved = false;
-            foreach (RenderCacheCandidate child in graph.CacheCandidates)
+            result.Add(candidates[0].Id, []);
+            return new CandidateTopology(result, [candidates[0]]);
+        }
+
+        ImmutableArray<RenderFragmentReference> fragments = graph.Fragments;
+        int fragmentCount = fragments.Length;
+        int words = (candidateCount + 63) >> 6;
+
+        // ownBits[frag * words + w]: candidates attached directly to frag.
+        // strictDescBits[frag * words + w]: candidates reachable strictly through frag.Inputs.
+        var ownBits = new ulong[fragmentCount * words];
+        var strictDescBits = new ulong[fragmentCount * words];
+        Dictionary<int, List<int>>? sameFragmentGroups = null;
+        var candidateFragIndices = new int[candidateCount];
+        var firstCandidateAtFragment = new int[fragmentCount];
+        Array.Fill(firstCandidateAtFragment, -1);
+
+        for (int c = 0; c < candidateCount; c++)
+        {
+            int fragIdx = checked((int)candidates[c].FragmentId.Value - 1);
+            candidateFragIndices[c] = fragIdx;
+            ownBits[fragIdx * words + (c >> 6)] |= 1UL << (c & 63);
+            int first = firstCandidateAtFragment[fragIdx];
+            if (first < 0)
             {
-                if (parent.Id == child.Id)
-                    continue;
-                if (parent.FragmentId == child.FragmentId)
-                {
-                    if (parent.AuthoredOrder > child.AuthoredOrder)
-                        descendants.Add(child.Id);
-                    continue;
-                }
-
-                if (!reachableResolved)
-                {
-                    CollectReachableInputs(graph.GetFragment(parent.FragmentId), reachable, pending);
-                    reachableResolved = true;
-                }
-
-                if (reachable.Contains(graph.GetFragment(child.FragmentId)))
-                    descendants.Add(child.Id);
+                firstCandidateAtFragment[fragIdx] = c;
             }
+            else
+            {
+                sameFragmentGroups ??= [];
+                if (!sameFragmentGroups.TryGetValue(fragIdx, out List<int>? group))
+                {
+                    group = [first];
+                    sameFragmentGroups.Add(fragIdx, group);
+                }
+                group.Add(c);
+            }
+        }
+
+        // Forward topological pass: each fragment's strict descendants are the union of its inputs'
+        // own candidates and strict descendants.
+        for (int f = 0; f < fragmentCount; f++)
+        {
+            ImmutableArray<RenderFragmentReference> inputs = fragments[f].Inputs;
+            if (inputs.IsDefaultOrEmpty)
+                continue;
+
+            int dstBase = f * words;
+            for (int k = 0; k < inputs.Length; k++)
+            {
+                int srcBase = checked((int)inputs[k].Id!.Value.Value - 1) * words;
+                for (int w = 0; w < words; w++)
+                {
+                    strictDescBits[dstBase + w] |= ownBits[srcBase + w] | strictDescBits[srcBase + w];
+                }
+            }
+        }
+
+        for (int c = 0; c < candidateCount; c++)
+        {
+            RenderCacheCandidate parent = candidates[c];
+            int fragIdx = candidateFragIndices[c];
+            int baseOffset = fragIdx * words;
+            var descendants = new HashSet<RenderCacheCandidateId>();
+
+            for (int w = 0; w < words; w++)
+            {
+                ulong bits = strictDescBits[baseOffset + w];
+                while (bits != 0)
+                {
+                    int bit = BitOperations.TrailingZeroCount(bits);
+                    descendants.Add(candidates[(w << 6) + bit].Id);
+                    bits &= bits - 1;
+                }
+            }
+
+            if (sameFragmentGroups is not null && sameFragmentGroups.TryGetValue(fragIdx, out List<int>? group))
+            {
+                for (int g = 0; g < group.Count; g++)
+                {
+                    int otherIdx = group[g];
+                    if (otherIdx != c && parent.AuthoredOrder > candidates[otherIdx].AuthoredOrder)
+                        descendants.Add(candidates[otherIdx].Id);
+                }
+            }
+
             result.Add(parent.Id, descendants);
         }
-        RenderCacheCandidate[] parentFirst = [.. graph.CacheCandidates
-            .OrderByDescending(candidate => result[candidate.Id].Count)
-            .ThenByDescending(static candidate => candidate.AuthoredOrder)];
-        return new CandidateTopology(result, parentFirst);
-    }
 
-    private static void CollectReachableInputs(
-        RenderFragmentReference parent,
-        HashSet<RenderFragmentReference> reachable,
-        Stack<RenderFragmentReference> pending)
-    {
-        reachable.Clear();
-        pending.Clear();
-        foreach (RenderFragmentReference input in parent.Inputs)
-            pending.Push(input);
-        while (pending.TryPop(out RenderFragmentReference? current))
+        var parentFirst = new RenderCacheCandidate[candidateCount];
+        candidates.CopyTo(parentFirst);
+        Array.Sort(parentFirst, (left, right) =>
         {
-            if (!reachable.Add(current))
-                continue;
-            foreach (RenderFragmentReference input in current.Inputs)
-                pending.Push(input);
-        }
+            int countCmp = result[right.Id].Count.CompareTo(result[left.Id].Count);
+            return countCmp != 0 ? countCmp : right.AuthoredOrder.CompareTo(left.AuthoredOrder);
+        });
+        return new CandidateTopology(result, parentFirst);
     }
 }

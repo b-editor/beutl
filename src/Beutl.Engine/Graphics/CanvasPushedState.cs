@@ -98,6 +98,21 @@ public partial class ImmediateCanvas
             }
         }
 
+        internal record DirectOpacityPushedState(
+            float Opacity,
+            float? DirectOpacity,
+            SKColorFilter? DirectOpacityFilter,
+            SKColorFilter? OwnedFilter) : CanvasPushedState
+        {
+            public override void Pop(ImmediateCanvas canvas)
+            {
+                canvas.Opacity = Opacity;
+                canvas._directOpacity = DirectOpacity;
+                canvas._directOpacityFilter = DirectOpacityFilter;
+                OwnedFilter?.Dispose();
+            }
+        }
+
         public abstract void Pop(ImmediateCanvas canvas);
     }
 }

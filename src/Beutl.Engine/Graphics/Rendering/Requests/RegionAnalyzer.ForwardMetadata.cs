@@ -7,47 +7,61 @@ namespace Beutl.Graphics.Rendering.Requests;
 
 internal sealed partial class RegionAnalyzer
 {
-    private static IReadOnlyDictionary<RenderFragmentReference, Rect?> ResolveTargetDomains(
+    private static Rect?[] ResolveTargetDomains(
         IReadOnlyList<RenderFragmentReference> roots,
         Rect? rootDomain,
-        IReadOnlyDictionary<RenderFragmentId, RenderFragmentReference> references,
-        List<(RenderFragmentId FragmentId, TargetScopePlan Scope)> captureScopes)
+        int maxFragmentIndex,
+        List<(RenderFragmentId FragmentId, TargetScopePlan Scope)>? captureScopes)
     {
-        var result = new Dictionary<RenderFragmentReference, Rect?>(
-            ReferenceEqualityComparer.Instance);
-        var visitedDomains = new HashSet<VisitedDomain>(VisitedDomainComparer.Instance);
-        foreach (RenderFragmentReference root in roots)
-            Visit(root, rootDomain, result, visitedDomains);
+        var result = new Rect?[maxFragmentIndex];
+        var hasDomain = new bool[maxFragmentIndex];
+        HashSet<VisitedDomain>? multiDomainVisited = null;
+        for (int i = 0; i < roots.Count; i++)
+            Visit(roots[i], rootDomain, result, hasDomain, ref multiDomainVisited);
 
-        foreach ((RenderFragmentId fragmentId, TargetScopePlan scope) in captureScopes)
-            result[references[fragmentId]] = scope.ResolvedDomain;
+        if (captureScopes is not null)
+        {
+            for (int i = 0; i < captureScopes.Count; i++)
+            {
+                (RenderFragmentId fragmentId, TargetScopePlan scope) = captureScopes[i];
+                result[checked((int)fragmentId.Value - 1)] = scope.ResolvedDomain;
+            }
+        }
+
         return result;
 
         static void Visit(
             RenderFragmentReference reference,
             Rect? domain,
-            Dictionary<RenderFragmentReference, Rect?> result,
-            HashSet<VisitedDomain> visitedDomains)
+            Rect?[] result,
+            bool[] hasDomain,
+            ref HashSet<VisitedDomain>? multiDomainVisited)
         {
-            if (!visitedDomains.Add(new VisitedDomain(reference, domain)))
-                return;
-
-            if (result.TryGetValue(reference, out Rect? existing))
+            int idx = GetIndex(reference);
+            if (hasDomain[idx])
             {
+                Rect? existing = result[idx];
+                if (existing == domain)
+                    return;
+
                 bool isReusableCapture = reference.Kind is RenderFragmentKind.TargetCapture
                     or RenderFragmentKind.BuiltInBackdropCapture;
-                if (existing != domain
-                    && (reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain
-                        || (reference.HasTargetEffects && !reference.CanBeUsedAsValueInput))
+                if ((reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain
+                     || (reference.HasTargetEffects && !reference.CanBeUsedAsValueInput))
                     && !isReusableCapture)
                 {
                     throw new InvalidOperationException(
                         "A target-effect fragment cannot be lowered into two different owning target domains.");
                 }
+
+                multiDomainVisited ??= new HashSet<VisitedDomain>(VisitedDomainComparer.Instance);
+                if (!multiDomainVisited.Add(new VisitedDomain(reference, domain)))
+                    return;
             }
             else
             {
-                result.Add(reference, domain);
+                hasDomain[idx] = true;
+                result[idx] = domain;
             }
 
             Rect? inputDomain = reference.Payload switch
@@ -61,8 +75,9 @@ internal sealed partial class RegionAnalyzer
                     => ResolveTargetRegion(layer.Region, domain),
                 _ => domain,
             };
-            foreach (RenderFragmentReference input in reference.Inputs)
-                Visit(input, inputDomain, result, visitedDomains);
+            ImmutableArray<RenderFragmentReference> inputs = reference.Inputs;
+            for (int i = 0; i < inputs.Length; i++)
+                Visit(inputs[i], inputDomain, result, hasDomain, ref multiDomainVisited);
         }
     }
 
@@ -89,25 +104,29 @@ internal sealed partial class RegionAnalyzer
     /// the target only to transform it forward again during replay. A backdrop whose scope moves outward is one
     /// that reads the backing target.
     /// </remarks>
-    private static List<(RenderFragmentId FragmentId, TargetScopePlan Scope)> ResolveCaptureScopes(
+    private static List<(RenderFragmentId FragmentId, TargetScopePlan Scope)>? ResolveCaptureScopes(
         TargetDependencyPlan targetDependencies,
-        IReadOnlyDictionary<RenderFragmentId, RenderFragmentReference> references,
-        IReadOnlyDictionary<TargetScopeId, TargetScopePlan> scopes,
+        RenderFragmentReference?[] references,
+        ImmutableArray<TargetScopePlan> scopes,
         out ImmutableHashSet<RenderFragmentId> backingTargetBackdropCaptures)
     {
-        var result = new List<(RenderFragmentId FragmentId, TargetScopePlan Scope)>();
-        var backing = ImmutableHashSet.CreateBuilder<RenderFragmentId>();
-        foreach (TargetDependencyStep capture in targetDependencies.Steps
-                     .Where(static step => step.Kind == TargetDependencyKind.Capture))
+        List<(RenderFragmentId FragmentId, TargetScopePlan Scope)>? result = null;
+        ImmutableHashSet<RenderFragmentId>.Builder? backing = null;
+        ImmutableArray<TargetDependencyStep> steps = targetDependencies.Steps;
+        for (int i = 0; i < steps.Length; i++)
         {
-            TargetScopePlan captureScope = scopes[capture.ScopeId];
-            if (references[capture.FragmentId].Kind == RenderFragmentKind.BuiltInBackdropCapture)
+            TargetDependencyStep capture = steps[i];
+            if (capture.Kind != TargetDependencyKind.Capture)
+                continue;
+
+            TargetScopePlan captureScope = GetScope(scopes, capture.ScopeId);
+            if (references[checked((int)capture.FragmentId.Value - 1)]!.Kind == RenderFragmentKind.BuiltInBackdropCapture)
             {
                 TargetScopePlan current = captureScope;
                 while (current.ParentId is { } parentId)
                 {
                     RenderFragmentReference? owner = current.OwnerFragmentId is { } ownerId
-                        ? references[ownerId]
+                        ? references[checked((int)ownerId.Value - 1)]
                         : null;
                     if (owner?.Payload is LayerRenderFragmentPayload
                         or TargetLayerScopeRenderFragmentPayload)
@@ -118,32 +137,47 @@ internal sealed partial class RegionAnalyzer
                     if (owner?.Payload is TargetScopeRenderFragmentPayload scope
                         && scope.Description.BuiltInBackdropCapturesBackingTarget)
                     {
-                        captureScope = scopes[parentId];
+                        captureScope = GetScope(scopes, parentId);
                     }
 
-                    current = scopes[parentId];
+                    current = GetScope(scopes, parentId);
                 }
 
                 if (captureScope.Id != capture.ScopeId)
-                    backing.Add(capture.FragmentId);
+                    (backing ??= ImmutableHashSet.CreateBuilder<RenderFragmentId>()).Add(capture.FragmentId);
             }
 
-            result.Add((capture.FragmentId, captureScope));
+            (result ??= []).Add((capture.FragmentId, captureScope));
         }
 
-        backingTargetBackdropCaptures = backing.ToImmutable();
+        backingTargetBackdropCaptures = backing is null
+            ? ImmutableHashSet<RenderFragmentId>.Empty
+            : backing.ToImmutable();
         return result;
     }
 
-    private static ImmutableDictionary<RenderFragmentId, ResolvedFragmentMetadata> ResolveForwardMetadata(
+    private static IReadOnlyDictionary<RenderFragmentId, ResolvedFragmentMetadata> ResolveForwardMetadata(
         ImmutableArray<RenderFragmentReference> topologicalOrder,
-        IReadOnlyDictionary<RenderFragmentReference, Rect?> targetDomains,
-        RenderRequestOptions options)
+        RenderRequestId requestId,
+        int maxFragmentIndex,
+        Rect?[] targetDomains,
+        RenderRequestOptions options,
+        out Rect[] queryBounds,
+        out bool hasSymbolicMutation)
     {
-        var result = ImmutableDictionary.CreateBuilder<RenderFragmentId, ResolvedFragmentMetadata>();
-        foreach (RenderFragmentReference reference in topologicalOrder)
+        var entries = new DenseFragmentMap<ResolvedFragmentMetadata>.Entry[maxFragmentIndex];
+        var declaredFootprints = new Rect[maxFragmentIndex];
+        queryBounds = new Rect[maxFragmentIndex];
+        hasSymbolicMutation = false;
+
+        for (int i = 0; i < topologicalOrder.Length; i++)
         {
-            Rect resolvedBounds = ResolveForwardBounds(reference, targetDomains[reference]);
+            RenderFragmentReference reference = topologicalOrder[i];
+            int idx = GetIndex(reference);
+            Rect previousBounds = reference.Bounds;
+            EffectiveScale previousScale = reference.EffectiveScale;
+
+            Rect resolvedBounds = ResolveForwardBounds(reference, targetDomains[idx]);
             RenderRectValidation.ThrowIfInvalidResult(
                 resolvedBounds,
                 "A resolved fragment contains invalid forward bounds.");
@@ -180,15 +214,28 @@ internal sealed partial class RegionAnalyzer
                 ? ResolveForwardHitTest(reference)
                 : null;
             reference.ApplyResolvedMetadata(resolvedBounds, resolvedScale, resolvedHitTest);
-            result.Add(
-                GetId(reference),
-                new ResolvedFragmentMetadata(
+            if (reference.HasSymbolicBoundsDependency
+                && (resolvedBounds != previousBounds || resolvedScale != previousScale))
+            {
+                hasSymbolicMutation = true;
+            }
+
+            Rect declaredFootprint = ComputeDeclaredQueryFootprint(reference, declaredFootprints);
+            declaredFootprints[idx] = declaredFootprint;
+            Rect fragmentQueryBounds = ComputeQueryBounds(reference, declaredFootprint, queryBounds);
+            queryBounds[idx] = fragmentQueryBounds;
+
+            entries[idx] = new DenseFragmentMap<ResolvedFragmentMetadata>.Entry
+            {
+                HasValue = true,
+                Value = new ResolvedFragmentMetadata(
                     resolvedBounds,
-                    ResolveQueryBounds(reference),
-                    resolvedScale));
+                    fragmentQueryBounds,
+                    resolvedScale),
+            };
         }
 
-        return result.ToImmutable();
+        return new DenseFragmentMap<ResolvedFragmentMetadata>(requestId, entries, topologicalOrder.Length);
     }
 
     private static Rect ResolveForwardBounds(
@@ -204,7 +251,7 @@ internal sealed partial class RegionAnalyzer
                     : "A symbolic full-target capture requires a finite owning target domain.");
         }
 
-        // Only these arms build a projection array, since this runs per fragment in two metadata passes.
+        // Only these arms build a projection array, since this runs per fragment in metadata resolution.
         switch (reference.Kind)
         {
             case RenderFragmentKind.OpaqueSource:
@@ -280,7 +327,7 @@ internal sealed partial class RegionAnalyzer
         float maxWorkingScale,
         Func<RenderFragmentReference, EffectiveScale> resolveSupply)
     {
-        // Only the arms reading more than the first input build a projection array, as this runs per fragment twice.
+        // Only the arms reading more than the first input build a projection array.
         switch (reference.Kind)
         {
             case RenderFragmentKind.ContributeValues:

@@ -143,7 +143,9 @@ public partial class ImmediateCanvas
         return PushState(new CanvasPushedState.SKCanvasPushedState(count));
     }
 
-    public PushedState PushOpacity(float opacity)
+    public PushedState PushOpacity(float opacity) => PushOpacity(opacity, bounds: null);
+
+    internal PushedState PushOpacity(float opacity, Rect? bounds)
     {
         VerifyAccess();
         VerifyHiddenLayerOperation();
@@ -161,14 +163,46 @@ public partial class ImmediateCanvas
         // A float color filter preserves 16-bit opacity; SaveLayer alpha and DstIn masks quantize to 8 bits.
         // SaveLayer copies the paint, so the filter need not outlive this call.
         int count;
+        SKColorFilter filter = GetOrCreateOpacityColorFilter(opacity, out SKColorFilter? ownedFilter);
         using (var paint = new SKPaint())
-        using (SKColorFilter filter = CreateOpacityColorFilter(opacity))
+        using (ownedFilter)
         {
             paint.ColorFilter = filter;
-            count = Canvas.SaveLayer(paint);
+            count = bounds is { } rect
+                ? Canvas.SaveLayer(InflateByOneDevicePixel(rect, _currentTransform).ToSKRect(), paint)
+                : Canvas.SaveLayer(paint);
         }
 
         return PushState(new CanvasPushedState.OpacityPushedState(oldOpacity, count));
+    }
+
+    internal PushedState PushDirectOpacity(float opacity)
+    {
+        VerifyAccess();
+        VerifyHiddenLayerOperation();
+        float oldOpacity = Opacity;
+        Opacity *= opacity;
+
+        if (opacity == 1f)
+        {
+            return PushState(new CanvasPushedState.DirectOpacityPushedState(
+                oldOpacity,
+                _directOpacity,
+                _directOpacityFilter,
+                OwnedFilter: null));
+        }
+
+        float? previousDirectOpacity = _directOpacity;
+        SKColorFilter? previousFilter = _directOpacityFilter;
+        float combinedOpacity = (previousDirectOpacity ?? 1f) * opacity;
+        SKColorFilter filter = GetOrCreateOpacityColorFilter(combinedOpacity, out SKColorFilter? ownedFilter);
+        _directOpacity = combinedOpacity;
+        _directOpacityFilter = filter;
+        return PushState(new CanvasPushedState.DirectOpacityPushedState(
+            oldOpacity,
+            previousDirectOpacity,
+            previousFilter,
+            ownedFilter));
     }
 
     public PushedState PushOpacityMask(Brush.Resource mask, Rect bounds, bool invert = false)
@@ -233,7 +267,9 @@ public partial class ImmediateCanvas
         return PushState(state);
     }
 
-    public PushedState PushBlendMode(BlendMode blendMode)
+    public PushedState PushBlendMode(BlendMode blendMode) => PushBlendMode(blendMode, bounds: null);
+
+    internal PushedState PushBlendMode(BlendMode blendMode, Rect? bounds)
     {
         VerifyAccess();
         VerifyHiddenLayerOperation();
@@ -244,7 +280,9 @@ public partial class ImmediateCanvas
         var paint = new SKPaint();
         paint.BlendMode = (SKBlendMode)blendMode;
 
-        int count = Canvas.SaveLayer(paint);
+        int count = bounds is { } rect
+            ? Canvas.SaveLayer(InflateByOneDevicePixel(rect, _currentTransform).ToSKRect(), paint)
+            : Canvas.SaveLayer(paint);
         return PushState(new CanvasPushedState.BlendModePushedState(
             tmp,
             previousProductRectangleCoverage,
@@ -284,6 +322,37 @@ public partial class ImmediateCanvas
         return SKRuntimeEffect.CreateColorFilter(source, out string? errorText)
                ?? throw new InvalidOperationException(
                    $"Failed to compile the opacity scale color filter: {errorText}");
+    }
+
+    private const int MaxCachedOpacityColorFilters = 256;
+
+    [ThreadStatic]
+    private static Dictionary<int, SKColorFilter>? t_opacityColorFilters;
+
+    /// <summary>
+    /// Returns a thread-local cached float-precision opacity color filter for common opacities,
+    /// falling back to a caller-owned instance once the cache is full.
+    /// </summary>
+    private static SKColorFilter GetOrCreateOpacityColorFilter(float opacity, out SKColorFilter? ownedFilter)
+    {
+        Dictionary<int, SKColorFilter> cache = t_opacityColorFilters ??= new Dictionary<int, SKColorFilter>(32);
+        int key = BitConverter.SingleToInt32Bits(opacity);
+        if (cache.TryGetValue(key, out SKColorFilter? cached))
+        {
+            ownedFilter = null;
+            return cached;
+        }
+
+        SKColorFilter created = CreateOpacityColorFilter(opacity);
+        if (cache.Count < MaxCachedOpacityColorFilters)
+        {
+            cache.Add(key, created);
+            ownedFilter = null;
+            return created;
+        }
+
+        ownedFilter = created;
+        return created;
     }
 
     /// <summary>Builds the float-precision group-opacity color filter for one normalized opacity.</summary>

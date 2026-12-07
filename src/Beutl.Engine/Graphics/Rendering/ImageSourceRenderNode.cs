@@ -60,7 +60,8 @@ public sealed class ImageSourceRenderNode(ImageSource.Resource source, Brush.Res
             scale: isDrawing ? RenderScaleContract.Vector : RenderScaleContract.Custom(static _ => 1f),
             directReplayAtExactIntegerReduction: !isDrawing,
             supportsDirectDstOut: !isDrawing,
-            resources: [sourceResource]));
+            resources: [sourceResource],
+            supportsDirectOpacity: !isDrawing));
     }
 
     private bool HitTest(RenderHitTestContext _, Point point)

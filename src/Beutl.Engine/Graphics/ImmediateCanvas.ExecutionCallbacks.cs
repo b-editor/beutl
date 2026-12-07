@@ -177,7 +177,7 @@ public partial class ImmediateCanvas
         SKPaint effective = paint ?? _sharedFillPaint;
         if (paint is null)
             _sharedFillPaint.Reset();
-        ApplyDirectBlendMode(effective);
+        ApplyDirectPaintState(effective);
         effective.IsAntialias = true;
         Canvas.DrawImage(
             image,

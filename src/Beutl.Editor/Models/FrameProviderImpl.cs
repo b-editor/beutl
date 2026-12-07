@@ -76,29 +76,21 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         var frame = _renderer.Compositor.EvaluateGraphics(_scene.FromWindowTime(time), _rate, cancellationToken);
         _renderer.Render(frame);
         Bitmap snapshot = _renderer.Snapshot();
-        Bitmap normalized = snapshot;
         try
         {
             // Read diagnostics while the renderer still owns the pictures that report them.
             _onFrameRendered?.Invoke(_scene);
-
-            // Downscale supersampled render to FrameSize before encode (no-op when OutputScale == 1).
-            normalized = SupersampleDownscaler.ToFrameSize(snapshot, _renderer.FrameSize, _renderer.OutputScale);
-            if (!ReferenceEquals(normalized, snapshot))
-            {
-                snapshot.Dispose();
-            }
 
             if (_retentionCheckpoint.Advance())
             {
                 _renderer.ReleaseRetainedRenderTargets();
             }
 
-            return normalized;
+            return snapshot;
         }
         catch
         {
-            normalized.Dispose();
+            snapshot.Dispose();
             throw;
         }
     }
@@ -137,8 +129,26 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         {
             for (long frame = 0; frame < _frameCount && !_cts.Token.IsCancellationRequested; frame++)
             {
-                var bitmap = await RenderFrameCore(frame, _cts.Token);
-                await WriteFrameAsync(_channel.Writer, bitmap, _cts.Token);
+                Bitmap snapshot = await RenderFrameCore(frame, _cts.Token);
+                Bitmap normalized = snapshot;
+                try
+                {
+                    // Downscale supersampled render to FrameSize off the render thread (no-op when OutputScale == 1).
+                    normalized = SupersampleDownscaler.ToFrameSize(snapshot, _renderer.FrameSize, _renderer.OutputScale);
+                    if (!ReferenceEquals(normalized, snapshot))
+                    {
+                        snapshot.Dispose();
+                    }
+                }
+                catch
+                {
+                    normalized.Dispose();
+                    if (!ReferenceEquals(normalized, snapshot))
+                        snapshot.Dispose();
+                    throw;
+                }
+
+                await WriteFrameAsync(_channel.Writer, normalized, _cts.Token);
             }
         }
         catch (OperationCanceledException)

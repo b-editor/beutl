@@ -435,6 +435,9 @@ public partial class RenderTarget : IDisposable
 
             if (surface.Context is GRContext context && _dispatcher is { } dispatcher)
             {
+                // Complete any previously submitted async readbacks that have already finished on the GPU
+                // before queuing the next submit, avoiding unnecessary timer polling latency during streams.
+                context.CheckAsyncWorkCompletion();
                 // The read joined the work recorded for this surface; submitting starts the GPU on it.
                 context.Submit(synchronous: false);
                 readback.PollUntilComplete(

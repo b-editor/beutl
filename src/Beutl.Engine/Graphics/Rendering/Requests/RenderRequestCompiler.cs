@@ -34,12 +34,12 @@ internal sealed class RenderRequestCompiler
         ArgumentNullException.ThrowIfNull(graph);
         try
         {
-            var measurements = new Dictionary<RenderRequest, RenderNodeMeasurement>(
+            var resolved = new Dictionary<RenderRequest, ResolvedMetadataEntry>(
                 ReferenceEqualityComparer.Instance);
-            ResolveMetadataFamily(request, graph, measurements);
+            ResolveMetadataFamily(request, graph, resolved);
             if (request.Options.Purpose is RenderRequestPurpose.Bounds or RenderRequestPurpose.HitTest)
                 CompleteMetadataFamily(request, graph);
-            return measurements[request];
+            return resolved[request].Measurement;
         }
         catch (Exception ex)
         {
@@ -58,10 +58,10 @@ internal sealed class RenderRequestCompiler
         ArgumentNullException.ThrowIfNull(shaderBudget);
         try
         {
-            var measurements = new Dictionary<RenderRequest, RenderNodeMeasurement>(
+            var resolved = new Dictionary<RenderRequest, ResolvedMetadataEntry>(
                 ReferenceEqualityComparer.Instance);
-            ResolveMetadataFamily(request, graph, measurements);
-            return CompileFamilyAndRetainSlots(request, graph, measurements, shaderBudget);
+            ResolveMetadataFamily(request, graph, resolved);
+            return CompileFamilyAndRetainSlots(request, graph, resolved, shaderBudget);
         }
         catch (Exception ex)
         {
@@ -73,14 +73,14 @@ internal sealed class RenderRequestCompiler
     private CompiledRenderRequest CompileFamilyAndRetainSlots(
         RenderRequest request,
         RecordedRenderGraph graph,
-        IReadOnlyDictionary<RenderRequest, RenderNodeMeasurement> measurements,
+        IReadOnlyDictionary<RenderRequest, ResolvedMetadataEntry> resolved,
         SkslBackendBudget shaderBudget)
     {
         int nextStructuralPlanSlot = 0;
         CompiledRenderRequest compiled = CompileFamily(
             request,
             graph,
-            measurements,
+            resolved,
             shaderBudget,
             ref nextStructuralPlanSlot);
         _structuralPlanCache?.RetainFamilySlots(nextStructuralPlanSlot);
@@ -90,10 +90,10 @@ internal sealed class RenderRequestCompiler
     private void ResolveMetadataFamily(
         RenderRequest request,
         RecordedRenderGraph graph,
-        IDictionary<RenderRequest, RenderNodeMeasurement> measurements)
+        IDictionary<RenderRequest, ResolvedMetadataEntry> resolved)
     {
         foreach (RecordedNestedRenderRequest nested in graph.NestedRequests)
-            ResolveMetadataFamily(nested.Request, nested.Graph, measurements);
+            ResolveMetadataFamily(nested.Request, nested.Graph, resolved);
 
         if (request.State != RenderRequestState.Recorded)
         {
@@ -102,12 +102,12 @@ internal sealed class RenderRequestCompiler
         }
 
         request.TransitionTo(RenderRequestState.TargetDependenciesLowered);
-        RenderNodeMeasurement measurement = MeasureRoots(request, graph);
+        ResolvedMetadataEntry entry = MeasureRoots(request, graph);
         request.TransitionTo(RenderRequestState.MetadataResolved);
-        measurements.Add(request, measurement);
+        resolved.Add(request, entry);
     }
 
-    private static RenderNodeMeasurement MeasureRoots(RenderRequest request, RecordedRenderGraph graph)
+    private static ResolvedMetadataEntry MeasureRoots(RenderRequest request, RecordedRenderGraph graph)
     {
         ImmutableArray<RenderFragmentReference> roots = ResolveRoots(graph);
         // Before anything reads a scope's transform: lowering, region analysis and execution all have to see
@@ -116,14 +116,15 @@ internal sealed class RenderRequestCompiler
         TargetDependencyPlan targetDependencies = TargetDependencyLowerer.Lower(
             roots,
             request.Options.TargetDomain);
-        return new RegionAnalyzer()
-            .ResolveMeasurement(request.Options, roots, targetDependencies);
+        RegionAnalyzer.MetadataPass pass = new RegionAnalyzer()
+            .ResolveMeasurementPass(request.Options, roots, targetDependencies);
+        return new ResolvedMetadataEntry(roots, targetDependencies, pass);
     }
 
     private CompiledRenderRequest CompileFamily(
         RenderRequest request,
         RecordedRenderGraph graph,
-        IReadOnlyDictionary<RenderRequest, RenderNodeMeasurement> measurements,
+        IReadOnlyDictionary<RenderRequest, ResolvedMetadataEntry> resolved,
         SkslBackendBudget shaderBudget,
         ref int nextStructuralPlanSlot)
     {
@@ -133,22 +134,38 @@ internal sealed class RenderRequestCompiler
                 "A render request can be compiled only after metadata resolution.");
         }
 
-        ImmutableArray<RenderFragmentReference> roots = ResolveRoots(graph);
-        // Metadata resolution mutates symbolic fragment bounds used by target-scope lowering.
-        // Re-lower here so the final plan uses those resolved owning domains; the preliminary
-        // plan used to resolve metadata is not safe to reuse.
-        TargetDependencyPlan targetDependencies = TargetDependencyLowerer.Lower(
-            roots,
-            request.Options.TargetDomain);
+        ResolvedMetadataEntry entry = resolved[request];
+        ImmutableArray<RenderFragmentReference> roots = entry.Roots;
+        TargetDependencyPlan targetDependencies;
+        RegionAnalysis regions;
         RegionAnalysisCount++;
-        RegionAnalysis regions = new RegionAnalyzer().Analyze(
-            request.Options,
-            roots,
-            targetDependencies);
-        if (regions.Measurement != measurements[request])
+        if (entry.Pass.HasSymbolicMutation)
         {
-            throw new InvalidOperationException(
-                "The supplied metadata does not match graph-wide region analysis.");
+            // Metadata resolution mutated symbolic fragment bounds/scale used by target-scope lowering.
+            // Re-lower here so the final plan uses those resolved owning domains.
+            targetDependencies = TargetDependencyLowerer.Lower(
+                roots,
+                request.Options.TargetDomain);
+            regions = new RegionAnalyzer().Analyze(
+                request.Options,
+                roots,
+                targetDependencies);
+            if (regions.Measurement != entry.Measurement)
+            {
+                throw new InvalidOperationException(
+                    "The supplied metadata does not match graph-wide region analysis.");
+            }
+        }
+        else
+        {
+            // No symbolic metadata changed during the first pass, so the lowered plan and forward metadata
+            // remain identical and can feed region propagation directly.
+            targetDependencies = entry.TargetDependencies;
+            regions = new RegionAnalyzer().AnalyzeFromMetadataPass(
+                request.Options,
+                roots,
+                targetDependencies,
+                entry.Pass);
         }
 
         request.TransitionTo(RenderRequestState.RegionsResolved);
@@ -216,7 +233,7 @@ internal sealed class RenderRequestCompiler
             nested.Add(CompileFamily(
                 recordedNested.Request,
                 recordedNested.Graph,
-                measurements,
+                resolved,
                 shaderBudget,
                 ref nextStructuralPlanSlot));
         }
@@ -232,6 +249,14 @@ internal sealed class RenderRequestCompiler
             cacheResolution,
             executionPlan,
             nested.MoveToImmutable());
+    }
+
+    private readonly record struct ResolvedMetadataEntry(
+        ImmutableArray<RenderFragmentReference> Roots,
+        TargetDependencyPlan TargetDependencies,
+        RegionAnalyzer.MetadataPass Pass)
+    {
+        public RenderNodeMeasurement Measurement => Pass.Measurement;
     }
 
     internal static ImmutableArray<RenderFragmentReference> ResolveRoots(

@@ -47,6 +47,112 @@ internal sealed partial class RegionAnalyzer
         return committed.Inflate(MathF.Ceiling(2 * destinationScale / density.Value) / destinationScale);
     }
 
+    private static bool TryGetSingleInputRequirement(
+        RenderFragmentReference reference,
+        RequiredRegion outputRequirement,
+        Rect? targetDomain,
+        out RequiredRegion inputRequirement)
+    {
+        switch (reference.Payload)
+        {
+            case ShaderRenderFragmentPayload shader:
+                inputRequirement = MapUnarySingle(reference, outputRequirement, shader.Description.Bounds);
+                return true;
+            case GeometryRenderFragmentPayload geometry:
+                inputRequirement = MapUnarySingle(reference, outputRequirement, geometry.Description.Bounds);
+                return true;
+            case TargetScopeRenderFragmentPayload scope:
+                inputRequirement = MapTargetScopeSingle(
+                    reference,
+                    outputRequirement,
+                    scope.Description.Bounds,
+                    targetDomain,
+                    scope.Description.IsValueReplayMap
+                    || scope.Description.DeviceGridMapping == RenderDeviceGridMapping.Remapped);
+                return true;
+            case BlendRenderFragmentPayload blend
+                when BlendModeRenderNode.RequiresFullTargetRegion(blend.BlendMode):
+                inputRequirement = outputRequirement.Intersect(reference.Inputs[0].Bounds);
+                return true;
+            case OpacityRenderFragmentPayload:
+            case BlendRenderFragmentPayload:
+                inputRequirement = RestrictToSemanticCoverage(reference.Inputs[0], outputRequirement, targetDomain);
+                return true;
+            case RawTargetScopeRenderFragmentPayload:
+            case TargetCommandRenderFragmentPayload:
+            case RawTargetCommandRenderFragmentPayload:
+                inputRequirement = RequiredRegion.Full;
+                return true;
+            case null:
+                inputRequirement = outputRequirement.IsFull
+                    ? RequiredRegion.Full
+                    : outputRequirement.Intersect(reference.Inputs[0].Bounds);
+                return true;
+            default:
+                inputRequirement = default;
+                return false;
+        }
+    }
+
+    private static RequiredRegion MapUnarySingle(
+        RenderFragmentReference reference,
+        RequiredRegion outputRequirement,
+        RenderBoundsContract bounds)
+    {
+        if (bounds.RequiresFullInput)
+            return RequiredRegion.Full;
+        if (outputRequirement.IsFull
+            && bounds.StructuralIdentity is RenderBoundsStructuralIdentity
+            {
+                Kind: RenderBoundsContractKind.Identity,
+            })
+        {
+            return RequiredRegion.Full;
+        }
+
+        Rect requested = outputRequirement.Resolve(reference.Bounds);
+        Rect required = bounds.GetRequiredInputBounds(requested);
+        return RequiredRegion.Region(required.Intersect(reference.Inputs[0].Bounds));
+    }
+
+    private static RequiredRegion MapTargetScopeSingle(
+        RenderFragmentReference reference,
+        RequiredRegion outputRequirement,
+        RenderBoundsContract bounds,
+        Rect? targetDomain,
+        bool resamplesInput)
+    {
+        if (reference.CanBeUsedAsValueInput && outputRequirement.Intersect(reference.Bounds).IsEmpty)
+            return RequiredRegion.Empty;
+
+        RequiredRegion required;
+        if (bounds.RequiresFullInput)
+        {
+            required = RequiredRegion.Full;
+        }
+        else if (outputRequirement.IsFull
+                 && bounds.StructuralIdentity is RenderBoundsStructuralIdentity
+                 {
+                     Kind: RenderBoundsContractKind.Identity,
+                 })
+        {
+            required = RequiredRegion.Full;
+        }
+        else
+        {
+            Rect requested = outputRequirement.Resolve(ResolveSemanticBounds(reference, targetDomain));
+            Rect input = bounds.GetRequiredInputBounds(requested);
+            if (resamplesInput && reference.Inputs[0].EffectiveScale is { IsUnbounded: false } supply)
+                input = input.Inflate(2 / supply.Value);
+            required = RequiredRegion.Region(input);
+        }
+
+        Rect? inputTargetDomain = targetDomain is { } domain
+            ? bounds.GetRequiredInputBounds(domain)
+            : null;
+        return RestrictToSemanticCoverage(reference.Inputs[0], required, inputTargetDomain);
+    }
+
     private static ImmutableArray<RequiredRegion> GetInputRequirements(
         RenderFragmentReference reference,
         RequiredRegion outputRequirement,
@@ -513,20 +619,21 @@ internal sealed partial class RegionAnalyzer
                 "A target-less request with Full target access requires a finite TargetDomain.");
 
     private static bool UnionRequirement(
-        Dictionary<RenderFragmentReference, RequiredRegion> requirements,
-        RenderFragmentReference reference,
+        RequiredRegion[] requirements,
+        int index,
         RequiredRegion requirement)
     {
-        RequiredRegion previous = GetRequirement(requirements, reference);
+        RequiredRegion previous = GetRequirement(requirements, index);
         RequiredRegion combined = previous.Union(requirement);
-        requirements[reference] = combined;
+        requirements[index] = combined;
         return combined != previous;
     }
 
     private static RequiredRegion GetRequirement(
-        Dictionary<RenderFragmentReference, RequiredRegion> requirements,
-        RenderFragmentReference reference)
-        => requirements.TryGetValue(reference, out RequiredRegion requirement)
-            ? requirement
-            : RequiredRegion.Empty;
+        RequiredRegion[] requirements,
+        int index)
+    {
+        RequiredRegion requirement = requirements[index];
+        return requirement.IsInitialized ? requirement : RequiredRegion.Empty;
+    }
 }

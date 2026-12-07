@@ -1,4 +1,7 @@
-﻿namespace Beutl.Graphics.Rendering.Requests;
+﻿using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
+
+namespace Beutl.Graphics.Rendering.Requests;
 
 /// <summary>
 /// Resolves every scope whose transform is defined against the ambient transform (Append/Set) into the
@@ -10,24 +13,58 @@ internal static class AmbientScopeTransformResolver
     public static void Resolve(IReadOnlyList<RenderFragmentReference> roots)
     {
         ArgumentNullException.ThrowIfNull(roots);
-        var visited = new HashSet<VisitedAmbient>();
-        var resolved = new Dictionary<RenderFragmentReference, Matrix>(ReferenceEqualityComparer.Instance);
-        foreach (RenderFragmentReference root in roots)
-            Visit(root, Matrix.Identity, visited, resolved);
+        if (roots.Count == 0)
+            return;
+
+        int maxId = 0;
+        for (int i = 0; i < roots.Count; i++)
+        {
+            if (roots[i].Id is { } id && (int)id.Value > maxId)
+                maxId = (int)id.Value;
+        }
+
+        bool[]? visitedIdentity = maxId > 0 ? new bool[maxId] : null;
+        HashSet<VisitedAmbient>? visitedNonIdentity = null;
+        Dictionary<RenderFragmentReference, Matrix>? resolved = null;
+        for (int i = 0; i < roots.Count; i++)
+            Visit(roots[i], Matrix.Identity, isIdentity: true, ref visitedIdentity, ref visitedNonIdentity, ref resolved);
     }
 
     private static void Visit(
         RenderFragmentReference reference,
         Matrix ambient,
-        HashSet<VisitedAmbient> visited,
-        Dictionary<RenderFragmentReference, Matrix> resolved)
+        bool isIdentity,
+        ref bool[]? visitedIdentity,
+        ref HashSet<VisitedAmbient>? visitedNonIdentity,
+        ref Dictionary<RenderFragmentReference, Matrix>? resolved)
     {
         // A fragment reachable twice under one ambient resolves to one answer, and a shared fragment reached
         // under two of them has to be walked under both: what its own descendants compose against differs.
-        if (!visited.Add(new VisitedAmbient(reference, ambient)))
-            return;
+        if (isIdentity && visitedIdentity is not null && reference.Id is { } id)
+        {
+            int idx = (int)id.Value - 1;
+            if ((uint)idx < (uint)visitedIdentity.Length)
+            {
+                if (visitedIdentity[idx])
+                    return;
+                visitedIdentity[idx] = true;
+            }
+            else
+            {
+                visitedNonIdentity ??= [];
+                if (!visitedNonIdentity.Add(new VisitedAmbient(reference, ambient)))
+                    return;
+            }
+        }
+        else
+        {
+            visitedNonIdentity ??= [];
+            if (!visitedNonIdentity.Add(new VisitedAmbient(reference, ambient)))
+                return;
+        }
 
         Matrix inputAmbient = ambient;
+        bool nextIsIdentity = isIdentity;
         if (reference.Payload is TargetScopeRenderFragmentPayload payload
             && payload.Description.AmbientTransform is { } declaration)
         {
@@ -37,6 +74,7 @@ internal static class AmbientScopeTransformResolver
                 // A fragment holds one description, so a scope shared by consumers that contribute the same
                 // ambient resolves once and answers both. Two ambients have no such answer, and overwriting
                 // the first would hand one consumer the other's matrix without a word.
+                resolved ??= new Dictionary<RenderFragmentReference, Matrix>(ReferenceEqualityComparer.Instance);
                 if (resolved.TryGetValue(reference, out Matrix previous) && previous != ambient)
                 {
                     throw new InvalidOperationException(
@@ -56,10 +94,12 @@ internal static class AmbientScopeTransformResolver
             }
 
             inputAmbient = RenderScopeAmbientTransform.Compose(effective, ambient);
+            nextIsIdentity = inputAmbient.IsIdentity;
         }
 
-        foreach (RenderFragmentReference input in reference.Inputs)
-            Visit(input, inputAmbient, visited, resolved);
+        ImmutableArray<RenderFragmentReference> inputs = reference.Inputs;
+        for (int i = 0; i < inputs.Length; i++)
+            Visit(inputs[i], inputAmbient, nextIsIdentity, ref visitedIdentity, ref visitedNonIdentity, ref resolved);
     }
 
     private readonly record struct VisitedAmbient(RenderFragmentReference Reference, Matrix Ambient)
@@ -68,6 +108,6 @@ internal static class AmbientScopeTransformResolver
             => ReferenceEquals(Reference, other.Reference) && Ambient == other.Ambient;
 
         public override int GetHashCode()
-            => HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Reference), Ambient);
+            => HashCode.Combine(RuntimeHelpers.GetHashCode(Reference), Ambient);
     }
 }

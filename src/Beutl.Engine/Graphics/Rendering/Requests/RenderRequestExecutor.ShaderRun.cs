@@ -71,7 +71,7 @@ internal sealed partial class RenderRequestExecutor
                 EffectiveScale.At(density),
                 outputBounds,
                 allowPreviewDrop: true,
-                initializeTarget: !ShouldMaterializeForSpirv(run));
+                initializeTarget: false);
             output.TextPart = input.TextPart;
             bool succeeded = false;
             try
@@ -371,6 +371,7 @@ internal sealed partial class RenderRequestExecutor
             ImmediateCanvas canvas = destination.DirectCanvas
                 ?? throw new InvalidOperationException("A direct shader destination requires a canvas.");
             canvas.VerifyAccess();
+            canvas.ApplyDirectPaintState(paint);
             canvas.Canvas.DrawRect(directPlan.RasterBounds.ToSKRect(), paint);
         }
 

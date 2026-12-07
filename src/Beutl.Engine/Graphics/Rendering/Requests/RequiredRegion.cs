@@ -25,6 +25,8 @@ internal readonly record struct RequiredRegion
             : new RequiredRegion(RequiredRegionKind.Region, value);
     }
 
+    public bool IsInitialized => _kind != RequiredRegionKind.Uninitialized;
+
     public bool IsEmpty => _kind == RequiredRegionKind.Empty;
 
     public bool IsFull => _kind == RequiredRegionKind.Full;

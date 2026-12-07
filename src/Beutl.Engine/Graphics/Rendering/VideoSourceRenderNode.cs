@@ -91,7 +91,8 @@ public sealed class VideoSourceRenderNode(
                 supplyDensity,
                 static (density, _) => density),
             directReplayAtExactIntegerReduction: false,
-            resources: [sourceResource]));
+            resources: [sourceResource],
+            supportsDirectOpacity: true));
     }
 
     private bool HitTest(RenderHitTestContext _, Point point)

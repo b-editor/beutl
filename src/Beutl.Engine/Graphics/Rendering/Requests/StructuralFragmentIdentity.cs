@@ -220,6 +220,7 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
         components.AddBoolean(description.HasDirectReplayMaterializationContract);
         components.AddBoolean(description.DirectReplayAtExactIntegerReduction);
         components.AddBoolean(description.SupportsDirectDstOut);
+        components.AddBoolean(description.SupportsDirectOpacity);
     }
 
     private static void AddInputReadbacks(

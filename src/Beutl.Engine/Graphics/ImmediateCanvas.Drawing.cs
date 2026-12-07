@@ -388,9 +388,12 @@ public partial class ImmediateCanvas
             Canvas.DrawPath(stroke!, _sharedStrokePaint);
         }
 
-        ConfigureFillPaint(geometry.Bounds, fill);
-        if (!TryDrawProductCoverageRectangle(geometry, _sharedFillPaint))
-            Canvas.DrawPath(skPath, _sharedFillPaint);
+        if (fill != null || _directBlendMode is not null || _productRectangleCoverage)
+        {
+            ConfigureFillPaint(geometry.Bounds, fill);
+            if (!TryDrawProductCoverageRectangle(geometry, _sharedFillPaint))
+                Canvas.DrawPath(skPath, _sharedFillPaint);
+        }
 
         if (stroke != null && !strokeBeneath)
         {

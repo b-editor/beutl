@@ -69,7 +69,7 @@ public partial class ImmediateCanvas
     private void PrepareBlitPaint(bool antialias)
     {
         _sharedFillPaint.Reset();
-        ApplyDirectBlendMode(_sharedFillPaint);
+        ApplyDirectPaintState(_sharedFillPaint);
         _sharedFillPaint.IsAntialias = antialias;
     }
 
