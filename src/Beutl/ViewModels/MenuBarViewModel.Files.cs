@@ -225,8 +225,7 @@ public partial class MenuBarViewModel
         {
             activity?.SetStatus(ActivityStatusCode.Error);
             _logger.LogError(ex, "Failed to save files");
-            if (!MacFileAccessPermission.TryShow(Notifications, ex))
-                Notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
+            Notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
         }
         finally
         {
@@ -281,8 +280,7 @@ public partial class MenuBarViewModel
         {
             activity?.SetStatus(ActivityStatusCode.Error);
             _logger.LogError(ex, "Failed to save file: {FileName}", item?.FileName.Value);
-            if (!MacFileAccessPermission.TryShow(Notifications, ex))
-                Notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
+            Notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
         }
     }
 

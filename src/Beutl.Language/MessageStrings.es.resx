@@ -91,12 +91,6 @@ porque el nuevo nombre entra en conflicto con una carpeta existente.</value>
   <data name="FailedToOpenProject" xml:space="preserve">
     <value>No se pudo abrir el proyecto.</value>
   </data>
-  <data name="FileAccessDenied" xml:space="preserve">
-    <value>No se puede acceder al archivo</value>
-  </data>
-  <data name="FileAccessDeniedMac" xml:space="preserve">
-    <value>macOS está impidiendo que Beutl acceda a este archivo. Si está en una unidad extraíble o un volumen de red, añade Beutl a Ajustes del Sistema &gt; Privacidad y seguridad &gt; Acceso total al disco y actívalo, luego reinicia Beutl.</value>
-  </data>
   <data name="ProjectStateDiverged" xml:space="preserve">
     <value>El proyecto no se pudo guardar y el cambio no se pudo deshacer. El editor ya no coincide con el archivo guardado; vuelve a abrir el proyecto.</value>
   </data>

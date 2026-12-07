@@ -1,5 +1,4 @@
-﻿using Beutl.Editor.Components.Helpers;
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
@@ -293,8 +292,7 @@ public partial class ProjectService
             _logger.LogError(ex, "Unable to activate a project loaded in the background. Project: {Project}", session.Project.Uri);
             await RestorePreviousSessionAsync(previous);
 
-            if (!MacFileAccessPermission.TryShow(_notifications, ex))
-                _notifications.ShowInformation(Strings.Project, MessageStrings.FailedToOpenProject);
+            _notifications.ShowInformation(Strings.Project, MessageStrings.FailedToOpenProject);
         }
     }
 

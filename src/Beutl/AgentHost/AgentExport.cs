@@ -1,6 +1,5 @@
 ﻿using Avalonia.Threading;
 using Beutl.AgentToolkit.Rendering;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
@@ -80,14 +79,8 @@ internal sealed class AgentExport : IRunningOutput, IObservedExport
     public void Complete() => Notify(() => ExportNotices.ShowCompleted(_notifications, _outputPath));
 
     public void Fail(Exception exception)
-        => Notify(() =>
-        {
-            if (!MacFileAccessPermission.TryShow(_notifications, exception))
-            {
-                _notifications.ShowError(
-                    MessageStrings.OutputException, $"{Name}: {exception.Message}");
-            }
-        });
+        => Notify(() => _notifications.ShowError(
+            MessageStrings.OutputException, $"{Name}: {exception.Message}"));
 
     public void Dispose() => _tracking.Dispose();
 

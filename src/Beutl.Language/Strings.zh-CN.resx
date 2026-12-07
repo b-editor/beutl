@@ -176,9 +176,6 @@
   <data name="OpenSettingsMenu" xml:space="preserve">
     <value>设置…</value>
   </data>
-  <data name="OpenFullDiskAccessSettings" xml:space="preserve">
-    <value>打开完全磁盘访问权限设置</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>属性</value>
   </data>

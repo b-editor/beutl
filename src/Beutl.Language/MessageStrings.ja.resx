@@ -92,12 +92,6 @@
   <data name="FailedToOpenProject" xml:space="preserve">
     <value>プロジェクトを開けませんでした。</value>
   </data>
-  <data name="FileAccessDenied" xml:space="preserve">
-    <value>ファイルにアクセスできません</value>
-  </data>
-  <data name="FileAccessDeniedMac" xml:space="preserve">
-    <value>macOSのプライバシー設定またはファイルのアクセス権により、このファイルを読み書きできません。外付けドライブやネットワークボリューム上のファイルの場合は、「システム設定」&gt;「プライバシーとセキュリティ」&gt;「フルディスクアクセス」にBeutlを追加して許可し、Beutlを再起動してください。</value>
-  </data>
   <data name="ProjectStateDiverged" xml:space="preserve">
     <value>プロジェクトを保存できず、変更の取り消しにも失敗しました。エディターの状態が保存済みファイルと一致していません。プロジェクトを開き直してください。</value>
   </data>

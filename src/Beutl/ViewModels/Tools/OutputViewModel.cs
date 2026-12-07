@@ -6,7 +6,6 @@ using Avalonia.Platform.Storage;
 using Beutl.Api.Services;
 using Beutl.Audio;
 using Beutl.Editor;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Services;
 using Beutl.FFmpegIpc;
@@ -524,8 +523,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
         ProgressText.Value = userMessage;
         ClearEstimates();
-        if (!MacFileAccessPermission.TryShow(Notifications, ex))
-            Notifications.ShowError(MessageStrings.OutputException, userMessage);
+        Notifications.ShowError(MessageStrings.OutputException, userMessage);
         OutputFailureReporting.MarkFailureAsReported(ex);
         if (ex is FFmpegWorkerException { FFmpegErrorCode: { } ffmpegErrorCode })
         {

@@ -91,12 +91,6 @@
   <data name="FailedToOpenProject" xml:space="preserve">
     <value>프로젝트를 열 수 없습니다.</value>
   </data>
-  <data name="FileAccessDenied" xml:space="preserve">
-    <value>파일에 액세스할 수 없습니다</value>
-  </data>
-  <data name="FileAccessDeniedMac" xml:space="preserve">
-    <value>macOS의 개인정보 보호 설정 또는 파일 권한 때문에 이 파일을 읽거나 쓸 수 없습니다. 이동식 드라이브나 네트워크 볼륨의 파일이라면 시스템 설정 &gt; 개인정보 보호 및 보안 &gt; 전체 디스크 접근 권한에 Beutl을 추가하고 켠 후 Beutl을 다시 시작하세요.</value>
-  </data>
   <data name="ProjectStateDiverged" xml:space="preserve">
     <value>프로젝트를 저장할 수 없고 변경 사항을 실행 취소할 수 없습니다. 편집기가 저장된 파일과 더 이상 일치하지 않습니다. 프로젝트를 다시 여세요.</value>
   </data>

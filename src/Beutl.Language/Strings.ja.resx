@@ -240,9 +240,6 @@
   <data name="OpenSettingsMenu" xml:space="preserve">
     <value>設定…</value>
   </data>
-  <data name="OpenFullDiskAccessSettings" xml:space="preserve">
-    <value>フルディスクアクセスの設定を開く</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>プロパティ</value>
   </data>
