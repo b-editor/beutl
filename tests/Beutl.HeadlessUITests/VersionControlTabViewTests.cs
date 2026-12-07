@@ -141,7 +141,7 @@ public class VersionControlTabViewTests
             remote: new RemoteInfo("origin", "https://example.invalid/project.git"),
             lfsInstalled: true);
         var view = new VersionControlTabView { DataContext = tab.ViewModel };
-        var window = new Window { Content = view, Width = 380, Height = 460 };
+        var window = new Window { Content = view, Width = 420, Height = 560 };
         try
         {
             window.Show();
@@ -160,7 +160,7 @@ public class VersionControlTabViewTests
                 Assert.That(item.IsEnabled, Is.True);
             });
             HeadlessCapture.SaveIfRequested(
-                item,
+                window,
                 nameof(VersionControlTabViewTests),
                 "delete-unused-lfs-menu");
 
@@ -171,18 +171,35 @@ public class VersionControlTabViewTests
                 2));
 
             FAMenuFlyoutItem remoteItem = flyout.Items.OfType<FAMenuFlyoutItem>()
-                .Single(candidate => candidate.Name == "DeleteUnusedLfsFilesFromRemoteMenuItem");
+                .Single(candidate => candidate.Name == "CompactHistoryMenuItem");
             Assert.Multiple(() =>
             {
                 Assert.That(remoteItem.IsVisible, Is.True);
                 Assert.That(
                     remoteItem.Command,
                     Is.SameAs(tab.ViewModel.DeleteUnusedLfsFilesFromRemoteCommand));
+                Assert.That(remoteItem.Text, Is.EqualTo(Strings.VersionControl_CompactHistory));
                 Assert.That(remoteItem.IsEnabled, Is.True);
             });
             remoteItem.Command!.Execute(null);
             await WaitUntilAsync(() => coordinator.Invocations.Any(invocation =>
                 invocation.Method.Name == nameof(IProjectVersionControlCoordinator.PurgeUnusedLfsFilesFromRemoteAsync)));
+
+            flyout.Hide();
+            tab.ViewModel.IsLfsMaintenanceRunning.Value = true;
+            tab.ViewModel.LfsMaintenanceMessage.Value = Strings.VersionControl_DeletingUnusedLfsFiles;
+            HeadlessTestHelpers.Render();
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(VersionControlTabViewTests),
+                "local-lfs-cleanup-progress");
+            tab.ViewModel.LfsMaintenanceMessage.Value = Strings.VersionControl_PurgingLfsHistory;
+            HeadlessTestHelpers.Render();
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(VersionControlTabViewTests),
+                "history-compaction-progress");
+            tab.ViewModel.IsLfsMaintenanceRunning.Value = false;
         }
         finally
         {
@@ -190,8 +207,8 @@ public class VersionControlTabViewTests
         }
     }
 
-    [Test]
-    public void Lfs_purge_confirmation_lists_paths_and_the_host_retention_caveat()
+    [AvaloniaTest]
+    public async Task Lfs_purge_confirmation_lists_paths_and_the_host_retention_caveat()
     {
         var preview = new LfsPurgePreview(
             ["first.png", "second.png"],
@@ -200,58 +217,149 @@ public class VersionControlTabViewTests
             [],
             [new LfsPurgePushTarget("refs/remotes/origin/main", "refs/heads/main", "0123456789abcdef")]);
 
-        string message = VersionControlConfirmationPresenter.CreateLfsPurgeConfirmation(preview);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(message, Does.Contain("first.png"));
-            Assert.That(message, Does.Contain("second.png"));
-            Assert.That(
-                message,
-                Does.Contain(Strings.VersionControl_LfsPurgeHostRetentionNotice));
-        });
-    }
-
-    [AvaloniaTest]
-    public async Task Confirmation_flyout_uses_the_requested_button_labels()
-    {
-        var window = new Window { Width = 380, Height = 300 };
-        var anchor = new Button { Content = "anchor" };
-        window.Content = anchor;
+        FAContentDialog dialog = VersionControlConfirmationDialog.CreateHistoryCompaction(preview);
+        var window = new Window { Width = 560, Height = 780 };
         try
         {
             window.Show();
+            Task<FAContentDialogResult> shown = dialog.ShowAsync(window);
             HeadlessTestHelpers.Render();
-            var flyout = new VersionControlPickerFlyout();
-            Task<bool> confirmation = flyout.ShowConfirmationAsync(
-                anchor,
-                Strings.VersionControl_RewrittenUpstreamTitle,
-                string.Format(
-                    CultureInfo.CurrentCulture,
-                    Strings.VersionControl_RewrittenUpstreamConfirmationFormat,
-                    "main"),
-                Strings.VersionControl_ResetToRewrittenRemote,
-                Strings.VersionControl_KeepThisCopy);
-            HeadlessTestHelpers.Render();
+            string text = string.Join(
+                "\n",
+                dialog.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Select(block => block.Text));
+            Assert.Multiple(() =>
+            {
+                Assert.That(text, Does.Contain("first.png"));
+                Assert.That(text, Does.Contain("second.png"));
+                Assert.That(
+                    text,
+                    Does.Contain(Strings.VersionControl_LfsPurgeHostRetentionNotice));
+                Assert.That(
+                    text,
+                    Does.Contain(Strings.VersionControl_CompactHistoryWarning));
+                Assert.That(
+                    text,
+                    Does.Contain(Strings.VersionControl_CompactHistoryTitle));
+            });
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(VersionControlTabViewTests),
+                "history-compaction-confirmation");
 
-            Button accept = GetPickerButton(flyout, "AcceptButton");
-            Button dismiss = GetPickerButton(flyout, "DismissButton");
+            dialog.Hide();
+            await shown;
+
+            LfsPurgePreview manyPaths = preview with
+            {
+                Paths = Enumerable.Range(1, 9)
+                    .Select(index => $"media/clip-{index}.png")
+                    .ToArray(),
+            };
+            FAContentDialog overflowDialog =
+                VersionControlConfirmationDialog.CreateHistoryCompaction(manyPaths);
+            Task<FAContentDialogResult> overflowShown = overflowDialog.ShowAsync(window);
+            HeadlessTestHelpers.Render();
+            string overflowText = string.Join(
+                "\n",
+                overflowDialog.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Select(block => block.Text));
+            Assert.That(
+                overflowText,
+                Does.Contain(string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_CompactHistoryMorePathsFormat,
+                    3)));
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(VersionControlTabViewTests),
+                "history-compaction-confirmation-many-paths");
+            overflowDialog.Hide();
+            await overflowShown;
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Local_lfs_cleanup_confirmation_explains_what_is_kept()
+    {
+        FAContentDialog dialog = VersionControlConfirmationDialog.CreateLocalLfsCleanup();
+        var window = new Window { Width = 560, Height = 420 };
+        try
+        {
+            window.Show();
+            Task<FAContentDialogResult> shown = dialog.ShowAsync(window);
+            HeadlessTestHelpers.Render();
+            string text = string.Join(
+                "\n",
+                dialog.GetVisualDescendants()
+                    .OfType<TextBlock>()
+                    .Select(block => block.Text));
             Assert.Multiple(() =>
             {
                 Assert.That(
-                    accept.Content,
+                    text,
+                    Does.Contain(Strings.VersionControl_LocalLfsCleanupSummary));
+                Assert.That(
+                    text,
+                    Does.Contain(Strings.VersionControl_LocalLfsCleanupRetention));
+                Assert.That(
+                    dialog.PrimaryButtonText,
+                    Is.EqualTo(Strings.VersionControl_LocalLfsCleanupAction));
+            });
+            HeadlessCapture.SaveIfRequested(
+                window,
+                nameof(VersionControlTabViewTests),
+                "local-lfs-cleanup-confirmation");
+
+            dialog.Hide();
+            await shown;
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Rewritten_upstream_confirmation_offers_reset_and_keep()
+    {
+        var window = new Window { Width = 560, Height = 520 };
+        try
+        {
+            window.Show();
+            var rewritten = new RemoteOpResult.HistoryRewritten(
+                "refs/heads/main",
+                "0123456789abcdef",
+                "refs/remotes/origin/main",
+                "fedcba9876543210",
+                "0123456789abcdef");
+            FAContentDialog dialog =
+                VersionControlConfirmationDialog.CreateRewrittenUpstream(rewritten);
+            Task<FAContentDialogResult> confirmation = dialog.ShowAsync(window);
+            HeadlessTestHelpers.Render();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    dialog.PrimaryButtonText,
                     Is.EqualTo(Strings.VersionControl_ResetToRewrittenRemote));
                 Assert.That(
-                    dismiss.Content,
+                    dialog.CloseButtonText,
                     Is.EqualTo(Strings.VersionControl_KeepThisCopy));
             });
             HeadlessCapture.SaveIfRequested(
-                accept,
+                window,
                 nameof(VersionControlTabViewTests),
                 "rewritten-history-confirmation");
 
-            accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.That(await confirmation, Is.True);
+            dialog.Hide();
+            Assert.That(await confirmation, Is.EqualTo(FAContentDialogResult.None));
         }
         finally
         {

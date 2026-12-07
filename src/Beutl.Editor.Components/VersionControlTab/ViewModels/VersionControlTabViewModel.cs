@@ -156,6 +156,10 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
             .DisposeWith(_disposables);
         IsRemoteOperationRunning = new ReactivePropertySlim<bool>()
             .DisposeWith(_disposables);
+        IsLfsMaintenanceRunning = new ReactivePropertySlim<bool>()
+            .DisposeWith(_disposables);
+        LfsMaintenanceMessage = new ReactivePropertySlim<string>(string.Empty)
+            .DisposeWith(_disposables);
         _isConfiguringRemote = new ReactivePropertySlim<bool>()
             .DisposeWith(_disposables);
         IsNestedRepository = new ReactivePropertySlim<bool>()
@@ -443,6 +447,10 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
     public ReactivePropertySlim<VersionControlRemoteProgress> RemoteProgress { get; }
 
     public ReactivePropertySlim<bool> IsRemoteOperationRunning { get; }
+
+    public ReactivePropertySlim<bool> IsLfsMaintenanceRunning { get; }
+
+    public ReactivePropertySlim<string> LfsMaintenanceMessage { get; }
 
     public ReactivePropertySlim<bool> IsNestedRepository { get; }
 

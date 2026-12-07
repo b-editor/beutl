@@ -3309,8 +3309,17 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_DeleteUnusedLfsFiles" xml:space="preserve">
     <value>删除未使用的 LFS 文件…</value>
   </data>
-  <data name="VersionControl_DeleteUnusedLfsFilesConfirmation" xml:space="preserve">
-    <value>删除不再使用的 LFS 文件的本地副本。历史记录或远程中的文件会被保留，并会在需要时重新下载。</value>
+  <data name="VersionControl_LocalLfsCleanupTitle" xml:space="preserve">
+    <value>删除未使用的 LFS 文件</value>
+  </data>
+  <data name="VersionControl_LocalLfsCleanupSummary" xml:space="preserve">
+    <value>删除任何提交都不使用的本地 LFS 文件。</value>
+  </data>
+  <data name="VersionControl_LocalLfsCleanupRetention" xml:space="preserve">
+    <value>当前检出、暂存、其他工作树或未推送提交所使用的文件会被保留。需要时会从远程重新下载。</value>
+  </data>
+  <data name="VersionControl_LocalLfsCleanupAction" xml:space="preserve">
+    <value>删除</value>
   </data>
   <data name="VersionControl_DeletingUnusedLfsFiles" xml:space="preserve">
     <value>正在删除未使用的 LFS 文件…</value>
@@ -3324,11 +3333,41 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_NoUnusedLfsFiles" xml:space="preserve">
     <value>没有删除未使用的 LFS 文件。尚未推送的文件会保留在本地。</value>
   </data>
-  <data name="VersionControl_DeleteUnusedLfsFilesFromRemote" xml:space="preserve">
-    <value>删除远程中未使用的 LFS 文件…</value>
+  <data name="VersionControl_CompactHistory" xml:space="preserve">
+    <value>压缩历史…</value>
   </data>
-  <data name="VersionControl_LfsPurgeConfirmationFormat" xml:space="preserve">
-    <value>从所有分支和标签的历史记录中删除任何分支或标签都不再包含的 {0} 个 LFS 文件（{1}），然后强制推送 {2} 个远程引用。提交 ID 会改变，协作者必须重新克隆或重置。已签名的提交和标签将失去签名。</value>
+  <data name="VersionControl_CompactHistoryTitle" xml:space="preserve">
+    <value>压缩历史</value>
+  </data>
+  <data name="VersionControl_CompactHistorySummary" xml:space="preserve">
+    <value>从历史中删除任何分支或标签都不使用的 LFS 文件，并重写远程历史。</value>
+  </data>
+  <data name="VersionControl_CompactHistoryFilesLabel" xml:space="preserve">
+    <value>LFS 文件</value>
+  </data>
+  <data name="VersionControl_CompactHistoryFileCountFormat" xml:space="preserve">
+    <value>{0} 个</value>
+  </data>
+  <data name="VersionControl_CompactHistorySizeLabel" xml:space="preserve">
+    <value>总大小</value>
+  </data>
+  <data name="VersionControl_CompactHistoryRefsLabel" xml:space="preserve">
+    <value>远程引用</value>
+  </data>
+  <data name="VersionControl_CompactHistoryRefCountFormat" xml:space="preserve">
+    <value>{0} 个</value>
+  </data>
+  <data name="VersionControl_CompactHistoryPathsHeader" xml:space="preserve">
+    <value>要删除的文件</value>
+  </data>
+  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
+    <value>另有 {0} 个</value>
+  </data>
+  <data name="VersionControl_CompactHistoryWarning" xml:space="preserve">
+    <value>提交 ID 会改变，协作者必须重新克隆或重置，已签名的提交和标签将失去签名。</value>
+  </data>
+  <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
+    <value>压缩</value>
   </data>
   <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
     <value>Beutl Hosted Git 会在约 7 天的宽限期后自动删除未被引用的 LFS 对象。其他托管服务可能会保留数据，直到回收未被引用的对象；打开的拉取请求和复刻可能会使旧对象保持可访问。在 GitHub 上，需要删除并重新创建仓库，或联系支持人员，才能释放存储空间。</value>
@@ -3340,31 +3379,37 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>正在重写历史以删除未使用的 LFS 文件…</value>
   </data>
   <data name="VersionControl_ForcePushingLfsHistory" xml:space="preserve">
-    <value>正在强制推送重写后的历史…</value>
+    <value>正在推送重写后的历史…</value>
   </data>
   <data name="VersionControl_PurgingLfsHistory" xml:space="preserve">
-    <value>正在从远程删除未使用的 LFS 文件…</value>
+    <value>正在压缩历史…</value>
   </data>
   <data name="VersionControl_LfsPurgeSucceededFormat" xml:space="preserve">
-    <value>已从 {1} 个远程引用中删除 {0} 个未使用的 LFS 文件，并删除了 {2} 个本地 LFS 对象。</value>
+    <value>历史已压缩：从 {1} 个远程引用中删除 {0} 个未使用的 LFS 文件，并删除了 {2} 个本地 LFS 对象。</value>
   </data>
   <data name="VersionControl_LfsPurgeSucceededUnknownFormat" xml:space="preserve">
-    <value>已从 {1} 个远程引用中删除 {0} 个未使用的 LFS 文件。</value>
+    <value>历史已压缩：从 {1} 个远程引用中删除 {0} 个未使用的 LFS 文件。</value>
   </data>
   <data name="VersionControl_LfsPurgeSucceededLocalCleanupFailedFormat" xml:space="preserve">
-    <value>已从 {1} 个远程引用中删除 {0} 个未使用的 LFS 文件。本地 LFS 清理未完成；请运行“删除未使用的 LFS 文件”重试。</value>
+    <value>历史已压缩：从 {1} 个远程引用中删除 {0} 个未使用的 LFS 文件。本地 LFS 清理未完成；请运行“删除未使用的 LFS 文件”重试。</value>
   </data>
   <data name="VersionControl_LfsPurgeNeedsCleanWorktree" xml:space="preserve">
-    <value>从远程删除未使用的 LFS 文件之前，请提交或放弃更改。</value>
+    <value>压缩历史之前，请提交或放弃更改。</value>
   </data>
   <data name="VersionControl_NoUnusedLfsFilesForRemote" xml:space="preserve">
-    <value>未找到未使用的 LFS 文件。</value>
+    <value>没有可压缩的未使用 LFS 文件。</value>
+  </data>
+  <data name="VersionControl_LfsPurgePushUrlMismatch" xml:space="preserve">
+    <value>origin 远程的获取 URL 和推送 URL 不同或有多个，因此 Beutl 无法确认要重写哪个仓库。请为获取和推送配置同一个 URL，然后重试。</value>
   </data>
   <data name="VersionControl_RewrittenUpstreamTitle" xml:space="preserve">
     <value>远程历史已被重写</value>
   </data>
-  <data name="VersionControl_RewrittenUpstreamConfirmationFormat" xml:space="preserve">
-    <value>远程分支“{0}”的历史已被重写，例如为了删除未使用的 LFS 文件。此副本仍保留旧历史。要将此副本重置为重写后的远程吗？本地历史会保存在恢复分支中。如果需要干净的副本，请选择“保留此副本”并重新克隆仓库。</value>
+  <data name="VersionControl_RewrittenUpstreamSummaryFormat" xml:space="preserve">
+    <value>远程分支“{0}”的历史已被重写（例如通过压缩历史）。此副本仍保留旧历史。</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamRecoveryNote" xml:space="preserve">
+    <value>重置会将此副本的本地历史保存在恢复分支中。如果需要干净的副本，请选择“保留此副本”并重新克隆仓库。</value>
   </data>
   <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
     <value>重置到远程</value>
@@ -3383,6 +3428,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="VersionControl_RewrittenUpstreamRecoveryBranchFailed" xml:space="preserve">
     <value>无法将本地历史保存到恢复分支，因此已取消重置。</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamBranchChanged" xml:space="preserve">
+    <value>在等待重置确认期间，检出的分支已更改。请重试。</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamOutsideProjectChanges" xml:space="preserve">
+    <value>仓库中此项目之外存在未提交的更改。请在重置到重写后的远程之前提交或暂存这些更改。</value>
   </data>
   <data name="VersionControl_ResettingToRemote" xml:space="preserve">
     <value>正在重置到重写后的远程…</value>

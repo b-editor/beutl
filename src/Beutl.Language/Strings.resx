@@ -3054,8 +3054,17 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionControl_DeleteUnusedLfsFiles" xml:space="preserve">
     <value>Delete Unused LFS Files…</value>
   </data>
-  <data name="VersionControl_DeleteUnusedLfsFilesConfirmation" xml:space="preserve">
-    <value>Deletes local copies of LFS files that are no longer used. Files that remain in history or on the remote are kept, and are downloaded again when needed.</value>
+  <data name="VersionControl_LocalLfsCleanupTitle" xml:space="preserve">
+    <value>Delete Unused LFS Files</value>
+  </data>
+  <data name="VersionControl_LocalLfsCleanupSummary" xml:space="preserve">
+    <value>Deletes local LFS files that no commit uses.</value>
+  </data>
+  <data name="VersionControl_LocalLfsCleanupRetention" xml:space="preserve">
+    <value>Files used by the current checkout, stashes, other worktrees, or unpushed commits are kept. They are downloaded again when needed.</value>
+  </data>
+  <data name="VersionControl_LocalLfsCleanupAction" xml:space="preserve">
+    <value>Delete</value>
   </data>
   <data name="VersionControl_DeletingUnusedLfsFiles" xml:space="preserve">
     <value>Deleting unused LFS files…</value>
@@ -3069,11 +3078,41 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionControl_NoUnusedLfsFiles" xml:space="preserve">
     <value>No unused LFS files were deleted. Files that have not been pushed are kept locally.</value>
   </data>
-  <data name="VersionControl_DeleteUnusedLfsFilesFromRemote" xml:space="preserve">
-    <value>Delete Unused LFS Files from Remote…</value>
+  <data name="VersionControl_CompactHistory" xml:space="preserve">
+    <value>Compact History…</value>
   </data>
-  <data name="VersionControl_LfsPurgeConfirmationFormat" xml:space="preserve">
-    <value>Removes {0} LFS files ({1}) that no branch or tag contains any more from history, then force-pushes {2} remote refs. Commit IDs change, and collaborators must re-clone or reset. Signed commits and tags lose their signatures.</value>
+  <data name="VersionControl_CompactHistoryTitle" xml:space="preserve">
+    <value>Compact History</value>
+  </data>
+  <data name="VersionControl_CompactHistorySummary" xml:space="preserve">
+    <value>Removes LFS files that no branch or tag uses from history and rewrites the remote.</value>
+  </data>
+  <data name="VersionControl_CompactHistoryFilesLabel" xml:space="preserve">
+    <value>LFS files</value>
+  </data>
+  <data name="VersionControl_CompactHistoryFileCountFormat" xml:space="preserve">
+    <value>{0} files</value>
+  </data>
+  <data name="VersionControl_CompactHistorySizeLabel" xml:space="preserve">
+    <value>Total size</value>
+  </data>
+  <data name="VersionControl_CompactHistoryRefsLabel" xml:space="preserve">
+    <value>Remote refs</value>
+  </data>
+  <data name="VersionControl_CompactHistoryRefCountFormat" xml:space="preserve">
+    <value>{0} refs</value>
+  </data>
+  <data name="VersionControl_CompactHistoryPathsHeader" xml:space="preserve">
+    <value>Files to remove</value>
+  </data>
+  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="VersionControl_CompactHistoryWarning" xml:space="preserve">
+    <value>Commit IDs change. Collaborators must re-clone or reset, and signed commits and tags lose their signatures.</value>
+  </data>
+  <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
+    <value>Compact</value>
   </data>
   <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
     <value>Beutl Hosted Git deletes unreferenced LFS objects automatically after a grace period of about 7 days. Other hosts may keep the data until they garbage-collect unreferenced objects; open pull requests and forks can keep the old objects reachable. GitHub requires deleting and recreating the repository, or contacting support, to free the storage.</value>
@@ -3085,31 +3124,37 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>Rewriting history to remove unused LFS files…</value>
   </data>
   <data name="VersionControl_ForcePushingLfsHistory" xml:space="preserve">
-    <value>Force-pushing rewritten history…</value>
+    <value>Pushing the rewritten history…</value>
   </data>
   <data name="VersionControl_PurgingLfsHistory" xml:space="preserve">
-    <value>Removing unused LFS files from the remote…</value>
+    <value>Compacting history…</value>
   </data>
   <data name="VersionControl_LfsPurgeSucceededFormat" xml:space="preserve">
-    <value>Removed {0} unused LFS files from {1} remote refs and deleted {2} local LFS objects.</value>
+    <value>Compacted history: removed {0} unused LFS files from {1} remote refs and deleted {2} local LFS objects.</value>
   </data>
   <data name="VersionControl_LfsPurgeSucceededUnknownFormat" xml:space="preserve">
-    <value>Removed {0} unused LFS files from {1} remote refs.</value>
+    <value>Compacted history: removed {0} unused LFS files from {1} remote refs.</value>
   </data>
   <data name="VersionControl_LfsPurgeSucceededLocalCleanupFailedFormat" xml:space="preserve">
-    <value>Removed {0} unused LFS files from {1} remote refs. Local LFS cleanup did not finish; run Delete Unused LFS Files to retry.</value>
+    <value>Compacted history: removed {0} unused LFS files from {1} remote refs. Local LFS cleanup did not finish; run Delete Unused LFS Files to retry.</value>
   </data>
   <data name="VersionControl_LfsPurgeNeedsCleanWorktree" xml:space="preserve">
-    <value>Commit or discard your changes before deleting unused LFS files from the remote.</value>
+    <value>Commit or discard your changes before compacting history.</value>
   </data>
   <data name="VersionControl_NoUnusedLfsFilesForRemote" xml:space="preserve">
-    <value>No unused LFS files were found.</value>
+    <value>There are no unused LFS files to compact.</value>
+  </data>
+  <data name="VersionControl_LfsPurgePushUrlMismatch" xml:space="preserve">
+    <value>The origin remote uses different or multiple fetch and push URLs, so Beutl cannot verify which repository will be rewritten. Configure one URL for both, then try again.</value>
   </data>
   <data name="VersionControl_RewrittenUpstreamTitle" xml:space="preserve">
     <value>Remote History Was Rewritten</value>
   </data>
-  <data name="VersionControl_RewrittenUpstreamConfirmationFormat" xml:space="preserve">
-    <value>The history of the remote branch '{0}' was rewritten, for example to remove unused LFS files. This copy still has the old history. Reset this copy to the rewritten remote? Local history is kept on a recovery branch. If you need a clean copy instead, choose Keep This Copy and re-clone the repository.</value>
+  <data name="VersionControl_RewrittenUpstreamSummaryFormat" xml:space="preserve">
+    <value>The history of remote branch '{0}' was rewritten, for example by compacting history. This copy still has the old history.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamRecoveryNote" xml:space="preserve">
+    <value>Resetting keeps this copy's local history on a recovery branch. If you need a clean copy instead, choose Keep This Copy and re-clone the repository.</value>
   </data>
   <data name="VersionControl_ResetToRewrittenRemote" xml:space="preserve">
     <value>Reset to Remote</value>
@@ -3128,6 +3173,12 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   </data>
   <data name="VersionControl_RewrittenUpstreamRecoveryBranchFailed" xml:space="preserve">
     <value>The local history could not be kept on a recovery branch, so the reset was canceled.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamBranchChanged" xml:space="preserve">
+    <value>The checked-out branch changed while the reset was waiting for confirmation. Try again.</value>
+  </data>
+  <data name="VersionControl_RewrittenUpstreamOutsideProjectChanges" xml:space="preserve">
+    <value>The repository has uncommitted changes outside this project. Commit or stash them before resetting to the rewritten remote.</value>
   </data>
   <data name="VersionControl_ResettingToRemote" xml:space="preserve">
     <value>Resetting to the rewritten remote…</value>

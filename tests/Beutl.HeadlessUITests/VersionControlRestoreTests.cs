@@ -6023,9 +6023,11 @@ public class VersionControlRestoreTests
         backend.UpstreamRewriteCheckResult = new UpstreamRewriteCheck(
             Succeeded: true,
             new RemoteOpResult.HistoryRewritten(
-                UpstreamCommit,
+                MainTip.RefName,
                 MainTip.Commit,
-                "refs/remotes/origin/main"));
+                "refs/remotes/origin/main",
+                UpstreamCommit,
+                MainTip.Commit));
 
         bool completed = await coordinator.CheckUpstreamRewriteAsync(CancellationToken.None);
         HeadlessTestHelpers.Settle();
@@ -6054,9 +6056,11 @@ public class VersionControlRestoreTests
             Status = new WorkspaceStatus("main", 0, 0, [], HasConflicts: false),
             PreflightResult = new PullPreflightResult(
                 new RemoteOpResult.HistoryRewritten(
-                    UpstreamCommit,
+                    MainTip.RefName,
                     MainTip.Commit,
-                    "refs/remotes/origin/main"),
+                    "refs/remotes/origin/main",
+                    UpstreamCommit,
+                    MainTip.Commit),
                 RequiresTransition: true,
                 UpstreamCommit),
         };
@@ -7977,6 +7981,10 @@ public class VersionControlRestoreTests
 
         public string? LastResetCommit { get; private set; }
 
+        public bool OutsideProjectClean { get; set; } = true;
+
+        public int ClearPendingRewriteCalls { get; private set; }
+
         public int GetBranchesCalls { get; private set; }
 
         public int CanCreateBranchCalls { get; private set; }
@@ -8188,6 +8196,17 @@ public class VersionControlRestoreTests
             ResetCalls++;
             LastResetCommit = upstreamCommit;
             return Task.FromResult<RemoteOpResult>(new RemoteOpResult.Success());
+        }
+
+        public Task<bool> IsOutsideProjectCleanAsync(CancellationToken cancellationToken)
+            => Task.FromResult(OutsideProjectClean);
+
+        public Task ClearPendingUpstreamRewriteAsync(
+            string upstreamRef,
+            CancellationToken cancellationToken)
+        {
+            ClearPendingRewriteCalls++;
+            return Task.CompletedTask;
         }
 
         public async Task<TResult> ExecuteExclusiveAsync<TResult>(

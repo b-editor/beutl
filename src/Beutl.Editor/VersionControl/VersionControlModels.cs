@@ -210,7 +210,10 @@ internal abstract record RemoteOpResult
 
     public sealed record AuthFailed(string Guidance, string Stderr) : RemoteOpResult;
 
-    public sealed record Diverged(string Stderr) : RemoteOpResult;
+    public sealed record Diverged(
+        string Stderr,
+        string? UpstreamRef = null,
+        string? UpstreamCommit = null) : RemoteOpResult;
 
     public sealed record Offline(string Stderr) : RemoteOpResult;
 
@@ -219,11 +222,14 @@ internal abstract record RemoteOpResult
     public sealed record Failed(string Stderr) : RemoteOpResult;
 
     // The remote branch was force-updated to a history this checkout is not based on, such as after
-    // another computer removed unused LFS files. UpstreamCommit is the fetched commit to reset to.
+    // another computer removed unused LFS files. The reset must stay on the local branch and commit
+    // the check observed.
     public sealed record HistoryRewritten(
+        string LocalRef,
+        string LocalCommit,
+        string UpstreamRef,
         string UpstreamCommit,
-        string? PreviousUpstreamCommit,
-        string UpstreamRef) : RemoteOpResult;
+        string? PreviousUpstreamCommit) : RemoteOpResult;
 }
 
 // Succeeded is false when the upstream could not be fetched or read, so a background check can try
@@ -253,7 +259,8 @@ internal sealed record LfsPurgePreview(
     int ObjectCount,
     long ObjectSizeBytes,
     IReadOnlyList<LfsPurgeRefSnapshot> Refs,
-    IReadOnlyList<LfsPurgePushTarget> PushTargets);
+    IReadOnlyList<LfsPurgePushTarget> PushTargets,
+    string PushUrl = "");
 
 // The outcome of a remote purge. LocalCleanupFailed is true when the remote refs were rewritten but
 // the local backups or LFS objects could not be cleaned up afterwards.

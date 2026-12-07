@@ -1,4 +1,6 @@
-﻿using Beutl.Language;
+﻿using System.Security.Cryptography;
+using System.Text;
+using Beutl.Language;
 
 namespace Beutl.Editor.VersionControl;
 
@@ -342,13 +344,18 @@ internal sealed partial class GitCliVersionControlService
                 UpstreamCommit: null),
             _ when upstream.RemoteWasRewritten => new PullPreflightResult(
                 new RemoteOpResult.HistoryRewritten(
+                    expectedCurrent.RefName,
+                    expectedCurrent.Commit,
+                    upstream.UpstreamRef,
                     upstreamCommit,
-                    upstream.PreviousCommit,
-                    upstream.UpstreamRef),
+                    upstream.PreviousCommit),
                 RequiresTransition: true,
                 upstreamCommit),
             _ => new PullPreflightResult(
-                new RemoteOpResult.Diverged(string.Empty),
+                new RemoteOpResult.Diverged(
+                    string.Empty,
+                    upstream.UpstreamRef,
+                    upstreamCommit),
                 RequiresTransition: false,
                 UpstreamCommit: null),
         };
@@ -360,6 +367,27 @@ internal sealed partial class GitCliVersionControlService
         ThrowIfDisposed();
         return RunSerializedAsync(
             () => CheckUpstreamRewriteCoreAsync(cancellationToken),
+            cancellationToken);
+    }
+
+    public Task ClearPendingUpstreamRewriteAsync(
+        string upstreamRef,
+        CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        return RunSerializedAsync(
+            async () =>
+            {
+                RepositoryInfo repository = GetRepository();
+                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                await TryDeleteRefAsync(
+                        repository,
+                        runner,
+                        GetRewriteMarkerRef(upstreamRef),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            },
             cancellationToken);
     }
 
@@ -402,9 +430,11 @@ internal sealed partial class GitCliVersionControlService
                 ? new UpstreamRewriteCheck(
                     true,
                     new RemoteOpResult.HistoryRewritten(
+                        current.RefName,
+                        current.Commit,
+                        upstream.UpstreamRef,
                         upstream.Commit,
-                        upstream.PreviousCommit,
-                        upstream.UpstreamRef))
+                        upstream.PreviousCommit))
                 : new UpstreamRewriteCheck(Succeeded: true, Rewritten: null);
         }
         catch (OperationCanceledException)
@@ -421,6 +451,14 @@ internal sealed partial class GitCliVersionControlService
                 "Could not check whether the remote branch was rewritten.");
             return new UpstreamRewriteCheck(Succeeded: false, Rewritten: null);
         }
+    }
+
+    private async Task<bool> IsOutsideProjectCleanCoreAsync(CancellationToken cancellationToken)
+    {
+        RepositoryInfo repository = GetRepository();
+        IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+        return await IsOutsideProjectCleanAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     // Makes the checked-out branch and worktree match a fetched commit. Used after another computer
@@ -611,11 +649,19 @@ internal sealed partial class GitCliVersionControlService
 
         // The remote-tracking ref is this clone's last view of the remote history. If the new
         // upstream does not contain it, the remote branch was force-updated (for example by another
-        // computer removing unused LFS files).
+        // computer compacting history). The pending-rewrite ref keeps that old view after a failed
+        // reset, when the fetch above has already moved the remote-tracking ref.
+        string rewriteMarkerRef = GetRewriteMarkerRef(fetchTarget.UpstreamRef);
         string? previousCommit = await TryResolveCommitAsync(
                 repository,
                 runner,
                 fetchTarget.UpstreamRef,
+                cancellationToken)
+            .ConfigureAwait(false);
+        string? pendingRewriteBase = await TryResolveCommitAsync(
+                repository,
+                runner,
+                rewriteMarkerRef,
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -660,24 +706,118 @@ internal sealed partial class GitCliVersionControlService
                 upstreamCommit,
                 cancellationToken)
             .ConfigureAwait(false);
-        bool remoteWasRewritten = previousCommit is not null
-                                  && !string.Equals(
-                                      previousCommit,
-                                      upstreamCommit,
-                                      StringComparison.OrdinalIgnoreCase)
-                                  && !await IsAncestorAsync(
-                                          repository,
-                                          runner,
-                                          previousCommit,
-                                          upstreamCommit,
-                                          cancellationToken)
-                                      .ConfigureAwait(false);
+        bool remoteWasRewritten = false;
+        if (previousCommit is not null
+            && !string.Equals(
+                previousCommit,
+                upstreamCommit,
+                StringComparison.OrdinalIgnoreCase)
+            && !await IsAncestorAsync(
+                    repository,
+                    runner,
+                    previousCommit,
+                    upstreamCommit,
+                    cancellationToken)
+                .ConfigureAwait(false))
+        {
+            remoteWasRewritten = true;
+            await TryWriteRefAsync(
+                    repository,
+                    runner,
+                    rewriteMarkerRef,
+                    previousCommit,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else if (pendingRewriteBase is not null
+                 && !string.Equals(
+                     pendingRewriteBase,
+                     upstreamCommit,
+                     StringComparison.OrdinalIgnoreCase)
+                 && !await IsAncestorAsync(
+                         repository,
+                         runner,
+                         pendingRewriteBase,
+                         upstreamCommit,
+                         cancellationToken)
+                     .ConfigureAwait(false))
+        {
+            // The first check already moved the remote-tracking ref, but the user has not reset
+            // this copy yet. Keep offering the reset until they do or choose to keep the copy.
+            remoteWasRewritten = true;
+        }
+
+        if (pendingRewriteBase is not null
+            && await IsAncestorAsync(
+                    repository,
+                    runner,
+                    upstreamCommit,
+                    expectedCurrent.Commit,
+                    cancellationToken)
+                .ConfigureAwait(false))
+        {
+            // The local branch now contains the rewritten upstream, so the pending rewrite is done.
+            await TryDeleteRefAsync(repository, runner, rewriteMarkerRef, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         return new FetchedUpstream(
             upstreamCommit,
             relation,
             PreviousCommit: previousCommit,
             RemoteWasRewritten: remoteWasRewritten,
             UpstreamRef: fetchTarget.UpstreamRef);
+    }
+
+    private static string GetRewriteMarkerRef(string upstreamRef)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(upstreamRef));
+        return $"refs/beutl/upstream-rewrites/{Convert.ToHexString(hash)[..16].ToLowerInvariant()}";
+    }
+
+    private async Task TryWriteRefAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string refName,
+        string commit,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await runner.RunAsync(
+                repository,
+                ["update-ref", refName, commit],
+                GitCommandOptions.Local,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is GitOperationException
+                                   or IOException
+                                   or UnauthorizedAccessException)
+        {
+            LogWarningBestEffort(ex, "Could not remember the previous remote history.");
+        }
+    }
+
+    private async Task TryDeleteRefAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string refName,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await runner.RunAsync(
+                repository,
+                ["update-ref", "-d", refName],
+                GitCommandOptions.Local,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is GitOperationException
+                                   or IOException
+                                   or UnauthorizedAccessException)
+        {
+            LogWarningBestEffort(ex, "Could not clear the pending remote rewrite.");
+        }
     }
 
     private static async Task<PullFetchTarget> ResolvePullFetchTargetAsync(

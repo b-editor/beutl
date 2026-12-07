@@ -5312,6 +5312,17 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
             Assert.That(check.Rewritten.PreviousUpstreamCommit, Is.EqualTo(oldTip));
         });
 
+        // The check moved the remote-tracking ref, so a failed reset would otherwise hide the
+        // rewrite on the next check. The pending marker must keep offering the reset.
+        UpstreamRewriteCheck retry = await service.CheckUpstreamRewriteAsync(CancellationToken.None);
+        Assert.That(retry.Rewritten, Is.Not.Null);
+
+        await service.ClearPendingUpstreamRewriteAsync(
+            "refs/remotes/origin/main",
+            CancellationToken.None);
+        UpstreamRewriteCheck cleared = await service.CheckUpstreamRewriteAsync(CancellationToken.None);
+        Assert.That(cleared.Rewritten, Is.Null);
+
         // The check fetched the rewritten branch, so put the old remote-tracking value back to show
         // that the pull preflight detects the same rewrite independently.
         await RunGitAsync("update-ref", "refs/remotes/origin/main", oldTip);
@@ -5461,6 +5472,26 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
                 (await RunGitAsync("--git-dir", remoteRoot, "rev-parse", "refs/heads/main")).Stdout.Trim(),
                 Is.EqualTo(remoteMainBefore));
         });
+    }
+
+    [Test]
+    public async Task Lfs_purge_refuses_when_the_push_url_differs_from_the_fetch_url()
+    {
+        if (!await IsGitLfsAvailableAsync())
+        {
+            Assert.Ignore("Git LFS is not installed.");
+        }
+
+        await CreateLfsPurgeFixtureAsync();
+        string otherRoot = Path.Combine(CreateTemporaryDirectory(), "other.git");
+        await RunGitAsync("init", "--bare", otherRoot);
+        await RunGitAsync("config", "remote.origin.pushurl", otherRoot);
+        using var service = CreateService(locator: CreateInstalledLocator(lfsInstalled: true));
+
+        Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await service.PreviewUnusedLfsFilesAsync(
+                null,
+                CancellationToken.None));
     }
 
     [Test]

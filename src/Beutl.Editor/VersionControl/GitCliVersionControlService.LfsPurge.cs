@@ -24,6 +24,8 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
 
         progress?.Report(Strings.VersionControl_CheckingUnusedLfsFiles);
+        string pushUrl = await ResolveLfsPurgePushUrlAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
         await FetchOriginForLfsPurgeAsync(repository, runner, cancellationToken)
             .ConfigureAwait(false);
 
@@ -32,7 +34,7 @@ internal sealed partial class GitCliVersionControlService
                 .ConfigureAwait(false);
         if (refs.Count == 0)
         {
-            return new LfsPurgePreview([], 0, 0, [], []);
+            return new LfsPurgePreview([], 0, 0, [], [], pushUrl);
         }
 
         HashSet<string> tipPaths =
@@ -55,7 +57,7 @@ internal sealed partial class GitCliVersionControlService
             .ToArray();
         if (unusedPaths.Length == 0)
         {
-            return new LfsPurgePreview([], 0, 0, refs, []);
+            return new LfsPurgePreview([], 0, 0, refs, [], pushUrl);
         }
 
         var unusedPathSet = new HashSet<string>(unusedPaths, StringComparer.Ordinal);
@@ -88,7 +90,8 @@ internal sealed partial class GitCliVersionControlService
             unusedObjects.Length,
             unusedBytes,
             refs,
-            targets);
+            targets,
+            pushUrl);
     }
 
     private async Task<LfsPurgeResult> PurgeUnusedLfsFilesCoreAsync(
@@ -114,6 +117,17 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
         await EnsureNoLfsPurgeBackupsAsync(repository, runner, cancellationToken)
             .ConfigureAwait(false);
+        string currentPushUrl = await ResolveLfsPurgePushUrlAsync(
+                repository,
+                runner,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (preview.PushUrl.Length > 0
+            && !string.Equals(preview.PushUrl, currentPushUrl, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "The remote push URL changed while the LFS history rewrite was waiting for confirmation.");
+        }
 
         IReadOnlyList<LfsPurgeRefSnapshot> currentRefs =
             await GetLfsPurgeRefsAsync(repository, runner, cancellationToken)
@@ -134,6 +148,7 @@ internal sealed partial class GitCliVersionControlService
                 cancellationToken)
             .ConfigureAwait(false);
         bool rewritten = false;
+        IReadOnlyList<LfsPurgeRefSnapshot>? rewrittenRefs = null;
         try
         {
             await File.WriteAllBytesAsync(
@@ -150,27 +165,60 @@ internal sealed partial class GitCliVersionControlService
                     cancellationToken)
                 .ConfigureAwait(false);
             rewritten = true;
+            rewrittenRefs = await GetLfsPurgeRefsAsync(repository, runner, cancellationToken)
+                .ConfigureAwait(false);
 
             if (preview.PushTargets.Count > 0)
             {
+                if (preview.PushUrl.Length > 0)
+                {
+                    // Re-check right before the push, but print no URL: the configured one may carry
+                    // credentials that must not appear in the process list.
+                    string pushUrlBeforePush = await ResolveLfsPurgePushUrlAsync(
+                            repository,
+                            runner,
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
+                    if (!string.Equals(
+                            preview.PushUrl,
+                            pushUrlBeforePush,
+                            StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException(
+                            "The remote push URL changed while the LFS history rewrite was waiting for confirmation.");
+                    }
+                }
+
                 progress?.Report(Strings.VersionControl_ForcePushingLfsHistory);
-                await PushLfsPurgeRefsAsync(repository, runner, preview.PushTargets, cancellationToken)
+                await PushLfsPurgeRefsAsync(
+                        repository,
+                        runner,
+                        preview.PushTargets,
+                        CancellationToken.None)
                     .ConfigureAwait(false);
             }
         }
         catch (Exception ex)
         {
-            if (rewritten || await HasLfsPurgeOriginalRefsAsync(repository, runner, cancellationToken)
+            if (rewritten || await HasLfsPurgeOriginalRefsAsync(repository, runner, CancellationToken.None)
                     .ConfigureAwait(false))
             {
                 try
                 {
-                    await RestoreLfsPurgeRefsAsync(repository, runner, preview.Refs, cancellationToken)
+                    IReadOnlyList<LfsPurgeRefSnapshot> rewrittenSnapshots = rewrittenRefs
+                        ?? await GetLfsPurgeRefsAsync(repository, runner, CancellationToken.None)
+                            .ConfigureAwait(false);
+                    await RestoreLfsPurgeRefsAsync(
+                            repository,
+                            runner,
+                            preview.Refs,
+                            rewrittenSnapshots,
+                            CancellationToken.None)
                         .ConfigureAwait(false);
                     await ResetWorktreeAfterLfsPurgeFailureAsync(
                             repository,
                             runner,
-                            cancellationToken)
+                            CancellationToken.None)
                         .ConfigureAwait(false);
                 }
                 catch (Exception rollbackFailure)
@@ -228,6 +276,38 @@ internal sealed partial class GitCliVersionControlService
             preview.PushTargets.Count,
             prunedObjectCount,
             localCleanupFailed);
+    }
+
+    private static async Task<string> ResolveLfsPurgePushUrlAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CancellationToken cancellationToken)
+    {
+        GitCommandResult fetch = await runner.RunAsync(
+                repository,
+                ["remote", "get-url", "--all", "origin"],
+                GitCommandOptions.Local,
+                cancellationToken)
+            .ConfigureAwait(false);
+        string[] fetchUrls = fetch.Stdout
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(static line => line.Trim())
+            .Where(static line => line.Length > 0)
+            .ToArray();
+        IReadOnlyList<string> pushUrls = await GetOriginPushUrlsAsync(
+                repository,
+                runner,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (fetchUrls.Length != 1
+            || pushUrls.Count != 1
+            || !string.Equals(fetchUrls[0], pushUrls[0], StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                Strings.VersionControl_LfsPurgePushUrlMismatch);
+        }
+
+        return pushUrls[0];
     }
 
     private static async Task FetchOriginForLfsPurgeAsync(
@@ -685,24 +765,56 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         IReadOnlyList<LfsPurgeRefSnapshot> refs,
+        IReadOnlyList<LfsPurgeRefSnapshot> rewrittenRefs,
         CancellationToken cancellationToken)
     {
+        var rewritten = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (LfsPurgeRefSnapshot snapshot in rewrittenRefs)
+        {
+            rewritten[snapshot.RefName] = snapshot.ObjectName;
+        }
+
         List<Exception>? failures = null;
+        List<string>? conflicts = null;
         foreach (LfsPurgeRefSnapshot snapshot in refs)
         {
+            if (!rewritten.TryGetValue(snapshot.RefName, out string? rewrittenObject))
+            {
+                // The rewrite never touched this ref, so it has nothing to roll back.
+                continue;
+            }
+
             try
             {
+                // The expected old value makes Git refuse if another process moved the ref while the
+                // rewrite or push was running. Such a ref must keep the new value.
                 await runner.RunAsync(
                         repository,
-                        ["update-ref", snapshot.RefName, snapshot.ObjectName],
+                        [
+                            "update-ref",
+                            snapshot.RefName,
+                            snapshot.ObjectName,
+                            rewrittenObject,
+                        ],
                         GitCommandOptions.Local,
                         cancellationToken)
                     .ConfigureAwait(false);
+            }
+            catch (GitOperationException)
+            {
+                (conflicts ??= []).Add(snapshot.RefName);
             }
             catch (Exception ex)
             {
                 (failures ??= []).Add(ex);
             }
+        }
+
+        if (conflicts is not null)
+        {
+            throw new InvalidOperationException(
+                "These refs changed while the history rewrite was running, so they were left as they are: "
+                + string.Join(", ", conflicts));
         }
 
         if (failures is not null)

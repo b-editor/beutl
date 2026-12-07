@@ -113,6 +113,7 @@ internal partial class VersionControlCoordinator
                 if (!await ConfirmRewrittenUpstreamAsync(rewritten, cancellationToken))
                 {
                     _dismissedRewrite = (rewritten.UpstreamRef, rewritten.UpstreamCommit);
+                    await ClearPendingRewriteQuietlyAsync(rewritten);
                     return true;
                 }
 
@@ -153,6 +154,7 @@ internal partial class VersionControlCoordinator
         if (!await ConfirmRewrittenUpstreamAsync(rewritten, cancellationToken))
         {
             _dismissedRewrite = (rewritten.UpstreamRef, rewritten.UpstreamCommit);
+            await ClearPendingRewriteQuietlyAsync(rewritten);
             return new RemoteOpResult.Failed(string.Empty);
         }
 
@@ -235,6 +237,30 @@ internal partial class VersionControlCoordinator
             return new RemoteOpResult.Failed(string.Empty);
         }
 
+        CheckedOutBranchTip checkedBranch = await service.GetCheckedOutBranchTipAsync(
+            cancellationToken);
+        if (!string.Equals(checkedBranch.RefName, rewritten.LocalRef, StringComparison.Ordinal)
+            || !string.Equals(
+                checkedBranch.Commit,
+                rewritten.LocalCommit,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            PublishNotification(() =>
+                _notifications.ShowWarning(
+                    Strings.VersionControl,
+                    Strings.VersionControl_RewrittenUpstreamBranchChanged));
+            return new RemoteOpResult.Failed(string.Empty);
+        }
+
+        if (!await service.IsOutsideProjectCleanAsync(cancellationToken))
+        {
+            PublishNotification(() =>
+                _notifications.ShowWarning(
+                    Strings.VersionControl,
+                    Strings.VersionControl_RewrittenUpstreamOutsideProjectChanges));
+            return new RemoteOpResult.Failed(string.Empty);
+        }
+
         using IDisposable editorSuspension = Workspace.SuspendEditors();
         if (!await TrySaveOpenProjectAsync(project, cancellationToken))
         {
@@ -297,6 +323,36 @@ internal partial class VersionControlCoordinator
             return new RemoteOpResult.Failed(GetErrorText(ex));
         }
 
+        // A switch by another Git client after the prompt must not reset the wrong branch.
+        CheckedOutBranchTip branchAfterClose;
+        try
+        {
+            branchAfterClose = await service.GetCheckedOutBranchTipAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to read the checked-out branch before resetting to the remote.");
+            return await ReopenAfterResetFailureAsync(
+                transition,
+                projectFile,
+                GetErrorText(ex));
+        }
+
+        if (!string.Equals(
+                branchAfterClose.RefName,
+                rewritten.LocalRef,
+                StringComparison.Ordinal))
+        {
+            PublishNotification(() =>
+                _notifications.ShowWarning(
+                    Strings.VersionControl,
+                    Strings.VersionControl_RewrittenUpstreamBranchChanged));
+            return await ReopenAfterResetFailureAsync(
+                transition,
+                projectFile,
+                string.Empty);
+        }
+
         RemoteOpResult result;
         try
         {
@@ -332,6 +388,45 @@ internal partial class VersionControlCoordinator
         }
 
         return result;
+    }
+
+    private async Task<RemoteOpResult> ReopenAfterResetFailureAsync(
+        ProjectService.ProjectTransitionScope transition,
+        string projectFile,
+        string message)
+    {
+        try
+        {
+            await ReopenProjectAsync(transition, projectFile);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to reopen the project after a reset precondition changed.");
+            return new RemoteOpResult.Failed(
+                string.IsNullOrEmpty(message)
+                    ? GetErrorText(ex)
+                    : string.Format(
+                        Strings.VersionControl_RecoveryFailed,
+                        message,
+                        GetErrorText(ex)));
+        }
+
+        return new RemoteOpResult.Failed(message);
+    }
+
+    private async Task ClearPendingRewriteQuietlyAsync(
+        RemoteOpResult.HistoryRewritten rewritten)
+    {
+        try
+        {
+            await GetTrackedBackend().ClearPendingUpstreamRewriteAsync(
+                rewritten.UpstreamRef,
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not clear the pending remote rewrite.");
+        }
     }
 
     private async Task<string?> CreateRewriteRecoveryBranchAsync(

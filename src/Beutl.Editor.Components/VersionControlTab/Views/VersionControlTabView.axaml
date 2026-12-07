@@ -161,6 +161,22 @@
                             IsVisible="{Binding HasRecoverableLock.Value}">
                         <TextBlock Text="{Binding StaleLockGuidance.Value}" TextWrapping="Wrap" />
                     </Border>
+                    <Border x:Name="LfsMaintenanceBanner"
+                            Margin="8,4"
+                            Padding="10,8"
+                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                            BorderThickness="3,0,0,0"
+                            CornerRadius="4"
+                            IsVisible="{Binding IsLfsMaintenanceRunning.Value}">
+                        <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
+                            <TextBlock Text="{Binding LfsMaintenanceMessage.Value}"
+                                       TextWrapping="Wrap" />
+                            <ProgressBar Grid.Row="1"
+                                         Height="3"
+                                         IsIndeterminate="True" />
+                        </Grid>
+                    </Border>
                 </StackPanel>
 
                 <Grid Grid.Row="2">
@@ -255,10 +271,14 @@
                                         <ui:FAMenuFlyoutItem Command="{Binding OpenOnWebCommand}"
                                                              IsVisible="{Binding IsHostedGitRemote.Value}"
                                                              Text="{x:Static lang:Strings.HostedGit_OpenOnWeb}" />
+                                        <ui:FAMenuFlyoutSeparator IsVisible="{Binding IsLfsAvailable.Value}" />
                                         <ui:FAMenuFlyoutItem x:Name="DeleteUnusedLfsFilesMenuItem"
                                                              usage:UsageTracking.Feature="VersionControl.DeleteUnusedLfsFilesCommand"
                                                              Command="{Binding DeleteUnusedLfsFilesCommand}"
                                                              Text="{x:Static lang:Strings.VersionControl_DeleteUnusedLfsFiles}">
+                                            <ui:FAMenuFlyoutItem.IconSource>
+                                                <icons:FluentIconSource Icon="Delete" />
+                                            </ui:FAMenuFlyoutItem.IconSource>
                                             <ui:FAMenuFlyoutItem.IsVisible>
                                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                     <Binding Path="IsLfsAvailable.Value" />
@@ -266,10 +286,13 @@
                                                 </MultiBinding>
                                             </ui:FAMenuFlyoutItem.IsVisible>
                                         </ui:FAMenuFlyoutItem>
-                                        <ui:FAMenuFlyoutItem x:Name="DeleteUnusedLfsFilesFromRemoteMenuItem"
+                                        <ui:FAMenuFlyoutItem x:Name="CompactHistoryMenuItem"
                                                              usage:UsageTracking.Feature="VersionControl.DeleteUnusedLfsFilesFromRemoteCommand"
                                                              Command="{Binding DeleteUnusedLfsFilesFromRemoteCommand}"
-                                                             Text="{x:Static lang:Strings.VersionControl_DeleteUnusedLfsFilesFromRemote}">
+                                                             Text="{x:Static lang:Strings.VersionControl_CompactHistory}">
+                                            <ui:FAMenuFlyoutItem.IconSource>
+                                                <icons:FluentIconSource Icon="History" />
+                                            </ui:FAMenuFlyoutItem.IconSource>
                                             <ui:FAMenuFlyoutItem.IsVisible>
                                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                     <Binding Path="IsLfsAvailable.Value" />

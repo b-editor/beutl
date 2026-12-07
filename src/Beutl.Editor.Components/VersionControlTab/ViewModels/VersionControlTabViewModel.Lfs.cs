@@ -38,9 +38,12 @@ internal partial class VersionControlTabViewModel
             if (IsCurrentService(service, revision, cancellationToken))
             {
                 StatusMessage.Value = message;
+                LfsMaintenanceMessage.Value = message;
             }
         }));
 
+        IsLfsMaintenanceRunning.Value = true;
+        LfsMaintenanceMessage.Value = Strings.VersionControl_DeletingUnusedLfsFiles;
         try
         {
             LfsPruneResult? result = await coordinator.PruneLfsFilesAsync(
@@ -81,6 +84,10 @@ internal partial class VersionControlTabViewModel
             _logger.LogError(ex, "Deleting unused LFS files failed.");
             Notifications.ShowError(Strings.VersionControl_ErrorTitle, ex.Message);
         }
+        finally
+        {
+            IsLfsMaintenanceRunning.Value = false;
+        }
     }
 
     public async Task PurgeUnusedLfsFilesFromRemoteAsync()
@@ -99,9 +106,12 @@ internal partial class VersionControlTabViewModel
             if (IsCurrentService(service, revision, cancellationToken))
             {
                 StatusMessage.Value = message;
+                LfsMaintenanceMessage.Value = message;
             }
         }));
 
+        IsLfsMaintenanceRunning.Value = true;
+        LfsMaintenanceMessage.Value = Strings.VersionControl_PurgingLfsHistory;
         try
         {
             await coordinator.PurgeUnusedLfsFilesFromRemoteAsync(
@@ -123,6 +133,10 @@ internal partial class VersionControlTabViewModel
 
             _logger.LogError(ex, "Deleting unused LFS files from the remote failed.");
             Notifications.ShowError(Strings.VersionControl_ErrorTitle, ex.Message);
+        }
+        finally
+        {
+            IsLfsMaintenanceRunning.Value = false;
         }
     }
 }

@@ -26,8 +26,6 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
     private TaskCompletionSource<bool>? _completion;
     private Func<bool>? _canConfirm;
     private bool _confirmOnEnter;
-    private string? _acceptText;
-    private string? _dismissText;
 
     public VersionControlPickerFlyout()
     {
@@ -109,23 +107,11 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         string title,
         string message)
     {
-        return ShowConfirmationAsync(anchor, title, message, acceptText: null, dismissText: null);
-    }
-
-    public Task<bool> ShowConfirmationAsync(
-        Control anchor,
-        string title,
-        string message,
-        string? acceptText,
-        string? dismissText)
-    {
         ResetPendingRequest();
         ConfigureContent(title);
         MessageTextBlock.Text = message;
         MessageTextBlock.IsVisible = true;
         _confirmOnEnter = false;
-        _acceptText = acceptText;
-        _dismissText = dismissText;
         return ShowAsync(anchor, static () => true);
     }
 
@@ -184,7 +170,6 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         base.OnOpening(args);
         Dispatcher.UIThread.Post(() =>
         {
-            ApplyConfirmationLabels();
             if (PrimaryTextBox.IsVisible)
             {
                 PrimaryTextBox.Focus();
@@ -221,8 +206,6 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         SecondaryTextBox.Text = null;
         SecondaryTextBox.IsVisible = false;
         _confirmOnEnter = false;
-        _acceptText = null;
-        _dismissText = null;
     }
 
     private async Task<bool> ShowAsync(
@@ -240,8 +223,6 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         try
         {
             ShowAt(anchor);
-            ApplyConfirmationLabels();
-            Dispatcher.UIThread.Post(ApplyConfirmationLabels, DispatcherPriority.Loaded);
         }
         catch
         {
@@ -287,32 +268,6 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         object args)
     {
         Complete(confirmed: false, hide: true);
-    }
-
-    private void ApplyConfirmationLabels()
-    {
-        if (Presenter is null)
-        {
-            return;
-        }
-
-        if (_acceptText is not null)
-        {
-            FindButton("AcceptButton")?.Content = _acceptText;
-        }
-
-        if (_dismissText is not null)
-        {
-            FindButton("DismissButton")?.Content = _dismissText;
-        }
-    }
-
-    private Button? FindButton(string name)
-    {
-        return Presenter?
-            .GetVisualDescendants()
-            .OfType<Button>()
-            .FirstOrDefault(button => button.Name == name);
     }
 
     private void ResetPendingRequest()

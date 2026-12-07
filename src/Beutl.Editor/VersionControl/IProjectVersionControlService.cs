@@ -92,6 +92,14 @@ internal interface IProjectVersionControlBackend :
     /// </summary>
     Task<UpstreamRewriteCheck> CheckUpstreamRewriteAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Forgets a pending remote rewrite after the user chooses to keep this copy. Without this, the
+    /// same reset prompt would return on the next check.
+    /// </summary>
+    Task ClearPendingUpstreamRewriteAsync(
+        string upstreamRef,
+        CancellationToken cancellationToken);
+
     // Without a watcher, status changes made outside Beutl show only after its next operation.
     Exception? RepositoryWatcherFailure { get; }
 
@@ -232,6 +240,12 @@ internal interface IProjectVersionControlTransaction
     Task<RemoteOpResult> ResetCheckedOutBranchAsync(
         string upstreamCommit,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether the repository has no uncommitted changes outside this project's pathspec. A reset
+    /// rewrites the whole worktree, so a nested project must not erase a sibling's work.
+    /// </summary>
+    Task<bool> IsOutsideProjectCleanAsync(CancellationToken cancellationToken);
 }
 
 internal enum LfsPrefetchScope

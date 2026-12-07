@@ -87,5 +87,8 @@ internal sealed partial class GitCliVersionControlService
             string upstreamCommit,
             CancellationToken cancellationToken)
             => _service.ResetCheckedOutBranchCoreAsync(upstreamCommit, cancellationToken);
+
+        public Task<bool> IsOutsideProjectCleanAsync(CancellationToken cancellationToken)
+            => _service.IsOutsideProjectCleanCoreAsync(cancellationToken);
     }
 }
