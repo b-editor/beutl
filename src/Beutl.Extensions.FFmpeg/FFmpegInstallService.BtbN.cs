@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics;
+using System.Globalization;
 using System.IO.Compression;
+using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -8,8 +10,26 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Extensions.FFmpeg;
 
+internal sealed class GitHubRateLimitException(DateTimeOffset? resetAt)
+    : Exception("The GitHub API rate limit was exceeded.")
+{
+    // Null when GitHub sent no usable reset information.
+    public DateTimeOffset? ResetAt { get; } = resetAt;
+}
+
 public partial class FFmpegInstallService
 {
+    private const string GitHubLatestAssetsPageUrl =
+        "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/expanded_assets/latest";
+
+    private const string GitHubLatestDownloadUrlPrefix =
+        "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/";
+
+    // The release page lists each asset as a link to .../releases/download/latest/<name>.
+    private static readonly Regex s_assetLinkRegex = new(
+        @"/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/(?<name>[^""'?#<>]+)",
+        RegexOptions.Compiled);
+
     private static Regex? GetAssetNameRegex()
     {
         if (OperatingSystem.IsWindows())
@@ -42,11 +62,17 @@ public partial class FFmpegInstallService
 
         try
         {
-            client.DefaultRequestHeaders.Add("User-Agent", "Beutl");
-            client.DefaultRequestHeaders.Add("Accept", "application/vnd.github+json");
-
             _logger.LogInformation("Fetching releases from GitHub API");
-            GitHubRelease[]? releases = await client.GetFromJsonAsync<GitHubRelease[]>(GitHubReleasesApiUrl, ct);
+            using var request = new HttpRequestMessage(HttpMethod.Get, GitHubReleasesApiUrl);
+            request.Headers.UserAgent.ParseAdd("Beutl");
+            request.Headers.Accept.ParseAdd("application/vnd.github+json");
+
+            using HttpResponseMessage response = await client.SendAsync(request, ct);
+            if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+                throw new GitHubRateLimitException(GetRateLimitResetAt(response));
+            response.EnsureSuccessStatusCode();
+
+            GitHubRelease[]? releases = await response.Content.ReadFromJsonAsync<GitHubRelease[]>(ct);
             if (releases == null)
                 return null;
 
@@ -69,27 +95,108 @@ public partial class FFmpegInstallService
             _logger.LogWarning("No matching FFmpeg n8.0 asset found in releases");
             return null;
         }
+        catch (GitHubRateLimitException ex)
+        {
+            // Unauthenticated API requests are limited per IP, so a shared address can exhaust the
+            // quota. The release page lists the same assets without using it.
+            _logger.LogWarning(ex, "GitHub API rate limit reached, reading the release page instead");
+
+            GitHubAsset? asset = await TryFindAssetFromReleasePageAsync(client, regex, ct);
+            if (asset != null)
+                return asset;
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to fetch releases from GitHub API");
             return null;
         }
-        finally
+    }
+
+    private async Task<GitHubAsset?> TryFindAssetFromReleasePageAsync(
+        HttpClient client, Regex regex, CancellationToken ct)
+    {
+        try
         {
-            client.DefaultRequestHeaders.Remove("User-Agent");
-            client.DefaultRequestHeaders.Remove("Accept");
+            using var request = new HttpRequestMessage(HttpMethod.Get, GitHubLatestAssetsPageUrl);
+            request.Headers.UserAgent.ParseAdd("Beutl");
+            request.Headers.Accept.ParseAdd("text/html");
+
+            using HttpResponseMessage response = await client.SendAsync(request, ct);
+            response.EnsureSuccessStatusCode();
+            string html = await response.Content.ReadAsStringAsync(ct);
+
+            foreach (Match match in s_assetLinkRegex.Matches(html))
+            {
+                string name = WebUtility.HtmlDecode(match.Groups["name"].Value);
+                if (!regex.IsMatch(name))
+                    continue;
+
+                _logger.LogInformation("Found FFmpeg asset on the release page: {Name}", name);
+                return new GitHubAsset
+                {
+                    Name = name,
+                    BrowserDownloadUrl = GitHubLatestDownloadUrlPrefix + name,
+                };
+            }
+
+            _logger.LogWarning("No matching FFmpeg asset found on the release page");
+            return null;
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to read the release page");
+            return null;
+        }
+    }
+
+    private static DateTimeOffset? GetRateLimitResetAt(HttpResponseMessage response)
+    {
+        if (response.Headers.RetryAfter is { } retryAfter)
+        {
+            if (retryAfter.Delta is { } delta)
+                return DateTimeOffset.UtcNow + delta;
+            if (retryAfter.Date is { } date)
+                return date;
+        }
+
+        if (response.Headers.TryGetValues("x-ratelimit-reset", out IEnumerable<string>? values)
+            && long.TryParse(values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds)
+            && seconds > 0)
+        {
+            return DateTimeOffset.FromUnixTimeSeconds(seconds);
+        }
+
+        return null;
     }
 
     private async Task InstallFromBtbNBuildsAsync(HttpClient client)
     {
         CancellationToken ct = _cts.Token;
 
-        // 1. Get download URL from GitHub API
+        // 1. Resolve the download URL (GitHub API, or the release page when the API is rate limited)
         ProgressTextChanged?.Invoke(Strings.Fetching_release_information);
         IndeterminateChanged?.Invoke(true);
 
-        GitHubAsset? asset = await FindAssetAsync(client, ct);
+        GitHubAsset? asset;
+        try
+        {
+            asset = await FindAssetAsync(client, ct);
+        }
+        catch (GitHubRateLimitException ex)
+        {
+            _logger.LogWarning(ex, "Failed to get download URL for FFmpeg because the GitHub API is rate limited");
+            ProgressTextChanged?.Invoke(ex.ResetAt is { } resetAt
+                ? string.Format(Strings.Failed_to_find_FFmpeg_release_rate_limited, resetAt.ToLocalTime().ToString("t"))
+                : Strings.Failed_to_find_FFmpeg_release_rate_limited_unknown);
+            Completed?.Invoke(false);
+            return;
+        }
+
         if (asset?.BrowserDownloadUrl == null)
         {
             _logger.LogError("Failed to get download URL for FFmpeg");

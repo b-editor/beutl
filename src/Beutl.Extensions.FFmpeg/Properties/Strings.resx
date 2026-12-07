@@ -138,6 +138,12 @@
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
     <value>Failed to find FFmpeg release. Unsupported platform or network error.</value>
   </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
+    <value>GitHub is rate limiting requests. Try again after {0}.</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited_unknown" xml:space="preserve">
+    <value>GitHub is rate limiting requests. Try again later.</value>
+  </data>
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>Installing FFmpeg via Homebrew...</value>
   </data>

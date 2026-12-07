@@ -80,6 +80,12 @@
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
     <value>找不到 FFmpeg 发布版本。平台不受支持或网络错误。</value>
   </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
+    <value>GitHub 正在限制请求。请在 {0} 之后重试。</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited_unknown" xml:space="preserve">
+    <value>GitHub 正在限制请求。请稍后重试。</value>
+  </data>
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>正在通过 Homebrew 安装 FFmpeg...</value>
   </data>

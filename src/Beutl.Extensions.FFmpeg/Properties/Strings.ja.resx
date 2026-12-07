@@ -138,6 +138,12 @@
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
     <value>FFmpegリリースが見つかりませんでした。プラットフォームがサポートされていないか、ネットワークエラーが発生しました。</value>
   </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
+    <value>GitHub APIのレート制限に達しました。{0}以降に再試行してください。</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited_unknown" xml:space="preserve">
+    <value>GitHub APIのレート制限に達しました。しばらく待ってから再試行してください。</value>
+  </data>
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>Homebrewを使用してFFmpegをインストール中...</value>
   </data>
