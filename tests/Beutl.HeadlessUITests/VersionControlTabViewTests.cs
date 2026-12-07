@@ -159,6 +159,10 @@ public class VersionControlTabViewTests
                 Assert.That(item.Command, Is.SameAs(tab.ViewModel.DeleteUnusedLfsFilesCommand));
                 Assert.That(item.IsEnabled, Is.True);
             });
+            HeadlessCapture.SaveIfRequested(
+                item,
+                nameof(VersionControlTabViewTests),
+                "delete-unused-lfs-menu");
 
             item.Command!.Execute(null);
             await WaitUntilAsync(() => tab.ViewModel.StatusMessage.Value == string.Format(
@@ -221,19 +225,30 @@ public class VersionControlTabViewTests
             var flyout = new VersionControlPickerFlyout();
             Task<bool> confirmation = flyout.ShowConfirmationAsync(
                 anchor,
-                "Title",
-                "Message",
-                "Reset to Remote",
-                "Keep This Copy");
+                Strings.VersionControl_RewrittenUpstreamTitle,
+                string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_RewrittenUpstreamConfirmationFormat,
+                    "main"),
+                Strings.VersionControl_ResetToRewrittenRemote,
+                Strings.VersionControl_KeepThisCopy);
             HeadlessTestHelpers.Render();
 
             Button accept = GetPickerButton(flyout, "AcceptButton");
             Button dismiss = GetPickerButton(flyout, "DismissButton");
             Assert.Multiple(() =>
             {
-                Assert.That(accept.Content, Is.EqualTo("Reset to Remote"));
-                Assert.That(dismiss.Content, Is.EqualTo("Keep This Copy"));
+                Assert.That(
+                    accept.Content,
+                    Is.EqualTo(Strings.VersionControl_ResetToRewrittenRemote));
+                Assert.That(
+                    dismiss.Content,
+                    Is.EqualTo(Strings.VersionControl_KeepThisCopy));
             });
+            HeadlessCapture.SaveIfRequested(
+                accept,
+                nameof(VersionControlTabViewTests),
+                "rewritten-history-confirmation");
 
             accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(await confirmation, Is.True);
