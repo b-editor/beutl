@@ -2,13 +2,20 @@
 
 namespace Beutl.Editor.Operations;
 
-public sealed class InsertCollectionRangeOperation<T> : CollectionChangeOperation<T>, ICollectionChangeOperation
+public sealed class InsertCollectionRangeOperation<T> : CollectionChangeOperation<T>, ICollectionChangeOperation,
+    ICollectionChangeKindSource
 {
     public required T[] Items { get; set; }
 
     public required int Index { get; set; }
 
     IEnumerable<object?> ICollectionChangeOperation.Items => Items.Cast<object?>();
+
+    CollectionChangeKind ICollectionChangeKindSource.Kind => CollectionChangeKind.Added;
+
+    int? ICollectionChangeKindSource.Index => Index;
+
+    int? ICollectionChangeKindSource.Count => Items.Length;
 
     protected override void ApplyTo(IList<T> list)
     {

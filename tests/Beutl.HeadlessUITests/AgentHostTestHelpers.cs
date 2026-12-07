@@ -23,11 +23,18 @@ internal static class AgentHostTestHelpers
     public static Task<McpClient> ConnectAsync(AgentHostEndpoint host, Guid? agentThreadId = null)
         => ConnectAsync(host.EndpointUri!, host.Token, agentThreadId);
 
-    public static async Task<McpClient> ConnectAsync(Uri endpoint, string token, Guid? agentThreadId = null)
+    public static async Task<McpClient> ConnectAsync(
+        Uri endpoint, string token, Guid? agentThreadId = null, IReadOnlyDictionary<string, string>? extraHeaders = null)
     {
         var headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + token };
         if (agentThreadId is { } threadId)
             headers[AgentHostPeerClient.AgentThreadHeader] = threadId.ToString("D");
+        if (extraHeaders is not null)
+        {
+            foreach (var (name, value) in extraHeaders)
+                headers[name] = value;
+        }
+
         return await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
         {
             Endpoint = endpoint,

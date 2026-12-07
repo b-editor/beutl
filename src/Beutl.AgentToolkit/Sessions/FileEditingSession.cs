@@ -349,7 +349,21 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
                 throw new SessionUnavailableException();
             }
 
-            action();
+            // A file session is its own actor; keep the external client that asked for the edit so a
+            // later read can tell its own work apart from the user's.
+            HistoryOrigin? ambient = HistoryOriginScope.Current;
+            HistoryOrigin origin = ambient switch
+            {
+                { Kind: HistoryOriginKind.ExternalMcp } external =>
+                    HistoryOrigin.ForFileSession(SessionId, external.ClientId, external.ClientName),
+                { Kind: HistoryOriginKind.FileSession } session when session.SessionId == SessionId => session,
+                _ => HistoryOrigin.ForFileSession(SessionId)
+            };
+
+            using (HistoryOriginScope.Enter(origin))
+            {
+                action();
+            }
         }
     }
 

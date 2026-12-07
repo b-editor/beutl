@@ -97,6 +97,26 @@ public sealed partial class HistoryManager : IDisposable
         }
     }
 
+    // Oldest first, newest last, so a caller reading forward sees edits in the order they were made.
+    internal HistoryTransaction[] GetUndoTransactionsSnapshot()
+    {
+        ThrowIfDisposed();
+        lock (_lock)
+        {
+            return [.. _undoStack.Reverse()];
+        }
+    }
+
+    // Next to redo first, matching what Redo would replay.
+    internal HistoryTransaction[] GetRedoTransactionsSnapshot()
+    {
+        ThrowIfDisposed();
+        lock (_lock)
+        {
+            return [.. _redoStack];
+        }
+    }
+
     public int CurrentIndex => _undoStack.Count;
 
     /// <summary>
@@ -261,6 +281,7 @@ public sealed partial class HistoryManager : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         FireBeforeMutation();
 
+        HistoryOrigin transactionOrigin = HistoryOriginScope.Current ?? HistoryOrigin.User;
         bool stateChanged = false;
         try
         {
@@ -271,7 +292,10 @@ public sealed partial class HistoryManager : IDisposable
                 _isolatedTransactionActive = true;
                 try
                 {
+                    // Pending edits keep their own origin: an agent transaction must not claim work
+                    // the user made before it started.
                     stateChanged |= CommitCurrentTransaction_NoLock(name: null, expression: null);
+                    _currentTransaction.Origin = transactionOrigin;
                     try
                     {
                         action();
@@ -345,6 +369,7 @@ public sealed partial class HistoryManager : IDisposable
     {
         transaction.Name = expression;
         transaction.DisplayName = name;
+        transaction.Timestamp = DateTimeOffset.UtcNow;
         _logger.LogDebug(
             "Committing transaction: {TransactionName} (ID: {TransactionId}, Operations: {OperationCount})",
             expression,
@@ -438,6 +463,10 @@ public sealed partial class HistoryManager : IDisposable
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(operation);
 
+        // A pending transaction belongs to the actor that started it; a different one commits it first.
+        HistoryOrigin currentOrigin = HistoryOriginScope.Current ?? HistoryOrigin.User;
+        bool committedPrevious = false;
+        bool sessionCompleted = false;
         lock (_lock)
         {
             if (HistoryReplay.IsActive)
@@ -447,11 +476,37 @@ public sealed partial class HistoryManager : IDisposable
             }
 
             if (IsInSessionScope_NoLock())
+            {
                 _activeSession!.Transaction.AddOperation(operation);
+            }
             else
+            {
+                if (!_currentTransaction.HasOperations)
+                {
+                    if (!_isolatedTransactionActive)
+                        _currentTransaction.Origin = currentOrigin;
+                }
+                else if (!_isolatedTransactionActive && _entryPublicationDepth == 0
+                         && _currentTransaction.Origin != currentOrigin)
+                {
+                    // Commit the earlier actor's work as its own entry before the new actor starts.
+                    // A yielding session must finish ahead of it so undo order stays chronological,
+                    // and an entry publication must not re-enter AddEntry by committing here.
+                    sessionCompleted = CompleteYieldingSessionBeforeCommit_NoLock();
+                    committedPrevious = CommitCurrentTransaction_NoLock(name: null, expression: null);
+                    _currentTransaction.Origin = currentOrigin;
+                }
+
                 _currentTransaction.AddOperation(operation);
+            }
+
             Interlocked.Increment(ref _changeVersion);
         }
+
+        if (committedPrevious || sessionCompleted)
+            NotifyStateChanged();
+        if (sessionCompleted)
+            DrainQueuedEdits();
     }
 
     public bool Undo() => MoveHistory(redo: false);
@@ -769,7 +824,12 @@ public sealed partial class HistoryManager : IDisposable
         _beforeMutationDispatch.Value = dispatch;
         try
         {
-            _beforeMutation.OnNext(System.Reactive.Unit.Default);
+            // A flushed debounced edit belongs to the user, not to an agent whose mutation is
+            // flushing it: a listener may record and commit its own pending work from here.
+            using (HistoryOriginScope.Enter(null))
+            {
+                _beforeMutation.OnNext(System.Reactive.Unit.Default);
+            }
         }
         finally
         {

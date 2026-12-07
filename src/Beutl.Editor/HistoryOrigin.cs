@@ -1,0 +1,94 @@
+namespace Beutl.Editor;
+
+public enum HistoryOriginKind
+{
+    User,
+    AgentTurn,
+    ExternalMcp,
+    FileSession
+}
+
+// Who authored a history transaction. The user, an agent thread, an external MCP client and a file
+// session are distinct actors, so a reader can tell a human's edit from its own earlier ones.
+public sealed record HistoryOrigin(
+    HistoryOriginKind Kind,
+    Guid? ThreadId = null,
+    Guid? TurnId = null,
+    string? ClientId = null,
+    string? ClientName = null,
+    string? SessionId = null)
+{
+    public static HistoryOrigin User { get; } = new(HistoryOriginKind.User);
+
+    public static HistoryOrigin ForAgentTurn(Guid threadId, Guid? turnId = null)
+        => new(HistoryOriginKind.AgentTurn, threadId, turnId);
+
+    public static HistoryOrigin ForExternalMcp(string? clientId = null, string? clientName = null)
+        => new(HistoryOriginKind.ExternalMcp, ClientId: clientId, ClientName: clientName);
+
+    public static HistoryOrigin ForFileSession(string sessionId, string? clientId = null, string? clientName = null)
+        => new(HistoryOriginKind.FileSession, ClientId: clientId, ClientName: clientName, SessionId: sessionId);
+
+    // Whether both origins come from the same author. A thread stays the same actor across its turns,
+    // so a later turn still recognizes the edits its earlier turns made.
+    public bool IsSameActor(HistoryOrigin? other)
+    {
+        if (other is null || Kind != other.Kind)
+            return false;
+
+        return Kind switch
+        {
+            HistoryOriginKind.User => true,
+            HistoryOriginKind.AgentTurn => ThreadId.HasValue && ThreadId == other.ThreadId,
+            HistoryOriginKind.ExternalMcp => IsSameExternalMcp(other),
+            HistoryOriginKind.FileSession => StringComparer.Ordinal.Equals(SessionId, other.SessionId),
+            _ => false
+        };
+    }
+
+    private bool IsSameExternalMcp(HistoryOrigin other)
+    {
+        bool hasClientId = !string.IsNullOrEmpty(ClientId);
+        bool otherHasClientId = !string.IsNullOrEmpty(other.ClientId);
+        if (hasClientId && otherHasClientId)
+            return StringComparer.Ordinal.Equals(ClientId, other.ClientId);
+
+        bool hasClientName = !string.IsNullOrEmpty(ClientName);
+        bool otherHasClientName = !string.IsNullOrEmpty(other.ClientName);
+        if (hasClientName && otherHasClientName)
+            return StringComparer.Ordinal.Equals(ClientName, other.ClientName);
+
+        // A direct HTTP client that sends no identity headers is one anonymous actor.
+        return !hasClientId && !otherHasClientId && !hasClientName && !otherHasClientName;
+    }
+}
+
+// The origin of the edit the current async call is making. It flows across awaits, so a tool call
+// that dispatches onto the editor's UI thread still records its edits as its own.
+internal static class HistoryOriginScope
+{
+    private static readonly AsyncLocal<HistoryOrigin?> s_current = new();
+
+    internal static HistoryOrigin? Current => s_current.Value;
+
+    internal static IDisposable Enter(HistoryOrigin? origin)
+    {
+        HistoryOrigin? previous = s_current.Value;
+        s_current.Value = origin;
+        return new Scope(previous);
+    }
+
+    private sealed class Scope(HistoryOrigin? previous) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            s_current.Value = previous;
+        }
+    }
+}

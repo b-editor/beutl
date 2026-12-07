@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text.Json;
+using Beutl.Editor;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -14,12 +15,16 @@ namespace Beutl.AgentToolkit.Live;
 // MCP token before any credential is sent to its port, then forwards MCP calls over its loopback
 // endpoint. Shared by the in-process instance router and by the stdio live MCP broker.
 public sealed class AgentHostPeerClient(
-    AgentHostInstanceRegistry registry, AgentHostInstanceAuthentication authentication, Guid? agentThreadId = null)
+    AgentHostInstanceRegistry registry, AgentHostInstanceAuthentication authentication, Guid? agentThreadId = null,
+    string? clientId = null)
 {
     public const string InstanceHeader = "X-Beutl-Instance-Id";
     public const string AgentThreadHeader = "X-Beutl-Agent-Thread-Id";
+    public const string AgentClientIdHeader = "X-Beutl-Agent-Client-Id";
+    public const string AgentClientNameHeader = "X-Beutl-Agent-Client-Name";
     public const string AgentThreadEnvironmentVariable = "BEUTL_AGENT_THREAD_ID";
     private static readonly TimeSpan s_connectionTimeout = TimeSpan.FromSeconds(2);
+    private const int MaxHeaderValueLength = 128;
 
     public AgentHostInstanceRegistration? Find(string instanceId)
         => registry.Read().FirstOrDefault(entry => entry.InstanceId == instanceId);
@@ -96,8 +101,7 @@ public sealed class AgentHostPeerClient(
             timeout.CancelAfter(s_connectionTimeout);
             if (!await AuthenticateAsync(registration, http, timeout.Token).ConfigureAwait(false))
                 return LiveToolResults.InstanceUnavailable(instanceId);
-            if (agentThreadId is { } threadId)
-                http.DefaultRequestHeaders.Add(AgentThreadHeader, threadId.ToString("D"));
+            AddOriginHeaders(http, server);
             await using McpClient client = await McpClient.CreateAsync(
                 transport, cancellationToken: timeout.Token).ConfigureAwait(false);
             await using IAsyncDisposable progress = client.RegisterNotificationHandler(
@@ -124,6 +128,54 @@ public sealed class AgentHostPeerClient(
             Endpoint = registration.EndpointUri,
             TransportMode = HttpTransportMode.StreamableHttp
         }, http);
+
+    // Tells the target who is editing: an agent thread keeps its thread identity across processes, and
+    // an external MCP client keeps the identity the broker or the caller gave it.
+    private void AddOriginHeaders(HttpClient http, McpServer server)
+    {
+        HistoryOrigin? current = HistoryOriginScope.Current;
+        HistoryOrigin? external = current is { Kind: HistoryOriginKind.ExternalMcp } ? current : null;
+        Guid? threadId = agentThreadId
+                         ?? (current is { Kind: HistoryOriginKind.AgentTurn, ThreadId: { } ambientThreadId }
+                             ? ambientThreadId
+                             : null);
+        if (threadId is { } id)
+        {
+            http.DefaultRequestHeaders.TryAddWithoutValidation(AgentThreadHeader, id.ToString("D"));
+            return;
+        }
+
+        string? resolvedClientId = SanitizeHeaderValue(clientId) ?? SanitizeHeaderValue(external?.ClientId);
+        string? resolvedClientName = SanitizeHeaderValue(server.ClientInfo?.Name) ?? SanitizeHeaderValue(external?.ClientName);
+        if (!string.IsNullOrEmpty(resolvedClientId))
+            http.DefaultRequestHeaders.TryAddWithoutValidation(AgentClientIdHeader, resolvedClientId);
+        if (!string.IsNullOrEmpty(resolvedClientName))
+            http.DefaultRequestHeaders.TryAddWithoutValidation(AgentClientNameHeader, resolvedClientName);
+    }
+
+    // Header values must not break the request: drop everything outside printable ASCII, keep one
+    // line, and cap the length. Non-ASCII and C1 control characters are dropped rather than kept,
+    // because not every header parser on the way accepts them.
+    internal static string? SanitizeHeaderValue(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var builder = new System.Text.StringBuilder(Math.Min(value.Length, MaxHeaderValueLength));
+        foreach (char c in value)
+        {
+            if (builder.Length >= MaxHeaderValueLength)
+                break;
+            if (c is >= ' ' and <= '~')
+                builder.Append(c);
+            else if ((c is '\r' or '\n' or '\t' or '\f' or '\v')
+                     && builder.Length > 0 && builder[^1] != ' ')
+                builder.Append(' ');
+        }
+
+        string sanitized = builder.ToString().Trim();
+        return sanitized.Length == 0 ? null : sanitized;
+    }
 
     private static HttpClient CreateHttpClient(string instanceId)
     {

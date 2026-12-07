@@ -2,7 +2,8 @@
 
 namespace Beutl.Editor.Operations;
 
-public sealed class MoveCollectionRangeOperation<T> : CollectionChangeOperation<T>, ICollectionChangeOperation
+public sealed class MoveCollectionRangeOperation<T> : CollectionChangeOperation<T>, ICollectionChangeOperation,
+    ICollectionChangeKindSource
 {
     public required int OldIndex { get; set; }
 
@@ -15,6 +16,14 @@ public sealed class MoveCollectionRangeOperation<T> : CollectionChangeOperation<
 
     // The moved items stay in the list, so they are not reported as added or removed.
     IEnumerable<object?> ICollectionChangeOperation.Items => [];
+
+    CollectionChangeKind ICollectionChangeKindSource.Kind => CollectionChangeKind.Moved;
+
+    int? ICollectionChangeKindSource.OldIndex => OldIndex;
+
+    int? ICollectionChangeKindSource.NewIndex => NewIndex;
+
+    int? ICollectionChangeKindSource.Count => Count;
 
     // Without the items, stale indexes fail as before instead of moving something else.
     private int GetDestination(IList<T> list, int index)

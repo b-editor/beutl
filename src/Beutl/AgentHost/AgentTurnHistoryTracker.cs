@@ -12,6 +12,9 @@ internal sealed class AgentTurnHistoryTracker
     private static readonly AsyncLocal<Turn?> s_requestTurn = new();
     private readonly ConcurrentDictionary<Guid, Turn> _activeTurns = new();
     private readonly ConditionalWeakTable<HistoryManager, Dictionary<Guid, long[]>> _committed = new();
+    // A turn can leave the undo stack entirely when the user undoes it and branches, so remember
+    // which threads edited a history even after their transactions are gone.
+    private readonly ConditionalWeakTable<HistoryManager, HashSet<Guid>> _editedThreads = new();
     private readonly ConditionalWeakTable<HistoryManager, IDisposable> _watches = new();
     // A scene's name outlives its history, which is collected after its editor closes, so a revert can still name it.
     private readonly Dictionary<Guid, List<(WeakReference<HistoryManager> History, string Scene)>> _turnScenes = [];
@@ -52,6 +55,7 @@ internal sealed class AgentTurnHistoryTracker
         foreach (var (history, _, transactions) in edited)
         {
             _committed.GetOrCreateValue(history)[turn.Id] = transactions;
+            _editedThreads.GetOrCreateValue(history).Add(turn.ThreadId);
             Watch(history);
         }
         if (edited.Count > 0)
@@ -73,6 +77,14 @@ internal sealed class AgentTurnHistoryTracker
         return _committed.TryGetValue(history, out var turns)
             && turns.TryGetValue(turnId, out var transactions)
             && history.CanUndoTransactions(transactions);
+    }
+
+    // Whether any finished turn of threadId left an edit in this history, even one the user has
+    // since undone and branched away, so a later turn can still notice its work was replaced.
+    internal bool HasThreadEdited(HistoryManager history, Guid threadId)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        return _editedThreads.TryGetValue(history, out HashSet<Guid>? threads) && threads.Contains(threadId);
     }
 
     internal AgentTurnRevertResult Revert(HistoryManager history, Guid turnId)

@@ -18,6 +18,10 @@ public sealed class HistoryTransaction
 
     public long Id { get; }
 
+    public HistoryOrigin Origin { get; internal set; } = HistoryOrigin.User;
+
+    public DateTimeOffset Timestamp { get; internal set; }
+
     internal bool HasUncertainFailure { get; private set; }
 
     private void ExecuteOperation(int index, bool apply)
