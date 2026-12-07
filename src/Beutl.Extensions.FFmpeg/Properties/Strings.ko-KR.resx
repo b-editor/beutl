@@ -80,6 +80,12 @@
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
     <value>FFmpeg 릴리스를 찾을 수 없습니다. 지원되지 않는 플랫폼 또는 네트워크 오류입니다.</value>
   </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
+    <value>GitHub가 요청을 제한하고 있습니다. {0} 이후에 다시 시도하세요.</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited_unknown" xml:space="preserve">
+    <value>GitHub가 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.</value>
+  </data>
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>Homebrew를 통해 FFmpeg를 설치하는 중...</value>
   </data>

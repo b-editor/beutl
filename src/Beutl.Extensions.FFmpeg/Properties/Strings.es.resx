@@ -80,6 +80,12 @@
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
     <value>No se pudo encontrar la versión de FFmpeg. Plataforma no compatible o error de red.</value>
   </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
+    <value>GitHub está limitando las solicitudes. Vuelve a intentarlo después de las {0}.</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited_unknown" xml:space="preserve">
+    <value>GitHub está limitando las solicitudes. Vuelve a intentarlo más tarde.</value>
+  </data>
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>Instalando FFmpeg mediante Homebrew...</value>
   </data>
