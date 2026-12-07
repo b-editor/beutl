@@ -217,17 +217,33 @@ public class VersionControlTabViewTests
 
         FAContentDialog dialog = VersionControlConfirmationDialog.CreateHistoryCompaction(preview);
 
+        var content = (StackPanel)dialog.Content!;
+        var message = (TextBlock)content.Children[0];
+        var details = (Expander)content.Children[1];
+        string detailsText = string.Join(
+            "\n",
+            ((StackPanel)details.Content!)
+                .Children
+                .OfType<TextBlock>()
+                .Select(block => block.Text));
         Assert.Multiple(() =>
         {
             Assert.That(dialog.Title, Is.EqualTo(Strings.VersionControl_CompactHistoryTitle));
             Assert.That(
-                ((TextBlock)dialog.Content!).Text,
+                message.Text,
                 Is.EqualTo(string.Format(
                     CultureInfo.CurrentCulture,
                     Strings.VersionControl_CompactHistoryConfirmationFormat,
                     9,
                     "1.5 KiB",
                     1)));
+            Assert.That(
+                details.Header,
+                Is.EqualTo(Strings.VersionControl_CompactHistoryDetails));
+            Assert.That(detailsText, Does.Contain("media/clip-1.png"));
+            Assert.That(
+                detailsText,
+                Does.Contain(Strings.VersionControl_LfsPurgeHostRetentionNotice));
             Assert.That(
                 dialog.PrimaryButtonText,
                 Is.EqualTo(Strings.VersionControl_CompactHistoryAction));

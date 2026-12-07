@@ -413,18 +413,12 @@ internal sealed partial class GitCliVersionControlService
                 .ConfigureAwait(false);
             if (commit is null)
             {
-                // A ref without a reflog still has a current value; keep the old fallback but only
-                // use it when the rewrite actually changed the ref.
-                commit = await TryResolveCommitAsync(
-                        repository,
-                        runner,
-                        original.RefName,
-                        cancellationToken)
-                    .ConfigureAwait(false);
+                // Without the exact value filter-branch produced, rolling this ref back could
+                // overwrite a change another client made. Leave it alone.
+                continue;
             }
 
-            if (commit is not null
-                && !string.Equals(commit, original.ObjectName, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(commit, original.ObjectName, StringComparison.OrdinalIgnoreCase))
             {
                 rewritten.Add(new LfsPurgeRefSnapshot(original.RefName, commit));
             }

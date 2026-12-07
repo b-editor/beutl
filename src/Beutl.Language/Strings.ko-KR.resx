@@ -3342,6 +3342,15 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>압축</value>
   </data>
+  <data name="VersionControl_CompactHistoryDetails" xml:space="preserve">
+    <value>세부 정보</value>
+  </data>
+  <data name="VersionControl_CompactHistoryAffectedFilesHeader" xml:space="preserve">
+    <value>영향받는 파일</value>
+  </data>
+  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
+    <value>외 {0}개</value>
+  </data>
   <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
     <value>Beutl Hosted Git는 참조되지 않는 LFS 객체를 약 7일의 유예 기간 후에 자동으로 삭제합니다. 다른 호스트는 참조되지 않는 객체를 가비지 컬렉션할 때까지 데이터를 보관할 수 있으며, 열린 풀 리퀘스트와 포크가 이전 객체를 계속 참조할 수 있습니다. GitHub에서는 저장 공간을 확보하려면 저장소를 삭제하고 다시 만들거나 지원팀에 문의해야 합니다.</value>
   </data>

@@ -3342,6 +3342,15 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>Compactar</value>
   </data>
+  <data name="VersionControl_CompactHistoryDetails" xml:space="preserve">
+    <value>Detalles</value>
+  </data>
+  <data name="VersionControl_CompactHistoryAffectedFilesHeader" xml:space="preserve">
+    <value>Archivos afectados</value>
+  </data>
+  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
+    <value>y {0} más</value>
+  </data>
   <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
     <value>Beutl Hosted Git elimina automáticamente los objetos LFS no referenciados tras un período de gracia de unos 7 días. Otros hosts pueden conservar los datos hasta que recolecten los objetos no referenciados; las solicitudes de extracción y los forks abiertos pueden mantener accesibles los objetos antiguos. GitHub requiere eliminar y recrear el repositorio, o contactar con soporte, para liberar el almacenamiento.</value>
   </data>

@@ -3087,6 +3087,15 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>Compact</value>
   </data>
+  <data name="VersionControl_CompactHistoryDetails" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="VersionControl_CompactHistoryAffectedFilesHeader" xml:space="preserve">
+    <value>Affected files</value>
+  </data>
+  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
   <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
     <value>Beutl Hosted Git deletes unreferenced LFS objects automatically after a grace period of about 7 days. Other hosts may keep the data until they garbage-collect unreferenced objects; open pull requests and forks can keep the old objects reachable. GitHub requires deleting and recreating the repository, or contacting support, to free the storage.</value>
   </data>

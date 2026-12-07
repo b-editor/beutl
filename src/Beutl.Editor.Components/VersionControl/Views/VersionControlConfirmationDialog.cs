@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Beutl.Editor.VersionControl;
@@ -15,7 +16,7 @@ internal static class VersionControlConfirmationDialog
     {
         return Create(
             Strings.VersionControl_LocalLfsCleanupTitle,
-            Strings.VersionControl_LocalLfsCleanupSummary,
+            CreateMessage(Strings.VersionControl_LocalLfsCleanupSummary),
             Strings.VersionControl_LocalLfsCleanupAction,
             Strings.Cancel);
     }
@@ -29,9 +30,22 @@ internal static class VersionControlConfirmationDialog
             preview.Paths.Count,
             FormatBytes(preview.ObjectSizeBytes),
             preview.PushTargets.Count);
+        var content = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                CreateMessage(message),
+                new Expander
+                {
+                    Header = Strings.VersionControl_CompactHistoryDetails,
+                    Content = CreateCompactionDetails(preview),
+                },
+            },
+        };
         return Create(
             Strings.VersionControl_CompactHistoryTitle,
-            message,
+            content,
             Strings.VersionControl_CompactHistoryAction,
             Strings.Cancel);
     }
@@ -46,29 +60,81 @@ internal static class VersionControlConfirmationDialog
             GitRefName.GetShortName(rewritten.UpstreamRef));
         return Create(
             Strings.VersionControl_RewrittenUpstreamTitle,
-            message,
+            CreateMessage(message),
             Strings.VersionControl_ResetToRewrittenRemote,
             Strings.VersionControl_KeepThisCopy);
     }
 
     private static FAContentDialog Create(
         string title,
-        string message,
+        Control content,
         string primaryText,
         string closeText)
     {
         return new FAContentDialog
         {
             Title = title,
-            Content = new TextBlock
-            {
-                Text = message,
-                TextWrapping = TextWrapping.Wrap,
-            },
+            Content = content,
             PrimaryButtonText = primaryText,
             CloseButtonText = closeText,
             DefaultButton = FAContentDialogButton.Primary,
         };
+    }
+
+    private static TextBlock CreateMessage(string message)
+    {
+        return new TextBlock
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+        };
+    }
+
+    private static Control CreateCompactionDetails(LfsPurgePreview preview)
+    {
+        var details = new StackPanel { Spacing = 6 };
+        details.Children.Add(new TextBlock
+        {
+            Text = Strings.VersionControl_CompactHistoryAffectedFilesHeader,
+            FontWeight = FontWeight.SemiBold,
+        });
+        const int MaxListedPaths = 6;
+        foreach (string path in preview.Paths.Take(MaxListedPaths))
+        {
+            details.Children.Add(new TextBlock
+            {
+                Text = path,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.NoWrap,
+                FontFamily = new FontFamily("Consolas, Menlo, monospace"),
+                FontSize = 12,
+            });
+        }
+
+        int remaining = preview.Paths.Count - MaxListedPaths;
+        if (remaining > 0)
+        {
+            details.Children.Add(new TextBlock
+            {
+                Text = string.Format(
+                    CultureInfo.CurrentCulture,
+                    Strings.VersionControl_CompactHistoryMorePathsFormat,
+                    remaining),
+            });
+        }
+
+        var notice = new TextBlock
+        {
+            Text = Strings.VersionControl_LfsPurgeHostRetentionNotice,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            Margin = new Thickness(0, 6, 0, 0),
+        };
+        notice[!TextBlock.ForegroundProperty] =
+            new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(
+                "TextFillColorSecondaryBrush");
+        details.Children.Add(notice);
+        return details;
     }
 
     private static string FormatBytes(long bytes)

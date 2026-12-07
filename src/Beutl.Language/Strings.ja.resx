@@ -3081,6 +3081,15 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>圧縮する</value>
   </data>
+  <data name="VersionControl_CompactHistoryDetails" xml:space="preserve">
+    <value>詳細</value>
+  </data>
+  <data name="VersionControl_CompactHistoryAffectedFilesHeader" xml:space="preserve">
+    <value>対象のファイル</value>
+  </data>
+  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
+    <value>ほか {0} 個</value>
+  </data>
   <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
     <value>Beutl Hosted Git では、参照されなくなった LFS オブジェクトは約 7 日の猶予期間の後に自動的に削除されます。その他のホストは、未参照のオブジェクトをガベージコレクションするまでデータを保持する場合があります。開いているプルリクエストやフォークは古いオブジェクトを参照したままにすることがあります。GitHub では、ストレージを解放するためにリポジトリの削除と再作成、またはサポートへの連絡が必要です。</value>
   </data>

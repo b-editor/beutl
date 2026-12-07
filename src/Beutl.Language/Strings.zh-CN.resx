@@ -3342,6 +3342,15 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_CompactHistoryAction" xml:space="preserve">
     <value>压缩</value>
   </data>
+  <data name="VersionControl_CompactHistoryDetails" xml:space="preserve">
+    <value>详细信息</value>
+  </data>
+  <data name="VersionControl_CompactHistoryAffectedFilesHeader" xml:space="preserve">
+    <value>受影响的文件</value>
+  </data>
+  <data name="VersionControl_CompactHistoryMorePathsFormat" xml:space="preserve">
+    <value>另有 {0} 个</value>
+  </data>
   <data name="VersionControl_LfsPurgeHostRetentionNotice" xml:space="preserve">
     <value>Beutl Hosted Git 会在约 7 天的宽限期后自动删除未被引用的 LFS 对象。其他托管服务可能会保留数据，直到回收未被引用的对象；打开的拉取请求和复刻可能会使旧对象保持可访问。在 GitHub 上，需要删除并重新创建仓库，或联系支持人员，才能释放存储空间。</value>
   </data>
