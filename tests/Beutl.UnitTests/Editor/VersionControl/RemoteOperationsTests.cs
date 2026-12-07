@@ -310,6 +310,72 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task Push_repairs_a_half_written_upstream()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        using var service = CreateService();
+        await service.SetRemoteAsync(remoteRoot, CancellationToken.None);
+        await RunGitAsync("config", "--local", "branch.main.remote", "origin");
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+        string remote = (await RunGitAsync("config", "--local", "--get", "branch.main.remote")).Stdout.Trim();
+        string merge = (await RunGitAsync("config", "--local", "--get", "branch.main.merge")).Stdout.Trim();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(remote, Is.EqualTo("origin"));
+            Assert.That(merge, Is.EqualTo("refs/heads/main"));
+        });
+    }
+
+    [Test]
+    public async Task Push_succeeds_when_setting_the_upstream_fails()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        var runner = new FailingUpstreamRunner(CreateRunner());
+        using var service = CreateService(runner: runner);
+        await service.SetRemoteAsync(remoteRoot, CancellationToken.None);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+        GitOperationException? remote = await Assert.ThrowsAsync<GitOperationException>(
+            () => RunGitAsync("config", "--local", "--get", "branch.main.remote"));
+        GitOperationException? merge = await Assert.ThrowsAsync<GitOperationException>(
+            () => RunGitAsync("config", "--local", "--get", "branch.main.merge"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(remote!.ExitCode, Is.EqualTo(1));
+            Assert.That(merge!.ExitCode, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Hosted_push_retries_after_a_pushInsteadOf_rewrite()
+    {
+        await CommitFileAsync("project.bep", "initial\n", "initial");
+        string remoteRoot = await CreateBareRemoteAsync();
+        const string hostedUrl = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", remoteRoot);
+        await RunGitAsync("config", "--local", $"url.{hostedUrl}.pushInsteadOf", remoteRoot);
+        var runner = new FirstPushRejectedRunner(CreateRunner(),
+            """error transferring "563b": [2] Hosted Git did not accept an LFS part""",
+            succeedAfterFirst: true);
+        using var service = CreateService(runner: runner);
+
+        RemoteOpResult result = await service.PushAsync(progress: null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(runner.PushArguments, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
     public void Hosted_remote_classification_accepts_advertised_origins()
     {
         Assert.Multiple(() =>
@@ -1329,7 +1395,8 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     }
 
     private sealed class FirstPushRejectedRunner(
-        IGitCliRunner inner, string stderr, string? reportedPushUrl = null) : DelegatingGitCliRunner(inner)
+        IGitCliRunner inner, string stderr, string? reportedPushUrl = null, bool succeedAfterFirst = false)
+        : DelegatingGitCliRunner(inner)
     {
         private int _pushCount;
 
@@ -1357,6 +1424,30 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
             if (Interlocked.Increment(ref _pushCount) == 1)
             {
                 throw new GitOperationException(128, stderr);
+            }
+
+            return succeedAfterFirst
+                ? new GitCommandResult(0, "", "")
+                : await base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+        }
+    }
+
+    private sealed class FailingUpstreamRunner(IGitCliRunner inner) : DelegatingGitCliRunner(inner)
+    {
+        public override async Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null)
+        {
+            if (arguments.Count >= 5
+                && arguments[0] == "config"
+                && arguments[1] == "--local"
+                && arguments[2] == "--replace-all"
+                && arguments[3].EndsWith(".merge", StringComparison.Ordinal))
+            {
+                throw new GitOperationException(1, "config lock");
             }
 
             return await base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);

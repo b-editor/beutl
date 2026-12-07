@@ -171,6 +171,12 @@ internal sealed partial class GitCliVersionControlService
                 && IsValidLocalBranchRef(upstream.RemoteRef)
                 ? upstream.RemoteRef
                 : $"refs/heads/{branchName}";
+            // A config write interrupted between the remote and merge keys leaves a non-null
+            // upstream that the next push would otherwise accept. Repair that half too.
+            bool needsUpstream = upstream is null
+                || upstream.RemoteName.Length == 0
+                || (string.Equals(upstream.RemoteName, "origin", StringComparison.Ordinal)
+                    && upstream.RemoteRef.Length == 0);
             var arguments = new List<string>(s_lfsUploadAgentOverrides)
             {
                 "push",
@@ -215,10 +221,19 @@ internal sealed partial class GitCliVersionControlService
                 }
             }
 
-            if (upstream is null)
+            if (needsUpstream)
             {
-                await SetPushUpstreamAsync(repository, runner, branchName, remoteRef, cancellationToken)
-                    .ConfigureAwait(false);
+                try
+                {
+                    // The push has already completed; a local config lock must not turn it into a
+                    // canceled or failed operation. The next push repairs the tracking if this fails.
+                    await SetPushUpstreamAsync(repository, runner, branchName, remoteRef, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    LogWarningBestEffort(ex, "Failed to set the push upstream after a completed push.");
+                }
             }
 
             await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
@@ -238,16 +253,47 @@ internal sealed partial class GitCliVersionControlService
         string remoteRef,
         CancellationToken cancellationToken)
     {
-        await runner.RunAsync(
-            repository,
-            ["config", "--local", "--replace-all", $"branch.{branchName}.remote", "origin"],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
-        await runner.RunAsync(
-            repository,
-            ["config", "--local", "--replace-all", $"branch.{branchName}.merge", remoteRef],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await runner.RunAsync(
+                repository,
+                ["config", "--local", "--replace-all", $"branch.{branchName}.remote", "origin"],
+                GitCommandOptions.Local,
+                cancellationToken).ConfigureAwait(false);
+            await runner.RunAsync(
+                repository,
+                ["config", "--local", "--replace-all", $"branch.{branchName}.merge", remoteRef],
+                GitCommandOptions.Local,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await TryUnsetUpstreamAsync(repository, runner, branchName).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static async Task TryUnsetUpstreamAsync(RepositoryInfo repository, IGitCliRunner runner, string branchName)
+    {
+        foreach (string key in new[] { $"branch.{branchName}.remote", $"branch.{branchName}.merge" })
+        {
+            try
+            {
+                await runner.RunAsync(
+                    repository,
+                    ["config", "--local", "--unset-all", key],
+                    GitCommandOptions.Local,
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (GitOperationException ex) when (ex.ExitCode == 5)
+            {
+                // The key was not written.
+            }
+            catch (Exception)
+            {
+                // A failed rollback must not replace the completed push's result.
+            }
+        }
     }
 
     internal static bool IsHostedRemote(string? url)
