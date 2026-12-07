@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -13,6 +13,13 @@ public sealed class FFmpegInstallServiceReleaseTests
     private const string ApiUrl = "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases";
     private const string AssetsPageUrl = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/expanded_assets/latest";
     private const string DownloadUrlPrefix = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/";
+
+    [SetUp]
+    public void RequireBtbNAsset()
+    {
+        if (!IsBtbNPlatform)
+            Assert.Ignore("The BtbN asset pattern is not defined for this platform.");
+    }
 
     [Test]
     public async Task Find_ReadsTheAssetFromTheApi()
@@ -84,21 +91,17 @@ public sealed class FFmpegInstallServiceReleaseTests
         Assert.That(handler.Requests, Is.EqualTo(new[] { ApiUrl }));
     }
 
-    private static string AssetName()
-    {
-        string? name = RuntimeInformation.OSArchitecture switch
-        {
-            Architecture.X64 when OperatingSystem.IsWindows() => "ffmpeg-n8.1-latest-win64-gpl-shared-8.1.zip",
-            Architecture.Arm64 when OperatingSystem.IsWindows() => "ffmpeg-n8.1-latest-winarm64-gpl-shared-8.1.zip",
-            Architecture.X64 when OperatingSystem.IsLinux() => "ffmpeg-n8.1-latest-linux64-gpl-shared-8.1.tar.xz",
-            Architecture.Arm64 when OperatingSystem.IsLinux() => "ffmpeg-n8.1-latest-linuxarm64-gpl-shared-8.1.tar.xz",
-            _ => null,
-        };
+    private static bool IsBtbNPlatform =>
+        (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+        && RuntimeInformation.OSArchitecture is Architecture.X64 or Architecture.Arm64;
 
-        if (name == null)
-            Assert.Ignore("The BtbN asset name is not defined for this platform.");
-        return name!;
-    }
+    private static string AssetName() => RuntimeInformation.OSArchitecture switch
+    {
+        Architecture.Arm64 when OperatingSystem.IsWindows() => "ffmpeg-n8.1-latest-winarm64-gpl-shared-8.1.zip",
+        Architecture.Arm64 => "ffmpeg-n8.1-latest-linuxarm64-gpl-shared-8.1.tar.xz",
+        _ when OperatingSystem.IsWindows() => "ffmpeg-n8.1-latest-win64-gpl-shared-8.1.zip",
+        _ => "ffmpeg-n8.1-latest-linux64-gpl-shared-8.1.tar.xz",
+    };
 
     private static string ReleaseJson(string name)
         => $$"""[{"assets":[{"name":"{{name}}","browser_download_url":"{{DownloadUrlPrefix}}{{name}}","url":"https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/assets/1"}]}]""";
