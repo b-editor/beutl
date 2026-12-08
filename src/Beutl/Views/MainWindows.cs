@@ -288,7 +288,7 @@ internal sealed class MainWindows : IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to show a file in the window that has it. File: {File}", file);
-            await ex.Handle(_runtime.AppServices.GetRequiredService<INotificationService>());
+            await ex.Handle(entry.ViewModel.Services.GetRequiredService<INotificationService>());
         }
     }
 
