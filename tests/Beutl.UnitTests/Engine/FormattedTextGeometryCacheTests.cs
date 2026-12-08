@@ -1,14 +1,63 @@
-﻿using Beutl.Composition;
+﻿using System.Reflection;
+using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.TextFormatting;
+using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine;
 
 [TestFixture]
 public class FormattedTextGeometryCacheTests
 {
+    private static readonly FieldInfo s_pathList =
+        typeof(FormattedText).GetField("_pathList", BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    // Text drawn as one blob never asks for its glyphs one by one, so measuring it makes none of their geometries.
+    [Test]
+    public void Measuring_LeavesTheGlyphGeometriesUntilTheyAreAskedFor()
+    {
+        using FormattedText text = TypefaceProvider.CreateText("吾輩は猫", 64f);
+        _ = text.Bounds;
+        int beforeAsked = GeometriesMade(text);
+
+        int count = text.ToGeometries().Length;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(beforeAsked, Is.Zero);
+            Assert.That(count, Is.EqualTo(4));
+            Assert.That(GeometriesMade(text), Is.EqualTo(4));
+        }
+    }
+
+    // Each glyph's geometry is its outline where the fill path has it, so together they bound the same ink.
+    [Test]
+    public void TheGlyphGeometriesAreTheOutlinesOfTheFillPath()
+    {
+        using FormattedText text = TypefaceProvider.CreateText("Ag 吾輩、ffi", 64f, spacing: 3f);
+        SKPath fill = text.GetFillPath();
+
+        SKRect union = SKRect.Empty;
+        int points = 0;
+        foreach (Geometry.Resource geometry in text.ToGeometries())
+        {
+            SKPath path = geometry.GetCachedPath();
+            points += path.PointCount;
+            if (!path.IsEmpty)
+                union = union.IsEmpty ? path.TightBounds : SKRect.Union(union, path.TightBounds);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(points, Is.EqualTo(fill.PointCount));
+            Assert.That(union, Is.EqualTo(fill.TightBounds));
+        }
+    }
+
+    private static int GeometriesMade(FormattedText text) => ((List<Geometry.Resource>)s_pathList.GetValue(text)!).Count;
+
     // Regression: re-measuring in place reuses the per-glyph slot without bumping Version, so before the
     // fix the Version-keyed path cache kept returning the previous glyph (narrow 'I' after switching to 'W').
     [Test]

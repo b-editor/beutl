@@ -39,6 +39,9 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     // How _strokePath has yet to be cut, or null when it is the stroke as it is drawn.
     private StrokeAlignment? _pendingCut;
     private List<Geometry.Resource> _pathList = [];
+    // The glyphs whose outlines ToGeometries puts in _pathList, and whether it has to since the last measure.
+    private GlyphOutline[] _glyphOutlines = [];
+    private bool _geometriesStale;
     private GlyphPart[] _glyphParts = [];
     private readonly ScaledTextCache _scaledCache;
     private readonly Dictionary<int, (ShapedGlyph Glyph, FormattedText? Text)> _nonOutlineGlyphs = [];
@@ -81,6 +84,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         }
 
         _pathList = [];
+        _glyphOutlines = [];
         _glyphParts = [];
         _textBlob = null;
         _fillPath = null;
@@ -316,7 +320,42 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     public ReadOnlySpan<Geometry.Resource> ToGeometries()
     {
         MeasureAndSetField();
+        if (_geometriesStale)
+            BuildGeometries();
+
         return CollectionsMarshal.AsSpan(_pathList);
+    }
+
+    // Most text is drawn as one blob and never asks for its glyphs one by one, so their geometries are made here
+    // rather than with every measure. A glyph's outline is the one the measure added to the fill path.
+    private void BuildGeometries()
+    {
+        Span<Geometry.Resource> pathList = PreparePathList(_glyphOutlines.Length);
+        SKTypeface? typeface = null;
+        SKFont? font = null;
+        try
+        {
+            for (int i = 0; i < _glyphOutlines.Length; i++)
+            {
+                GlyphOutline glyph = _glyphOutlines[i];
+                if (!ReferenceEquals(glyph.Typeface, typeface))
+                {
+                    font?.Dispose();
+                    typeface = glyph.Typeface;
+                    font = CreateSKFont(typeface, 1f);
+                }
+
+                SKPath? path = font!.GetGlyphPath(glyph.Id);
+                path?.Transform(SKMatrix.CreateTranslation(glyph.Position.X, glyph.Position.Y));
+                AssignGlyphGeometry(pathList, i, path);
+            }
+        }
+        finally
+        {
+            font?.Dispose();
+        }
+
+        _geometriesStale = false;
     }
 
     internal readonly record struct GlyphPart(int Cluster, bool HasInk, float AdvanceStart, float AdvanceEnd);
@@ -444,7 +483,10 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
     private readonly record struct ShapedGlyph(SKTypeface Typeface, ushort Id, SKPoint Position, float Width);
 
-    // The caller owns TextBlob, FillPath and StrokePath, and cuts StrokePath to PendingCut before it is drawn.
+    private readonly record struct GlyphOutline(SKTypeface Typeface, ushort Id, SKPoint Position);
+
+    // The caller owns TextBlob, FillPath and StrokePath, and cuts StrokePath to PendingCut before it is drawn. Measured at
+    // another density without a stroke, FillPath can be left empty, and then only TextBlob and RasterBounds hold.
     private readonly record struct MeasuredText(
         SKTextBlob? TextBlob,
         SKPath FillPath,
@@ -482,14 +524,22 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
         using var builder = new SKTextBlobBuilder();
         using var fillBuilder = new SKPathBuilder();
-        Span<Geometry.Resource> pathList = default;
         if (updatePathList)
         {
             ClearNonOutlineGlyphs();
-            pathList = PreparePathList(glyphCount);
             if (_glyphParts.Length != glyphCount)
                 _glyphParts = new GlyphPart[glyphCount];
+            if (_glyphOutlines.Length != glyphCount)
+                _glyphOutlines = new GlyphOutline[glyphCount];
+            _geometriesStale = true;
         }
+
+        // A text measured at another density is only drawn there, so it needs a fill path just for its stroke and for
+        // what its outlines add to RasterBounds. Without a stroke, outlines that lie inside their glyphs' masks add
+        // nothing, so they are only collected here, and joined into a fill path when one of them does not.
+        (SKPath Path, SKPoint Point)[]? outlines =
+            !updatePathList && Pen is not { Thickness: > 0 } ? new (SKPath, SKPoint)[glyphCount] : null;
+        bool outlinesInsideMasks = outlines is not null;
 
         Rect nonOutlineBounds = default;
         Rect rasterBounds = default;
@@ -566,29 +616,22 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                     SKPoint end = result.PenPositions?[i + 1] ?? result.Advance;
                     _glyphParts[glyphIndex] = new GlyphPart((int)result.Clusters[i], hasInk,
                         penOffset + (upright ? start.Y : start.X), penOffset + (upright ? end.Y : end.X));
+                    _glyphOutlines[glyphIndex] = new GlyphOutline(shapedRun.Typeface, glyphs[i], point);
                 }
 
-                if (tmp != null)
+                if (tmp != null && outlines is not null)
+                {
+                    outlines[glyphIndex] = (tmp, point);
+                }
+                else if (tmp != null)
                 {
                     fillBuilder.AddPath(tmp, point.X, point.Y);
-
-                    if (updatePathList)
-                    {
-                        tmp.Transform(SKMatrix.CreateTranslation(point.X, point.Y));
-                        AssignGlyphGeometry(pathList, glyphIndex, tmp);
-                    }
-                    else
-                    {
-                        tmp.Dispose();
-                    }
-                }
-                else if (updatePathList)
-                {
-                    AssignGlyphGeometry(pathList, glyphIndex, tmp);
+                    tmp.Dispose();
                 }
             }
 
-            rasterBounds = rasterBounds.Union(MeasureGlyphMaskBounds(runFont, glyphs, positions));
+            rasterBounds = rasterBounds.Union(MeasureGlyphMaskBounds(runFont, glyphs, positions,
+                outlines is null ? default : outlines.AsSpan(glyphOffset, glyphs.Length), ref outlinesInsideMasks));
             FontMetrics runMetrics = runFont.Metrics.ToFontMetrics();
             metrics = metrics with
             {
@@ -600,6 +643,23 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
             };
             advance += upright ? result.Advance.Y : result.Advance.X;
             glyphOffset += glyphs.Length;
+        }
+
+        // The masks decide RasterBounds alone only when they hold every outline; otherwise the fill path is made as ever.
+        bool fillOmitted = outlinesInsideMasks && !rasterBounds.IsEmpty;
+        bool hasOutline = false;
+        if (outlines is not null)
+        {
+            foreach ((SKPath? path, SKPoint point) in outlines)
+            {
+                if (path is null)
+                    continue;
+
+                hasOutline |= !path.IsEmpty;
+                if (!fillOmitted)
+                    fillBuilder.AddPath(path, point.X, point.Y);
+                path.Dispose();
+            }
         }
 
         SKPath fillPath = fillBuilder.Detach();
@@ -642,7 +702,10 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         }
 
         actualBounds = actualBounds.Union(nonOutlineBounds);
-        rasterBounds = rasterBounds.IsEmpty ? actualBounds : rasterBounds.Union(actualBounds);
+        // An omitted fill path lies inside the masks, where uniting it with them would only rebuild their rectangle.
+        rasterBounds = rasterBounds.IsEmpty ? actualBounds
+            : fillOmitted ? (hasOutline || !nonOutlineBounds.IsEmpty ? rasterBounds.Union(rasterBounds) : rasterBounds)
+            : rasterBounds.Union(actualBounds);
 
         return new MeasuredText(
             textBlob, fillPath, strokePath, pendingCut, metrics, bounds, actualBounds, rasterBounds);
@@ -681,7 +744,10 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         ((SKPathGeometry.Resource)exist).SetSKPath(path, false);
     }
 
-    private static Rect MeasureGlyphMaskBounds(SKFont font, ReadOnlySpan<ushort> glyphs, ReadOnlySpan<SKPoint> positions)
+    // outlines holds each glyph's outline, if it has one, when the fill path is to be left out; a glyph whose outline does
+    // not lie inside its mask clears outlinesInsideMasks.
+    private static Rect MeasureGlyphMaskBounds(SKFont font, ReadOnlySpan<ushort> glyphs, ReadOnlySpan<SKPoint> positions,
+        ReadOnlySpan<(SKPath Path, SKPoint Point)> outlines, ref bool outlinesInsideMasks)
     {
         if (glyphs.Length == 0)
             return default;
@@ -697,6 +763,9 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
             for (int i = 0; i < glyphs.Length; i++)
             {
                 SKRect glyph = glyphBounds[i];
+                if (!outlines.IsEmpty && outlines[i].Path is { IsEmpty: false } outline && !LiesInside(outline.Bounds, glyph))
+                    outlinesInsideMasks = false;
+
                 if (glyph.IsEmpty)
                     continue;
 
@@ -712,6 +781,18 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
             ArrayPool<float>.Shared.Return(widths);
             ArrayPool<SKRect>.Shared.Return(glyphBounds);
         }
+    }
+
+    // Whether the control points of an outline lie inside its glyph's mask, both at the glyph's origin, by enough that
+    // the pixel the masks are widened by still holds the outline wherever rounding places it. An outline too thin to tell
+    // its tight bounds from a point is never taken to, nor is one whose glyph has no mask.
+    internal static bool LiesInside(SKRect outline, SKRect mask)
+    {
+        const float Margin = 0.5f;
+        return !mask.IsEmpty
+            && outline.Width >= 0.25f && outline.Height >= 0.25f
+            && outline.Left >= mask.Left - Margin && outline.Top >= mask.Top - Margin
+            && outline.Right <= mask.Right + Margin && outline.Bottom <= mask.Bottom + Margin;
     }
 
     // A glyph strike is measured at subpixel phase zero but drawn at the phase its position falls in,
