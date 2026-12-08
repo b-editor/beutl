@@ -121,7 +121,7 @@ internal sealed partial class AiImageGenerationDialogViewModel
         }
         else
         {
-            if (AiDialogStorage.MainWindowStorage() is not { } storage)
+            if (AiDialogStorage.Find(_editor) is not { } storage)
                 return;
             FilePickerOpenOptions options = SharedFilePickerOptions.OpenAiInputImage();
             options.AllowMultiple = true;

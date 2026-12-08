@@ -4,12 +4,19 @@ using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Editor.Components.Helpers;
 
-internal sealed class CaptionTemplateChooser
+// A paste has no control to choose at, and chooses in the window that shows the editors of host.
+internal sealed class CaptionTemplateChooser(IEditorWindowHost? host = null)
 {
     private CaptionTemplateId? _lastChoice;
 
     public Task<CaptionTemplate?> ChooseForPasteAsync(IReadOnlyList<CaptionTemplate> templates)
-        => AppHelper.GetTopLevel() is { } target ? ChooseAsync(target, templates) : Task.FromResult<CaptionTemplate?>(templates[0]);
+    {
+        if (host?.FindWindow() is { } window)
+            return ChooseAsync(window, templates);
+
+        // Nobody can choose in a window that has closed, so it counts as canceled.
+        return Task.FromResult(host?.IsWindowClosed == true ? null : templates[0]);
+    }
 
     public async Task<CaptionTemplate?> ChooseAsync(Control target, IReadOnlyList<CaptionTemplate> templates)
     {

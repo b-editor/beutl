@@ -13,10 +13,10 @@ using ModelContextProtocol.Server;
 
 namespace Beutl.AgentToolkit.Live;
 
-// Live routing for the stdio MCP server. A call that names an instanceId is forwarded to that
-// running Beutl editor after proving its identity with the profile's live MCP token; a call without
+// Live routing for the stdio MCP server. A call that names an instanceId is forwarded to that main
+// window of a running Beutl after proving its identity with the profile's live MCP token; a call without
 // one runs the server's own headless tools on project files. The agent chooses per call, and a
-// call to an exited process fails instead of reaching a replacement or the headless editor.
+// call to a window that has closed fails instead of reaching a replacement or the headless editor.
 public sealed class LiveMcpBroker
 {
     public const string ListInstancesToolName = "list_instances";
@@ -58,12 +58,13 @@ public sealed class LiveMcpBroker
     {
         ArgumentNullException.ThrowIfNull(options);
         options.ServerInstructions =
-            "Beutl video editor. Call list_instances first. If the project the user is working on is open in a "
-            + "running Beutl, pass that instance's instanceId on every call so edits happen live in its editor; "
+            "Beutl video editor. Call list_instances first; each main window of a running Beutl is an instance. If the "
+            + "project the user is working on is open in one, pass its instanceId on every call so edits happen live there; "
             + "scene operations there also take sceneId from list_scenes. Without instanceId, calls work headlessly "
             + "on project files through file sessions returned by open_project/create_project. File paths passed to "
             + "tools must be absolute. "
-            + "A call naming an exited instanceId returns instance_unavailable rather than editing another project.";
+            + "A call naming the instanceId of a window that has closed returns instance_unavailable rather than editing "
+            + "another project.";
         options.Capabilities ??= new ServerCapabilities();
         options.Capabilities.Tools ??= new ToolsCapability();
         options.Capabilities.Tools.ListChanged = true;
@@ -140,7 +141,7 @@ public sealed class LiveMcpBroker
         AgentHostInstanceRegistration[] registrations = _registry.Read().ToArray();
         AgentHostInstanceInfo?[] infos = await Task.WhenAll(
             registrations.Select(entry => peers.ReadInfoAsync(entry, cancellationToken))).ConfigureAwait(false);
-        // No connected instance: this server never picks a process on the agent's behalf.
+        // No connected instance: this server never picks one on the agent's behalf.
         return ToolResult<ListAgentHostInstancesResponse>.Success(
             new ListAgentHostInstancesResponse(null, LiveToolRouting.OrderByProcess(infos)));
     }
@@ -237,7 +238,7 @@ public sealed class LiveMcpBroker
         if (!TryGetPeers(out AgentHostPeerClient? peers, out ToolError? unavailable))
             return LiveToolResults.Error(unavailable);
 
-        // An explicit target never moves: an exited process fails here even if a replacement is
+        // An explicit target never moves: a window that has closed fails here even if a replacement is
         // registered, so an edit cannot land in another project or fall back to the headless editor.
         return await peers.ForwardAsync(
                 instanceId, LiveToolRouting.WithoutArgument(request, arguments!, InstanceIdArgument), context.Server,

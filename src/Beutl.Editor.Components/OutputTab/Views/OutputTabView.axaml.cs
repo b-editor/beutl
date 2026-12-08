@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Beutl.Api.Services;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab.ViewModels;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
@@ -41,7 +42,7 @@ public partial class OutputTabView : UserControl
             var dialogViewModel = new AddOutputProfileViewModel(viewModel);
             var dialog = new AddOutputProfileDialog { DataContext = dialogViewModel };
 
-            await dialog.ShowAsync();
+            await dialog.ShowForViewAsync(this);
         }
 
         viewModel.Save();

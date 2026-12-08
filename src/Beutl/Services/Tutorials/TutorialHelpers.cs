@@ -4,7 +4,6 @@ using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.LibraryTab;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -292,11 +291,10 @@ public static class TutorialHelpers
         return element?.Objects.OfType<Drawable>().FirstOrDefault();
     }
 
-    // The float editor shown for the named property of a TOwner object.
-    internal static Control? FindFloatEditor<TOwner>(string propertyName)
+    // The float editor that window shows for the named property of a TOwner object.
+    internal static Control? FindFloatEditor<TOwner>(TutorialWindow window, string propertyName)
     {
-        TopLevel? topLevel = AppHelper.GetTopLevel();
-        return topLevel?.GetVisualDescendants()
+        return window.TopLevel?.GetVisualDescendants()
             .OfType<NumberEditor<float>>()
             .FirstOrDefault(c =>
                 c.DataContext is PropertyEditorViewModel vm &&

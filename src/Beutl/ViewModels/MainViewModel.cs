@@ -1,8 +1,5 @@
 ﻿using System.Collections.ObjectModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Reactive.Linq;
-using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Beutl.AgentHost;
 using Beutl.Api;
@@ -19,6 +16,7 @@ using Beutl.Media.Decoding;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels.ExtensionsPages;
+using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -31,7 +29,10 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly AppRuntime _app;
     internal readonly BeutlApiApplication _beutlClients;
     private readonly ObjectTemplateService _objectTemplateService;
+    // Those of the application. What is made for this window gets Services.
     internal IServiceProvider AppServices => _app.AppServices;
+    // The same, with the notifications of this window.
+    internal IServiceProvider Services { get; }
     internal GlobalConfiguration Configuration => _app.Configuration;
     internal string SessionId => _app.SessionId;
     internal RunningOutputsExitPrompt ExitPrompt { get; }
@@ -81,9 +82,12 @@ public sealed partial class MainViewModel : BasePageViewModel
         // Composition root: own the editor-session services here and thread the instances
         // down to child view models and services.
         ProjectSessionRegistry sessions = ownSessions ?? ProjectSessionRegistry.Current;
-        _editorService = new EditorService(ExtensionProvider, AppServices, sessions);
+        var notifications = new WindowNotificationService(
+            () => _editorService?.Window, AppServices.GetRequiredService<INotificationService>());
+        Services = new MainWindowServices(AppServices, notifications);
+        _editorService = new EditorService(ExtensionProvider, Services, sessions);
         _projectService = new ProjectService(Configuration.ViewConfig, AppServices.GetRequiredService<Beutl.Media.FontManager>(),
-            AppServices.GetRequiredService<INotificationService>(), _editorService);
+            notifications, _editorService);
         IDisposable services = sessions.AddServices(_projectService, _editorService);
         _ledgerEntries = ownSessions is null ? services : new CompositeDisposable(services, ownSessions);
         _editorService.ProjectFonts = _projectService.GetFonts;
@@ -109,9 +113,10 @@ public sealed partial class MainViewModel : BasePageViewModel
             CreateGenerativeNodeExecutor,
             _beutlClients.GetResource<IAiModelCatalogService>(), AppServices.GetRequiredService<DecoderRegistry>(),
             _beutlClients.GetResource<IAiJobClient>()), _app.SessionId);
+        _editorService.AgentHost = _agentHostEndpoint;
         _editorService.BrowserSettingsHost = new BrowserSettingsHost(CreateSettingsDialog);
         _editorService.StorageProviders = new Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry(
-            new BeutlStorageProvider(AppServices.GetRequiredService<INotificationService>(), _beutlClients, CreateSettingsDialog));
+            new BeutlStorageProvider(notifications, _beutlClients, CreateSettingsDialog));
         _editorService.AiWorkspaceHost = this;
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
         var agentWorkspaceHost = _agentWorkspaceHost = new BeutlAgentWorkspaceHost(
@@ -135,7 +140,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         WindowTitle = NameOfOpenProject.Select(v => string.IsNullOrWhiteSpace(v) ? "Beutl" : $"Beutl - {v}")
             .ToReadOnlyReactivePropertySlim("Beutl");
         TitleBreadcrumbBar = new TitleBreadcrumbBarViewModel(this, _editorService);
-        TitleBarBranch = new TitleBarBranchViewModel(AppServices.GetRequiredService<INotificationService>(),
+        TitleBarBranch = new TitleBarBranchViewModel(notifications,
             _editorService.ProjectVersionControlService,
             _versionControl.IsGitAvailable,
             _versionControl,
@@ -147,7 +152,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             _beutlClients.AuthenticatedUser,
             _beutlClients.GetResource<IAiJobMonitor>().Snapshot,
             _beutlClients.GetResource<IAiJobKindRegistry>(),
-            OpenAiJobCenter,
+            app.OpenAiJobCenter,
             AppServices.GetRequiredService<AppUpdateController>().Status,
             AppServices.GetRequiredService<AppUpdateController>().ShowDialog,
             agentWorkspaceHost.ThreadSessions.RunningCount);
@@ -341,26 +346,14 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     internal SettingsSyncService? SettingsSync => _app.SettingsSync;
 
+    internal ToolWindowLauncher ToolWindows => _app.ToolWindows;
+
     public SettingsDialogViewModel CreateSettingsDialog()
     {
-        return new SettingsDialogViewModel(AppServices,
+        return new SettingsDialogViewModel(Services,
             _beutlClients,
             ExtensionProvider,
             _app.AiPlanCoordinator,
             _agentWorkspaceHost.RefreshProviders);
-    }
-
-    // The main window that the user was in last.
-    internal static bool TryGetCurrent([NotNullWhen(true)] out MainViewModel? main)
-    {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime lifetime
-            && lifetime.MainWindow?.DataContext is MainViewModel found)
-        {
-            main = found;
-            return true;
-        }
-
-        main = null;
-        return false;
     }
 }

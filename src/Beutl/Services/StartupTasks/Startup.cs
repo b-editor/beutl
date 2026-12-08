@@ -2,6 +2,7 @@
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
+using Beutl.Services.Tutorials;
 using Beutl.ViewModels.ExtensionsPages;
 using Microsoft.Extensions.DependencyInjection;
 using NuGet.Versioning;
@@ -12,6 +13,7 @@ public sealed class Startup
 {
     private readonly Dictionary<Type, Lazy<StartupTask>> _tasks = [];
     private readonly BeutlApiApplication _apiApp;
+    // Not those of the first main window, as the startup belongs to the application and some of its tasks stay.
     private readonly IServiceProvider _appServices;
     // Those of the first main window. Null once the startup is over, as some of its tasks stay for as long as the process
     // does, and the window can close before.
@@ -20,24 +22,25 @@ public sealed class Startup
     private Func<bool>? _isWindowOpen;
 
     public Startup(BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService)
-        : this(apiApp, projectService, editorService, static () => true)
+        : this(apiApp, editorService.AppServices, projectService, editorService, static () => true)
     {
     }
 
     // isWindowOpen says whether the window of the services is still open, on the UI thread.
     internal Startup(
-        BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService, Func<bool> isWindowOpen)
+        BeutlApiApplication apiApp, IServiceProvider appServices, ProjectService projectService, EditorService editorService,
+        Func<bool> isWindowOpen)
         : this(apiApp, projectService, editorService,
-            editorService.AppServices.GetRequiredService<GlobalConfiguration>().LastStartedVersion, isWindowOpen)
+            appServices.GetRequiredService<GlobalConfiguration>().LastStartedVersion, isWindowOpen, appServices)
     {
     }
 
     internal Startup(
         BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService, string lastStartedVersion,
-        Func<bool>? isWindowOpen = null)
+        Func<bool>? isWindowOpen = null, IServiceProvider? appServices = null)
     {
         _apiApp = apiApp;
-        _appServices = editorService.AppServices;
+        _appServices = appServices ?? editorService.AppServices;
         _projectService = projectService;
         _editorService = editorService;
         _isWindowOpen = isWindowOpen ?? (static () => true);
@@ -70,7 +73,10 @@ public sealed class Startup
     }
 
     // For the startup tasks, while they run.
-    internal PackageOperationHandler CreatePackageOperations() => new(_apiApp, _editorService!, _projectService!);
+    internal PackageOperationHandler CreatePackageOperations() => new(_apiApp, _editorService!, _projectService!, Notifications);
+
+    // What a notification about packages opens, over the window used last when the user clicks.
+    internal void OpenExtensionsLibrary() => _appServices.GetService<AppRuntime>()?.OpenExtensionsLibrary(checkUpdates: true);
 
     public async Task WaitLoadingExtensions()
     {
@@ -102,7 +108,7 @@ public sealed class Startup
             _apiApp.GetResource<PackageManager>(), this));
         Register(() => new LoadPrimitiveExtensionTask(
             _apiApp.GetResource<PackageManager>(),
-            _editorService!, _projectService!));
+            _appServices.GetRequiredService<ITutorialService>()));
         Register(() => new LoadSideloadExtensionTask(_apiApp.GetResource<PackageManager>(), this));
         Register(() => new AfterLoadingExtensionsTask(this));
         Register(() => new RestoreLastProjectTask(this, _projectService!, _isWindowOpen!));

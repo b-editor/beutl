@@ -20,14 +20,9 @@ internal sealed partial class WindowCommandHandlers
 
     private Task GoToInformationPageAsync()
     {
-        if (SettingsDialog.Current is { DataContext: SettingsDialogViewModel openViewModel } open)
-        {
-            openViewModel.GoToSettingsPage();
-            open.Activate();
-            return Task.CompletedTask;
-        }
-
-        return ShowSettingsDialogAsync(static dialogViewModel => dialogViewModel.GoToSettingsPage());
+        return SettingsDialog.TryShowCurrent(static dialogViewModel => dialogViewModel.GoToSettingsPage())
+            ? Task.CompletedTask
+            : ShowSettingsDialogAsync(static dialogViewModel => dialogViewModel.GoToSettingsPage());
     }
 
     private async Task ShowSettingsDialogAsync(Action<SettingsDialogViewModel> navigate)
@@ -45,9 +40,7 @@ internal sealed partial class WindowCommandHandlers
     // An open dialog keeps its page.
     private async void OpenSettingsDialog()
     {
-        if (SettingsDialog.Current is { } open)
-            open.Activate();
-        else
+        if (!SettingsDialog.TryShowCurrent())
             await ShowSettingsDialogAsync(static dialogViewModel => dialogViewModel.GoToAccountSettingsPage());
     }
 

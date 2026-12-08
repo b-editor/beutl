@@ -13,6 +13,7 @@ using Beutl.Editor.Services.AI;
 using Beutl.Editor.Services.Captions;
 using Beutl.Logging;
 using Beutl.Services.AI;
+using Beutl.Views;
 using DynamicData;
 using DynamicData.Binding;
 using Microsoft.Extensions.DependencyInjection;
@@ -98,7 +99,8 @@ internal sealed partial class AppRuntime
         if (SettingsSync is { } settingsSync)
         {
             _settingsSyncLanguageNotifier = new SettingsSyncLanguageNotifier(settingsSync, notifications);
-            _settingsSyncExtensionsNotifier = new SettingsSyncExtensionsNotifier(settingsSync, notifications);
+            _settingsSyncExtensionsNotifier = new SettingsSyncExtensionsNotifier(
+                settingsSync, notifications, () => OpenExtensionsLibrary(checkUpdates: false));
         }
 
         ICoreReadOnlyList<Extension> allExtension = ExtensionProvider.AllExtensions;
@@ -166,6 +168,9 @@ internal sealed partial class AppRuntime
     public AiJobCompletionNotifier AiJobCompletionNotifier { get; }
 
     public AgentRuntimeManager AgentRuntimeManager { get; }
+
+    // One for all windows, so that a tool window that opens once opens once in Beutl.
+    public ToolWindowLauncher ToolWindows { get; } = new();
 
     public ReactivePropertySlim<bool> IsRunningStartupTasks { get; } = new();
 

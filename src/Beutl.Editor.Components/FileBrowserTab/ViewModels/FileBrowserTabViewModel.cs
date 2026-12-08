@@ -44,8 +44,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     /// Shows a confirmation dialog and returns its result. A test replaces it to decide the dialog's
     /// outcome, and to act between the dialog opening and the user confirming it.
     /// </summary>
-    internal Func<FAContentDialog, Task<FAContentDialogResult>> ConfirmAsync { get; set; } =
-        static dialog => dialog.ShowAsync();
+    internal Func<FAContentDialog, Task<FAContentDialogResult>> ConfirmAsync { get; set; }
 
     internal Func<ProcessStartInfo, Task<bool>> LaunchFileManagerAsync { get; set; } = FileManagerLauncher.LaunchAsync;
 
@@ -58,6 +57,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         DirectoryWatcherService? directoryWatcher = null)
     {
         _editorContext = editorContext;
+        ConfirmAsync = dialog => dialog.ShowForEditorAsync(editorContext);
         _thumbnails = ExtensionGuard.RequireService<FileThumbnailService>(editorContext);
         _favoritesManager = new FavoritesManager(_thumbnails);
         _mediaSearcher = new MediaFileSearcher(_thumbnails);

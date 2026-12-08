@@ -1,13 +1,8 @@
-﻿using Avalonia.Controls;
-using Avalonia.Threading;
-using Beutl.Api;
+﻿using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Configuration;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
-using Beutl.Services.PrimitiveImpls;
-using Beutl.Views;
 using Microsoft.Extensions.Logging;
 using NuGet.Versioning;
 
@@ -26,7 +21,8 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
             () => startup.GetTask<LoadInstalledExtensionTask>().Failures,
             token => CheckAndPrepareAsync(startup, packageManager, token, startup.IsAppUpgrade),
             () => beutlApiApplication.IsDisposed,
-            startup.Notifications, s_mismatchDeadline)
+            startup.Notifications, s_mismatchDeadline,
+            startup.OpenExtensionsLibrary)
     {
         _ = WatchAutomaticUpdatesAsync(startup, packageManager, beutlApiApplication);
     }
@@ -80,8 +76,10 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
         Func<IEnumerable<(LocalPackage, Exception)>> getLoadFailures,
         Func<CancellationToken, Task<IReadOnlyList<PackageUpdate>>> checkUpdate,
         Func<bool> isShuttingDown,
-        INotificationService notifications, TimeSpan mismatchDeadline)
+        INotificationService notifications, TimeSpan mismatchDeadline,
+        Action? openLibrary = null)
     {
+        NotificationAction[] actions = [new(Strings.Open, openLibrary ?? (static () => { }))];
         PackageApiMismatchException[] GetMismatches()
             => [.. getLoadFailures().Select(failure => failure.Item2).OfType<PackageApiMismatchException>()];
 
@@ -101,7 +99,7 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
                     if (await Task.WhenAny(check, Task.Delay(mismatchDeadline)) != check)
                     {
                         // A store that does not answer must not hold back which packages did not load.
-                        ShowResult(notifications, [], GetMismatches());
+                        ShowResult(notifications, actions, [], GetMismatches());
                         mismatchesShown = true;
                     }
 
@@ -130,7 +128,7 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
                     _logger.LogError(ex, "An error occurred while checking for package updates.");
                 }
 
-                ShowResult(notifications, updates, mismatchesShown ? [] : GetMismatches());
+                ShowResult(notifications, actions, updates, mismatchesShown ? [] : GetMismatches());
             }
         });
     }
@@ -139,7 +137,9 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
 
     // Packages that failed the API check and have an update share one short warning, since updating is
     // the way out. The others keep their full report, as they do when the update check itself failed.
-    private static void ShowResult(INotificationService notifications, IReadOnlyList<PackageUpdate> updates, IReadOnlyList<PackageApiMismatchException> mismatches)
+    private static void ShowResult(
+        INotificationService notifications, NotificationAction[] actions,
+        IReadOnlyList<PackageUpdate> updates, IReadOnlyList<PackageApiMismatchException> mismatches)
     {
         HashSet<string> updatable = new(updates.Select(update => update.Package.Name), StringComparer.OrdinalIgnoreCase);
         PackageApiMismatchException[] outdated = [.. mismatches.Where(mismatch => updatable.Contains(mismatch.Package.Name))];
@@ -154,7 +154,7 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
             notifications.ShowWarning(
                 MessageStrings.PackageUpdatesRequired,
                 string.Format(MessageStrings.PackagesNotLoadedOnThisVersion, outdated.Length),
-                actions: [new(Strings.Open, () => OpenExtensionsPage(notifications))]);
+                actions: actions);
         }
 
         int others = updates.Count - outdated.Length;
@@ -163,50 +163,7 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
             notifications.ShowInformation(
                 MessageStrings.PackageUpdatesAvailable,
                 string.Format(MessageStrings.PackagesCanBeUpdated, others),
-                actions: [new(Strings.Open, () => OpenExtensionsPage(notifications))]);
-        }
-    }
-
-    private static void OpenExtensionsPage(INotificationService notifications)
-        => OpenLibrary(notifications, checkUpdates: true);
-
-    // Opens the Extensions window on its Library page, which lists the account's packages with what is installed here.
-    internal static async void OpenLibrary(INotificationService notifications, bool checkUpdates)
-    {
-        try
-        {
-            await Dispatcher.UIThread.InvokeAsync(async () =>
-            {
-                if (AppHelper.GetTopLevel() is not Window topLevel)
-                    return;
-
-                var extension = ExtensionsToolWindowExtension.Instance;
-                if (!extension.TryCreateContext(out IToolWindowContext? context))
-                    return;
-
-                if (ToolWindowLauncher.CreateWindow(extension, context, topLevel, notifications) is not { } window)
-                    return;
-                if (window is Pages.ExtensionsPage page)
-                {
-                    if (checkUpdates)
-                        page.OpenLibraryWithUpdates();
-                    else
-                        page.OpenLibrary();
-                }
-
-                try
-                {
-                    await window.ShowDialog(topLevel);
-                }
-                finally
-                {
-                    context.Dispose();
-                }
-            });
-        }
-        catch (Exception ex)
-        {
-            await ex.Handle(notifications);
+                actions: actions);
         }
     }
 }

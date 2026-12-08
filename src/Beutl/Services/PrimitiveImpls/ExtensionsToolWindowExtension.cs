@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Beutl.Pages;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
 using Icon = FluentIcons.Common.Icon;
@@ -14,6 +15,9 @@ namespace Beutl.Services.PrimitiveImpls;
 public sealed class ExtensionsToolWindowExtension : ToolWindowExtension
 {
     public static readonly ExtensionsToolWindowExtension Instance = new();
+
+    // Those of the application, from when Beutl loads its own extensions.
+    private IServiceProvider? _services;
 
     public override string Name => "ExtensionsToolWindow";
 
@@ -30,6 +34,12 @@ public sealed class ExtensionsToolWindowExtension : ToolWindowExtension
             ExecuteOnAsync = (_, execution) => GetRefreshCommand(execution)?.ExecuteAsync() ?? Task.CompletedTask,
         },
     ];
+
+    public override void Load(IExtensionContext context)
+    {
+        base.Load(context);
+        _services = context.Services;
+    }
 
     private static AsyncReactiveCommand? GetRefreshCommand(ContextCommandExecution execution)
     {
@@ -54,15 +64,10 @@ public sealed class ExtensionsToolWindowExtension : ToolWindowExtension
         return true;
     }
 
+    // For the window that the user asks for it in, which is the one used last.
     public override bool TryCreateContext([NotNullWhen(true)] out IToolWindowContext? context)
     {
-        if (!MainViewModel.TryGetCurrent(out MainViewModel? mainViewModel))
-        {
-            context = null;
-            return false;
-        }
-
-        context = new ExtensionsPageViewModel(mainViewModel._beutlClients, mainViewModel.EditorService, mainViewModel.ProjectService);
-        return true;
+        context = _services?.GetService<AppRuntime>()?.CreateExtensionsPage();
+        return context is not null;
     }
 }

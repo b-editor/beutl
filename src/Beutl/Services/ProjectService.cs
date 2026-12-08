@@ -588,7 +588,7 @@ public sealed partial class ProjectService
                     PrimaryButtonText = Strings.Close
                 };
                 // In the window of this project, as its transition waits for the answer, and another window can close.
-                await (_editorService?.Window is { } window ? dialog.ShowForAsync(window) : dialog.ShowAsync());
+                await (_editorService is { } editors ? dialog.ShowForAsync(editors) : dialog.ShowAsync());
                 usage?.Complete("skipped");
             }
             else

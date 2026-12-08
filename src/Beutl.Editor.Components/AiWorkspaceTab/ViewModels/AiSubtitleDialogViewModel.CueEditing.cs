@@ -30,7 +30,7 @@ public sealed partial class AiSubtitleDialogViewModel
         IReadOnlyList<IStorageFile> files = [];
         if (droppedPath is null)
         {
-            IStorageProvider? storage = AiDialogStorage.MainWindowStorage();
+            IStorageProvider? storage = AiDialogStorage.Find(_editor);
             if (storage is null)
                 return;
 
@@ -87,7 +87,7 @@ public sealed partial class AiSubtitleDialogViewModel
         if (!TryBuildCaptionDocument(out CaptionDocument? document, out _) || document is null)
             return;
 
-        IStorageProvider? storage = AiDialogStorage.MainWindowStorage();
+        IStorageProvider? storage = AiDialogStorage.Find(_editor);
         if (storage is null)
             return;
 
@@ -212,7 +212,7 @@ public sealed partial class AiSubtitleDialogViewModel
             || cue.Language is not null
             || cue.Metadata.Count > 0);
 
-    private static async Task<bool> ConfirmLossySrtExportAsync(
+    private async Task<bool> ConfirmLossySrtExportAsync(
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -224,7 +224,9 @@ public sealed partial class AiSubtitleDialogViewModel
             CloseButtonText = Strings.Cancel,
             DefaultButton = FAContentDialogButton.Close,
         };
-        var showDialog = dialog.ShowAsync();
+        Task<FAContentDialogResult> showDialog = _editor is null
+            ? dialog.ShowForLastUsedWindowAsync()
+            : dialog.ShowForEditorAsync(_editor);
         using CancellationTokenRegistration cancellationRegistration =
             cancellationToken.Register(static state =>
             {

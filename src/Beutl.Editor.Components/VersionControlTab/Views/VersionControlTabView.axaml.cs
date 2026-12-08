@@ -106,10 +106,11 @@ internal sealed partial class VersionControlTabView : UserControl
         return true;
     }
 
-    // The main window's command enables it, as the menu does; a floating tab's window holds its dock.
+    // The command of the window that shows the editor enables it, as the menu does; a floating tab's window holds its dock.
     private async Task ExecuteEnableVersionControlAsync()
     {
-        if (AppHelper.GetTopLevel()?.DataContext is { } window
+        if (DataContext is VersionControlTabViewModel viewModel
+            && IEditorWindowHost.Find(viewModel)?.DataContext is { } window
             && AppHelper.GetContextCommandManager?.Invoke()?.GetDefinitions()
                 .Select(entry => entry.Definition)
                 .FirstOrDefault(definition => definition.Id == "main.enableVersionControl") is { } definition)

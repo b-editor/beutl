@@ -16,12 +16,14 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
 {
     private readonly ILogger _logger = Log.CreateLogger<NotificationServiceHandler>();
     private readonly Func<MainView?> _findMainView;
+    private readonly INotificationService? _fallback;
 
-    public NotificationServiceHandler() : this(MainViewLocator.Find) { }
-
-    internal NotificationServiceHandler(Func<MainView?> findMainView)
+    // findMainView gives the view to show a notification in, on the UI thread and at that moment. Without one the
+    // notification goes on to fallback, or is reported as not shown.
+    internal NotificationServiceHandler(Func<MainView?>? findMainView = null, INotificationService? fallback = null)
     {
-        _findMainView = findMainView;
+        _findMainView = findMainView ?? (static () => null);
+        _fallback = fallback;
     }
 
     private void Close(FAInfoBar infoBar)
@@ -57,6 +59,15 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     notification.CancellationToken.ThrowIfCancellationRequested();
                     if (_findMainView() is not MainView mainView)
                     {
+                        if (_fallback is not null)
+                        {
+                            _fallback.Show(notification);
+                            return;
+                        }
+
+                        _logger.LogWarning(
+                            "There is no window to show a notification in (Type={Type}, Title={Title}): {Message}",
+                            notification.Type, notification.Title, notification.Message);
                         showFailed();
                         return;
                     }

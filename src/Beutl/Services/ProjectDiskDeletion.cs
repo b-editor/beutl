@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Beutl.AgentHost;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
@@ -45,7 +46,7 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
     private INotificationService Notifications => editorService.AppServices.GetRequiredService<INotificationService>();
 
     internal Func<FAContentDialog, Task<FAContentDialogResult>> ConfirmAsync { get; set; } =
-        static dialog => dialog.ShowAsync();
+        dialog => dialog.ShowForAsync(editorService);
 
     // How the recent files are checked for existence; a test holds it to stand in for a slow share.
     internal Func<string, bool> RecentFileExists { get; set; } = File.Exists;

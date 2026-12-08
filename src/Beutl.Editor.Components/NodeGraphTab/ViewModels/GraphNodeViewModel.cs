@@ -39,6 +39,7 @@ public sealed partial class GraphNodeViewModel : IDisposable, IJsonSerializable,
         _editingStage = ((IHierarchical)node).HierarchicalChildren.OfType<FilterEffect>()
             .FirstOrDefault(static effect => effect is IEditingStageProvider);
         EditorContext = nodeGraphViewModel.EditorContext;
+        ShowDialogAsync = dialog => dialog.ShowForEditorAsync(EditorContext);
         NodeGraphViewModel = nodeGraphViewModel;
         if (node is GenerativeNode generative)
             generative.LoadActivePreview(ExtensionGuard.FindService<DecoderRegistry>(EditorContext));
@@ -181,8 +182,7 @@ public sealed partial class GraphNodeViewModel : IDisposable, IJsonSerializable,
     }
 
     /// <summary>Shows the compare dialog; replaced in tests.</summary>
-    internal Func<FluentAvalonia.UI.Controls.FAContentDialog, Task<FluentAvalonia.UI.Controls.FAContentDialogResult>> ShowDialogAsync { get; set; } =
-        static dialog => dialog.ShowAsync();
+    internal Func<FluentAvalonia.UI.Controls.FAContentDialog, Task<FluentAvalonia.UI.Controls.FAContentDialogResult>> ShowDialogAsync { get; set; }
 
     public CoreList<NodeMemberViewModel> Items { get; } = [];
 

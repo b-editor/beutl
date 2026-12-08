@@ -375,7 +375,7 @@ public partial class ProjectListView : UserControl
     }
 
     private INotificationService Notifications
-        => (TopLevel.GetTopLevel(this)?.DataContext as MainViewModel)?.AppServices.GetService<INotificationService>()
+        => (TopLevel.GetTopLevel(this)?.DataContext as MainViewModel)?.Services.GetService<INotificationService>()
            ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     private async void CreateNewProject_Click(object? sender, RoutedEventArgs e)

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Helpers;
 using Beutl.Logging;
 using Beutl.ViewModels;
@@ -28,6 +29,7 @@ internal sealed class PresentationWindow : Window
     {
         _player = player;
         HostServices.SetFrom(this, player.EditViewModel);
+        WindowFocusGuard.Add(this);
         Title = Strings.PresentationWindow;
         Width = 960;
         Height = 540;

@@ -28,7 +28,7 @@ namespace Beutl.Views;
 
 public partial class EditorHostFallback : UserControl
 {
-    private INotificationService Notifications => (DataContext as MainViewModel)?.AppServices.GetService<INotificationService>()
+    private INotificationService Notifications => (DataContext as MainViewModel)?.Services.GetService<INotificationService>()
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
 
     public static readonly StyledProperty<string?> OpeningFileProperty =
@@ -357,7 +357,7 @@ public partial class EditorHostFallback : UserControl
     {
         if (DataContext is not MainViewModel viewModel) return;
         var dialog = new TutorialListDialog(viewModel.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>());
-        await dialog.ShowAsync();
+        await dialog.ShowForViewAsync(this);
     }
 
     private void OnRecentProjectsChanged(object? sender, EventArgs e)

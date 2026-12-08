@@ -694,6 +694,7 @@ internal sealed partial class AiImageGenerationDialogViewModel : IDisposable, IA
             return;
 
         await AiDialogResults.SavePngAsync(_notifications,
+            _editor,
             operation,
             bitmap,
             SaveFilePicker,

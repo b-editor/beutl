@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Beutl.Editor.Components.FileBrowserTab.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
@@ -288,7 +289,7 @@ public sealed partial class ProxiesTabViewModel
         return (entries, jobs);
     }
 
-    private static async Task<bool> ShowDeleteAllForProjectConfirmationAsync(int entryCount)
+    private static async Task<bool> ShowDeleteAllForProjectConfirmationAsync(IEditorContext editor, int entryCount)
     {
         var dialog = new FAContentDialog
         {
@@ -302,6 +303,6 @@ public sealed partial class ProxiesTabViewModel
             DefaultButton = FAContentDialogButton.Close,
         };
 
-        return await dialog.ShowAsync() == FAContentDialogResult.Primary;
+        return await dialog.ShowForEditorAsync(editor) == FAContentDialogResult.Primary;
     }
 }

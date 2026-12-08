@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Controls;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Logging;
 using Beutl.Media;
@@ -90,7 +91,7 @@ public partial class GeometryEditor : UserControl
         stack.Children.Add(textBox);
         dialog.Content = stack;
 
-        if (await dialog.ShowAsync() == FAContentDialogResult.Primary)
+        if (await dialog.ShowForViewAsync(this) == FAContentDialogResult.Primary)
         {
             // Import is enabled only while the text is not blank.
             string path = textBox.Text!;

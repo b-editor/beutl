@@ -34,8 +34,6 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 {
     private static readonly ILogger s_logger = Log.CreateLogger<BeutlAgentWorkspaceHost>();
     private readonly AgentAttachmentStore _attachmentStore = new(beutlHome);
-    private SettingsDialog? _dialog;
-    private SettingsDialogViewModel? _settingsViewModel;
     public AgentRuntimeManager Runtime => runtime;
     public AgentThreadSessionHub ThreadSessions { get; } = new(beutlHome, soundPlayer);
     public IProperty<bool> FollowLiveMcpEdits => config.FollowLiveMcpEdits;
@@ -116,30 +114,14 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     public async Task OpenAiAgentSettingsAsync(Window owner)
     {
-        if (_dialog != null)
-        {
-            _settingsViewModel!.GoToAiAgentSettingsPage();
-            _dialog.Activate();
-            return;
-        }
-        if (createDialog is null)
+        if (createDialog is null || SettingsDialog.TryShowCurrent(static settings => settings.GoToAiAgentSettingsPage()))
             return;
 
         using var vm = createDialog();
         var dialog = new SettingsDialog { DataContext = vm };
         HostServices.CopyFrom(dialog, owner);
-        _settingsViewModel = vm;
-        _dialog = dialog;
-        try
-        {
-            vm.GoToAiAgentSettingsPage();
-            await dialog.ShowDialog(owner);
-        }
-        finally
-        {
-            _dialog = null;
-            _settingsViewModel = null;
-        }
+        vm.GoToAiAgentSettingsPage();
+        await dialog.ShowDialog(owner);
     }
 
     public async Task<AgentTurnSummary> RunTurnAsync(

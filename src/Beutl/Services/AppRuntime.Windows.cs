@@ -1,6 +1,9 @@
 ﻿using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Pages;
 using Beutl.Services.StartupTasks;
 using Beutl.ViewModels;
+using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -46,7 +49,7 @@ internal sealed partial class AppRuntime
     {
         IsRunningStartupTasks.Value = true;
         var startup = new Startup(
-            ApiApplication, firstWindow.ProjectService, firstWindow.EditorService, () => IsOpen(firstWindow));
+            ApiApplication, AppServices, firstWindow.ProjectService, firstWindow.EditorService, () => IsOpen(firstWindow));
         ExtensionStartupRestrictedMode = GetExtensionStartupModeAsync(startup);
         startup.WaitAll().ContinueWith(_ => IsRunningStartupTasks.Value = false);
 
@@ -156,7 +159,57 @@ internal sealed partial class AppRuntime
     // With the last window, which nothing takes the place of.
     public void DisposeProjectPalettes() => _projectPalettes.Dispose();
 
-    // A finished job belongs to no window, so its notification opens the job center in the one used last. The window is
-    // looked up when the user clicks, because the notifier is made before any window.
-    private void OpenAiJobCenter() => LastUsedWindow?.OpenAiJobCenter();
+    // A finished job belongs to no window, so its notification opens the job center in the one used last when the user
+    // clicks. It is a tool of a scene's editor: a window without one, as on the start screen, leaves it to the window that was
+    // used before it and has one. With none nothing happens.
+    public void OpenAiJobCenter()
+    {
+        if (_windows.FindLast(static window => window.ShowsSceneEditor) is not { } window)
+            return;
+
+        window.OpenAiJobCenter();
+        if (!ReferenceEquals(window, LastUsedWindow) && window.EditorService.Window is { } shown)
+            MainWindows.BringToFront(shown);
+    }
+
+    // The extensions for the window used last, whose projects close before packages change. Null while none is open.
+    public ExtensionsPageViewModel? CreateExtensionsPage()
+        => LastUsedWindow is { } window
+            ? new ExtensionsPageViewModel(ApiApplication, window.EditorService, window.ProjectService)
+            : null;
+
+    // Opens the Extensions window on its Library page, which lists the account's packages with what is installed here, over
+    // the window used last.
+    public async void OpenExtensionsLibrary(bool checkUpdates)
+    {
+        if (LastUsedWindow is not { EditorService.Window: { } owner } window || CreateExtensionsPage() is not { } context)
+            return;
+
+        var notifications = window.Services.GetRequiredService<INotificationService>();
+        try
+        {
+            if (ToolWindowLauncher.CreateWindow(context.Extension, context, owner, notifications) is not { } extensions)
+                return;
+            if (extensions is ExtensionsPage page)
+            {
+                if (checkUpdates)
+                    page.OpenLibraryWithUpdates();
+                else
+                    page.OpenLibrary();
+            }
+
+            try
+            {
+                await extensions.ShowDialog(owner);
+            }
+            finally
+            {
+                context.Dispose();
+            }
+        }
+        catch (Exception ex)
+        {
+            await ex.Handle(notifications);
+        }
+    }
 }

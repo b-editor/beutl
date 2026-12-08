@@ -1,7 +1,5 @@
 ﻿using System.IO.Compression;
 using System.Security.Cryptography;
-using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
 using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Services;
@@ -28,6 +26,8 @@ public enum AppUpdatePhase
 public class UpdateDialogViewModel
 {
     private readonly UpdateConfig _configuration;
+    // Null in a test, which can neither prepare the extensions nor install.
+    private readonly AppRuntime? _runtime;
     private readonly CancellationTokenSource _cts = new();
     private readonly ILogger _logger = Log.CreateLogger<UpdateDialogViewModel>();
     private readonly FlatpakUpdater? _flatpak;
@@ -44,16 +44,17 @@ public class UpdateDialogViewModel
     private bool _installationStarted;
     private bool _installOnQuit;
 
-    public UpdateDialogViewModel(AppUpdateResponse update, UpdateConfig configuration) : this(update, configuration, FlatpakUpdater.IsRunning)
+    // The update belongs to no window: it takes every one of them with it when it installs.
+    internal UpdateDialogViewModel(AppUpdateResponse update, UpdateConfig configuration, AppRuntime? runtime = null)
+        : this(update, configuration, FlatpakUpdater.IsRunning)
     {
-        if (MainViewModel.TryGetCurrent(out var main))
+        _runtime = runtime;
+        if (runtime is not null)
         {
-            // Not main itself: the update can outlast that window.
-            BeutlApiApplication clients = main._beutlClients;
             _prepareExtensions = async (version, token) =>
             {
                 if (!NuGetVersion.TryParse(version, out var host)) return 0;
-                var manager = clients.GetResource<PackageManager>();
+                var manager = runtime.ApiApplication.GetResource<PackageManager>();
                 var result = await manager.StageExtensionUpdatesAsync(host, appUpdate: true, token);
                 return result.Staged;
             };
@@ -169,31 +170,20 @@ public class UpdateDialogViewModel
     private async Task<bool> InstallAndExitAsync(Action startInstaller)
     {
         _cts.Token.ThrowIfCancellationRequested();
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime lifetime
-            || lifetime.MainWindow?.DataContext is not MainViewModel main)
+        if (_runtime is null)
             throw new InvalidOperationException(MessageStrings.OperationFailed);
 
-        if (!await main.TryDisposeForUpdateAsync(() =>
+        if (!await _runtime.ExitForUpdateAsync(() =>
             {
                 _cts.Token.ThrowIfCancellationRequested();
                 startInstaller();
                 return true;
             }))
         {
-            ProgressText.Value = main.WasExitDeclined ? MessageStrings.Canceled : MessageStrings.OperationFailed;
+            ProgressText.Value = _runtime.WasExitDeclined ? MessageStrings.Canceled : MessageStrings.OperationFailed;
             return false;
         }
 
-        try
-        {
-            await main.WaitForDisposalAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Cleanup failed after the update handoff was accepted.");
-        }
-
-        lifetime.TryShutdown();
         return true;
     }
 
@@ -216,13 +206,13 @@ public class UpdateDialogViewModel
             if (_cts.IsCancellationRequested)
                 return false;
 
-            if (!MainViewModel.TryGetCurrent(out MainViewModel? main))
+            if (_runtime is null)
             {
                 ProgressText.Value = MessageStrings.OperationFailed;
                 return false;
             }
 
-            main.SetUpdateOnQuit(startInstaller);
+            _runtime.SetUpdateOnQuit(startInstaller);
             _installOnQuit = true;
             ProgressText.Value = MessageStrings.UpdateWillInstallOnQuit;
             IsSecondaryButtonEnabled.Value = false;
@@ -970,9 +960,9 @@ public class UpdateDialogViewModel
         if (_cts.IsCancellationRequested) return;
         _logger.LogInformation("Canceling update process");
         _cts.Cancel();
-        if (_installOnQuit && MainViewModel.TryGetCurrent(out MainViewModel? main))
+        if (_installOnQuit)
         {
-            main.SetUpdateOnQuit(null);
+            _runtime?.SetUpdateOnQuit(null);
         }
 
         if (Phase.Value is AppUpdatePhase.Preparing or AppUpdatePhase.Ready or AppUpdatePhase.Installing or AppUpdatePhase.Failed)

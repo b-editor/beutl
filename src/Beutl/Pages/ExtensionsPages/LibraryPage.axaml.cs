@@ -2,6 +2,7 @@
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 
+using Beutl.Editor.Components.Helpers;
 using Beutl.Pages.ExtensionsPages.DiscoverPages;
 using Beutl.ViewModels.ExtensionsPages;
 
@@ -60,7 +61,7 @@ public sealed partial class LibraryPage : UserControl
             }
             else
             {
-                await CreateLocalPackageDialog(localPackage).ShowAsync();
+                await CreateLocalPackageDialog(localPackage).ShowForViewAsync(frame);
             }
         }
         catch (OperationCanceledException)

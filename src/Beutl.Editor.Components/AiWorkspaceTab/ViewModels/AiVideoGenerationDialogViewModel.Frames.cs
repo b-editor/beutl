@@ -32,7 +32,7 @@ internal sealed partial class AiVideoGenerationDialogViewModel
         }
         else
         {
-            if (AiDialogStorage.MainWindowStorage() is not { } storage)
+            if (AiDialogStorage.Find(_editor) is not { } storage)
                 return;
             IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(
                 SharedFilePickerOptions.OpenAiVideoFrame());

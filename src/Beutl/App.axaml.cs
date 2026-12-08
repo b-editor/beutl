@@ -61,7 +61,8 @@ public sealed class App : Application
     private readonly GlobalConfiguration _configuration;
     private readonly Media.FontManager _fonts;
     private readonly DecoderRegistry _decoders;
-    private readonly INotificationService _notifications = new NotificationService(new NotificationServiceHandler());
+    // Those of the application, which show in the window used last. Each main window has its own.
+    private readonly INotificationService _notifications;
     private readonly AppUpdateController _appUpdateController;
     private readonly ColorPaletteService _colorPalettes = ColorPaletteService.CreateDefault();
     private readonly EditorServiceRegistry _appServices;
@@ -79,8 +80,9 @@ public sealed class App : Application
     internal App(GlobalConfiguration configuration, string sessionId)
     {
         _configuration = configuration;
-        _tutorialService = new TutorialServiceHandler(configuration.TutorialConfig);
-        _appUpdateController = new AppUpdateController(configuration.UpdateConfig, _notifications);
+        _notifications = new NotificationService(new NotificationServiceHandler(() => _windows?.FindLastUsedView()));
+        _tutorialService = new TutorialServiceHandler(configuration.TutorialConfig, () => _runtime?.LastUsedWindow);
+        _appUpdateController = new AppUpdateController(configuration.UpdateConfig, _notifications, () => _runtime);
         _decoders = new DecoderRegistry(configuration.ExtensionConfig);
         _fonts = new Media.FontManager(configuration.FontConfig);
         _objectTemplateService = new ObjectTemplateService(new SceneRenderServices(_fonts, _decoders, configuration.EditorConfig, configuration.ProxyStoreConfig));
@@ -99,7 +101,9 @@ public sealed class App : Application
             .Add(() => _colorPalettes)
             .Add<ProxyMediaServices>(() => _proxyMediaServices)
             // Created with the runtime's API application, for the Account settings page and the Settings dialog.
-            .Add<SettingsSyncService>(() => _runtime?.SettingsSync);
+            .Add<SettingsSyncService>(() => _runtime?.SettingsSync)
+            // For what needs the application and is not made by it, such as the Restart button of the extensions.
+            .Add(() => _runtime);
     }
 
     public override void Initialize()

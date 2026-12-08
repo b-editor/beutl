@@ -2,6 +2,7 @@
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Graphics;
 using Beutl.Helpers;
 using Beutl.IO;
@@ -148,18 +149,18 @@ public partial class PlayerView
     }
 
     // Prompts for the output-resolution multiplier. Returns the chosen scale, or null on cancel.
-    private static async Task<float?> PromptSaveScale(PixelSize baseSize)
+    private static async Task<float?> PromptSaveScale(TopLevel topLevel, PixelSize baseSize)
     {
         using var dialogViewModel = new SaveFrameDialogViewModel(baseSize);
         var dialog = new SaveFrameDialog { DataContext = dialogViewModel };
-        if (await dialog.ShowAsync() != FAContentDialogResult.Primary) return null;
+        if (await dialog.ShowForViewAsync(topLevel) != FAContentDialogResult.Primary) return null;
 
         return dialogViewModel.SelectedScale.Value;
     }
 
     private async void OnSaveElementAsImageClick(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this)?.StorageProvider is { } storage
+        if (TopLevel.GetTopLevel(this) is { StorageProvider: { } storage } topLevel
             && DataContext is PlayerViewModel { Scene: Scene scene } viewModel
             && _lastSelected.TryGetTarget(out Drawable? drawable))
         {
@@ -176,7 +177,7 @@ public partial class PlayerView
                     return;
                 }
 
-                if (await PromptSaveScale(elementSize) is not { } scale) return;
+                if (await PromptSaveScale(topLevel, elementSize) is not { } scale) return;
 
                 Type type = drawable.GetType();
                 string additional = TypeDisplayHelpers.GetLocalizedName(type);
@@ -199,12 +200,12 @@ public partial class PlayerView
 
     private async void OnSaveFrameAsImageClick(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this)?.StorageProvider is { } storage
+        if (TopLevel.GetTopLevel(this) is { StorageProvider: { } storage } topLevel
             && DataContext is PlayerViewModel { Scene: Scene scene } viewModel)
         {
             try
             {
-                if (await PromptSaveScale(scene.FrameSize.Value) is not { } scale) return;
+                if (await PromptSaveScale(topLevel, scene.FrameSize.Value) is not { } scale) return;
 
                 string additional = Path.GetFileNameWithoutExtension(scene.Uri!.LocalPath);
                 IStorageFile? file = await SaveImageFilePicker(additional, storage);

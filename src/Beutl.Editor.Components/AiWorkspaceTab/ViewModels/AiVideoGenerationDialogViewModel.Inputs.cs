@@ -205,7 +205,7 @@ internal sealed partial class AiVideoGenerationDialogViewModel
             else if (InputPicker is { } picker) paths = await picker(role, operation.CancellationToken);
             else
             {
-                if (AiDialogStorage.MainWindowStorage() is not { } storage) return;
+                if (AiDialogStorage.Find(_editor) is not { } storage) return;
                 string[] patterns = GetInputFilePatterns(role);
                 var files = await storage.OpenFilePickerAsync(new()
                 {

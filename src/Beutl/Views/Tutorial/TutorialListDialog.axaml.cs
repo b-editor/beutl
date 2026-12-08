@@ -2,6 +2,7 @@
 using Avalonia.Interactivity;
 
 using Beutl.Services.Tutorials;
+using Beutl.ViewModels;
 
 using FluentAvalonia.UI.Controls;
 
@@ -29,8 +30,13 @@ internal partial class TutorialListDialog : FAContentDialog
     {
         if (sender is Button { Tag: string tutorialId })
         {
+            var window = TopLevel.GetTopLevel(this)?.DataContext as MainViewModel;
             Hide();
-            await _service.StartTutorial(tutorialId, autoFulfillPrerequisites: true);
+            // In the window that shows this dialog.
+            if (_service is TutorialServiceHandler service)
+                await service.StartTutorial(tutorialId, autoFulfillPrerequisites: true, window);
+            else
+                await _service.StartTutorial(tutorialId, autoFulfillPrerequisites: true);
         }
     }
 }
