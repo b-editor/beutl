@@ -241,7 +241,12 @@ public sealed class AgentHostExtensionPublishTests
     {
         var profile = new Profile(new ProfileResponse
         {
-            Id = "test-user", Name = "test-user", DisplayName = "test-user", Bio = null, IconId = null, IconUrl = null,
+            Id = "test-user",
+            Name = "test-user",
+            DisplayName = "test-user",
+            Bio = null,
+            IconId = null,
+            IconUrl = null,
         }, app);
         var user = new AuthenticatedUser(profile, new AuthResponse
         {
@@ -374,7 +379,12 @@ public sealed class AgentHostExtensionPublishTests
             Id = "project-id",
             Owner = new ProfileResponse
             {
-                Id = Owner, Name = Owner, DisplayName = Owner, Bio = null, IconId = null, IconUrl = null,
+                Id = Owner,
+                Name = Owner,
+                DisplayName = Owner,
+                Bio = null,
+                IconId = null,
+                IconUrl = null,
             },
             Name = name,
             DisplayName = "Probe effects",
