@@ -648,6 +648,8 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
         RemoveDockable(tool, collapse: place is null);
         ForgetRecycledContent(tool);
+        // Read first: a disposed tool no longer hands out its context.
+        string name = tool.ToolContext.Extension.Name;
         try
         {
             tool.Dispose();
@@ -655,7 +657,7 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
         catch (Exception ex)
         {
             // An extension that fails to dispose its tool does not stop the reload of the others.
-            s_logger.LogWarning(ex, "Failed to dispose tool '{ToolName}' before a reload", tool.ToolContext.Extension.Name);
+            s_logger.LogWarning(ex, "Failed to dispose tool '{ToolName}' before a reload", name);
         }
 
         return place;
