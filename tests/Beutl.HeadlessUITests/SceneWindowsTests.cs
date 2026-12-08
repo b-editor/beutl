@@ -377,9 +377,22 @@ public sealed class SceneWindowsTests
 
         dialog.Hide();
         await asked.WaitAsync(s_timeout);
+        // Dock can give a tool floated next the first floating window as its owner.
+        BeutlToolDockable another = factory.EnumerateTools().First(other => other != tool);
+        factory.FloatDockable(another);
+        HeadlessTestHelpers.Settle();
+        var floatedThere = (Window)factory.FindRoot(another, _ => true)!.Window!.Host!;
+        Assert.That(floatedThere.IsVisible, Is.True);
+
         window.Close();
         HeadlessTestHelpers.Settle();
-        Assert.That((floating.Owner, floating.IsVisible), Is.EqualTo(((WindowBase?)setup.MainWindow, true)));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((floating.Owner, floating.IsVisible), Is.EqualTo(((WindowBase?)setup.MainWindow, true)));
+            Assert.That(floatedThere.IsVisible, Is.True, "A floating tool window was left hidden.");
+        }
+
+        ((IHostWindow)floatedThere).Exit();
         ((IHostWindow)floating).Exit();
         HeadlessTestHelpers.Settle();
     }

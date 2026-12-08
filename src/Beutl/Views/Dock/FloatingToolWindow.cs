@@ -23,6 +23,7 @@ internal sealed class FloatingToolWindow : HostWindow
     private readonly CompositeDisposable _menuSubscriptions = [];
     private IDisposable? _selectionSubscription;
     private IDisposable? _hostSubscription;
+    private Window? _menuHost;
     private Window? _ownerBeforeHide;
 
     public FloatingToolWindow(EditViewModel editor)
@@ -49,6 +50,7 @@ internal sealed class FloatingToolWindow : HostWindow
     private void BuildNativeMenu()
     {
         _menuSubscriptions.Clear();
+        _menuHost = MainWindow;
         if (OperatingSystem.IsMacOS() && MainWindow?.DataContext is ICommandWindow main)
         {
             // Built for this window, so that the Edit entries act on the control with its focus.
@@ -58,25 +60,46 @@ internal sealed class FloatingToolWindow : HostWindow
         }
     }
 
-    // The scene went to a window of its own, or came back. This window goes with it, and shows the menus of that window.
+    // The scene went to a window of its own, or came back. This window goes with it, and shows the menus of that window. One
+    // that another floating tool window owns, as Dock makes the windows floated after the first one, goes with that one.
     private void FollowEditorWindow()
     {
-        if (!IsVisible || MainWindow is not { } host || ReferenceEquals(Owner, host))
+        if (!IsVisible || MainWindow is not { } host)
             return;
 
+        if (!ReferenceEquals(Owner, host) && Owner is not FloatingToolWindow)
+        {
+            // Hiding a window hides those it owns and lets them go, so they are shown again with it.
+            FloatingToolWindow[] owned = [.. OwnedWindows.OfType<FloatingToolWindow>().Where(static window => window.IsVisible)];
+            ShowWithoutActivating(() =>
+            {
+                Hide();
+                Show(host);
+            });
+            foreach (FloatingToolWindow window in owned)
+            {
+                if (!window.IsVisible)
+                    window.ShowWithoutActivating(() => window.Show(this));
+            }
+        }
+
+        if (!ReferenceEquals(_menuHost, host))
+            BuildNativeMenu();
+    }
+
+    // Shows the window without taking the keyboard from the one the user is in.
+    private void ShowWithoutActivating(Action show)
+    {
         bool showActivated = ShowActivated;
         SetCurrentValue(ShowActivatedProperty, false);
         try
         {
-            Hide();
-            Show(host);
+            show();
         }
         finally
         {
             SetCurrentValue(ShowActivatedProperty, showActivated);
         }
-
-        BuildNativeMenu();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -86,6 +109,7 @@ internal sealed class FloatingToolWindow : HostWindow
         _hostSubscription?.Dispose();
         _hostSubscription = null;
         _ownerBeforeHide = null;
+        _menuHost = null;
         // The menus follow lists that outlive the window.
         _menuSubscriptions.Dispose();
         base.OnClosed(e);
