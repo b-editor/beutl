@@ -581,8 +581,12 @@ public partial class PlayerView : UserControl
         (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? snap;
         try
         {
+            // A newer request supersedes this one while it waits in the queue; skip the work then.
+            // The generation only grows, so the delivery-time check below discards the null.
             snap = await RenderThread.Dispatcher.InvokeAsync(
-                () => ComputeOverlayGeometry(renderer, target, availableSize, ctxTime, allowLayoutFallback));
+                () => generation == Volatile.Read(ref _transformHandleGeneration)
+                    ? ComputeOverlayGeometry(renderer, target, availableSize, ctxTime, allowLayoutFallback)
+                    : null);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
         {
