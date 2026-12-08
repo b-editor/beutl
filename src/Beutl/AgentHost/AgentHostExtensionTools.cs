@@ -27,8 +27,13 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
     public sealed record SearchResponse(IReadOnlyList<SearchItem> Extensions);
     public sealed record InstalledItem(string PackageId, string? InstalledVersion, string? LoadedVersion,
         string? PendingInstallVersion, bool PendingUninstall, bool RestartRequired);
-    public sealed record ListResponse(IReadOnlyList<InstalledItem> Extensions);
+    // BeutlVersion is the version of this Beutl, which an extension built for it references Beutl.Extensibility.Sdk at.
+    public sealed record ListResponse(string BeutlVersion, IReadOnlyList<InstalledItem> Extensions);
     public sealed record InstallResponse(string PackageId, string Version, string Status, bool Loaded, bool RestartRequired);
+    public sealed record ReloadResponse(
+        string Name, string BeutlVersion, string Status, bool OldBuildCollected, int ObjectsTakenOut,
+        IReadOnlyList<string> ObjectsNotTakenOut, int ObjectsPutBack, IReadOnlyList<string> ObjectsNotPutBack,
+        int TabsReopened, IReadOnlyList<string> TabsMissing, bool UndoHistoryCleared, string? LoadError);
 
     [McpServerTool(Name = "search_extensions", ReadOnly = true, OpenWorld = true)]
     [Description("Searches the Beutl Store for extensions. Use a returned packageId with install_extension.")]
@@ -88,7 +93,7 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             string[] names = [.. installed.Select(entry => entry.Key).Concat(loaded.Select(entry => entry.Key))
                 .Concat(pending.Select(entry => entry.Key)).Concat(pendingRemoval)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
-            return new ListResponse([.. names.Select(name =>
+            return new ListResponse(BeutlApplication.Version, [.. names.Select(name =>
             {
                 string? installedVersion = LatestVersion(installed[name]);
                 string? loadedVersion = LatestVersion(loaded[name]);
@@ -132,6 +137,54 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
                 }
             }
         });
+
+    [McpServerTool(Name = "reload_extension", Destructive = false, OpenWorld = false)]
+    [Description("Loads an extension you are developing from its build output folder into the running editor, or reloads it after each rebuild, without closing the project. Its objects in the open scenes and its tool tabs come back as the new build, with their values and state; the undo history of the scenes that use it is cleared. The last build that loaded stays loaded across restarts. "
+        + "To make one: when `dotnet` is missing, install the .NET SDK with dotnetup; create a class library whose project is `<Project Sdk=\"Beutl.Extensibility.Sdk/VERSION\">`, VERSION being beutlVersion from list_installed_extensions (on a development build of Beutl, the newest release before it), with the package source https://nuget.beditor.net/v3/index.json (guide: https://docs.beutl.beditor.net/extensions/create-csproj). Leave DebugApplication off, so the build is not copied to the sideload folder. "
+        + "Build with `dotnet build`, then call this with the output folder. Types from the build are written `[AssemblyName]:Namespace.Type` in apply_edit.")]
+    public async Task<ToolResult<ReloadResponse>> ReloadExtension(
+        [Description("Absolute path to the build output folder that holds the extension's assembly, such as bin/Debug/net11.0.")] string path,
+        [Description("The extension's assembly name, when the folder does not show which assembly it is.")] string? assemblyName = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (!Path.IsPathFullyQualified(path))
+                throw ReconcileException.Rejected("Provide an absolute path to the build output folder.", "path");
+            var app = RequireApplication();
+            if (await editor.ExtensionStartupRestrictedMode.WaitAsync(cancellationToken).ConfigureAwait(false))
+            {
+                throw new ReconcileException(new ToolError("extension_restricted_mode",
+                    "Beutl started without extensions after a crash, so none load until it restarts normally."));
+            }
+
+            var reloader = new DevelopmentExtensionReloader(
+                app.GetResource<PackageManager>(),
+                app.GetResource<InstalledPackageRepository>(),
+                editor,
+                editor.AppServices.GetService(typeof(INotificationService)) as INotificationService);
+            DevelopmentReloadReport report = await reloader.ReloadAsync(path, assemblyName, cancellationToken)
+                .ConfigureAwait(false);
+            return ToolResult<ReloadResponse>.Success(new ReloadResponse(
+                report.Name, BeutlApplication.Version,
+                report.LoadError is not null ? "load_failed" : report.FirstLoad ? "loaded" : "reloaded",
+                report.OldBuildCollected, report.ObjectsTakenOut, report.ObjectsNotTakenOut, report.ObjectsPutBack,
+                report.ObjectsNotPutBack, report.TabsReopened, report.TabsMissing, report.HistoriesCleared > 0,
+                report.LoadError));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ReconcileException ex)
+        {
+            return new ToolResult<ReloadResponse>(null, ex.Error);
+        }
+        catch (DevelopmentReloadException ex)
+        {
+            return ToolResult<ReloadResponse>.Failure(ex.Code, ex.Message, path);
+        }
+    }
 
     [McpServerTool(Name = "install_extension", Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("Installs a Beutl extension in the running editor and its profile. Supply one of packageId, path, or url. Returns installed, already_installed, or restart_required. A conflicting installed version is reported as an error.")]

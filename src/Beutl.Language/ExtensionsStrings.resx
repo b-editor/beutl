@@ -87,6 +87,9 @@ If the URL is suspicious, we recommend that you do not open it.</value>
   <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
     <value>'{0}' was reloaded from its build. The undo history of the scenes that use it was cleared.</value>
   </data>
+  <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
+    <value>The build of '{0}' could not be loaded: {1} Its objects stay as placeholders until a build loads, and the undo history of the scenes that use it was cleared.</value>
+  </data>
   <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
     <value>The build of '{0}' could not be loaded: {1} Its objects stay as placeholders until a build loads.</value>
   </data>

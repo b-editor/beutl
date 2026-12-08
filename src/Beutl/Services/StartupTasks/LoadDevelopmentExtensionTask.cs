@@ -10,38 +10,52 @@ namespace Beutl.Services.StartupTasks;
 // choice to start without extensions holds for them too.
 public sealed class LoadDevelopmentExtensionTask : StartupTask
 {
-    private readonly ILogger _logger = Log.CreateLogger<LoadDevelopmentExtensionTask>();
-
     public LoadDevelopmentExtensionTask(PackageManager manager, Startup startup)
+        : this(
+            manager.GetDevelopmentPackages,
+            manager.Prepare,
+            () => startup.GetTask<LoadInstalledExtensionTask>().Task,
+            prepared => manager.Load(prepared),
+            async () =>
+            {
+                CrashRecoveryPromptTask prompt = startup.GetTask<CrashRecoveryPromptTask>();
+                await prompt.Task.ConfigureAwait(false);
+                return prompt.IsRestrictedMode;
+            },
+            failures => AfterLoadingExtensionsTask.ShowFailures(startup.Notifications, failures),
+            Log.CreateLogger<LoadDevelopmentExtensionTask>())
+    {
+    }
+
+    internal LoadDevelopmentExtensionTask(
+        Func<IReadOnlyList<LocalPackage>> getPackages,
+        Func<LocalPackage, PreparedPackage?> prepare,
+        Func<Task> loadAfter,
+        Action<PreparedPackage> load,
+        Func<Task<bool>> isRestrictedMode,
+        Action<IReadOnlyList<(LocalPackage, Exception)>> showFailures,
+        ILogger logger)
     {
         Task = Task.Run(async () =>
         {
             using Activity? activity = Telemetry.StartActivity("LoadDevelopmentExtensionTask");
-            CrashRecoveryPromptTask prompt = startup.GetTask<CrashRecoveryPromptTask>();
-            await prompt.Task.ConfigureAwait(false);
-            if (prompt.IsRestrictedMode) return;
+            if (await isRestrictedMode().ConfigureAwait(false)) return;
 
-            IReadOnlyList<LocalPackage> packages = manager.GetDevelopmentPackages();
+            IReadOnlyList<LocalPackage> packages = getPackages();
             if (packages.Count == 0) return;
 
             await LoadInstalledExtensionTask.LoadPackagesAsync(
-                packages,
-                manager.Prepare,
-                startup.GetTask<LoadInstalledExtensionTask>().Task,
-                prepared => manager.Load(prepared),
-                _logger,
-                activity,
-                Failures).ConfigureAwait(false);
+                packages, prepare, loadAfter(), load, logger, activity, Failures).ConfigureAwait(false);
 
             if (!Failures.IsEmpty)
             {
                 try
                 {
-                    AfterLoadingExtensionsTask.ShowFailures(startup.Notifications, Failures.ToArray());
+                    showFailures(Failures.ToArray());
                 }
                 catch (Exception e)
                 {
-                    _logger.LogError(e, "Failed to show development build failures.");
+                    logger.LogError(e, "Failed to show development build failures.");
                 }
             }
         });

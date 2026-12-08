@@ -210,7 +210,12 @@ internal sealed class DevelopmentExtensionReloader(
         {
             notifications.ShowWarning(
                 ExtensionsStrings.PackageInstaller,
-                string.Format(ExtensionsStrings.DevelopmentBuild_LoadFailed, report.Name, report.LoadError));
+                string.Format(
+                    report.HistoriesCleared > 0
+                        ? ExtensionsStrings.DevelopmentBuild_LoadFailedHistoryCleared
+                        : ExtensionsStrings.DevelopmentBuild_LoadFailed,
+                    report.Name,
+                    report.LoadError));
         }
         else
         {
