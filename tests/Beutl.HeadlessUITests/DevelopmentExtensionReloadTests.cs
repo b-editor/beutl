@@ -55,6 +55,11 @@ public sealed class ProbeEffect : ColorShift
 [Export]
 public sealed class ProbeTabExtension : ToolTabExtension
 {
+    public ProbeTabExtension()
+    {
+        @CTOR@
+    }
+
     public override string Name => "DevProbeTab";
 
     public override bool CanMultiple => false;
@@ -159,6 +164,57 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
         }
     }
 
+    // A build that fails to load leaves the objects as fallbacks and reports the error; a fixed build puts them back.
+    [AvaloniaTest]
+    public async Task A_build_that_fails_to_load_keeps_the_fallbacks_until_a_fixed_one()
+    {
+        string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"dev-reload-broken-{Guid.NewGuid():N}");
+        string build1 = Compile(root, "v1");
+        string broken = Compile(root, "v2", broken: true);
+        string fixedBuild = Compile(root, "v3");
+        PackageManager packages = CreatePackageManager();
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("dev-reload-broken");
+        var reloader = new DevelopmentExtensionReloader(
+            packages, new InstalledPackageRepository(), TestShell.Editor, notifications: null, Path.Combine(root, "dev"))
+        {
+            WaitForViews = () =>
+            {
+                HeadlessTestHelpers.Settle();
+                return Task.Delay(50);
+            },
+        };
+        try
+        {
+            await reloader.ReloadAsync(build1);
+            await UseBuildAsync(packages, editor);
+
+            DevelopmentReloadReport failed = await reloader.ReloadAsync(broken);
+            FilterEffect afterFailure = Effect(scene);
+            DevelopmentReloadReport fixedReport = await reloader.ReloadAsync(fixedBuild);
+            FilterEffect afterFix = Effect(scene);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(failed.LoadError, Is.Not.Null);
+                Assert.That(failed.TabsMissing, Is.EqualTo(new[] { "DevProbeTab" }));
+                Assert.That(afterFailure, Is.TypeOf<FallbackFilterEffect>());
+                Assert.That(fixedReport.LoadError, Is.Null);
+                Assert.That(fixedReport.ObjectsPutBack, Is.EqualTo(1));
+                Assert.That(afterFix.GetType().GetField("BuildVersion")!.GetRawConstantValue(), Is.EqualTo("v3"));
+                Assert.That(((IProperty)afterFix.GetType().GetProperty("Level")!.GetValue(afterFix)!).Value, Is.EqualTo(5));
+            });
+        }
+        finally
+        {
+            foreach (LocalPackage loaded in packages.FindLoadedPackage(Name)) await packages.Unload(loaded);
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static FilterEffect Effect(Scene scene)
+        => ((FilterEffectGroup)scene.Children.Single().Objects.OfType<RectShape>().Single().FilterEffect.Value!)
+            .Children.Single();
+
     // Uses build 1: its effect in a shape of the scene, with Level 5, and its tool tab, with Counter 7. No local holds
     // the build across an await, which would keep it alive in this method's state.
     private static async Task<(WeakReference Context, string[] Others)> UseBuildAsync(
@@ -205,7 +261,7 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
             .Select(tool => tool.Id)];
 
     // Compiles a build of the probe extension into its own build output folder.
-    private static string Compile(string root, string version)
+    private static string Compile(string root, string version, bool broken = false)
     {
         string output = Path.Combine(root, "builds", version);
         Directory.CreateDirectory(output);
@@ -217,7 +273,12 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
         ];
         CSharpCompilation compilation = CSharpCompilation.Create(
             Name,
-            [CSharpSyntaxTree.ParseText(Source.Replace("@VERSION@", version), new CSharpParseOptions(LanguageVersion.Latest))],
+            [
+                CSharpSyntaxTree.ParseText(
+                    Source.Replace("@VERSION@", version)
+                        .Replace("@CTOR@", broken ? "throw new InvalidOperationException(\"Broken build.\");" : ""),
+                    new CSharpParseOptions(LanguageVersion.Latest))
+            ],
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         Microsoft.CodeAnalysis.Emit.EmitResult result = compilation.Emit(Path.Combine(output, $"{Name}.dll"));
