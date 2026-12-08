@@ -216,8 +216,10 @@ internal sealed class MainWindows : IDisposable
         window.Show();
         window.ShowActivated = showActivated;
         WindowPlacement.ApplySavedState(window, saved);
-        // Windows activates a window that it maximizes, with no way to keep it in the background.
-        if (mainWasActive && !entry.Window.IsActive)
+        // Windows activates a window that it maximizes, with no way to keep it in the background. The project opened in the
+        // main window, which keeps the keyboard. One that the user opens, maximized beside a maximized main window, stays in
+        // front, where the user asked for it.
+        if (scene.Saved is not null && mainWasActive && !entry.Window.IsActive)
             entry.Window.Activate();
 
         return window;
