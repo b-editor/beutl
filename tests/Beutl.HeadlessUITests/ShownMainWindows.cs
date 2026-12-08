@@ -36,7 +36,7 @@ internal sealed class ShownMainWindows : IAsyncDisposable
     private readonly List<(OutputProfileItem Output, Task Execution)> _exports = [];
     private readonly List<TaskCompletionSource> _drains = [];
 
-    private ShownMainWindows(bool withViews, bool asInApp, Func<EditorService, IDisposable>? keepAwake)
+    private ShownMainWindows(bool withViews, bool asInApp, Func<EditorService, IDisposable>? keepAwake, bool withKeys)
     {
         _withViews = withViews;
         _asInApp = asInApp;
@@ -45,6 +45,9 @@ internal sealed class ShownMainWindows : IAsyncDisposable
             asInApp ? new ApplicationServices(this) : TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId,
             _ => Log.Add(Runtime!.IsRestartRequested ? "hand-off of a restart" : "hand-off"));
         Runtime.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
+        // Before a view attaches the keys, as the app registers the commands while it starts.
+        if (withKeys)
+            Runtime.ContextCommandManager.RegisterExtension(MainViewExtension.Instance);
         TrackWindows(Lifetime);
         Runtime.RegisterExitHandler(Lifetime);
         Lifetime.ShutdownRequested += OnShutdownRequested;
@@ -75,12 +78,13 @@ internal sealed class ShownMainWindows : IAsyncDisposable
     // withViews gives the windows what they show, which takes a while to make and to lay out. Without it they are empty. The
     // user is in the window opened last, or with usesFirst: false in none yet when there is only one. asInApp gives the
     // application the services that App has for it, whose notifications and tutorials are those of the shell otherwise.
+    // withKeys gives the windows the commands of a main window, for their keys, their palette and their commands to run.
     public static async Task<ShownMainWindows> StartAsync(
         int count, bool withViews = false, Func<EditorService, IDisposable>? keepAwake = null, bool usesFirst = true,
-        bool asInApp = false)
+        bool asInApp = false, bool withKeys = false)
     {
         await TestReset.ResetShellAsync();
-        var windows = new ShownMainWindows(withViews, asInApp, keepAwake);
+        var windows = new ShownMainWindows(withViews, asInApp, keepAwake, withKeys);
         windows.OpenFirst(usesFirst);
         while (windows._opened.Count < count)
             windows.Open();
@@ -109,6 +113,13 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         _opened.Add((viewModel!, Windows.Find(viewModel!)!));
         HeadlessTestHelpers.Settle();
         return viewModel!;
+    }
+
+    // A window that Beutl opened itself, as New Window does, from here on one of these.
+    public MainViewModel Adopt(MainViewModel viewModel)
+    {
+        _opened.Add((viewModel, Windows.Find(viewModel)!));
+        return viewModel;
     }
 
     public Window WindowOf(MainViewModel viewModel) => _opened.Single(window => ReferenceEquals(window.ViewModel, viewModel)).Window;

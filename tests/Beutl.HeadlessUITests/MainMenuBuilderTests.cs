@@ -390,7 +390,9 @@ public sealed class MainMenuBuilderTests
                 Assert.That(
                     definitions.Where(entry => commands.Contains(entry.Definition.Id)
                         && !entry.KeyGestures.Any(gesture => gesture.KeyGesture is not null
-                            && (group.Key != typeof(MainViewExtension) || gesture.Platform == OSPlatform.OSX)))
+                            && (group.Key != typeof(MainViewExtension) || gesture.Platform == OSPlatform.OSX
+                                // Cmd+Shift+W closes the project on macOS, so Close Window has its key elsewhere only.
+                                || entry.Definition.Id == MainViewExtension.CloseWindowCommandId)))
                         .Select(entry => entry.Definition.Id),
                     Is.Empty);
             }

@@ -89,10 +89,10 @@ public partial class MainViewModel
     }
 
     // Closes this window alone. The disposal of the last one shuts down the rest of Beutl too.
-    internal Task<bool> TryDisposeForWindowCloseAsync() => TryDisposeAsync(_app.ExitUnderWay);
+    internal Task<bool> TryDisposeForWindowCloseAsync() => TryDisposeAsync(_app.ExitUnderWay, forExit: false);
 
     // The turn of this window in an exit, which closes every one.
-    internal Task<bool> TryDisposeForExitAsync() => TryDisposeAsync(exitUnderWay: null);
+    internal Task<bool> TryDisposeForExitAsync() => TryDisposeAsync(exitUnderWay: null, forExit: true);
 
     // For an exit of several windows, which closes none before everything is saved: saves every project of this one as its
     // close does, the one on screen last, and closes nothing. False when one cannot be saved and the user keeps it open. The
@@ -136,7 +136,7 @@ public partial class MainViewModel
         }
     }
 
-    private Task<bool> TryDisposeAsync(Task<bool>? exitUnderWay)
+    private Task<bool> TryDisposeAsync(Task<bool>? exitUnderWay, bool forExit)
     {
         lock (_disposeGate)
         {
@@ -154,7 +154,7 @@ public partial class MainViewModel
             if (_closeForShutdownTask is null && exitUnderWay is not null)
                 return JoinExitAsync(exitUnderWay);
 
-            return _closeForShutdownTask ??= CloseProjectAndBeginDisposeAsync();
+            return _closeForShutdownTask ??= CloseProjectAndBeginDisposeAsync(forExit);
         }
     }
 
@@ -169,10 +169,11 @@ public partial class MainViewModel
         }
     }
 
-    private async Task<bool> CloseProjectAndBeginDisposeAsync()
+    private async Task<bool> CloseProjectAndBeginDisposeAsync(bool forExit)
     {
-        // Before anything closes, so that a user who keeps Beutl open finds it as it was.
-        if (!await ExitPrompt.TryStopOutputsAsync())
+        // Before anything closes, so that a user who keeps Beutl open finds it as it was. Closed by itself while other
+        // windows stay open, this window asks about closing it: Beutl goes on. The last one quits, as does an exit.
+        if (!await ExitPrompt.TryStopOutputsAsync(closesWindowOnly: !forExit && _app.HasOtherWindows(this)))
             return false;
 
         // As in BeginDisposeOrThrow: no idle project unloads while every project is saved and closed, and unloading
@@ -404,6 +405,16 @@ public partial class MainViewModel
     internal void RegisterExitHandler(IControlledApplicationLifetime lifetime) => _app.RegisterExitHandler(lifetime);
 
     internal void RequestExit(IClassicDesktopStyleApplicationLifetime lifetime) => _app.RequestExit(lifetime);
+
+    // The lifetime that the runtime was registered with, which an exit asks to shut down. Null before that, as in a window that
+    // a test makes without one.
+    internal IClassicDesktopStyleApplicationLifetime? DesktopLifetime => _app.DesktopLifetime;
+
+    // Whether New Window, used in this window, would open one: not while Beutl exits or this window closes.
+    internal bool CanOpenWindowBeside => _app.CanOpenWindowFor(this);
+
+    // Opens another main window with the start screen beside this one, and returns it. Null when none opened.
+    internal MainViewModel? OpenWindowBeside() => _app.OpenWindowBeside(this);
 
     internal Task<bool> RestartAsync() => _app.RestartAsync();
 

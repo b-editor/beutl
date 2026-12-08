@@ -274,6 +274,8 @@ public partial class ProjectListView : UserControl
             {
                 // Closing keeps the entry, so it is only for a project that is loaded.
                 "close" => loaded,
+                // Not where no window can open, as in the previewer.
+                "newWindow" => viewModel.CanOpenInNewWindow(item),
                 // A loaded project is closed first, once the deletion is confirmed.
                 "deleteFromDisk" => !item.IsRemoteOnly,
                 _ => menuItem.IsVisible,
@@ -290,6 +292,12 @@ public partial class ProjectListView : UserControl
             await OpenHostedRepositoryAsync(item);
         else
             viewModel.Open(item);
+    }
+
+    private async void OpenInNewWindow_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: RecentProjectItem item })
+            await RunAsync(viewModel => viewModel.OpenInNewWindowAsync(item));
     }
 
     private async void CloseItem_Click(object? sender, RoutedEventArgs e)

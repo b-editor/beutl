@@ -50,6 +50,38 @@ public sealed class NewWindowPlacementTests
         Assert.That(workingArea.Contains(place), Is.True);
     }
 
+    // Where another window is, the next place is used, so that two windows opened from the same one do not cover each other.
+    private static IEnumerable<TestCaseData> PlacesTaken()
+    {
+        var screen = new PixelRect(0, 0, 1920, 1040);
+        var opener = new PixelRect(100, 80, 900, 600);
+        yield return Place("free", opener, [], screen, 1, new PixelRect(140, 120, 900, 600));
+        yield return Place("another window a pixel off", opener, [new(141, 120)], screen, 1, new PixelRect(140, 120, 900, 600));
+        yield return Place("taken", opener, [new(140, 120)], screen, 1, new PixelRect(180, 160, 900, 600));
+        yield return Place("taken twice", opener, [new(180, 160), new(140, 120)], screen, 1, new PixelRect(220, 200, 900, 600));
+        yield return Place("taken with no room after it", new PixelRect(980, 80, 900, 600), [new(1020, 120)], screen, 1,
+            new PixelRect(0, 0, 900, 600));
+        yield return Place("taken at the top left", new PixelRect(981, 80, 900, 600), [new(0, 0)], screen, 1,
+            new PixelRect(40, 40, 900, 600));
+        yield return Place("as large as the area", screen, [new(0, 0)], screen, 1, screen);
+        var right = new PixelRect(1920, 0, 2560, 1400);
+        yield return Place("taken on a screen at 150%", new PixelRect(2000, 100, 1200, 900), [new(2060, 160)], right, 1.5,
+            new PixelRect(2120, 220, 1200, 900));
+
+        static TestCaseData Place(string name, PixelRect opener, PixelPoint[] taken, PixelRect area, double scaling, PixelRect expected)
+            => new TestCaseData(opener, taken, area, scaling, expected).SetName($"The_place_beside_a_window_goes_on_where_another_is({name})");
+    }
+
+    [TestCaseSource(nameof(PlacesTaken))]
+    public void The_place_beside_a_window_goes_on_where_another_is(
+        PixelRect opener, PixelPoint[] taken, PixelRect workingArea, double scaling, PixelRect expected)
+    {
+        PixelRect place = WindowPlacement.GetRectBeside(opener, workingArea, scaling, taken);
+
+        Assert.That(place, Is.EqualTo(expected));
+        Assert.That(workingArea.Contains(place), Is.True);
+    }
+
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]

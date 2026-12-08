@@ -350,6 +350,59 @@ public sealed class ProjectListViewModel : IDisposable
         }
     }
 
+    // Whether the menu of the entry offers Open in New Window: not for a hosted repository that is not cloned yet, and not
+    // where no window can open.
+    internal bool CanOpenInNewWindow(RecentProjectItem item) => !item.IsRemoteOnly && _owner is { CanOpenWindowBeside: true };
+
+    // Shows the project of the entry in a new window beside this one, and returns that window. A project that this window has
+    // is closed here first, saved as any close saves it; a close that is refused or fails keeps it here and opens nothing. One
+    // that another window has is shown there instead, as when the entry is selected. While Beutl exits, nothing opens and the
+    // project stays here. Null when no window opened.
+    internal async Task<MainViewModel?> OpenInNewWindowAsync(RecentProjectItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        string file = item.FullName;
+        if (_disposed || item.IsRemoteOnly || _owner is not { } owner)
+            return null;
+
+        if (_projectService.Sessions.FindElsewhere(file) is not null)
+        {
+            _projectService.Sessions.Ledger.RequestElsewhere(file, _projectService.Sessions);
+            return null;
+        }
+
+        // Asked before the close, which would otherwise leave the project open nowhere.
+        if (!owner.CanOpenWindowBeside)
+            return null;
+
+        // Looked up now, not when the menu opened: the project may have been loaded or unloaded since. Still loaded after the
+        // close means the project was opened again meanwhile.
+        if (_projectService.Sessions.Find(file) is not null
+            && (!await CloseAsync(item) || _projectService.Sessions.Find(file) is not null))
+        {
+            return null;
+        }
+
+        if (owner.OpenWindowBeside() is not { } window)
+        {
+            _logger.LogInformation("No window opened for a project that was to move to one. File: {File}", file);
+            return null;
+        }
+
+        try
+        {
+            await window.ProjectService.EnsureSessionAsync(file);
+        }
+        catch (Exception ex)
+        {
+            // The new window shows its start screen, and tells why in its notifications.
+            _logger.LogError(ex, "Failed to open a project in a new window. File: {File}", file);
+            window.ProjectService.Notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
+        }
+
+        return window;
+    }
+
     // Removes the entry from the recent projects, and unloads its project when it is loaded. A close that is vetoed
     // or fails keeps both. Returns whether the entry was removed.
     internal async Task<bool> RemoveAsync(RecentProjectItem item)

@@ -105,7 +105,7 @@ internal sealed class FloatingToolWindow : HostWindow
 
         if (e.Handled
             || MainWindow is not { DataContext: ICommandWindow main } mainWindow
-            || IsExitKey(commands, e))
+            || IsCloseWindowKey(commands, e))
         {
             return;
         }
@@ -118,11 +118,12 @@ internal sealed class FloatingToolWindow : HostWindow
             mainWindow.Activate();
     }
 
-    // Exit stands for closing the main window. In this window its key, Alt+F4 on Windows, closes this window instead.
-    private static bool IsExitKey(ContextCommandManager commands, KeyEventArgs e)
+    // Close Window closes the window it is used in. Its key, Alt+F4 on Windows and Linux, is left to the system here, which
+    // closes this window and not the main one.
+    private static bool IsCloseWindowKey(ContextCommandManager commands, KeyEventArgs e)
         => commands.GetDefinitions<MainViewExtension>()
-                .FirstOrDefault(entry => entry.Definition.Id == MainViewExtension.ExitCommandId) is { } exit
-            && ContextCommandManager.Matches(exit, e);
+                .FirstOrDefault(entry => entry.Definition.Id == MainViewExtension.CloseWindowCommandId) is { } close
+            && ContextCommandManager.Matches(close, e);
 
     private static bool IsOverlayOpen(ICommandWindow main)
         => main.Commands.TabSwitcher.IsOpen.Value || main.Commands.CommandPalette.IsOpen.Value;

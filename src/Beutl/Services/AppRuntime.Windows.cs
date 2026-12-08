@@ -44,6 +44,21 @@ internal sealed partial class AppRuntime
            && !_isLastWindowClosed
            && _windows is not [{ IsClosing: true }];
 
+    // Opens another main window beside the one given, and returns it, or null when none opened. MainWindows does it, as it has
+    // the windows on the screen; without it, as in the previewer, no window opens.
+    public Func<MainViewModel, MainViewModel?>? WindowOpener { get; set; }
+
+    // Whether a window that the user asks for in opener would open. Not beside one that is closing, which can be gone by then.
+    public bool CanOpenWindowFor(MainViewModel opener)
+        => WindowOpener is not null && CanOpenWindow && IsOpen(opener) && !opener.IsClosing;
+
+    // New Window, and Open in New Window, used in opener.
+    public MainViewModel? OpenWindowBeside(MainViewModel opener)
+        => CanOpenWindowFor(opener) ? WindowOpener!(opener) : null;
+
+    // Whether a window other than window is open, so that closing it would leave Beutl running.
+    public bool HasOtherWindows(MainViewModel window) => _windows.Exists(other => !ReferenceEquals(other, window));
+
     // Once per process, with the services of the first window.
     public Startup RunStartupTasks(MainViewModel firstWindow)
     {

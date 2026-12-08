@@ -150,6 +150,12 @@
   <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
     <value>停止して終了</value>
   </data>
+  <data name="CloseWindowWhileExporting" xml:space="preserve">
+    <value>書き出しを停止してウィンドウを閉じますか？</value>
+  </data>
+  <data name="CloseWindowWhileExporting_StopAndClose" xml:space="preserve">
+    <value>停止して閉じる</value>
+  </data>
   <data name="Extensions" xml:space="preserve">
     <value>拡張機能</value>
   </data>
@@ -230,6 +236,12 @@
   </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>拡大/縮小</value>
+  </data>
+  <data name="NewWindow" xml:space="preserve">
+    <value>新しいウィンドウ</value>
+  </data>
+  <data name="CloseWindow" xml:space="preserve">
+    <value>ウィンドウを閉じる</value>
   </data>
   <data name="ToggleFullScreen" xml:space="preserve">
     <value>全画面を切り替え</value>
@@ -1202,6 +1214,12 @@
   </data>
   <data name="Exit_Description" xml:space="preserve">
     <value>アプリケーションを終了します</value>
+  </data>
+  <data name="NewWindow_Description" xml:space="preserve">
+    <value>別のウィンドウを開きます</value>
+  </data>
+  <data name="CloseWindow_Description" xml:space="preserve">
+    <value>現在のウィンドウを閉じます。最後のウィンドウではアプリケーションを終了します</value>
   </data>
   <data name="Playback" xml:space="preserve">
     <value>再生</value>
@@ -4852,6 +4870,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="ProjectList_CloseProject" xml:space="preserve">
     <value>プロジェクトを閉じる</value>
+  </data>
+  <data name="ProjectList_OpenInNewWindow" xml:space="preserve">
+    <value>新しいウィンドウで開く</value>
   </data>
   <data name="ProjectList_CopyPath" xml:space="preserve">
     <value>パスをコピー</value>

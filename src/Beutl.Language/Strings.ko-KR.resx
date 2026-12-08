@@ -119,6 +119,12 @@
   <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
     <value>중지하고 종료</value>
   </data>
+  <data name="CloseWindowWhileExporting" xml:space="preserve">
+    <value>내보내기를 중지하고 창을 닫으시겠습니까?</value>
+  </data>
+  <data name="CloseWindowWhileExporting_StopAndClose" xml:space="preserve">
+    <value>중지하고 닫기</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>편집</value>
   </data>
@@ -139,6 +145,12 @@
   </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>확대/축소</value>
+  </data>
+  <data name="NewWindow" xml:space="preserve">
+    <value>새 창</value>
+  </data>
+  <data name="CloseWindow" xml:space="preserve">
+    <value>창 닫기</value>
   </data>
   <data name="ToggleFullScreen" xml:space="preserve">
     <value>전체 화면 전환</value>
@@ -1126,6 +1138,12 @@
   </data>
   <data name="Exit_Description" xml:space="preserve">
     <value>애플리케이션 종료</value>
+  </data>
+  <data name="NewWindow_Description" xml:space="preserve">
+    <value>새 창 열기</value>
+  </data>
+  <data name="CloseWindow_Description" xml:space="preserve">
+    <value>현재 창 닫기(마지막 창이면 애플리케이션 종료)</value>
   </data>
   <data name="Playback" xml:space="preserve">
     <value>재생</value>
@@ -4857,6 +4875,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="ProjectList_CloseProject" xml:space="preserve">
     <value>프로젝트 닫기</value>
+  </data>
+  <data name="ProjectList_OpenInNewWindow" xml:space="preserve">
+    <value>새 창에서 열기</value>
   </data>
   <data name="ProjectList_CopyPath" xml:space="preserve">
     <value>경로 복사</value>

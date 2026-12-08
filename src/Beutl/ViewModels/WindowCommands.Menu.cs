@@ -56,6 +56,7 @@ internal sealed partial class WindowCommands
                         new(Strings.CreateSceneMenu) { Command = MenuBar.NewScene, GestureCommand = "main.createNewFile" },
                     ]
                 },
+                new(Strings.NewWindow) { Command = MenuBar.NewWindow, Icon = Icon.WindowNew },
                 MainMenuItem.Separator,
                 new(Strings.Open)
                 {
@@ -97,7 +98,8 @@ internal sealed partial class WindowCommands
                     Command = MenuBar.ShowSettings, GestureCommand = MainViewExtension.ShowSettingsCommandId, IsInWindowOnly = true
                 },
                 new(null) { IsInWindowOnly = true },
-                new(Strings.Exit) { Command = MenuBar.Exit, GestureCommand = "main.exit" },
+                new(Strings.CloseWindow) { Command = MenuBar.CloseWindow, GestureCommand = MainViewExtension.CloseWindowCommandId },
+                new(Strings.Exit) { Command = MenuBar.Exit, GestureCommand = MainViewExtension.ExitCommandId },
             ]
         },
         new(Strings.Edit)

@@ -250,6 +250,9 @@ internal sealed partial class AppRuntime
         }
     }
 
+    // The lifetime registered with RegisterExitHandler, when it is a desktop one.
+    public IClassicDesktopStyleApplicationLifetime? DesktopLifetime => _desktopLifetime;
+
     // Exit in the File menu. TryShutdown raises ShutdownRequested before it returns.
     public void RequestExit(IClassicDesktopStyleApplicationLifetime lifetime)
     {

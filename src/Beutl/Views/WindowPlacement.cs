@@ -38,7 +38,9 @@ internal static class WindowPlacement
     // Places a window that has not been shown yet beside opener, from which it opens: as large, and lower and further to the
     // right by a title bar, so that the one of opener stays in view. Nothing is beside a maximized or full-screen window, and
     // the new one is maximized on the same screen. One that is minimized has no bounds to go by, and window keeps its own.
-    public static void PlaceBeside(Window window, Window opener)
+    // Where one of others already is, it goes a step further, so that two windows opened from the same one do not cover
+    // each other.
+    public static void PlaceBeside(Window window, Window opener, IEnumerable<Window>? others = null)
     {
         if (opener.WindowState == WindowState.Minimized
             || (opener.Screens.ScreenFromWindow(opener) ?? opener.Screens.Primary) is not { } screen)
@@ -52,8 +54,13 @@ internal static class WindowPlacement
         if (opener.WindowState == WindowState.Normal)
         {
             window.WindowState = WindowState.Normal;
+            // A maximized one is not where its position says.
+            PixelPoint[] taken =
+            [
+                .. (others ?? []).Where(other => other.WindowState == WindowState.Normal).Select(other => other.Position),
+            ];
             SetBounds(window, GetRectBeside(
-                new PixelRect(opener.Position, PixelSize.FromSize(opener.ClientSize, scaling)), area, scaling), scaling);
+                new PixelRect(opener.Position, PixelSize.FromSize(opener.ClientSize, scaling)), area, scaling, taken), scaling);
         }
         else
         {
@@ -73,6 +80,18 @@ internal static class WindowPlacement
             Math.Min(opener.Width, workingArea.Width),
             Math.Min(opener.Height, workingArea.Height));
         return workingArea.Contains(rect) ? rect : new PixelRect(workingArea.Position, rect.Size);
+    }
+
+    // The same, a step further for as long as the place has its top left where a window of taken already is. The steps
+    // come round to the top left of the area, so they end after one for each of those windows: a window as large as the
+    // area, say, has no other place, and goes over them.
+    internal static PixelRect GetRectBeside(PixelRect opener, PixelRect workingArea, double scaling, IReadOnlyCollection<PixelPoint> taken)
+    {
+        PixelRect rect = GetRectBeside(opener, workingArea, scaling);
+        for (int step = 0; step < taken.Count && taken.Contains(rect.Position); step++)
+            rect = GetRectBeside(rect, workingArea, scaling);
+
+        return rect;
     }
 
     public static void FitToWorkingArea(Window window)

@@ -87,6 +87,12 @@ internal sealed partial class WindowCommandHandlers
             _view.Focus();
     }
 
+    // Beside the main window, also when the command comes from one of its tool windows. Nothing opens while Beutl exits.
+    private void OpenNewWindow() => _main.OpenWindowBeside();
+
+    // As the close button of the window does, which asks about what runs and is unsaved in it. The last one quits.
+    private void CloseWindow() => (TopLevel.GetTopLevel(_view) as Window)?.Close();
+
     private void MinimizeWindow()
     {
         if (TopLevel.GetTopLevel(_view) is Window window)
