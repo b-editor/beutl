@@ -48,6 +48,7 @@ public sealed class AgentHostExtensionReloadTests
         {
             var listedTools = await client.ListToolsAsync();
             var relative = await tools.ReloadExtension("bin/Debug");
+            var escaping = await tools.ReloadExtension(build1, assemblyName: "../../outside");
             var first = await tools.ReloadExtension(build1);
             var second = await tools.ReloadExtension(build2);
             var installed = await tools.ListInstalledExtensions();
@@ -56,6 +57,7 @@ public sealed class AgentHostExtensionReloadTests
             {
                 Assert.That(listedTools.Select(tool => tool.Name), Does.Contain("reload_extension"));
                 Assert.That(relative.Error?.Target, Is.EqualTo("path"));
+                Assert.That(escaping.Error?.Code, Is.EqualTo("build_not_found"), "A name must stay inside the copies' folder.");
                 Assert.That(first.Error, Is.Null);
                 Assert.That(first.Value!.Status, Is.EqualTo("loaded"));
                 Assert.That(first.Value.Name, Is.EqualTo(DevelopmentExtensionReloadTests.Name));
