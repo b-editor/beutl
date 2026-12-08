@@ -109,13 +109,13 @@ internal sealed unsafe class VulkanSwapchain : IDisposable
         return current.Width is 0 or uint.MaxValue || current.Height is 0 or uint.MaxValue ? null : current;
     }
 
-    public Result AcquireNextImage(Semaphore imageAvailable, out uint imageIndex)
+    public Result AcquireNextImage(Semaphore imageAvailable, Fence fence, out uint imageIndex)
     {
         uint index = 0;
         // A failed Recreate on macOS leaves no swapchain.
         var result = _swapchain.Handle == 0
             ? Result.ErrorSurfaceLostKhr
-            : _khrSwapchain.AcquireNextImage(_device, _swapchain, ulong.MaxValue, imageAvailable, default, &index);
+            : _khrSwapchain.AcquireNextImage(_device, _swapchain, ulong.MaxValue, imageAvailable, fence, &index);
         imageIndex = index;
         return result;
     }

@@ -70,10 +70,9 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         int Height);
 
     private readonly FrameSlot[] _frameSlots = new FrameSlot[MaxFramesInFlight];
-    private VkSemaphore[] _renderFinishedSemaphores = [];
-    // Previous swapchain's render-finished semaphores kept alive across one resize cycle because
-    // vkDeviceWaitIdle does not wait on vkQueuePresentKHR presentation-engine waits.
-    private VkSemaphore[] _retiredRenderFinishedSemaphores = [];
+    // The render-finished semaphores, one for each swapchain image, and the fences acquires get to tell when the
+    // presentation engine is done with one a present waited on.
+    private readonly SwapchainPresentHistory _presentHistory;
     private int _currentFrame;
     private uint _lastAcquiredImageIndex;
     private PendingImageUpload? _pendingSourceUpload;
@@ -119,6 +118,9 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
     // uploads, draws and presents that frame with what Dispose frees, so it gets that long and a second more.
     private const int PresentThreadStopTimeoutMilliseconds = (int)(FenceTimeoutNanoseconds / 1_000_000) + 1_000;
 
+    // How long Dispose waits, in all, for the presentation engine to hand over the images acquired last.
+    private const ulong AcquireFenceTeardownTimeoutNanoseconds = 1_000_000_000;
+
     // Set on the presentation thread once a Vulkan call fails. A failed submit leaves the in-flight fence
     // unsignaled, so later frames are dropped instead of waiting on it; recreating the view recovers.
     private bool _faulted;
@@ -144,6 +146,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             ?? vulkanInstance.SelectBestPhysicalDevice();
 
         _physicalDevice = gpuDetails.Device;
+        _presentHistory = CreatePresentHistory();
 
         CreateDedicatedDevice();
         CreateSyncObjects();
@@ -158,6 +161,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         _vk = null!;
         _calls = calls;
         _logger = logger;
+        _presentHistory = CreatePresentHistory();
         StartPresentThread();
     }
 
@@ -734,7 +738,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         ref FrameSlot slot = ref _frameSlots[_currentFrame];
         var cmdBuf = slot.CommandBuffer;
         var waitSemaphore = slot.ImageAvailableSemaphore;
-        var signalSemaphore = _renderFinishedSemaphores[_lastAcquiredImageIndex];
+        var signalSemaphore = new VkSemaphore { Handle = _presentHistory.RenderFinished(_lastAcquiredImageIndex) };
         PipelineStageFlags waitStage = PipelineStageFlags.ColorAttachmentOutputBit;
 
         var submitInfo = new SubmitInfo
@@ -864,6 +868,9 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         if (_device.Handle != 0)
         {
             _vk.DeviceWaitIdle(_device);
+            // vkDeviceWaitIdle does not wait for the presentation engine. An acquire's fence signals once it has handed
+            // the image over, so this lets it finish with the images acquired last before what they used goes.
+            WaitForAcquireFences();
 
             DestroySourceImage();
             DestroyOverlayImage();
@@ -884,10 +891,12 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
                 }
             }
 
-            DestroyRenderFinishedSemaphores();
-
             _pipeline?.Dispose();
             _swapchain?.Dispose();
+
+            // No acquire follows the last presents to prove them done, so their semaphores go only after the swapchain
+            // they were presented to, as late as they can.
+            _presentHistory.Release();
 
             if (_surfaceInfo.Surface.Handle != 0)
                 VulkanSurfaceHelper.DestroySurface(_vk, _instance, _surfaceInfo);

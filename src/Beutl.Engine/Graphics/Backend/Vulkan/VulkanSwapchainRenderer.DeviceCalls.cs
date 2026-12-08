@@ -1,5 +1,6 @@
 ﻿using Beutl.Media;
 using Silk.NET.Vulkan;
+using VkSemaphore = Silk.NET.Vulkan.Semaphore;
 
 namespace Beutl.Graphics.Backend.Vulkan;
 
@@ -41,9 +42,19 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
 
         public Result AcquireNextImage(out uint imageIndex)
         {
+            // Earlier acquires' fences that have signaled are used again, and free what they prove done.
+            owner._presentHistory.Collect();
+            Fence fence = owner.TakeAcquireFence();
             Result result = owner._swapchain!.AcquireNextImage(
                 owner._frameSlots[owner._currentFrame].ImageAvailableSemaphore,
+                fence,
                 out imageIndex);
+
+            if (result is Result.Success or Result.SuboptimalKhr)
+                owner._presentHistory.Acquired(fence.Handle, imageIndex);
+            else
+                owner._presentHistory.AcquireFailed(fence.Handle);
+
             owner._lastAcquiredImageIndex = imageIndex;
             return result;
         }
@@ -54,6 +65,9 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         public Result QueueSubmit() => owner.SubmitRenderCommands();
 
         public Result QueuePresent(uint imageIndex)
-            => owner._swapchain!.Present(owner._graphicsQueue, owner._renderFinishedSemaphores[imageIndex], imageIndex);
+        {
+            var renderFinished = new VkSemaphore { Handle = owner._presentHistory.RecordPresent(imageIndex) };
+            return owner._swapchain!.Present(owner._graphicsQueue, renderFinished, imageIndex);
+        }
     }
 }

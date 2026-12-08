@@ -103,14 +103,11 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
 
     private void RecreateRenderFinishedSemaphores(int imageCount)
     {
-        // Destroy semaphores retired by an earlier resize; keep the just-replaced swapchain's semaphores
-        // alive until the next resize or Dispose because vkDeviceWaitIdle does not wait on vkQueuePresentKHR.
-        DestroySemaphoreArray(ref _retiredRenderFinishedSemaphores);
-        _retiredRenderFinishedSemaphores = _renderFinishedSemaphores;
-        _renderFinishedSemaphores = [];
+        // The fences that have signaled by now prove what they can before the old swapchain's semaphores retire.
+        _presentHistory.Collect();
 
         var semaphoreInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo };
-        var semaphores = new VkSemaphore[imageCount];
+        var semaphores = new ulong[imageCount];
         for (int i = 0; i < imageCount; i++)
         {
             VkSemaphore sem;
@@ -118,32 +115,71 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
             if (result != Result.Success)
             {
                 for (int j = 0; j < i; j++)
-                    _vk.DestroySemaphore(_device, semaphores[j], null);
+                    DestroySemaphore(semaphores[j]);
                 throw new VulkanPresentException("vkCreateSemaphore", result);
             }
 
-            semaphores[i] = sem;
+            semaphores[i] = sem.Handle;
         }
 
-        _renderFinishedSemaphores = semaphores;
+        _presentHistory.ReplaceSemaphores(semaphores);
     }
 
-    private void DestroyRenderFinishedSemaphores()
+    private SwapchainPresentHistory CreatePresentHistory()
+        => new(IsFenceSignaled, ResetFence, DestroyFence, DestroySemaphore);
+
+    // An unsignaled fence for the next acquire: a free one, else a new one.
+    private Fence TakeAcquireFence()
     {
-        DestroySemaphoreArray(ref _renderFinishedSemaphores);
-        DestroySemaphoreArray(ref _retiredRenderFinishedSemaphores);
+        if (_presentHistory.TryTakeFence(out ulong free))
+            return new Fence { Handle = free };
+
+        var fenceInfo = new FenceCreateInfo { SType = StructureType.FenceCreateInfo };
+        Fence fence;
+        Check(_vk.CreateFence(_device, &fenceInfo, null, &fence), "vkCreateFence");
+        return fence;
     }
 
-    private void DestroySemaphoreArray(ref VkSemaphore[] semaphores)
+    // Waits, a second at most in all, for the fences of the acquires not seen signaled yet.
+    private void WaitForAcquireFences()
     {
-        foreach (VkSemaphore sem in semaphores)
+        ulong[] pending = _presentHistory.PendingFences;
+        if (pending.Length == 0)
+            return;
+
+        var fences = new Fence[pending.Length];
+        for (int i = 0; i < pending.Length; i++)
+            fences[i] = new Fence { Handle = pending[i] };
+
+        Result result;
+        fixed (Fence* pFences = fences)
         {
-            if (sem.Handle != 0)
-                _vk.DestroySemaphore(_device, sem, null);
+            result = _vk.WaitForFences(
+                _device, (uint)fences.Length, pFences, Vk.True, AcquireFenceTeardownTimeoutNanoseconds);
         }
 
-        semaphores = [];
+        if (result != Result.Success)
+        {
+            _logger.LogWarning(
+                "The presentation engine did not hand over {Count} acquired swapchain images in time ({Result})",
+                pending.Length, result);
+        }
     }
+
+    // Only a fence that reports signaled counts as signaled; a lost device leaves what it proves unproven.
+    private bool IsFenceSignaled(ulong fence)
+        => _vk.GetFenceStatus(_device, new Fence { Handle = fence }) == Result.Success;
+
+    private void ResetFence(ulong handle)
+    {
+        var fence = new Fence { Handle = handle };
+        Check(_vk.ResetFences(_device, 1, &fence), "vkResetFences");
+    }
+
+    private void DestroyFence(ulong fence) => _vk.DestroyFence(_device, new Fence { Handle = fence }, null);
+
+    private void DestroySemaphore(ulong semaphore)
+        => _vk.DestroySemaphore(_device, new VkSemaphore { Handle = semaphore }, null);
 
     private void CreateSourceImage(int width, int height, Format format)
     {
