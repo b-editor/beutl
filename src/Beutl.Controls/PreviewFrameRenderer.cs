@@ -143,14 +143,15 @@ internal static class PreviewFrameRenderer
             using var imageShader = image.ToShader(
                 SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
                 sampling, localMatrix);
-            // Not disposed: disposing a builder disposes its effect too, and this effect is shared.
-            var builder = new SKRuntimeShaderBuilder(s_toneMappingEffect!);
-            builder.Children["src"] = imageShader;
-            builder.Uniforms["exposure"] = tmExposure;
-            builder.Uniforms["tmOperator"] = (int)tmOperator;
-            builder.Uniforms["displayMapping"] = s_displayMapping;
+            using var uniforms = new SKRuntimeEffectUniforms(s_toneMappingEffect!);
+            uniforms["exposure"] = tmExposure;
+            uniforms["tmOperator"] = (int)tmOperator;
+            uniforms["displayMapping"] = s_displayMapping;
 
-            using var finalShader = builder.Build();
+            using var children = new SKRuntimeEffectChildren(s_toneMappingEffect!);
+            children["src"] = imageShader;
+
+            using var finalShader = s_toneMappingEffect!.ToShader(uniforms, children);
             using var paint = BitmapView.CreatePreviewPaint(null);
             paint.Shader = finalShader;
             canvas.DrawRect(destRect, paint);

@@ -38,6 +38,20 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
     public override bool IsAudioEnabled
         => MFEncodingFormat.FromFile(OutputFile).ResolveAudioCodec(AudioSettings.Codec.Value) != MFAudioCodec.None;
 
+    public override BitmapColorSpace? PreferredSdrFrameColorSpace
+    {
+        get
+        {
+            if (!IsVideoEnabled)
+                return null;
+            MFEncodingFormat format = MFEncodingFormat.FromFile(OutputFile);
+            MFVideoCodec videoCodec = format.ResolveVideoCodec(VideoSettings.Codec.Value);
+            VideoColorTags color = VideoColorDefaults.Get(VideoColorTarget.YCbCr, hdr: false,
+                recordsColor: videoCodec is MFVideoCodec.H264 or MFVideoCodec.HEVC);
+            return BitmapColorSpaceMapping.BuildTargetColorSpace(color.Transfer, color.Primaries);
+        }
+    }
+
     // A test cannot make Windows stall, so it takes the place of the call.
     internal Action<IMFSinkWriter> FinalizeWriter { private get; init; } = static writer => writer.Finalize();
 
@@ -376,7 +390,13 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
         BitmapColorSpace colorSpace, long time, long duration)
     {
         bool yuv = color.Matrix != VideoColorMatrix.Unknown;
-        using var converted = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, colorSpace);
+        bool alreadyTarget = bitmap.ColorType == BitmapColorType.Bgra8888
+            && bitmap.AlphaType == BitmapAlphaType.Premul
+            && bitmap.ColorSpace.Equals(colorSpace);
+        using Bitmap? ownedConverted = alreadyTarget
+            ? null
+            : bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, colorSpace);
+        Bitmap converted = ownedConverted ?? bitmap;
         using var source = new SKBitmap();
         var sourceInfo = new SKImageInfo(converted.Width, converted.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
         if (!source.InstallPixels(sourceInfo, converted.Data, converted.RowBytes))

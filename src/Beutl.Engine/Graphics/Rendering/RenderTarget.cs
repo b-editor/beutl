@@ -433,23 +433,41 @@ public partial class RenderTarget : IDisposable
     /// the caller has to be on the thread that owns its context.
     /// </remarks>
     public Task<Bitmap> SnapshotAsync()
+        => SnapshotAsync(drainReclaimOnCompletion: false);
+
+    internal Task<Bitmap> SnapshotAsync(bool drainReclaimOnCompletion)
     {
         VerifyAccess();
         PrepareForSampling(RenderTargetSamplingIntent.AsyncCpuReadback);
+        return ReadSurfaceAsync(_surface.Value!, CreateUninitializedSnapshotBitmap(), _dispatcher, drainReclaimOnCompletion);
+    }
 
-        var readback = new SurfaceReadback(CreateUninitializedSnapshotBitmap());
+    internal static Task<Bitmap> ReadSurfaceAsync(
+        SKSurface surface,
+        Bitmap destination,
+        Dispatcher? dispatcher,
+        bool drainReclaimOnCompletion = false)
+    {
+        var readback = new SurfaceReadback(destination);
         try
         {
-            SKSurface surface = _surface.Value!;
-            surface.RequestReadPixels(readback.Info, new SKRectI(0, 0, Width, Height), readback.Complete);
+            surface.RequestReadPixels(
+                readback.Info,
+                new SKRectI(0, 0, destination.Width, destination.Height),
+                readback.Complete);
             if (readback.Completion.IsCompleted)
                 return readback.Completion;
 
-            if (surface.Context is GRContext context && _dispatcher is { } dispatcher)
+            if (surface.Context is GRContext context && dispatcher is not null)
             {
                 // Complete any previously submitted async readbacks that have already finished on the GPU
                 // before queuing the next submit, avoiding unnecessary timer polling latency during streams.
                 context.CheckAsyncWorkCompletion();
+                if (drainReclaimOnCompletion && ReferenceEquals(context, GraphicsContextFactory.SharedContext?.SkiaContext))
+                {
+                    readback.SetReclaimWatermark(GpuResourceReclaimQueue.CaptureWatermark());
+                }
+
                 // The read joined the work recorded for this surface; submitting starts the GPU on it.
                 context.Submit(synchronous: false);
                 readback.PollUntilComplete(

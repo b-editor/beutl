@@ -8,6 +8,7 @@ using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Threading;
 using Microsoft.Extensions.Logging;
+using SkiaSharp;
 
 namespace Beutl.Graphics.Rendering;
 
@@ -28,6 +29,8 @@ public class Renderer : IRenderer
     private readonly CompleteTargetRenderNode _completeTarget;
     private RenderNodeRenderer _frameRenderer;
     private RenderCacheOptions _cacheOptions;
+    private SKSurface? _exportOutputSurface;
+    private BitmapColorSpace? _exportOutputColorSpace;
 
     private class Entry(DrawableRenderNode node, RenderNodeRenderer renderer, Dispatcher dispatcher) : IDisposable
     {
@@ -301,6 +304,9 @@ public class Renderer : IRenderer
         _completeTarget?.Dispose();
         _frameClear?.Dispose();
         _immediateCanvas?.Dispose();
+        _exportOutputSurface?.Dispose();
+        _exportOutputSurface = null;
+        _exportOutputColorSpace = null;
         _surface?.Dispose();
         ClearEntryCachesCore();
         DisposeAllEntriesCore();
@@ -852,7 +858,33 @@ public class Renderer : IRenderer
     internal (Rect Bounds, Matrix Transform)? GetLocalBoundary(Drawable drawable)
         => GetLocalBoundary(drawable, allowDirectContent: false);
 
-    internal (Rect Bounds, Matrix Transform)? GetLocalBoundary(Drawable drawable, bool allowDirectContent)
+    internal Drawable.Resource? TryGetRenderedDrawableResource(Drawable drawable)
+    {
+        _dispatcher.VerifyAccess();
+        if (_nodeCache.TryGetValue(drawable, out Entry? entry)
+            && _allCurrentEntries.Contains(entry)
+            && entry.Node.Drawable?.Resource is { IsDisposed: false } resource)
+        {
+            return resource;
+        }
+
+        if (FindTransitionedNode(drawable) is { Node.Drawable.Resource: { IsDisposed: false } transitioned })
+        {
+            return transitioned;
+        }
+
+        if (FindNestedNode(drawable) is { Node.Drawable.Resource: { IsDisposed: false } nested })
+        {
+            return nested;
+        }
+
+        return null;
+    }
+
+    internal (Rect Bounds, Matrix Transform)? GetLocalBoundary(
+        Drawable drawable,
+        bool allowDirectContent,
+        Size? precomputedLocalSize = null)
     {
         _dispatcher.VerifyAccess();
         (DrawableRenderNode Node, RenderNode[] Path)? found = FindTransitionedNode(drawable);
@@ -896,16 +928,23 @@ public class Renderer : IRenderer
             return null;
         }
 
-        Rect bounds = MeasureContent(null);
+        Rect frame = new(default, FrameSize.ToSize(1));
+        (Rect bounds, Rect shiftedBounds) = MeasureContentPair(frame.Translate(new Vector(frame.Width, frame.Height)));
         if (!HasArea(bounds)) return null;
 
         // Content sized by the frame answers any frame with that frame. Measured against a frame moved off its own,
         // it gives other bounds, and its box would snap back to the frame after every scale.
-        Rect frame = new(default, FrameSize.ToSize(1));
-        if (MeasureContent(frame.Translate(new Vector(frame.Width, frame.Height))) != bounds)
+        if (shiftedBounds != bounds)
         {
-            if (drawn.Node.Drawable?.Resource is not { } resource) return null;
-            bounds = new Rect(resource.Measure(frame.Size));
+            if (precomputedLocalSize is { } localSize)
+            {
+                bounds = new Rect(localSize);
+            }
+            else
+            {
+                if (drawn.Node.Drawable?.Resource is not { } resource) return null;
+                bounds = new Rect(resource.Measure(frame.Size));
+            }
             if (!HasArea(bounds)) return null;
         }
 
@@ -935,16 +974,19 @@ public class Renderer : IRenderer
 
         return (bounds, matrix);
 
-        Rect MeasureContent(Rect? targetDomain)
+        // Reuse one RenderNodeRenderer per child across both domains instead of creating and disposing two.
+        (Rect Bounds, Rect ShiftedBounds) MeasureContentPair(Rect shiftedDomain)
         {
             Rect measured = default;
+            Rect shifted = default;
             foreach (RenderNode content in contents)
             {
-                using RenderNodeRenderer renderer = CreateEntryRenderer(content, targetDomain: targetDomain);
+                using RenderNodeRenderer renderer = CreateEntryRenderer(content, targetDomain: null);
                 measured = measured.Union(renderer.Measure().QueryBounds);
+                shifted = shifted.Union(renderer.Measure(renderer.DefaultRequest with { TargetDomain = shiftedDomain }).QueryBounds);
             }
 
-            return measured;
+            return (measured, shifted);
         }
 
         static bool HasArea(Rect rect)
@@ -1065,6 +1107,131 @@ public class Renderer : IRenderer
     }
 
     /// <summary>
+    /// Reads the rendered frame back at <see cref="FrameSize"/>, performing supersample downscaling and optional
+    /// linear-F16 to SDR <see cref="BitmapColorType.Bgra8888"/> conversion with dithering on the GPU prior to
+    /// async readback whenever backed by a GPU context.
+    /// </summary>
+    internal Task<Bitmap> SnapshotExportFrameAsync(BitmapColorSpace? sdrTargetColorSpace)
+    {
+        _dispatcher.VerifyAccess();
+        bool needsDownscale = DeviceSize != FrameSize;
+        if (!needsDownscale && sdrTargetColorSpace is null)
+            return _surface.SnapshotAsync(drainReclaimOnCompletion: true);
+
+        if (_surface.RawValue.Context is GRContext grContext)
+        {
+            SKSurface? exportSurface = GetOrCreateExportOutputSurface(grContext, sdrTargetColorSpace);
+            if (exportSurface is not null)
+            {
+                _surface.PrepareBackendForSkiaSampling();
+                using SKImage? srcImage = _surface.Value.Snapshot();
+                if (srcImage is not null)
+                {
+                    SKSamplingOptions sampling = needsDownscale
+                        ? SupersampleDownscaler.SamplingFor(OutputScale)
+                        : SKSamplingOptions.Default;
+                    using var paint = new SKPaint
+                    {
+                        BlendMode = SKBlendMode.Src,
+                        IsDither = sdrTargetColorSpace is not null,
+                    };
+                    exportSurface.Canvas.DrawImage(
+                        srcImage,
+                        new SKRect(0, 0, FrameSize.Width, FrameSize.Height),
+                        sampling,
+                        paint);
+
+                    Bitmap destination = sdrTargetColorSpace is not null
+                        ? Bitmap.CreateUninitialized(
+                            FrameSize.Width,
+                            FrameSize.Height,
+                            BitmapColorType.Bgra8888,
+                            BitmapAlphaType.Premul,
+                            sdrTargetColorSpace)
+                        : Bitmap.CreateUninitialized(
+                            FrameSize.Width,
+                            FrameSize.Height,
+                            BitmapColorType.RgbaF16,
+                            BitmapAlphaType.Premul,
+                            BitmapColorSpace.LinearSrgb);
+
+                    return RenderTarget.ReadSurfaceAsync(
+                        exportSurface,
+                        destination,
+                        _dispatcher,
+                        drainReclaimOnCompletion: true);
+                }
+            }
+        }
+
+        // CPU fallback (or GPU surface allocation failure): downscale / convert off-GPU.
+        Task<Bitmap> rawTask = _surface.SnapshotAsync(drainReclaimOnCompletion: true);
+        return FinalizeExportFrameOnCpuAsync(rawTask, FrameSize, OutputScale, sdrTargetColorSpace);
+    }
+
+    private SKSurface? GetOrCreateExportOutputSurface(GRContext grContext, BitmapColorSpace? sdrTargetColorSpace)
+    {
+        if (_exportOutputSurface is not null && Equals(_exportOutputColorSpace, sdrTargetColorSpace))
+            return _exportOutputSurface;
+
+        _exportOutputSurface?.Dispose();
+        _exportOutputSurface = null;
+        _exportOutputColorSpace = null;
+
+        SKImageInfo info = sdrTargetColorSpace is not null
+            ? new SKImageInfo(
+                FrameSize.Width,
+                FrameSize.Height,
+                SKColorType.Bgra8888,
+                SKAlphaType.Premul,
+                sdrTargetColorSpace.SKColorSpace)
+            : new SKImageInfo(
+                FrameSize.Width,
+                FrameSize.Height,
+                SKColorType.RgbaF16,
+                SKAlphaType.Premul,
+                SKColorSpace.CreateSrgbLinear());
+
+        _exportOutputSurface = SKSurface.Create(grContext, budgeted: false, info);
+        if (_exportOutputSurface is not null)
+            _exportOutputColorSpace = sdrTargetColorSpace;
+        return _exportOutputSurface;
+    }
+
+    private static async Task<Bitmap> FinalizeExportFrameOnCpuAsync(
+        Task<Bitmap> rawTask,
+        PixelSize frameSize,
+        float outputScale,
+        BitmapColorSpace? sdrTargetColorSpace)
+    {
+        Bitmap snapshot = await rawTask.ConfigureAwait(false);
+        Bitmap current = snapshot;
+        try
+        {
+            Bitmap downscaled = SupersampleDownscaler.ToFrameSize(current, frameSize, outputScale);
+            if (!ReferenceEquals(downscaled, current))
+            {
+                current.Dispose();
+                current = downscaled;
+            }
+
+            if (sdrTargetColorSpace is not null)
+            {
+                Bitmap converted = current.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, sdrTargetColorSpace);
+                current.Dispose();
+                current = converted;
+            }
+
+            return current;
+        }
+        catch
+        {
+            current.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Allocates a bitmap in the format <see cref="Snapshot()"/> produces, suitable as a reusable
     /// destination for <see cref="SnapshotInto(Bitmap)"/>. See <see cref="RenderTarget.CreateSnapshotBitmap()"/>.
     /// </summary>
@@ -1088,6 +1255,14 @@ public class Renderer : IRenderer
     private long ReleaseRetainedRenderTargetsCore()
     {
         _dispatcher.VerifyAccess();
+        // Flush and drain deferred GPU lease returns first so targets deferred across async-readback
+        // frames return to their pools before eviction rather than repopulating the pool afterwards.
+        if (GraphicsContextFactory.SharedContext is { } syncContext)
+        {
+            syncContext.SkiaContext.Flush(submit: true, synchronous: true);
+            GpuResourceReclaimQueue.DrainAfterContextSync();
+        }
+
         long released = _frameRenderer.ReleaseRetainedTargets();
         foreach (KeyValuePair<Drawable, Entry> pair in _nodeCache)
         {

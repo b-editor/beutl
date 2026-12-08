@@ -1,4 +1,5 @@
-﻿using Beutl.Media.Encoding;
+﻿using Beutl.Media;
+using Beutl.Media.Encoding;
 
 namespace Beutl.Extensibility;
 
@@ -29,6 +30,13 @@ public abstract class EncodingController(string outputFile)
 
     /// <summary>Whether the selected settings and container use the audio pass.</summary>
     public virtual bool IsAudioEnabled => true;
+
+    /// <summary>
+    /// Optional target SDR color space when the encoder consumes premultiplied 8-bit BGRA frames directly.
+    /// When non-null, the host may convert linear F16 frames to Bgra8888/Premul in this color space on the GPU
+    /// prior to readback. Returning null keeps linear RgbaF16 frames.
+    /// </summary>
+    public virtual BitmapColorSpace? PreferredSdrFrameColorSpace => null;
 
     /// <summary>
     /// Encodes the frames and samples produced by the given providers to <see cref="OutputFile"/>.

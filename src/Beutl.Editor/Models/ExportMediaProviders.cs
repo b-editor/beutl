@@ -46,9 +46,10 @@ internal sealed class ExportMediaProviders : IDisposable
         float renderScale,
         Rational frameRate,
         int sampleRate,
-        AudioChannelLayout channelLayout, DecoderRegistry decoders)
+        AudioChannelLayout channelLayout, DecoderRegistry decoders,
+        BitmapColorSpace? sdrOutputColorSpace = null)
         => Create(scene, fonts, videoEnabled, audioEnabled, renderScale, frameRate, sampleRate, channelLayout,
-            decoders, onFrameRendered: null);
+            decoders, onFrameRendered: null, sdrOutputColorSpace: sdrOutputColorSpace);
 
     internal static ExportMediaProviders Create(
         Scene scene,
@@ -60,7 +61,8 @@ internal sealed class ExportMediaProviders : IDisposable
         int sampleRate,
         AudioChannelLayout channelLayout,
         DecoderRegistry decoders,
-        Action<Scene>? onFrameRendered)
+        Action<Scene>? onFrameRendered,
+        BitmapColorSpace? sdrOutputColorSpace = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
@@ -71,7 +73,12 @@ internal sealed class ExportMediaProviders : IDisposable
             {
                 providers._renderer = ExportRendererFactory.Create(scene, fonts, decoders, renderScale);
                 providers._frameProvider = new FrameProviderImpl(
-                    scene, frameRate, providers._renderer, providers._frameProgress, onFrameRendered: onFrameRendered);
+                    scene,
+                    frameRate,
+                    providers._renderer,
+                    providers._frameProgress,
+                    onFrameRendered: onFrameRendered,
+                    sdrOutputColorSpace: sdrOutputColorSpace);
             }
 
             if (audioEnabled)

@@ -102,14 +102,14 @@ public partial class ImmediateCanvas
             float Opacity,
             float? DirectOpacity,
             SKColorFilter? DirectOpacityFilter,
-            SKColorFilter? OwnedFilter) : CanvasPushedState
+            CachedOpacityColorFilter? FilterLease) : CanvasPushedState
         {
             public override void Pop(ImmediateCanvas canvas)
             {
                 canvas.Opacity = Opacity;
                 canvas._directOpacity = DirectOpacity;
                 canvas._directOpacityFilter = DirectOpacityFilter;
-                OwnedFilter?.Dispose();
+                FilterLease?.Release();
             }
         }
 

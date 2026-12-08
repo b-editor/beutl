@@ -16,13 +16,13 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
 
         public Result WaitForFences(ulong timeoutNanoseconds)
         {
-            var fence = owner._inFlightFence;
+            var fence = owner._frameSlots[owner._currentFrame].InFlightFence;
             return owner._vk.WaitForFences(owner._device, 1, &fence, Vk.True, timeoutNanoseconds);
         }
 
         public Result ResetFences()
         {
-            var fence = owner._inFlightFence;
+            var fence = owner._frameSlots[owner._currentFrame].InFlightFence;
             return owner._vk.ResetFences(owner._device, 1, &fence);
         }
 
@@ -32,6 +32,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         {
             owner._swapchain!.Recreate(width, height);
             owner._pipeline!.RecreateFramebuffers(owner._swapchain.ImageViews, owner._swapchain.Extent);
+            owner.RecreateRenderFinishedSemaphores(owner._swapchain.ImageViews.Length);
         }
 
         public void UploadBitmap(Bitmap bitmap) => owner.UploadBitmap(bitmap);
@@ -39,7 +40,13 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         public void UploadOverlay() => owner.UploadOverlay();
 
         public Result AcquireNextImage(out uint imageIndex)
-            => owner._swapchain!.AcquireNextImage(owner._imageAvailableSemaphore, out imageIndex);
+        {
+            Result result = owner._swapchain!.AcquireNextImage(
+                owner._frameSlots[owner._currentFrame].ImageAvailableSemaphore,
+                out imageIndex);
+            owner._lastAcquiredImageIndex = imageIndex;
+            return result;
+        }
 
         public void RecordCommands(uint imageIndex, RenderParams renderParams)
             => owner.RecordRenderCommands(imageIndex, renderParams);
@@ -47,6 +54,6 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         public Result QueueSubmit() => owner.SubmitRenderCommands();
 
         public Result QueuePresent(uint imageIndex)
-            => owner._swapchain!.Present(owner._graphicsQueue, owner._renderFinishedSemaphore, imageIndex);
+            => owner._swapchain!.Present(owner._graphicsQueue, owner._renderFinishedSemaphores[imageIndex], imageIndex);
     }
 }

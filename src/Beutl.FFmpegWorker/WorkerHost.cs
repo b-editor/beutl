@@ -53,6 +53,20 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
             {
                 break;
             }
+
+            if (connection.IsMultiplexed)
+            {
+                // The encode connection switched to multiplexed receive; wait until Shutdown or EOF instead of
+                // racing ReceiveAsync against the background receive loop.
+                try
+                {
+                    await connection.WaitForReceiveLoopAsync(ct);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                break;
+            }
         }
     }
 

@@ -46,13 +46,38 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
     private Format _sourceFormat;
     private ImageLayout _sourceImageLayout = ImageLayout.Undefined;
 
-    private Silk.NET.Vulkan.Buffer _stagingBuffer;
-    private DeviceMemory _stagingMemory;
-    private ulong _stagingSize;
+    private const int MaxFramesInFlight = 2;
 
-    private CommandBuffer _renderCommandBuffer;
-    private CommandBuffer _uploadCommandBuffer;
-    private CommandBuffer _overlayCommandBuffer;
+    private struct FrameSlot
+    {
+        public CommandBuffer CommandBuffer;
+        public VkSemaphore ImageAvailableSemaphore;
+        public Fence InFlightFence;
+        public Silk.NET.Vulkan.Buffer StagingBuffer;
+        public DeviceMemory StagingMemory;
+        public ulong StagingSize;
+        public void* StagingMapped;
+        public Silk.NET.Vulkan.Buffer OverlayStagingBuffer;
+        public DeviceMemory OverlayStagingMemory;
+        public ulong OverlayStagingSize;
+        public void* OverlayStagingMapped;
+    }
+
+    private readonly record struct PendingImageUpload(
+        Silk.NET.Vulkan.Buffer StagingBuffer,
+        uint RowLength,
+        int Width,
+        int Height);
+
+    private readonly FrameSlot[] _frameSlots = new FrameSlot[MaxFramesInFlight];
+    private VkSemaphore[] _renderFinishedSemaphores = [];
+    // Previous swapchain's render-finished semaphores kept alive across one resize cycle because
+    // vkDeviceWaitIdle does not wait on vkQueuePresentKHR presentation-engine waits.
+    private VkSemaphore[] _retiredRenderFinishedSemaphores = [];
+    private int _currentFrame;
+    private uint _lastAcquiredImageIndex;
+    private PendingImageUpload? _pendingSourceUpload;
+    private PendingImageUpload? _pendingOverlayUpload;
 
     // What the UI draws over the frame, which the presentation thread draws at the swapchain's size into the overlay
     // image. The view hands a new one over at any time; only the presentation thread touches the others.
@@ -66,11 +91,6 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
     private int _overlayWidth;
     private int _overlayHeight;
     private ImageLayout _overlayImageLayout = ImageLayout.Undefined;
-    private Silk.NET.Vulkan.Buffer _overlayStagingBuffer;
-    private DeviceMemory _overlayStagingMemory;
-    private ulong _overlayStagingSize;
-    private void* _overlayPixels;
-    private ulong _overlayPixelsSize;
 
     // What the view asked for and the presentation thread has not taken yet: a new overlay, and parameters to draw the
     // last frame again with. Requests are stamped in the order the view made them, so the newest parameters win over
@@ -82,10 +102,6 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
 
     // The newest parameters any batch has taken. Only the presentation thread touches it.
     private NewestRenderParams _newestParams;
-
-    private VkSemaphore _imageAvailableSemaphore;
-    private VkSemaphore _renderFinishedSemaphore;
-    private Fence _inFlightFence;
 
     private Thread? _presentThread;
     private readonly BlockingCollection<RenderCommand> _commandQueue = new(4);
@@ -158,9 +174,11 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         _swapchain = new VulkanSwapchain(_vk, _instance, _physicalDevice, _device, _surfaceInfo.Surface, width, height);
         _pipeline = new VulkanPresentPipeline(_vk, _device, _swapchain.Format, _swapchain.ImageViews, _swapchain.Extent);
         _calls = new DeviceCalls(this);
-        _renderCommandBuffer = AllocateCommandBuffer();
-        _uploadCommandBuffer = AllocateCommandBuffer();
-        _overlayCommandBuffer = AllocateCommandBuffer();
+        for (int i = 0; i < MaxFramesInFlight; i++)
+        {
+            _frameSlots[i].CommandBuffer = AllocateCommandBuffer();
+        }
+        RecreateRenderFinishedSemaphores(_swapchain.ImageViews.Length);
 
         if (OperatingSystem.IsWindows())
             _windowsDisplay = new WindowsDisplayLuminance(nativeHandle);
@@ -521,6 +539,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
 
         if (width != _sourceWidth || height != _sourceHeight || vkFormat != _sourceFormat)
         {
+            // Another frame-in-flight slot may still be sampling the old source image; wait before replacing it.
+            Check(_vk.DeviceWaitIdle(_device), "vkDeviceWaitIdle");
             DestroySourceImage();
             CreateSourceImage(width, height, vkFormat);
             _sourceWidth = width;
@@ -529,19 +549,25 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         }
 
         ulong dataSize = (ulong)(bitmap.RowBytes * height);
-        EnsureStagingBuffer(dataSize);
+        ref FrameSlot slot = ref _frameSlots[_currentFrame];
+        EnsureStagingBuffer(ref slot.StagingBuffer, ref slot.StagingMemory, ref slot.StagingSize, ref slot.StagingMapped, dataSize);
 
-        UploadToImage(_uploadCommandBuffer, (void*)bitmap.Data, dataSize, _stagingBuffer, _stagingMemory,
-            _sourceImage, ref _sourceImageLayout, (uint)(bitmap.RowBytes / bitmap.BytesPerPixel), width, height);
+        System.Buffer.MemoryCopy((void*)bitmap.Data, slot.StagingMapped, (long)dataSize, (long)dataSize);
+        _pendingSourceUpload = new PendingImageUpload(
+            slot.StagingBuffer,
+            (uint)(bitmap.RowBytes / bitmap.BytesPerPixel),
+            width,
+            height);
     }
 
-    // Draws the overlay picture at the swapchain's size, on the CPU as the UI's software renderer would, and uploads it.
+    // Draws the overlay picture at the swapchain's size directly into the slot's persistently mapped staging buffer.
     private void UploadOverlay()
     {
         _overlayDirty = false;
         Extent2D extent = _swapchain!.Extent;
         _overlayExtent = extent;
         _overlayShown = false;
+        _pendingOverlayUpload = null;
 
         OverlayContent? content = _overlay;
         if (content?.Picture is not { } picture || !(content.Width > 0 && content.Height > 0)
@@ -555,9 +581,23 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         int rowBytes = width * 4;
         ulong size = (ulong)rowBytes * (ulong)height;
 
-        EnsureOverlayPixels(size);
+        if (_overlayImage.Handle == 0 || width != _overlayWidth || height != _overlayHeight)
+        {
+            Check(_vk.DeviceWaitIdle(_device), "vkDeviceWaitIdle");
+            DestroyOverlayImage();
+            CreateOverlayImage(width, height);
+        }
+
+        ref FrameSlot slot = ref _frameSlots[_currentFrame];
+        EnsureStagingBuffer(
+            ref slot.OverlayStagingBuffer,
+            ref slot.OverlayStagingMemory,
+            ref slot.OverlayStagingSize,
+            ref slot.OverlayStagingMapped,
+            size);
+
         var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using (SKSurface? surface = SKSurface.Create(info, (IntPtr)_overlayPixels, rowBytes))
+        using (SKSurface? surface = SKSurface.Create(info, (IntPtr)slot.OverlayStagingMapped, rowBytes))
         {
             if (surface == null)
                 return;
@@ -568,39 +608,23 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             canvas.DrawPicture(picture);
         }
 
-        if (_overlayImage.Handle == 0 || width != _overlayWidth || height != _overlayHeight)
-        {
-            DestroyOverlayImage();
-            CreateOverlayImage(width, height);
-        }
-
-        EnsureOverlayStagingBuffer(size);
-
-        UploadToImage(_overlayCommandBuffer, _overlayPixels, size, _overlayStagingBuffer, _overlayStagingMemory,
-            _overlayImage, ref _overlayImageLayout, 0, width, height);
+        _pendingOverlayUpload = new PendingImageUpload(slot.OverlayStagingBuffer, 0, width, height);
         _overlayShown = true;
     }
 
-    // Copies size bytes from source through the staging buffer into image, which it leaves ready for the present shader.
-    private void UploadToImage(CommandBuffer cmdBuf, void* source, ulong size,
-        Silk.NET.Vulkan.Buffer stagingBuffer, DeviceMemory stagingMemory,
-        Image image, ref ImageLayout layout, uint rowLength, int width, int height)
+    private void RecordUploadCommands(
+        CommandBuffer cmdBuf,
+        PendingImageUpload upload,
+        Image image,
+        ref ImageLayout layout)
     {
-        void* mapped;
-        Check(_vk.MapMemory(_device, stagingMemory, 0, size, 0, &mapped), "vkMapMemory");
-        System.Buffer.MemoryCopy(source, mapped, (long)size, (long)size);
-        _vk.UnmapMemory(_device, stagingMemory);
-
-        Check(_vk.ResetCommandBuffer(cmdBuf, 0), "vkResetCommandBuffer");
-        BeginCommandBuffer(cmdBuf);
-
         TransitionImageLayout(cmdBuf, image, layout, ImageLayout.TransferDstOptimal);
         layout = ImageLayout.TransferDstOptimal;
 
         var region = new BufferImageCopy
         {
             BufferOffset = 0,
-            BufferRowLength = rowLength,
+            BufferRowLength = upload.RowLength,
             BufferImageHeight = 0,
             ImageSubresource = new ImageSubresourceLayers
             {
@@ -610,22 +634,31 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
                 LayerCount = 1
             },
             ImageOffset = new Offset3D(0, 0, 0),
-            ImageExtent = new Extent3D((uint)width, (uint)height, 1)
+            ImageExtent = new Extent3D((uint)upload.Width, (uint)upload.Height, 1)
         };
 
-        _vk.CmdCopyBufferToImage(cmdBuf, stagingBuffer, image, ImageLayout.TransferDstOptimal, 1, &region);
+        _vk.CmdCopyBufferToImage(cmdBuf, upload.StagingBuffer, image, ImageLayout.TransferDstOptimal, 1, &region);
 
         TransitionImageLayout(cmdBuf, image, ImageLayout.TransferDstOptimal, ImageLayout.ShaderReadOnlyOptimal);
         layout = ImageLayout.ShaderReadOnlyOptimal;
-
-        EndAndSubmitUploadCommands(cmdBuf);
     }
 
     private void RecordRenderCommands(uint imageIndex, RenderParams renderParams)
     {
-        var cmdBuf = _renderCommandBuffer;
+        var cmdBuf = _frameSlots[_currentFrame].CommandBuffer;
         Check(_vk.ResetCommandBuffer(cmdBuf, 0), "vkResetCommandBuffer");
         BeginCommandBuffer(cmdBuf);
+
+        // Merge any pending frame/overlay uploads with the present render pass into one vkQueueSubmit.
+        if (_pendingSourceUpload is { } srcUpload && _sourceImage.Handle != 0)
+        {
+            RecordUploadCommands(cmdBuf, srcUpload, _sourceImage, ref _sourceImageLayout);
+        }
+
+        if (_pendingOverlayUpload is { } ovlUpload && _overlayImage.Handle != 0)
+        {
+            RecordUploadCommands(cmdBuf, ovlUpload, _overlayImage, ref _overlayImageLayout);
+        }
 
         var extent = _swapchain!.Extent;
 
@@ -698,9 +731,10 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
 
     private Result SubmitRenderCommands()
     {
-        var cmdBuf = _renderCommandBuffer;
-        var waitSemaphore = _imageAvailableSemaphore;
-        var signalSemaphore = _renderFinishedSemaphore;
+        ref FrameSlot slot = ref _frameSlots[_currentFrame];
+        var cmdBuf = slot.CommandBuffer;
+        var waitSemaphore = slot.ImageAvailableSemaphore;
+        var signalSemaphore = _renderFinishedSemaphores[_lastAcquiredImageIndex];
         PipelineStageFlags waitStage = PipelineStageFlags.ColorAttachmentOutputBit;
 
         var submitInfo = new SubmitInfo
@@ -715,7 +749,15 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             PSignalSemaphores = &signalSemaphore
         };
 
-        return _vk.QueueSubmit(_graphicsQueue, 1, &submitInfo, _inFlightFence);
+        Result result = _vk.QueueSubmit(_graphicsQueue, 1, &submitInfo, slot.InFlightFence);
+        if (result == Result.Success)
+        {
+            _pendingSourceUpload = null;
+            _pendingOverlayUpload = null;
+            _currentFrame = (_currentFrame + 1) % MaxFramesInFlight;
+        }
+
+        return result;
     }
 
     internal static void ComputeStretchRects(RenderParams p, Extent2D extent, out PresentPushConstants pc)
@@ -824,9 +866,25 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             _vk.DeviceWaitIdle(_device);
 
             DestroySourceImage();
-            DestroyStagingBuffer();
             DestroyOverlayImage();
-            DestroyOverlayStagingBuffer();
+            for (int i = 0; i < MaxFramesInFlight; i++)
+            {
+                ref FrameSlot slot = ref _frameSlots[i];
+                DestroyStagingBuffer(ref slot.StagingBuffer, ref slot.StagingMemory, ref slot.StagingSize, ref slot.StagingMapped);
+                DestroyStagingBuffer(ref slot.OverlayStagingBuffer, ref slot.OverlayStagingMemory, ref slot.OverlayStagingSize, ref slot.OverlayStagingMapped);
+                if (slot.ImageAvailableSemaphore.Handle != 0)
+                {
+                    _vk.DestroySemaphore(_device, slot.ImageAvailableSemaphore, null);
+                    slot.ImageAvailableSemaphore = default;
+                }
+                if (slot.InFlightFence.Handle != 0)
+                {
+                    _vk.DestroyFence(_device, slot.InFlightFence, null);
+                    slot.InFlightFence = default;
+                }
+            }
+
+            DestroyRenderFinishedSemaphores();
 
             _pipeline?.Dispose();
             _swapchain?.Dispose();
@@ -834,20 +892,11 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             if (_surfaceInfo.Surface.Handle != 0)
                 VulkanSurfaceHelper.DestroySurface(_vk, _instance, _surfaceInfo);
 
-            if (_imageAvailableSemaphore.Handle != 0)
-                _vk.DestroySemaphore(_device, _imageAvailableSemaphore, null);
-            if (_renderFinishedSemaphore.Handle != 0)
-                _vk.DestroySemaphore(_device, _renderFinishedSemaphore, null);
-            if (_inFlightFence.Handle != 0)
-                _vk.DestroyFence(_device, _inFlightFence, null);
-
             if (_commandPool.Handle != 0)
                 _vk.DestroyCommandPool(_device, _commandPool, null);
 
             _vk.DestroyDevice(_device, null);
         }
-
-        FreeOverlayPixels();
     }
 
     private abstract record RenderCommand

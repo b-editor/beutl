@@ -427,6 +427,7 @@ internal sealed class BufferedPlayer : IDisposable
             }
         }
 
+        int cacheInvalidations = cacheManager.Invalidations;
         var compositionFrame = renderer.Compositor.EvaluateGraphics(time);
         diagnostics = renderer.RenderWithDiagnostics(compositionFrame);
         if (IsCanceled)
@@ -439,13 +440,11 @@ internal sealed class BufferedPlayer : IDisposable
 
             using var clean = _editViewModel.Player.CreatePlaybackCleanFrame(renderer, bitmap);
             EnqueueResult result = TryQueue(new Frame(bitmap.Clone(), frame, clean?.Clone(), diagnostics) { Position = position });
-            // Outside the lock, which the consumer waits for. An edit since the frame was queued may have deleted
-            // its cache before this Add, so the frame is taken back out.
+            // Offload CPU format conversion / YUV compression off RenderThread; invalidations prevents a stale
+            // frame rendered across an edit from being committed after DeleteAndUpdateBlocks.
             if (result == EnqueueResult.Queued && !EditedSince(editVersion))
             {
-                cacheManager.Add(frame, bitmap, diagnostics);
-                if (EditedSince(editVersion))
-                    cacheManager.DeleteAndUpdateBlocks([(frame, frame + 1)]);
+                cacheManager.EnqueueAdd(frame, bitmap.Clone(), diagnostics, cacheInvalidations);
             }
 
             return result;

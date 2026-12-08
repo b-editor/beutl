@@ -15,3 +15,5 @@
 [assembly: InternalsVisibleTo("Beutl.Extensions.FFmpeg")]
 [assembly: InternalsVisibleTo("Beutl.Extensions.FFmpeg.Core")]
 [assembly: InternalsVisibleTo("Beutl.FFmpegIpc")]
+[assembly: InternalsVisibleTo("Beutl.FFmpegWorker")]
+[assembly: InternalsVisibleTo("Beutl.FFmpegWorker.Tests")]

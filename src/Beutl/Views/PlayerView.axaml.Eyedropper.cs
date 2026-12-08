@@ -85,7 +85,7 @@ public partial class PlayerView
 
         Drawable? drawable = owner.FindHierarchicalParent<Drawable>();
         if (drawable is not null && !ReferenceEquals(drawable, transformHandlesOverlay.Drawable))
-            UpdateTransformHandles();
+            UpdateTransformHandles(waitForGeometry: true);
 
         return drawable is not null && ReferenceEquals(drawable, transformHandlesOverlay.Drawable)
             && transformHandlesOverlay.UserMatrix.TryInvert(out var inverse)

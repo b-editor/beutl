@@ -393,6 +393,8 @@ public partial class PlayerView : UserControl
                 .DisposeWith(_disposables);
 
             SubscribeTransformOverlay(vm);
+            vm.OverlayDrawableResolver = ResolveOverlayDrawable;
+            Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
             SubscribeFrameOnlyView(vm);
             markerOverlay.Attach(vm).DisposeWith(_disposables);
         }
@@ -471,7 +473,7 @@ public partial class PlayerView : UserControl
             .DisposeWith(_disposables);
     }
 
-    private void UpdateTransformHandles()
+    private void UpdateTransformHandles(bool waitForGeometry = false)
     {
         if (DataContext is not PlayerViewModel vm) return;
         // The overlay is hidden during playback; skip the blocking RenderThread query.
@@ -518,26 +520,128 @@ public partial class PlayerView : UserControl
             return;
         }
 
+        bool allowLayoutFallback = provider is not null;
+
+        if (vm.TryGetPrecomputedOverlayGeometry(drawable, time, allowLayoutFallback, out var precomputed))
+        {
+            Interlocked.Increment(ref _transformHandleGeneration);
+            ApplyTransformHandleGeometry(vm, drawable, element, provider, time, viewport, precomputed);
+            return;
+        }
+
+        // Clear stale handles immediately if the selection moved to a different drawable so the wrong
+        // selection overlay never lingers while waiting for RenderThread.
+        if (!ReferenceEquals(transformHandlesOverlay.Drawable, drawable))
+        {
+            ClearTransformHandleOverlay();
+        }
+
+        int generation = Interlocked.Increment(ref _transformHandleGeneration);
+        BtlDrawable target = drawable;
+        BtlSize availableSize = scene.FrameSize.Value.ToSize(1.0f);
+        MediaTime ctxTime = time;
+
+        // On paused cache misses (e.g. clicking a newly selected drawable), try a short UI-sized RenderThread
+        // query (capped at 50 ms) so handles update on the first click without risking a multi-second UI freeze
+        // if RenderThread is busy. On timeout (or during playback), fall back to coalesced async delivery.
+        // A point-pick click passes the full wait because it needs the geometry before it can complete.
+        if (!vm.IsPlaybackActive)
+        {
+            TimeSpan immediateWait = waitForGeometry
+                ? RenderThreadWait
+                : RenderThreadWait < TimeSpan.FromMilliseconds(50)
+                    ? RenderThreadWait
+                    : TimeSpan.FromMilliseconds(50);
+            try
+            {
+                (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? immediate =
+                    RenderThread.Dispatcher.Invoke(
+                        () => ComputeOverlayGeometry(renderer, target, availableSize, ctxTime, allowLayoutFallback),
+                        immediateWait);
+                ApplyTransformHandleGeometry(vm, target, element, provider, ctxTime, viewport, immediate);
+                return;
+            }
+            catch (TimeoutException ex)
+            {
+                s_logger.LogWarning(ex, "The render thread did not answer an overlay geometry query in time; continuing asynchronously.");
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
+            {
+                _logger.LogError(
+                    ex,
+                    "Unexpected exception while querying transform overlay geometry (drawable={DrawableType}, element='{Element}').",
+                    target.GetType().Name, element.Name.Value);
+                ClearTransformHandleOverlay();
+                return;
+            }
+        }
+
+        _ = UpdateTransformHandlesAsync(
+            generation, vm, renderer, target, element, provider, availableSize, ctxTime, allowLayoutFallback);
+    }
+
+    private int _transformHandleGeneration;
+
+    private async Task UpdateTransformHandlesAsync(
+        int generation,
+        PlayerViewModel vm,
+        SceneRenderer renderer,
+        BtlDrawable target,
+        Element element,
+        Beutl.Engine.IEditingHandleProvider? provider,
+        BtlSize availableSize,
+        MediaTime ctxTime,
+        bool allowLayoutFallback)
+    {
         (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? snap;
         try
         {
-            BtlDrawable target = drawable;
-            BtlSize availableSize = scene.FrameSize.Value.ToSize(1.0f);
-            MediaTime ctxTime = time;
-            snap = QueryRenderThread(() => ComputeOverlayGeometry(renderer, target, availableSize, ctxTime,
-                allowLayoutFallback: provider is not null), null);
+            // A newer request supersedes this one while it waits in the queue; skip the work then.
+            // The generation only grows, so the delivery-time check below discards the null.
+            snap = await RenderThread.Dispatcher.InvokeAsync(
+                () => generation == Volatile.Read(ref _transformHandleGeneration)
+                    ? ComputeOverlayGeometry(renderer, target, availableSize, ctxTime, allowLayoutFallback)
+                    : null);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
         {
             _logger.LogError(
                 ex,
                 "Unexpected exception while querying transform overlay geometry (drawable={DrawableType}, element='{Element}').",
-                drawable.GetType().Name, element.Name.Value);
-            // Partially-updated cache may remain — dispose and let it rebuild.
-            ClearTransformHandleOverlay();
+                target.GetType().Name, element.Name.Value);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (generation == Volatile.Read(ref _transformHandleGeneration))
+                    ClearTransformHandleOverlay();
+            });
             return;
         }
 
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (generation != Volatile.Read(ref _transformHandleGeneration))
+                return;
+            if (!ReferenceEquals(DataContext, vm) || vm.IsPlaybackActive || !vm.AreEditingHandlesShown.Value)
+                return;
+            if (ViewportTransform is not { } viewport)
+            {
+                ClearTransformHandleOverlay();
+                return;
+            }
+
+            ApplyTransformHandleGeometry(vm, target, element, provider, ctxTime, viewport, snap);
+        });
+    }
+
+    private void ApplyTransformHandleGeometry(
+        PlayerViewModel vm,
+        BtlDrawable drawable,
+        Element element,
+        Beutl.Engine.IEditingHandleProvider? provider,
+        MediaTime time,
+        PlayerViewportTransform viewport,
+        (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? snap)
+    {
         if (snap is not { } s)
         {
             ClearTransformHandleOverlay();
@@ -584,30 +688,37 @@ public partial class PlayerView : UserControl
         return drawable;
     }
 
-    // The box comes from the frame the renderer last drew. The pivot (and the fallback layout box) use an
-    // independent Resource on RenderThread so we evaluate animations against ctxTime without piggybacking
-    // on the renderer's cached render node.
+    // The box comes from the frame the renderer last drew. Reuses the renderer's already-reconciled Resource
+    // when available at ctxTime to avoid redundant Reconcile/Measure passes.
     private (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? ComputeOverlayGeometry(
         SceneRenderer renderer, BtlDrawable target, BtlSize availableSize, MediaTime ctxTime, bool allowLayoutFallback)
     {
+        if (renderer.IsDisposed) return null;
         BtlRect? bounds = renderer.GetBoundary(target);
         if (!allowLayoutFallback && bounds is not { Width: > 0, Height: > 0 }) return null;
 
-        var ctx = new CompositionContext(ctxTime) { Fonts = renderer.Compositor.Fonts, Decoders = renderer.Compositor.Decoders };
-        if (_transformHandleResource == null || _transformHandleResourceTarget != target)
+        BtlDrawable.Resource? resource = renderer.Time == ctxTime
+            ? renderer.TryGetRenderedDrawableResource(target)
+            : null;
+        if (resource is null)
         {
-            _transformHandleResource?.Dispose();
-            _transformHandleResource = target.ToResource(ctx);
-            _transformHandleResourceTarget = target;
+            var ctx = new CompositionContext(ctxTime) { Fonts = renderer.Compositor.Fonts, Decoders = renderer.Compositor.Decoders };
+            if (_transformHandleResource == null || _transformHandleResourceTarget != target)
+            {
+                _transformHandleResource?.Dispose();
+                _transformHandleResource = target.ToResource(ctx);
+                _transformHandleResourceTarget = target;
+            }
+            else
+            {
+                // versionBumped=true: this is a read-only view for the overlay, so don't bump Version
+                // and invalidate downstream consumers.
+                bool versionBumped = true;
+                _transformHandleResource.Reconcile(target, ctx, ref versionBumped);
+            }
+
+            resource = _transformHandleResource;
         }
-        else
-        {
-            // versionBumped=true: this is a read-only view for the overlay, so don't bump Version
-            // and invalidate downstream consumers.
-            bool versionBumped = true;
-            _transformHandleResource.Reconcile(target, ctx, ref versionBumped);
-        }
-        BtlDrawable.Resource? resource = _transformHandleResource;
 
         BtlSize localSize = resource.Measure(availableSize);
         if (localSize.Width <= 0 || localSize.Height <= 0) return null;
@@ -616,7 +727,7 @@ public partial class PlayerView : UserControl
 
         // The box is what the drawable draws (glyph extents, effects, offset geometry), measured inside its
         // transform: it turns with the drawable, and its axis-aligned extent is the boundary drawn in the frame.
-        if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback) is { } drawn)
+        if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback, precomputedLocalSize: localSize) is { } drawn)
         {
             return (drawn.Bounds, drawn.Transform, pivot);
         }
@@ -634,6 +745,7 @@ public partial class PlayerView : UserControl
 
     private void ClearTransformHandleOverlay()
     {
+        Interlocked.Increment(ref _transformHandleGeneration);
         transformHandlesOverlay.Clear();
         InvalidateTransformHandleResource();
     }

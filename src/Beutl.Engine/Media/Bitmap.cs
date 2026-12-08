@@ -14,6 +14,8 @@ public sealed class Bitmap : ICloneable, IDisposable
     private readonly BitmapColorSpace _colorSpace;
     private readonly bool _ownsData;
     private readonly (int Width, int Height, int BytesPerPixel)? _fixedLayout;
+    private readonly Action? _onDispose;
+    private int _disposeState;
 
     public Bitmap(int width, int height,
         BitmapColorType colorType = BitmapColorType.Bgra8888,
@@ -68,6 +70,13 @@ public sealed class Bitmap : ICloneable, IDisposable
 
     internal Bitmap(IntPtr data, int width, int height, int rowBytes,
         BitmapColorType colorType, BitmapAlphaType alphaType, BitmapColorSpace? colorSpace)
+        : this(data, width, height, rowBytes, colorType, alphaType, colorSpace, onDispose: null)
+    {
+    }
+
+    private Bitmap(IntPtr data, int width, int height, int rowBytes,
+        BitmapColorType colorType, BitmapAlphaType alphaType, BitmapColorSpace? colorSpace,
+        Action? onDispose)
     {
         ThrowOutOfRange(width, height);
         _colorSpace = colorSpace ?? BitmapColorSpace.Srgb;
@@ -75,10 +84,20 @@ public sealed class Bitmap : ICloneable, IDisposable
             alphaType.ToSKAlphaType(), _colorSpace.SKColorSpace);
         _skBitmap = new SKBitmap();
         if (!_skBitmap.InstallPixels(info, data, rowBytes))
+        {
+            _skBitmap.Dispose();
             throw new InvalidOperationException("Failed to install external pixels into SKBitmap.");
+        }
         _ownsData = true;
         _fixedLayout = GetLayout(info);
+        _onDispose = onDispose;
     }
+
+    // Wraps caller-managed native pixel memory zero-copy and invokes onDispose once the SKBitmap is released.
+    internal static Bitmap WrapExternalMemory(IntPtr data, int width, int height, int rowBytes,
+        BitmapColorType colorType, BitmapAlphaType alphaType, BitmapColorSpace? colorSpace,
+        Action onDispose)
+        => new(data, width, height, rowBytes, colorType, alphaType, colorSpace, onDispose);
 
     ~Bitmap()
     {
@@ -153,16 +172,24 @@ public sealed class Bitmap : ICloneable, IDisposable
         var result = CreateUninitialized(roi.Width, roi.Height, ColorType, AlphaType, _colorSpace);
         int bytesPerRow = roi.Width * BytesPerPixel;
 
-        unsafe
+        try
         {
-            byte* srcBase = (byte*)Data;
-            byte* dstBase = (byte*)result.Data;
-            Parallel.For(0, roi.Height, y =>
+            unsafe
             {
-                byte* src = srcBase + (long)(y + roi.Y) * RowBytes + (long)roi.X * BytesPerPixel;
-                byte* dst = dstBase + (long)y * result.RowBytes;
-                Buffer.MemoryCopy(src, dst, bytesPerRow, bytesPerRow);
-            });
+                byte* srcBase = (byte*)Data;
+                byte* dstBase = (byte*)result.Data;
+                Parallel.For(0, roi.Height, y =>
+                {
+                    byte* src = srcBase + (long)(y + roi.Y) * RowBytes + (long)roi.X * BytesPerPixel;
+                    byte* dst = dstBase + (long)y * result.RowBytes;
+                    Buffer.MemoryCopy(src, dst, bytesPerRow, bytesPerRow);
+                });
+            }
+        }
+        catch
+        {
+            result.Dispose();
+            throw;
         }
 
         return result;
@@ -274,6 +301,30 @@ public sealed class Bitmap : ICloneable, IDisposable
         return FromFixedLayout(destBitmap);
     }
 
+    // Converts directly into a caller-owned pixel buffer (e.g. an FFmpeg AVFrame) without allocating
+    // an intermediate Bitmap. Returns false if Skia cannot wrap the destination format as an SKSurface.
+    internal bool TryConvertInto(
+        IntPtr destData,
+        int destRowBytes,
+        BitmapColorType colorType,
+        BitmapAlphaType alphaType,
+        BitmapColorSpace colorSpace)
+    {
+        ThrowIfDisposed();
+        var destInfo = new SKImageInfo(Width, Height, colorType.ToSKColorType(), alphaType.ToSKAlphaType(), colorSpace.SKColorSpace);
+        using SKSurface? destSurface = SKSurface.Create(destInfo, destData, destRowBytes);
+        if (destSurface is null)
+            return false;
+
+        using SKImage? srcImage = CreateImageWithoutCopy();
+        if (srcImage is null)
+            return false;
+
+        using var paint = new SKPaint { BlendMode = SKBlendMode.Src, IsDither = true };
+        destSurface.Canvas.DrawImage(srcImage, 0, 0, SKSamplingOptions.Default, paint);
+        return true;
+    }
+
     public Bitmap Clone()
     {
         ThrowIfDisposed();
@@ -357,12 +408,22 @@ public sealed class Bitmap : ICloneable, IDisposable
 
     public void Dispose()
     {
-        if (!IsDisposed && _ownsData)
+        if (Interlocked.Exchange(ref _disposeState, 1) == 0)
         {
-            _skBitmap.Dispose();
+            IsDisposed = true;
+            try
+            {
+                if (_ownsData)
+                {
+                    _skBitmap.Dispose();
+                }
+            }
+            finally
+            {
+                _onDispose?.Invoke();
+            }
         }
 
-        IsDisposed = true;
         GC.SuppressFinalize(this);
     }
 
