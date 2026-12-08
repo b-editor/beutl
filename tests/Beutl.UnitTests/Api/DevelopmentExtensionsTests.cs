@@ -72,6 +72,8 @@ public class DevelopmentExtensionsTests
     public void Each_build_is_listed_once_with_the_folder_it_was_built_in()
     {
         DevelopmentExtensions.CopyBuild(_root, _build, "Probe");
+        // Copies are ordered by the millisecond they were made in.
+        Thread.Sleep(5);
         string newest = DevelopmentExtensions.CopyBuild(_root, _build, "Probe");
         // A copy made before the folder was recorded.
         string older = DevelopmentExtensions.CopyBuild(_root, _build, "Older");
