@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Beutl.Utilities;
@@ -32,12 +33,21 @@ internal static class AgentClipboardHelper
         }
     }
 
-    // Shows a check mark in place of a copy icon for a second.
-    public static async Task ShowCopiedAsync(FluentIcon icon)
+    // Shows a check mark in place of a copy icon for a second. Showing it again restarts the second, and the delay
+    // of an earlier showing leaves the newer one alone.
+    private static readonly ConditionalWeakTable<FluentIcon, object> s_copiedTokens = new();
+
+    public static async Task ShowCopiedAsync(FluentIcon icon, TimeSpan? delay = null)
     {
+        var token = new object();
+        s_copiedTokens.Remove(icon);
+        s_copiedTokens.Add(icon, token);
         icon.Icon = Icon.Checkmark;
-        await Task.Delay(TimeSpan.FromSeconds(1));
-        if (icon.Icon == Icon.Checkmark)
+        await Task.Delay(delay ?? TimeSpan.FromSeconds(1));
+        if (s_copiedTokens.TryGetValue(icon, out object? current) && ReferenceEquals(current, token)
+            && icon.Icon == Icon.Checkmark)
+        {
             icon.Icon = Icon.Copy;
+        }
     }
 }

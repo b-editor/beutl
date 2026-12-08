@@ -22,7 +22,9 @@
 
     <UserControl.DataTemplates>
         <DataTemplate DataType="vm:AgentUserItem" x:DataType="vm:AgentUserItem">
-            <StackPanel Classes="agent-message" HorizontalAlignment="Right" Margin="30,0,0,0" Spacing="2">
+            <!-- The background makes the whole message a hover surface, the gap between the bubble and its footer included,
+                 so the footer does not come and go as the pointer crosses it. -->
+            <StackPanel Classes="agent-message" Background="Transparent" HorizontalAlignment="Right" Margin="30,0,0,0" Spacing="2">
                 <Border x:Name="SentUserBubble" Classes="agent-card" HorizontalAlignment="Right" Padding="10,8">
                     <StackPanel Spacing="6">
                         <views:AgentMarkdownRenderer x:Name="SentUserMarkdown" StaticMarkdown="{Binding Text}" IsVisible="{Binding HasText}" />
@@ -66,7 +68,7 @@
                         </ItemsControl>
                     </StackPanel>
                 </Border>
-                <StackPanel x:Name="UserMessageFooter" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="1" Margin="0,0,4,0">
+                <StackPanel x:Name="UserMessageFooter" Classes="agent-message-footer" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="1" Margin="0,0,4,0">
                     <TextBlock Classes="agent-message-time" Text="{Binding TimeLabel}" ToolTip.Tip="{Binding TimeDetail}" />
                     <Button x:Name="CopyUserMessage" Classes="agent-message-action" Click="OnCopyMessage" IsVisible="{Binding HasText}"
                             ToolTip.Tip="{x:Static lang:AgentStrings.CopyMessage}" AutomationProperties.Name="{x:Static lang:AgentStrings.CopyMessage}">
@@ -87,7 +89,8 @@
         </DataTemplate>
 
         <DataTemplate DataType="vm:AgentAssistantItem" x:DataType="vm:AgentAssistantItem">
-            <StackPanel Classes="agent-message agent-reply" Classes.final="{Binding IsFinalTurnResponse}">
+            <!-- As for a sent message: the background keeps the footer hovered while the pointer crosses the gap above it. -->
+            <StackPanel Classes="agent-message agent-reply" Background="Transparent" Classes.final="{Binding IsFinalTurnResponse}">
                 <!-- The timeline glides up a line instead of jumping as the reply gets another one. -->
                 <controls:SmoothHeight TakesFirstAtOnce="True">
                     <StackPanel Spacing="3">
@@ -114,7 +117,7 @@
                 </controls:SmoothHeight>
                 <!-- Opens as the live status below closes, by as much, so the reply stays where it is. -->
                 <controls:RevealHost From="Bottom" IsOpen="{Binding IsFinalTurnResponse}">
-                    <StackPanel x:Name="AssistantFooter" Margin="0,3,0,0" Orientation="Horizontal" Spacing="1">
+                    <StackPanel x:Name="AssistantFooter" Classes="agent-message-footer" Margin="0,3,0,0" Orientation="Horizontal" Spacing="1">
                         <TextBlock Classes="agent-message-time" Text="{Binding TimeLabel}" ToolTip.Tip="{Binding TimeDetail}" />
                         <StackPanel Orientation="Horizontal" Spacing="1" IsVisible="{Binding CanCopy}">
                             <Button Classes="agent-message-action" Click="OnCopyMessage"

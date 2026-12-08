@@ -37,6 +37,12 @@
                                           IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
                                           AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
                                           BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}">
+                                <!-- As a TextBox: the text cursor over what is edited, and the arrow over the scrollbars. -->
+                                <ScrollViewer.Styles>
+                                    <Style Selector="ScrollContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Cursor" Value="IBeam" />
+                                    </Style>
+                                </ScrollViewer.Styles>
                                 <Panel Margin="{TemplateBinding Padding}">
                                     <TextBlock Name="PART_Placeholder"
                                                Foreground="{TemplateBinding PlaceholderForeground}"
@@ -215,6 +221,21 @@
     </Style>
     <Style Selector=".agent-message:pointerover Button.agent-message-action, Button.agent-message-action:focus">
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <!-- A message's time and actions show while the pointer is over the message or the keyboard is in them. They keep their
+         room while hidden, so showing them never moves what is under the pointer, and they take no clicks until then. -->
+    <Style Selector="StackPanel.agent-message-footer">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector=".agent-message:pointerover StackPanel.agent-message-footer, .agent-message:focus-within StackPanel.agent-message-footer">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
     <Style Selector="views|AgentShimmerTextBlock">
         <Setter Property="MutedBrush" Value="{DynamicResource TextFillColorTertiaryBrush}" />

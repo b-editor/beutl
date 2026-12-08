@@ -144,6 +144,34 @@ public sealed class AgentTabPhase3Tests
             HeadlessTestHelpers.Render(5);
             Assert.That(stats.TranslatePoint(new Point(0, stats.Bounds.Height), scroll)!.Value.Y,
                 Is.LessThan(scroll.Viewport.Height));
+            // The time and actions show only while the message is hovered, and stay shown as the pointer crosses the gap
+            // between the bubble and the footer: the message's hover surface spans it.
+            window.MouseMove(new Point(5, 5));
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(0));
+            Assert.That(footer.IsHitTestVisible, Is.False);
+            window.MouseMove(HeadlessTestHelpers.Center(bubble, window));
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(1).Within(0.01));
+            Assert.That(footer.IsHitTestVisible, Is.True);
+            window.MouseMove(bubble.TranslatePoint(new Point(bubble.Bounds.Width / 2, bubble.Bounds.Height + 1), window)!.Value);
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(1).Within(0.01));
+            window.MouseMove(new Point(5, 5));
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(0));
+            // The keyboard reaches the hidden actions too: focus shows the footer, and Enter copies.
+            var copyButton = Find<Button>(footer, "CopyUserMessage");
+            copyButton.Focus(NavigationMethod.Tab);
+            FrameClock.SkipMotion(window);
+            Assert.That(copyButton.IsFocused, Is.True);
+            Assert.That(footer.Opacity, Is.EqualTo(1).Within(0.01));
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            await HeadlessTestHelpers.WaitUntilAsync(() => (copyButton.Content as FluentIcon)?.Icon == Icon.Checkmark);
+            Assert.That(await window.Clipboard!.TryGetTextAsync(), Is.EqualTo(sender.Text));
+            Find<AgentComposerPromptBox>(view, "PromptBox").Focus();
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(0));
             Capture(view, window, "phase3-timeline-rich");
 
             Click(Find<Button>(view, "SentImageThumbnail"));
@@ -1153,8 +1181,19 @@ public sealed class AgentTabPhase3Tests
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
-            Click(Find<Button>(view, "CopyUserMessage", messages[1]));
+            var copyButton = Find<Button>(view, "CopyUserMessage", messages[1]);
+            var copyIcon = (FluentIcon)copyButton.Content!;
+            var iconChanges = new List<Icon>();
+            copyIcon.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == FluentIcon.IconProperty)
+                    iconChanges.Add(copyIcon.Icon);
+            };
+            Click(copyButton);
             Assert.That(await window.Clipboard!.TryGetTextAsync(), Is.EqualTo("Update the title"));
+            // The check mark is recorded as it changes, so a slow run cannot miss it.
+            await HeadlessTestHelpers.WaitUntilAsync(() => copyIcon.Icon == Icon.Copy);
+            Assert.That(iconChanges, Is.EqualTo(new[] { Icon.Checkmark, Icon.Copy }));
 
             Click(Find<Button>(view, "ForkAssistantMessage", model.Timeline.OfType<AgentAssistantItem>().First()));
             await HeadlessTestHelpers.WaitUntilAsync(() => model.SelectedThread!.Id != source.Id && model.CanActOnMessages);
@@ -1197,6 +1236,20 @@ public sealed class AgentTabPhase3Tests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Copy_feedback_restarts_with_a_copy_and_an_earlier_one_leaves_it_alone()
+    {
+        var icon = new FluentIcon { Icon = Icon.Copy };
+        // The newer showing lasts well past the earlier one, so the earlier one's end is checked against a check
+        // mark that must still be there.
+        Task first = AgentClipboardHelper.ShowCopiedAsync(icon, TimeSpan.FromMilliseconds(300));
+        Task second = AgentClipboardHelper.ShowCopiedAsync(icon, TimeSpan.FromSeconds(2));
+        await first;
+        Assert.That(icon.Icon, Is.EqualTo(Icon.Checkmark), "an earlier showing does not end the newer one");
+        await second;
+        Assert.That(icon.Icon, Is.EqualTo(Icon.Copy));
     }
 
     [AvaloniaTest]
