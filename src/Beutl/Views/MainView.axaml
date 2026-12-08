@@ -34,13 +34,7 @@
                    Margin="8,0"
                    VerticalAlignment="Center"
                    RenderOptions.BitmapInterpolationMode="HighQuality"
-                   Source="avares://Beutl.Controls/Assets/logo.ico">
-                <Image.Clip>
-                    <EllipseGeometry RadiusX="12"
-                                     RadiusY="12"
-                                     Rect="0,0,24,24" />
-                </Image.Clip>
-            </Image>
+                   Source="avares://Beutl.Controls/Assets/logo.ico" />
 
             <!-- Opens and closes the project list beside the editor area. The start screen lists the projects
                  itself and shows no pane, so there is nothing to toggle then. -->
