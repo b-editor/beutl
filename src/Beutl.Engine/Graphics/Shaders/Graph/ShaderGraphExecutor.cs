@@ -238,7 +238,9 @@ internal static class ShaderGraphExecutor
                 ProgramCacheLease<ShaderGraphPipeline> lease = acquireProgram(context, pass, graph.PassIdentities[index]!);
                 leases.Add(lease);
                 programs[index] = lease.Program;
-                lease.Program.Validate(pass);
+                // A pipeline the cache creates is validated in full for this pass; one it returns shares all but the arguments.
+                if (lease.IsCacheHit)
+                    lease.Program.ValidateArguments(pass);
                 ShaderImage[] attachments = pass.Attachments.Select(a => a.Image)
                     .Concat(pass.DepthAttachment is { } depth ? [depth.Image] : []).ToArray();
                 if (attachments.Length > 0)
@@ -276,7 +278,8 @@ internal static class ShaderGraphExecutor
                 copy = CopyPass(selected, [.. MemoryMarshal.AsBytes(mapping.AsSpan())]);
                 copyLease = acquireProgram(context, copy, s_copyIdentity);
                 leases.Add(copyLease);
-                copyLease.Program.Validate(copy);
+                if (copyLease.IsCacheHit)
+                    copyLease.Program.ValidateArguments(copy);
             }
             parameters = ShaderGraphParameters.Create(context, graph, frames, retainedImages);
 

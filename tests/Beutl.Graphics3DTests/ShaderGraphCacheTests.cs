@@ -1,5 +1,6 @@
 ﻿using Beutl.Composition;
 using Beutl.Graphics;
+using Beutl.Graphics.Backend;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
@@ -16,6 +17,59 @@ namespace Beutl.Graphics3DTests;
 [NonParallelizable]
 public sealed class ShaderGraphCacheTests
 {
+    // A pipeline's identity leaves a pass's constants, resources and access open, so a pipeline the cache
+    // returns for a pass sharing a valid one's identity still checks them.
+    [TestCase("constants", "push-constant bytes")]
+    [TestCase("buffer", "buffer size or element stride")]
+    [TestCase("access", "readonly buffer cannot have write access")]
+    [TestCase("format", "shader image format")]
+    public void ArgumentsAreValidatedAgainOnCacheHits(string change, string message)
+    {
+        OnDevice(_ =>
+        {
+            ShaderGraphDescription graph = ShaderGraphBuilder.Build(0, static (builder, _) =>
+            {
+                ShaderBuffer data = builder.Buffer<System.Numerics.Vector4>("data", new System.Numerics.Vector4[4]);
+                builder.Buffer<System.Numerics.Vector4>("short", new System.Numerics.Vector4[1]);
+                ShaderImage image = builder.Image("written", new(ImageKind.Image2D, 4, 4));
+                builder.Image("narrow", new(ImageKind.Image2D, 4, 4, TextureFormat.R32Float));
+                builder.Compute("write", s_write, pass =>
+                {
+                    pass.StorageBuffer(0, data, ResourceAccess.Read);
+                    pass.StorageImage(1, image, ResourceAccess.Write);
+                    pass.PushConstants(System.Numerics.Vector4.One);
+                    pass.Dispatch(4, 4);
+                });
+                return builder.Output(builder.Source);
+            });
+            ShaderPassDescription pass = graph.Passes[0];
+            ShaderResource Named(string name) => graph.Resources.Single(resource => resource.Name == name);
+            ShaderPassDescription invalid = change switch
+            {
+                "constants" => pass with { Constants = [.. pass.Constants.AsSpan()[..4]] },
+                "buffer" => pass with { Bindings = [pass.Bindings[0] with { Resource = Named("short") }, pass.Bindings[1]] },
+                "access" => pass with { Bindings = [pass.Bindings[0] with { Access = ResourceAccess.ReadWrite }, pass.Bindings[1]] },
+                _ => pass with { Bindings = [pass.Bindings[0], pass.Bindings[1] with { Resource = Named("narrow") }] },
+            };
+            using ProgramCache<ShaderGraphPipeline> cache = ShaderGraphPipeline.CreateCache();
+            Execute(graph, new(0, 0, 4, 4), cache: cache);
+            long creations = cache.Statistics.Creations;
+
+            Assert.That(() => Execute(new ShaderGraphDescription(graph.Resources, [invalid], graph.Output), new(0, 0, 4, 4), cache: cache),
+                Throws.InstanceOf<Exception>().With.Message.Contains(message));
+            Assert.That(cache.Statistics.Creations, Is.EqualTo(creations), "The invalid pass shares the valid one's pipeline.");
+        });
+    }
+
+    private static readonly ShaderProgram s_write = ShaderProgram.Compute(new ShaderSource("""
+        #version 450
+        layout(local_size_x = 1) in;
+        layout(binding = 0, std430) readonly buffer Input { vec4 value[4]; } inputData;
+        layout(binding = 1, rgba16f) writeonly uniform image2D image;
+        layout(push_constant) uniform Scale { vec4 value; } scale;
+        void main() { imageStore(image, ivec2(gl_GlobalInvocationID.xy), inputData.value[gl_GlobalInvocationID.x] * scale.value); }
+        """));
+
     [TestCase("Sharpen")]
     [TestCase("Bloom")]
     [TestCase("EdgeDetection")]

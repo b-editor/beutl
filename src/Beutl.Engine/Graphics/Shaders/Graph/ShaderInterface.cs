@@ -389,11 +389,29 @@ internal sealed partial class ShaderInterface
     {
         if (stage == ShaderStage.Vertex)
             ValidateVertexInputs(pass);
+        ValidateArguments(pass, stage, writableBindings);
+        if (stage == ShaderStage.Fragment
+            && !ColorLocations.SetEquals(Enumerable.Range(0, pass.Attachments.Length)))
+            throw new ArgumentException($"Pass '{pass.Name}': fragment output locations do not match the color attachments.");
+    }
+
+    /// <summary>The checks of <see cref="Validate"/> on what a pipeline's identity leaves open: the pass's constants,
+    /// the resources it binds and its attachments' locations.</summary>
+    public void ValidateArguments(ShaderPassDescription pass, ShaderStage stage, IReadOnlySet<int>? writableBindings)
+    {
         if (PushConstantSize > VulkanPipeline3D.MaxPushConstantsSize || pass.Constants.Length < PushConstantSize)
             throw new ArgumentException($"Pass '{pass.Name}' requires {PushConstantSize} push-constant bytes; supplied {pass.Constants.Length}.");
         foreach (Binding declared in Bindings)
         {
-            ShaderPassBinding? bound = pass.Bindings.FirstOrDefault(b => b.Binding == declared.Slot);
+            ShaderPassBinding? bound = null;
+            foreach (ShaderPassBinding binding in pass.Bindings)
+            {
+                if (binding.Binding == declared.Slot)
+                {
+                    bound = binding;
+                    break;
+                }
+            }
             if (bound is null || bound.Type != declared.Type)
                 throw new ArgumentException($"Pass '{pass.Name}', binding {declared.Slot}: expected {declared.Type}.");
             if (bound.Metadata && declared.MinimumSize > ShaderImageFrame.ParameterSize)
@@ -424,8 +442,5 @@ internal sealed partial class ShaderInterface
             foreach (ShaderColorAttachment attachment in pass.Attachments)
                 if (_colorCategories.TryGetValue(attachment.Location, out NumericType category) && category != attachment.Image.Format.GetNumericType())
                     throw new ArgumentException($"Pass '{pass.Name}': color location {attachment.Location} does not match the attachment's numeric type.");
-        if (stage == ShaderStage.Fragment
-            && !ColorLocations.SetEquals(Enumerable.Range(0, pass.Attachments.Length)))
-            throw new ArgumentException($"Pass '{pass.Name}': fragment output locations do not match the color attachments.");
     }
 }
