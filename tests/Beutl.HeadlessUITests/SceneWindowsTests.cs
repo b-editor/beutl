@@ -196,6 +196,57 @@ public sealed class SceneWindowsTests
         }
     }
 
+    // The main window always keeps a scene: when the last one of its own goes, the scene of the other window comes back.
+    [AvaloniaTest]
+    public async Task Removing_the_last_scene_of_the_main_window_gives_back_the_scene_of_its_own_window()
+    {
+        await using Setup setup = await Setup.StartAsync(2);
+        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        setup.Editors.ActivateTabItem(first);
+        setup.Detach(second);
+        SceneWindow window = setup.WindowOf(second);
+
+        SceneRemovalResult result = await setup.Editors.RemoveSceneFromProjectAsync(
+            setup.Main.ProjectService, setup.Project, first, CancellationToken.None);
+        Assert.That(result, Is.EqualTo(SceneRemovalResult.Removed));
+        await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, s_timeout, "The scene stays in its own window.");
+        HeadlessTestHelpers.Settle();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(setup.Editors.DetachedScenes, Is.Empty);
+            Assert.That(setup.Editors.SelectedTabItem.Value, Is.SameAs(setup.TabOf(second)));
+            Assert.That(setup.MainView.EditorHost.DataContext, Is.SameAs(setup.EditorOf(second)));
+        }
+    }
+
+    // The keys of the window reach its commands, which act on its scene.
+    [AvaloniaTest]
+    public async Task Keys_in_the_scene_window_run_its_commands()
+    {
+        await using Setup setup = await Setup.StartAsync(2);
+        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        setup.Editors.ActivateTabItem(first);
+        setup.Detach(second);
+        SceneWindow window = setup.WindowOf(second);
+        WindowCommands commands = setup.ViewModelOf(second).Commands;
+        Edit(setup.EditorOf(first), 7);
+        Edit(setup.EditorOf(second), 9);
+        setup.Windows.GoTo(window);
+        Assert.That(window.View.Focus(), Is.True);
+
+        Press(window, "main.undo");
+        // The undo goes on after the key.
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => second.Duration.Value == MediaTime.FromSeconds(30), s_timeout, "The key did not undo in the scene window.");
+        Assert.That(first.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(7)));
+
+        Press(window, MainViewExtension.ShowCommandPaletteCommandId);
+        Assert.That((commands.CommandPalette.IsOpen.Value, setup.Main.CommandPalette.IsOpen.Value), Is.EqualTo((true, false)));
+        commands.CommandPalette.Close();
+        HeadlessTestHelpers.Settle();
+    }
+
     [AvaloniaTest]
     public async Task Picking_the_scene_in_the_list_or_with_the_tab_switcher_brings_its_window_to_the_front()
     {
@@ -434,6 +485,13 @@ public sealed class SceneWindowsTests
         playback.TrySetResult();
         await playing.Pause().WaitAsync(s_timeout);
         await starting.Pause().WaitAsync(s_timeout);
+    }
+
+    private static void Press(Window window, string id)
+    {
+        KeyGesture gesture = GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), id)!;
+        window.KeyPress(gesture.Key, (RawInputModifiers)gesture.KeyModifiers, PhysicalKey.None, null);
+        HeadlessTestHelpers.Settle();
     }
 
     private static void Edit(EditViewModel editor, int seconds)
