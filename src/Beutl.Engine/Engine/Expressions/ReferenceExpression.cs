@@ -2,7 +2,7 @@
 
 namespace Beutl.Engine.Expressions;
 
-public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReferenceExpression
+public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReferenceExpression, IReferenceExpressionCache
 {
     private ICoreObject? _cachedObject;
 
@@ -33,6 +33,8 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
 
     IExpression<T> IReplacingExpression<T>.WithReplaced(IExpression<T>? replaced)
         => new ReferenceExpression<T>(ObjectId, PropertyPath) { Replaced = replaced };
+
+    void IReferenceExpressionCache.InvalidateCache() => _cachedObject = null;
 
     public string ExpressionString =>
         HasPropertyPath ? $"{ObjectId}.{PropertyPath}" : ObjectId.ToString();

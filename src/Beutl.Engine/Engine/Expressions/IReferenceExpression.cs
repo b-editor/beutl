@@ -17,3 +17,8 @@ public interface IReferenceExpression : IExpression
     /// </summary>
     IReferenceExpression? Rebind(Guid objectId);
 }
+
+internal interface IReferenceExpressionCache
+{
+    void InvalidateCache();
+}

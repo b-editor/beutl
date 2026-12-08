@@ -1,4 +1,6 @@
 ﻿using Avalonia.Threading;
+using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -80,6 +82,13 @@ internal static class LoadedSceneObjectSwap
         var replacements = result.Swapped.ToDictionary(
             swapped => (object)swapped.Old, swapped => swapped.New, ReferenceEqualityComparer.Instance);
         var changedScenes = result.ChangedRoots.ToHashSet(ReferenceEqualityComparer.Instance);
+        var swappedIds = CollectSwappedIds(result.Swapped);
+        var changedProjects = changedScenes
+            .Select(root => (root as Scene)?.FindHierarchicalParent<Project>() ?? root)
+            .ToHashSet(ReferenceEqualityComparer.Instance);
+        InvalidateReferenceExpressionCaches(
+            scenes.Where(scene => changedProjects.Contains((object?)scene.FindHierarchicalParent<Project>() ?? scene)),
+            swappedIds);
         var cleared = new List<EditViewModel>();
         for (int i = 0; i < sceneEditors.Length; i++)
         {
@@ -120,6 +129,43 @@ internal static class LoadedSceneObjectSwap
 
     private static bool ContainsObject(object root, object value)
         => CoreSerializer.Visit(root, visit => ReferenceEquals(visit.Value, value));
+
+    private static HashSet<Guid> CollectSwappedIds(IReadOnlyList<ObjectSwap> swapped)
+    {
+        var ids = new HashSet<Guid>();
+        foreach (ObjectSwap item in swapped)
+        {
+            CoreSerializer.Visit(item.Old, visit =>
+            {
+                if (visit.Value is CoreObject obj) ids.Add(obj.Id.Value);
+                return false;
+            });
+        }
+        return ids;
+    }
+
+    private static void InvalidateReferenceExpressionCaches(IEnumerable<Scene> scenes, HashSet<Guid> swappedIds)
+    {
+        if (swappedIds.Count == 0) return;
+        foreach (Scene scene in scenes)
+        {
+            CoreSerializer.Visit(scene, visit =>
+            {
+                if (visit.Value is EngineObject engineObj)
+                {
+                    foreach (IProperty prop in engineObj.Properties)
+                    {
+                        if (prop is IExpressionProperty { Expression: IReferenceExpression reference and IReferenceExpressionCache cache }
+                            && swappedIds.Contains(reference.ObjectId))
+                        {
+                            cache.InvalidateCache();
+                        }
+                    }
+                }
+                return false;
+            });
+        }
+    }
 
     private static IEditorSelection Selection(EditViewModel editor) => editor.GetRequiredService<IEditorSelection>();
 }
