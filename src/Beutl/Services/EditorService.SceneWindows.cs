@@ -262,7 +262,6 @@ public sealed partial class EditorService
         }
 
         bool inTransition = IsTransitionUnderWay?.Invoke() == true;
-        bool waits = false;
         foreach (SceneInItsOwnWindow scene in _detachedScenes.ToArray())
         {
             if (FindOpenTab(scene) is { } open)
@@ -276,7 +275,6 @@ public sealed partial class EditorService
             else if (!settled || inTransition)
             {
                 scene.Set(null, SceneInItsOwnWindowState.Waiting);
-                waits = true;
             }
             else
             {
@@ -290,8 +288,9 @@ public sealed partial class EditorService
 
         RefreshOnScreen();
         _detachedScenesChanged.OnNext(Unit.Default);
-        // The end of a transition looks again.
-        if (waits && !inTransition)
+        // Once the tabs have settled it looks again, or at the end of a transition: a scene can be gone by then, and the main
+        // window can have lost the last scene of its own, as when it is removed from the project.
+        if (!settled && !inTransition)
             PostSettledRefresh();
     }
 
