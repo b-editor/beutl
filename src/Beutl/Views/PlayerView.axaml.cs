@@ -145,7 +145,7 @@ public partial class PlayerView : UserControl
         }
     }
 
-    private void SetupImageControl()
+    private void SetupImageControl(bool attached = true)
     {
         if (DataContext is not PlayerViewModel player) return;
         var config = player.EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
@@ -158,6 +158,9 @@ public partial class PlayerView : UserControl
         {
             SubscribeImageBounds();
         }
+
+        // The configuration outlives this view. A detached view listens to it from when it is attached.
+        if (!attached) return;
 
         _imageConfigSubscription = config.UseHdrPreview.GetObservable()
             .Skip(1)
@@ -258,6 +261,7 @@ public partial class PlayerView : UserControl
         }
         UpdateMaxFrameSize();
         UpdateZoomDisplay();
+        SubscribeViewModel(attached: true);
     }
 
     protected override async void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -275,6 +279,7 @@ public partial class PlayerView : UserControl
         _imageConfigSubscription = null;
         _boundsSubscription?.Dispose();
         _boundsSubscription = null;
+        SubscribeViewModel(attached: false);
 
         InvalidateTransformHandleResource();
 
@@ -307,13 +312,23 @@ public partial class PlayerView : UserControl
         EndTemporaryHand();
         Presentation?.Close();
         base.OnDataContextChanged(e);
-        _disposables.Clear();
         _imageConfigSubscription?.Dispose();
         _imageConfigSubscription = null;
-        SetupImageControl();
+        SetupImageControl(this.IsAttachedToVisualTree());
         RevealMotion.SetIsShown(puppetPlacementHint, false);
 
         InvalidateTransformHandleResource();
+        SubscribeViewModel(this.IsAttachedToVisualTree());
+    }
+
+    // The player and its scene outlive this view: a replaced dock layout builds a new one and leaves this one behind.
+    // A view that kept listening would stay in memory with the whole layout it was in, so it listens only while it is
+    // shown, and takes everything up again when it is shown again, such as after a move to another dock.
+    private void SubscribeViewModel(bool attached)
+    {
+        _disposables.Clear();
+        if (!attached) return;
+
         SubscribeEffectComparison(DataContext as PlayerViewModel);
 
         if (DataContext is PlayerViewModel vm)
