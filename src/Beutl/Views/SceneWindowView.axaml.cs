@@ -84,6 +84,13 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
         if (viewModel is null)
             return;
 
+        // The commands of the window, for its keys, which run on its data context. Once: the handler stays with the view.
+        if (!_attachedCommands)
+        {
+            _attachedCommands = true;
+            viewModel.Main.ContextCommandManager.Attach(this, MainViewExtension.Instance);
+        }
+
         new WindowCommandHandlers(
                 this,
                 viewModel.Commands,
@@ -104,13 +111,6 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
             Titlebar.Margin = new Thickness(0, 0, OperatingSystem.IsWindows() ? 140 : 0, 0);
             WindowDecorationProperties.SetElementRole(Titlebar, WindowDecorationsElementRole.TitleBar);
             NotificationPanel.Margin = new(0, window.TitleBar.Height + 8, 8, 0);
-        }
-
-        // The commands of the window, for its keys. Once: the handler stays with the view.
-        if (!_attachedCommands && _viewModel is { } viewModel)
-        {
-            _attachedCommands = true;
-            viewModel.Main.ContextCommandManager.Attach(this, MainViewExtension.Instance);
         }
     }
 
