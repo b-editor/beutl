@@ -11,7 +11,7 @@ namespace Beutl.Views;
 // presentation window does. It hides while the main window shows another project, and closing it gives the scene back.
 internal sealed class SceneWindow : FAAppWindow
 {
-    private readonly SceneWindowView _view = new();
+    private SceneWindowView? _view;
     private readonly CompositeDisposable _menuDisposables = [];
     private IDisposable? _state;
     private MacOSTitleBar? _titleBar;
@@ -36,18 +36,25 @@ internal sealed class SceneWindow : FAAppWindow
             ExtendClientAreaTitleBarHeightHint = TitleBar.Height;
         }
 
-        Content = _view;
     }
 
     // The main window that has the scene's project. Activating this window is using that one.
     internal Window? MainWindow { get; set; }
 
-    internal SceneWindowView View => _view;
+    // Made with its view model, and not with the window, which a test makes in the designer's mode.
+    internal SceneWindowView View => _view ??= CreateView();
+
+    private SceneWindowView CreateView()
+    {
+        var view = new SceneWindowView();
+        Content = view;
+        return view;
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        _view.SetViewModel(DataContext as SceneWindowViewModel);
+        View.SetViewModel(DataContext as SceneWindowViewModel);
         _state?.Dispose();
         _state = null;
         _menuDisposables.Clear();
@@ -71,7 +78,7 @@ internal sealed class SceneWindow : FAAppWindow
         base.OnOpened(e);
         _titleBar ??= MacOSTitleBar.TryAttach(this);
         WindowPlacement.FitToWorkingArea(this);
-        _view.Focus();
+        _view?.Focus();
     }
 
     private void OnStateChanged(SceneInItsOwnWindowState state)
@@ -119,13 +126,13 @@ internal sealed class SceneWindow : FAAppWindow
         // The editor area lets go of the editor before the main window takes it: one editor has one dock control. Before the
         // Closing event too, which the dock control of the editor takes for the end of its floating tool windows.
         _closing = true;
-        _view.ReleaseEditor();
+        _view?.ReleaseEditor();
         UpdateLayout();
         base.OnClosing(e);
         if (e.Cancel)
         {
             _closing = false;
-            _view.FollowEditor();
+            _view?.FollowEditor();
             return;
         }
 
