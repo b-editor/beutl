@@ -8,6 +8,8 @@ internal partial class WebBrowserTabView
     private (string Name, Func<BrowserDownloadOptions, bool> Accept)? _openDownloadOptions;
     // Cancels the open options (the pending download is declined) when their popup closes without an answer.
     private Action? _cancelOpenDownloadOptions;
+    // Which request the open options belong to, so a replaced request's cleanup cannot clear a newer one's.
+    private int _downloadOptionsGeneration;
 
     private bool IsAgentWaitingForDownload => _agentDownload is { IsWaiting: true };
 

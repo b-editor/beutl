@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using Beutl.Controls;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
@@ -20,6 +21,8 @@ internal partial class WebBrowserTabView
     // The options a page opened that the user canceled in a row before its requests are ignored until it reloads.
     private const int PageDownloadDeclinesBeforeSuppression = 2;
     private CancellationTokenSource? _downloadCancellation;
+    // Set while the options popup is hidden only because the tab left the window (see HideDownloadOptionsPopupForDetach).
+    private bool _downloadOptionsHiddenByDetach;
     private PageDownloadRequest? _pendingPageDownloadRequest;
     private int _pageDownloadDocumentId;
     private bool _pageDownloadRequestsSuppressed;
@@ -620,6 +623,7 @@ internal partial class WebBrowserTabView
         // download button stays directly under the choices however tall the tab is. A panel the user has open
         // (the download history) is closed first, as the options took its place before.
         CloseBrowserPanel();
+        int generation = ++_downloadOptionsGeneration;
         DownloadOptionsContent.Content = content;
         _openDownloadOptions = (NameDownload(uri, suggestedName), options => completion.TrySetResult(options));
         _cancelOpenDownloadOptions = () => completion.TrySetResult(null);
@@ -636,9 +640,14 @@ internal partial class WebBrowserTabView
         }
         finally
         {
-            _openDownloadOptions = null;
-            _cancelOpenDownloadOptions = null;
-            if (ReferenceEquals(DownloadOptionsContent.Content, content)) CloseDownloadOptionsPopup(cancel: false);
+            // A request replaced by a newer one finishes here after the newer popup is already up: only the
+            // request that still owns the popup may clear the shared state.
+            if (generation == _downloadOptionsGeneration)
+            {
+                _openDownloadOptions = null;
+                _cancelOpenDownloadOptions = null;
+                if (ReferenceEquals(DownloadOptionsContent.Content, content)) CloseDownloadOptionsPopup(cancel: false);
+            }
         }
     }
 
@@ -646,26 +655,59 @@ internal partial class WebBrowserTabView
     private void OnDownloadOptionsPopupOpened(object? sender, EventArgs e) =>
         UiMotion.Pop(DownloadOptionsCard, UiMotion.Normal, PopupStartScale);
 
+    // The tab left the window while the options are open: hide the popup without declining the choice, so
+    // it can be restored on return, as the panel that hosted the options before stayed with the tab.
+    internal void HideDownloadOptionsPopupForDetach()
+    {
+        if (DownloadOptionsContent.Content is null) return;
+        _downloadOptionsHiddenByDetach = true;
+        DownloadOptionsPopup.IsOpen = false;
+    }
+
+    internal void RestoreDownloadOptionsPopup()
+    {
+        if (_disposed || DownloadOptionsContent.Content is null) return;
+        _downloadOptionsHiddenByDetach = false;
+        SyncPopupSizes();
+        DownloadOptionsPopup.IsOpen = true;
+    }
+
     // Closes the options popup and forgets its content. With cancel, a still-pending choice is declined, as
     // closing the panel that used to host the options declined it.
     private void CloseDownloadOptionsPopup(bool cancel)
     {
         Action? cancelAction = _cancelOpenDownloadOptions;
         _cancelOpenDownloadOptions = null;
+        _downloadOptionsHiddenByDetach = false;
         DownloadOptionsPopup.IsOpen = false;
         DownloadOptionsContent.Content = null;
         SettleDownloadOptionsCard();
         if (cancel) cancelAction?.Invoke();
     }
 
-    // The popup closed without an answer (a click outside it, or the tab leaving the window): decline it.
+    // The popup closed without an answer (a click outside it or explicit dismissal): decline it. A hide for
+    // a tab switch keeps the choice and its content for the restore on return. The decision is deferred by
+    // one dispatcher pass: detaching the tab closes the popup through its target going away, which is only
+    // distinguishable from a dismissal once the detachment has settled.
     private void OnDownloadOptionsPopupClosed(object? sender, EventArgs e)
     {
-        Action? cancel = _cancelOpenDownloadOptions;
-        _cancelOpenDownloadOptions = null;
-        DownloadOptionsContent.Content = null;
         SettleDownloadOptionsCard();
-        cancel?.Invoke();
+        if (_downloadOptionsHiddenByDetach)
+        {
+            _downloadOptionsHiddenByDetach = false;
+            return;
+        }
+        int generation = _downloadOptionsGeneration;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed || generation != _downloadOptionsGeneration || DownloadOptionsPopup.IsOpen) return;
+            if (!this.IsAttachedToVisualTree() || !this.IsEffectivelyVisible) return;
+            _downloadOptionsHiddenByDetach = false;
+            Action? cancel = _cancelOpenDownloadOptions;
+            _cancelOpenDownloadOptions = null;
+            DownloadOptionsContent.Content = null;
+            cancel?.Invoke();
+        }, DispatcherPriority.Loaded);
     }
 
     // Hiding is at once, as with the command palette: settle a show animation still running.

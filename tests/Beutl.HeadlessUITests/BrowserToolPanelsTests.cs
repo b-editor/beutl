@@ -159,8 +159,9 @@ public class BrowserToolPanelsTests
                 Assert.That(card.Bounds.Height, Is.LessThan(window.Bounds.Height - addressBar.Bounds.Height));
                 Assert.That(confirmPosition.Y + confirm.Bounds.Height,
                     Is.LessThan(window.Bounds.Height - addressBar.Bounds.Height));
-                // The popup width is capped and centered under the address bar, however wide the tab is.
-                Assert.That(card.Bounds.Width, Is.LessThanOrEqualTo(window.Bounds.Width - 16));
+                // The popup width is capped (600px, minus the card's side margins) and centered under
+                // the address bar, however wide the tab is.
+                Assert.That(card.Bounds.Width, Is.LessThanOrEqualTo(600 - 16));
                 double cardCenterX = card.TranslatePoint(default, view)!.Value.X + card.Bounds.Width / 2;
                 Assert.That(cardCenterX, Is.EqualTo(view.Bounds.Width / 2).Within(2));
             });

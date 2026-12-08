@@ -979,6 +979,47 @@ public class WebBrowserDownloadTests
     }
 
     [AvaloniaTest]
+    public async Task DownloadOptions_SurviveATabSwitchWithoutDeclining()
+    {
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()));
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        view.DataContext = vm;
+        var window = new Window { Content = view, Width = 480, Height = 640 };
+        try
+        {
+            window.Show();
+            Task<WebBrowserTabView.BrowserDownloadOptions?> pending =
+                view.ChooseDownloadOptionsAsync(new Uri("https://example.com/video.mp4"), CancellationToken.None);
+            Dispatcher.UIThread.RunJobs();
+            var popup = view.FindControl<Popup>("DownloadOptionsPopup")!;
+            Assert.That(popup.IsOpen, Is.True);
+
+            // Switching away hides the popup but keeps the pending choice, as the panel hosted it before.
+            window.Content = null;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Multiple(() =>
+            {
+                Assert.That(popup.IsOpen, Is.False);
+                Assert.That(pending.IsCompleted, Is.False);
+            });
+
+            // Switching back restores the popup over the same options.
+            window.Content = view;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Multiple(() =>
+            {
+                Assert.That(popup.IsOpen, Is.True);
+                Assert.That(pending.IsCompleted, Is.False);
+            });
+
+            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
+            options.FindControl<Button>("CancelDownloadOptionsButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.That(await pending, Is.Null);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
     public async Task OptionsPanel_OffersAllDestinationsAndRestoresBrowser()
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

@@ -743,7 +743,7 @@ public sealed class BrowserAgentToolsTests
             }
 
             view.OnGeneratedDownloadRequested(null, "next.mp3", new MemoryDownloadSource("next.mp3"));
-            await HeadlessTestHelpers.WaitUntilAsync(() => options.IsVisible);
+            await HeadlessTestHelpers.WaitUntilAsync(() => options.IsOpen);
 
             Assert.That(Directory.GetFiles(Path.Combine(root.Path, "resources", "downloads")).Select(Path.GetFileName),
                 Is.EquivalentTo(new[] { "rain.mp3", "wind.mp3" }));
