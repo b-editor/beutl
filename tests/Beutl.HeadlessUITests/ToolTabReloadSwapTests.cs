@@ -135,6 +135,40 @@ public sealed class ToolTabReloadSwapTests
         }
     }
 
+    // A new build's tool that fails to open leaves its place closed and is reported; the others come back.
+    [AvaloniaTest]
+    public async Task A_tool_that_fails_to_open_is_reported_and_the_others_come_back()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("tool-tab-reload-open");
+        var failing = new SwapProbeExtension();
+        var working = new OtherProbeExtension();
+        TestShell.Extensions.AddExtensions(PackageId, [failing, working]);
+        try
+        {
+            IToolDock dock = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)!;
+            Assert.That(editor.DockHost.OpenToolTab(new SwapProbeContext(failing), dock), Is.True);
+            Assert.That(editor.DockHost.OpenToolTab(new SwapProbeContext(working), dock), Is.True);
+            HeldToolTabs held = LoadedToolTabSwap.TakeOut(
+                TestShell.Editor, type => type == typeof(SwapProbeExtension) || type == typeof(OtherProbeExtension));
+            failing.HeaderThrows = true;
+
+            IReadOnlyList<HeldToolTab> missing = LoadedToolTabSwap.PutBack(held);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(missing.Select(tab => tab.Name), Is.EqualTo(new[] { nameof(SwapProbeExtension) }));
+                Assert.That(editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext.Extension),
+                    Does.Contain(working));
+                Assert.That(BeutlDockFactory.Traverse(editor.DockHost.Layout.Value).OfType<NewToolTabDockable>(), Is.Empty);
+            });
+        }
+        finally
+        {
+            _ = TestShell.Extensions.RemoveExtensions(PackageId);
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (WeakReference Context, string Id, int Index) OpenProbe(
         EditViewModel editor, IToolDock dock, SwapProbeExtension extension)
@@ -160,13 +194,16 @@ public sealed class ToolTabReloadSwapTests
 
     private sealed class SwapProbeContext(SwapProbeExtension extension) : IToolContext
     {
+        private readonly ReactivePropertySlim<string> _header = new("Swap probe");
+
         public int Counter { get; set; }
 
         public ToolTabExtension Extension => extension;
 
         public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
 
-        public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>("Swap probe");
+        public IReadOnlyReactiveProperty<string> Header
+            => extension.HeaderThrows ? throw new InvalidOperationException("The extension failed.") : _header;
 
         public bool ThrowsOnDispose { get; set; }
 
@@ -183,8 +220,10 @@ public sealed class ToolTabReloadSwapTests
         public void WriteToJson(JsonObject json) => json[nameof(Counter)] = Counter;
     }
 
-    private sealed class SwapProbeExtension : ToolTabExtension
+    private class SwapProbeExtension : ToolTabExtension
     {
+        public bool HeaderThrows { get; set; }
+
         public override bool CanMultiple => false;
 
         public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
@@ -199,4 +238,6 @@ public sealed class ToolTabReloadSwapTests
             return true;
         }
     }
+
+    private sealed class OtherProbeExtension : SwapProbeExtension;
 }

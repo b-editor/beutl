@@ -176,7 +176,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     }
 
     // Opens each held tool from the build now loaded, in its place, with its state and Id. Returns those whose
-    // extension the build no longer has; their places close.
+    // extension the build no longer has, or whose tool failed to open; their places close.
     internal IReadOnlyList<HeldToolTab> RestoreToolTabs(IReadOnlyList<HeldToolTab> held)
     {
         var missing = new List<HeldToolTab>();
@@ -211,12 +211,35 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
                 }
             }
 
-            BeutlToolDockable? dockable = tab.Place?.Owner is not null
-                ? Factory.ReplaceNewToolTab(tab.Place, context, activate: false)
-                : OpenToolTab(context, tab.Dock, activate: false) ? FindDockable(context) : null;
+            BeutlToolDockable? dockable = null;
+            try
+            {
+                // A pinned tool's dock may have collapsed when the tool left it; the tool then opens where it would by
+                // default.
+                IToolDock? dock = tab.Dock is not null && BeutlDockFactory.Traverse(Layout.Value).Contains(tab.Dock)
+                    ? tab.Dock
+                    : null;
+                dockable = tab.Place?.Owner is not null
+                    ? Factory.ReplaceNewToolTab(tab.Place, context, activate: false)
+                    : OpenToolTab(context, dock, activate: false) ? FindDockable(context) : null;
+            }
+            catch (Exception ex)
+            {
+                // The new build's tool failed to open; the others still come back.
+                _logger.LogWarning(ex, "Failed to reopen tool '{ToolName}' after a reload ({SceneId})", tab.Name, _sceneId);
+            }
+
             if (dockable is null)
             {
-                context.Dispose();
+                try
+                {
+                    context.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to dispose tool '{ToolName}' after a reload ({SceneId})", tab.Name, _sceneId);
+                }
+
                 if (tab.Place?.Owner is not null) Factory.CloseDockable(tab.Place);
                 missing.Add(tab);
                 continue;
