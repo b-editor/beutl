@@ -93,6 +93,30 @@
   <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
     <value>无法加载“{0}”的构建：{1} 在加载构建之前，其对象将保持为占位符。</value>
   </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>发布扩展</value>
+  </data>
+  <data name="Publish_Message" xml:space="preserve">
+    <value>代理请求使用你的账户 {0} 将此版本发布到 Beutl Store。</value>
+  </data>
+  <data name="Publish_Version" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="Publish_ReleaseTitle" xml:space="preserve">
+    <value>版本标题</value>
+  </data>
+  <data name="Publish_ReleaseNotes" xml:space="preserve">
+    <value>发行说明</value>
+  </data>
+  <data name="Publish_Publish" xml:space="preserve">
+    <value>发布</value>
+  </data>
+  <data name="Publish_Publishing" xml:space="preserve">
+    <value>正在发布...</value>
+  </data>
+  <data name="Publish_Published" xml:space="preserve">
+    <value>已将 {0} {1} 发布到 Beutl Store。</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}' 已成功更新。</value>
   </data>

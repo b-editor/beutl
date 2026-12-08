@@ -93,6 +93,30 @@ URL이 의심스러우면 열지 않는 것이 좋습니다.</value>
   <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
     <value>'{0}'의 빌드를 불러오지 못했습니다: {1} 빌드를 불러올 때까지 해당 개체는 자리 표시자로 남습니다.</value>
   </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>확장 기능 게시</value>
+  </data>
+  <data name="Publish_Message" xml:space="preserve">
+    <value>에이전트가 이 릴리스를 계정 {0}(으)로 Beutl Store에 게시하려고 합니다.</value>
+  </data>
+  <data name="Publish_Version" xml:space="preserve">
+    <value>버전</value>
+  </data>
+  <data name="Publish_ReleaseTitle" xml:space="preserve">
+    <value>릴리스 제목</value>
+  </data>
+  <data name="Publish_ReleaseNotes" xml:space="preserve">
+    <value>릴리스 노트</value>
+  </data>
+  <data name="Publish_Publish" xml:space="preserve">
+    <value>게시</value>
+  </data>
+  <data name="Publish_Publishing" xml:space="preserve">
+    <value>게시 중...</value>
+  </data>
+  <data name="Publish_Published" xml:space="preserve">
+    <value>{0} {1}을(를) Beutl Store에 게시했습니다.</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}'이(가) 성공적으로 업데이트되었습니다.</value>
   </data>

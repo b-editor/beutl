@@ -93,6 +93,30 @@ If the URL is suspicious, we recommend that you do not open it.</value>
   <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
     <value>The build of '{0}' could not be loaded: {1} Its objects stay as placeholders until a build loads.</value>
   </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>Publish extension</value>
+  </data>
+  <data name="Publish_Message" xml:space="preserve">
+    <value>An agent asks to publish this release to the Beutl Store with your account, {0}.</value>
+  </data>
+  <data name="Publish_Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="Publish_ReleaseTitle" xml:space="preserve">
+    <value>Release title</value>
+  </data>
+  <data name="Publish_ReleaseNotes" xml:space="preserve">
+    <value>Release notes</value>
+  </data>
+  <data name="Publish_Publish" xml:space="preserve">
+    <value>Publish</value>
+  </data>
+  <data name="Publish_Publishing" xml:space="preserve">
+    <value>Publishing...</value>
+  </data>
+  <data name="Publish_Published" xml:space="preserve">
+    <value>{0} {1} was published to the Beutl Store.</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}' has been updated successfully.</value>
   </data>

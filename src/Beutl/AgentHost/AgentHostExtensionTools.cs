@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Net;
+using Avalonia.Threading;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tools;
@@ -9,6 +10,7 @@ using Beutl.Api.Services;
 using Beutl.Logging;
 using Beutl.Services;
 using Beutl.ViewModels.ExtensionsPages;
+using Beutl.Views.Dialogs;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using NuGet.Packaging;
@@ -34,6 +36,10 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
         string Name, string BeutlVersion, string Status, bool OldBuildCollected, int ObjectsTakenOut,
         IReadOnlyList<string> ObjectsNotTakenOut, int ObjectsPutBack, IReadOnlyList<string> ObjectsNotPutBack,
         int TabsReopened, IReadOnlyList<string> TabsMissing, bool UndoHistoryCleared, string? LoadError);
+    public sealed record PublishResponse(string PackageId, string Version, string Status, string DashboardUrl);
+
+    // One question at a time: the user approves each release in a dialog of its own.
+    private static readonly SemaphoreSlim s_publishGate = new(1, 1);
 
     [McpServerTool(Name = "search_extensions", ReadOnly = true, OpenWorld = true)]
     [Description("Searches the Beutl Store for extensions. Use a returned packageId with install_extension.")]
@@ -138,10 +144,11 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             }
         });
 
-    [McpServerTool(Name = "reload_extension", Destructive = false, OpenWorld = false)]
+    // Destructive, the default: a reload replaces the extension's objects and clears undo histories.
+    [McpServerTool(Name = "reload_extension", OpenWorld = false)]
     [Description("Loads an extension you are developing from its build output folder into the running editor, or reloads it after each rebuild, without closing the project. Its objects in the open scenes and its tool tabs come back as the new build, with their values and state; the undo history of the scenes that use it is cleared. The last build that loaded stays loaded across restarts. "
         + "To make one: when `dotnet` is missing, install the .NET SDK with dotnetup; create a class library whose project is `<Project Sdk=\"Beutl.Extensibility.Sdk/VERSION\">`, VERSION being beutlVersion from list_installed_extensions (on a development build of Beutl, the newest release before it), with the package source https://nuget.beditor.net/v3/index.json (guide: https://docs.beutl.beditor.net/extensions/create-csproj). Leave DebugApplication off, so the build is not copied to the sideload folder. "
-        + "Build with `dotnet build`, then call this with the output folder. Types from the build are written `[AssemblyName]:Namespace.Type` in apply_edit.")]
+        + "Build with `dotnet build`, then call this with the output folder. Types from the build are written `[AssemblyName]Namespace:Type` in apply_edit, or `[AssemblyName]:Type` when the namespace is the assembly name.")]
     public async Task<ToolResult<ReloadResponse>> ReloadExtension(
         [Description("Absolute path to the build output folder that holds the extension's assembly, such as bin/Debug/net11.0.")] string path,
         [Description("The extension's assembly name, when the folder does not show which assembly it is.")] string? assemblyName = null,
@@ -186,6 +193,83 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
         catch (DevelopmentReloadException ex)
         {
             return ToolResult<ReloadResponse>.Failure(ex.Code, ex.Message, path);
+        }
+    }
+
+    [McpServerTool(Name = "publish_extension", Destructive = false, OpenWorld = true)]
+    [Description("Publishes a release of an extension to the Beutl Store with the user's Beutl account, once the user approves it in Beutl. "
+        + "Pack it first with `dotnet pack`; the release takes its title from Title and its notes from PackageReleaseNotes in the project. "
+        + "The Store adds releases only to a project the signed-in user already made in the developer dashboard under the same package ID. "
+        + "Returns published, or an error such as publish_declined.")]
+    public async Task<ToolResult<PublishResponse>> PublishExtension(
+        [Description("Absolute path to the .nupkg file.")] string path,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (!Path.IsPathFullyQualified(path) || !Path.GetExtension(path).Equals(".nupkg", StringComparison.OrdinalIgnoreCase))
+                throw ReconcileException.Rejected("Provide an absolute path to a .nupkg file.", "path");
+            var app = RequireApplication();
+            using var lifetime = app.CreateLifetimeLinkedTokenSource(cancellationToken);
+            CancellationToken token = lifetime.Token;
+            PackageToPublish package;
+            await s_publishGate.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                // Inside the gate, so that calls waiting their turn do not each hold an archive.
+                package = await PackagePublisher.ReadAsync(path, token).ConfigureAwait(false);
+                AuthenticatedUser user = await PackagePublisher.CheckAsync(app, package, token).ConfigureAwait(false);
+                bool published = await Dispatcher.UIThread.InvokeAsync(() => ExtensionPublishDialog.ShowAsync(
+                    editor, package, user.Profile.Name, () => PackagePublisher.PublishAsync(app, package, user, token), token));
+                if (!published)
+                {
+                    return ToolResult<PublishResponse>.Failure("publish_declined",
+                        "The user did not approve publishing the release.", package.Id);
+                }
+            }
+            finally
+            {
+                s_publishGate.Release();
+            }
+
+            (editor.AppServices.GetService(typeof(INotificationService)) as INotificationService)?.ShowSuccess(
+                ExtensionsStrings.Publish_Title, string.Format(ExtensionsStrings.Publish_Published, package.Id, package.Version));
+            return ToolResult<PublishResponse>.Success(new PublishResponse(
+                package.Id, package.Version, "published", PackagePublisher.DashboardUrl(package.Id)));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ReconcileException ex)
+        {
+            return new ToolResult<PublishResponse>(null, ex.Error);
+        }
+        catch (PackagePublishException ex)
+        {
+            return ex.Failure switch
+            {
+                PackagePublishFailure.SignInRequired => ToolResult<PublishResponse>.Failure("sign_in_required", ex.Message,
+                    hint: "Ask the user to sign in to Beutl, then call this again."),
+                PackagePublishFailure.AccountChanged => ToolResult<PublishResponse>.Failure("account_changed", ex.Message,
+                    hint: "Call this again, so that the user approves the release for the account signed in now."),
+                PackagePublishFailure.InvalidPackage => ToolResult<PublishResponse>.Failure("invalid_package", ex.Message, "path"),
+                PackagePublishFailure.TooLarge => ToolResult<PublishResponse>.Failure("package_too_large", ex.Message, "path"),
+                PackagePublishFailure.PackageNotFound => ToolResult<PublishResponse>.Failure("extension_not_in_store", ex.Message,
+                    hint: $"Ask the user to create the project with this package ID at {PackagePublisher.NewProjectUrl}, then call this again."),
+                PackagePublishFailure.NotOwner => ToolResult<PublishResponse>.Failure("extension_not_owned", ex.Message,
+                    hint: "Use a package ID of the user's own project."),
+                PackagePublishFailure.VersionExists => ToolResult<PublishResponse>.Failure("version_exists", ex.Message,
+                    hint: "Raise Version in the project and pack it again."),
+                PackagePublishFailure.QuotaExceeded => ToolResult<PublishResponse>.Failure("storage_quota_exceeded", ex.Message),
+                _ => ToolResult<PublishResponse>.Failure("publish_failed", ex.Message),
+            };
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogWarning(ex, "Publishing an extension failed.");
+            return ToolResult<PublishResponse>.Failure("publish_failed",
+                $"The release could not be published ({ex.GetType().Name}).", hint: "See the Beutl log for details.");
         }
     }
 
