@@ -22,6 +22,9 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
     private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
     private CommandBuffer _recordingCommandBuffer;
     private Semaphore _submissionSemaphore;
+    // Batches are numbered as they are submitted and complete in that order.
+    private ulong _submittedSerial;
+    private ulong _completedSerial;
     private bool _isRecording;
     private IVulkanRenderPassSuspension? _activeRenderPassOwner;
     private bool _hasPendingSemaphoreSignal;
@@ -359,6 +362,18 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         }
     }
 
+    /// <summary>The serial whose completion covers every command recorded or submitted so far.</summary>
+    /// <remarks>A batch that fails to submit never runs, and the next batch takes its serial.</remarks>
+    public ulong PendingSerial => _isRecording ? _submittedSerial + 1 : _submittedSerial;
+
+    /// <summary>Collects finished submissions and gives the serial of the last one that completed.</summary>
+    public ulong CollectCompletedSerial()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        CollectCompletedSubmissions();
+        return _completedSerial;
+    }
+
     public void DeferRelease(Action release)
     {
         ArgumentNullException.ThrowIfNull(release);
@@ -512,7 +527,8 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
             throw;
         }
 
-        _inFlightSubmissions.Add(submission!);
+        submission!.Serial = ++_submittedSerial;
+        _inFlightSubmissions.Add(submission);
         _submissionSemaphore = signalSemaphore;
         _hasPendingSemaphoreSignal = true;
         RecordEvent(VulkanCommandPoolEvent.Submission);
@@ -587,6 +603,7 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
     {
         InFlightSubmission submission = _inFlightSubmissions[0];
         _inFlightSubmissions.RemoveAt(0);
+        _completedSerial = submission.Serial;
         Action[] releases = [.. submission.Releases];
         submission.Releases.Clear();
 
@@ -802,6 +819,8 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         public CommandBuffer CommandBuffer = commandBuffer;
 
         public Fence Fence { get; } = fence;
+
+        public ulong Serial { get; set; }
 
         public List<Semaphore> WaitSemaphores { get; } = [];
 

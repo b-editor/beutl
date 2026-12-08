@@ -55,7 +55,7 @@ internal sealed class ShaderGraphParameters : IDisposable
 
     // Every metadata binding of one image reads the same frame, so one slot serves all of them.
     internal static ShaderGraphParameters? Create(VulkanContext context, ShaderGraphDescription graph,
-        IReadOnlyDictionary<int, ShaderImageFrame> frames)
+        IReadOnlyDictionary<int, ShaderImageFrame> frames, ShaderGraphImagePool? retained = null)
     {
         ulong alignment = Math.Max(1, context.Limits.MinUniformBufferOffsetAlignment);
         ulong stride = (ShaderImageFrame.ParameterSize + alignment - 1) / alignment * alignment;
@@ -70,8 +70,9 @@ internal sealed class ShaderGraphParameters : IDisposable
         var data = new byte[checked((int)((ulong)offsets.Count * stride))];
         foreach ((int image, ulong offset) in offsets)
             MemoryMarshal.AsBytes(frames[image].GetParameters().AsSpan()).CopyTo(data.AsSpan((int)offset));
-        var buffer = (VulkanBuffer)context.CreateBuffer((ulong)data.Length, BufferUsage.UniformBuffer,
-            MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+        VulkanBuffer buffer = retained?.TakeBuffer(context, (ulong)data.Length, BufferUsage.UniformBuffer)
+            ?? (VulkanBuffer)context.CreateBuffer((ulong)data.Length, BufferUsage.UniformBuffer,
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
         try
         {
             buffer.Upload<byte>(data);
@@ -84,6 +85,15 @@ internal sealed class ShaderGraphParameters : IDisposable
         return new(buffer, offsets);
     }
 
+    /// <summary>Returns the buffer to <paramref name="retained"/> for a later execution, or disposes it.</summary>
+    public void Release(ShaderGraphImagePool? retained)
+    {
+        if (retained is not null)
+            retained.ReturnBuffer(Buffer, BufferUsage.UniformBuffer);
+        else
+            Buffer.Dispose();
+    }
+
     public void Dispose() => Buffer.Dispose();
 }
 
@@ -91,6 +101,10 @@ internal static class ShaderGraphExecutor
 {
     // This is an active-allocation ceiling, not the target pool's retained-cache budget.
     internal const long MaximumTransientBytes = 256L * 1024 * 1024;
+
+    private const BufferUsage IntermediateBufferUsage = BufferUsage.StorageBuffer | BufferUsage.UniformBuffer
+        | BufferUsage.VertexBuffer | BufferUsage.IndexBuffer | BufferUsage.IndirectBuffer
+        | BufferUsage.TransferSource | BufferUsage.TransferDestination;
 
     internal static long EstimateImageBytes(ImageDescription description)
     {
@@ -126,8 +140,8 @@ internal static class ShaderGraphExecutor
             [new(0, s_result, AttachmentLoadOp.Clear)], mapping, BlendState.Replace, (3, 1, 1), false);
 
     /// <param name="requiredOutput">The part of the output <paramref name="output"/> covers, or null for all of it.</param>
-    /// <param name="retainedImages">Where the execution takes images from and returns them to, so later executions
-    /// skip the allocation; without it the execution disposes its images.</param>
+    /// <param name="retainedImages">Where the execution takes images and buffers from and returns them to, so later
+    /// executions skip the allocation; without it the execution disposes them.</param>
     /// <param name="externalImages">The pictures the graph declared besides the source, in that order.</param>
     public static ShaderGraphExecutionStatistics Execute(ShaderGraphDescription graph, ITexture2D source, ShaderImageFrame sourceFrame,
         ITexture2D output, float scale, Vector gridOffset, ShaderGraphProgramAcquirer acquireProgram, Rect? requiredOutput = null,
@@ -209,7 +223,7 @@ internal static class ShaderGraphExecutor
             ProgramCacheLease<ShaderGraphPipeline> copyLease = acquireProgram(context, copy, s_copyIdentity);
             leases.Add(copyLease);
             copyLease.Program.Validate(copy);
-            parameters = ShaderGraphParameters.Create(context, graph, frames);
+            parameters = ShaderGraphParameters.Create(context, graph, frames, retainedImages);
 
             BindInput((ShaderImage)graph.Resources[0], source);
             foreach (ShaderImage external in graph.Resources.OfType<ShaderImage>())
@@ -288,8 +302,16 @@ internal static class ShaderGraphExecutor
                     else
                         image.Dispose();
                 });
-                bufferPool.Release(static buffer => buffer.Dispose());
-                parameters?.Dispose();
+                // A buffer goes back only behind this execution's submission; the pool hands it out once that completes.
+                ShaderGraphImagePool? keptBuffers = completed ? retainedImages : null;
+                bufferPool.Release(buffer =>
+                {
+                    if (keptBuffers is not null)
+                        keptBuffers.ReturnBuffer(buffer, IntermediateBufferUsage);
+                    else
+                        buffer.Dispose();
+                });
+                parameters?.Release(keptBuffers);
                 foreach (ProgramCacheLease<ShaderGraphPipeline> lease in leases)
                     lease.Dispose();
             }
@@ -356,12 +378,17 @@ internal static class ShaderGraphExecutor
                     ? bufferPool.Take(b => b.Size == (ulong)buffer.ByteLength) : null;
                 if (allocated is not null)
                     reuses++;
+                else if ((allocated = retainedImages?.TakeBuffer(context, (ulong)buffer.ByteLength, IntermediateBufferUsage)) is not null)
+                {
+                    // Every submission that used it has completed, so the host may write it and the device reuse it.
+                    bufferPool.Add(allocated);
+                    Admit(allocated.AllocationSize, buffer.Name);
+                    reuses++;
+                }
                 else
                 {
                     CheckBudget(buffer.ByteLength, buffer.Name);
-                    allocated = (VulkanBuffer)context.CreateBuffer((ulong)buffer.ByteLength,
-                        BufferUsage.StorageBuffer | BufferUsage.UniformBuffer | BufferUsage.VertexBuffer | BufferUsage.IndexBuffer
-                            | BufferUsage.IndirectBuffer | BufferUsage.TransferSource | BufferUsage.TransferDestination,
+                    allocated = (VulkanBuffer)context.CreateBuffer((ulong)buffer.ByteLength, IntermediateBufferUsage,
                         MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
                     bufferPool.Add(allocated);
                     Admit(allocated.AllocationSize, buffer.Name);
