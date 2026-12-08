@@ -144,10 +144,11 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             }
         });
 
-    [McpServerTool(Name = "reload_extension", Destructive = false, OpenWorld = false)]
+    // Destructive, the default: a reload replaces the extension's objects and clears undo histories.
+    [McpServerTool(Name = "reload_extension", OpenWorld = false)]
     [Description("Loads an extension you are developing from its build output folder into the running editor, or reloads it after each rebuild, without closing the project. Its objects in the open scenes and its tool tabs come back as the new build, with their values and state; the undo history of the scenes that use it is cleared. The last build that loaded stays loaded across restarts. "
         + "To make one: when `dotnet` is missing, install the .NET SDK with dotnetup; create a class library whose project is `<Project Sdk=\"Beutl.Extensibility.Sdk/VERSION\">`, VERSION being beutlVersion from list_installed_extensions (on a development build of Beutl, the newest release before it), with the package source https://nuget.beditor.net/v3/index.json (guide: https://docs.beutl.beditor.net/extensions/create-csproj). Leave DebugApplication off, so the build is not copied to the sideload folder. "
-        + "Build with `dotnet build`, then call this with the output folder. Types from the build are written `[AssemblyName]:Namespace.Type` in apply_edit.")]
+        + "Build with `dotnet build`, then call this with the output folder. Types from the build are written `[AssemblyName]Namespace:Type` in apply_edit, or `[AssemblyName]:Type` when the namespace is the assembly name.")]
     public async Task<ToolResult<ReloadResponse>> ReloadExtension(
         [Description("Absolute path to the build output folder that holds the extension's assembly, such as bin/Debug/net11.0.")] string path,
         [Description("The extension's assembly name, when the folder does not show which assembly it is.")] string? assemblyName = null,
