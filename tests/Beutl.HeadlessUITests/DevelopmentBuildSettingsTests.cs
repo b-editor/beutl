@@ -76,6 +76,42 @@ public sealed class DevelopmentBuildSettingsTests
         }
     }
 
+    // An agent loads a build while the page is shown, and the page lists it.
+    [AvaloniaTest]
+    public async Task A_build_loaded_while_the_page_is_shown_is_listed()
+    {
+        string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"dev-settings-live-{Guid.NewGuid():N}");
+        string developmentRoot = Path.Combine(root, "dev");
+        CopyBuild(root, developmentRoot, "GlowKit");
+        string build = DevelopmentExtensionReloadTests.Compile(root, "v1");
+        PackageManager packages = DevelopmentExtensionReloadTests.CreatePackageManager();
+        var reloader = new DevelopmentExtensionReloader(packages, new InstalledPackageRepository(), TestShell.Editor,
+            notifications: null, developmentRoot);
+        using var viewModel = new ExtensionsSettingsPageViewModel(
+            new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices,
+            TestShell.Configuration, reloader);
+        var page = new ExtensionsSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 900, Height = 640 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+
+            await reloader.ReloadAsync(build);
+            HeadlessTestHelpers.Render(3);
+
+            Assert.That(Rows(page).Select(row => row.Header),
+                Is.EqualTo(new[] { DevelopmentExtensionReloadTests.Name, "GlowKit" }));
+        }
+        finally
+        {
+            window.Close();
+            foreach (LocalPackage loaded in packages.FindLoadedPackage(DevelopmentExtensionReloadTests.Name))
+                await packages.Unload(loaded);
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     private static OptionsDisplayItem[] Rows(ExtensionsSettingsPage page)
         => [.. page.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == "DevelopmentBuildList")
             .GetVisualDescendants().OfType<OptionsDisplayItem>()];

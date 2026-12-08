@@ -81,6 +81,9 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
 
         Extensions = extensions;
         RefreshDevelopmentBuilds();
+        // An agent can reload or add a build while the page is shown.
+        if (developmentBuilds is not null)
+            DevelopmentExtensionReloader.BuildsChanged += RefreshDevelopmentBuilds;
     }
 
     public EditorExtensionPriorityPageViewModel EditorPriority => _editorPriority ??= new(_extensionProvider, _configuration.ExtensionConfig);
@@ -136,6 +139,7 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
         _editorPriority?.Dispose();
         _decoderPriority?.Dispose();
         _disposables.Dispose();
+        DevelopmentExtensionReloader.BuildsChanged -= RefreshDevelopmentBuilds;
         HasDevelopmentBuilds.Dispose();
     }
 }

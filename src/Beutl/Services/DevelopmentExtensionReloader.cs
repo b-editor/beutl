@@ -29,6 +29,10 @@ internal sealed class DevelopmentExtensionReloader(
     // Where the copies of the development builds are.
     internal string Root => _root;
 
+    // Raised on the UI thread after a reload or a removal, whatever its result, so that the extension settings list the
+    // builds that load at the next start.
+    internal static event Action? BuildsChanged;
+
     public async Task<DevelopmentReloadReport> ReloadAsync(
         string buildOutput, string? name = null, CancellationToken cancellationToken = default)
     {
@@ -101,6 +105,7 @@ internal sealed class DevelopmentExtensionReloader(
         // A copy still in memory cannot be deleted on Windows; it is marked so that it does not load at the next start.
         await Task.Run(() => DevelopmentExtensions.DeleteAll(_root, name));
         NotifyRemoved(report);
+        BuildsChanged?.Invoke();
         return report;
     }
 
@@ -215,6 +220,7 @@ internal sealed class DevelopmentExtensionReloader(
             await Task.Run(() => DevelopmentExtensions.DeleteCopiesExcept(_root, name, keep));
         }
         Notify(report);
+        BuildsChanged?.Invoke();
         return report;
     }
 
