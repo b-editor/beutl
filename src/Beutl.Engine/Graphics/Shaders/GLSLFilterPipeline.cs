@@ -64,6 +64,8 @@ internal sealed class GLSLFilterPipeline : IDisposable
     private readonly ISampler _sampler;
     private readonly long _retainedByteSize;
     private readonly ShaderOutputCoverage _outputCoverage;
+    // Null when the backend is not Vulkan, which creates a set for each pass.
+    private readonly VulkanDescriptorSetRecycler? _descriptorSets;
     private bool _disposed;
 
     internal int InputCount { get; }
@@ -92,6 +94,12 @@ internal sealed class GLSLFilterPipeline : IDisposable
             checked((long)vertexShaderSpirv.Length + fragmentShaderSpirv.Length));
         _outputCoverage = outputCoverage;
         InputCount = inputCount;
+        if (pipeline is VulkanPipeline3D vulkanPipeline)
+        {
+            _descriptorSets = new VulkanDescriptorSetRecycler(vulkanPipeline.OwnerContext,
+                vulkanPipeline.DescriptorSetLayoutHandle, vulkanPipeline.DescriptorBindings,
+                [new Silk.NET.Vulkan.DescriptorPoolSize(Silk.NET.Vulkan.DescriptorType.CombinedImageSampler, (uint)inputCount)]);
+        }
     }
 
     /// <summary>
@@ -221,25 +229,36 @@ internal sealed class GLSLFilterPipeline : IDisposable
             depthTexture: null);
 
         // Bind each input at its corresponding set-0 sampler binding.
-        using IDescriptorSet descriptorSet = _context.CreateDescriptorSet(
+        VulkanDescriptorSetRecycler.Lease? recycled = _descriptorSets?.Rent();
+        IDescriptorSet descriptorSet = recycled?.Set ?? _context.CreateDescriptorSet(
             _pipeline,
             [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, (uint)InputCount)]);
-        for (int i = 0; i < inputTextures.Length; i++)
-            descriptorSet.UpdateTexture(i, inputTextures[i], _sampler);
-
-        // The pass holds a render-pass scope on the context-wide recording batch, so a body that
-        // throws has to release it or every later transfer in the process is diverted.
-        _renderPass.Begin(framebuffer, [default]);
         try
         {
-            _renderPass.BindPipeline(_pipeline);
-            _renderPass.BindDescriptorSet(_pipeline, descriptorSet);
-            _renderPass.SetPushConstants(pushConstants);
-            _renderPass.Draw(3); // Fullscreen triangle
+            for (int i = 0; i < inputTextures.Length; i++)
+                descriptorSet.UpdateTexture(i, inputTextures[i], _sampler);
+
+            // The pass holds a render-pass scope on the context-wide recording batch, so a body that
+            // throws has to release it or every later transfer in the process is diverted.
+            _renderPass.Begin(framebuffer, [default]);
+            try
+            {
+                _renderPass.BindPipeline(_pipeline);
+                _renderPass.BindDescriptorSet(_pipeline, descriptorSet);
+                _renderPass.SetPushConstants(pushConstants);
+                _renderPass.Draw(3); // Fullscreen triangle
+            }
+            finally
+            {
+                _renderPass.End();
+            }
         }
         finally
         {
-            _renderPass.End();
+            if (recycled is { } lease)
+                lease.Dispose();
+            else
+                descriptorSet.Dispose();
         }
 
         destinationTexture.PrepareForSampling();
@@ -277,6 +296,7 @@ internal sealed class GLSLFilterPipeline : IDisposable
 
         try
         {
+            _descriptorSets?.Dispose();
             _pipeline.Dispose();
         }
         finally

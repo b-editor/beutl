@@ -21,6 +21,7 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
     private VulkanRenderPass3D? _renderPass;
     private VulkanPipeline3D? _graphics;
     private VulkanComputePipeline? _compute;
+    private VulkanDescriptorSetRecycler? _descriptorSets;
     private bool _disposed;
 
     public long RetainedByteSize { get; private set; }
@@ -98,6 +99,9 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
                     pass.Program.SpecializationConstants, VulkanPipelineFixedFunctionState.From(options),
                     (uint)pass.PatchControlPoints);
             }
+            _descriptorSets = new VulkanDescriptorSetRecycler(context,
+                _compute?.DescriptorLayout ?? _graphics!.DescriptorSetLayoutHandle,
+                _compute?.Bindings ?? _graphics!.DescriptorBindings, _pools);
             foreach (ShaderPassBinding binding in pass.Bindings)
             {
                 if (binding.Type != DescriptorType.CombinedImageSampler)
@@ -298,9 +302,8 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
         ShaderGraphParameters? parameters, Beutl.Media.PixelRect? scissor = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        using var descriptors = new VulkanDescriptorSet(_context,
-            _compute?.DescriptorLayout ?? _graphics!.DescriptorSetLayoutHandle,
-            _compute?.Bindings ?? _graphics!.DescriptorBindings, _pools);
+        using VulkanDescriptorSetRecycler.Lease lease = _descriptorSets!.Rent();
+        VulkanDescriptorSet descriptors = lease.Set;
         // One image can be bound both as a sampler and as storage. Every descriptor for it must
         // name the same layout for the entire pass; transitioning in binding order would invalidate
         // whichever descriptor was written first.
@@ -447,6 +450,7 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
         if (_disposed)
             return;
         _disposed = true;
+        _descriptorSets?.Dispose();
         _graphics?.Dispose();
         _compute?.Dispose();
         _renderPass?.Dispose();
