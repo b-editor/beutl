@@ -3,9 +3,11 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.IO;
+using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -123,7 +125,9 @@ public class ExtensionObjectSwapTests
         }
     }
 
-    // Nothing in the graph holds an object of the old build once it is taken out, so its assembly can be collected.
+    // Nothing in the graph holds an object of the old build once it is taken out, so its assembly can be collected. A
+    // reference expression that resolved one forgets it, even under a node port, as a scene that is not rendered would
+    // not evaluate it again to find that the object left (b-editor/beutl#5404).
     [Test]
     public void Taking_an_extension_out_lets_its_build_be_collected()
     {
@@ -138,10 +142,13 @@ public class ExtensionObjectSwapTests
             GC.WaitForPendingFinalizers();
         }
 
+        var lookup = new ExpressionContext(MediaTime.Zero, pointers.Linked, new PropertyLookup(shape));
         Assert.Multiple(() =>
         {
             Assert.That(build.IsAlive, Is.False);
             Assert.That(((FilterEffectGroup)shape.FilterEffect.Value!).Children.Single(), Is.TypeOf<FallbackFilterEffect>());
+            Assert.That(pointers.Linked.Expression!.Evaluate(lookup), Is.TypeOf<FallbackFilterEffect>(),
+                "The reference resolves the replacement by its Id.");
         });
         GC.KeepAlive(roots);
     }
@@ -151,8 +158,19 @@ public class ExtensionObjectSwapTests
     {
         Type build = DefineEffectBuild(CollectedName);
         var effect = (FilterEffect)Activator.CreateInstance(build)!;
-        ((FilterEffectGroup)((RectShape)roots[0]).FilterEffect.Value!).Children.Add(effect);
-        ((EffectPointers)roots[1]).Targets.Add(new Reference<FilterEffect>(effect));
+        var shape = (RectShape)roots[0];
+        var pointers = (EffectPointers)roots[1];
+        ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add(effect);
+        pointers.Targets.Add(new Reference<FilterEffect>(effect));
+        var lookup = new ExpressionContext(MediaTime.Zero, pointers.Linked, new PropertyLookup(shape));
+        var linked = new ReferenceExpression<FilterEffect?>(effect.Id.Value);
+        var covered = new ReferenceExpression<FilterEffect?>(effect.Id.Value);
+        Assert.That(linked.Evaluate(lookup), Is.SameAs(effect));
+        Assert.That(covered.Evaluate(lookup), Is.SameAs(effect));
+        pointers.Linked.Expression = linked;
+        // A connected port covers the expression it replaced, which is no longer evaluated.
+        pointers.Covered.Expression = ((IReplacingExpression<FilterEffect?>)new NodePortExpression<FilterEffect?>())
+            .WithReplaced(covered);
         TypeUnloadNotifier.NotifyUnloading([build]);
         ExtensionObjectSwap.TakeOut(roots, type => type.Assembly == build.Assembly);
         return new WeakReference(build.Assembly);
@@ -183,6 +201,10 @@ public class ExtensionObjectSwapTests
         public EffectPointers() => ScanProperties<EffectPointers>();
 
         public IListProperty<Reference<FilterEffect>> Targets { get; } = Property.CreateList<Reference<FilterEffect>>();
+
+        public IExpressionProperty<FilterEffect?> Linked { get; } = Property.CreateExpression<FilterEffect?>();
+
+        public IExpressionProperty<FilterEffect?> Covered { get; } = Property.CreateExpression<FilterEffect?>();
     }
 
     // Throws when written to JSON, though a serialization visitor can still walk it.

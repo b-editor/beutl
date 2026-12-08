@@ -28,3 +28,13 @@ internal interface IReplacingExpression<T> : IExpression<T>
 {
     IExpression<T> WithReplaced(IExpression<T>? replaced);
 }
+
+// An expression that keeps the object it resolved, as a reference keeps the object its Id names, until it finds on an
+// evaluation that the object left the scene.
+internal interface IObjectCachingExpression : IExpression
+{
+    ICoreObject? CachedObject { get; }
+
+    // The next evaluation resolves the object again.
+    void ForgetCachedObject();
+}
