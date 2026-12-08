@@ -140,8 +140,12 @@ internal sealed class DevelopmentExtensionReloader(
             report.TabsReopened = tabs.Editors.Sum(editor => editor.Tabs.Count) - missing.Count;
         }
 
-        // The copies of earlier builds are no longer loaded, unless the old one could not be collected.
-        string[] keep = report.OldBuildCollected || old?.InstalledPath is null ? [copy] : [copy, old.InstalledPath];
+        // Kept: the new copy once it loaded, and the old one while it is still in memory or the new one failed, so the
+        // next start loads the last build that loaded. The other copies are no longer loaded.
+        var keep = new List<string>(2);
+        if (report.LoadError is null) keep.Add(copy);
+        if (old?.InstalledPath is { } oldCopy && (!report.OldBuildCollected || report.LoadError is not null))
+            keep.Add(oldCopy);
         _ = Task.Run(() => DevelopmentExtensions.DeleteCopiesExcept(_root, name, keep));
         Notify(report);
         return report;
