@@ -1278,6 +1278,137 @@ public sealed class RenderCacheResolutionTests
     }
 
     [Test]
+    public void CandidatesThatCanNeitherCaptureNorHit_AllBypassWithoutAFinalSweep()
+    {
+        RenderFragmentReference first = Pure();
+        RenderFragmentReference second = Pure();
+        using Scenario scenario = Build(
+            [first, second],
+            [first, second],
+            [(first, "first"), (second, "second")],
+            cacheRules: RenderCacheRules.Create(maxPixels: 1, minPixels: 1));
+        var resolver = new RenderCacheResolver();
+
+        RenderCachePlanningResult planning = resolver.Resolve(
+            scenario.Request,
+            scenario.Graph,
+            scenario.Regions,
+            RenderRequestCompiler.ResolveRoots(scenario.Graph),
+            s_context,
+            lookup: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                planning.Resolution.Decisions.Select(static decision => decision.Kind),
+                Is.EqualTo(new[] { RenderCacheResolutionKind.Bypass, RenderCacheResolutionKind.Bypass }));
+            Assert.That(
+                planning.Resolution.Decisions.Select(static decision => decision.Candidate),
+                Is.EqualTo(scenario.Graph.CacheCandidates));
+            Assert.That(planning.MaterializationDemands.Keys, Is.EquivalentTo(new[] { first, second }));
+            Assert.That(resolver.FinalResolutionCount, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void CandidatesThatCanCapture_StillTakeTheFinalSweep()
+    {
+        RenderFragmentReference first = Pure();
+        RenderFragmentReference second = Pure();
+        using Scenario scenario = Build(
+            [first, second],
+            [first, second],
+            [(first, "first"), (second, "second")]);
+        var resolver = new RenderCacheResolver();
+
+        RenderCachePlanningResult planning = resolver.Resolve(
+            scenario.Request,
+            scenario.Graph,
+            scenario.Regions,
+            RenderRequestCompiler.ResolveRoots(scenario.Graph),
+            s_context,
+            lookup: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                planning.Resolution.Decisions.Select(static decision => decision.Kind),
+                Is.EqualTo(new[] { RenderCacheResolutionKind.MissCapture, RenderCacheResolutionKind.MissCapture }));
+            Assert.That(resolver.FinalResolutionCount, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void LookupOnlyCandidatesThatMiss_AllBypassWithoutAFinalSweep()
+    {
+        RenderFragmentReference first = Pure();
+        RenderFragmentReference second = Pure();
+        using Scenario scenario = Build(
+            [first, second],
+            [first, second],
+            [(first, "first"), (second, "second")]);
+        var lookupOnly = new RenderCacheResolutionContext(
+            RenderCacheFormatIdentity.LinearPremultipliedRgba16Float,
+            new RenderCacheDeviceContextIdentity("device-a", "context-a"),
+            allowPersistentLookup: true,
+            allowCapturePublication: false);
+        var lookup = new RecordingLookup();
+        var resolver = new RenderCacheResolver();
+
+        RenderCachePlanningResult planning = resolver.Resolve(
+            scenario.Request,
+            scenario.Graph,
+            scenario.Regions,
+            RenderRequestCompiler.ResolveRoots(scenario.Graph),
+            lookupOnly,
+            lookup);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                planning.Resolution.Decisions.Select(static decision => decision.Kind),
+                Is.EqualTo(new[] { RenderCacheResolutionKind.Bypass, RenderCacheResolutionKind.Bypass }));
+            Assert.That(lookup.RequestedKeys, Is.EqualTo(new object[] { "first", "second" }));
+            Assert.That(resolver.FinalResolutionCount, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void LookupOnlyCandidatesThatHit_StillTakeTheFinalSweep()
+    {
+        RenderFragmentReference first = Pure();
+        RenderFragmentReference second = Pure();
+        using Scenario scenario = Build(
+            [first, second],
+            [first, second],
+            [(first, "first"), (second, "second")]);
+        var lookupOnly = new RenderCacheResolutionContext(
+            RenderCacheFormatIdentity.LinearPremultipliedRgba16Float,
+            new RenderCacheDeviceContextIdentity("device-a", "context-a"),
+            allowPersistentLookup: true,
+            allowCapturePublication: false);
+        var lookup = new RecordingLookup();
+        lookup.AddRange(GetMissCaptures(Resolve(scenario)));
+        var resolver = new RenderCacheResolver();
+
+        RenderCachePlanningResult planning = resolver.Resolve(
+            scenario.Request,
+            scenario.Graph,
+            scenario.Regions,
+            RenderRequestCompiler.ResolveRoots(scenario.Graph),
+            lookupOnly,
+            lookup);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                planning.Resolution.Decisions.Select(static decision => decision.Kind),
+                Is.EqualTo(new[] { RenderCacheResolutionKind.Hit, RenderCacheResolutionKind.Hit }));
+            Assert.That(resolver.FinalResolutionCount, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public void Resolve_BeforeRegionDiscovery_IsRejected()
     {
         RenderFragmentReference source = Pure();

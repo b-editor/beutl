@@ -20,6 +20,12 @@ internal sealed partial class RenderCacheResolver
     private static readonly IReadOnlySet<RenderFragmentReference> s_emptyBoundaries =
         new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
 
+    /// <summary>
+    /// Counts the final sweeps over the candidates, so a test can pin that a request none of whose candidates can
+    /// capture or hit skips it.
+    /// </summary>
+    internal int FinalResolutionCount { get; private set; }
+
     public RenderCachePlanningResult Resolve(
         RenderRequest request,
         RecordedRenderGraph graph,
@@ -98,6 +104,17 @@ internal sealed partial class RenderCacheResolver
                     lookupMemo);
             if (nextPlanningBoundaries.SetEquals(planningBoundaries))
             {
+                // A candidate that could capture or hit is a planning boundary, so with none every one bypasses,
+                // and neither another sweep nor the candidates' topology can change a decision.
+                if (planningBoundaries.Count == 0)
+                {
+                    return new RenderCachePlanningResult(
+                        CreateBypassResolution(graph),
+                        demands,
+                        demandResolution.PreviewDropEligibleMaterializations);
+                }
+
+                FinalResolutionCount++;
                 RenderCacheResolution resolution = ResolveFinal(
                     request,
                     index,
@@ -243,6 +260,16 @@ internal sealed partial class RenderCacheResolver
             throw new InvalidOperationException(
                 "Render-cache resolution requires completed graph, target-dependency, metadata, and region discovery.");
         }
+    }
+
+    private static RenderCacheResolution CreateBypassResolution(RecordedRenderGraph graph)
+    {
+        ImmutableArray<RenderCacheCandidate> candidates = graph.CacheCandidates;
+        var decisions = new RenderCacheDecision[candidates.Length];
+        foreach (RenderCacheCandidate candidate in candidates)
+            decisions[GetCandidateIndex(candidate.Id)] = Bypass(candidate);
+
+        return new RenderCacheResolution(ImmutableCollectionsMarshal.AsImmutableArray(decisions));
     }
 
     private static RenderCachePlanningResult CreateUnstableBoundaryFallback(
