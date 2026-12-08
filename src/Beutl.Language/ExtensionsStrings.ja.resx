@@ -73,6 +73,15 @@ URLが不審な場合、開かないことをお勧めします。</value>
   <data name="PackageInstaller_Installed" xml:space="preserve">
     <value>'{0}'をインストールしました。</value>
   </data>
+  <data name="DevelopmentBuild_Reloaded" xml:space="preserve">
+    <value>'{0}' をビルドから再読み込みしました。</value>
+  </data>
+  <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
+    <value>'{0}' をビルドから再読み込みしました。これを使うシーンの元に戻す履歴は消去されました。</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
+    <value>'{0}' のビルドを読み込めませんでした: {1} ビルドを読み込めるまで、そのオブジェクトはプレースホルダーのままです。</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}'を更新しました。</value>
   </data>

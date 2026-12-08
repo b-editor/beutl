@@ -86,6 +86,7 @@ public sealed class Startup
 
         LoadSideloadExtensionTask t3 = GetTask<LoadSideloadExtensionTask>();
         await t3.WaitForAcceptedLoadingAsync().ConfigureAwait(false);
+        await GetTask<LoadDevelopmentExtensionTask>().Task.ConfigureAwait(false);
     }
 
     public T GetTask<T>()
@@ -110,6 +111,7 @@ public sealed class Startup
             _apiApp.GetResource<PackageManager>(),
             _appServices.GetRequiredService<ITutorialService>()));
         Register(() => new LoadSideloadExtensionTask(_apiApp.GetResource<PackageManager>(), this));
+        Register(() => new LoadDevelopmentExtensionTask(_apiApp.GetResource<PackageManager>(), this));
         Register(() => new AfterLoadingExtensionsTask(this));
         Register(() => new RestoreLastProjectTask(this, _projectService!, _isWindowOpen!));
         Register(() => new CheckForUpdatesTask(_apiApp, _appServices));
