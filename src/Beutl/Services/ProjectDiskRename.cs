@@ -24,14 +24,16 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
 
     private ViewConfig ViewConfig => editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
 
-    // Test seam: shows the rename dialog and returns its result.
-    internal Func<FAContentDialog, Task<FAContentDialogResult>> ConfirmAsync { get; set; } =
-        dialog => dialog.ShowForAsync(editorService);
+    // Test seam: shows the rename dialog and returns its result. Without it the dialog shows in the window it was asked for in.
+    internal Func<FAContentDialog, Task<FAContentDialogResult>>? ConfirmAsync { get; set; }
 
     // Test seam: replaces the dialog prompt directly when set.
     internal Func<ProjectDiskRenameTarget, Task<string?>>? PromptNewNameAsync { get; set; }
 
-    public async Task<string?> RenameAsync(string projectFile)
+    public Task<string?> RenameAsync(string projectFile) => RenameAsync(projectFile, editorService);
+
+    // dialogHost is the window the rename was asked for in, such as that of a scene of the project.
+    internal async Task<string?> RenameAsync(string projectFile, IEditorWindowHost dialogHost)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectFile);
         projectFile = Path.GetFullPath(projectFile);
@@ -46,7 +48,7 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
         if (IsInAnotherWindow(projectFile))
             return null;
 
-        string? newName = await AskNewNameAsync(target);
+        string? newName = await AskNewNameAsync(target, dialogHost);
         if (string.IsNullOrWhiteSpace(newName))
             return null;
 
@@ -158,6 +160,9 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
 
             DocumentRenameHelpers.UpdateRecentPathsForProjectRename(
                 ViewConfig, target.ProjectFile, newProjectFile, target.IsFolder);
+            // The windows of its scenes wait for them under their new paths.
+            editorService.MoveDetachedScenes(
+                DocumentRenameHelpers.CreatePathMap(target.ProjectFile, newProjectFile, target.IsFolder));
 
             // Release workspace reservations before reopening the renamed project.
             reservation.Dispose();
@@ -267,7 +272,7 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
         }
     }
 
-    private async Task<string?> AskNewNameAsync(ProjectDiskRenameTarget target)
+    private async Task<string?> AskNewNameAsync(ProjectDiskRenameTarget target, IEditorWindowHost dialogHost)
     {
         if (PromptNewNameAsync is { } prompt)
             return await prompt(target);
@@ -284,7 +289,9 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
             previewPathFor: name => ComputeDestination(target, name).NewProjectFile,
             out TextBox nameBox);
 
-        FAContentDialogResult result = await ConfirmAsync(dialog);
+        FAContentDialogResult result = ConfirmAsync is { } confirm
+            ? await confirm(dialog)
+            : await dialog.ShowForAsync(dialogHost);
         return result == FAContentDialogResult.Primary ? nameBox.Text : null;
     }
 

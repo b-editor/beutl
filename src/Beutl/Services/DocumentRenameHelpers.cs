@@ -384,7 +384,7 @@ internal static class DocumentRenameHelpers
         => RewriteRecentList(viewConfig.RecentFiles, CreatePathMap(oldSceneFile, newSceneFile, isFolder: false));
 
     // Maps oldFile to newFile, and with isFolder, what is under oldFile's folder to the same place under newFile's.
-    private static Func<string, string?> CreatePathMap(string oldFile, string newFile, bool isFolder)
+    internal static Func<string, string?> CreatePathMap(string oldFile, string newFile, bool isFolder)
     {
         string oldFull = Path.GetFullPath(oldFile);
         string newFull = Path.GetFullPath(newFile);

@@ -47,6 +47,9 @@ public sealed partial class EditorService
         }
 
         workspace.InactiveTabs = new InactiveTabSet(project, items, selected);
+        // A scene in a window of its own hides with its project now, without waiting for the transition to end.
+        if (_detachedScenes.Count > 0)
+            RefreshDetachedScenes(settled: false);
 
         foreach (EditViewModel editor in items.Select(item => item.Context.Value).OfType<EditViewModel>())
         {

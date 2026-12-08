@@ -219,7 +219,12 @@ public sealed partial class TabSwitcherView : UserControl
         Dispatcher.UIThread.Post(() =>
         {
             if (DataContext is TabSwitcherViewModel { IsOpen.Value: true }) return;
-            Control? windowView = CommandWindowView.Find(this);
+            // A scene can show in another window than this one, which has come to the front for it. Avalonia keeps one focus
+            // for the whole app, so the focus goes to that window's editor.
+            Control? windowView = item.Document?.Context.Value is IEditorWindowHost { Window: { } shownIn }
+                                  && !ReferenceEquals(shownIn, TopLevel.GetTopLevel(this))
+                ? shownIn.Content as Control
+                : CommandWindowView.Find(this);
             Visual? root = item.Tool is BeutlToolDockable { ToolContent: { } toolContent }
                 ? TopLevel.GetTopLevel(toolContent) : windowView;
             Control? content = item.Tool is { } tool

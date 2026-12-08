@@ -170,6 +170,7 @@ public sealed partial class EditorService
         LifecycleActivity = _lifecycleActivity.ToReadOnlyReactivePropertySlim();
         ProjectVersionControlService = _projectVersionControlService.ToReadOnlyReactivePropertySlim();
         HostProjectFileWriteAdmission.RegisterHost(this);
+        InitializeSceneWindows();
     }
 
     // Answers only for contexts in this service's own tabs, open or put aside with an inactive session, read at
@@ -199,10 +200,15 @@ public sealed partial class EditorService
 
     public IReactiveProperty<EditorTabItem?> SelectedTabItem { get; } = new ReactivePropertySlim<EditorTabItem?>();
 
-    // Follows the selected tab and that tab's context, starting with the current answer on subscribe.
+    // Whether editor is on the screen: in the main window, as its selected tab, or in a window of its own. Follows the tabs and
+    // their contexts, starting with the current answer on subscribe.
     internal IObservable<bool> IsSelectedEditor(IEditorContext editor)
         => SelectedTabItem
-            .Select(tab => tab?.Context.Select(context => ReferenceEquals(context, editor)) ?? Observable.Return(false))
+            .CombineLatest(_detachedOnScreen, static (selected, detached) => selected is null ? detached : detached.Add(selected))
+            .Select(tabs => tabs.IsEmpty
+                ? Observable.Return(false)
+                : tabs.Select(tab => tab.Context.Select(context => ReferenceEquals(context, editor)))
+                    .CombineLatest(static shown => shown.Any(static value => value)))
             .Switch()
             .DistinctUntilChanged();
 
@@ -355,14 +361,17 @@ public sealed partial class EditorService
         string path = obj.Uri!.LocalPath;
         viewConfig.UpdateRecentFile(path);
 
+        // A scene in a window of its own stays there, and the main window goes on showing what it shows. Only what the user
+        // picks brings that window to the front (ShowTabItem).
         if (TryGetTabItem(obj, out EditorTabItem? tabItem))
         {
             tabItem.IsSelected.Value = true;
-            SelectedTabItem.Value = tabItem;
+            if (!IsDetached(tabItem))
+                SelectedTabItem.Value = tabItem;
         }
         else
         {
-            if (CreateTabItem(obj, isSelected: true, inheritDockLayout) is { } tabItem2)
+            if (CreateTabItem(obj, isSelected: true, inheritDockLayout) is { } tabItem2 && !IsDetached(tabItem2))
             {
                 SelectedTabItem.Value = tabItem2;
             }

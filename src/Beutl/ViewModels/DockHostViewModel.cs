@@ -339,18 +339,24 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     }
 
     // The project list is the window's, not the dock's, but a layout keeps whether it is open with it. An editor without a
-    // window has the setting, as a window that opens now would have it.
+    // window has the setting, as a window that opens now would have it. A scene in a window of its own has no project list, and
+    // leaves that of the main window as it is.
     private bool IsProjectListExpanded
     {
         get => _editViewModel.EditorService.IsProjectListExpanded?.Value ?? ProjectListSetting.Value;
         set
         {
+            if (IsInWindowOfItsOwn)
+                return;
+
             if (_editViewModel.EditorService.IsProjectListExpanded is { } list)
                 list.Value = value;
             else
                 ProjectListSetting.Value = value;
         }
     }
+
+    private bool IsInWindowOfItsOwn => _editViewModel.EditorService.FindDetached(_editViewModel) is not null;
 
     private IProperty<bool> ProjectListSetting
         => _editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig.IsProjectListExpanded;
@@ -458,12 +464,16 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     public JsonObject CaptureLayout()
     {
         EnsureDefaultLayout();
-        return new JsonObject
+        var layout = new JsonObject
         {
             ["_dockVersion"] = DockVersion,
             ["DockLayout"] = DockLayoutJsonWriter.SaveNode(Layout.Value, includeToolState: false),
-            [DockLayoutProjectList.Key] = IsProjectListExpanded,
         };
+        // A layout taken in a window of its own does not say, and leaves the project list as it is where it is applied.
+        if (!IsInWindowOfItsOwn)
+            layout[DockLayoutProjectList.Key] = IsProjectListExpanded;
+
+        return layout;
     }
 
     /// <summary>

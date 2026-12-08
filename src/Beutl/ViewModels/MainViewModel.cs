@@ -94,6 +94,9 @@ public sealed partial class MainViewModel : BasePageViewModel
         _editorService.ActivateLoadedProject = async project => project.Uri is { IsFile: true } uri
             && await _projectService.EnsureSessionAsync(uri.LocalPath) is { } session
             && ReferenceEquals(session.Project, project);
+        // A scene in a window of its own waits through a transition for its tab, which can come back, and is gone after one.
+        _editorService.IsTransitionUnderWay = () => _projectService.CurrentTransition is not null;
+        _projectService.TransitionEnded += () => _editorService.RefreshDetachedScenes(settled: true);
         DecoderRegistry decoders = AppServices.GetRequiredService<DecoderRegistry>();
         // Each loaded project has its own asset host and palettes, in its workspace.
         _editorService.ProjectAssetsFactory = workspace => new ProjectAssetCoordinator(_projectService, workspace, decoders);
@@ -128,7 +131,8 @@ public sealed partial class MainViewModel : BasePageViewModel
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
 
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
-        Commands = new WindowCommands(window: this, main: this, _editorService.SelectedTabItem, _editorService.ActivateTabItem);
+        // What the user picks of a scene in a window of its own brings that window to the front.
+        Commands = new WindowCommands(window: this, main: this, _editorService.SelectedTabItem, _editorService.ShowTabItem);
         ProjectDiskDeletion = new ProjectDiskDeletion(_projectService, _editorService);
         ProjectDiskRename = new ProjectDiskRename(_projectService, _editorService);
         SceneDiskRename = new SceneDiskRename(_projectService, _editorService);
@@ -211,10 +215,13 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     internal SceneDiskRename SceneDiskRename { get; }
 
-    internal async Task RenameCurrentProjectAsync()
+    internal Task RenameCurrentProjectAsync() => RenameCurrentProjectAsync(_editorService);
+
+    // dialogHost is the window the rename was asked for in.
+    internal async Task RenameCurrentProjectAsync(Beutl.Editor.Components.Helpers.IEditorWindowHost dialogHost)
     {
         if (_projectService.CurrentProject.Value is { Uri.IsFile: true } project)
-            await ProjectDiskRename.RenameAsync(project.Uri.LocalPath);
+            await ProjectDiskRename.RenameAsync(project.Uri.LocalPath, dialogHost);
     }
 
     internal async Task RenameSceneTabAsync(EditorTabItem? item)
@@ -223,14 +230,20 @@ public sealed partial class MainViewModel : BasePageViewModel
             await SceneDiskRename.RenameAsync(_projectService.CurrentProject.Value, scene);
     }
 
+    // shownTab is the scene of the window the export was asked for in, whose frame becomes the project's picture. It is the
+    // scene of the main window when none is given.
     internal async Task<ExportResult> ExportProjectAsync(
         Project project,
         string outputPath,
         IProgress<(string Message, double Progress)>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyReactiveProperty<EditorTabItem?>? shownTab = null)
     {
         if (!Dispatcher.UIThread.CheckAccess())
-            return await Dispatcher.UIThread.InvokeAsync(() => ExportProjectAsync(project, outputPath, progress, cancellationToken));
+        {
+            return await Dispatcher.UIThread.InvokeAsync(
+                () => ExportProjectAsync(project, outputPath, progress, cancellationToken, shownTab));
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
         // The transition is held only while the export sets up, so the user can switch to another loaded project
@@ -257,7 +270,8 @@ public sealed partial class MainViewModel : BasePageViewModel
                 // The frame on screen, unless it is playing, goes into the package as the project's picture, for a
                 // template made from it.
                 EditViewModel? shown =
-                    _editorService.SelectedTabItem.Value?.Context.Value is EditViewModel { Player.IsPlaybackActive: false } selected
+                    (shownTab ?? _editorService.SelectedTabItem).Value?.Context.Value
+                        is EditViewModel { Player.IsPlaybackActive: false } selected
                     && editors.Contains(selected)
                         ? selected
                         : null;

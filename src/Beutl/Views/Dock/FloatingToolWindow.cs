@@ -15,12 +15,14 @@ namespace Beutl.Views.Dock;
 // The window a tool floats into. In the main window, a key that a tool leaves reaches the editor's commands and then
 // MainView's, and this window hands such a key to the same commands. On macOS it also shows the main window's menu bar,
 // which AppKit otherwise replaces with the application menu alone while this window has the keyboard. The main window is the
-// one that shows the editor, also while the user is in another one.
+// one that shows the editor, also while the user is in another one: the window of its scene, while it has one, which then
+// owns this one too.
 internal sealed class FloatingToolWindow : HostWindow
 {
     private readonly EditViewModel _editor;
     private readonly CompositeDisposable _menuSubscriptions = [];
     private IDisposable? _selectionSubscription;
+    private IDisposable? _hostSubscription;
     private Window? _ownerBeforeHide;
 
     public FloatingToolWindow(EditViewModel editor)
@@ -39,9 +41,15 @@ internal sealed class FloatingToolWindow : HostWindow
         base.OnOpened(e);
         _selectionSubscription ??= _editor.EditorService.IsSelectedEditor(_editor)
             .Subscribe(UpdateSceneVisibility);
-        if (OperatingSystem.IsMacOS()
-            && NativeMenu.GetMenu(this) is null
-            && MainWindow?.DataContext is ICommandWindow main)
+        _hostSubscription ??= _editor.EditorService.DetachedScenesChanged.Subscribe(_ => FollowEditorWindow());
+        if (NativeMenu.GetMenu(this) is null)
+            BuildNativeMenu();
+    }
+
+    private void BuildNativeMenu()
+    {
+        _menuSubscriptions.Clear();
+        if (OperatingSystem.IsMacOS() && MainWindow?.DataContext is ICommandWindow main)
         {
             // Built for this window, so that the Edit entries act on the control with its focus.
             var menu = new NativeMenu();
@@ -50,10 +58,33 @@ internal sealed class FloatingToolWindow : HostWindow
         }
     }
 
+    // The scene went to a window of its own, or came back. This window goes with it, and shows the menus of that window.
+    private void FollowEditorWindow()
+    {
+        if (!IsVisible || MainWindow is not { } host || ReferenceEquals(Owner, host))
+            return;
+
+        bool showActivated = ShowActivated;
+        SetCurrentValue(ShowActivatedProperty, false);
+        try
+        {
+            Hide();
+            Show(host);
+        }
+        finally
+        {
+            SetCurrentValue(ShowActivatedProperty, showActivated);
+        }
+
+        BuildNativeMenu();
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         _selectionSubscription?.Dispose();
         _selectionSubscription = null;
+        _hostSubscription?.Dispose();
+        _hostSubscription = null;
         _ownerBeforeHide = null;
         // The menus follow lists that outlive the window.
         _menuSubscriptions.Dispose();
@@ -70,12 +101,15 @@ internal sealed class FloatingToolWindow : HostWindow
         else if (!IsVisible)
         {
             // Keep the focus in the main window during keyboard tab switching. Avalonia clears Owner
-            // on Hide; use the saved owner while the main DockControl is detached for the scene switch.
+            // on Hide; use the saved owner while the main DockControl is detached for the scene switch, unless the scene
+            // has gone to another window meanwhile.
             bool showActivated = ShowActivated;
             SetCurrentValue(ShowActivatedProperty, false);
             try
             {
-                if (_ownerBeforeHide is { } owner)
+                if (MainWindow is { IsVisible: true } host && !ReferenceEquals(host, _ownerBeforeHide))
+                    Show(host);
+                else if (_ownerBeforeHide is { } owner)
                     Show(owner);
                 else
                     Show();

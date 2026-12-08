@@ -190,9 +190,11 @@ public class EditorHostViewModel
             {
                 _editorService.ActivateTabItem(item);
             }
-            else if (_editorService.TabItems.FirstOrDefault()?.Context.Value?.Object is { } firstObject)
+            else if (_editorService.TabItems.FirstOrDefault(tab => !_editorService.IsDetached(tab))?.Context.Value?.Object
+                     is { } firstObject)
             {
-                // The selected scene left the project while it was inactive; show a tab that is still there.
+                // The selected scene left the project while it was inactive; show a tab that is still there, and not one that
+                // a window of its own shows.
                 _editorService.ActivateTabItem(firstObject);
             }
 
@@ -461,9 +463,11 @@ public class EditorHostViewModel
 
                     try
                     {
-                        // Nothing else selects another tab when the one on screen closes.
+                        // Nothing else selects another tab when the one on screen closes. One that a window of its own shows
+                        // stays there.
                         if (ReferenceEquals(_editorService.SelectedTabItem.Value?.Context.Value?.Object, item)
-                            && project.Items.FirstOrDefault() is { } next)
+                            && project.Items.FirstOrDefault(other => !ReferenceEquals(other, item) && !IsDetached(other))
+                                is { } next)
                         {
                             _editorService.ActivateTabItem(next);
                         }
@@ -504,6 +508,9 @@ public class EditorHostViewModel
             _editorService.AppServices.GetRequiredService<INotificationService>().ShowError(Strings.Project, MessageStrings.OperationFailed);
         }
     }
+
+    private bool IsDetached(ProjectItem item)
+        => _editorService.TryGetTabItem(item, out EditorTabItem? tab) && _editorService.IsDetached(tab);
 
     private Task QueueOperationAsync(Func<Task> operation)
     {

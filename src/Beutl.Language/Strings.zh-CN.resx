@@ -152,6 +152,12 @@
   <data name="CloseWindow" xml:space="preserve">
     <value>关闭窗口</value>
   </data>
+  <data name="OpenInOwnWindow" xml:space="preserve">
+    <value>在独立窗口中打开</value>
+  </data>
+  <data name="ShownInOwnWindow" xml:space="preserve">
+    <value>已在独立窗口中显示</value>
+  </data>
   <data name="ToggleFullScreen" xml:space="preserve">
     <value>切换全屏</value>
   </data>
@@ -1144,6 +1150,9 @@
   </data>
   <data name="CloseWindow_Description" xml:space="preserve">
     <value>关闭当前窗口（关闭最后一个窗口时退出应用程序）</value>
+  </data>
+  <data name="OpenInOwnWindow_Description" xml:space="preserve">
+    <value>在主窗口之外的独立窗口中显示场景</value>
   </data>
   <data name="Playback" xml:space="preserve">
     <value>播放</value>

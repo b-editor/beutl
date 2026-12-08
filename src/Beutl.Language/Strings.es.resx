@@ -152,6 +152,12 @@
   <data name="CloseWindow" xml:space="preserve">
     <value>Cerrar ventana</value>
   </data>
+  <data name="OpenInOwnWindow" xml:space="preserve">
+    <value>Abrir en su propia ventana</value>
+  </data>
+  <data name="ShownInOwnWindow" xml:space="preserve">
+    <value>Se muestra en su propia ventana</value>
+  </data>
   <data name="ToggleFullScreen" xml:space="preserve">
     <value>Alternar pantalla completa</value>
   </data>
@@ -1144,6 +1150,9 @@
   </data>
   <data name="CloseWindow_Description" xml:space="preserve">
     <value>Cerrar la ventana actual y salir de la aplicación con la última</value>
+  </data>
+  <data name="OpenInOwnWindow_Description" xml:space="preserve">
+    <value>Mostrar la escena en una ventana propia, junto a la ventana principal</value>
   </data>
   <data name="Playback" xml:space="preserve">
     <value>Reproducción</value>

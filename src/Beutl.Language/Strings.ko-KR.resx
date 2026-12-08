@@ -152,6 +152,12 @@
   <data name="CloseWindow" xml:space="preserve">
     <value>창 닫기</value>
   </data>
+  <data name="OpenInOwnWindow" xml:space="preserve">
+    <value>별도 창에서 열기</value>
+  </data>
+  <data name="ShownInOwnWindow" xml:space="preserve">
+    <value>별도 창에 표시 중</value>
+  </data>
   <data name="ToggleFullScreen" xml:space="preserve">
     <value>전체 화면 전환</value>
   </data>
@@ -1144,6 +1150,9 @@
   </data>
   <data name="CloseWindow_Description" xml:space="preserve">
     <value>현재 창 닫기(마지막 창이면 애플리케이션 종료)</value>
+  </data>
+  <data name="OpenInOwnWindow_Description" xml:space="preserve">
+    <value>장면을 기본 창과 별도의 창에 표시</value>
   </data>
   <data name="Playback" xml:space="preserve">
     <value>재생</value>

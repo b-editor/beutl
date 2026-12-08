@@ -1,5 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
@@ -18,6 +20,50 @@ public partial class TitleBreadcrumbBar : UserControl
     public TitleBreadcrumbBar()
     {
         InitializeComponent();
+    }
+
+    // Of a row: its tab, the bar's view model, and the version that tells when to ask again.
+    public static readonly IMultiValueConverter CanOpenInOwnWindowConverter = new FuncMultiValueConverter<object?, bool>(
+        values => values.ToArray() is [EditorTabItem tab, TitleBreadcrumbBarViewModel viewModel, ..]
+                  && viewModel.CanOpenInOwnWindow(tab));
+
+    public static readonly IMultiValueConverter IsInOwnWindowConverter = new FuncMultiValueConverter<object?, bool>(
+        values => values.ToArray() is [EditorTabItem tab, TitleBreadcrumbBarViewModel viewModel, ..]
+                  && viewModel.IsInOwnWindow(tab));
+
+    public static readonly IMultiValueConverter IsInMainWindowConverter = new FuncMultiValueConverter<object?, bool>(
+        values => values.ToArray() is [EditorTabItem tab, TitleBreadcrumbBarViewModel viewModel, ..]
+                  && !viewModel.IsInOwnWindow(tab));
+
+    private void OnOpenInOwnWindowClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not Button { DataContext: EditorTabItem tabItem }
+            || DataContext is not TitleBreadcrumbBarViewModel viewModel)
+        {
+            return;
+        }
+
+        if (FileButton.Flyout is Flyout flyout)
+            flyout.Hide();
+
+        viewModel.OpenInOwnWindow(tabItem);
+    }
+
+    // The user picked a row. The list keeps marking the scene of the main window when the picked one shows elsewhere.
+    private void OnListBoxSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ListBox list
+            || DataContext is not TitleBreadcrumbBarViewModel viewModel
+            || list.SelectedItem is not EditorTabItem picked
+            || ReferenceEquals(picked, viewModel.SelectedTabItem.Value))
+        {
+            return;
+        }
+
+        viewModel.Show(picked);
+        if (!ReferenceEquals(list.SelectedItem, viewModel.SelectedTabItem.Value))
+            list.SetCurrentValue(SelectingItemsControl.SelectedItemProperty, viewModel.SelectedTabItem.Value);
     }
 
     private async void OnButtonClick(object? sender, RoutedEventArgs e)

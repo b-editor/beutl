@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Services;
 using Reactive.Bindings;
 
@@ -15,19 +16,25 @@ internal sealed partial class WindowCommands : IDisposable
     private readonly VersionControlCoordinators _versionControl;
 
     // window is the view model of the window, which a key and the palette both run its commands on. show brings another
-    // scene or file on screen, which for a window that keeps to one scene means in another window.
+    // scene or file on screen, which for a window that keeps to one scene means in another window. scene is that one scene,
+    // for the window of a scene of its own.
     public WindowCommands(
         ICommandWindow window,
         MainViewModel main,
         IReadOnlyReactiveProperty<EditorTabItem?> shownTab,
-        Action<CoreObject> show)
+        Action<CoreObject> show,
+        SceneInItsOwnWindow? scene = null)
     {
         Main = main;
         ShownTab = shownTab;
+        Scene = scene;
         _projectService = main.ProjectService;
         _editorService = main.EditorService;
         _versionControl = main.VersionControl;
-        MenuBar = new MenuBarViewModel(_projectService, _editorService, _versionControl, shownTab, show);
+        // A save in the window of a scene waits for the turn of the scene's project, which the main window can leave meanwhile.
+        MenuBar = new MenuBarViewModel(
+            _projectService, _editorService, _versionControl, shownTab, show,
+            scene is null ? null : token => _editorService.WorkspaceForFile(scene.ProjectFile).BeginProjectFileWriteAsync(token));
 
         var paletteService = new CommandPaletteService(
             ContextCommandManager,
@@ -41,7 +48,7 @@ internal sealed partial class WindowCommands : IDisposable
 
         MenuBar.OpenToolTab.Subscribe(OpenToolTab);
         MenuBar.SwitchEditor.Subscribe(SwitchEditor);
-        MenuBar.RenameProject.Subscribe(main.RenameCurrentProjectAsync);
+        MenuBar.RenameProject.Subscribe(() => main.RenameCurrentProjectAsync(DialogHost));
         // The menu and the palette name no tab, and mean the one that the window shows.
         MenuBar.RenameScene.Subscribe(item => main.RenameSceneTabAsync(item ?? shownTab.Value));
         MenuItems = CreateMenuItems();
@@ -54,6 +61,14 @@ internal sealed partial class WindowCommands : IDisposable
     // or a rename replaces the tab and its editor, and between the two there is none. What acts for the window therefore
     // reads it when it is used, and keeps neither of them.
     public IReadOnlyReactiveProperty<EditorTabItem?> ShownTab { get; }
+
+    // The scene of a window that keeps to one, which it shows instead of the main window.
+    public SceneInItsOwnWindow? Scene { get; }
+
+    public bool KeepsToOneScene => Scene is not null;
+
+    // Where what the window asks shows: the window that shows its editor.
+    private IEditorWindowHost DialogHost => ShownTab.Value?.Context.Value as IEditorWindowHost ?? _editorService;
 
     public MenuBarViewModel MenuBar { get; }
 
