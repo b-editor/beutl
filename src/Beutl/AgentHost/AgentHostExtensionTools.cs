@@ -212,13 +212,15 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             var app = RequireApplication();
             using var lifetime = app.CreateLifetimeLinkedTokenSource(cancellationToken);
             CancellationToken token = lifetime.Token;
-            PackageToPublish package = await PackagePublisher.ReadAsync(path, token).ConfigureAwait(false);
+            PackageToPublish package;
             await s_publishGate.WaitAsync(token).ConfigureAwait(false);
             try
             {
+                // Inside the gate, so that calls waiting their turn do not each hold an archive.
+                package = await PackagePublisher.ReadAsync(path, token).ConfigureAwait(false);
                 AuthenticatedUser user = await PackagePublisher.CheckAsync(app, package, token).ConfigureAwait(false);
                 bool published = await Dispatcher.UIThread.InvokeAsync(() => ExtensionPublishDialog.ShowAsync(
-                    editor, package, user.Profile.Name, () => PackagePublisher.PublishAsync(app, package, token), token));
+                    editor, package, user.Profile.Name, () => PackagePublisher.PublishAsync(app, package, user, token), token));
                 if (!published)
                 {
                     return ToolResult<PublishResponse>.Failure("publish_declined",
@@ -249,6 +251,8 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             {
                 PackagePublishFailure.SignInRequired => ToolResult<PublishResponse>.Failure("sign_in_required", ex.Message,
                     hint: "Ask the user to sign in to Beutl, then call this again."),
+                PackagePublishFailure.AccountChanged => ToolResult<PublishResponse>.Failure("account_changed", ex.Message,
+                    hint: "Call this again, so that the user approves the release for the account signed in now."),
                 PackagePublishFailure.InvalidPackage => ToolResult<PublishResponse>.Failure("invalid_package", ex.Message, "path"),
                 PackagePublishFailure.TooLarge => ToolResult<PublishResponse>.Failure("package_too_large", ex.Message, "path"),
                 PackagePublishFailure.PackageNotFound => ToolResult<PublishResponse>.Failure("extension_not_in_store", ex.Message,

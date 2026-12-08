@@ -29,6 +29,7 @@ internal sealed class PackageToPublish(byte[] archive, LocalPackage package)
 internal enum PackagePublishFailure
 {
     SignInRequired,
+    AccountChanged,
     InvalidPackage,
     TooLarge,
     PackageNotFound,
@@ -138,10 +139,17 @@ internal static class PackagePublisher
         return user;
     }
 
-    internal static async Task PublishAsync(BeutlApiApplication app, PackageToPublish package,
+    // Sends the release as approved, which is as the user CheckAsync returned: not as an account signed in meanwhile.
+    internal static async Task PublishAsync(BeutlApiApplication app, PackageToPublish package, AuthenticatedUser approved,
         CancellationToken cancellationToken)
     {
-        await RequireUserAsync(app, cancellationToken).ConfigureAwait(false);
+        AuthenticatedUser user = await RequireUserAsync(app, cancellationToken).ConfigureAwait(false);
+        if (!StringComparer.Ordinal.Equals(user.Profile.Id, approved.Profile.Id))
+        {
+            throw new PackagePublishException(PackagePublishFailure.AccountChanged,
+                "Another account signed in to Beutl while the user was asked.");
+        }
+
         using var content = new ByteArrayContent(package.Archive);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         try
@@ -158,8 +166,17 @@ internal static class PackagePublisher
     {
         if (app.AuthenticatedUser.Value is { } user)
         {
-            await user.RefreshAsync(cancellationToken).ConfigureAwait(false);
-            // A refresh the server rejects ends the sign-in.
+            try
+            {
+                await user.RefreshAsync(cancellationToken).ConfigureAwait(false);
+            }
+            // A refresh the server rejects ends the sign-in, and a session that ended meanwhile is gone too.
+            catch (Exception ex) when (ex is AuthenticationRequiredException
+                                       || (ex is ApiException && app.AuthenticatedUser.Value is null))
+            {
+                throw new PackagePublishException(PackagePublishFailure.SignInRequired, "The sign-in to Beutl has ended.", ex);
+            }
+
             if (app.AuthenticatedUser.Value is { } current)
                 return current;
         }

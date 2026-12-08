@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Beutl.AgentHost;
 using Beutl.Api;
 using Beutl.Api.Clients;
+using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Services;
 using Beutl.Testing.Headless;
@@ -113,6 +114,7 @@ public sealed class AgentHostExtensionPublishTests
     [TestCase("other-owner", "extension_not_owned")]
     [TestCase("version", "version_exists")]
     [TestCase("signed-out", "sign_in_required")]
+    [TestCase("expired", "sign_in_required")]
     [TestCase("corrupt", "invalid_package")]
     [TestCase("two-manifests", "invalid_package")]
     [TestCase("relative", null)]
@@ -137,6 +139,8 @@ public sealed class AgentHostExtensionPublishTests
         window.Show();
         await using BeutlApiApplication app = CreateApplication(store, window, out EditorService editor);
         if (problem == "signed-out") AiTestSupport.SetAuthenticatedUser(app, null);
+        // The Store refuses the refresh token, which ends the sign-in.
+        if (problem == "expired") SignInExpired(app);
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);
         try
         {
@@ -148,6 +152,37 @@ public sealed class AgentHostExtensionPublishTests
                 else Assert.That(result.Error?.Code, Is.EqualTo(code), result.Error?.Message);
                 if (problem == "unknown") Assert.That(result.Error?.Hint, Does.Contain("/dashboard/developer/new/project"));
                 Assert.That(window.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty, "The user is not asked.");
+                Assert.That(store.Puts, Is.Zero);
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Another window signs in as someone else while the user is asked: nothing goes under the account they did not see.
+    [AvaloniaTest]
+    public async Task A_release_approved_for_one_account_is_not_sent_as_another()
+    {
+        await TestReset.ResetShellAsync();
+        var store = new PublishStore { Projects = { PackageId } };
+        var window = new Window { Width = 720, Height = 560 };
+        window.Show();
+        await using BeutlApiApplication app = CreateApplication(store, window, out EditorService editor);
+        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        try
+        {
+            var call = tools.PublishExtension(WritePackage("1.2.0"));
+            FAContentDialog dialog = await FindDialogAsync(window);
+            AiTestSupport.SetAuthenticatedUser(app, "someone-else");
+            Click(dialog, "PrimaryButton");
+            var result = await call.WaitAsync(s_timeout);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Error?.Code, Is.EqualTo("account_changed"));
                 Assert.That(store.Puts, Is.Zero);
             });
         }
@@ -199,6 +234,25 @@ public sealed class AgentHostExtensionPublishTests
         AiTestSupport.SetAuthenticatedUser(app);
         editor = new EditorService(provider, TestShell.MainViewModel.AppServices) { ApiApplication = app, Window = window };
         return app;
+    }
+
+    // Signs in a user whose token has expired, so that the next request refreshes it first.
+    private static void SignInExpired(BeutlApiApplication app)
+    {
+        var profile = new Profile(new ProfileResponse
+        {
+            Id = "test-user", Name = "test-user", DisplayName = "test-user", Bio = null, IconId = null, IconUrl = null,
+        }, app);
+        var user = new AuthenticatedUser(profile, new AuthResponse
+        {
+            Token = "token-test-user",
+            RefreshToken = "refresh-test-user",
+            Expiration = DateTime.UtcNow.AddHours(-1),
+        }, app, DateTime.UtcNow);
+        var state = (global::Reactive.Bindings.ReactivePropertySlim<AuthenticatedUser?>)typeof(BeutlApiApplication)
+            .GetField("_authenticatedUser", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(app)!;
+        state.Value = user;
     }
 
     private static async Task<FAContentDialog> FindDialogAsync(Window window)
@@ -294,6 +348,9 @@ public sealed class AgentHostExtensionPublishTests
                 ContentType = request.Content.Headers.ContentType?.MediaType;
                 return PutError is { } error ? Error(error.Status, error.Code) : new HttpResponseMessage(HttpStatusCode.Created);
             }
+
+            if (request.Method == HttpMethod.Post && path is ["api", "v1", "account", "refresh"])
+                return Error(HttpStatusCode.BadRequest, "invalidRefreshToken");
 
             if (request.Method == HttpMethod.Get && path is ["api", "v3", "packages", var name])
             {
