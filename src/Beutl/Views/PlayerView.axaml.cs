@@ -145,7 +145,7 @@ public partial class PlayerView : UserControl
         }
     }
 
-    private void SetupImageControl()
+    private void SetupImageControl(bool attached = true)
     {
         if (DataContext is not PlayerViewModel player) return;
         var config = player.EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
@@ -158,6 +158,9 @@ public partial class PlayerView : UserControl
         {
             SubscribeImageBounds();
         }
+
+        // The configuration outlives this view. A detached view listens to it from when it is attached.
+        if (!attached) return;
 
         _imageConfigSubscription = config.UseHdrPreview.GetObservable()
             .Skip(1)
@@ -311,7 +314,7 @@ public partial class PlayerView : UserControl
         base.OnDataContextChanged(e);
         _imageConfigSubscription?.Dispose();
         _imageConfigSubscription = null;
-        SetupImageControl();
+        SetupImageControl(this.IsAttachedToVisualTree());
         RevealMotion.SetIsShown(puppetPlacementHint, false);
 
         InvalidateTransformHandleResource();

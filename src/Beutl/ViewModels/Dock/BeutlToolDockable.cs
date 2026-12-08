@@ -21,6 +21,7 @@ public class BeutlToolDockable : Tool, IDisposable
     private readonly ToolUsageTracker _usage;
     private readonly List<WeakReference<Control>> _contents = [];
     private IToolContext? _toolContext;
+    private FAIconSource? _icon;
 
     public BeutlToolDockable(IToolContext context, EditViewModel editViewModel)
     {
@@ -93,7 +94,11 @@ public class BeutlToolDockable : Tool, IDisposable
     public ReactiveCommandSlim UnpinCommand { get; } = new();
 
     /// <summary>Gets the icon the tab strip shows left of the title, or <see langword="null"/> for none.</summary>
-    public FAIconSource? Icon { get; }
+    public FAIconSource? Icon
+    {
+        get => _icon;
+        private set => SetProperty(ref _icon, value);
+    }
 
     public bool ShowsLoadingIndicator
     {
@@ -163,6 +168,7 @@ public class BeutlToolDockable : Tool, IDisposable
                 // made it (b-editor/beutl#5389).
                 _toolContext = null;
                 Context = null;
+                Icon = null;
             }
         }
     }
