@@ -3,6 +3,7 @@ using Avalonia.Controls.Recycling;
 using Beutl.Configuration;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.WebBrowserTab;
+using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Views.Dock;
@@ -12,6 +13,7 @@ using Dock.Model.Core;
 using Dock.Model.Core.Events;
 using Dock.Model.Inpc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.ViewModels.Dock;
 
@@ -22,6 +24,7 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
         public long Order;
     }
 
+    private static readonly ILogger s_logger = Log.CreateLogger<BeutlDockFactory>();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IDockable, ActivationStamp> _recentTools = new();
     private long _activationOrder;
     internal INotificationService Notifications => editViewModel.GetRequiredService<INotificationService>();
@@ -538,18 +541,28 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
         return editViewModel.DockHost.ReplaceNewToolTab(newTab, extension);
     }
 
-    // Takes the empty tab's place: same dock, same position in the strip.
-    internal BeutlToolDockable? ReplaceNewToolTab(NewToolTabDockable newTab, IToolContext context)
+    // Takes the empty tab's place: same dock, same position in the strip. Without activate, the tool comes to the front
+    // of its dock only if the empty tab was there, and takes no focus.
+    internal BeutlToolDockable? ReplaceNewToolTab(NewToolTabDockable newTab, IToolContext context, bool activate = true)
     {
         if (newTab.Owner is not IDock { VisibleDockables: { } siblings } zone) return null;
         int index = siblings.IndexOf(newTab);
         if (index < 0) return null;
 
+        bool wasActive = ReferenceEquals(zone.ActiveDockable, newTab);
         var dockable = new BeutlToolDockable(context, editViewModel);
         // Insert before removing, so the dock never empties and collapses in between.
         InsertDockable(zone, dockable, index);
-        SetActiveDockable(dockable);
-        SetFocusedDockable(zone, dockable);
+        if (activate)
+        {
+            SetActiveDockable(dockable);
+            SetFocusedDockable(zone, dockable);
+        }
+        else if (wasActive)
+        {
+            SetActiveDockable(dockable);
+        }
+
         RemoveDockable(newTab, collapse: false);
         _anchorCacheDirty = true;
         return dockable;
@@ -616,6 +629,38 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
             ForgetRecycledContent(beutlToolDockable);
             beutlToolDockable.Dispose();
         }
+    }
+
+    // Releases a tool while its extension reloads (b-editor/beutl#5385). An empty tab takes its place in its dock's
+    // strip, so the dock neither empties nor collapses, and the new build's tool can take the empty tab's place. Null
+    // when the tool is not in a strip, such as a pinned one; it is then removed with nothing in its place.
+    internal NewToolTabDockable? ReleaseForReload(BeutlToolDockable tool)
+    {
+        _anchorCacheDirty = true;
+        NewToolTabDockable? place = null;
+        if (tool.Owner is IDock { VisibleDockables: { } siblings } zone && siblings.IndexOf(tool) is >= 0 and var index)
+        {
+            bool wasActive = ReferenceEquals(zone.ActiveDockable, tool);
+            place = new NewToolTabDockable(editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig);
+            InsertDockable(zone, place, index);
+            if (wasActive) SetActiveDockable(place);
+        }
+
+        RemoveDockable(tool, collapse: place is null);
+        ForgetRecycledContent(tool);
+        // Read first: a disposed tool no longer hands out its context.
+        string name = tool.ToolContext.Extension.Name;
+        try
+        {
+            tool.Dispose();
+        }
+        catch (Exception ex)
+        {
+            // An extension that fails to dispose its tool does not stop the reload of the others.
+            s_logger.LogWarning(ex, "Failed to dispose tool '{ToolName}' before a reload", name);
+        }
+
+        return place;
     }
 
     // Dock keeps the content it built for each dockable until no DockControl shows the layout any more, and that

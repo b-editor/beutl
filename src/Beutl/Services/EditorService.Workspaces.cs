@@ -33,6 +33,17 @@ public sealed partial class EditorService
     internal IEnumerable<EditorService> EditorsOfEveryWindow
         => _sessions.Ledger.GetServicesOfOthers(_sessions).Select(services => services.Editors).Prepend(this);
 
+    // The tabs of every window, open or put aside, for what must reach every editor, such as reloading an extension.
+    // Used on the UI thread.
+    internal EditorTabItem[] TabItemsOfEveryWindow
+        =>
+        [
+            .. EditorsOfEveryWindow
+                .SelectMany(service => service.Workspaces)
+                .SelectMany(workspace => workspace.TabItems)
+                .Distinct()
+        ];
+
     // The service's own workspace, for work that concerns no loaded project, such as creating one; also the workspace
     // of the editor while no project is active.
     internal EditorWorkspace ShellWorkspace => _shellWorkspace;
