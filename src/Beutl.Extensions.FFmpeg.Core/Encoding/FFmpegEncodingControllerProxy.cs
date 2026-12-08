@@ -24,6 +24,9 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
 
     public override FFmpegAudioEncoderSettings AudioSettings { get; } = new() { OutputFile = outputFile };
 
+    // Test seam: creates the worker an encode runs in.
+    internal Func<FFmpegWorkerProcess> WorkerFactory { get; init; } = FFmpegWorkerProcess.CreateForEncoding;
+
     public override bool IsVideoEnabled
         => Path.GetExtension(OutputFile).ToLowerInvariant() is not (".wav" or ".mp3");
 
@@ -113,7 +116,41 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
     private async ValueTask EncodeCore(
         IFrameProvider frameProvider, ISampleProvider? sampleProvider, CancellationToken cancellationToken)
     {
-        using var worker = FFmpegWorkerProcess.CreateForEncoding();
+        // エンコード設定をシリアライズ
+        EncodeStartRequest startRequest = CreateStartRequest(frameProvider, sampleProvider);
+        // Name the shared buffers here instead of learning the names from the acknowledgement, so that they can be
+        // removed even when the encode ends before the worker acknowledges.
+        string id = $"{Environment.ProcessId}-{Guid.NewGuid():N}";
+        startRequest.VideoSharedMemoryName = $"beutl-ffmpeg-encode-video-{id}-0";
+        startRequest.VideoSharedMemoryName2 = $"beutl-ffmpeg-encode-video-{id}-1";
+        startRequest.AudioSharedMemoryName = $"beutl-ffmpeg-encode-audio-{id}-0";
+        startRequest.AudioSharedMemoryName2 = $"beutl-ffmpeg-encode-audio-{id}-1";
+        HashSet<string> sharedMemoryNames =
+        [
+            startRequest.VideoSharedMemoryName, startRequest.VideoSharedMemoryName2,
+            startRequest.AudioSharedMemoryName, startRequest.AudioSharedMemoryName2,
+        ];
+
+        try
+        {
+            await EncodeInWorkerAsync(startRequest, sharedMemoryNames, frameProvider, sampleProvider, cancellationToken);
+        }
+        finally
+        {
+            // Disposing the worker waited for its process to exit, so nothing creates these names again. A worker killed
+            // before it disposed its buffers leaves them behind on macOS and Linux.
+            foreach (string name in sharedMemoryNames)
+                SharedMemoryBuffer.TryRemoveBacking(name);
+        }
+    }
+
+    // Runs the encode in a worker of its own, adding to sharedMemoryNames the names the worker reports, should they
+    // differ from the requested ones.
+    private async ValueTask EncodeInWorkerAsync(
+        EncodeStartRequest startRequest, HashSet<string> sharedMemoryNames,
+        IFrameProvider frameProvider, ISampleProvider? sampleProvider, CancellationToken cancellationToken)
+    {
+        using var worker = WorkerFactory();
         IpcConnection connection;
         try
         {
@@ -125,15 +162,18 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
             throw;
         }
 
-        // エンコード設定をシリアライズ
-        EncodeStartRequest startRequest = CreateStartRequest(frameProvider, sampleProvider);
-
         // StartEncode送信
         var startMsg = IpcMessage.Create(connection.NextId(), MessageType.StartEncode, startRequest);
         var ack = await connection.SendAndReceiveAsync(startMsg, cancellationToken);
 
         var ackPayload = ack.GetPayload<EncodeStartAckMessage>()
             ?? throw new InvalidOperationException("StartEncodeAck missing payload");
+        // A worker that predates the requested names reports names of its own.
+        sharedMemoryNames.UnionWith(
+        [
+            ackPayload.VideoSharedMemoryName, ackPayload.VideoSharedMemoryName2,
+            ackPayload.AudioSharedMemoryName, ackPayload.AudioSharedMemoryName2,
+        ]);
 
         // 共有メモリオープン (ダブルバッファリング: Worker側で作成済み、名前はACKから取得)
         SharedMemoryBuffer? videoBuffer0 = null;
@@ -153,11 +193,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
             videoBuffer1?.Dispose();
             audioBuffer0?.Dispose();
             audioBuffer1?.Dispose();
-            // Unlink all advertised POSIX names even on partial open failure so killing the worker cannot leak them.
-            SharedMemoryBuffer.TryUnlinkPosixBackingName(ackPayload.VideoSharedMemoryName);
-            SharedMemoryBuffer.TryUnlinkPosixBackingName(ackPayload.VideoSharedMemoryName2);
-            SharedMemoryBuffer.TryUnlinkPosixBackingName(ackPayload.AudioSharedMemoryName);
-            SharedMemoryBuffer.TryUnlinkPosixBackingName(ackPayload.AudioSharedMemoryName2);
+            // EncodeCore removes all the names once the worker has exited.
             throw;
         }
 
