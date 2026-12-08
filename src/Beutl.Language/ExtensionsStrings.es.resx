@@ -93,6 +93,30 @@ Si la URL es sospechosa, te recomendamos que no la abras.</value>
   <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
     <value>No se pudo cargar la compilación de '{0}': {1} Sus objetos quedan como marcadores de posición hasta que se cargue una compilación.</value>
   </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>Publicar extensión</value>
+  </data>
+  <data name="Publish_Message" xml:space="preserve">
+    <value>Un agente pide publicar esta versión en la Beutl Store con tu cuenta, {0}.</value>
+  </data>
+  <data name="Publish_Version" xml:space="preserve">
+    <value>Versión</value>
+  </data>
+  <data name="Publish_ReleaseTitle" xml:space="preserve">
+    <value>Título de la versión</value>
+  </data>
+  <data name="Publish_ReleaseNotes" xml:space="preserve">
+    <value>Notas de la versión</value>
+  </data>
+  <data name="Publish_Publish" xml:space="preserve">
+    <value>Publicar</value>
+  </data>
+  <data name="Publish_Publishing" xml:space="preserve">
+    <value>Publicando...</value>
+  </data>
+  <data name="Publish_Published" xml:space="preserve">
+    <value>{0} {1} se publicó en la Beutl Store.</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}' se ha actualizado correctamente.</value>
   </data>

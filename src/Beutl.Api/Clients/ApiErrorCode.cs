@@ -95,4 +95,11 @@ public enum ApiErrorCode
     SettingsSyncDocumentTooLarge,
 
     SettingsSyncDocumentLimitReached,
+
+    /// <summary>A published archive is not a package the Store can read.</summary>
+    InvalidPackageFile,
+
+    ReleaseVersionAlreadyExists,
+
+    StorageQuotaExceeded,
 }
