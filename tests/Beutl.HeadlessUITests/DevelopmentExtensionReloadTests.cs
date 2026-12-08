@@ -189,7 +189,11 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
             await UseBuildAsync(packages, editor);
 
             DevelopmentReloadReport failed = await reloader.ReloadAsync(broken);
+            DevelopmentReloadReport failedAgain = await reloader.ReloadAsync(broken);
             FilterEffect afterFailure = Effect(scene);
+            // The next start loads the last build that loaded, however many failed since.
+            string atStartup = DevelopmentExtensions.GetLatest(Path.Combine(root, "dev")).Single().InstalledPath;
+            bool startupBuildExists = File.Exists(Path.Combine(atStartup, $"{Name}.dll"));
             DevelopmentReloadReport fixedReport = await reloader.ReloadAsync(fixedBuild);
             FilterEffect afterFix = Effect(scene);
 
@@ -197,6 +201,9 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
             {
                 Assert.That(failed.LoadError, Is.Not.Null);
                 Assert.That(failed.TabsMissing, Is.EqualTo(new[] { "DevProbeTab" }));
+                Assert.That(failedAgain.LoadError, Is.Not.Null);
+                Assert.That(startupBuildExists, Is.True);
+                Assert.That(atStartup, Does.Not.StartWith(failed.LoadedFrom).And.Not.StartWith(failedAgain.LoadedFrom));
                 Assert.That(afterFailure, Is.TypeOf<FallbackFilterEffect>());
                 Assert.That(fixedReport.LoadError, Is.Null);
                 Assert.That(fixedReport.ObjectsPutBack, Is.EqualTo(1));

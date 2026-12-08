@@ -89,6 +89,19 @@ internal static class DevelopmentExtensions
         }
     }
 
+    // Deletes one copy, given as the folder CopyBuild returned.
+    public static void DeleteCopy(string copy)
+    {
+        try
+        {
+            string folder = Path.GetDirectoryName(copy)!;
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
     private static void CopyDirectory(string source, string destination)
     {
         Directory.CreateDirectory(destination);

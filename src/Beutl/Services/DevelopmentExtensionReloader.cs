@@ -102,8 +102,9 @@ internal sealed class DevelopmentExtensionReloader(
             await packages.Unload(old);
             if (packages.FindLoadedPackage(name).Contains(old))
             {
-                // The package refused to unload, so its tools come back as they were.
+                // The package refused to unload, so its tools come back as they were, and the new copy goes.
                 report.TabsMissing = Names(LoadedToolTabSwap.PutBack(tabs));
+                await Task.Run(() => DevelopmentExtensions.DeleteCopy(copy));
                 throw new DevelopmentReloadException(
                     "extension_unload_failed", $"'{name}' could not be unloaded; see the Beutl log.");
             }
@@ -140,14 +141,18 @@ internal sealed class DevelopmentExtensionReloader(
             report.TabsReopened = tabs.Editors.Sum(editor => editor.Tabs.Count) - missing.Count;
         }
 
-        // Kept: the new copy once it loaded, and the old one while it is still in memory or the new one failed, so the
-        // next start loads the last build that loaded. The other copies are no longer loaded.
-        var keep = new List<string>(2);
-        if (report.LoadError is null) keep.Add(copy);
-        if (old?.InstalledPath is { } oldCopy && (!report.OldBuildCollected || report.LoadError is not null))
-            keep.Add(oldCopy);
-        // Inside the reload's gate, so it never sees the copy of a reload that follows.
-        await Task.Run(() => DevelopmentExtensions.DeleteCopiesExcept(_root, name, keep));
+        // A copy that failed to load goes, and every other stays, so the next start loads the last build that loaded,
+        // however many failed since. Once a build loads, the earlier copies go, except the old one while it is still
+        // in memory. Inside the reload's gate, so the cleanup never sees the copy of a reload that follows.
+        if (report.LoadError is not null)
+        {
+            await Task.Run(() => DevelopmentExtensions.DeleteCopy(copy));
+        }
+        else
+        {
+            string[] keep = !report.OldBuildCollected && old?.InstalledPath is { } oldCopy ? [copy, oldCopy] : [copy];
+            await Task.Run(() => DevelopmentExtensions.DeleteCopiesExcept(_root, name, keep));
+        }
         Notify(report);
         return report;
     }
