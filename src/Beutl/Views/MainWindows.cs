@@ -202,7 +202,11 @@ internal sealed class MainWindows : IDisposable
         };
         WindowPlacement.PlaceBeside(
             window, entry.Window, _windows.Select(static other => other.Window).Concat(entry.SceneWindows).Where(other => other != window));
+        // It leaves the keyboard to the main window, where the user asked for it. The user goes to it as to any other window.
+        bool showActivated = window.ShowActivated;
+        window.ShowActivated = false;
         window.Show();
+        window.ShowActivated = showActivated;
         return window;
     }
 
