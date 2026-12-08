@@ -48,6 +48,13 @@ public class FrameCacheManagerTests
         manager.Add(frame, source);
     }
 
+    // Adds a frame evaluated when Invalidations gave the given count.
+    private static void Add(FrameCacheManager manager, int frame, int invalidations)
+    {
+        using Ref<Bitmap> source = Ref<Bitmap>.Create(CreateFrame());
+        manager.Add(frame, source, default, invalidations);
+    }
+
     private static bool Contains(FrameCacheManager manager, int frame)
     {
         if (!manager.TryGet(frame, out Ref<Bitmap>? cached))
@@ -282,5 +289,81 @@ public class FrameCacheManagerTests
         manager.Options = manager.Options with { Scale = FrameCacheScale.Manual, Size = FrameSize };
 
         Assert.That(Contains(manager, 0), Is.False);
+    }
+
+    // A frame evaluated while other frames were invalidated still shows what it should; one whose own frame was
+    // invalidated may show what the edit replaced (#5437).
+    [TestCase(0, 120, 300, true)]
+    [TestCase(0, 120, 30, false)]
+    [TestCase(30, 60, 30, false)]
+    [TestCase(0, 30, 30, true)]
+    public void AFrameEvaluatedAcrossADelete_IsAddedUnlessTheDeletedRangeHoldsIt(int start, int end, int frame, bool added)
+    {
+        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        int invalidations = manager.Invalidations;
+
+        manager.DeleteAndUpdateBlocks([(start, end)]);
+        Add(manager, frame, invalidations);
+
+        Assert.That(Contains(manager, frame), Is.EqualTo(added));
+    }
+
+    [Test]
+    public void AFrameEvaluatedAcrossAClear_IsNotAdded()
+    {
+        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        int invalidations = manager.Invalidations;
+
+        manager.Clear();
+        Add(manager, 300, invalidations);
+
+        Assert.That(Contains(manager, 300), Is.False);
+    }
+
+    [Test]
+    public void AFrameEvaluatedAcrossAnOptionsChangeThatDropsTheEntries_IsNotAdded()
+    {
+        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        int invalidations = manager.Invalidations;
+
+        manager.Options = manager.Options with { ColorType = FrameCacheColorType.YUV };
+        Add(manager, 300, invalidations);
+
+        Assert.That(Contains(manager, 300), Is.False);
+    }
+
+    [TestCase(FrameCacheManager.RecentInvalidationCount, true)]
+    [TestCase(FrameCacheManager.RecentInvalidationCount + 1, false)]
+    public void AFrameEvaluatedAcrossDeletesOfOtherFrames_IsAddedWhileTheCacheRemembersThemAll(int deletes, bool added)
+    {
+        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        int invalidations = manager.Invalidations;
+
+        for (int i = 0; i < deletes; i++)
+        {
+            manager.DeleteAndUpdateBlocks([(0, 120)]);
+        }
+
+        Add(manager, 300, invalidations);
+
+        Assert.That(Contains(manager, 300), Is.EqualTo(added));
+    }
+
+    [TestCase(300, true)]
+    [TestCase(30, false)]
+    public void AFrameQueuedAcrossADelete_IsAddedUnlessTheDeletedRangeHoldsIt(int frame, bool added)
+    {
+        // Declared first, so it is still alive when disposing the manager raises BlocksUpdated.
+        using var drained = new ManualResetEventSlim();
+        using FrameCacheManager manager = NewManager(new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
+        int invalidations = manager.Invalidations;
+        manager.DeleteAndUpdateBlocks([(0, 120)]);
+        // The worker publishes the blocks once its queue is empty, whether it added the frame or not.
+        manager.BlocksUpdated += _ => drained.Set();
+
+        manager.EnqueueAdd(frame, Ref<Bitmap>.Create(CreateFrame()), default, invalidations);
+
+        Assert.That(drained.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(Contains(manager, frame), Is.EqualTo(added));
     }
 }

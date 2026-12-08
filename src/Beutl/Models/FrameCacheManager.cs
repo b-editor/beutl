@@ -10,6 +10,8 @@ namespace Beutl.Models;
 public sealed partial class FrameCacheManager : IDisposable
 {
     private const int MaxPendingBackgroundAdds = 4;
+    // How many of the latest invalidations a frame is checked against. A frame evaluated before more of them is dropped.
+    internal const int RecentInvalidationCount = 64;
 
     private readonly SortedDictionary<int, CacheEntry> _entries = [];
     private readonly object _lock = new();
@@ -21,6 +23,8 @@ public sealed partial class FrameCacheManager : IDisposable
     private FrameCacheOptions _options;
     // How often frames were dropped because what they show has changed, and not to make room.
     private int _invalidations;
+    // The latest invalidations, each in the slot of its count modulo the length.
+    private readonly Invalidation[] _recentInvalidations = new Invalidation[RecentInvalidationCount];
 
     public event Action<ImmutableArray<CacheBlock>>? BlocksUpdated;
 
@@ -77,8 +81,9 @@ public sealed partial class FrameCacheManager : IDisposable
     public void Add(int frame, Ref<Bitmap> bitmap)
         => Add(frame, bitmap, default);
 
-    // invalidations is what Invalidations gave before the frame was evaluated. When frames were dropped since, this one
-    // may show what they did and is not added.
+    // invalidations is what Invalidations gave before the frame was evaluated. When an invalidation since then dropped
+    // this frame, it may show what that one replaced and is not added. Invalidations of other frames do not keep it out,
+    // here or while it is encoded.
     internal void Add(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics, int? invalidations = null)
     {
         if (!IsEnabled || _isDisposed) return;
@@ -88,7 +93,7 @@ public sealed partial class FrameCacheManager : IDisposable
         lock (_lock)
         {
             if (_isDisposed || !IsEnabled) return;
-            if (invalidations.HasValue && invalidations != _invalidations) return;
+            if (invalidations.HasValue && IsInvalidatedSince(frame, invalidations.Value)) return;
             expectedInvalidations = invalidations ?? _invalidations;
             options = _options;
         }
@@ -102,7 +107,7 @@ public sealed partial class FrameCacheManager : IDisposable
             if (_isDisposed
                 || !IsEnabled
                 || !_options.ProducesSameCacheData(options)
-                || expectedInvalidations != _invalidations)
+                || IsInvalidatedSince(frame, expectedInvalidations))
             {
                 replacedPayload = payload;
             }
@@ -350,10 +355,11 @@ public sealed partial class FrameCacheManager : IDisposable
     {
         lock (_lock)
         {
-            _invalidations++;
+            (int Start, int End)[] ranges = [.. timeRanges];
+            RecordInvalidation(ranges);
             bool removedAnyCache = false;
 
-            foreach ((int Start, int End) in timeRanges)
+            foreach ((int Start, int End) in ranges)
             {
                 removedAnyCache |= DeleteRange(Start, End);
             }
@@ -364,6 +370,41 @@ public sealed partial class FrameCacheManager : IDisposable
             }
         }
     }
+
+    // Under _lock. ranges is null when every frame was dropped.
+    private void RecordInvalidation((int Start, int End)[]? ranges)
+    {
+        _invalidations++;
+        _recentInvalidations[_invalidations % RecentInvalidationCount] = new Invalidation(_invalidations, ranges);
+    }
+
+    // Under _lock. Whether a frame evaluated when Invalidations gave the given count may show what an invalidation since
+    // then replaced: one that dropped every frame or a range holding this one, or one too old to tell.
+    private bool IsInvalidatedSince(int frame, int invalidations)
+    {
+        if (invalidations > _invalidations)
+            return true;
+
+        for (int count = invalidations + 1; count <= _invalidations; count++)
+        {
+            // A later invalidation takes the slot of one that is too old to tell.
+            Invalidation invalidation = _recentInvalidations[count % RecentInvalidationCount];
+            if (invalidation.Count != count || invalidation.Ranges is not { } ranges)
+                return true;
+
+            foreach ((int start, int end) in ranges)
+            {
+                // Half-open, as DeleteRange deletes them.
+                if (start <= frame && frame < end)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Ranges is null when every frame was dropped.
+    private readonly record struct Invalidation(int Count, (int Start, int End)[]? Ranges);
 
     private volatile bool _isDisposed;
 
@@ -397,7 +438,7 @@ public sealed partial class FrameCacheManager : IDisposable
     {
         lock (_lock)
         {
-            _invalidations++;
+            RecordInvalidation(null);
             foreach (CacheEntry item in _entries.Values)
             {
                 item.Dispose();
