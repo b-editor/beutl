@@ -782,6 +782,35 @@ public sealed class AgentComposerPromptBoxTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task The_prompt_shows_the_text_cursor_and_the_rest_of_the_composer_does_not()
+    {
+        await using var host = await Host.ShowAsync();
+        host.SetPrompt("Hello", focus: true);
+        HeadlessTestHelpers.Render(3);
+
+        Point overText = host.WindowPointOf(2);
+        host.Window.MouseMove(overText);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(CursorAt(host.Window, overText), Is.EqualTo("Ibeam"), "over the text");
+
+        Point rightOfText = host.Prompt.TranslatePoint(new Point(host.Prompt.Bounds.Width - 10, 16), host.Window)!.Value;
+        host.Window.MouseMove(rightOfText);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(CursorAt(host.Window, rightOfText), Is.EqualTo("Ibeam"), "over the empty room of the prompt");
+
+        Point toolbar = host.Composer.TranslatePoint(
+            new Point(host.Composer.Bounds.Width / 2, host.Composer.Bounds.Height - 12), host.Window)!.Value;
+        host.Window.MouseMove(toolbar);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(CursorAt(host.Window, toolbar), Is.Not.EqualTo("Ibeam"), "the composer's buttons keep the arrow");
+    }
+
+    // The cursor a point shows: the first one set on it or above it.
+    private static string? CursorAt(Window window, Point point)
+        => (window.InputHitTest(point) as Visual)?.GetSelfAndVisualAncestors().OfType<InputElement>()
+            .Select(element => element.Cursor).FirstOrDefault(cursor => cursor is not null)?.ToString();
+
     private static TextRun TextRun(Host host, string text)
     {
         // Shaped runs hold the drawn text; the composer's own runs stand in for hidden syntax.

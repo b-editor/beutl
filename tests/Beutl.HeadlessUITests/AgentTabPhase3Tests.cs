@@ -144,6 +144,22 @@ public sealed class AgentTabPhase3Tests
             HeadlessTestHelpers.Render(5);
             Assert.That(stats.TranslatePoint(new Point(0, stats.Bounds.Height), scroll)!.Value.Y,
                 Is.LessThan(scroll.Viewport.Height));
+            // The time and actions show only while the message is hovered, and stay shown as the pointer crosses the gap
+            // between the bubble and the footer: the message's hover surface spans it.
+            window.MouseMove(new Point(5, 5));
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(0));
+            Assert.That(footer.IsHitTestVisible, Is.False);
+            window.MouseMove(HeadlessTestHelpers.Center(bubble, window));
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(1).Within(0.01));
+            Assert.That(footer.IsHitTestVisible, Is.True);
+            window.MouseMove(bubble.TranslatePoint(new Point(bubble.Bounds.Width / 2, bubble.Bounds.Height + 1), window)!.Value);
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(1).Within(0.01));
+            window.MouseMove(new Point(5, 5));
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(0));
             Capture(view, window, "phase3-timeline-rich");
 
             Click(Find<Button>(view, "SentImageThumbnail"));
@@ -1155,6 +1171,9 @@ public sealed class AgentTabPhase3Tests
             HeadlessTestHelpers.Render(5);
             Click(Find<Button>(view, "CopyUserMessage", messages[1]));
             Assert.That(await window.Clipboard!.TryGetTextAsync(), Is.EqualTo("Update the title"));
+            var copyIcon = (FluentIcon)Find<Button>(view, "CopyUserMessage", messages[1]).Content!;
+            await HeadlessTestHelpers.WaitUntilAsync(() => copyIcon.Icon == Icon.Checkmark);
+            await HeadlessTestHelpers.WaitUntilAsync(() => copyIcon.Icon == Icon.Copy);
 
             Click(Find<Button>(view, "ForkAssistantMessage", model.Timeline.OfType<AgentAssistantItem>().First()));
             await HeadlessTestHelpers.WaitUntilAsync(() => model.SelectedThread!.Id != source.Id && model.CanActOnMessages);
