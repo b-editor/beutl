@@ -989,6 +989,8 @@ public class WebBrowserDownloadTests
         using var view = new WebBrowserTabView(_ => nativeView, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
         view.DataContext = vm;
         var window = new Window { Content = view };
+        // Picking a custom folder here updates the process-wide remembered folder; restore it for other tests.
+        string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
         try
         {
             window.Show();
@@ -1035,6 +1037,7 @@ public class WebBrowserDownloadTests
         finally
         {
             window.Close();
+            BrowserDownloadOptionsView.RememberedCustomDirectory = remembered;
         }
     }
 

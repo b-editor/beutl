@@ -311,6 +311,9 @@ public class BrowserToolPanelsTests
     [AvaloniaTest]
     public void CustomDestination_PicksFolderBeforeConfirmingAndDragRequiresIt()
     {
+        // The remembered folder is process-wide: another test that picks one must not change this test's start.
+        string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
+        BrowserDownloadOptionsView.RememberedCustomDirectory = null;
         var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
         var window = new Window { Content = options, Width = 480, Height = 640 };
         try
@@ -357,7 +360,52 @@ public class BrowserToolPanelsTests
             Dispatcher.UIThread.RunJobs();
             Assert.That(confirmed, Is.True);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+            BrowserDownloadOptionsView.RememberedCustomDirectory = remembered;
+        }
+    }
+
+    [AvaloniaTest]
+    public void SupersededFolderPick_DoesNotReplaceNewerFolder()
+    {
+        string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
+        BrowserDownloadOptionsView.RememberedCustomDirectory = null;
+        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
+        var window = new Window { Content = options, Width = 480, Height = 640 };
+        try
+        {
+            window.Show();
+            var browse = options.FindControl<Button>("BrowseCustomDestinationButton")!;
+            var picks = new List<TaskCompletionSource<string?>>();
+            options.FolderPicker = () =>
+            {
+                var pick = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                picks.Add(pick);
+                return pick.Task;
+            };
+
+            browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(picks, Has.Count.EqualTo(2));
+
+            picks[1].SetResult("/new-folder");
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(options.CustomDirectory, Is.EqualTo("/new-folder"));
+
+            // The earlier picker finishes last; its folder must not replace the newer pick.
+            picks[0].SetResult("/old-folder");
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(options.CustomDirectory, Is.EqualTo("/new-folder"));
+            Assert.That(BrowserDownloadOptionsView.RememberedCustomDirectory, Is.EqualTo("/new-folder"));
+        }
+        finally
+        {
+            window.Close();
+            BrowserDownloadOptionsView.RememberedCustomDirectory = remembered;
+        }
     }
 
     [AvaloniaTest]

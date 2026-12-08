@@ -1,6 +1,8 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 
 using Interaction = Avalonia.Xaml.Interactivity.Interaction;
 
@@ -10,9 +12,11 @@ internal partial class BrowserDownloadOptionsView : UserControl
 {
     // The last folder the user picked for a download. The choice itself is not remembered: a download still
     // defaults to the project or materials destination, and this only avoids picking the same folder again.
+    private static readonly ILogger s_logger = Log.CreateLogger<BrowserDownloadOptionsView>();
     private static string? s_lastCustomDirectory;
 
     private string? _customDirectory;
+    private int _folderPickRequest;
 
     public BrowserDownloadOptionsView()
     {
@@ -77,6 +81,13 @@ internal partial class BrowserDownloadOptionsView : UserControl
         }
     }
 
+    // The remembered folder is process-wide, so tests save and restore it to stay independent of run order.
+    internal static string? RememberedCustomDirectory
+    {
+        get => s_lastCustomDirectory;
+        set => s_lastCustomDirectory = value;
+    }
+
     internal bool AddToTimeline => CanImport && AddToTimelineCheckBox.IsChecked == true;
     // Returns the pending download to drag, or null when the drag must not start. Set by the browser tab before the
     // options are shown.
@@ -118,17 +129,23 @@ internal partial class BrowserDownloadOptionsView : UserControl
 
     private async Task PickCustomFolderAsync()
     {
+        // Picker requests can overlap (Browse clicked again while an earlier picker is still opening), and an
+        // older request finishing later must not replace the folder a newer request picked.
+        int request = ++_folderPickRequest;
         string? picked;
         try
         {
             picked = FolderPicker != null ? await FolderPicker() : await PickFolderAsync();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // The storage provider can fail to open the picker; the options stay open with nothing picked.
+            if (request == _folderPickRequest)
+                s_logger.LogWarning(ex, "Could not open the folder picker for the browser download destination.");
             return;
         }
 
+        if (request != _folderPickRequest) return;
         if (string.IsNullOrWhiteSpace(picked)) return;
         CustomDirectory = picked;
         s_lastCustomDirectory = picked;
