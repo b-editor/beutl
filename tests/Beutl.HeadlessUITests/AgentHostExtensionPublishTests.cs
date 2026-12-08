@@ -114,6 +114,7 @@ public sealed class AgentHostExtensionPublishTests
     [TestCase("version", "version_exists")]
     [TestCase("signed-out", "sign_in_required")]
     [TestCase("corrupt", "invalid_package")]
+    [TestCase("two-manifests", "invalid_package")]
     [TestCase("relative", null)]
     public async Task What_the_store_would_refuse_is_refused_before_asking(string problem, string? code)
     {
@@ -127,6 +128,8 @@ public sealed class AgentHostExtensionPublishTests
         string path = problem switch
         {
             "corrupt" => WriteFile("broken.nupkg", Encoding.UTF8.GetBytes("not a zip")),
+            // The Store would read neither, so Beutl must not show one of them.
+            "two-manifests" => WriteFile("two.nupkg", CreatePackage("1.2.0", secondManifest: "Other.Package")),
             "relative" => "bin/Release/probe.nupkg",
             _ => WritePackage("1.2.0"),
         };
@@ -224,12 +227,18 @@ public sealed class AgentHostExtensionPublishTests
         return path;
     }
 
-    // A package as `dotnet pack` makes it from a project on Beutl.Extensibility.Sdk.
-    private static byte[] CreatePackage(string version)
+    // A package as `dotnet pack` makes it from a project on Beutl.Extensibility.Sdk, with another manifest when asked.
+    private static byte[] CreatePackage(string version, string? secondManifest = null)
     {
         using var stream = new MemoryStream();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
         {
+            if (secondManifest is not null)
+            {
+                using var other = new StreamWriter(archive.CreateEntry($"{secondManifest}.NUSPEC").Open(), new UTF8Encoding(false));
+                other.Write($"""<package><metadata><id>{secondManifest}</id><version>{version}</version></metadata></package>""");
+            }
+
             using var writer = new StreamWriter(archive.CreateEntry($"{PackageId}.nuspec").Open(), new UTF8Encoding(false));
             writer.Write($"""
                 <?xml version="1.0" encoding="utf-8"?>

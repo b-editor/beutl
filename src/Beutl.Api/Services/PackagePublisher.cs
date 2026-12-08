@@ -1,7 +1,9 @@
-﻿using System.Net;
+﻿using System.IO.Compression;
+using System.Net;
 using System.Net.Http.Headers;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
+using NuGet.Packaging;
 using Refit;
 
 namespace Beutl.Api.Services;
@@ -66,18 +68,32 @@ internal static class PackagePublisher
         if (archive.Length > MaxBytes)
             throw TooLarge();
 
-        LocalPackage? package;
+        LocalPackage package;
         try
         {
             using var stream = new MemoryStream(archive, writable: false);
-            package = Helper.ReadLocalPackageFromNupkgFile(stream);
+            using var zip = new ZipArchive(stream);
+            // The manifest the Store reads: the one .nuspec at the root, so that what is shown is what it publishes.
+            ZipArchiveEntry[] manifests =
+            [
+                .. zip.Entries.Where(entry => !entry.FullName.Contains('/') && !entry.FullName.Contains('\\')
+                                              && entry.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase))
+            ];
+            if (manifests.Length != 1)
+            {
+                throw new PackagePublishException(PackagePublishFailure.InvalidPackage,
+                    $"'{path}' must hold one .nuspec at its root.");
+            }
+
+            using Stream manifest = manifests[0].Open();
+            package = new LocalPackage(new NuspecReader(manifest));
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        catch (Exception ex) when (ex is not (OutOfMemoryException or PackagePublishException))
         {
             throw new PackagePublishException(PackagePublishFailure.InvalidPackage, $"'{path}' is not a NuGet package.", ex);
         }
 
-        if (package is null || string.IsNullOrEmpty(package.Name) || string.IsNullOrEmpty(package.Version))
+        if (string.IsNullOrEmpty(package.Name) || string.IsNullOrEmpty(package.Version))
             throw new PackagePublishException(PackagePublishFailure.InvalidPackage, $"'{path}' has no package ID or version.");
         return new PackageToPublish(archive, package);
     }
