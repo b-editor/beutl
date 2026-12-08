@@ -153,6 +153,13 @@ internal sealed partial class WindowCommands
             [
                 new(Strings.CreateNewSceneMenu) { Command = MenuBar.NewScene, GestureCommand = "main.createNewFile" },
                 new(Strings.RenameSceneMenu) { Command = MenuBar.RenameScene, Icon = Icon.Rename },
+                new(Strings.OpenInOwnWindow)
+                {
+                    // No default key, as for New Window. The palette and the key map have it.
+                    Command = MenuBar.OpenSceneInWindow,
+                    Icon = Icon.WindowArrowUp,
+                    IsVisible = Observable.Return(!KeepsToOneScene)
+                },
                 new(Strings.RemoveFromProjectMenu) { Command = MenuBar.RemoveFromProject },
                 new(Strings.SceneSettings) { Command = MenuBar.ShowSceneSettings },
                 new(MissingMediaStrings.Title) { Command = MenuBar.RelinkMedia },
@@ -186,7 +193,8 @@ internal sealed partial class WindowCommands
         },
     ];
 
-    private IObservable<bool> UnderDebugger => Observable.Return(IsDebuggerAttached);
+    // The entries for debugging need MainView, and the window of a scene leaves them out.
+    private IObservable<bool> UnderDebugger => Observable.Return(IsDebuggerAttached && !KeepsToOneScene);
 
     private ReadOnlyObservableCollection<MainMenuItem> CreateViewMenuItems()
     {
@@ -443,7 +451,7 @@ internal sealed partial class WindowCommands
         if (original is ISavableEditorContext editor
             && !await Beutl.Services.EditorService.SaveEditorInReservedWorkspaceAsync(editor))
         {
-            Services.GetRequiredService<INotificationService>().ShowError(MessageStrings.UnableToSaveFile, selectedTab.FileName.Value);
+            Notifications.ShowError(MessageStrings.UnableToSaveFile, selectedTab.FileName.Value);
             return;
         }
 
@@ -460,7 +468,7 @@ internal sealed partial class WindowCommands
         }
         else if (declined)
         {
-            Services.GetRequiredService<INotificationService>().ShowInformation(
+            Notifications.ShowInformation(
                 title: MessageStrings.ContextNotCreated,
                 message: string.Format(
                     format: MessageStrings.FailedToOpenFileWithExtension,

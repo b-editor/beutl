@@ -18,7 +18,7 @@ internal sealed class WindowNotificationService : INotificationService
         _findWindow = findWindow;
         _fallback = fallback;
         _own = new NotificationService(new NotificationServiceHandler(
-            () => findWindow() is { IsVisible: true } window ? MainWindows.FindMainView(window) : null, fallback));
+            () => findWindow() is { IsVisible: true } window ? MainWindows.FindNotificationHost(window) : null, fallback));
     }
 
     public void Show(Notification notification)

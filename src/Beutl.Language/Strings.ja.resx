@@ -243,6 +243,12 @@
   <data name="CloseWindow" xml:space="preserve">
     <value>ウィンドウを閉じる</value>
   </data>
+  <data name="OpenInOwnWindow" xml:space="preserve">
+    <value>独立したウィンドウで開く</value>
+  </data>
+  <data name="ShownInOwnWindow" xml:space="preserve">
+    <value>独立したウィンドウに表示中</value>
+  </data>
   <data name="ToggleFullScreen" xml:space="preserve">
     <value>全画面を切り替え</value>
   </data>
@@ -1220,6 +1226,9 @@
   </data>
   <data name="CloseWindow_Description" xml:space="preserve">
     <value>現在のウィンドウを閉じます。最後のウィンドウではアプリケーションを終了します</value>
+  </data>
+  <data name="OpenInOwnWindow_Description" xml:space="preserve">
+    <value>シーンをメインウィンドウとは別のウィンドウに表示します</value>
   </data>
   <data name="Playback" xml:space="preserve">
     <value>再生</value>

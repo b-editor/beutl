@@ -76,6 +76,7 @@ public partial class PlayerView
         var window = new PresentationWindow(player);
         Presentation = window;
         window.Closed += (_, _) => Presentation = null;
-        window.ShowOnScreen(owner, screen, fullscreen);
+        // Its life follows the main window, and not the window of a scene of its own, which can give the scene back meanwhile.
+        window.ShowOnScreen(player.EditViewModel.EditorService.Window ?? owner, screen, fullscreen);
     }
 }

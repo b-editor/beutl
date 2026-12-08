@@ -344,7 +344,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         {
             try
             {
-                ExportResult result = await _main.ExportProjectAsync(project, outputPath);
+                ExportResult result = await _main.ExportProjectAsync(project, outputPath, shownTab: _commands.ShownTab);
 
                 ReportExportResult(result);
             }
@@ -375,7 +375,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         try
         {
             Directory.CreateDirectory(library.DirectoryPath);
-            ExportResult result = await _main.ExportProjectAsync(project, outputPath);
+            ExportResult result = await _main.ExportProjectAsync(project, outputPath, shownTab: _commands.ShownTab);
             if (!result.Success)
             {
                 Notifications.ShowError(Strings.SaveAsTemplate, MessageStrings.OperationFailed);

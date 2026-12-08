@@ -50,9 +50,21 @@ internal sealed partial class WindowCommandHandlers
             await ShowTutorialsDialogAsync();
     }
 
+    // The tutorials run in the main window, and the window of a scene hands them to it.
     private async Task ShowTutorialsDialogAsync()
     {
         var dialog = new TutorialListDialog(_main.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>());
+        if (_commands.KeepsToOneScene)
+        {
+            if (_main.EditorService.Window is { Content: Visual mainView } mainWindow)
+            {
+                MainWindows.BringToFront(mainWindow);
+                await ShowDialogAsync(mainView, dialog);
+            }
+
+            return;
+        }
+
         await ShowDialogAsync(dialog);
     }
 
@@ -75,10 +87,11 @@ internal sealed partial class WindowCommandHandlers
             return;
 
         // With nothing left in it to close, a macOS window closes itself. On the other platforms the same key
-        // would quit the app, as the main window's close does.
+        // would quit the app, as the main window's close does. The window of a scene has no tab only while a version-control
+        // operation or a rename replaces it, and waits for the new one.
         _commands.CloseTab(() =>
         {
-            if (OperatingSystem.IsMacOS())
+            if (OperatingSystem.IsMacOS() && !_commands.KeepsToOneScene)
                 (TopLevel.GetTopLevel(_view) as Window)?.Close();
         });
 

@@ -72,8 +72,12 @@ internal sealed partial class BeutlAgentWorkspaceHost
         if (tab?.Context.Value is not EditViewModel editor || !IsAvailable(editor))
             return false;
 
-        tab.IsSelected.Value = true;
-        editors.SelectedTabItem.Value = tab;
+        // The user has followed the link, so a scene in a window of its own brings that window to the front.
+        if (!editors.ShowDetached(tab))
+        {
+            tab.IsSelected.Value = true;
+            editors.SelectedTabItem.Value = tab;
+        }
 
         IEditorClock clock = editor.GetRequiredService<IEditorClock>();
         MediaTime? seek = ResolveSeekTime(scene, editor.Player.GetFrameRate(), clock.CurrentTime.Value, link, target);

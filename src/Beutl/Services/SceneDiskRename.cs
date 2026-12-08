@@ -28,9 +28,8 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
 
     private ViewConfig ViewConfig => editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
 
-    // Test seam: shows the rename dialog and returns its result.
-    internal Func<FAContentDialog, Task<FAContentDialogResult>> ConfirmAsync { get; set; } =
-        dialog => dialog.ShowForAsync(editorService);
+    // Test seam: shows the rename dialog and returns its result. Without it the dialog shows in the window of the scene.
+    internal Func<FAContentDialog, Task<FAContentDialogResult>>? ConfirmAsync { get; set; }
 
     // Test seam: replaces the dialog prompt directly when set.
     internal Func<SceneDiskRenameTarget, Task<string?>>? PromptNewNameAsync { get; set; }
@@ -56,7 +55,12 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             return null;
         }
 
-        string? newName = await AskNewNameAsync(target);
+        // In the window that shows the scene, which can be one of its own.
+        IEditorWindowHost dialogHost = editorService.TryGetTabItem(scene, out EditorTabItem? tab)
+                                       && tab.Context.Value is IEditorWindowHost editor
+            ? editor
+            : editorService;
+        string? newName = await AskNewNameAsync(target, dialogHost);
         if (string.IsNullOrWhiteSpace(newName))
             return null;
 
@@ -175,6 +179,9 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             }
 
             DocumentRenameHelpers.UpdateRecentPathsForSceneRename(ViewConfig, target.SceneFile, newSceneFile);
+            // A window of the scene's own waits for it under its new name.
+            editorService.MoveDetachedScenes(
+                DocumentRenameHelpers.CreatePathMap(target.SceneFile, newSceneFile, isFolder: false));
 
             reservation.Dispose();
 
@@ -739,7 +746,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
     private static bool HasExtension(string path, string extension)
         => Path.GetExtension(path).Equals("." + extension, StringComparison.OrdinalIgnoreCase);
 
-    private async Task<string?> AskNewNameAsync(SceneDiskRenameTarget target)
+    private async Task<string?> AskNewNameAsync(SceneDiskRenameTarget target, IEditorWindowHost dialogHost)
     {
         if (PromptNewNameAsync is { } prompt)
             return await prompt(target);
@@ -756,7 +763,9 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             previewPathFor: name => ComputeDestination(target, name).NewSceneFile,
             out TextBox nameBox);
 
-        FAContentDialogResult result = await ConfirmAsync(dialog);
+        FAContentDialogResult result = ConfirmAsync is { } confirm
+            ? await confirm(dialog)
+            : await dialog.ShowForAsync(dialogHost);
         return result == FAContentDialogResult.Primary ? nameBox.Text : null;
     }
 

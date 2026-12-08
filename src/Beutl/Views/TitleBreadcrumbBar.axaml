@@ -50,17 +50,60 @@
                                 Tag="NewScene"
                                 Theme="{StaticResource CompactFlyoutItemButtonTheme}" />
                         <Separator Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                        <!-- The list marks the scene of the main window. Picking one that has a window of its own brings that
+                             window to the front instead. -->
                         <ListBox ItemsSource="{Binding TabItems}"
-                                 SelectedItem="{Binding SelectedTabItem.Value}"
+                                 SelectedItem="{Binding SelectedTabItem.Value, Mode=OneWay}"
+                                 SelectionChanged="OnListBoxSelectionChanged"
                                  Tapped="OnListBoxTapped">
                             <ListBox.Resources>
                                 <x:Double x:Key="ListViewItemMinHeight">36</x:Double>
                             </ListBox.Resources>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                                         <TextBlock VerticalAlignment="Center" Text="{Binding FileName.Value}" />
-                                        <Button Grid.Column="1"
+                                        <Button Name="OpenInOwnWindowButton"
+                                                Grid.Column="1"
+                                                Margin="4,0,0,0"
+                                                Padding="6"
+                                                AutomationProperties.Name="{x:Static lang:Strings.OpenInOwnWindow}"
+                                                Click="OnOpenInOwnWindowClick"
+                                                Theme="{StaticResource TransparentButton}"
+                                                ToolTip.Tip="{x:Static lang:Strings.OpenInOwnWindow}">
+                                            <Button.IsEnabled>
+                                                <MultiBinding Converter="{x:Static views:TitleBreadcrumbBar.CanOpenInOwnWindowConverter}">
+                                                    <Binding />
+                                                    <Binding Path="$parent[ListBox].DataContext" />
+                                                    <Binding Path="$parent[ListBox].((viewModels:TitleBreadcrumbBarViewModel)DataContext).SceneWindowsVersion.Value" />
+                                                </MultiBinding>
+                                            </Button.IsEnabled>
+                                            <Button.IsVisible>
+                                                <MultiBinding Converter="{x:Static views:TitleBreadcrumbBar.IsInMainWindowConverter}">
+                                                    <Binding />
+                                                    <Binding Path="$parent[ListBox].DataContext" />
+                                                    <Binding Path="$parent[ListBox].((viewModels:TitleBreadcrumbBarViewModel)DataContext).SceneWindowsVersion.Value" />
+                                                </MultiBinding>
+                                            </Button.IsVisible>
+                                            <icons:FluentIcon Icon="WindowArrowUp" />
+                                        </Button>
+                                        <!-- In the place of the button, for a scene that a window of its own shows. -->
+                                        <icons:FluentIcon Name="InOwnWindowMark"
+                                                          Grid.Column="1"
+                                                          Margin="10,0,6,0"
+                                                          VerticalAlignment="Center"
+                                                          Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                          Icon="Window"
+                                                          ToolTip.Tip="{x:Static lang:Strings.ShownInOwnWindow}">
+                                            <icons:FluentIcon.IsVisible>
+                                                <MultiBinding Converter="{x:Static views:TitleBreadcrumbBar.IsInOwnWindowConverter}">
+                                                    <Binding />
+                                                    <Binding Path="$parent[ListBox].DataContext" />
+                                                    <Binding Path="$parent[ListBox].((viewModels:TitleBreadcrumbBarViewModel)DataContext).SceneWindowsVersion.Value" />
+                                                </MultiBinding>
+                                            </icons:FluentIcon.IsVisible>
+                                        </icons:FluentIcon>
+                                        <Button Grid.Column="2"
                                                 Margin="4,0,0,0"
                                                 Padding="6"
                                                 AutomationProperties.Name="{x:Static lang:Strings.Rename}"
@@ -69,7 +112,7 @@
                                                 ToolTip.Tip="{x:Static lang:Strings.Rename}">
                                             <icons:FluentIcon Icon="Rename" />
                                         </Button>
-                                        <Button Grid.Column="2"
+                                        <Button Grid.Column="3"
                                                 Margin="0,0,-6,0"
                                                 Padding="6"
                                                 Command="{ReflectionBinding #Root.DataContext.CloseOrRemoveFile}"

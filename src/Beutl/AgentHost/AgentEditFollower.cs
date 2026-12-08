@@ -149,11 +149,12 @@ public sealed partial class AgentEditFollower(EditorService editorService, AiAge
             .OfType<EditViewModel>()
             .FirstOrDefault(editor => !editor.IsDisposingOrDisposed && editor.Scene?.Id.Value == sceneId);
 
-    // Live MCP binds closed scenes to unselected background tabs; bring the edited one forward.
+    // Live MCP binds closed scenes to unselected background tabs; bring the edited one forward. A scene in a window of its own
+    // is on the screen already, and only the user brings a window to the front.
     private void Activate(EditViewModel editor)
     {
         EditorTabItem? tab = editorService.TabItems.FirstOrDefault(item => ReferenceEquals(item.Context.Value, editor));
-        if (tab is null || ReferenceEquals(editorService.SelectedTabItem.Value, tab))
+        if (tab is null || ReferenceEquals(editorService.SelectedTabItem.Value, tab) || editorService.IsDetached(tab))
             return;
 
         tab.IsSelected.Value = true;

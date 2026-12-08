@@ -31,9 +31,9 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
     IDisposable Beutl.Editor.Components.Helpers.IToolActivityHost.BeginToolActivity()
         => Workspace.Activity.Begin(SessionActivityKind.ToolWork);
 
-    // The one place that knows which window shows this editor. That is the main window, which shows every scene of its
-    // projects.
-    Window? IEditorWindowHost.Window => EditorService.Window;
+    // The one place that knows which window shows this editor: the window of its own while the scene is in one, and the main
+    // window, which shows every other scene of its projects.
+    Window? IEditorWindowHost.Window => EditorService.WindowOf(this);
 
     bool IEditorWindowHost.IsWindowClosed => EditorService.IsWindowClosed;
 

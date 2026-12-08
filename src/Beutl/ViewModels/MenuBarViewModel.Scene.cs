@@ -13,7 +13,7 @@ namespace Beutl.ViewModels;
 
 public partial class MenuBarViewModel
 {
-    [MemberNotNull(nameof(NewScene), nameof(RenameScene), nameof(ImportMedia), nameof(DeleteLayer), nameof(CutLayer), nameof(PasteLayer), nameof(CopyLayer), nameof(SelectAll), nameof(ShowSceneSettings), nameof(RemoveFromProject), nameof(ShowUndisplayableData))]
+    [MemberNotNull(nameof(NewScene), nameof(RenameScene), nameof(OpenSceneInWindow), nameof(ImportMedia), nameof(DeleteLayer), nameof(CutLayer), nameof(PasteLayer), nameof(CopyLayer), nameof(SelectAll), nameof(ShowSceneSettings), nameof(RemoveFromProject), nameof(ShowUndisplayableData))]
     private void InitializeSceneCommands(IObservable<bool> isSceneOpened)
     {
         IObservable<bool> isProjectOpenedAndTabOpened = Follow(IsProjectOpened
@@ -23,6 +23,16 @@ public partial class MenuBarViewModel
         // A scene belongs to a project.
         NewScene = new AsyncReactiveCommand(IsProjectOpened);
         RenameScene = new AsyncReactiveCommand<EditorTabItem?>(isSceneOpened);
+        // For the scene the main window shows, while it has another one to show.
+        OpenSceneInWindow = new ReactiveCommandSlim(Follow(_shownTab
+                .Select(static _ => Unit.Default)
+                .Merge(_editorService.DetachedScenesChanged)
+                .Select(_ => _editorService.CanDetach(_shownTab.Value))))
+            .WithSubscribe(() =>
+            {
+                if (_shownTab.Value is { } tab)
+                    _editorService.Detach(tab);
+            });
         ImportMedia = new AsyncReactiveCommand(isSceneOpened);
 
         RemoveFromProject = new(isProjectOpenedAndTabOpened);
@@ -56,6 +66,8 @@ public partial class MenuBarViewModel
     public AsyncReactiveCommand NewScene { get; private set; }
 
     public AsyncReactiveCommand<EditorTabItem?> RenameScene { get; private set; }
+
+    internal ReactiveCommandSlim OpenSceneInWindow { get; private set; }
 
     public AsyncReactiveCommand ImportMedia { get; private set; }
 

@@ -15,14 +15,14 @@ namespace Beutl.Services;
 public sealed class NotificationServiceHandler : INotificationServiceHandler
 {
     private readonly ILogger _logger = Log.CreateLogger<NotificationServiceHandler>();
-    private readonly Func<MainView?> _findMainView;
+    private readonly Func<INotificationHost?> _findView;
     private readonly INotificationService? _fallback;
 
-    // findMainView gives the view to show a notification in, on the UI thread and at that moment. Without one the
+    // findView gives the view to show a notification in, on the UI thread and at that moment. Without one the
     // notification goes on to fallback, or is reported as not shown.
-    internal NotificationServiceHandler(Func<MainView?>? findMainView = null, INotificationService? fallback = null)
+    internal NotificationServiceHandler(Func<INotificationHost?>? findView = null, INotificationService? fallback = null)
     {
-        _findMainView = findMainView ?? (static () => null);
+        _findView = findView ?? (static () => null);
         _fallback = fallback;
     }
 
@@ -57,7 +57,7 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                 try
                 {
                     notification.CancellationToken.ThrowIfCancellationRequested();
-                    if (_findMainView() is not MainView mainView)
+                    if (_findView() is not { } view)
                     {
                         if (_fallback is not null)
                         {
@@ -74,10 +74,10 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
 
                     var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                     FAInfoBar infoBar = BuildInfoBar(notification, dismissed, closeNotification);
-                    mainView.NotificationPanel.Children.Add(infoBar);
+                    view.NotificationPanel.Children.Add(infoBar);
                     shown = true;
                     // It stays in the window that shows it and goes with that one, however long it would have lasted.
-                    Window? window = TopLevel.GetTopLevel(mainView) as Window;
+                    Window? window = TopLevel.GetTopLevel(view.NotificationPanel) as Window;
                     void OnWindowClosed(object? sender, EventArgs e) => dismissed.TrySetResult();
                     window?.Closed += OnWindowClosed;
                     using IDisposable closing = Disposable.Create(() => window?.Closed -= OnWindowClosed);
@@ -103,8 +103,8 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     await Task.Delay(167);
                     if (dismissed.Task.IsCompleted) return;
 
-                    mainView.NotificationPanel.Children.Remove(infoBar);
-                    mainView.HiddenNotificationPanel.Children.Add(infoBar);
+                    view.NotificationPanel.Children.Remove(infoBar);
+                    view.HiddenNotificationPanel.Children.Add(infoBar);
                     infoBar.IsOpen = true;
 
                     if (notification.CancellationToken.CanBeCanceled)

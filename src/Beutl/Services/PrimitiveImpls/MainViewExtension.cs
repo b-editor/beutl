@@ -17,6 +17,7 @@ public class MainViewExtension : ViewExtension
     public const string CreateToolTabCommandId = "main.createToolTab";
     public const string ShowSettingsCommandId = "main.showSettings";
     public const string CloseTabCommandId = "main.closeTab";
+    public const string OpenSceneInWindowCommandId = "main.openSceneInWindow";
     public const string NewWindowCommandId = "main.newWindow";
     public const string CloseWindowCommandId = "main.closeWindow";
     public const string ExitCommandId = "main.exit";
@@ -82,6 +83,8 @@ public class MainViewExtension : ViewExtension
             [new("Ctrl+Shift+F4"), new("Cmd+Shift+W", OSPlatform.OSX)], menuBar => menuBar.CloseProject),
         Menu("main.renameProject", Strings.RenameProject, "", [], menuBar => menuBar.RenameProject),
         Menu("main.renameScene", Strings.RenameScene, "", [], menuBar => menuBar.RenameScene),
+        Menu(OpenSceneInWindowCommandId, Strings.OpenInOwnWindow, Strings.OpenInOwnWindow_Description, [],
+            menuBar => menuBar.OpenSceneInWindow),
         Menu("main.undo", Strings.Undo, Strings.Undo_Description,
             [new("Ctrl+Z"), new("Cmd+Z", OSPlatform.OSX)], menuBar => menuBar.Undo),
         Menu("main.redo", Strings.Redo, Strings.Redo_Description,

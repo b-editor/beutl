@@ -27,7 +27,7 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Views;
 
-public sealed partial class MainView : UserControl
+public sealed partial class MainView : UserControl, INotificationHost
 {
     private INotificationService Notifications => (DataContext as MainViewModel)?.Services.GetService<INotificationService>()
         ?? Beutl.Controls.ControlNotifications.GetOrDefault(this);
@@ -86,6 +86,10 @@ public sealed partial class MainView : UserControl
             };
         }
     }
+
+    Panel INotificationHost.NotificationPanel => NotificationPanel;
+
+    Panel INotificationHost.HiddenNotificationPanel => HiddenNotificationPanel;
 
     // With no notification there is nothing to show, so the bell opens no flyout.
     private void OnNotificationsFlyoutOpening(object? sender, EventArgs e)

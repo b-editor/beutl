@@ -153,8 +153,7 @@ public partial class MenuBarViewModel
 
         try
         {
-            using IProjectFileWriteLease fileWrite = await _editorService.BeginProjectFileWriteAsync(
-                CancellationToken.None);
+            using IProjectFileWriteLease fileWrite = await _beginProjectFileWrite(CancellationToken.None);
             // Waiting for the lease can span a whole version-control transition, which closes the
             // project and reopens a new instance, so nothing may be captured before the wait. From here on the
             // save stays with the project whose files the lease reserves, even if another one becomes active.
@@ -248,8 +247,7 @@ public partial class MenuBarViewModel
         EditorTabItem? item = null;
         try
         {
-            using IProjectFileWriteLease fileWrite = await _editorService.BeginProjectFileWriteAsync(
-                CancellationToken.None);
+            using IProjectFileWriteLease fileWrite = await _beginProjectFileWrite(CancellationToken.None);
             // The tab captured before the wait may have been disposed by a version-control
             // transition, so the save targets whichever tab the window shows once the lease is held.
             item = _shownTab.Value;

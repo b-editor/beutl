@@ -25,22 +25,25 @@ internal sealed class MainWindows : IDisposable
     private readonly AppRuntime _runtime;
     private readonly IClassicDesktopStyleApplicationLifetime? _lifetime;
     private readonly Func<Window> _createWindow;
+    private readonly Func<SceneWindow> _createSceneWindow;
     private readonly Func<EditorService, IDisposable> _keepAwake;
     private readonly List<MainWindowEntry> _windows = [];
     private readonly TaskCompletionSource _opened = new();
     private readonly IDisposable _openings;
 
-    // The lifetime is null in the previewer, which shows no window. Tests give their own way to make a window, and to keep
-    // the system awake while the outputs of one run.
+    // The lifetime is null in the previewer, which shows no window. Tests give their own way to make a window and the window of
+    // a scene, and to keep the system awake while the outputs of one run.
     public MainWindows(
         AppRuntime runtime,
         IClassicDesktopStyleApplicationLifetime? lifetime,
         Func<Window>? createWindow = null,
-        Func<EditorService, IDisposable>? keepAwake = null)
+        Func<EditorService, IDisposable>? keepAwake = null,
+        Func<SceneWindow>? createSceneWindow = null)
     {
         _runtime = runtime;
         _lifetime = lifetime;
         _createWindow = createWindow ?? (static () => OperatingSystem.IsMacOS() ? new MacWindow() : new MainWindow());
+        _createSceneWindow = createSceneWindow ?? (static () => new SceneWindow());
         _keepAwake = keepAwake ?? KeepAwakeWhileOutputsRun;
         _runtime.LastUsedWindowChanged += OnLastUsedWindowChanged;
         _runtime.WindowClosed += OnWindowClosed;
@@ -127,6 +130,12 @@ internal sealed class MainWindows : IDisposable
         var entry = new MainWindowEntry(window, viewModel, _keepAwake(viewModel.EditorService));
         _windows.Add(entry);
         viewModel.EditorService.Window = window;
+        viewModel.EditorService.OpenSceneWindow = scene => OpenSceneWindow(entry, scene);
+        viewModel.EditorService.ShowSceneWindow = static scene =>
+        {
+            if (scene.Window is { IsVisible: true } sceneWindow)
+                BringToFront(sceneWindow);
+        };
         if (_lifetime is not null && ReferenceEquals(_runtime.LastUsedWindow, viewModel))
             _lifetime.MainWindow = window;
 
@@ -156,8 +165,45 @@ internal sealed class MainWindows : IDisposable
     private void Remove(MainWindowEntry entry)
     {
         _windows.Remove(entry);
-        entry.ViewModel.EditorService.Window = null;
+        EditorService editors = entry.ViewModel.EditorService;
+        editors.Window = null;
+        editors.OpenSceneWindow = null;
+        editors.ShowSceneWindow = null;
+        // Its scenes go with it: their windows belong to it, though not owned by it.
+        foreach (SceneWindow sceneWindow in entry.SceneWindows.ToArray())
+            sceneWindow.CloseWithMainWindow();
         entry.Dispose();
+    }
+
+    // The window of a scene that has just left the main window of entry, beside it. Null when that one is closing.
+    private SceneWindow? OpenSceneWindow(MainWindowEntry entry, SceneInItsOwnWindow scene)
+    {
+        if (!_windows.Contains(entry) || !_runtime.IsOpen(entry.ViewModel) || entry.ViewModel.IsClosing)
+            return null;
+
+        // The editor area of the main window has let go of the editor, and its layout has to end before the editor is shown
+        // anywhere else.
+        entry.Window.UpdateLayout();
+        var viewModel = new SceneWindowViewModel(entry.ViewModel, scene);
+        SceneWindow window = _createSceneWindow();
+        window.MainWindow = entry.Window;
+        HostServices.SetFrom(window, entry.ViewModel.Services);
+        WindowFocusGuard.Add(window);
+        window.DataContext = viewModel;
+        scene.Window = window;
+        entry.SceneWindows.Add(window);
+        window.Closed += (_, _) =>
+        {
+            entry.SceneWindows.Remove(window);
+            if (ReferenceEquals(scene.Window, window))
+                scene.Window = null;
+            window.DataContext = null;
+            viewModel.Dispose();
+        };
+        WindowPlacement.PlaceBeside(
+            window, entry.Window, _windows.Select(static other => other.Window).Concat(entry.SceneWindows).Where(other => other != window));
+        window.Show();
+        return window;
     }
 
     // The window that shows viewModel, or null before it is made and once it has closed.
@@ -166,6 +212,9 @@ internal sealed class MainWindows : IDisposable
 
     // The view of a main window that shows its notifications and its tutorials. Null for a window without one, as in a test.
     public static MainView? FindMainView(Window window) => window.Content as MainView;
+
+    // The view that shows the notifications of a window: that of a main window or of the window of a scene.
+    public static INotificationHost? FindNotificationHost(Window window) => window.Content as INotificationHost;
 
     // Where what belongs to the application shows its notifications: the window used last. With none open any more that is the
     // last one, for as long as it drains.
@@ -214,7 +263,8 @@ internal sealed class MainWindows : IDisposable
     }
 
     // The main window that window is, or belongs to: tool windows, the settings and the extensions are owned by it. The
-    // presentation window has no owner, and knows the window it was opened from. Null for any other window.
+    // presentation window and the window of a scene have no owner, and know the window they belong to. Null for any other
+    // window.
     private MainWindowEntry? FindMainWindow(Window window)
     {
         WindowBase? current = window;
@@ -223,7 +273,12 @@ internal sealed class MainWindows : IDisposable
             if (_windows.Find(entry => ReferenceEquals(entry.Window, current)) is { } main)
                 return main;
 
-            current = current is PresentationWindow presentation ? presentation.EditorWindow : current.Owner;
+            current = current switch
+            {
+                PresentationWindow presentation => presentation.EditorWindow,
+                SceneWindow scene => scene.MainWindow,
+                _ => current.Owner,
+            };
         }
 
         return null;
@@ -287,7 +342,8 @@ internal sealed class MainWindows : IDisposable
             if (items.FirstOrDefault(item => item?.Uri is { IsFile: true } uri
                                              && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, file)) is { } found)
             {
-                editors.ActivateTabItem(found);
+                // A scene in a window of its own brings that one to the front.
+                editors.ShowTabItem(found);
             }
             else
             {
@@ -372,6 +428,9 @@ internal sealed class MainWindows : IDisposable
         public MainViewModel ViewModel { get; } = viewModel;
 
         public CancellationToken Closed => _closed.Token;
+
+        // The windows of its scenes that it shows apart.
+        public List<SceneWindow> SceneWindows { get; } = [];
 
         public void Dispose()
         {

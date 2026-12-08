@@ -51,7 +51,7 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         TrackWindows(Lifetime);
         Runtime.RegisterExitHandler(Lifetime);
         Lifetime.ShutdownRequested += OnShutdownRequested;
-        Windows = new MainWindows(Runtime, Lifetime, CreateWindow, keepAwake ?? (static _ => Disposable.Empty));
+        Windows = new MainWindows(Runtime, Lifetime, CreateWindow, keepAwake ?? (static _ => Disposable.Empty), CreateSceneWindow);
         if (asInApp)
             Runtime.LastUsedWindowChanged += _ => FollowMainWindow();
     }
@@ -71,6 +71,9 @@ internal sealed class ShownMainWindows : IAsyncDisposable
 
     // Every window that was made.
     public List<Window> Made { get; } = [];
+
+    // Called with each window of a scene once it is made, before it opens.
+    public Action<SceneWindow>? SceneWindowCreated { get; set; }
 
     // The windows opened first to last.
     public MainViewModel this[int index] => _opened[index].ViewModel;
@@ -230,6 +233,13 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         if (!_withViews)
             window.Content = null;
         Made.Add(window);
+        return window;
+    }
+
+    private SceneWindow CreateSceneWindow()
+    {
+        SceneWindow window = HeadlessAppWindow.Create(static () => new SceneWindow());
+        SceneWindowCreated?.Invoke(window);
         return window;
     }
 
