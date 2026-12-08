@@ -90,8 +90,15 @@ internal sealed partial class WindowCommandHandlers
     // Beside the main window, also when the command comes from one of its tool windows. Nothing opens while Beutl exits.
     private void OpenNewWindow() => _main.OpenWindowBeside();
 
-    // As the close button of the window does, which asks about what runs and is unsaved in it. The last one quits.
-    private void CloseWindow() => (TopLevel.GetTopLevel(_view) as Window)?.Close();
+    // As the close button of the window does, which asks about what runs and is unsaved in it. The last one quits. On macOS a
+    // floating tool window shows the menu of its main window, and the command then closes the window the user is in.
+    private void CloseWindow()
+    {
+        if (TopLevel.GetTopLevel(_view) is not Window main)
+            return;
+
+        (main.OwnedWindows.FirstOrDefault(static owned => owned.IsActive) ?? main).Close();
+    }
 
     private void MinimizeWindow()
     {
