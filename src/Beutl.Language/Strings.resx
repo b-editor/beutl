@@ -3890,7 +3890,7 @@ when history recording is enabled.</value>
     <value>Filter URLs (HTTPS, one per line)</value>
   </data>
   <data name="BrowserAdBlockCompatibility" xml:space="preserve">
-    <value>Supports EasyList with some rule limitations. Updates are manual.</value>
+    <value>Supports EasyList with some rule limitations. Lists update automatically when older than a day.</value>
   </data>
   <data name="BrowserAdBlockUpdate" xml:space="preserve">
     <value>Update filters</value>

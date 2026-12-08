@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Beutl.Editor.Components.WebBrowserTab;
 
@@ -10,6 +11,13 @@ internal static class BrowserAdBlockTestRules
     // The production request and regex deadlines are covered by the matching budget tests.
     internal static BrowserAdBlockRules Parse(string text, TimeProvider? timeProvider = null) =>
         BrowserAdBlockRules.Parse(text, timeProvider ?? new FrozenTimeProvider(), Regex.InfiniteMatchTimeout);
+
+    // Writes the cache file as the store keeps it, with the age the test needs.
+    internal static async Task SeedCacheAsync(string path, string[] urls, string text, DateTimeOffset updatedAt)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { Version = 1, Urls = urls, UpdatedAt = updatedAt, Text = text }));
+    }
 
     internal sealed class FrozenTimeProvider : TimeProvider
     {

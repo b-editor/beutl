@@ -3854,7 +3854,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>过滤规则 URL（HTTPS，每行一个）</value>
   </data>
   <data name="BrowserAdBlockCompatibility" xml:space="preserve">
-    <value>支持 EasyList，但部分规则受限。需手动更新。</value>
+    <value>支持 EasyList，但部分规则受限。超过一天的列表会自动更新。</value>
   </data>
   <data name="BrowserAdBlockUpdate" xml:space="preserve">
     <value>更新过滤规则</value>

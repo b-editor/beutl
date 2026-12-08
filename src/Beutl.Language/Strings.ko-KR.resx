@@ -3854,7 +3854,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>필터 URL (HTTPS, 한 줄에 하나)</value>
   </data>
   <data name="BrowserAdBlockCompatibility" xml:space="preserve">
-    <value>일부 규칙에 제한이 있는 EasyList를 지원합니다. 업데이트는 수동입니다.</value>
+    <value>일부 규칙에 제한이 있는 EasyList를 지원합니다. 하루가 지난 목록은 자동으로 업데이트됩니다.</value>
   </data>
   <data name="BrowserAdBlockUpdate" xml:space="preserve">
     <value>필터 업데이트</value>
