@@ -217,6 +217,46 @@ public class BrowserAdBlockTests
         finally { Directory.Delete(root, true); }
     }
 
+    [AvaloniaTest]
+    public async Task ReplaceSettingsChangingAdBlockListUrlsStartsNewFilterLoad()
+    {
+        string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        const string otherUrl = "https://lists.example/custom.txt";
+        var requested = new List<string>();
+        using var client = new HttpClient(new BrowserAdBlockTestRules.FilterResponseHandler(uri =>
+        {
+            requested.Add(uri.AbsoluteUri);
+            return uri.AbsoluteUri == otherUrl ? "||custom-ad.example^\n" : "||default-ad.example^\n";
+        }));
+        var store = new BrowserAdBlockFilterStore(Path.Combine(root, "filters.json"), client);
+        try
+        {
+            var profile = new BrowserProfile(Path.Combine(root, "profile.json"), adBlockFilters: store);
+            profile.UpdateSettings(BrowserSearchEngine.Google, true, true, blockAds: true);
+            var webView = new NativeWebView();
+            var applied = new List<BrowserAdBlockRules>();
+            var secondApplied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var session = new BrowserAdBlockSession(webView, profile, new Uri("https://publisher.test/"), _ => Assert.Fail(),
+                (_, rules) =>
+                {
+                    applied.Add(rules);
+                    if (applied.Count == 2) secondApplied.TrySetResult();
+                    return Task.FromResult<IBrowserAdBlockBackend>(new FakeBackend());
+                });
+            session.Attach(new PlatformHandle((nint)1, "test"));
+            await store.GetAsync(profile.AdBlockListUrls);
+            Assert.That(applied, Has.Count.EqualTo(1));
+
+            bool replaced = profile.ReplaceSettings(BrowserSearchEngine.Google, true, true, blockAds: true, [otherUrl]);
+            Assert.That(replaced, Is.True);
+
+            await secondApplied.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.That(requested, Does.Contain(otherUrl));
+            Assert.That(applied, Has.Count.EqualTo(2));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     private sealed class FakeBackend : IBrowserAdBlockBackend
     {
         internal bool Enabled, Disposed;
