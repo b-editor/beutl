@@ -288,8 +288,9 @@ public sealed partial class PackageManager : IBeutlApiResource
         return
         [
             .. DevelopmentExtensions.GetLatest(DevelopmentExtensions.Root)
-                .Where(development => !sideloads.Any(package =>
-                    StringComparer.OrdinalIgnoreCase.Equals(package.Name, development.Name)))
+                .Where(development => !installedPackageRepository.GetLocalPackages(development.Name).Any()
+                                      && !sideloads.Any(package =>
+                                          StringComparer.OrdinalIgnoreCase.Equals(package.Name, development.Name)))
         ];
     }
 

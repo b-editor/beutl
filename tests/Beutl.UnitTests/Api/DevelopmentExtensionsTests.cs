@@ -44,6 +44,18 @@ public class DevelopmentExtensionsTests
         });
     }
 
+    // A copy that failed partway is left under a name the newest-copy lookup passes over.
+    [Test]
+    public void A_partial_copy_is_never_the_latest()
+    {
+        string complete = DevelopmentExtensions.CopyBuild(_root, _build, "Probe");
+        string partial = Path.Combine(_root, "Probe", "99999999999999999-zzzzzzzz.partial", "Probe");
+        Directory.CreateDirectory(partial);
+        File.WriteAllText(Path.Combine(partial, "Probe.dll"), "broken");
+
+        Assert.That(DevelopmentExtensions.GetLatest(_root).Single().InstalledPath, Is.EqualTo(complete));
+    }
+
     [Test]
     public void Older_copies_go_and_those_kept_stay()
     {

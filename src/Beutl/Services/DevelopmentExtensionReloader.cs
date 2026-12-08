@@ -146,7 +146,8 @@ internal sealed class DevelopmentExtensionReloader(
         if (report.LoadError is null) keep.Add(copy);
         if (old?.InstalledPath is { } oldCopy && (!report.OldBuildCollected || report.LoadError is not null))
             keep.Add(oldCopy);
-        _ = Task.Run(() => DevelopmentExtensions.DeleteCopiesExcept(_root, name, keep));
+        // Inside the reload's gate, so it never sees the copy of a reload that follows.
+        await Task.Run(() => DevelopmentExtensions.DeleteCopiesExcept(_root, name, keep));
         Notify(report);
         return report;
     }

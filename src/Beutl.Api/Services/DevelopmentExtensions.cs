@@ -11,13 +11,34 @@ internal static class DevelopmentExtensions
 
     public static string Root => Path.Combine(Helper.SideLoadsPath, FolderName);
 
-    // Copies the build output to a new folder and returns the folder to load.
+    private const string PartialSuffix = ".partial";
+
+    // Copies the build output to a new folder and returns the folder to load. The copy is written under another name
+    // and moved into place once complete, so a failed copy is never taken for the newest build.
     public static string CopyBuild(string root, string buildOutput, string name)
     {
         // Sortable, so the newest copy is the last by name.
-        string copy = Path.Combine(root, name, $"{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}"[..26], name);
-        CopyDirectory(buildOutput, copy);
-        return copy;
+        string id = $"{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}"[..26];
+        string partial = Path.Combine(root, name, id + PartialSuffix);
+        try
+        {
+            CopyDirectory(buildOutput, Path.Combine(partial, name));
+            Directory.Move(partial, Path.Combine(root, name, id));
+        }
+        catch
+        {
+            try
+            {
+                if (Directory.Exists(partial)) Directory.Delete(partial, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            throw;
+        }
+
+        return Path.Combine(root, name, id, name);
     }
 
     // The newest copy of each development build, as a sideload.
@@ -29,6 +50,7 @@ internal static class DevelopmentExtensions
         {
             string name = Path.GetFileName(nameFolder);
             string? latest = Directory.GetDirectories(nameFolder)
+                .Where(copy => !copy.EndsWith(PartialSuffix, StringComparison.Ordinal))
                 .Select(copy => Path.Combine(copy, name))
                 .Where(folder => File.Exists(Path.Combine(folder, $"{name}.dll")))
                 .OrderBy(folder => folder, StringComparer.Ordinal)
