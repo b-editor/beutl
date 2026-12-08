@@ -208,17 +208,17 @@ internal sealed class MainWindows : IDisposable
         else
             WindowPlacement.PlaceBeside(window, entry.Window, others);
 
-        // It leaves the keyboard to the main window, where the user asked for it or opened the project. The user goes to it as
-        // to any other window.
+        // One that the user opens takes the keyboard, as any new window does. One that opens again with its project leaves it to
+        // the main window, where the user opened the project, and the user goes to it as to any other window.
         bool mainWasActive = entry.Window.IsActive;
         bool showActivated = window.ShowActivated;
-        window.ShowActivated = false;
+        if (scene.Saved is not null)
+            window.ShowActivated = false;
         window.Show();
         window.ShowActivated = showActivated;
         WindowPlacement.ApplySavedState(window, saved);
         // Windows activates a window that it maximizes, with no way to keep it in the background. The project opened in the
-        // main window, which keeps the keyboard. One that the user opens, maximized beside a maximized main window, stays in
-        // front, where the user asked for it.
+        // main window, which keeps the keyboard.
         if (scene.Saved is not null && mainWasActive && !entry.Window.IsActive)
             entry.Window.Activate();
 
