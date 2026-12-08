@@ -26,6 +26,9 @@ internal sealed class DevelopmentExtensionReloader(
     private static readonly SemaphoreSlim s_gate = new(1, 1);
     private readonly string _root = developmentRoot ?? DevelopmentExtensions.Root;
 
+    // Where the copies of the development builds are.
+    internal string Root => _root;
+
     public async Task<DevelopmentReloadReport> ReloadAsync(
         string buildOutput, string? name = null, CancellationToken cancellationToken = default)
     {
@@ -51,6 +54,54 @@ internal sealed class DevelopmentExtensionReloader(
         {
             s_gate.Release();
         }
+    }
+
+    // Removes a development build, as the extension settings do (b-editor/beutl#5431). A loaded build unloads as it
+    // does for a reload, but no new build follows: its objects stay as fallbacks and its tool tabs close. Then its
+    // copies are deleted, so it no longer loads at startup.
+    public async Task<DevelopmentRemoveReport> RemoveAsync(string name, CancellationToken cancellationToken = default)
+    {
+        if (!IsPlainName(name))
+            throw new DevelopmentReloadException("build_not_found", $"'{name}' is not an assembly name.");
+
+        await s_gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Dispatcher.UIThread.InvokeAsync(() => RemoveOnUiThreadAsync(name));
+        }
+        finally
+        {
+            s_gate.Release();
+        }
+    }
+
+    private async Task<DevelopmentRemoveReport> RemoveOnUiThreadAsync(string name)
+    {
+        LocalPackage? old = packages.FindLoadedPackage(name)
+            .SingleOrDefault(package => DevelopmentExtensions.IsDevelopmentBuild(_root, package));
+        var report = new DevelopmentRemoveReport { Name = name, WasLoaded = old is not null, OldBuildCollected = true };
+        if (old is not null)
+        {
+            WeakReference oldContext = HoldTabs(old, out HeldToolTabs tabs);
+            await packages.Unload(old);
+            if (packages.FindLoadedPackage(name).Contains(old))
+            {
+                LoadedToolTabSwap.PutBack(tabs);
+                throw new DevelopmentReloadException(
+                    "extension_unload_failed", $"'{name}' could not be unloaded; see the Beutl log.");
+            }
+
+            (report.ObjectsTakenOut, report.ObjectsNotTakenOut, report.HistoriesCleared) =
+                await TakeOutObjectsAsync(oldContext);
+            // With the extension gone, every held tab closes in its place.
+            report.TabsClosed = LoadedToolTabSwap.PutBack(tabs).Count;
+            report.OldBuildCollected = await IsCollectedAsync(oldContext);
+        }
+
+        // A copy still in memory cannot be deleted on Windows; it is marked so that it does not load at the next start.
+        await Task.Run(() => DevelopmentExtensions.DeleteAll(_root, name));
+        NotifyRemoved(report);
+        return report;
     }
 
     private static bool IsPlainName(string name)
@@ -237,6 +288,17 @@ internal sealed class DevelopmentExtensionReloader(
         }
     }
 
+    private void NotifyRemoved(DevelopmentRemoveReport report)
+    {
+        notifications?.ShowInformation(
+            ExtensionsStrings.PackageInstaller,
+            string.Format(
+                report.HistoriesCleared > 0
+                    ? ExtensionsStrings.DevelopmentBuild_RemovedHistoryCleared
+                    : ExtensionsStrings.DevelopmentBuild_Removed,
+                report.Name));
+    }
+
     private static string[] TypeNames(IEnumerable<ICoreSerializable> objects)
         => [.. objects.Select(obj => obj is IFallback fallback && fallback.TryGetTypeName(out string? typeName)
             ? typeName
@@ -272,6 +334,24 @@ internal sealed class DevelopmentReloadReport
     public int HistoriesCleared { get; set; }
 
     public string? LoadError { get; set; }
+}
+
+// What a removal did. A build that was not loaded, as after a start in the restricted mode, only had its copies deleted.
+internal sealed class DevelopmentRemoveReport
+{
+    public required string Name { get; init; }
+
+    public bool WasLoaded { get; init; }
+
+    public bool OldBuildCollected { get; set; }
+
+    public int ObjectsTakenOut { get; set; }
+
+    public IReadOnlyList<string> ObjectsNotTakenOut { get; set; } = [];
+
+    public int TabsClosed { get; set; }
+
+    public int HistoriesCleared { get; set; }
 }
 
 internal sealed class DevelopmentReloadException(string code, string message) : Exception(message)

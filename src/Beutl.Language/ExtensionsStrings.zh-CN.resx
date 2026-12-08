@@ -87,6 +87,21 @@
   <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
     <value>已从构建重新加载“{0}”。使用它的场景的撤销历史已清除。</value>
   </data>
+  <data name="DevelopmentBuilds" xml:space="preserve">
+    <value>开发版本</value>
+  </data>
+  <data name="DevelopmentBuilds_Description" xml:space="preserve">
+    <value>开发期间从构建文件夹加载的扩展。在你移除之前，每次启动 Beutl 时都会加载。</value>
+  </data>
+  <data name="DevelopmentBuild_Removed" xml:space="preserve">
+    <value>已移除 '{0}'，启动 Beutl 时不再加载。</value>
+  </data>
+  <data name="DevelopmentBuild_RemovedHistoryCleared" xml:space="preserve">
+    <value>已移除 '{0}'，启动 Beutl 时不再加载。其对象保留为占位符，使用它的场景的撤销历史已清除。</value>
+  </data>
+  <data name="DevelopmentBuild_RemoveFailed" xml:space="preserve">
+    <value>无法移除 '{0}'：{1}</value>
+  </data>
   <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
     <value>无法加载“{0}”的构建：{1} 在加载构建之前，其对象将保持为占位符，并且使用它的场景的撤销历史已清除。</value>
   </data>

@@ -87,6 +87,21 @@ Si la URL es sospechosa, te recomendamos que no la abras.</value>
   <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
     <value>'{0}' se volvió a cargar desde su compilación. Se borró el historial de deshacer de las escenas que lo usan.</value>
   </data>
+  <data name="DevelopmentBuilds" xml:space="preserve">
+    <value>Compilaciones de desarrollo</value>
+  </data>
+  <data name="DevelopmentBuilds_Description" xml:space="preserve">
+    <value>Extensiones cargadas desde sus carpetas de compilación mientras se desarrollan. Cada una se carga al iniciar Beutl hasta que la quites.</value>
+  </data>
+  <data name="DevelopmentBuild_Removed" xml:space="preserve">
+    <value>Se quitó '{0}' y ya no se carga al iniciar Beutl.</value>
+  </data>
+  <data name="DevelopmentBuild_RemovedHistoryCleared" xml:space="preserve">
+    <value>Se quitó '{0}' y ya no se carga al iniciar Beutl. Sus objetos quedan como marcadores de posición y se borró el historial de deshacer de las escenas que la usan.</value>
+  </data>
+  <data name="DevelopmentBuild_RemoveFailed" xml:space="preserve">
+    <value>No se pudo quitar '{0}': {1}</value>
+  </data>
   <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
     <value>No se pudo cargar la compilación de '{0}': {1} Sus objetos quedan como marcadores de posición hasta que se cargue una compilación, y se borró el historial de deshacer de las escenas que lo usan.</value>
   </data>

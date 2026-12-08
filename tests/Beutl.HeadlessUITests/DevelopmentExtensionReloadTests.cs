@@ -218,6 +218,58 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
         }
     }
 
+    // Removing a loaded build from the settings unloads it with no build after it: its effect stays as a fallback, its
+    // tab closes, its copies go, and it does not load at the next start (b-editor/beutl#5431).
+    [AvaloniaTest]
+    public async Task A_removed_build_unloads_and_no_longer_loads_at_startup()
+    {
+        string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"dev-remove-{Guid.NewGuid():N}");
+        string build = Compile(root, "v1");
+        string developmentRoot = Path.Combine(root, "dev");
+        PackageManager packages = CreatePackageManager();
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("dev-remove");
+        var reloader = new DevelopmentExtensionReloader(
+            packages, new InstalledPackageRepository(), TestShell.Editor, notifications: null, developmentRoot)
+        {
+            WaitForViews = () =>
+            {
+                HeadlessTestHelpers.Settle();
+                return Task.Delay(50);
+            },
+        };
+        try
+        {
+            await reloader.ReloadAsync(build);
+            (WeakReference context, string[] others) = await UseBuildAsync(packages, editor);
+
+            DevelopmentRemoveReport report = await reloader.RemoveAsync(Name);
+            DevelopmentRemoveReport again = await reloader.RemoveAsync(Name);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(report.WasLoaded, Is.True);
+                Assert.That(report.ObjectsTakenOut, Is.EqualTo(1));
+                Assert.That(report.TabsClosed, Is.EqualTo(1));
+                Assert.That(report.HistoriesCleared, Is.Positive);
+                Assert.That(report.OldBuildCollected, Is.True);
+                Assert.That(context.IsAlive, Is.False);
+                Assert.That(Effect(scene), Is.TypeOf<FallbackFilterEffect>());
+                Assert.That(packages.FindLoadedPackage(Name), Is.Empty);
+                Assert.That(OtherToolIds(editor), Is.EqualTo(others), "The other tabs stay as they were.");
+                Assert.That(editor.DockHost.Factory.EnumerateTools()
+                    .Any(tool => tool.ToolContext.Extension.Name == "DevProbeTab"), Is.False);
+                Assert.That(DevelopmentExtensions.List(developmentRoot), Is.Empty);
+                Assert.That(Directory.Exists(Path.Combine(developmentRoot, Name)), Is.False);
+                Assert.That(again.WasLoaded, Is.False, "Removing it again finds nothing to unload.");
+            });
+        }
+        finally
+        {
+            foreach (LocalPackage loaded in packages.FindLoadedPackage(Name)) await packages.Unload(loaded);
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     private static FilterEffect Effect(Scene scene)
         => ((FilterEffectGroup)scene.Children.Single().Objects.OfType<RectShape>().Single().FilterEffect.Value!)
             .Children.Single();
@@ -294,7 +346,7 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
         return output;
     }
 
-    private static PackageManager CreatePackageManager()
+    internal static PackageManager CreatePackageManager()
     {
         string files = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"dev-reload-files-{Guid.NewGuid():N}");
         Directory.CreateDirectory(files);

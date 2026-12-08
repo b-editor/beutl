@@ -354,6 +354,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             _beutlClients,
             ExtensionProvider,
             _app.AiPlanCoordinator,
-            _agentWorkspaceHost.RefreshProviders);
+            _agentWorkspaceHost.RefreshProviders,
+            _editorService);
     }
 }

@@ -79,6 +79,21 @@ URLが不審な場合、開かないことをお勧めします。</value>
   <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
     <value>'{0}' をビルドから再読み込みしました。これを使うシーンの元に戻す履歴は消去されました。</value>
   </data>
+  <data name="DevelopmentBuilds" xml:space="preserve">
+    <value>開発ビルド</value>
+  </data>
+  <data name="DevelopmentBuilds_Description" xml:space="preserve">
+    <value>開発中にビルドフォルダーから読み込んだ拡張機能です。削除するまで、Beutl の起動のたびに読み込まれます。</value>
+  </data>
+  <data name="DevelopmentBuild_Removed" xml:space="preserve">
+    <value>'{0}' を削除しました。今後は Beutl の起動時に読み込まれません。</value>
+  </data>
+  <data name="DevelopmentBuild_RemovedHistoryCleared" xml:space="preserve">
+    <value>'{0}' を削除しました。今後は Beutl の起動時に読み込まれません。そのオブジェクトはプレースホルダーのまま残り、これを使うシーンの元に戻す履歴は消去されました。</value>
+  </data>
+  <data name="DevelopmentBuild_RemoveFailed" xml:space="preserve">
+    <value>'{0}' を削除できませんでした: {1}</value>
+  </data>
   <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
     <value>'{0}' のビルドを読み込めませんでした: {1} ビルドを読み込めるまで、そのオブジェクトはプレースホルダーのままです。これを使うシーンの元に戻す履歴は消去されました。</value>
   </data>

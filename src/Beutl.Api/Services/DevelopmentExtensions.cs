@@ -13,8 +13,12 @@ internal static class DevelopmentExtensions
 
     private const string PartialSuffix = ".partial";
 
-    // Left in a copy that failed to load but could not be deleted, such as one whose files Windows still locks.
+    // Left in a copy that failed to load or was removed but could not be deleted, such as one whose files Windows still
+    // locks, so it never loads again.
     private const string FailedMarker = ".failed";
+
+    // Beside the copied build: the build output folder it was copied from, which the settings show.
+    private const string SourceFile = ".source";
 
     // Copies the build output to a new folder and returns the folder to load. The copy is written under another name
     // and moved into place once complete, so a failed copy is never taken for the newest build.
@@ -26,6 +30,7 @@ internal static class DevelopmentExtensions
         try
         {
             CopyDirectory(buildOutput, Path.Combine(partial, name));
+            File.WriteAllText(Path.Combine(partial, SourceFile), Path.GetFullPath(buildOutput));
             Directory.Move(partial, Path.Combine(root, name, id));
         }
         catch
@@ -46,23 +51,41 @@ internal static class DevelopmentExtensions
 
     // The newest copy of each development build, as a sideload.
     public static IReadOnlyList<LocalPackage> GetLatest(string root)
+        => [.. List(root).Select(build => Create(build.Name, build.Folder))];
+
+    // The development builds that load at the next start: the newest copy of each name, ordered by name.
+    public static IReadOnlyList<DevelopmentBuild> List(string root)
     {
         if (!Directory.Exists(root)) return [];
-        var list = new List<LocalPackage>();
-        foreach (string nameFolder in Directory.GetDirectories(root))
+        var list = new List<DevelopmentBuild>();
+        foreach (string nameFolder in Directory.GetDirectories(root).Order(StringComparer.Ordinal))
         {
             string name = Path.GetFileName(nameFolder);
             string? latest = Directory.GetDirectories(nameFolder)
                 .Where(copy => !copy.EndsWith(PartialSuffix, StringComparison.Ordinal)
-                               && !File.Exists(Path.Combine(copy, FailedMarker)))
-                .Select(copy => Path.Combine(copy, name))
-                .Where(folder => File.Exists(Path.Combine(folder, $"{name}.dll")))
-                .OrderBy(folder => folder, StringComparer.Ordinal)
+                               && !File.Exists(Path.Combine(copy, FailedMarker))
+                               && File.Exists(Path.Combine(copy, name, $"{name}.dll")))
+                .OrderBy(copy => copy, StringComparer.Ordinal)
                 .LastOrDefault();
-            if (latest is not null) list.Add(Create(name, latest));
+            if (latest is not null) list.Add(new DevelopmentBuild(name, Path.Combine(latest, name), ReadSource(latest)));
         }
 
         return list;
+    }
+
+    private static string? ReadSource(string copy)
+    {
+        try
+        {
+            string path = Path.Combine(copy, SourceFile);
+            if (!File.Exists(path)) return null;
+            string source = File.ReadAllText(path).Trim();
+            return source.Length > 0 ? source : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     public static LocalPackage Create(string name, string folder)
@@ -95,9 +118,27 @@ internal static class DevelopmentExtensions
 
     // Deletes a copy that failed to load, given as the folder CopyBuild returned. One that cannot be deleted yet is
     // marked, so it is never taken for the newest build; a later cleanup deletes it.
-    public static void DeleteFailedCopy(string copy)
+    public static void DeleteFailedCopy(string copy) => DeleteOrMark(Path.GetDirectoryName(copy)!);
+
+    // Deletes every copy of name, so that it does not load at the next start. A copy that cannot be deleted yet, such
+    // as one Windows still locks, is marked so that it never loads; a later reload or removal deletes it.
+    public static void DeleteAll(string root, string name)
     {
-        string folder = Path.GetDirectoryName(copy)!;
+        string nameFolder = Path.Combine(root, name);
+        if (!Directory.Exists(nameFolder)) return;
+        foreach (string copy in Directory.GetDirectories(nameFolder))
+            DeleteOrMark(copy);
+        try
+        {
+            if (!Directory.EnumerateFileSystemEntries(nameFolder).Any()) Directory.Delete(nameFolder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void DeleteOrMark(string folder)
+    {
         try
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
@@ -123,3 +164,7 @@ internal static class DevelopmentExtensions
             CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
     }
 }
+
+// A development build that loads at the next start. Folder is its newest copy, and BuildOutput the folder it was copied
+// from, unknown for a copy made before it was recorded.
+internal sealed record DevelopmentBuild(string Name, string Folder, string? BuildOutput);

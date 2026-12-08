@@ -87,6 +87,21 @@ If the URL is suspicious, we recommend that you do not open it.</value>
   <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
     <value>'{0}' was reloaded from its build. The undo history of the scenes that use it was cleared.</value>
   </data>
+  <data name="DevelopmentBuilds" xml:space="preserve">
+    <value>Development builds</value>
+  </data>
+  <data name="DevelopmentBuilds_Description" xml:space="preserve">
+    <value>Extensions loaded from their build folders while they are being made. Each loads when Beutl starts until you remove it.</value>
+  </data>
+  <data name="DevelopmentBuild_Removed" xml:space="preserve">
+    <value>'{0}' was removed and no longer loads when Beutl starts.</value>
+  </data>
+  <data name="DevelopmentBuild_RemovedHistoryCleared" xml:space="preserve">
+    <value>'{0}' was removed and no longer loads when Beutl starts. Its objects stay as placeholders, and the undo history of the scenes that use it was cleared.</value>
+  </data>
+  <data name="DevelopmentBuild_RemoveFailed" xml:space="preserve">
+    <value>'{0}' could not be removed: {1}</value>
+  </data>
   <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
     <value>The build of '{0}' could not be loaded: {1} Its objects stay as placeholders until a build loads, and the undo history of the scenes that use it was cleared.</value>
   </data>
