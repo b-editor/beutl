@@ -53,11 +53,12 @@ public sealed class ShaderGraphCacheTests
             };
             using ProgramCache<ShaderGraphPipeline> cache = ShaderGraphPipeline.CreateCache();
             Execute(graph, new(0, 0, 4, 4), cache: cache);
-            long creations = cache.Statistics.Creations;
+            long hits = cache.Statistics.Hits;
 
             Assert.That(() => Execute(new ShaderGraphDescription(graph.Resources, [invalid], graph.Output), new(0, 0, 4, 4), cache: cache),
                 Throws.InstanceOf<Exception>().With.Message.Contains(message));
-            Assert.That(cache.Statistics.Creations, Is.EqualTo(creations), "The invalid pass shares the valid one's pipeline.");
+            // A miss would throw the same message from the new pipeline's full validation.
+            Assert.That(cache.Statistics.Hits, Is.EqualTo(hits + 1), "The invalid pass reuses the valid one's pipeline.");
         });
     }
 
