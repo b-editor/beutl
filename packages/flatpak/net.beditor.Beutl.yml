@@ -42,7 +42,7 @@ modules:
       - install -Dm755 beutl-launcher.sh /app/bin/beutl
       - install -Dm644 net.beditor.Beutl.desktop /app/share/applications/net.beditor.Beutl.desktop
       - install -Dm644 net.beditor.Beutl.metainfo.xml /app/share/metainfo/net.beditor.Beutl.metainfo.xml
-      - install -Dm644 net.beditor.Beutl.svg /app/share/icons/hicolor/scalable/apps/net.beditor.Beutl.svg
+      - install -Dm644 net.beditor.Beutl.png /app/share/icons/hicolor/256x256/apps/net.beditor.Beutl.png
     sources:
       - type: dir
         path: sources/Beutl-linux-standalone
@@ -54,4 +54,4 @@ modules:
       - type: file
         path: net.beditor.Beutl.metainfo.xml
       - type: file
-        path: net.beditor.Beutl.svg
+        path: net.beditor.Beutl.png

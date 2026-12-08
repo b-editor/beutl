@@ -70,7 +70,7 @@ jobs:
           cat asset_metadata.json
 
       - name: Copy logo as Flatpak icon
-        run: cp assets/logos/logo.svg packages/flatpak/net.beditor.Beutl.svg
+        run: cp assets/logos/logo.png packages/flatpak/net.beditor.Beutl.png
 
       - name: Inject version and date into metainfo
         run: |

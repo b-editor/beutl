@@ -23,13 +23,7 @@
                 <Image Width="78"
                        Height="78"
                        RenderOptions.BitmapInterpolationMode="HighQuality"
-                       Source="avares://Beutl.Controls/Assets/logo.png">
-                    <Image.Clip>
-                        <EllipseGeometry RadiusX="39"
-                                         RadiusY="39"
-                                         Rect="0,0,78,78" />
-                    </Image.Clip>
-                </Image>
+                       Source="avares://Beutl.Controls/Assets/logo.png" />
 
                 <!--  The button stays at the bottom, and below the selector's row while that shows.  -->
                 <DockPanel Grid.Column="2">
