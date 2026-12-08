@@ -438,14 +438,21 @@ public partial class TextBlock : Drawable
         partial void PostReconcile(TextBlock obj, CompositionContext context)
         {
             var fill = Fill.Capture();
-            if (fill != _fillCache)
+            bool fillChanged = fill != _fillCache;
+            // The runs paint with the fill resource they were laid out with, so a fill changed in place, such as an
+            // animated color, needs only a redraw. A fill replaced by another lays the text out again.
+            if (fillChanged && !ReferenceEquals(fill?.Resource, _fillCache?.Resource))
             {
                 _isDirty = true;
             }
 
-            if (_isDirty)
+            if (_isDirty || fillChanged)
             {
                 Version++;
+            }
+
+            if (_isDirty)
+            {
                 _textPartLayout = null;
                 _verticalLayout?.Dispose();
                 _verticalLayout = null;
