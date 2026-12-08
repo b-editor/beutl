@@ -253,7 +253,8 @@ public sealed class ShaderGraphCacheTests
             Assert.That(RenderRed(renderer), Is.EqualTo(0.25f).Within(0.002));
             node.SetGraph(History(0.75, 0.5));
             Assert.That(RenderRed(renderer), Is.EqualTo(0.25f).Within(0.002));
-            Assert.That(renderer.ProgramCacheStatistics.Creations, Is.EqualTo(3));
+            // Update and display; the display pass renders straight into the output.
+            Assert.That(renderer.ProgramCacheStatistics.Creations, Is.EqualTo(2));
 
             static ShaderGraphDescription Color(ColorEncoding encoding) => ShaderGraphBuilder.Build(encoding, static (graph, color) =>
             {
@@ -275,7 +276,8 @@ public sealed class ShaderGraphCacheTests
             Assert.That(node.Cache.IsCached, Is.True);
             node.SetGraph(srgb);
             Assert.That(RenderRed(renderer), Is.EqualTo(0.214041f).Within(0.002));
-            Assert.That(renderer.ProgramCacheStatistics.Creations, Is.EqualTo(5));
+            // Paint and the color conversion, which renders straight into the output.
+            Assert.That(renderer.ProgramCacheStatistics.Creations, Is.EqualTo(4));
         });
     }
 

@@ -66,7 +66,7 @@ public sealed class ShaderGraphSpecializationTests
                 float[] pixels = Execute(Graph(shader), new(0, 0, 4, 4), cache: cache).Pixels;
                 Assert.That(pixels.Take(4), Is.EqualTo(new[] { red ?? 0.125f, red.HasValue ? 1f : 0, 0, 1 }));
             }
-            Assert.That(cache.Statistics.Creations, Is.EqualTo(4)); // Three variants plus the boundary copy.
+            Assert.That(cache.Statistics.Creations, Is.EqualTo(3)); // Three variants, each rendering straight into the output.
         });
     }
 

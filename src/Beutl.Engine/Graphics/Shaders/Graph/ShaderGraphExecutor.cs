@@ -139,6 +139,49 @@ internal static class ShaderGraphExecutor
             [new(0, selected, DescriptorType.CombinedImageSampler, ResourceAccess.Read, SamplerState.LinearClamp, false)],
             [new(0, s_result, AttachmentLoadOp.Clear)], mapping, BlendState.Replace, (3, 1, 1), false);
 
+    /// <summary>Whether the passes that write the selected image can write <paramref name="output"/> instead, because
+    /// the boundary conversion would copy it texel for texel and nothing else reads or partly writes it.</summary>
+    private static bool RendersIntoOutput(ShaderGraphDescription graph, ShaderGraphRegions regions,
+        ReadOnlySpan<Vector4> mapping, VulkanTexture2D output, ImageUsageFlags usage, ITexture2D source,
+        IReadOnlyList<(ITexture2D Texture, ShaderImageFrame Frame)>? externalImages)
+    {
+        ShaderImage selected = graph.Output.RenderingImage;
+        if (selected.IsInput || selected.IsView || !selected.IsAttachment || selected.Format != TextureFormat.RGBA16Float
+            || output.Format != TextureFormat.RGBA16Float || output.SampleCount != 1 || (usage & ~output.Usage) != 0
+            || mapping[0] != mapping[1] || regions.Frames[selected.Id].PixelSize != new PixelSize(output.Width, output.Height))
+            return false;
+        // The copy wrote the output after the passes' last read of every picture; a pass writing it may not.
+        if (IsOutput(source) || externalImages?.Any(image => IsOutput(image.Texture)) == true)
+            return false;
+        bool written = false;
+        for (int index = 0; index < graph.Passes.Length; index++)
+        {
+            ShaderPassDescription pass = graph.Passes[index];
+            if (pass.Transfer is { } transfer)
+            {
+                if (transfer.Destination is ShaderImage destination && destination.Root == selected
+                    || transfer.Source is ShaderImage read && read.Root == selected)
+                    return false;
+                continue;
+            }
+            if (pass.DepthAttachment?.Image.Root == selected
+                || pass.Bindings.Any(binding => !binding.Metadata && binding.Resource is ShaderImage image && image.Root == selected))
+                return false;
+            foreach (ShaderColorAttachment attachment in pass.Attachments)
+            {
+                if (attachment.Image.Root != selected)
+                    continue;
+                // A view of part of the image, or a pass the request leaves out, would leave texels the copy defines.
+                if (attachment.Image != selected || regions.PassRegions[index] is { IsEmpty: true })
+                    return false;
+                written = true;
+            }
+        }
+        return written;
+
+        bool IsOutput(ITexture2D input) => input is VulkanTexture2D texture && texture.ImageHandle.Handle == output.ImageHandle.Handle;
+    }
+
     /// <param name="requiredOutput">The part of the output <paramref name="output"/> covers, or null for all of it.</param>
     /// <param name="retainedImages">Where the execution takes images and buffers from and returns them to, so later
     /// executions skip the allocation; without it the execution disposes them.</param>
@@ -166,6 +209,8 @@ internal static class ShaderGraphExecutor
         long peakBytes = 0, scheduledPixels = 0;
         int imageAllocations = 0, bufferAllocations = 0, reuses = 0, executedPasses = 0;
         bool completed = false, synchronizedRetained = false;
+        // Whether the passes render the selected image straight into the output, with no boundary conversion.
+        bool direct = false;
         ImageUsageFlags[] usages = [.. graph.ImageUsages];
         try
         {
@@ -206,7 +251,8 @@ internal static class ShaderGraphExecutor
                 }
             }
 
-            // The boundary conversion is also preflighted, before any authored pass executes.
+            // The boundary conversion is also preflighted, before any authored pass executes. When it would copy the
+            // selected image texel for texel, the passes that write that image write the output instead.
             ShaderImage selected = graph.Output.RenderingImage;
             Rect selectedRaster = frames[selected.Id].RasterBounds;
             PixelRect outputPixels = PixelRect.FromRect(outputBounds.Translate(gridOffset), scale);
@@ -219,10 +265,19 @@ internal static class ShaderGraphExecutor
                     outputPixels.Y / scale - gridOffset.Y - selectedRaster.Y,
                     outputPixels.Width / scale, outputPixels.Height / scale),
             ];
-            ShaderPassDescription copy = CopyPass(selected, [.. MemoryMarshal.AsBytes(mapping.AsSpan())]);
-            ProgramCacheLease<ShaderGraphPipeline> copyLease = acquireProgram(context, copy, s_copyIdentity);
-            leases.Add(copyLease);
-            copyLease.Program.Validate(copy);
+            direct = RendersIntoOutput(graph, regions, mapping, context.RequireOwned<VulkanTexture2D>(output, nameof(output)),
+                usages[selected.Id], source, externalImages);
+            ShaderPassDescription? copy = null;
+            ProgramCacheLease<ShaderGraphPipeline>? copyLease = null;
+            if (direct)
+                images.Add(selected.Id, output);
+            else
+            {
+                copy = CopyPass(selected, [.. MemoryMarshal.AsBytes(mapping.AsSpan())]);
+                copyLease = acquireProgram(context, copy, s_copyIdentity);
+                leases.Add(copyLease);
+                copyLease.Program.Validate(copy);
+            }
             parameters = ShaderGraphParameters.Create(context, graph, frames, retainedImages);
 
             BindInput((ShaderImage)graph.Resources[0], source);
@@ -271,9 +326,12 @@ internal static class ShaderGraphExecutor
 
             // Normalize the selected image into the renderer's linear-premultiplied RGBA target. All
             // intermediate formats remain untouched, including scalar data attachments.
-            Allocate(selected);
-            images.Add(-1, output);
-            copyLease.Program.Execute(copy, images, buffers, frames, parameters);
+            if (!direct)
+            {
+                Allocate(selected);
+                images.Add(-1, output);
+                copyLease!.Program.Execute(copy!, images, buffers, frames, parameters);
+            }
             completed = true;
             return new(leases.Count(lease => lease.IsCacheHit), executedPasses, peakBytes,
                 imageAllocations, bufferAllocations, reuses, scheduledPixels);
@@ -339,6 +397,9 @@ internal static class ShaderGraphExecutor
             if (resource is ShaderImage image)
             {
                 ShaderImage root = image.Root;
+                // The passes render the selected image straight into the output.
+                if (direct && root == graph.Output.RenderingImage)
+                    return;
                 if (!storage.TryGetValue(root.Id, out ShaderGraphImage? owner))
                 {
                     ImageDescription description = descriptions[root.Id];
