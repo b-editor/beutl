@@ -46,6 +46,21 @@ public sealed class EncodeStartRequest
     // Global settings
     public int ThreadCount { get; set; } = -1;
     public int Acceleration { get; set; }
+
+    // Names for the four shared buffers, chosen by the host so that it can remove them even when the worker dies
+    // before it acknowledges. The worker uses them only when all four are set; older hosts omit them, and the worker
+    // then names the buffers itself.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? VideoSharedMemoryName { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? VideoSharedMemoryName2 { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AudioSharedMemoryName { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AudioSharedMemoryName2 { get; set; }
 }
 
 public sealed class EncodeStartAckMessage

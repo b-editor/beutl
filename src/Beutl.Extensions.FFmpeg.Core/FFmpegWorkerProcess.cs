@@ -561,13 +561,23 @@ public sealed class FFmpegWorkerProcess : IDisposable
         }
     }
 
+    // Kill returns before the process is gone. Waiting for it keeps a caller that removes what the worker created from
+    // racing a worker that is still creating it. A kill takes milliseconds; a process still there after this is stuck
+    // in the kernel, where waiting longer would not help.
+    private static readonly TimeSpan s_killedExitTimeout = TimeSpan.FromSeconds(3);
+
     private static void KillAndDispose(Process process)
     {
         try
         {
             if (!process.HasExited)
             {
-                try { process.Kill(); }
+                try
+                {
+                    process.Kill();
+                    if (!process.WaitForExit(s_killedExitTimeout))
+                        s_logger.LogWarning("FFmpeg worker did not exit within {Timeout} of being killed", s_killedExitTimeout);
+                }
                 catch (InvalidOperationException) { }
                 catch (Exception ex)
                 {

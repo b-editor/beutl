@@ -221,6 +221,39 @@ public class EncodingCancellationTests
         Assert.That(Beutl.FFmpegWorker.Handlers.EncodingHandler.GetAudioBufferSize(request), Is.EqualTo(expectedBytes));
     }
 
+    // The host names the shared buffers, so that it can remove them should the worker die before it acknowledges (#5427).
+    [Test]
+    public void SharedMemoryNames_AreTheHostsWhenItSendsAllFour()
+    {
+        var request = new Beutl.FFmpegIpc.Protocol.Messages.EncodeStartRequest
+        {
+            VideoSharedMemoryName = "video-0",
+            VideoSharedMemoryName2 = "video-1",
+            AudioSharedMemoryName = "audio-0",
+            AudioSharedMemoryName2 = "audio-1",
+        };
+
+        Assert.That(Beutl.FFmpegWorker.Handlers.EncodingHandler.GetSharedMemoryNames(request, 7),
+            Is.EqualTo(("video-0", "video-1", "audio-0", "audio-1")));
+    }
+
+    // An older host sends no names; the worker then names all four buffers itself, and also when only some are sent.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void SharedMemoryNames_AreTheWorkersOwnWithoutAllFourFromTheHost(bool some)
+    {
+        var request = new Beutl.FFmpegIpc.Protocol.Messages.EncodeStartRequest
+        {
+            VideoSharedMemoryName = some ? "video-0" : null,
+            AudioSharedMemoryName = some ? "audio-0" : null,
+        };
+        string id = $"{Environment.ProcessId}-7";
+
+        Assert.That(Beutl.FFmpegWorker.Handlers.EncodingHandler.GetSharedMemoryNames(request, 7), Is.EqualTo((
+            $"beutl-ffmpeg-encode-video-{id}-0", $"beutl-ffmpeg-encode-video-{id}-1",
+            $"beutl-ffmpeg-encode-audio-{id}-0", $"beutl-ffmpeg-encode-audio-{id}-1")));
+    }
+
     [TestCase(6, 0x60fu)]
     [TestCase(8, 0xffu)]
     public void SelectChannelLayout_PrefersTheSpeakerMaskOverTheFirstMatchingCount(int channels, uint otherMask)

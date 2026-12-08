@@ -126,11 +126,28 @@ public sealed class SharedMemoryBuffer : IDisposable
         }
     }
 
-    internal static void TryUnlinkPosixBackingName(string? name)
+    /// <summary>
+    /// Removes what a buffer created under <paramref name="name"/> leaves behind when its creator dies before disposing
+    /// it: the POSIX shared memory name on macOS, and the backing file on Linux and in the macOS fallback. A Windows
+    /// section vanishes with its last handle, so nothing is left there. Mappings that are still open stay valid.
+    /// </summary>
+    internal static void TryRemoveBacking(string? name)
     {
-        if (OperatingSystem.IsMacOS() && !string.IsNullOrEmpty(name))
-        {
+        if (string.IsNullOrEmpty(name) || OperatingSystem.IsWindows())
+            return;
+
+        if (OperatingSystem.IsMacOS())
             _ = MacOsShm.ShmUnlink(ToMacOsPosixShmName(name));
+
+        // A name that is not a bare file name would reach outside the shared memory directory.
+        if (Path.GetFileName(name) != name)
+            return;
+
+        string filePath = GetSharedMemoryPath(name);
+        try { File.Delete(filePath); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Warning: Failed to delete shared memory file '{filePath}': {ex.Message}");
         }
     }
 

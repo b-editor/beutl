@@ -24,10 +24,8 @@ internal sealed class EncodingHandler
             var layout = new AudioChannelLayout(request.ProviderChannelCount, (AudioSpeakers)request.ProviderSpeakerMask);
             long audioBufferSize = GetAudioBufferSize(request);
 
-            string videoShmName0 = $"beutl-ffmpeg-encode-video-{Environment.ProcessId}-{msg.Id}-0";
-            string videoShmName1 = $"beutl-ffmpeg-encode-video-{Environment.ProcessId}-{msg.Id}-1";
-            string audioShmName0 = $"beutl-ffmpeg-encode-audio-{Environment.ProcessId}-{msg.Id}-0";
-            string audioShmName1 = $"beutl-ffmpeg-encode-audio-{Environment.ProcessId}-{msg.Id}-1";
+            (string videoShmName0, string videoShmName1, string audioShmName0, string audioShmName1) =
+                GetSharedMemoryNames(request, msg.Id);
 
             using var videoBuffer0 = SharedMemoryBuffer.Create(videoShmName0, videoBufferSize);
             using var videoBuffer1 = SharedMemoryBuffer.Create(videoShmName1, videoBufferSize);
@@ -104,6 +102,27 @@ internal sealed class EncodingHandler
 
     internal static long GetAudioBufferSize(EncodeStartRequest request)
         => checked(request.ProviderSampleRate * request.ProviderChannelCount * sizeof(float) + 64);
+
+    // The host names the buffers so that it can remove them should this process die before it acknowledges. An older
+    // host sends no names, and the worker names them itself.
+    internal static (string Video0, string Video1, string Audio0, string Audio1) GetSharedMemoryNames(
+        EncodeStartRequest request, int messageId)
+    {
+        if (request is
+            {
+                VideoSharedMemoryName: { Length: > 0 } video0,
+                VideoSharedMemoryName2: { Length: > 0 } video1,
+                AudioSharedMemoryName: { Length: > 0 } audio0,
+                AudioSharedMemoryName2: { Length: > 0 } audio1,
+            })
+        {
+            return (video0, video1, audio0, audio1);
+        }
+
+        string id = $"{Environment.ProcessId}-{messageId}";
+        return ($"beutl-ffmpeg-encode-video-{id}-0", $"beutl-ffmpeg-encode-video-{id}-1",
+            $"beutl-ffmpeg-encode-audio-{id}-0", $"beutl-ffmpeg-encode-audio-{id}-1");
+    }
 
     private static FFmpegEncodingController CreateController(EncodeStartRequest request)
     {
