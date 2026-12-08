@@ -15,7 +15,8 @@ internal sealed class ToolUsageTracker : IDisposable
 {
     private readonly CompositeDisposable _subscriptions = [];
     private readonly HashSet<object> _commands = new(ReferenceEqualityComparer.Instance);
-    private readonly IToolContext _context;
+    // Released on disposal: a tab a replaced layout leaves behind can keep its tracker (b-editor/beutl#5389).
+    private IToolContext? _context;
     private bool _interacted;
     internal string Tool { get; }
 
@@ -152,9 +153,13 @@ internal sealed class ToolUsageTracker : IDisposable
     private void RecordSetting(string feature, string mode)
     {
         // Skip initial layout restore and model-driven changes in background tabs.
-        if (_interacted && _context.IsSelected.Value)
+        if (_interacted && _context is { IsSelected.Value: true })
             UsageTelemetry.Current?.Record("tool.setting", Tool, feature + "." + mode);
     }
 
-    public void Dispose() => _subscriptions.Dispose();
+    public void Dispose()
+    {
+        _subscriptions.Dispose();
+        _context = null;
+    }
 }

@@ -39,6 +39,12 @@ public sealed class ToolTabContent : ContentControl
             return;
         }
 
+        if (dockable.IsDisposed)
+        {
+            Content = null;
+            return;
+        }
+
         if (GetOrCreateContent(dockable) is not { } control)
         {
             Content = CreateErrorContent();
@@ -68,6 +74,7 @@ public sealed class ToolTabContent : ContentControl
         var cm = AppHelper.GetContextCommandManager?.Invoke();
         cm?.Attach(control, extension);
         control.DataContext = dockable.ToolContext;
+        dockable.TrackContent(control);
         if (extension.ReuseContentAcrossActivation) dockable.ToolContent = control;
         return control;
     }

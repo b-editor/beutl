@@ -6,6 +6,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 using Beutl.Configuration;
 
@@ -46,6 +47,7 @@ public partial class Player : RangeBase
     private IDisposable? _currentTimeTextBoxTextSubscription;
     private Popup? _markerPopup;
     private ListBox? _markerListBox;
+    private ICommand? _watchedPlayButtonCommand;
     private IDisposable? _markersChangeSubscription;
     public event EventHandler<TimecodeSubmittedEventArgs>? CurrentTimeSubmitted;
 
@@ -145,6 +147,7 @@ public partial class Player : RangeBase
         if (_startButton != null)
             _startButton.Click += (s, e) => StartButtonCommand?.Execute(null);
 
+        UpdatePlayButtonIsEnabled();
         AttachCurrentTimeEditor();
         AttachFooterHost(e.NameScope.Find<Control>("PART_FooterHost"));
 
@@ -178,27 +181,50 @@ public partial class Player : RangeBase
         }
         else if (change.Property == PlayButtonCommandProperty)
         {
-            if (change.OldValue is ICommand oldValue)
-            {
-                oldValue.CanExecuteChanged -= OnPlayButtonCommandCanExecuteChanged;
-                if (_playButton != null)
-                    _playButton.IsEnabled = false;
-            }
-
-            if (change.NewValue is ICommand newValue)
-            {
-                newValue.CanExecuteChanged += OnPlayButtonCommandCanExecuteChanged;
-                if (_playButton != null)
-                    _playButton.IsEnabled = newValue.CanExecute(null);
-            }
+            WatchPlayButtonCommand(this.IsAttachedToVisualTree());
         }
+    }
+
+    // The command outlives the player: a player left in a replaced dock layout would stay in memory with every
+    // control around it if the command kept its handler. So it listens only while it is shown.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        WatchPlayButtonCommand(attached: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        WatchPlayButtonCommand(attached: false);
+    }
+
+    private void WatchPlayButtonCommand(bool attached)
+    {
+        ICommand? command = attached ? PlayButtonCommand : null;
+        if (!ReferenceEquals(_watchedPlayButtonCommand, command))
+        {
+            if (_watchedPlayButtonCommand != null)
+                _watchedPlayButtonCommand.CanExecuteChanged -= OnPlayButtonCommandCanExecuteChanged;
+
+            _watchedPlayButtonCommand = command;
+            if (command != null)
+                command.CanExecuteChanged += OnPlayButtonCommandCanExecuteChanged;
+        }
+
+        UpdatePlayButtonIsEnabled();
     }
 
     private void OnPlayButtonCommandCanExecuteChanged(object? sender, EventArgs e)
     {
-        if (_playButton != null && PlayButtonCommand != null)
+        UpdatePlayButtonIsEnabled();
+    }
+
+    private void UpdatePlayButtonIsEnabled()
+    {
+        if (_playButton != null)
         {
-            _playButton.IsEnabled = PlayButtonCommand.CanExecute(null);
+            _playButton.IsEnabled = PlayButtonCommand?.CanExecute(null) ?? false;
         }
     }
 }
