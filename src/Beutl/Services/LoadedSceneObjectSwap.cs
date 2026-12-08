@@ -31,10 +31,7 @@ internal static class LoadedSceneObjectSwap
         // without awaiting from here on, so no new one starts in between.
         while (true)
         {
-            tabs = [.. editors.EditorsOfEveryWindow
-                .SelectMany(service => service.Workspaces)
-                .SelectMany(workspace => workspace.TabItems)
-                .Distinct()];
+            tabs = editors.TabItemsOfEveryWindow;
             if (!tabs.Any(tab => tab.Context.Value is EditViewModel
                 { IsDisposingOrDisposed: false, HistoryManager.IsEditing: true }))
             {

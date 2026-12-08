@@ -143,6 +143,91 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         }
     }
 
+    // Releases the open tools whose extension belongs to a package that reloads, keeping their state, their place and
+    // their Id (b-editor/beutl#5385). The other tools stay as they are.
+    internal IReadOnlyList<HeldToolTab> HoldToolTabs(Func<Type, bool> belongsToExtension)
+    {
+        var held = new List<HeldToolTab>();
+        foreach (BeutlToolDockable tool in Factory.EnumerateTools()
+                     .Where(tool => belongsToExtension(tool.ToolContext.Extension.GetType()))
+                     .ToList())
+        {
+            JsonObject? state = new();
+            try
+            {
+                tool.ToolContext.WriteToJson(state);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to save tool state for '{ToolName}' before a reload ({SceneId})",
+                    tool.ToolContext.Extension.Name, _sceneId);
+                state = null;
+            }
+
+            string extensionType = TypeFormat.ToString(tool.ToolContext.Extension.GetType());
+            string name = tool.ToolContext.Extension.Name;
+            var dock = tool.Owner as IToolDock;
+            string id = tool.Id;
+            NewToolTabDockable? place = Factory.ReleaseForReload(tool);
+            held.Add(new HeldToolTab(extensionType, name, id, state, place, dock));
+        }
+
+        return held;
+    }
+
+    // Opens each held tool from the build now loaded, in its place, with its state and Id. Returns those whose
+    // extension the build no longer has; their places close.
+    internal IReadOnlyList<HeldToolTab> RestoreToolTabs(IReadOnlyList<HeldToolTab> held)
+    {
+        var missing = new List<HeldToolTab>();
+        foreach (HeldToolTab tab in held)
+        {
+            IToolContext? context = null;
+            if (TypeFormat.ToType(tab.ExtensionType) is { } type
+                && _editViewModel.ExtensionProvider.AllExtensions.FirstOrDefault(x => x.GetType() == type)
+                    is ToolTabExtension extension)
+            {
+                context = ExtensionGuard.Call(extension, _editViewModel.GetService<INotificationService>(),
+                    () => extension.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null);
+            }
+
+            if (context is null)
+            {
+                if (tab.Place?.Owner is not null) Factory.CloseDockable(tab.Place);
+                missing.Add(tab);
+                continue;
+            }
+
+            if (tab.State is { } state)
+            {
+                try
+                {
+                    context.ReadFromJson(state);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to restore tool state for '{ToolName}' after a reload ({SceneId})",
+                        tab.Name, _sceneId);
+                }
+            }
+
+            BeutlToolDockable? dockable = tab.Place?.Owner is not null
+                ? Factory.ReplaceNewToolTab(tab.Place, context, activate: false)
+                : OpenToolTab(context, tab.Dock, activate: false) ? FindDockable(context) : null;
+            if (dockable is null)
+            {
+                context.Dispose();
+                if (tab.Place?.Owner is not null) Factory.CloseDockable(tab.Place);
+                missing.Add(tab);
+                continue;
+            }
+
+            dockable.Id = tab.Id;
+        }
+
+        return missing;
+    }
+
     public void OpenDefaultTabs()
     {
         _logger.LogInformation("Opening default tabs ({SceneId})", _sceneId);
@@ -516,3 +601,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         EnsureDefaultLayout();
     }
 }
+
+// A tool released while its extension reloads. ExtensionType is the persisted name of its ToolTabExtension; Place is
+// the empty tab that holds its place, or null when it had none, and Dock the dock it was in.
+internal sealed record HeldToolTab(
+    string ExtensionType, string Name, string Id, JsonObject? State, NewToolTabDockable? Place, IToolDock? Dock);

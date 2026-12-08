@@ -538,18 +538,28 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
         return editViewModel.DockHost.ReplaceNewToolTab(newTab, extension);
     }
 
-    // Takes the empty tab's place: same dock, same position in the strip.
-    internal BeutlToolDockable? ReplaceNewToolTab(NewToolTabDockable newTab, IToolContext context)
+    // Takes the empty tab's place: same dock, same position in the strip. Without activate, the tool comes to the front
+    // of its dock only if the empty tab was there, and takes no focus.
+    internal BeutlToolDockable? ReplaceNewToolTab(NewToolTabDockable newTab, IToolContext context, bool activate = true)
     {
         if (newTab.Owner is not IDock { VisibleDockables: { } siblings } zone) return null;
         int index = siblings.IndexOf(newTab);
         if (index < 0) return null;
 
+        bool wasActive = ReferenceEquals(zone.ActiveDockable, newTab);
         var dockable = new BeutlToolDockable(context, editViewModel);
         // Insert before removing, so the dock never empties and collapses in between.
         InsertDockable(zone, dockable, index);
-        SetActiveDockable(dockable);
-        SetFocusedDockable(zone, dockable);
+        if (activate)
+        {
+            SetActiveDockable(dockable);
+            SetFocusedDockable(zone, dockable);
+        }
+        else if (wasActive)
+        {
+            SetActiveDockable(dockable);
+        }
+
         RemoveDockable(newTab, collapse: false);
         _anchorCacheDirty = true;
         return dockable;
@@ -616,6 +626,27 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
             ForgetRecycledContent(beutlToolDockable);
             beutlToolDockable.Dispose();
         }
+    }
+
+    // Releases a tool while its extension reloads (b-editor/beutl#5385). An empty tab takes its place in its dock's
+    // strip, so the dock neither empties nor collapses, and the new build's tool can take the empty tab's place. Null
+    // when the tool is not in a strip, such as a pinned one; it is then removed with nothing in its place.
+    internal NewToolTabDockable? ReleaseForReload(BeutlToolDockable tool)
+    {
+        _anchorCacheDirty = true;
+        NewToolTabDockable? place = null;
+        if (tool.Owner is IDock { VisibleDockables: { } siblings } zone && siblings.IndexOf(tool) is >= 0 and var index)
+        {
+            bool wasActive = ReferenceEquals(zone.ActiveDockable, tool);
+            place = new NewToolTabDockable(editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig);
+            InsertDockable(zone, place, index);
+            if (wasActive) SetActiveDockable(place);
+        }
+
+        RemoveDockable(tool, collapse: place is null);
+        ForgetRecycledContent(tool);
+        tool.Dispose();
+        return place;
     }
 
     // Dock keeps the content it built for each dockable until no DockControl shows the layout any more, and that
