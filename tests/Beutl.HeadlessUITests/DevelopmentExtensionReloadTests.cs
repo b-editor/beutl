@@ -29,7 +29,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class DevelopmentExtensionReloadTests
 {
-    private const string Name = "DevProbe";
+    internal const string Name = "DevProbe";
 
     private const string Source = """
 using System;
@@ -268,7 +268,7 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
             .Select(tool => tool.Id)];
 
     // Compiles a build of the probe extension into its own build output folder.
-    private static string Compile(string root, string version, bool broken = false)
+    internal static string Compile(string root, string version, bool broken = false)
     {
         string output = Path.Combine(root, "builds", version);
         Directory.CreateDirectory(output);

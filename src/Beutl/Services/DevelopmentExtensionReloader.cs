@@ -33,6 +33,9 @@ internal sealed class DevelopmentExtensionReloader(
         if (!Directory.Exists(buildOutput))
             throw new DevelopmentReloadException("build_not_found", $"The build output folder '{buildOutput}' does not exist.");
         name ??= InferName(buildOutput);
+        // The name becomes a folder under the development root, which copies and cleanups work in.
+        if (!IsPlainName(name))
+            throw new DevelopmentReloadException("build_not_found", $"'{name}' is not an assembly name.");
         if (!File.Exists(Path.Combine(buildOutput, $"{name}.dll")))
             throw new DevelopmentReloadException("build_not_found", $"'{name}.dll' is not in '{buildOutput}'.");
 
@@ -49,6 +52,13 @@ internal sealed class DevelopmentExtensionReloader(
             s_gate.Release();
         }
     }
+
+    private static bool IsPlainName(string name)
+        => name.Length > 0
+           && !name.StartsWith('.')
+           && Path.GetFileName(name) == name
+           && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+           && name.IndexOfAny(['/', '\\']) < 0;
 
     // The project's assembly: the one the build's deps.json is named after, or the only assembly in the folder.
     internal static string InferName(string buildOutput)
@@ -210,7 +220,12 @@ internal sealed class DevelopmentExtensionReloader(
         {
             notifications.ShowWarning(
                 ExtensionsStrings.PackageInstaller,
-                string.Format(ExtensionsStrings.DevelopmentBuild_LoadFailed, report.Name, report.LoadError));
+                string.Format(
+                    report.HistoriesCleared > 0
+                        ? ExtensionsStrings.DevelopmentBuild_LoadFailedHistoryCleared
+                        : ExtensionsStrings.DevelopmentBuild_LoadFailed,
+                    report.Name,
+                    report.LoadError));
         }
         else
         {

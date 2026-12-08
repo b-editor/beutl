@@ -79,6 +79,9 @@ URLが不審な場合、開かないことをお勧めします。</value>
   <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
     <value>'{0}' をビルドから再読み込みしました。これを使うシーンの元に戻す履歴は消去されました。</value>
   </data>
+  <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
+    <value>'{0}' のビルドを読み込めませんでした: {1} ビルドを読み込めるまで、そのオブジェクトはプレースホルダーのままです。これを使うシーンの元に戻す履歴は消去されました。</value>
+  </data>
   <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
     <value>'{0}' のビルドを読み込めませんでした: {1} ビルドを読み込めるまで、そのオブジェクトはプレースホルダーのままです。</value>
   </data>

@@ -87,6 +87,9 @@ Si la URL es sospechosa, te recomendamos que no la abras.</value>
   <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
     <value>'{0}' se volvió a cargar desde su compilación. Se borró el historial de deshacer de las escenas que lo usan.</value>
   </data>
+  <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
+    <value>No se pudo cargar la compilación de '{0}': {1} Sus objetos quedan como marcadores de posición hasta que se cargue una compilación, y se borró el historial de deshacer de las escenas que lo usan.</value>
+  </data>
   <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
     <value>No se pudo cargar la compilación de '{0}': {1} Sus objetos quedan como marcadores de posición hasta que se cargue una compilación.</value>
   </data>
