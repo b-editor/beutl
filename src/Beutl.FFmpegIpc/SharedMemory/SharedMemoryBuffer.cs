@@ -106,29 +106,13 @@ public sealed class SharedMemoryBuffer : IDisposable
 
     public unsafe byte* AcquirePointer()
     {
-        if (_accessor is not null)
-        {
-            byte* ptr = null;
-            _accessor.SafeMemoryMappedViewHandle.AcquirePointer(ref ptr);
-            return ptr;
-        }
-
-        if (!TryAddRef())
+        if (!TryAcquireLease(out byte* ptr))
             throw new ObjectDisposedException(nameof(SharedMemoryBuffer));
 
-        return (byte*)_posixPtr;
+        return ptr;
     }
 
-    public void ReleasePointer()
-    {
-        if (_accessor is not null)
-        {
-            _accessor.SafeMemoryMappedViewHandle.ReleasePointer();
-            return;
-        }
-
-        ReleaseRef();
-    }
+    public void ReleasePointer() => ReleaseLease();
 
     /// <summary>
     /// Unlinks the macOS POSIX shared memory directory entry once both endpoints have opened the mapping.

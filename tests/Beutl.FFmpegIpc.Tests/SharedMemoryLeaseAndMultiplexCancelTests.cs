@@ -25,10 +25,7 @@ public class SharedMemoryLeaseAndMultiplexCancelTests
             // while rejecting any new lease or pointer acquisition after disposal.
             opener.Dispose();
             Assert.That(opener.TryAcquireLease(out _), Is.False);
-            if (OperatingSystem.IsMacOS())
-            {
-                Assert.Throws<ObjectDisposedException>(() => opener.AcquirePointer());
-            }
+            Assert.Throws<ObjectDisposedException>(() => opener.AcquirePointer());
 
             byte[] readBack = new ReadOnlySpan<byte>(ptr, payload.Length).ToArray();
             Assert.That(readBack, Is.EqualTo(payload));
