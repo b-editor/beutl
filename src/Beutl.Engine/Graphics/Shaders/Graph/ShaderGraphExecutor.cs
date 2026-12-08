@@ -55,7 +55,7 @@ internal sealed class ShaderGraphParameters : IDisposable
 
     // Every metadata binding of one image reads the same frame, so one slot serves all of them.
     internal static ShaderGraphParameters? Create(VulkanContext context, ShaderGraphDescription graph,
-        IReadOnlyDictionary<int, ShaderImageFrame> frames)
+        IReadOnlyDictionary<int, ShaderImageFrame> frames, ShaderGraphImagePool? retained = null)
     {
         ulong alignment = Math.Max(1, context.Limits.MinUniformBufferOffsetAlignment);
         ulong stride = (ShaderImageFrame.ParameterSize + alignment - 1) / alignment * alignment;
@@ -70,8 +70,9 @@ internal sealed class ShaderGraphParameters : IDisposable
         var data = new byte[checked((int)((ulong)offsets.Count * stride))];
         foreach ((int image, ulong offset) in offsets)
             MemoryMarshal.AsBytes(frames[image].GetParameters().AsSpan()).CopyTo(data.AsSpan((int)offset));
-        var buffer = (VulkanBuffer)context.CreateBuffer((ulong)data.Length, BufferUsage.UniformBuffer,
-            MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
+        VulkanBuffer buffer = retained?.TakeBuffer(context, (ulong)data.Length, BufferUsage.UniformBuffer)
+            ?? (VulkanBuffer)context.CreateBuffer((ulong)data.Length, BufferUsage.UniformBuffer,
+                MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
         try
         {
             buffer.Upload<byte>(data);
@@ -84,6 +85,15 @@ internal sealed class ShaderGraphParameters : IDisposable
         return new(buffer, offsets);
     }
 
+    /// <summary>Returns the buffer to <paramref name="retained"/> for a later execution, or disposes it.</summary>
+    public void Release(ShaderGraphImagePool? retained)
+    {
+        if (retained is not null)
+            retained.ReturnBuffer(Buffer, BufferUsage.UniformBuffer);
+        else
+            Buffer.Dispose();
+    }
+
     public void Dispose() => Buffer.Dispose();
 }
 
@@ -91,6 +101,10 @@ internal static class ShaderGraphExecutor
 {
     // This is an active-allocation ceiling, not the target pool's retained-cache budget.
     internal const long MaximumTransientBytes = 256L * 1024 * 1024;
+
+    private const BufferUsage IntermediateBufferUsage = BufferUsage.StorageBuffer | BufferUsage.UniformBuffer
+        | BufferUsage.VertexBuffer | BufferUsage.IndexBuffer | BufferUsage.IndirectBuffer
+        | BufferUsage.TransferSource | BufferUsage.TransferDestination;
 
     internal static long EstimateImageBytes(ImageDescription description)
     {
@@ -125,9 +139,52 @@ internal static class ShaderGraphExecutor
             [new(0, selected, DescriptorType.CombinedImageSampler, ResourceAccess.Read, SamplerState.LinearClamp, false)],
             [new(0, s_result, AttachmentLoadOp.Clear)], mapping, BlendState.Replace, (3, 1, 1), false);
 
+    /// <summary>Whether the passes that write the selected image can write <paramref name="output"/> instead, because
+    /// the boundary conversion would copy it texel for texel and nothing else reads or partly writes it.</summary>
+    private static bool RendersIntoOutput(ShaderGraphDescription graph, ShaderGraphRegions regions,
+        ReadOnlySpan<Vector4> mapping, VulkanTexture2D output, ImageUsageFlags usage, ITexture2D source,
+        IReadOnlyList<(ITexture2D Texture, ShaderImageFrame Frame)>? externalImages)
+    {
+        ShaderImage selected = graph.Output.RenderingImage;
+        if (selected.IsInput || selected.IsView || !selected.IsAttachment || selected.Format != TextureFormat.RGBA16Float
+            || output.Format != TextureFormat.RGBA16Float || output.SampleCount != 1 || (usage & ~output.Usage) != 0
+            || mapping[0] != mapping[1] || regions.Frames[selected.Id].PixelSize != new PixelSize(output.Width, output.Height))
+            return false;
+        // The copy wrote the output after the passes' last read of every picture; a pass writing it may not.
+        if (IsOutput(source) || externalImages?.Any(image => IsOutput(image.Texture)) == true)
+            return false;
+        bool written = false;
+        for (int index = 0; index < graph.Passes.Length; index++)
+        {
+            ShaderPassDescription pass = graph.Passes[index];
+            if (pass.Transfer is { } transfer)
+            {
+                if (transfer.Destination is ShaderImage destination && destination.Root == selected
+                    || transfer.Source is ShaderImage read && read.Root == selected)
+                    return false;
+                continue;
+            }
+            if (pass.DepthAttachment?.Image.Root == selected
+                || pass.Bindings.Any(binding => !binding.Metadata && binding.Resource is ShaderImage image && image.Root == selected))
+                return false;
+            foreach (ShaderColorAttachment attachment in pass.Attachments)
+            {
+                if (attachment.Image.Root != selected)
+                    continue;
+                // A view of part of the image, or a pass the request leaves out, would leave texels the copy defines.
+                if (attachment.Image != selected || regions.PassRegions[index] is { IsEmpty: true })
+                    return false;
+                written = true;
+            }
+        }
+        return written;
+
+        bool IsOutput(ITexture2D input) => input is VulkanTexture2D texture && texture.ImageHandle.Handle == output.ImageHandle.Handle;
+    }
+
     /// <param name="requiredOutput">The part of the output <paramref name="output"/> covers, or null for all of it.</param>
-    /// <param name="retainedImages">Where the execution takes images from and returns them to, so later executions
-    /// skip the allocation; without it the execution disposes its images.</param>
+    /// <param name="retainedImages">Where the execution takes images and buffers from and returns them to, so later
+    /// executions skip the allocation; without it the execution disposes them.</param>
     /// <param name="externalImages">The pictures the graph declared besides the source, in that order.</param>
     public static ShaderGraphExecutionStatistics Execute(ShaderGraphDescription graph, ITexture2D source, ShaderImageFrame sourceFrame,
         ITexture2D output, float scale, Vector gridOffset, ShaderGraphProgramAcquirer acquireProgram, Rect? requiredOutput = null,
@@ -152,6 +209,8 @@ internal static class ShaderGraphExecutor
         long peakBytes = 0, scheduledPixels = 0;
         int imageAllocations = 0, bufferAllocations = 0, reuses = 0, executedPasses = 0;
         bool completed = false, synchronizedRetained = false;
+        // Whether the passes render the selected image straight into the output, with no boundary conversion.
+        bool direct = false;
         ImageUsageFlags[] usages = [.. graph.ImageUsages];
         try
         {
@@ -179,7 +238,9 @@ internal static class ShaderGraphExecutor
                 ProgramCacheLease<ShaderGraphPipeline> lease = acquireProgram(context, pass, graph.PassIdentities[index]!);
                 leases.Add(lease);
                 programs[index] = lease.Program;
-                lease.Program.Validate(pass);
+                // A pipeline the cache creates is validated in full for this pass; one it returns shares all but the arguments.
+                if (lease.IsCacheHit)
+                    lease.Program.ValidateArguments(pass);
                 ShaderImage[] attachments = pass.Attachments.Select(a => a.Image)
                     .Concat(pass.DepthAttachment is { } depth ? [depth.Image] : []).ToArray();
                 if (attachments.Length > 0)
@@ -192,7 +253,8 @@ internal static class ShaderGraphExecutor
                 }
             }
 
-            // The boundary conversion is also preflighted, before any authored pass executes.
+            // The boundary conversion is also preflighted, before any authored pass executes. When it would copy the
+            // selected image texel for texel, the passes that write that image write the output instead.
             ShaderImage selected = graph.Output.RenderingImage;
             Rect selectedRaster = frames[selected.Id].RasterBounds;
             PixelRect outputPixels = PixelRect.FromRect(outputBounds.Translate(gridOffset), scale);
@@ -205,11 +267,21 @@ internal static class ShaderGraphExecutor
                     outputPixels.Y / scale - gridOffset.Y - selectedRaster.Y,
                     outputPixels.Width / scale, outputPixels.Height / scale),
             ];
-            ShaderPassDescription copy = CopyPass(selected, [.. MemoryMarshal.AsBytes(mapping.AsSpan())]);
-            ProgramCacheLease<ShaderGraphPipeline> copyLease = acquireProgram(context, copy, s_copyIdentity);
-            leases.Add(copyLease);
-            copyLease.Program.Validate(copy);
-            parameters = ShaderGraphParameters.Create(context, graph, frames);
+            direct = RendersIntoOutput(graph, regions, mapping, context.RequireOwned<VulkanTexture2D>(output, nameof(output)),
+                usages[selected.Id], source, externalImages);
+            ShaderPassDescription? copy = null;
+            ProgramCacheLease<ShaderGraphPipeline>? copyLease = null;
+            if (direct)
+                images.Add(selected.Id, output);
+            else
+            {
+                copy = CopyPass(selected, [.. MemoryMarshal.AsBytes(mapping.AsSpan())]);
+                copyLease = acquireProgram(context, copy, s_copyIdentity);
+                leases.Add(copyLease);
+                if (copyLease.IsCacheHit)
+                    copyLease.Program.ValidateArguments(copy);
+            }
+            parameters = ShaderGraphParameters.Create(context, graph, frames, retainedImages);
 
             BindInput((ShaderImage)graph.Resources[0], source);
             foreach (ShaderImage external in graph.Resources.OfType<ShaderImage>())
@@ -257,9 +329,12 @@ internal static class ShaderGraphExecutor
 
             // Normalize the selected image into the renderer's linear-premultiplied RGBA target. All
             // intermediate formats remain untouched, including scalar data attachments.
-            Allocate(selected);
-            images.Add(-1, output);
-            copyLease.Program.Execute(copy, images, buffers, frames, parameters);
+            if (!direct)
+            {
+                Allocate(selected);
+                images.Add(-1, output);
+                copyLease!.Program.Execute(copy!, images, buffers, frames, parameters);
+            }
             completed = true;
             return new(leases.Count(lease => lease.IsCacheHit), executedPasses, peakBytes,
                 imageAllocations, bufferAllocations, reuses, scheduledPixels);
@@ -288,8 +363,16 @@ internal static class ShaderGraphExecutor
                     else
                         image.Dispose();
                 });
-                bufferPool.Release(static buffer => buffer.Dispose());
-                parameters?.Dispose();
+                // A buffer goes back only behind this execution's submission; the pool hands it out once that completes.
+                ShaderGraphImagePool? keptBuffers = completed ? retainedImages : null;
+                bufferPool.Release(buffer =>
+                {
+                    if (keptBuffers is not null)
+                        keptBuffers.ReturnBuffer(buffer, IntermediateBufferUsage);
+                    else
+                        buffer.Dispose();
+                });
+                parameters?.Release(keptBuffers);
                 foreach (ProgramCacheLease<ShaderGraphPipeline> lease in leases)
                     lease.Dispose();
             }
@@ -317,6 +400,9 @@ internal static class ShaderGraphExecutor
             if (resource is ShaderImage image)
             {
                 ShaderImage root = image.Root;
+                // The passes render the selected image straight into the output.
+                if (direct && root == graph.Output.RenderingImage)
+                    return;
                 if (!storage.TryGetValue(root.Id, out ShaderGraphImage? owner))
                 {
                     ImageDescription description = descriptions[root.Id];
@@ -356,12 +442,17 @@ internal static class ShaderGraphExecutor
                     ? bufferPool.Take(b => b.Size == (ulong)buffer.ByteLength) : null;
                 if (allocated is not null)
                     reuses++;
+                else if ((allocated = retainedImages?.TakeBuffer(context, (ulong)buffer.ByteLength, IntermediateBufferUsage)) is not null)
+                {
+                    // Every submission that used it has completed, so the host may write it and the device reuse it.
+                    bufferPool.Add(allocated);
+                    Admit(allocated.AllocationSize, buffer.Name);
+                    reuses++;
+                }
                 else
                 {
                     CheckBudget(buffer.ByteLength, buffer.Name);
-                    allocated = (VulkanBuffer)context.CreateBuffer((ulong)buffer.ByteLength,
-                        BufferUsage.StorageBuffer | BufferUsage.UniformBuffer | BufferUsage.VertexBuffer | BufferUsage.IndexBuffer
-                            | BufferUsage.IndirectBuffer | BufferUsage.TransferSource | BufferUsage.TransferDestination,
+                    allocated = (VulkanBuffer)context.CreateBuffer((ulong)buffer.ByteLength, IntermediateBufferUsage,
                         MemoryProperty.HostVisible | MemoryProperty.HostCoherent);
                     bufferPool.Add(allocated);
                     Admit(allocated.AllocationSize, buffer.Name);

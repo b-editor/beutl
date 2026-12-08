@@ -271,7 +271,7 @@ public sealed class ShaderGraphDrawingTests
                 alphas.Add(Render(graph, SourceBounds, cache: cache, sharedPool: pool)[3]);
             }
             Assert.That(alphas, Is.EquivalentTo(new[] { 0f, 1f }));
-            Assert.That(cache.Statistics.Creations, Is.EqualTo(3)); // two raster states and the shared output conversion
+            Assert.That(cache.Statistics.Creations, Is.EqualTo(2)); // two raster states, each rendering straight into the output
         });
     }
 

@@ -88,7 +88,8 @@ public sealed class ShaderGraphContractTests
                 Assert.That(Execute(graph, new(0, 0, 4, 2), cache: cache).Pixels[0], Is.EqualTo(expected).Within(0.002));
                 Assert.That(History(time, reset).OutputIdentity, Is.EqualTo(graph.OutputIdentity));
             }
-            Assert.That(cache.Statistics.Creations, Is.EqualTo(3), "Update, display and output programs are reused across seeks.");
+            Assert.That(cache.Statistics.Creations, Is.EqualTo(2),
+                "Update and display programs are reused across seeks, and display renders straight into the output.");
             Assert.That(History(0.75).OutputIdentity, Is.Not.EqualTo(History(0.5).OutputIdentity));
             Assert.That(History(0.75).OutputIdentity, Is.Not.EqualTo(History(0.75, 0.5).OutputIdentity));
         });

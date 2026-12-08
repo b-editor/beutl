@@ -51,7 +51,8 @@ public sealed class ShaderGraphRenderingTests
                 Assert.That(first[3], Is.EqualTo(1));
                 Assert.That(second[3], Is.EqualTo(1));
                 Assert.That(cache.Statistics.Creations, Is.EqualTo(creations));
-                Assert.That(cache.Statistics.Hits, Is.GreaterThanOrEqualTo(3));
+                // The compute and draw programs; the draw renders straight into the output.
+                Assert.That(cache.Statistics.Hits, Is.GreaterThanOrEqualTo(2));
             });
         });
     }
@@ -273,9 +274,10 @@ public sealed class ShaderGraphRenderingTests
                 Assert.That(first.Where((_, index) => index % 4 == 3), Has.All.EqualTo(1f));
                 Assert.That(first[0], Is.GreaterThan(first[1]));
                 Assert.That(second, Is.EqualTo(first));
-                Assert.That(creations, Is.EqualTo(2));
+                // The one pass renders straight into the output, so no conversion program is compiled.
+                Assert.That(creations, Is.EqualTo(1));
                 Assert.That(cache.Statistics.Creations, Is.EqualTo(creations));
-                Assert.That(cache.Statistics.Hits, Is.GreaterThanOrEqualTo(2));
+                Assert.That(cache.Statistics.Hits, Is.GreaterThanOrEqualTo(1));
             });
         });
     }

@@ -180,8 +180,17 @@ public sealed class ShaderGraphPartialImageTests
                         int index = ((y - output.Y) * output.Width + x - output.X) * 4 + channel;
                         Assert.That(part.Pixels[index], Is.EqualTo(whole.Pixels[index]).Within(0.002), $"({x}, {y}), {channel}");
                     }
-            Assert.That(part.Statistics.PeakResourceBytes, Is.LessThan(whole.Statistics.PeakResourceBytes));
+            Assert.That(part.Statistics.PeakResourceBytes, Is.LessThan(PeakOfAlmostWhole(graph, source, scale)));
         });
+    }
+
+    // The whole renders its selected image straight into the output, while a part converts it into its smaller target.
+    // A request for all but the last columns converts it too and allocates every image the whole would otherwise hold.
+    private static long PeakOfAlmostWhole(ShaderGraphDescription graph, Rect source, float scale = 1)
+    {
+        Rect bounds = graph.TransformBounds(source);
+        Rect almostWhole = new(bounds.X, bounds.Y, bounds.Width - 4 / scale, bounds.Height);
+        return Execute(graph, source, scale, almostWhole).Statistics.PeakResourceBytes;
     }
 
     private static readonly ShaderProgram s_positions = ShaderProgram.Fullscreen(new ShaderSource("""
@@ -435,10 +444,9 @@ public sealed class ShaderGraphPartialImageTests
             });
             Rect source = new(0, 0, 640, 320);
 
-            var whole = Execute(graph, source);
             var part = Execute(graph, source, region: new(100, 50, 20, 20));
 
-            Assert.That(part.Statistics.PeakResourceBytes, Is.EqualTo(whole.Statistics.PeakResourceBytes));
+            Assert.That(part.Statistics.PeakResourceBytes, Is.EqualTo(PeakOfAlmostWhole(graph, source)));
             Assert.That(graph.ClampWorkingScale(source, 1, default, required: Rect.Empty), Is.EqualTo(graph.ClampWorkingScale(source, 1, default)));
         });
     }

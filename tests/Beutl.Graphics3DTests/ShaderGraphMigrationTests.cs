@@ -52,7 +52,8 @@ public sealed class ShaderGraphMigrationTests
                 Assert.That(pixels.Skip(4).Take(4), Is.EqualTo(new[] { (float)size.Width, size.Height, scale, 1 }));
                 Assert.That(graph.Passes[0].Constants, Is.EqualTo(recorded), "Execution must not mutate the recorded ABI bytes.");
             }
-            Assert.That(cache.Statistics.Creations, Is.EqualTo(2), "Only the script and boundary-copy pipelines are compiled.");
+            Assert.That(cache.Statistics.Creations, Is.EqualTo(1),
+                "Only the script pipeline is compiled, and it renders straight into the output.");
         });
     }
 

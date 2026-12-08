@@ -75,6 +75,103 @@ public sealed class ShaderGraphOptimizationTests
         });
     }
 
+    // The boundary conversion copies the selected image texel for texel here, so the pass that writes it writes the
+    // output instead. A later pass that reads the image keeps the conversion, and both give the same pixels.
+    [Test]
+    public void ASelectedImageOnlyPassesWriteIsRenderedStraightIntoTheOutput()
+    {
+        OnDevice(_ =>
+        {
+            Rect bounds = new(0, 0, 64, 32);
+            using ProgramCache<ShaderGraphPipeline> cache = ShaderGraphPipeline.CreateCache();
+            Execute(Gradient(readAfterwards: false), bounds, cache: cache);
+            Execute(Gradient(readAfterwards: true), bounds, cache: cache);
+
+            var direct = Execute(Gradient(readAfterwards: false), bounds, cache: cache);
+            var converted = Execute(Gradient(readAfterwards: true), bounds, cache: cache);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(direct.Statistics.ProgramCacheHits, Is.EqualTo(direct.Statistics.ExecutedPasses),
+                    "No program converts the selected image.");
+                Assert.That(direct.Statistics.ImageAllocations, Is.Zero);
+                Assert.That(converted.Statistics.ProgramCacheHits, Is.EqualTo(converted.Statistics.ExecutedPasses + 1));
+                Assert.That(direct.Pixels, Is.EqualTo(converted.Pixels).Within(0.001));
+                Assert.That(direct.Pixels[(31 * 64 + 63) * 4], Is.EqualTo(63.5f / 64).Within(0.001));
+            });
+        });
+    }
+
+    // A pass that wrote the output would read the source it overwrites; the conversion writes it after the last read.
+    [Test]
+    public void AGraphWhoseOutputIsItsSourceStillConvertsTheSelectedImage()
+    {
+        OnDevice(_ =>
+        {
+            var context = GpuTestEnvironment.ResolveVulkan(GraphicsContextFactory.SharedContext!);
+            Rect bounds = new(0, 0, 4, 2);
+            using ITexture2D texture = context.CreateTexture2D(4, 2, TextureFormat.RGBA16Float);
+            texture.Upload(MemoryMarshal.AsBytes(Enumerable.Repeat((Half)0.25f, 4 * 2 * 4).ToArray().AsSpan()));
+            ShaderGraphDescription graph = ShaderGraphBuilder.Build(0, static (builder, _) =>
+            {
+                ShaderImage doubled = builder.Image2D("doubled", builder.Source);
+                builder.Fullscreen("double", s_double, pass =>
+                {
+                    pass.SampledImage(0, builder.Source, SamplerState.NearestClamp);
+                    pass.ColorAttachment(0, doubled);
+                });
+                return builder.Output(doubled);
+            });
+            using ProgramCache<ShaderGraphPipeline> cache = ShaderGraphPipeline.CreateCache();
+
+            ShaderGraphExecutionStatistics statistics = ShaderGraphExecutor.Execute(graph, texture, new(bounds, bounds, new(4, 2), 1),
+                texture, 1, default, (device, pass, identity) => ShaderGraphPipeline.Acquire(cache, new(context, context, "test", "test"),
+                    device, pass, identity));
+
+            Assert.That(statistics.ImageAllocations, Is.EqualTo(1), "The selected image is converted into the output.");
+            Assert.That(MemoryMarshal.Cast<byte, Half>(texture.DownloadPixels()).ToArray(), Has.All.EqualTo((Half)0.5f));
+        });
+    }
+
+    private static readonly ShaderProgram s_double = ShaderProgram.Fullscreen(new ShaderSource("""
+        #version 450
+        layout(location = 0) in vec2 uv;
+        layout(binding = 0) uniform sampler2D image;
+        layout(location = 0) out vec4 color;
+        void main() { color = texture(image, uv) * 2; }
+        """));
+
+    private static ShaderGraphDescription Gradient(bool readAfterwards)
+        => ShaderGraphBuilder.Build(readAfterwards, static (builder, read) =>
+        {
+            ShaderImage image = builder.Image2D("gradient", builder.Source);
+            builder.Fullscreen("gradient", s_gradient, pass => pass.ColorAttachment(0, image));
+            if (read)
+            {
+                ShaderImage copy = builder.Image2D("copy", builder.Source);
+                builder.Fullscreen("read", s_sample, pass =>
+                {
+                    pass.SampledImage(0, image, SamplerState.NearestClamp);
+                    pass.ColorAttachment(0, copy);
+                });
+            }
+            return builder.Output(image);
+        });
+
+    private static readonly ShaderProgram s_gradient = ShaderProgram.Fullscreen(new ShaderSource("""
+        #version 450
+        layout(location = 0) out vec4 color;
+        void main() { color = vec4(gl_FragCoord.x / 64, gl_FragCoord.y / 32, 0.25, 1); }
+        """));
+
+    private static readonly ShaderProgram s_sample = ShaderProgram.Fullscreen(new ShaderSource("""
+        #version 450
+        layout(location = 0) in vec2 uv;
+        layout(binding = 0) uniform sampler2D image;
+        layout(location = 0) out vec4 color;
+        void main() { color = texture(image, uv); }
+        """));
+
     [Test]
     public void MultipassImagesAndGpuInitializedBuffersReuseRetiredAllocations()
     {
@@ -84,7 +181,8 @@ public sealed class ShaderGraphOptimizationTests
             var shortChain = Execute(Chain(3, partial: true), bounds);
             var longChain = Execute(Chain(20, partial: true), bounds);
             Assert.That(longChain.Statistics.ImageAllocations, Is.EqualTo(2));
-            Assert.That(longChain.Statistics.ResourceReuses, Is.EqualTo(18));
+            // The last pass renders straight into the output.
+            Assert.That(longChain.Statistics.ResourceReuses, Is.EqualTo(17));
             Assert.That(longChain.Statistics.PeakResourceBytes, Is.EqualTo(shortChain.Statistics.PeakResourceBytes));
             var shortHistory = Execute(History(1), bounds);
             var longHistory = Execute(History(10), bounds);
@@ -156,7 +254,8 @@ public sealed class ShaderGraphOptimizationTests
             Assert.That(graph.ClampWorkingScale(bounds, 1, default), Is.EqualTo(1));
             var result = Execute(graph, bounds);
             Assert.That(result.Pixels, Has.All.EqualTo(1));
-            Assert.That(result.Statistics.ImageAllocations, Is.EqualTo(1));
+            // The metadata image holds no storage, and the pass renders straight into the output.
+            Assert.That(result.Statistics.ImageAllocations, Is.Zero);
         });
     }
 
@@ -240,7 +339,9 @@ public sealed class ShaderGraphOptimizationTests
                 new(bounds, bounds, sourceSize, 1), output, density, default,
                 (device, pass, identity) => ShaderGraphPipeline.Acquire(cache, new(context, context, "test", "test"), device, pass, identity));
             Assert.That(statistics.PeakResourceBytes, Is.LessThanOrEqualTo(ShaderGraphExecutor.MaximumTransientBytes));
-            Assert.That(statistics.ImageAllocations, Is.EqualTo(sourceSupportsStorage ? 2 : 3));
+            // The image the source is read into, and a copy of the source it cannot be read from as storage. The
+            // sampling pass renders straight into the output.
+            Assert.That(statistics.ImageAllocations, Is.EqualTo(sourceSupportsStorage ? 1 : 2));
             ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(output.DownloadPixels());
             Assert.That((float)values[0], Is.EqualTo(1));
             Assert.That((float)values[^1], Is.EqualTo(1));

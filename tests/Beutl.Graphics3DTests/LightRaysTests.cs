@@ -52,7 +52,8 @@ public sealed class LightRaysTests
             timer.Stop();
             Assert.That(statistics.PeakResourceBytes, Is.LessThanOrEqualTo(ShaderGraphExecutor.MaximumTransientBytes));
             Assert.That(statistics.ExecutedPasses, Is.EqualTo(8));
-            Assert.That(statistics.ProgramCacheHits, Is.EqualTo(9));
+            // Every pass's program; the last pass renders straight into the output.
+            Assert.That(statistics.ProgramCacheHits, Is.EqualTo(8));
             Assert.That(statistics.ScheduledPixels, Is.LessThan(3L * pixels.Width * pixels.Height + 2L * width * height));
             ReadOnlySpan<Half> result = MemoryMarshal.Cast<byte, Half>(output.DownloadPixels());
             int center = ((int)(height / 2 * density) - pixels.Y) * pixels.Width + (int)(width / 2 * density) - pixels.X;

@@ -16,11 +16,14 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
     private readonly VulkanContext _context;
     private readonly Dictionary<ShaderStage, ShaderInterface> _interfaces = [];
     private readonly Dictionary<int, VulkanSampler> _samplers = [];
+    // The slots some stage writes, which another stage may declare read-only.
+    private readonly HashSet<int> _writableBindings = [];
     private readonly PhysicalDeviceLimits _limits;
     private readonly Silk.NET.Vulkan.DescriptorPoolSize[] _pools;
     private VulkanRenderPass3D? _renderPass;
     private VulkanPipeline3D? _graphics;
     private VulkanComputePipeline? _compute;
+    private VulkanDescriptorSetRecycler? _descriptorSets;
     private bool _disposed;
 
     public long RetainedByteSize { get; private set; }
@@ -52,6 +55,8 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
                 RetainedByteSize = checked(RetainedByteSize + bytes.Length);
                 var shaderInterface = new ShaderInterface(bytes, stage, pass.Program.SpecializationConstants);
                 _interfaces.Add(stage, shaderInterface);
+                foreach (ShaderInterface.Binding binding in shaderInterface.Bindings)
+                    if (!binding.ReadOnly) _writableBindings.Add(binding.Slot);
                 foreach (uint capability in shaderInterface.Capabilities)
                 {
                     // Extended storage formats are checked individually through their format features.
@@ -98,6 +103,9 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
                     pass.Program.SpecializationConstants, VulkanPipelineFixedFunctionState.From(options),
                     (uint)pass.PatchControlPoints);
             }
+            _descriptorSets = new VulkanDescriptorSetRecycler(context,
+                _compute?.DescriptorLayout ?? _graphics!.DescriptorSetLayoutHandle,
+                _compute?.Bindings ?? _graphics!.DescriptorBindings, _pools);
             foreach (ShaderPassBinding binding in pass.Bindings)
             {
                 if (binding.Type != DescriptorType.CombinedImageSampler)
@@ -155,6 +163,49 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
         }
         if (pass.Bindings.Length > _limits.MaxPerStageResources)
             throw new NotSupportedException($"Pass '{pass.Name}' exceeds maxPerStageResources.");
+        ValidateBoundResources(pass);
+        foreach (ShaderColorAttachment attachment in pass.Attachments)
+            ValidateFormat(attachment.Image.Format, FormatFeatureFlags.ColorAttachmentBit
+                | (pass.Blend.Enabled ? FormatFeatureFlags.ColorAttachmentBlendBit : 0), pass.Name);
+        if (pass.DepthAttachment is { } depth)
+            ValidateFormat(depth.Image.Format, FormatFeatureFlags.DepthStencilAttachmentBit, pass.Name);
+        if (pass.Program!.IsCompute)
+        {
+            ShaderInterface shader = _interfaces[ShaderStage.Compute];
+            (uint x, uint y, uint z) = shader.LocalSize;
+            PhysicalDeviceLimits limits = _limits;
+            if (x == 0 || y == 0 || z == 0
+                || x > limits.MaxComputeWorkGroupSize[0] || y > limits.MaxComputeWorkGroupSize[1]
+                || z > limits.MaxComputeWorkGroupSize[2] || (ulong)x * y * z > limits.MaxComputeWorkGroupInvocations
+                || shader.SharedMemorySize > limits.MaxComputeSharedMemorySize)
+                throw new NotSupportedException($"Pass '{pass.Name}' exceeds compute local-size or shared-memory limits.");
+            ValidateGroups(pass);
+        }
+    }
+
+    /// <summary>The checks of <see cref="Validate"/> on what the pipeline identity leaves open: a pass's constants,
+    /// the resources it binds, its attachments' locations, and its draw ranges or dispatch size.</summary>
+    /// <remarks>A pipeline from the cache was validated in full for the pass it was created for, which shares
+    /// everything else with <paramref name="pass"/>.</remarks>
+    public void ValidateArguments(ShaderPassDescription pass)
+    {
+        foreach ((ShaderStage stage, ShaderInterface shaderInterface) in _interfaces)
+            shaderInterface.ValidateArguments(pass, stage, _writableBindings);
+        if (pass.Program!.IsCompute)
+            ValidateGroups(pass);
+        else
+            ValidateDrawArguments(pass);
+        ValidateBoundResources(pass);
+    }
+
+    private void ValidateGroups(ShaderPassDescription pass)
+    {
+        (uint x, uint y, uint z) = pass.Draw.Indirect is null ? ResolveGroups(pass, pass.Work) : (0u, 0u, 0u);
+        ThrowIfTooManyGroups(pass, x, y, z);
+    }
+
+    private void ValidateBoundResources(ShaderPassDescription pass)
+    {
         foreach (ShaderPassBinding binding in pass.Bindings)
         {
             if (binding.Resource is ShaderBuffer buffer)
@@ -173,24 +224,6 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
                     flags |= FormatFeatureFlags.SampledImageFilterLinearBit;
                 ValidateFormat(image.Format, flags, pass.Name);
             }
-        }
-        foreach (ShaderColorAttachment attachment in pass.Attachments)
-            ValidateFormat(attachment.Image.Format, FormatFeatureFlags.ColorAttachmentBit
-                | (pass.Blend.Enabled ? FormatFeatureFlags.ColorAttachmentBlendBit : 0), pass.Name);
-        if (pass.DepthAttachment is { } depth)
-            ValidateFormat(depth.Image.Format, FormatFeatureFlags.DepthStencilAttachmentBit, pass.Name);
-        if (pass.Program!.IsCompute)
-        {
-            ShaderInterface shader = _interfaces[ShaderStage.Compute];
-            (uint x, uint y, uint z) = shader.LocalSize;
-            PhysicalDeviceLimits limits = _limits;
-            if (x == 0 || y == 0 || z == 0
-                || x > limits.MaxComputeWorkGroupSize[0] || y > limits.MaxComputeWorkGroupSize[1]
-                || z > limits.MaxComputeWorkGroupSize[2] || (ulong)x * y * z > limits.MaxComputeWorkGroupInvocations
-                || shader.SharedMemorySize > limits.MaxComputeSharedMemorySize)
-                throw new NotSupportedException($"Pass '{pass.Name}' exceeds compute local-size or shared-memory limits.");
-            (uint gx, uint gy, uint gz) = pass.Draw.Indirect is null ? ResolveGroups(pass, pass.Work) : (0u, 0u, 0u);
-            ThrowIfTooManyGroups(pass, gx, gy, gz);
         }
     }
 
@@ -235,18 +268,26 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
             throw new ArgumentException($"Pass '{pass.Name}': adjacency topology requires a geometry stage.");
     }
 
-    private void ValidateDraw(ShaderPassDescription pass)
+    private void ValidateDrawArguments(ShaderPassDescription pass)
     {
         ShaderDrawDescription draw = pass.Draw;
         draw.Validate(pass.Name, pass.Work.X, pass.Work.Y);
         if (draw.Indirect is { } indirect
             && (indirect.Count > _limits.MaxDrawIndirectCount || indirect.Count > 1 && !_context.EnabledFeatures.MultiDrawIndirect))
             throw new NotSupportedException($"Pass '{pass.Name}' exceeds the enabled indirect draw count limit.");
+        foreach (ShaderVertexBuffer vertex in draw.Vertices)
+            if (vertex.Binding >= _limits.MaxVertexInputBindings)
+                throw new NotSupportedException($"Pass '{pass.Name}' exceeds vertex binding or stride limits.");
+    }
+
+    private void ValidateDraw(ShaderPassDescription pass)
+    {
+        ShaderDrawDescription draw = pass.Draw;
+        ValidateDrawArguments(pass);
         if (draw.Topology == PrimitiveTopology.TriangleFan && !_context.SupportsTriangleFans)
             throw new NotSupportedException($"Pass '{pass.Name}': this device does not support triangle fans.");
         if (draw.Bindings.Length > _limits.MaxVertexInputBindings
-            || draw.Bindings.Any(b => b.Binding >= _limits.MaxVertexInputBindings || b.Stride > _limits.MaxVertexInputBindingStride)
-            || draw.Vertices.Any(v => v.Binding >= _limits.MaxVertexInputBindings))
+            || draw.Bindings.Any(b => b.Binding >= _limits.MaxVertexInputBindings || b.Stride > _limits.MaxVertexInputBindingStride))
             throw new NotSupportedException($"Pass '{pass.Name}' exceeds vertex binding or stride limits.");
         if (draw.Attributes.Length > _limits.MaxVertexInputAttributes
             || draw.Attributes.Any(a => a.Location >= _limits.MaxVertexInputAttributes || a.Offset > _limits.MaxVertexInputAttributeOffset))
@@ -290,17 +331,17 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
         static uint RoundUp(int value, uint divisor) => checked((uint)(((ulong)value + divisor - 1) / divisor));
     }
 
-    /// <remarks>The caller validates <paramref name="pass"/> first: runtime parameter sizes and buffer ranges are
-    /// deliberately absent from the pipeline key, so a cached pipeline has only checked the pass it was created for.
+    /// <remarks>The caller validates <paramref name="pass"/> first, with <see cref="ValidateArguments"/> when the
+    /// pipeline came from the cache: runtime parameter sizes and buffer ranges are deliberately absent from the
+    /// pipeline key, so a cached pipeline has only checked the pass it was created for.
     /// <paramref name="parameters"/> holds the frames of the images the pass binds as metadata.</remarks>
     public void Execute(ShaderPassDescription pass, IReadOnlyDictionary<int, ITexture2D> images,
         IReadOnlyDictionary<int, IBuffer> buffers, IReadOnlyDictionary<int, ShaderImageFrame> frames,
         ShaderGraphParameters? parameters, Beutl.Media.PixelRect? scissor = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        using var descriptors = new VulkanDescriptorSet(_context,
-            _compute?.DescriptorLayout ?? _graphics!.DescriptorSetLayoutHandle,
-            _compute?.Bindings ?? _graphics!.DescriptorBindings, _pools);
+        using VulkanDescriptorSetRecycler.Lease lease = _descriptorSets!.Rent();
+        VulkanDescriptorSet descriptors = lease.Set;
         // One image can be bound both as a sampler and as storage. Every descriptor for it must
         // name the same layout for the entire pass; transitioning in binding order would invalidate
         // whichever descriptor was written first.
@@ -447,6 +488,7 @@ internal sealed unsafe class ShaderGraphPipeline : IDisposable
         if (_disposed)
             return;
         _disposed = true;
+        _descriptorSets?.Dispose();
         _graphics?.Dispose();
         _compute?.Dispose();
         _renderPass?.Dispose();
