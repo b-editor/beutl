@@ -200,13 +200,26 @@ internal sealed class MainWindows : IDisposable
             window.DataContext = null;
             viewModel.Dispose();
         };
-        WindowPlacement.PlaceBeside(
-            window, entry.Window, _windows.Select(static other => other.Window).Concat(entry.SceneWindows).Where(other => other != window));
-        // It leaves the keyboard to the main window, where the user asked for it. The user goes to it as to any other window.
+        // One that opens again with its project goes where it was, and any other beside the main window.
+        IEnumerable<Window> others = _windows.Select(static other => other.Window).Concat(entry.SceneWindows).Where(other => other != window);
+        SavedWindowBounds? saved = scene.Saved?.Bounds;
+        if (scene.Saved is not null)
+            WindowPlacement.PlaceSaved(window, saved, entry.Window, others);
+        else
+            WindowPlacement.PlaceBeside(window, entry.Window, others);
+
+        // It leaves the keyboard to the main window, where the user asked for it or opened the project. The user goes to it as
+        // to any other window.
+        bool mainWasActive = entry.Window.IsActive;
         bool showActivated = window.ShowActivated;
         window.ShowActivated = false;
         window.Show();
         window.ShowActivated = showActivated;
+        WindowPlacement.ApplySavedState(window, saved);
+        // Windows activates a window that it maximizes, with no way to keep it in the background.
+        if (mainWasActive && !entry.Window.IsActive)
+            entry.Window.Activate();
+
         return window;
     }
 

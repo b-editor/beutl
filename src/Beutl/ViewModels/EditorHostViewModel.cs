@@ -105,6 +105,10 @@ public class EditorHostViewModel
             if (selectedObject is ProjectItem selectedItem && project.Items.Contains(selectedItem))
                 ProjectViewState.SaveSelectedScene(project, selectedItem);
 
+            // While they are still on the screen with it. A project that the editor does not show keeps what it saved when it
+            // was put aside, as nobody can move or close its windows meanwhile.
+            await SaveSceneWindowsAsync(project);
+
             if (closeContext.Kind == ProjectService.ProjectCloseKind.Deactivate)
             {
                 // The tabs, with their edits and history, wait for the session to become active again. Nothing is
@@ -152,12 +156,43 @@ public class EditorHostViewModel
                 CoreObject? selectedObject = selection is not null
                     ? selection.SelectedObject
                     : ProjectViewState.FindSelectedScene(project);
-                if (selectedObject is ProjectItem item && project.Items.Contains(item))
-                    _editorService.ActivateTabItem(item);
+                ProjectItem? selected = selectedObject is ProjectItem item && project.Items.Contains(item) ? item : null;
+                if (selected is not null)
+                    _editorService.ActivateTabItem(selected);
+
+                // The scenes that had windows of their own when it closed get them again.
+                if (_editorService.HasSceneWindows && project.Uri is { IsFile: true } projectUri)
+                    _editorService.RestoreSceneWindows(project, selected, ProjectViewState.FindSceneWindows(projectUri.LocalPath));
 
                 return Task.CompletedTask;
             });
         });
+    }
+
+    // Saves which scenes of project have windows of their own, and where, for the next time it opens. The windows are read on
+    // the UI thread. A window that opens no scene windows, such as one that has closed, leaves what the project has saved.
+    private async Task SaveSceneWindowsAsync(Project project)
+    {
+        if (project.Uri is not { IsFile: true } projectUri)
+            return;
+
+        string projectFile = projectUri.LocalPath;
+        SavedSceneWindow[]? windows = null;
+        await DispatchAsync(() =>
+        {
+            if (_editorService.HasSceneWindows)
+            {
+                windows =
+                [
+                    .. _editorService.DetachedScenesOf(projectFile).Select(static scene => new SavedSceneWindow(
+                        scene.SceneFile, scene.Window is { } window ? WindowPlacement.Read(window) : null)),
+                ];
+            }
+
+            return Task.CompletedTask;
+        });
+        if (windows is not null)
+            ProjectViewState.SaveSceneWindows(projectFile, windows);
     }
 
     // Puts the tabs of a session back into the tab list. A tab whose scene left the project meanwhile is closed.

@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Beutl.Helpers;
 using Beutl.Services;
 using Beutl.ViewModels;
@@ -79,7 +80,20 @@ internal sealed class SceneWindow : FAAppWindow
         _shown = true;
         _titleBar ??= MacOSTitleBar.TryAttach(this);
         WindowPlacement.FitToWorkingArea(this);
-        _view?.Focus();
+        // One that opens again with its project, in the background, takes the focus once the user comes to it. Avalonia has
+        // one focus for all windows, and the main window has it.
+        if (ShowActivated)
+            _view?.Focus();
+        else
+            Activated += FocusOnFirstActivation;
+    }
+
+    private void FocusOnFirstActivation(object? sender, EventArgs e)
+    {
+        Activated -= FocusOnFirstActivation;
+        // Unless the user has clicked something here, which has the focus by then.
+        if (FocusManager?.GetFocusedElement() is not Visual focused || TopLevel.GetTopLevel(focused) != this)
+            _view?.Focus();
     }
 
     private void OnStateChanged(SceneInItsOwnWindowState state)
