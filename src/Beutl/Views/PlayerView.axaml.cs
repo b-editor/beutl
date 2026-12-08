@@ -458,7 +458,7 @@ public partial class PlayerView : UserControl
             .DisposeWith(_disposables);
     }
 
-    private void UpdateTransformHandles()
+    private void UpdateTransformHandles(bool waitForGeometry = false)
     {
         if (DataContext is not PlayerViewModel vm) return;
         // The overlay is hidden during playback; skip the blocking RenderThread query.
@@ -526,15 +526,17 @@ public partial class PlayerView : UserControl
         BtlSize availableSize = scene.FrameSize.Value.ToSize(1.0f);
         MediaTime ctxTime = time;
 
-        // On paused cache misses (e.g. clicking a newly selected drawable or point-pick placement),
-        // try a short UI-sized RenderThread query (capped at 50 ms) so handles update on the first click
-        // without risking a multi-second UI freeze if RenderThread is busy. On timeout (or during playback),
-        // fall back to coalesced async delivery.
+        // On paused cache misses (e.g. clicking a newly selected drawable), try a short UI-sized RenderThread
+        // query (capped at 50 ms) so handles update on the first click without risking a multi-second UI freeze
+        // if RenderThread is busy. On timeout (or during playback), fall back to coalesced async delivery.
+        // A point-pick click passes the full wait because it needs the geometry before it can complete.
         if (!vm.IsPlaybackActive)
         {
-            TimeSpan immediateWait = RenderThreadWait < TimeSpan.FromMilliseconds(50)
+            TimeSpan immediateWait = waitForGeometry
                 ? RenderThreadWait
-                : TimeSpan.FromMilliseconds(50);
+                : RenderThreadWait < TimeSpan.FromMilliseconds(50)
+                    ? RenderThreadWait
+                    : TimeSpan.FromMilliseconds(50);
             try
             {
                 (BtlRect localBounds, BtlMatrix userMatrix, BtlPoint pivotLocal)? immediate =
