@@ -303,6 +303,11 @@ public partial class ImmediateCanvas
         SKRuntimeEffect.CreateShader("layout(color) uniform half4 color; half4 main(float2 p) { return color; }", out string? errors)
         ?? throw new InvalidOperationException($"Failed to compile the text color shader: {errors}"));
 
+    // Making the shader took most of a colored text draw, so text in one color shares one. Each thread keeps its
+    // own, so they need no lock and no lease.
+    [ThreadStatic]
+    private static TextColorShaders? t_textColorShaders;
+
     private void KeepTextColorExact(SKPaint paint)
     {
         // Only a solid color leaves the paint without a shader. Black and white channels stay exact in 8 bits at any alpha.
@@ -315,12 +320,57 @@ public partial class ImmediateCanvas
 
         // The paint keeps the alpha, which color glyphs go by, and the shader gives the color.
         paint.Color = new SKColor(255, 255, 255, color.Alpha);
-        using var uniforms = new SKRuntimeEffectUniforms(s_textColorEffect.Value);
-        uniforms["color"] = new[] { color.Red / 255f, color.Green / 255f, color.Blue / 255f, 1f };
-        using SKShader shader = s_textColorEffect.Value.ToShader(uniforms);
-        paint.Shader = shader;
+        paint.Shader = (t_textColorShaders ??= new TextColorShaders()).Get(color);
 
         static bool IsBlackOrWhite(byte channel) => channel is 0 or 255;
+    }
+
+    /// <summary>The text color shaders a thread made last, at most <see cref="Capacity"/> of them.</summary>
+    /// <remarks>
+    /// A paint holds its own reference to the shader it draws with, so disposing an evicted one never takes it from
+    /// a paint.
+    /// </remarks>
+    internal sealed class TextColorShaders
+    {
+        internal const int Capacity = 256;
+
+        private readonly Dictionary<uint, LinkedListNode<(uint Color, SKShader Shader)>> _byColor = [];
+        private readonly LinkedList<(uint Color, SKShader Shader)> _leastRecentlyUsed = new();
+
+        public int Count => _byColor.Count;
+
+        public SKShader Get(SKColor color)
+        {
+            // The shader takes the color without its alpha, which stays on the paint.
+            uint key = (uint)color & 0x00FFFFFF;
+            if (_byColor.TryGetValue(key, out LinkedListNode<(uint Color, SKShader Shader)>? cached))
+            {
+                if (cached != _leastRecentlyUsed.First)
+                {
+                    _leastRecentlyUsed.Remove(cached);
+                    _leastRecentlyUsed.AddFirst(cached);
+                }
+
+                return cached.Value.Shader;
+            }
+
+            SKShader shader;
+            using (var uniforms = new SKRuntimeEffectUniforms(s_textColorEffect.Value))
+            {
+                uniforms["color"] = new[] { color.Red / 255f, color.Green / 255f, color.Blue / 255f, 1f };
+                shader = s_textColorEffect.Value.ToShader(uniforms);
+            }
+
+            _byColor.Add(key, _leastRecentlyUsed.AddFirst((key, shader)));
+            if (_byColor.Count > Capacity && _leastRecentlyUsed.Last is { } oldest)
+            {
+                _leastRecentlyUsed.RemoveLast();
+                _byColor.Remove(oldest.Value.Color);
+                oldest.Value.Shader.Dispose();
+            }
+
+            return shader;
+        }
     }
 
     public void DrawText(FormattedText text, Brush.Resource? fill, Pen.Resource? pen)

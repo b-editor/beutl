@@ -133,6 +133,61 @@ public sealed class ExecutionIslandPlannerCacheBoundaryTests
         Assert.That(hitIdentity, Is.Not.EqualTo(missIdentity));
     }
 
+    [Test]
+    public void StructuralIdentityMatch_AgreesWithEqualityForEachCacheDecision()
+    {
+        GraphFixture fixture = CreateShaderGraph(includeGeometryPrefix: false);
+        var options = new RenderRequestOptions(
+            RenderIntent.Preview,
+            RenderRequestPurpose.Frame,
+            targetDomain: s_bounds);
+        RenderCacheResolutionKind[] kinds =
+        [
+            RenderCacheResolutionKind.Hit,
+            RenderCacheResolutionKind.MissCapture,
+            RenderCacheResolutionKind.Bypass,
+            RenderCacheResolutionKind.Superseded,
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (RenderCacheResolutionKind stored in kinds)
+            {
+                StructuralPlanIdentity identity = StructuralPlanIdentity.Create(
+                    options.PlanIdentity,
+                    fixture.Graph,
+                    SkslBackendBudget.Unlimited,
+                    Resolution(stored));
+                foreach (RenderCacheResolutionKind current in kinds)
+                {
+                    RenderCacheResolution resolution = Resolution(current);
+                    bool equal = identity.Equals(StructuralPlanIdentity.Create(
+                        options.PlanIdentity, fixture.Graph, SkslBackendBudget.Unlimited, resolution));
+                    Assert.That(
+                        identity.Matches(options.PlanIdentity, fixture.Graph, SkslBackendBudget.Unlimited, resolution),
+                        Is.EqualTo(equal),
+                        $"{stored} stored, {current} now");
+                }
+            }
+
+            StructuralPlanIdentity hit = StructuralPlanIdentity.Create(
+                options.PlanIdentity,
+                fixture.Graph,
+                SkslBackendBudget.Unlimited,
+                CreateResolution(fixture, RenderCacheResolutionKind.Hit));
+            Assert.That(
+                hit.Matches(options.PlanIdentity, fixture.Graph, SkslBackendBudget.Unlimited,
+                    CreateResolution(fixture, RenderCacheResolutionKind.MissCapture)),
+                Is.False);
+        });
+
+        RenderCacheResolution Resolution(RenderCacheResolutionKind kind)
+            => kind == RenderCacheResolutionKind.Superseded
+                ? new RenderCacheResolution(
+                    [new RenderCacheDecision(fixture.Graph.CacheCandidates.Single(), kind, null, null)])
+                : CreateResolution(fixture, kind);
+    }
+
     private static ExecutionIslandPlan Plan(
         GraphFixture fixture,
         RenderCacheResolution resolution,

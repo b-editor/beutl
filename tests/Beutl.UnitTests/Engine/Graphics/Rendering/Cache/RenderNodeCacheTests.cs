@@ -135,4 +135,176 @@ public class RenderNodeCacheTests
 
         Assert.That(dirtyBranch.HasChanges, Is.False);
     }
+
+    [Test]
+    public void AReusedLifecycle_AllocatesNothingOnceItHasTakenTheGraph()
+    {
+        using var root = new ContainerRenderNode();
+        using var branch = new ContainerRenderNode();
+        using var leaf = new ContainerRenderNode();
+        using var sibling = new ContainerRenderNode();
+        root.AddChild(branch);
+        root.AddChild(sibling);
+        branch.AddChild(leaf);
+        var lifecycle = new RenderNodeCacheLifecycle();
+        for (int i = 0; i < 3; i++)
+        {
+            leaf.MarkChanged();
+            lifecycle.Begin(root);
+            lifecycle.CompleteSuccessfully(advanceWarmup: true);
+        }
+
+        leaf.MarkChanged();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        lifecycle.Begin(root);
+        lifecycle.CompleteSuccessfully(advanceWarmup: true);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.That(allocated, Is.Zero);
+        Assert.That(leaf.HasChanges, Is.False);
+    }
+
+    [Test]
+    public void AReusedLifecycle_ForgetsTheGraphOfThePreviousRequest()
+    {
+        using var first = new ContainerRenderNode();
+        using var firstChild = new ContainerRenderNode();
+        using var second = new ContainerRenderNode();
+        first.AddChild(firstChild);
+        var lifecycle = new RenderNodeCacheLifecycle();
+        lifecycle.Begin(first);
+        lifecycle.CompleteSuccessfully(advanceWarmup: false);
+        RenderNodeCache.PublishAtomically(
+        [
+            RenderCacheTestSupport.CreatePublication(first.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
+            RenderCacheTestSupport.CreatePublication(firstChild.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1)),
+        ]);
+        firstChild.MarkChanged();
+
+        lifecycle.Begin(second);
+        lifecycle.CompleteSuccessfully(advanceWarmup: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Cache.IsCached, Is.True, "a request on another graph must not reset this one");
+            Assert.That(firstChild.Cache.IsCached, Is.True, "a request on another graph must not reset this one");
+            Assert.That(firstChild.HasChanges, Is.True, "a request on another graph must not consume its change");
+            Assert.That(lifecycle.IsActive, Is.False);
+        });
+    }
+
+    [Test]
+    public void ACycle_LeavesTheLifecycleFreeForTheNextRequest()
+    {
+        // Disposing a container disposes its children, so the cycle is broken before either is disposed.
+        var first = new ContainerRenderNode();
+        var second = new ContainerRenderNode();
+        first.AddChild(second);
+        second.AddChild(first);
+        using var root = new ContainerRenderNode();
+        root.MarkChanged();
+        var lifecycle = new RenderNodeCacheLifecycle();
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => lifecycle.Begin(first));
+            Assert.That(lifecycle.IsActive, Is.False);
+
+            lifecycle.Begin(root);
+            lifecycle.CompleteSuccessfully(advanceWarmup: true);
+            Assert.That(root.HasChanges, Is.False);
+        }
+        finally
+        {
+            second.RemoveChild(first);
+            first.Dispose();
+        }
+    }
+
+    [Test]
+    public void ACacheThatFailsToReset_LeavesTheLifecycleFreeForTheNextRequest()
+    {
+        using var node = new ContainerRenderNode();
+        var failure = new IOException("cache cleanup failed");
+        using var faulting = new FailureTestRenderTarget(new PixelSize(1, 1), failure);
+        RenderNodeCache.PublishAtomically(
+            [RenderCacheTestSupport.CreatePublication(node.Cache, faulting, new Rect(0, 0, 1, 1))]);
+        node.MarkChanged();
+        var lifecycle = new RenderNodeCacheLifecycle();
+
+        Assert.That(Assert.Throws<IOException>(() => lifecycle.Begin(node)), Is.SameAs(failure));
+        Assert.That(lifecycle.IsActive, Is.False);
+    }
+
+    [Test]
+    public void AChangeDuringTheRequest_ResetsEveryParentOfTheChangedNode()
+    {
+        using var root = new ContainerRenderNode();
+        using var left = new ContainerRenderNode();
+        using var right = new ContainerRenderNode();
+        using var shared = new ContainerRenderNode();
+        using var unrelated = new ContainerRenderNode();
+        root.AddChild(left);
+        root.AddChild(unrelated);
+        root.AddChild(right);
+        left.AddChild(shared);
+        right.AddChild(shared);
+        RenderNodeCacheLifecycle.Create(root).CompleteSuccessfully(advanceWarmup: false);
+        RenderNode[] nodes = [root, left, right, shared, unrelated];
+        RenderNodeCache.PublishAtomically(
+        [
+            .. nodes.Select(node => RenderCacheTestSupport.CreatePublication(
+                node.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1))),
+        ]);
+        foreach (RenderNode node in nodes)
+            node.Cache.RecordStableRequests();
+
+        RenderNodeCacheLifecycle lifecycle = RenderNodeCacheLifecycle.Create(root);
+        shared.MarkChanged();
+        lifecycle.CompleteSuccessfully(advanceWarmup: true);
+
+        Assert.Multiple(() =>
+        {
+            foreach (RenderNode node in new[] { shared, left, right, root })
+                Assert.That(node.Cache.IsCached, Is.False, "what was captured above the change is reset");
+            Assert.That(unrelated.Cache.IsCached, Is.True);
+            Assert.That(unrelated.Cache.CanCapture, Is.True);
+            Assert.That(shared.HasChanges, Is.True, "a change the request did not record stays reported");
+        });
+        right.Cache.AssertWarmupRestarted();
+        root.Cache.AssertWarmupRestarted();
+    }
+
+    [Test]
+    public void ASharedDirtyChild_InvalidatesEveryParentItIsReachedFrom()
+    {
+        using var root = new ContainerRenderNode();
+        using var left = new ContainerRenderNode();
+        using var right = new ContainerRenderNode();
+        using var shared = new ContainerRenderNode();
+        using var unrelated = new ContainerRenderNode();
+        root.AddChild(left);
+        root.AddChild(unrelated);
+        root.AddChild(right);
+        left.AddChild(shared);
+        right.AddChild(shared);
+        RenderNodeCacheLifecycle.Create(root).CompleteSuccessfully(advanceWarmup: false);
+        RenderNode[] nodes = [root, left, right, shared, unrelated];
+        RenderNodeCache.PublishAtomically(
+        [
+            .. nodes.Select(node => RenderCacheTestSupport.CreatePublication(
+                node.Cache, RenderTarget.CreateNull(1, 1), new Rect(0, 0, 1, 1))),
+        ]);
+        shared.MarkChanged();
+
+        RenderNodeCacheLifecycle.Create(root);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shared.Cache.IsCached, Is.False);
+            Assert.That(left.Cache.IsCached, Is.False);
+            Assert.That(right.Cache.IsCached, Is.False, "the parent that reaches the shared child second");
+            Assert.That(root.Cache.IsCached, Is.False);
+            Assert.That(unrelated.Cache.IsCached, Is.True);
+        });
+    }
 }

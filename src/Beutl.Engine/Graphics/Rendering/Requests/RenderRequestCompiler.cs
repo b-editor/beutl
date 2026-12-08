@@ -242,13 +242,11 @@ internal sealed class RenderRequestCompiler
                 CacheResolution: cacheResolution,
                 FusionMode: request.Options.FusionMode,
                 ShaderBudget: shaderBudget);
-            StructuralPlanIdentity structuralIdentity = StructuralPlanIdentity.Create(
+            executionPlan = _structuralPlanCache.GetOrCompile(
                 request.Options.PlanIdentity,
                 graph,
                 shaderBudget,
-                cacheResolution);
-            executionPlan = _structuralPlanCache.GetOrCompile(
-                structuralIdentity,
+                cacheResolution,
                 planning,
                 static state => new ExecutionIslandPlanner().Plan(
                     state.Graph,

@@ -23,6 +23,7 @@ public sealed class RenderNodeRenderer : IDisposable
     private readonly StructuralPlanCache _structuralPlanCache;
     private readonly RenderProgramCaches _programCaches;
     private RenderCacheDeviceContextIdentity? _programCacheContext;
+    private RenderNodeCacheLifecycle? _cacheLifecycle;
 
     /// <summary>Creates a renderer for a caller-owned root node.</summary>
     /// <param name="root">The non-null caller-owned root recorded for every request.</param>
@@ -162,7 +163,7 @@ public sealed class RenderNodeRenderer : IDisposable
         RenderNodeCacheLifecycle? cacheLifecycle = null;
         try
         {
-            cacheLifecycle = effectiveRequest.ManageCacheLifecycle ? RenderNodeCacheLifecycle.Create(Root) : null;
+            cacheLifecycle = effectiveRequest.ManageCacheLifecycle ? BeginCacheLifecycle() : null;
             request = RecordAndCompile(
                 effectiveRequest.Purpose,
                 destination.Density,
@@ -208,6 +209,7 @@ public sealed class RenderNodeRenderer : IDisposable
         catch (Exception ex)
         {
             owner?.RecordPrimaryFailure(ex);
+            cacheLifecycle?.Release();
             throw;
         }
         finally
@@ -216,8 +218,17 @@ public sealed class RenderNodeRenderer : IDisposable
             targets.Dispose();
         }
 
-        owner?.ThrowIfFailed();
-        targets.ThrowIfCleanupFailed();
+        try
+        {
+            owner?.ThrowIfFailed();
+            targets.ThrowIfCleanupFailed();
+        }
+        catch
+        {
+            cacheLifecycle?.Release();
+            throw;
+        }
+
         cacheLifecycle?.CompleteSuccessfully(
             effectiveRequest.Purpose is RenderRequestPurpose.Frame or RenderRequestPurpose.CacheWarmup);
         return owner?.PreviewDiagnostics ?? default;
@@ -369,7 +380,7 @@ public sealed class RenderNodeRenderer : IDisposable
         try
         {
             targets = _targetPool.BeginSession(effectiveRequest.Intent);
-            cacheLifecycle = effectiveRequest.ManageCacheLifecycle ? RenderNodeCacheLifecycle.Create(Root) : null;
+            cacheLifecycle = effectiveRequest.ManageCacheLifecycle ? BeginCacheLifecycle() : null;
             request = RecordAndCompile(
                 effectiveRequest.Purpose,
                 effectiveRequest.OutputScale,
@@ -454,6 +465,7 @@ public sealed class RenderNodeRenderer : IDisposable
         catch (Exception ex)
         {
             owner?.RecordPrimaryFailure(ex);
+            cacheLifecycle?.Release();
             bitmap?.Dispose();
             throw;
         }
@@ -476,9 +488,21 @@ public sealed class RenderNodeRenderer : IDisposable
         }
         catch
         {
+            cacheLifecycle?.Release();
             bitmap?.Dispose();
             throw;
         }
+    }
+
+    private RenderNodeCacheLifecycle BeginCacheLifecycle()
+    {
+        // Calls on one renderer never overlap, so the lifecycle is free unless a request re-enters this renderer.
+        RenderNodeCacheLifecycle lifecycle = _cacheLifecycle ??= new RenderNodeCacheLifecycle();
+        if (lifecycle.IsActive)
+            lifecycle = new RenderNodeCacheLifecycle();
+
+        lifecycle.Begin(Root);
+        return lifecycle;
     }
 
     internal static Bitmap TakeRasterizationBitmap(Bitmap complete, PixelRect selectedSubset)
@@ -607,6 +631,7 @@ public sealed class RenderNodeRenderer : IDisposable
             return;
 
         IsDisposed = true;
+        _cacheLifecycle = null;
         _targetPool.Dispose();
         _programCaches.Dispose();
         _structuralPlanCache.Dispose();

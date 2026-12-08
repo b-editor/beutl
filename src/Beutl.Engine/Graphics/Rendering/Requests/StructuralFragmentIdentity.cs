@@ -68,6 +68,43 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
         int[] inputs)
     {
         ComponentBuilder components = ComponentBuilder.Rent();
+        AddComponents(reference, ref components);
+        return new StructuralFragmentIdentity(reference, inputs, components.Build());
+    }
+
+    /// <summary>
+    /// Whether the fragment at <paramref name="fragmentIndex"/> of <paramref name="graph"/> has this identity,
+    /// compared as <see cref="Equals(StructuralFragmentIdentity)"/> compares, without allocating one.
+    /// </summary>
+    public bool Matches(RecordedRenderGraph graph, int fragmentIndex)
+    {
+        RenderFragmentReference reference = graph.GetFragment(
+            new RenderFragmentId(graph.RequestId, fragmentIndex + 1L));
+        if (_kind != reference.Kind
+            || !_cardinality.Equals(reference.ValueCardinality)
+            || _contributesValuesToTarget != reference.ContributesValuesToTarget
+            || _canBeUsedAsValueInput != reference.CanBeUsedAsValueInput
+            || _hasTargetEffects != reference.HasTargetEffects
+            || _potentiallyWritesTarget != reference.PotentiallyWritesTarget
+            || _hasOpaqueExternalWork != reference.HasOpaqueExternalWork
+            || _inputs.Length != reference.Inputs.Length)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _inputs.Length; index++)
+        {
+            if (_inputs[index] != checked((int)reference.Inputs[index].Id!.Value.Value - 1))
+                return false;
+        }
+
+        ComponentBuilder components = ComponentBuilder.Rent();
+        AddComponents(reference, ref components);
+        return components.Matches(_components);
+    }
+
+    private static void AddComponents(RenderFragmentReference reference, ref ComponentBuilder components)
+    {
         if (reference.Kind is RenderFragmentKind.Shader or RenderFragmentKind.Opacity
             && reference.Inputs.Length == 1)
         {
@@ -82,7 +119,6 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
             }
         }
         AddPayloadComponents(reference, ref components);
-        return new StructuralFragmentIdentity(reference, inputs, components.Build());
     }
 
     public bool Equals(StructuralFragmentIdentity? other)
@@ -337,7 +373,8 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
 
     /// <summary>
     /// Collects one fragment's components into a scratch buffer reused across fragments, then hands back a
-    /// right-sized copy. The buffer is detached for the duration of a build, so a nested build takes its own.
+    /// right-sized copy or compares them with an identity's. The buffer is detached for the duration of a build,
+    /// so a nested build takes its own.
     /// </summary>
     private struct ComponentBuilder
     {
@@ -377,6 +414,13 @@ internal sealed class StructuralFragmentIdentity : IEquatable<StructuralFragment
             Component[] components = _count == 0 ? [] : _buffer.AsSpan(0, _count).ToArray();
             s_scratch = _buffer;
             return components;
+        }
+
+        public bool Matches(ReadOnlySpan<Component> expected)
+        {
+            bool matches = _buffer.AsSpan(0, _count).SequenceEqual(expected);
+            s_scratch = _buffer;
+            return matches;
         }
 
         private void Add(Component component)
