@@ -451,7 +451,7 @@ internal sealed partial class WindowCommands
         if (original is ISavableEditorContext editor
             && !await Beutl.Services.EditorService.SaveEditorInReservedWorkspaceAsync(editor))
         {
-            Services.GetRequiredService<INotificationService>().ShowError(MessageStrings.UnableToSaveFile, selectedTab.FileName.Value);
+            Notifications.ShowError(MessageStrings.UnableToSaveFile, selectedTab.FileName.Value);
             return;
         }
 
@@ -468,7 +468,7 @@ internal sealed partial class WindowCommands
         }
         else if (declined)
         {
-            Services.GetRequiredService<INotificationService>().ShowInformation(
+            Notifications.ShowInformation(
                 title: MessageStrings.ContextNotCreated,
                 message: string.Format(
                     format: MessageStrings.FailedToOpenFileWithExtension,

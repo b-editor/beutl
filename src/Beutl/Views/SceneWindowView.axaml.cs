@@ -7,7 +7,6 @@ using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Windowing;
-using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings.Extensions;
 
 namespace Beutl.Views;
@@ -94,7 +93,7 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
         new WindowCommandHandlers(
                 this,
                 viewModel.Commands,
-                viewModel.Main.Services.GetRequiredService<INotificationService>(),
+                viewModel.Commands.Notifications,
                 viewModel.Main.ToolWindows)
             .AddTo(_disposables);
         MainMenuBuilder.AddMenus(MenuBar, viewModel.MenuItems, _disposables);

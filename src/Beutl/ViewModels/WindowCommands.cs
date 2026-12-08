@@ -3,6 +3,7 @@ using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels;
@@ -14,6 +15,7 @@ internal sealed partial class WindowCommands : IDisposable
     private readonly ProjectService _projectService;
     private readonly EditorService _editorService;
     private readonly VersionControlCoordinators _versionControl;
+    private readonly INotificationService? _sceneNotifications;
 
     // window is the view model of the window, which a key and the palette both run its commands on. show brings another
     // scene or file on screen, which for a window that keeps to one scene means in another window. scene is that one scene,
@@ -31,10 +33,15 @@ internal sealed partial class WindowCommands : IDisposable
         _projectService = main.ProjectService;
         _editorService = main.EditorService;
         _versionControl = main.VersionControl;
+        // The messages of the window of a scene show in it while it is on the screen, and in the main window otherwise.
+        if (scene is not null)
+            _sceneNotifications = new WindowNotificationService(() => scene.Window, Services.GetRequiredService<INotificationService>());
+
         // A save in the window of a scene waits for the turn of the scene's project, which the main window can leave meanwhile.
         MenuBar = new MenuBarViewModel(
             _projectService, _editorService, _versionControl, shownTab, show,
-            scene is null ? null : token => _editorService.WorkspaceForFile(scene.ProjectFile).BeginProjectFileWriteAsync(token));
+            scene is null ? null : token => _editorService.WorkspaceForFile(scene.ProjectFile).BeginProjectFileWriteAsync(token),
+            _sceneNotifications);
 
         var paletteService = new CommandPaletteService(
             ContextCommandManager,
@@ -79,6 +86,9 @@ internal sealed partial class WindowCommands : IDisposable
     public ContextCommandManager ContextCommandManager => Main.ContextCommandManager;
 
     private IServiceProvider Services => Main.Services;
+
+    // Where the messages of the window show.
+    internal INotificationService Notifications => _sceneNotifications ?? Services.GetRequiredService<INotificationService>();
 
     private GlobalConfiguration Configuration => Main.Configuration;
 

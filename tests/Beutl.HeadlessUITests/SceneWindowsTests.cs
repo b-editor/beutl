@@ -116,7 +116,14 @@ public sealed class SceneWindowsTests
         Edit(setup.EditorOf(first), 7);
         Edit(setup.EditorOf(second), 9);
         await own.Save.ExecuteAsync();
-        Assert.That((ReadDuration(first), ReadDuration(second)), Is.EqualTo((MediaTime.FromSeconds(30), MediaTime.FromSeconds(9))));
+        HeadlessTestHelpers.Settle();
+        string saved = string.Format(MessageStrings.ItemSaved, setup.TabOf(second).FileName.Value);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((ReadDuration(first), ReadDuration(second)), Is.EqualTo((MediaTime.FromSeconds(30), MediaTime.FromSeconds(9))));
+            Assert.That(MessagesIn(setup.WindowOf(second).View), Does.Contain(saved));
+            Assert.That(MessagesIn(setup.MainView), Does.Not.Contain(saved));
+        }
     }
 
     // While the save waits for its turn the user goes to the main window, and shows another project there.
@@ -528,6 +535,9 @@ public sealed class SceneWindowsTests
 
     private static string?[] NotificationsIn(INotificationHost view)
         => [.. view.NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children).OfType<FAInfoBar>().Select(static bar => bar.Title)];
+
+    private static string?[] MessagesIn(INotificationHost view)
+        => [.. view.NotificationPanel.Children.Concat(view.HiddenNotificationPanel.Children).OfType<FAInfoBar>().Select(static bar => bar.Message)];
 
     private static MainMenuItem Entry(WindowCommands commands, params string[] headers)
     {

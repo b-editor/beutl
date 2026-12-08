@@ -3,7 +3,6 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.ProjectSystem;
 using Beutl.Services;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.ViewModels;
 
@@ -83,7 +82,7 @@ internal sealed partial class WindowCommands
         try
         {
             CommitResult result = await _versionControl.CommitManualAsync(message.Trim(), CancellationToken.None);
-            Services.GetRequiredService<INotificationService>().ShowInformation(
+            Notifications.ShowInformation(
                 Strings.VersionControl,
                 result is CommitResult.NoChanges
                     ? Strings.VersionControl_NothingToCommit
@@ -94,7 +93,7 @@ internal sealed partial class WindowCommands
         }
         catch (Exception ex)
         {
-            await ex.Handle(Services.GetRequiredService<INotificationService>());
+            await ex.Handle(Notifications);
         }
     }
 }
