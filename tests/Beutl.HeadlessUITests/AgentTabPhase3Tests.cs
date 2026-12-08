@@ -1,5 +1,4 @@
 ﻿using System.Collections.Specialized;
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Avalonia;
@@ -1184,23 +1183,17 @@ public sealed class AgentTabPhase3Tests
             HeadlessTestHelpers.Render(5);
             var copyButton = Find<Button>(view, "CopyUserMessage", messages[1]);
             var copyIcon = (FluentIcon)copyButton.Content!;
-            var iconChanges = new List<(Icon Icon, TimeSpan At)>();
-            var sinceClick = new Stopwatch();
+            var iconChanges = new List<Icon>();
             copyIcon.PropertyChanged += (_, args) =>
             {
                 if (args.Property == FluentIcon.IconProperty)
-                    iconChanges.Add((copyIcon.Icon, sinceClick.Elapsed));
+                    iconChanges.Add(copyIcon.Icon);
             };
-            sinceClick.Start();
             Click(copyButton);
             Assert.That(await window.Clipboard!.TryGetTextAsync(), Is.EqualTo("Update the title"));
-            // A second copy while the check mark shows restarts its second instead of letting the first one end it.
-            await Task.Delay(300);
-            Click(copyButton);
-            // The check mark is recorded as it changes, so a slow run cannot miss it, and how long it stayed can be checked.
+            // The check mark is recorded as it changes, so a slow run cannot miss it.
             await HeadlessTestHelpers.WaitUntilAsync(() => copyIcon.Icon == Icon.Copy);
-            Assert.That(iconChanges.Select(change => change.Icon), Is.EqualTo(new[] { Icon.Checkmark, Icon.Copy }));
-            Assert.That(iconChanges[1].At - iconChanges[0].At, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(1200)));
+            Assert.That(iconChanges, Is.EqualTo(new[] { Icon.Checkmark, Icon.Copy }));
 
             Click(Find<Button>(view, "ForkAssistantMessage", model.Timeline.OfType<AgentAssistantItem>().First()));
             await HeadlessTestHelpers.WaitUntilAsync(() => model.SelectedThread!.Id != source.Id && model.CanActOnMessages);
@@ -1243,6 +1236,20 @@ public sealed class AgentTabPhase3Tests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Copy_feedback_restarts_with_a_copy_and_an_earlier_one_leaves_it_alone()
+    {
+        var icon = new FluentIcon { Icon = Icon.Copy };
+        // The newer showing lasts well past the earlier one, so the earlier one's end is checked against a check
+        // mark that must still be there.
+        Task first = AgentClipboardHelper.ShowCopiedAsync(icon, TimeSpan.FromMilliseconds(300));
+        Task second = AgentClipboardHelper.ShowCopiedAsync(icon, TimeSpan.FromSeconds(2));
+        await first;
+        Assert.That(icon.Icon, Is.EqualTo(Icon.Checkmark), "an earlier showing does not end the newer one");
+        await second;
+        Assert.That(icon.Icon, Is.EqualTo(Icon.Copy));
     }
 
     [AvaloniaTest]

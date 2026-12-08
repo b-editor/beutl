@@ -37,13 +37,13 @@ internal static class AgentClipboardHelper
     // of an earlier showing leaves the newer one alone.
     private static readonly ConditionalWeakTable<FluentIcon, object> s_copiedTokens = new();
 
-    public static async Task ShowCopiedAsync(FluentIcon icon)
+    public static async Task ShowCopiedAsync(FluentIcon icon, TimeSpan? delay = null)
     {
         var token = new object();
         s_copiedTokens.Remove(icon);
         s_copiedTokens.Add(icon, token);
         icon.Icon = Icon.Checkmark;
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await Task.Delay(delay ?? TimeSpan.FromSeconds(1));
         if (s_copiedTokens.TryGetValue(icon, out object? current) && ReferenceEquals(current, token)
             && icon.Icon == Icon.Checkmark)
         {

@@ -799,11 +799,10 @@ public sealed class AgentComposerPromptBoxTests
         HeadlessTestHelpers.Render(2);
         Assert.That(CursorAt(host.Window, rightOfText), Is.EqualTo("Ibeam"), "over the empty room of the prompt");
 
-        Point toolbar = host.Composer.TranslatePoint(
-            new Point(host.Composer.Bounds.Width / 2, host.Composer.Bounds.Height - 12), host.Window)!.Value;
+        Point toolbar = HeadlessTestHelpers.Center(host.Composer.FindControl<Button>("AddButton")!, host.Window);
         host.Window.MouseMove(toolbar);
         HeadlessTestHelpers.Render(2);
-        Assert.That(CursorAt(host.Window, toolbar), Is.Null.Or.EqualTo("Arrow"), "the composer's buttons keep the arrow");
+        Assert.That(CursorAt(host.Window, toolbar), Is.Null.Or.EqualTo("Arrow"), "a composer button keeps the arrow");
     }
 
     // The cursor a point shows: the first one set on it or above it.
