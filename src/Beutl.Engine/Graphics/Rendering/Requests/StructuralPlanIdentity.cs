@@ -59,6 +59,61 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
             cacheBoundaries);
     }
 
+    /// <summary>
+    /// Whether <see cref="Create"/> would build an identity equal to this one from the same arguments. A request
+    /// whose structure did not change is answered without allocating the identity it would compare.
+    /// </summary>
+    public bool Matches(
+        RenderRequestPlanIdentity request,
+        RecordedRenderGraph graph,
+        SkslBackendBudget shaderBudget,
+        RenderCacheResolution cacheResolution)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(shaderBudget);
+        if (!_request.Equals(request)
+            || !_shaderBudget.Equals(shaderBudget)
+            || _fragments.Length != graph.Fragments.Length)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _fragments.Length; index++)
+        {
+            if (!_fragments[index].Matches(graph, index))
+                return false;
+        }
+
+        ImmutableArray<RenderFragmentId> roots = graph.PublicationRoots;
+        if (_publicationRoots.Length != roots.Length)
+            return false;
+
+        for (int index = 0; index < roots.Length; index++)
+        {
+            if (_publicationRoots[index] != GetFragmentIndex(roots[index], graph))
+                return false;
+        }
+
+        ImmutableArray<RenderCacheDecision> decisions = cacheResolution.Decisions;
+        int boundary = 0;
+        for (int index = 0; index < decisions.Length; index++)
+        {
+            RenderCacheDecision decision = decisions[index];
+            if (!IsBoundary(decision.Kind))
+                continue;
+
+            if (boundary == _cacheBoundaries.Length
+                || !_cacheBoundaries[boundary++].Equals(new StructuralCacheBoundaryIdentity(
+                    GetFragmentIndex(decision.Candidate.FragmentId, graph),
+                    decision.Kind)))
+            {
+                return false;
+            }
+        }
+
+        return boundary == _cacheBoundaries.Length;
+    }
+
     public bool Equals(StructuralPlanIdentity? other)
         => other is not null
            && _request.Equals(other._request)
@@ -113,10 +168,10 @@ internal sealed class StructuralPlanIdentity : IEquatable<StructuralPlanIdentity
         }
 
         return boundaries;
-
-        static bool IsBoundary(RenderCacheResolutionKind kind)
-            => kind is RenderCacheResolutionKind.Hit or RenderCacheResolutionKind.MissCapture;
     }
+
+    private static bool IsBoundary(RenderCacheResolutionKind kind)
+        => kind is RenderCacheResolutionKind.Hit or RenderCacheResolutionKind.MissCapture;
 
     private static int GetFragmentIndex(RenderFragmentId id, RecordedRenderGraph graph)
     {

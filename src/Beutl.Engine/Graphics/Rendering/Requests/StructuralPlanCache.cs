@@ -1,4 +1,6 @@
-﻿namespace Beutl.Graphics.Rendering.Requests;
+﻿using Beutl.Graphics.Shaders;
+
+namespace Beutl.Graphics.Rendering.Requests;
 
 /// <summary>
 /// Retains the last structural request family for a renderer. Each parent-first depth-first family slot keeps
@@ -38,6 +40,46 @@ internal sealed class StructuralPlanCache : IDisposable
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(compile);
+        return GetOrCompile(
+            (Identity: identity, State: state, Compile: compile),
+            static (entry, args) => entry.Equals(args.Identity),
+            static args => args.Identity,
+            static args => args.Compile(args.State),
+            familySlot);
+    }
+
+    /// <summary>
+    /// Returns the slot's plan when the graph's structure matches it, and builds the identity of a structure only
+    /// to store it with the plan compiled for it.
+    /// </summary>
+    public ExecutionIslandPlan GetOrCompile<TState>(
+        RenderRequestPlanIdentity request,
+        RecordedRenderGraph graph,
+        SkslBackendBudget shaderBudget,
+        RenderCacheResolution cacheResolution,
+        TState state,
+        Func<TState, ExecutionIslandPlan> compile,
+        int familySlot = 0)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(shaderBudget);
+        ArgumentNullException.ThrowIfNull(compile);
+        return GetOrCompile(
+            (Request: request, Graph: graph, ShaderBudget: shaderBudget, CacheResolution: cacheResolution,
+                State: state, Compile: compile),
+            static (entry, args) => entry.Matches(args.Request, args.Graph, args.ShaderBudget, args.CacheResolution),
+            static args => StructuralPlanIdentity.Create(args.Request, args.Graph, args.ShaderBudget, args.CacheResolution),
+            static args => args.Compile(args.State),
+            familySlot);
+    }
+
+    private ExecutionIslandPlan GetOrCompile<TArgs>(
+        TArgs args,
+        Func<StructuralPlanIdentity, TArgs, bool> matches,
+        Func<TArgs, StructuralPlanIdentity> createIdentity,
+        Func<TArgs, ExecutionIslandPlan> compile,
+        int familySlot)
+    {
         ArgumentOutOfRangeException.ThrowIfNegative(familySlot);
 
         lock (_gate)
@@ -50,14 +92,15 @@ internal sealed class StructuralPlanCache : IDisposable
             }
 
             bool replacing = familySlot < _entries.Count;
-            if (replacing && _entries[familySlot].Identity.Equals(identity))
+            if (replacing && matches(_entries[familySlot].Identity, args))
             {
                 _hits++;
                 return _entries[familySlot].Plan;
             }
 
+            StructuralPlanIdentity identity = createIdentity(args);
             _misses++;
-            ExecutionIslandPlan compiled = compile(state);
+            ExecutionIslandPlan compiled = compile(args);
             if (replacing)
             {
                 _replacements++;

@@ -209,6 +209,72 @@ public sealed class StructuralAndProgramCacheTests
     }
 
     [Test]
+    public void StructuralIdentityMatch_AgreesWithEqualityForEachGraphChange()
+    {
+        var bounds = new Rect(2, 3, 12, 8);
+        Rect moved = bounds.Translate(new Vector(5, 1));
+        using RenderRequest request = CreateRequest(FusionMode.Enabled);
+        using RenderRequest other = CreateRequest(FusionMode.Enabled);
+        using RenderRequest unfused = CreateRequest(FusionMode.Disabled);
+        var resolution = new RenderCacheResolution([]);
+        var limited = new SkslBackendBudget(new object(), 2, 16, 4, 4096, 1024);
+        StructuralPlanIdentity identity = StructuralPlanIdentity.Create(
+            request.Options.PlanIdentity,
+            CreateOpacityGraph(request.Id, bounds, bounds, EffectiveScale.Unbounded, EffectiveScale.Unbounded),
+            SkslBackendBudget.Unlimited,
+            resolution);
+        (string Change, RenderRequest Request, Rect Input, Rect Opacity, EffectiveScale Scale, SkslBackendBudget Budget,
+            bool Same)[] cases =
+        [
+            ("nothing, in another request", other, bounds, bounds, EffectiveScale.Unbounded, SkslBackendBudget.Unlimited, true),
+            ("bounds that keep the merge", other, moved, moved, EffectiveScale.Unbounded, SkslBackendBudget.Unlimited, true),
+            ("bounds that end the merge", other, bounds, new Rect(2, 3, 11, 8), EffectiveScale.Unbounded, SkslBackendBudget.Unlimited, false),
+            ("a scale that ends the merge", other, bounds, bounds, EffectiveScale.At(1), SkslBackendBudget.Unlimited, false),
+            ("the fusion mode", unfused, bounds, bounds, EffectiveScale.Unbounded, SkslBackendBudget.Unlimited, false),
+            ("the shader budget", other, bounds, bounds, EffectiveScale.Unbounded, limited, false),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var change in cases)
+            {
+                RecordedRenderGraph graph = CreateOpacityGraph(
+                    change.Request.Id, change.Input, change.Opacity, EffectiveScale.Unbounded, change.Scale);
+                RenderRequestPlanIdentity plan = change.Request.Options.PlanIdentity;
+                bool equal = identity.Equals(StructuralPlanIdentity.Create(plan, graph, change.Budget, resolution));
+                Assert.That(equal, Is.EqualTo(change.Same), $"Equals after {change.Change}");
+                Assert.That(identity.Matches(plan, graph, change.Budget, resolution), Is.EqualTo(equal),
+                    $"Matches after {change.Change}");
+            }
+        });
+    }
+
+    [Test]
+    public void AStructuralPlanHit_AllocatesNoIdentity()
+    {
+        var bounds = new Rect(2, 3, 12, 8);
+        using var cache = new StructuralPlanCache();
+        using RenderRequest request = CreateRequest(FusionMode.Enabled);
+        RecordedRenderGraph graph = CreateOpacityGraph(
+            request.Id, bounds, bounds, EffectiveScale.Unbounded, EffectiveScale.Unbounded);
+        var resolution = new RenderCacheResolution([]);
+        ExecutionIslandPlan compiled = GetOrCompileMatching(cache, request, graph, resolution);
+        _ = GetOrCompileMatching(cache, request, graph, resolution);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        ExecutionIslandPlan reused = GetOrCompileMatching(cache, request, graph, resolution);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reused, Is.SameAs(compiled));
+            Assert.That(allocated, Is.Zero);
+            Assert.That(cache.Statistics.Hits, Is.EqualTo(2));
+            Assert.That(cache.Statistics.Compilations, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public void Renderer_PersistsStructuralCacheAcrossRequests()
     {
         using var node = new EmptyNode();
@@ -395,6 +461,24 @@ public sealed class StructuralAndProgramCacheTests
                 FusionMode.Enabled,
                 SkslBackendBudget.Unlimited));
     }
+
+    private static ExecutionIslandPlan GetOrCompileMatching(
+        StructuralPlanCache cache,
+        RenderRequest request,
+        RecordedRenderGraph graph,
+        RenderCacheResolution resolution)
+        => cache.GetOrCompile(
+            request.Options.PlanIdentity,
+            graph,
+            SkslBackendBudget.Unlimited,
+            resolution,
+            (Graph: graph, Resolution: resolution),
+            static state => new ExecutionIslandPlanner().Plan(
+                state.Graph,
+                RenderRequestCompiler.ResolveRoots(state.Graph),
+                state.Resolution,
+                FusionMode.Enabled,
+                SkslBackendBudget.Unlimited));
 
     private static void AssertOpacityEligibilityChangeReplacesStructuralPlan(
         Rect changedInputBounds,
