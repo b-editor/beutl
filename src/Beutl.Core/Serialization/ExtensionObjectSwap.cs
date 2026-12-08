@@ -112,7 +112,8 @@ internal static class ExtensionObjectSwap
     // A reference holds the object it was resolved to, which would keep a swapped-out object, and its type, alive. Each
     // reference to an object of an old tree, such as a port of a swapped node, is pointed at the object of the new tree
     // with the same Id, or left unresolved when there is none of a fitting type. A reference left unresolved by an
-    // earlier swap takes the object of a new tree with its Id.
+    // earlier swap takes the object of a new tree with its Id. A reference expression forgets an object of an old tree,
+    // and resolves the new one by its Id when it is evaluated next.
     private static void RepointReferences(object[] roots, IReadOnlyList<ObjectSwap> swapped, HashSet<object> changedRoots)
     {
         var oldObjects = new HashSet<object>(ReferenceEqualityComparer.Instance);
@@ -145,6 +146,7 @@ internal static class ExtensionObjectSwap
                     stale.Add((visit, reference, root));
                 }
 
+                if (visit.Value is CoreObject owner) ForgetOldObjects(owner, oldObjects);
                 return false;
             });
         }
@@ -160,6 +162,25 @@ internal static class ExtensionObjectSwap
                     : Activator.CreateInstance(reference.GetType(), reference.Id)!))
             {
                 changedRoots.Add(root);
+            }
+        }
+    }
+
+    // A reference expression finds that the object it resolved left the scene only when it is evaluated again, which a
+    // scene that is not rendered may never be (b-editor/beutl#5404). An expression that a node port covers is not
+    // evaluated while the port is connected, so the whole chain of each property is looked into.
+    private static void ForgetOldObjects(CoreObject owner, HashSet<object> oldObjects)
+    {
+        foreach (IProperty property in owner.RegisteredProperties)
+        {
+            if (property is not IExpressionProperty { Expression: { } chain }) continue;
+            for (IExpression? expression = chain; expression is not null; expression = expression.Replaced)
+            {
+                if (expression is IObjectCachingExpression { CachedObject: { } cached } caching
+                    && oldObjects.Contains(cached))
+                {
+                    caching.ForgetCachedObject();
+                }
             }
         }
     }
