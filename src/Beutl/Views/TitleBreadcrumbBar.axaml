@@ -74,15 +74,15 @@
                                             <Button.IsEnabled>
                                                 <MultiBinding Converter="{x:Static views:TitleBreadcrumbBar.CanOpenInOwnWindowConverter}">
                                                     <Binding />
-                                                    <ReflectionBinding Path="#Root.DataContext" />
-                                                    <ReflectionBinding Path="#Root.DataContext.SceneWindowsVersion.Value" />
+                                                    <Binding Path="$parent[ListBox].DataContext" />
+                                                    <Binding Path="$parent[ListBox].((viewModels:TitleBreadcrumbBarViewModel)DataContext).SceneWindowsVersion.Value" />
                                                 </MultiBinding>
                                             </Button.IsEnabled>
                                             <Button.IsVisible>
                                                 <MultiBinding Converter="{x:Static views:TitleBreadcrumbBar.IsInMainWindowConverter}">
                                                     <Binding />
-                                                    <ReflectionBinding Path="#Root.DataContext" />
-                                                    <ReflectionBinding Path="#Root.DataContext.SceneWindowsVersion.Value" />
+                                                    <Binding Path="$parent[ListBox].DataContext" />
+                                                    <Binding Path="$parent[ListBox].((viewModels:TitleBreadcrumbBarViewModel)DataContext).SceneWindowsVersion.Value" />
                                                 </MultiBinding>
                                             </Button.IsVisible>
                                             <icons:FluentIcon Icon="WindowArrowUp" />
@@ -98,8 +98,8 @@
                                             <icons:FluentIcon.IsVisible>
                                                 <MultiBinding Converter="{x:Static views:TitleBreadcrumbBar.IsInOwnWindowConverter}">
                                                     <Binding />
-                                                    <ReflectionBinding Path="#Root.DataContext" />
-                                                    <ReflectionBinding Path="#Root.DataContext.SceneWindowsVersion.Value" />
+                                                    <Binding Path="$parent[ListBox].DataContext" />
+                                                    <Binding Path="$parent[ListBox].((viewModels:TitleBreadcrumbBarViewModel)DataContext).SceneWindowsVersion.Value" />
                                                 </MultiBinding>
                                             </icons:FluentIcon.IsVisible>
                                         </icons:FluentIcon>

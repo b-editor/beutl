@@ -18,6 +18,7 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
 {
     private readonly CompositeDisposable _disposables = [];
     private IDisposable? _editor;
+    private SceneWindowViewModel? _viewModel;
     private bool _attachedCommands;
 
     public SceneWindowView()
@@ -54,7 +55,8 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
     // The editor area, for the window to let go of the editor before the main window takes it.
     internal EditorHostView EditorArea => EditorHost;
 
-    // Lets go of the editor for good, before the scene goes back to the main window. Nothing it shows follows the scene any more.
+    // Lets go of the editor, before the scene goes back to the main window. Nothing it shows follows the scene any more, until
+    // FollowEditor.
     internal void ReleaseEditor()
     {
         _editor?.Dispose();
@@ -62,12 +64,24 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
         EditorHost.DataContext = null;
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
+    internal void FollowEditor()
     {
-        base.OnDataContextChanged(e);
+        if (_editor is null && _viewModel is { } viewModel)
+            _editor = viewModel.Editor.Subscribe(editor => EditorHost.DataContext = editor);
+    }
+
+    // The window gives it its view model itself: the content of a window that is not shown yet is told of no inherited data
+    // context.
+    internal void SetViewModel(SceneWindowViewModel? viewModel)
+    {
+        if (ReferenceEquals(viewModel, _viewModel))
+            return;
+
         _disposables.Clear();
         ReleaseEditor();
-        if (DataContext is not SceneWindowViewModel viewModel)
+        _viewModel = viewModel;
+        DataContext = viewModel;
+        if (viewModel is null)
             return;
 
         new WindowCommandHandlers(
@@ -77,7 +91,7 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
                 viewModel.Main.ToolWindows)
             .AddTo(_disposables);
         MainMenuBuilder.AddMenus(MenuBar, viewModel.MenuItems, _disposables);
-        _editor = viewModel.Editor.Subscribe(editor => EditorHost.DataContext = editor);
+        FollowEditor();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -93,7 +107,7 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
         }
 
         // The commands of the window, for its keys. Once: the handler stays with the view.
-        if (!_attachedCommands && DataContext is SceneWindowViewModel viewModel)
+        if (!_attachedCommands && _viewModel is { } viewModel)
         {
             _attachedCommands = true;
             viewModel.Main.ContextCommandManager.Attach(this, MainViewExtension.Instance);

@@ -16,6 +16,7 @@ internal sealed class SceneWindow : FAAppWindow
     private IDisposable? _state;
     private MacOSTitleBar? _titleBar;
     private bool _givesBack = true;
+    private bool _closing;
     private bool _closed;
 
     public SceneWindow()
@@ -46,7 +47,7 @@ internal sealed class SceneWindow : FAAppWindow
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        _view.DataContext = DataContext;
+        _view.SetViewModel(DataContext as SceneWindowViewModel);
         _state?.Dispose();
         _state = null;
         _menuDisposables.Clear();
@@ -75,7 +76,8 @@ internal sealed class SceneWindow : FAAppWindow
 
     private void OnStateChanged(SceneInItsOwnWindowState state)
     {
-        if (_closed)
+        // While it closes, the scene that it gives back is gone from here too.
+        if (_closed || _closing)
             return;
 
         switch (state)
@@ -114,13 +116,21 @@ internal sealed class SceneWindow : FAAppWindow
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        base.OnClosing(e);
-        if (e.Cancel)
-            return;
-
-        // The editor area lets go of the editor before the main window takes it: one editor has one dock control.
+        // The editor area lets go of the editor before the main window takes it: one editor has one dock control. Before the
+        // Closing event too, which the dock control of the editor takes for the end of its floating tool windows.
+        _closing = true;
         _view.ReleaseEditor();
         UpdateLayout();
+        base.OnClosing(e);
+        if (e.Cancel)
+        {
+            _closing = false;
+            _view.FollowEditor();
+            return;
+        }
+
+        // The floating tool windows of the scene go back to the main window, as owned windows would close with this one.
+
         if (DataContext is SceneWindowViewModel viewModel)
             viewModel.Main.EditorService.GiveBack(viewModel.Scene, select: _givesBack);
     }
