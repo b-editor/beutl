@@ -189,6 +189,44 @@ public class FontManagerForkTests
         Assert.That(FontRevision(reopened), Is.EqualTo(0x00010000));
     }
 
+    // The HarfBuzz face text shaped with a project's font must go with the fork, as its typeface does.
+    [Test]
+    public void AForkLetGoReleasesTheFacesItsTextWasShapedWith()
+    {
+        FontManager host = CreateManager();
+        int destroyed = TextShaperFaceCacheTests.DestroyedFaces;
+        (WeakReference fork, WeakReference face) = ShapeWithAForkAndDropIt(host);
+
+        for (int i = 0; i < 10 && (fork.IsAlive || face.IsAlive || TextShaperFaceCacheTests.DestroyedFaces == destroyed); i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fork.IsAlive, Is.False);
+            Assert.That(face.IsAlive, Is.False, "The shaped text's face must not keep the project's typeface alive.");
+            Assert.That(TextShaperFaceCacheTests.DestroyedFaces - destroyed, Is.EqualTo(1),
+                "The HarfBuzz face, and the copy of the font data it holds, must be destroyed with the fork.");
+        });
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private (WeakReference Fork, WeakReference Face) ShapeWithAForkAndDropIt(FontManager host)
+    {
+        FontManager fork = host.Fork();
+        fork.LoadProjectFonts(CreateProject("closed", 0x00010000));
+        using (var text = new FormattedText(fork) { Font = s_family, Size = 32, Text = "IIII" })
+            Assert.That(text.Bounds.Width, Is.GreaterThan(0));
+
+        SKTypeface face = fork.ResolveSkia(new Typeface(s_family));
+        using (var shaper = new TextShaper(face))
+            TextShaperFaceCacheTests.WatchDestruction(shaper.Face);
+
+        return (new WeakReference(fork), new WeakReference(face));
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private (WeakReference Fork, WeakReference Face) LoadAndDropFork(FontManager host)
     {
