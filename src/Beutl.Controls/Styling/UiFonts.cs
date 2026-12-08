@@ -75,10 +75,17 @@ public static class UiFonts
             : GetFontFamily(culture);
     }
 
-    private static FontFamily[] GetOrderedFamilies(CultureInfo culture) =>
-        BundledFontCatalog.GetOrderedUiFamilyNames(culture)
-            .Select(GetEmbeddedFontFamily)
-            .ToArray();
+    private static FontFamily[] GetOrderedFamilies(CultureInfo culture)
+    {
+        string[] familyNames = [.. BundledFontCatalog.GetOrderedUiFamilyNames(culture)];
+        // Keep Latin text, including × and …, in Noto Sans. CJK characters still fall back in the
+        // selected language's order.
+        return
+        [
+            GetEmbeddedFontFamily("Noto Sans"),
+            .. familyNames.Where(name => name != "Noto Sans").Select(GetEmbeddedFontFamily)
+        ];
+    }
 
     internal static FontFamily GetEmbeddedFontFamily(string name) =>
         new($"resm:{BundledFontCatalog.GetResourcePrefix(name)}?assembly={BundledFontsAssemblyName}#{name}");

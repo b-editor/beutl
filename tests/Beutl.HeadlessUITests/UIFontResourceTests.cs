@@ -31,12 +31,15 @@ public class UIFontResourceTests
     [TestCase("ja")]
     [TestCase("zh")]
     [TestCase("ko")]
-    public void UI_and_engine_use_the_same_bundled_font_order_and_assembly(string cultureName)
+    public void UI_prioritizes_noto_sans_and_engine_keeps_language_order(string cultureName)
     {
         var culture = CultureInfo.GetCultureInfo(cultureName);
+        string[] uiFamilies = [.. UiFonts.GetFontFamily(culture).FamilyNames];
+        string[] engineFamilies = [.. BundledFonts.GetUiFamilyNames(culture)];
         Assert.Multiple(() =>
         {
-            Assert.That(UiFonts.GetFontFamily(culture).FamilyNames, Is.EqualTo(BundledFonts.GetUiFamilyNames(culture)));
+            Assert.That(uiFamilies[0], Is.EqualTo("Noto Sans"));
+            Assert.That(uiFamilies.Skip(1), Is.EqualTo(engineFamilies.Where(name => name != "Noto Sans")));
             Assert.That(UiFonts.BundledFontsAssemblyName, Is.EqualTo(BundledFonts.AssemblyName));
         });
     }
@@ -68,8 +71,9 @@ public class UIFontResourceTests
                 Assert.That(CultureInfo.CurrentUICulture.Name, Is.EqualTo(cultureName));
                 Assert.That(CultureInfo.DefaultThreadCurrentUICulture!.Name, Is.EqualTo(cultureName));
                 Assert.That(remainingArgs, Is.EqualTo(new[] { "--title", "Localized title", "--progress" }));
-                Assert.That(new FontFamily(options.DefaultFamilyName!).Name, Is.EqualTo(expectedFamily));
-                Assert.That(((FontFamily)resources["BeutlUIFontFamily"]!).Name, Is.EqualTo(expectedFamily));
+                Assert.That(new FontFamily(options.DefaultFamilyName!).Name, Is.EqualTo("Noto Sans"));
+                Assert.That(((FontFamily)resources["BeutlUIFontFamily"]!).Name, Is.EqualTo("Noto Sans"));
+                Assert.That(((FontFamily)resources["BeutlUIFontFamily"]!).FamilyNames[1], Is.EqualTo(expectedFamily));
             });
         }
         finally
@@ -87,9 +91,8 @@ public class UIFontResourceTests
         var family = (FontFamily)resources["BeutlUIFontFamily"]!;
         Assert.That(family.FamilyNames, Is.EqualTo(UiFonts.DefaultFontFamily.FamilyNames));
 
-        foreach (string name in family.FamilyNames)
+        foreach (FontFamily embedded in family.FamilyNames.Select(UiFonts.GetEmbeddedFontFamily))
         {
-            var embedded = new FontFamily($"resm:Fonts/{name.Replace(" ", "")}/?assembly=Beutl.BundledFonts#{name}");
             foreach (FontWeight weight in new[] { FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold })
             {
                 Assert.That(FontManager.Current.TryGetGlyphTypeface(
@@ -323,7 +326,7 @@ public class UIFontResourceTests
             Assert.Multiple(() =>
             {
                 Assert.That(app.Families.Select(family => family.Name),
-                    Is.EqualTo(UiFonts.DefaultFontFamily.FamilyNames));
+                    Is.EqualTo(BundledFonts.GetUiFamilyNames(CultureInfo.CurrentUICulture)));
                 Assert.That(app.Emoji, Is.EqualTo(new Beutl.Media.FontFamily("Noto Color Emoji")));
                 Assert.That(standaloneFonts, Is.Not.SameAs(TestShell.FontManager));
                 Assert.That(TestShell.FontManager.GetFallbackFamilies().Families, Is.Empty);
