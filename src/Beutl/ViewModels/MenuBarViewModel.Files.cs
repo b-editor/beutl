@@ -113,6 +113,10 @@ public partial class MenuBarViewModel
 
     public CoreList<string> RecentProjectItems { get; } = [];
 
+    public ReactiveCommandSlim NewWindow { get; } = new();
+
+    public ReactiveCommandSlim CloseWindow { get; } = new();
+
     public ReactiveCommandSlim Exit { get; } = new();
 
     public AsyncReactiveCommand ExportProject { get; private set; } = null!;

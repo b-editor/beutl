@@ -2723,6 +2723,7 @@ library.addElementFromTemplate
 main.changeTheme
 main.closeProject
 main.closeTab
+main.closeWindow
 main.commitVersion
 main.createNewFile
 main.createNewProject
@@ -2730,6 +2731,7 @@ main.createToolTab
 main.enableVersionControl
 main.exit
 main.minimizeWindow
+main.newWindow
 main.nextTab
 main.nextToolTab
 main.openAiImageEdit

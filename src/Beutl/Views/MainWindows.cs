@@ -46,6 +46,7 @@ internal sealed class MainWindows : IDisposable
         _runtime.WindowClosed += OnWindowClosed;
         _runtime.LoadedProjects.RequestedElsewhere += OnProjectRequestedElsewhere;
         _runtime.LoadedProjects.ItemRequestedElsewhere += OnItemRequestedElsewhere;
+        _runtime.WindowOpener = OpenBeside;
         // Windows of any kind, as the user is in a main window while in one that belongs to it.
         _openings = Window.WindowOpenedEvent.AddClassHandler(typeof(Window), OnAnyWindowOpening);
     }
@@ -76,7 +77,10 @@ internal sealed class MainWindows : IDisposable
             Window window = CreateWindow(viewModel);
             // Instead of the bounds saved last, which it has got with its view model and the first window has too.
             if (opener is not null)
-                WindowPlacement.PlaceBeside(window, opener);
+            {
+                WindowPlacement.PlaceBeside(
+                    window, opener, _windows.Select(static entry => entry.Window).Where(other => other != window));
+            }
 
             window.Show();
         }
@@ -96,6 +100,11 @@ internal sealed class MainWindows : IDisposable
         opened = viewModel;
         return true;
     }
+
+    // What the user asks for in a main window, which is the opener: the window that shows viewModel, and never a tool window
+    // of it, which would give the new one its size.
+    private MainViewModel? OpenBeside(MainViewModel viewModel)
+        => Find(viewModel) is { } opener && TryOpen(opener, out MainViewModel? opened) ? opened : null;
 
     // The three steps of a main window. App takes them one by one for the first window, between its own: the view model
     // beside the other slow parts of the startup, its start after the startup tasks, and the window once the theme is there.
@@ -346,6 +355,8 @@ internal sealed class MainWindows : IDisposable
         _runtime.WindowClosed -= OnWindowClosed;
         _runtime.LoadedProjects.RequestedElsewhere -= OnProjectRequestedElsewhere;
         _runtime.LoadedProjects.ItemRequestedElsewhere -= OnItemRequestedElsewhere;
+        if (ReferenceEquals(_runtime.WindowOpener?.Target, this))
+            _runtime.WindowOpener = null;
         _openings.Dispose();
         foreach (MainWindowEntry entry in _windows.ToArray())
             Remove(entry);

@@ -174,13 +174,19 @@ public sealed class FloatingToolWindowShortcutsTests
         return (window, inside);
     }
 
-    // Exit stands for closing the main window, and Alt+F4 closes the window it is pressed in.
+    // Close Window closes the window it is used in, so its key, Alt+F4, closes this one and not the main window.
     [AvaloniaTest]
-    public async Task The_exit_key_stays_with_a_floating_window()
+    public async Task The_close_window_key_stays_with_a_floating_window()
     {
-        await using Floated floated = await Floated.CreateAsync("floating-shortcuts-exit");
-        KeyGesture exit = MainGesture(MainViewExtension.ExitCommandId);
-        var args = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = exit.Key, KeyModifiers = exit.KeyModifiers };
+        await using Floated floated = await Floated.CreateAsync("floating-shortcuts-close-window");
+        if (GetCommandGestureExtension.GetKeyGesture(typeof(MainViewExtension), MainViewExtension.CloseWindowCommandId)
+            is not { } close)
+        {
+            Assert.Ignore("Close Window has no key on this system.");
+            return;
+        }
+
+        var args = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = close.Key, KeyModifiers = close.KeyModifiers };
 
         floated.Inside.RaiseEvent(args);
 

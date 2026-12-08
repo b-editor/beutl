@@ -119,6 +119,12 @@
   <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
     <value>停止并退出</value>
   </data>
+  <data name="CloseWindowWhileExporting" xml:space="preserve">
+    <value>要停止导出并关闭窗口吗？</value>
+  </data>
+  <data name="CloseWindowWhileExporting_StopAndClose" xml:space="preserve">
+    <value>停止并关闭</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>编辑</value>
   </data>
@@ -139,6 +145,12 @@
   </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>缩放</value>
+  </data>
+  <data name="NewWindow" xml:space="preserve">
+    <value>新建窗口</value>
+  </data>
+  <data name="CloseWindow" xml:space="preserve">
+    <value>关闭窗口</value>
   </data>
   <data name="ToggleFullScreen" xml:space="preserve">
     <value>切换全屏</value>
@@ -1126,6 +1138,12 @@
   </data>
   <data name="Exit_Description" xml:space="preserve">
     <value>退出应用程序</value>
+  </data>
+  <data name="NewWindow_Description" xml:space="preserve">
+    <value>打开另一个窗口</value>
+  </data>
+  <data name="CloseWindow_Description" xml:space="preserve">
+    <value>关闭当前窗口（关闭最后一个窗口时退出应用程序）</value>
   </data>
   <data name="Playback" xml:space="preserve">
     <value>播放</value>
@@ -4857,6 +4875,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="ProjectList_CloseProject" xml:space="preserve">
     <value>关闭项目</value>
+  </data>
+  <data name="ProjectList_OpenInNewWindow" xml:space="preserve">
+    <value>在新窗口中打开</value>
   </data>
   <data name="ProjectList_CopyPath" xml:space="preserve">
     <value>复制路径</value>

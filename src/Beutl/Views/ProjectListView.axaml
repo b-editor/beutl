@@ -119,10 +119,13 @@
                             <Style Selector="ListBoxItem">
                                 <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Name}" />
                                 <Setter Property="ContextFlyout">
-                                    <!-- The start screen's menu, with Close project and Copy path added. Opening shows the
-                                         items that depend on whether the project is loaded. -->
+                                    <!-- The start screen's menu, with Open in new window, Close project and Copy path added.
+                                         Opening shows the items that depend on whether the project is loaded. -->
                                     <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem" Opening="ItemMenu_Opening">
                                         <ui:FAMenuFlyoutItem Click="OpenItem_Click" Text="{CompiledBinding OpenLabel}" />
+                                        <ui:FAMenuFlyoutItem Click="OpenInNewWindow_Click"
+                                                             Tag="newWindow"
+                                                             Text="{x:Static lang:Strings.ProjectList_OpenInNewWindow}" />
                                         <ui:FAMenuFlyoutItem Click="CloseItem_Click"
                                                              Tag="close"
                                                              Text="{x:Static lang:Strings.ProjectList_CloseProject}" />

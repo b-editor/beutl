@@ -99,13 +99,17 @@ internal sealed partial class WindowCommandHandlers : IDisposable
 
         menuBar.Exit.Subscribe(() =>
         {
-            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime applicationLifetime)
+            // The lifetime that the windows of this one's runtime belong to, which is the application's in the app.
+            if ((_main.DesktopLifetime ?? Application.Current?.ApplicationLifetime)
+                is IClassicDesktopStyleApplicationLifetime applicationLifetime)
             {
                 // A forced Shutdown() raises Exit before the asynchronous project close
                 // can finish; the request form lets AppRuntime drain it first.
                 _main.RequestExit(applicationLifetime);
             }
         }).AddTo(_disposables);
+        menuBar.NewWindow.Subscribe(OpenNewWindow).AddTo(_disposables);
+        menuBar.CloseWindow.Subscribe(CloseWindow).AddTo(_disposables);
 
         menuBar.ExportProject.Subscribe(OnExportProject).AddTo(_disposables);
         menuBar.SaveAsProjectTemplate.Subscribe(OnSaveAsProjectTemplate).AddTo(_disposables);

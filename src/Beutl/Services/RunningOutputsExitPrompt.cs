@@ -12,7 +12,8 @@ namespace Beutl.Services;
 
 /// <summary>
 /// Asks before a main window closes while outputs of its projects run, and stops them if the user agrees. An exit of several
-/// windows asks once for all of them. An output writes its files only once it is complete, so one that ends with the process
+/// windows asks once for all of them. A window that closes while others stay open asks about closing it, and not about an
+/// exit. An output writes its files only once it is complete, so one that ends with the process
 /// leaves nothing but its temporary files. Used on the UI thread only.
 /// </summary>
 internal sealed class RunningOutputsExitPrompt(EditorService editorService)
@@ -41,17 +42,19 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
             _skipped = new CancellationTokenSource();
     }
 
-    // False when the user keeps Beutl open, which leaves the outputs running.
-    internal Task<bool> TryStopOutputsAsync() => TryStopOutputsAsync([editorService], editorService.Window);
+    // False when the user keeps Beutl open, which leaves the outputs running. closesWindowOnly asks about closing the window,
+    // which leaves Beutl running.
+    internal Task<bool> TryStopOutputsAsync(bool closesWindowOnly = false)
+        => TryStopOutputsAsync([editorService], editorService.Window, closesWindowOnly);
 
     // The same for the outputs of several windows, asking in window.
-    internal async Task<bool> TryStopOutputsAsync(EditorService[] editors, Window? window)
+    internal async Task<bool> TryStopOutputsAsync(EditorService[] editors, Window? window, bool closesWindowOnly = false)
     {
         WasDeclined = false;
         if (Array.TrueForAll(editors, static service => service.RunningOutputs.Value.IsEmpty))
             return true;
 
-        if (!_skipped.IsCancellationRequested && !await AskAsync(editors, window, _skipped.Token))
+        if (!_skipped.IsCancellationRequested && !await AskAsync(editors, window, closesWindowOnly, _skipped.Token))
         {
             WasDeclined = true;
             return false;
@@ -61,13 +64,13 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
         return true;
     }
 
-    private async Task<bool> AskAsync(EditorService[] editors, Window? window, CancellationToken skipped)
+    private async Task<bool> AskAsync(EditorService[] editors, Window? window, bool closesWindowOnly, CancellationToken skipped)
     {
         // The taskbar and the Dock can close a window while it is minimized, or while the user is in another one.
         if (window is not null)
             MainWindows.BringToFront(window);
 
-        FAContentDialog dialog = CreateDialog(GetRunningOutputs(editors).Select(static output => output.Title));
+        FAContentDialog dialog = CreateDialog(GetRunningOutputs(editors).Select(static output => output.Title), closesWindowOnly);
         try
         {
             Task<FAContentDialogResult> answer = ConfirmAsync?.Invoke(dialog, skipped) ?? ShowAsync(dialog, window, skipped);
@@ -108,11 +111,11 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
         }
     }
 
-    internal static FAContentDialog CreateDialog(IEnumerable<string> outputs)
+    internal static FAContentDialog CreateDialog(IEnumerable<string> outputs, bool closesWindowOnly = false)
     {
         return new FAContentDialog
         {
-            Title = Strings.ExitWhileExporting,
+            Title = closesWindowOnly ? Strings.CloseWindowWhileExporting : Strings.ExitWhileExporting,
             Content = new StackPanel
             {
                 Spacing = 8,
@@ -122,7 +125,9 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
                     new TextBlock { Text = string.Join('\n', outputs), TextWrapping = TextWrapping.Wrap },
                 },
             },
-            PrimaryButtonText = Strings.ExitWhileExporting_StopAndExit,
+            PrimaryButtonText = closesWindowOnly
+                ? Strings.CloseWindowWhileExporting_StopAndClose
+                : Strings.ExitWhileExporting_StopAndExit,
             CloseButtonText = Strings.Cancel,
             // Enter must not stop an export.
             DefaultButton = FAContentDialogButton.Close,

@@ -119,6 +119,12 @@
   <data name="ExitWhileExporting_StopAndExit" xml:space="preserve">
     <value>Stop and Exit</value>
   </data>
+  <data name="CloseWindowWhileExporting" xml:space="preserve">
+    <value>Stop Exporting and Close the Window?</value>
+  </data>
+  <data name="CloseWindowWhileExporting_StopAndClose" xml:space="preserve">
+    <value>Stop and Close</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>Edit</value>
   </data>
@@ -139,6 +145,12 @@
   </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
+  </data>
+  <data name="NewWindow" xml:space="preserve">
+    <value>New Window</value>
+  </data>
+  <data name="CloseWindow" xml:space="preserve">
+    <value>Close Window</value>
   </data>
   <data name="ToggleFullScreen" xml:space="preserve">
     <value>Toggle Full Screen</value>
@@ -1207,6 +1219,12 @@
   </data>
   <data name="Exit_Description" xml:space="preserve">
     <value>Exit the application</value>
+  </data>
+  <data name="NewWindow_Description" xml:space="preserve">
+    <value>Open another window</value>
+  </data>
+  <data name="CloseWindow_Description" xml:space="preserve">
+    <value>Close the current window, and exit the application with the last one</value>
   </data>
   <data name="Playback" xml:space="preserve">
     <value>Playback</value>
@@ -4857,6 +4875,9 @@ when history recording is enabled.</value>
   </data>
   <data name="ProjectList_CloseProject" xml:space="preserve">
     <value>Close project</value>
+  </data>
+  <data name="ProjectList_OpenInNewWindow" xml:space="preserve">
+    <value>Open in new window</value>
   </data>
   <data name="ProjectList_CopyPath" xml:space="preserve">
     <value>Copy path</value>

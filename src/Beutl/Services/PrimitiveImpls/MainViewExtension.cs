@@ -17,6 +17,8 @@ public class MainViewExtension : ViewExtension
     public const string CreateToolTabCommandId = "main.createToolTab";
     public const string ShowSettingsCommandId = "main.showSettings";
     public const string CloseTabCommandId = "main.closeTab";
+    public const string NewWindowCommandId = "main.newWindow";
+    public const string CloseWindowCommandId = "main.closeWindow";
     public const string ExitCommandId = "main.exit";
 
     public static readonly MainViewExtension Instance = new();
@@ -43,6 +45,9 @@ public class MainViewExtension : ViewExtension
             [new("Ctrl+Shift+O"), new("Cmd+Shift+O", OSPlatform.OSX)], menuBar => menuBar.OpenProject),
         Menu("main.openFile", Strings.OpenFile, "",
             [new("Ctrl+O"), new("Cmd+O", OSPlatform.OSX)], menuBar => menuBar.OpenFile),
+        // No key: Ctrl+N and Ctrl+Shift+N make a scene and a project, and Ctrl+Alt with a letter types a character where
+        // AltGr is Ctrl+Alt.
+        Menu(NewWindowCommandId, Strings.NewWindow, Strings.NewWindow_Description, [], menuBar => menuBar.NewWindow),
         Menu("main.save", Strings.Save, Strings.Save_Description,
             [new("Ctrl+S"), new("Cmd+S", OSPlatform.OSX)], menuBar => menuBar.Save),
         Menu("main.saveAll", Strings.SaveAll, Strings.SaveAll_Description,
@@ -90,8 +95,14 @@ public class MainViewExtension : ViewExtension
             [new("Cmd+M", OSPlatform.OSX)], menuBar => menuBar.MinimizeWindow),
         Menu("main.toggleFullScreen", Strings.ToggleFullScreen, "",
             [new("Cmd+Ctrl+F", OSPlatform.OSX)], menuBar => menuBar.ToggleFullScreen),
+        // Alt+F4 closes the window it is pressed in, as it does in other apps, and the last one quits. On macOS Cmd+W closes
+        // a tab and Cmd+Shift+W the project, so the menu has the command without a key. It comes before Exit: a key map
+        // that has kept Alt+F4 for Exit as well, saved with a second key, closes the window with it.
+        Menu(CloseWindowCommandId, Strings.CloseWindow, Strings.CloseWindow_Description,
+            [new("Alt+F4", OSPlatform.Windows), new("Alt+F4", OSPlatform.Linux)], menuBar => menuBar.CloseWindow),
+        // Quits with every window.
         Menu(ExitCommandId, Strings.Exit, Strings.Exit_Description,
-            [new("Alt+F4"), new("Cmd+Q", OSPlatform.OSX)], menuBar => menuBar.Exit),
+            [new("Cmd+Q", OSPlatform.OSX)], menuBar => menuBar.Exit),
         new ContextCommandDefinition<ICommandWindow>(ShowCommandPaletteCommandId, Strings.ShowCommandPalette,
             Strings.ShowCommandPalette_Description, [new("Ctrl+Shift+P"), new("Cmd+Shift+P", OSPlatform.OSX)])
         {
