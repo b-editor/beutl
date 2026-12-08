@@ -104,7 +104,7 @@ internal sealed class DevelopmentExtensionReloader(
             {
                 // The package refused to unload, so its tools come back as they were, and the new copy goes.
                 report.TabsMissing = Names(LoadedToolTabSwap.PutBack(tabs));
-                await Task.Run(() => DevelopmentExtensions.DeleteCopy(copy));
+                await Task.Run(() => DevelopmentExtensions.DeleteFailedCopy(copy));
                 throw new DevelopmentReloadException(
                     "extension_unload_failed", $"'{name}' could not be unloaded; see the Beutl log.");
             }
@@ -146,7 +146,7 @@ internal sealed class DevelopmentExtensionReloader(
         // in memory. Inside the reload's gate, so the cleanup never sees the copy of a reload that follows.
         if (report.LoadError is not null)
         {
-            await Task.Run(() => DevelopmentExtensions.DeleteCopy(copy));
+            await Task.Run(() => DevelopmentExtensions.DeleteFailedCopy(copy));
         }
         else
         {

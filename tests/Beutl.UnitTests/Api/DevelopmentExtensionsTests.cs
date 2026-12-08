@@ -56,6 +56,17 @@ public class DevelopmentExtensionsTests
         Assert.That(DevelopmentExtensions.GetLatest(_root).Single().InstalledPath, Is.EqualTo(complete));
     }
 
+    // A failed copy that could not be deleted, as when Windows locks its files, is marked and passed over.
+    [Test]
+    public void A_failed_copy_left_behind_is_never_the_latest()
+    {
+        string good = DevelopmentExtensions.CopyBuild(_root, _build, "Probe");
+        string failed = DevelopmentExtensions.CopyBuild(_root, _build, "Probe");
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(failed)!, ".failed"), "");
+
+        Assert.That(DevelopmentExtensions.GetLatest(_root).Single().InstalledPath, Is.EqualTo(good));
+    }
+
     [Test]
     public void Older_copies_go_and_those_kept_stay()
     {

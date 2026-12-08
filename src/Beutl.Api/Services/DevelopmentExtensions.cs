@@ -13,6 +13,9 @@ internal static class DevelopmentExtensions
 
     private const string PartialSuffix = ".partial";
 
+    // Left in a copy that failed to load but could not be deleted, such as one whose files Windows still locks.
+    private const string FailedMarker = ".failed";
+
     // Copies the build output to a new folder and returns the folder to load. The copy is written under another name
     // and moved into place once complete, so a failed copy is never taken for the newest build.
     public static string CopyBuild(string root, string buildOutput, string name)
@@ -50,7 +53,8 @@ internal static class DevelopmentExtensions
         {
             string name = Path.GetFileName(nameFolder);
             string? latest = Directory.GetDirectories(nameFolder)
-                .Where(copy => !copy.EndsWith(PartialSuffix, StringComparison.Ordinal))
+                .Where(copy => !copy.EndsWith(PartialSuffix, StringComparison.Ordinal)
+                               && !File.Exists(Path.Combine(copy, FailedMarker)))
                 .Select(copy => Path.Combine(copy, name))
                 .Where(folder => File.Exists(Path.Combine(folder, $"{name}.dll")))
                 .OrderBy(folder => folder, StringComparer.Ordinal)
@@ -89,16 +93,24 @@ internal static class DevelopmentExtensions
         }
     }
 
-    // Deletes one copy, given as the folder CopyBuild returned.
-    public static void DeleteCopy(string copy)
+    // Deletes a copy that failed to load, given as the folder CopyBuild returned. One that cannot be deleted yet is
+    // marked, so it is never taken for the newest build; a later cleanup deletes it.
+    public static void DeleteFailedCopy(string copy)
     {
+        string folder = Path.GetDirectoryName(copy)!;
         try
         {
-            string folder = Path.GetDirectoryName(copy)!;
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            try
+            {
+                File.WriteAllText(Path.Combine(folder, FailedMarker), "");
+            }
+            catch (Exception markerEx) when (markerEx is IOException or UnauthorizedAccessException)
+            {
+            }
         }
     }
 
