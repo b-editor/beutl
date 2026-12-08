@@ -35,7 +35,6 @@ internal sealed class SceneWindow : FAAppWindow
             TitleBar.Height = WindowPlacement.TitleBarHeight;
             ExtendClientAreaTitleBarHeightHint = TitleBar.Height;
         }
-
     }
 
     // The main window that has the scene's project. Activating this window is using that one.
@@ -135,8 +134,6 @@ internal sealed class SceneWindow : FAAppWindow
             _view?.FollowEditor();
             return;
         }
-
-        // The floating tool windows of the scene go back to the main window, as owned windows would close with this one.
 
         if (DataContext is SceneWindowViewModel viewModel)
             viewModel.Main.EditorService.GiveBack(viewModel.Scene, select: _givesBack);

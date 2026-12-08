@@ -28,7 +28,7 @@ internal sealed class SceneWindowViewModel : ICommandWindow, IDisposable
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         SceneName = scene.Tab
-            .Select(static tab => tab?.FileName.Select(static name => (string?)Path.GetFileNameWithoutExtension(name))
+            .Select(static tab => tab?.FileName.Select(static name => (string?)name)
                                   ?? Observable.Return<string?>(null))
             .Switch()
             .ToReadOnlyReactivePropertySlim()
