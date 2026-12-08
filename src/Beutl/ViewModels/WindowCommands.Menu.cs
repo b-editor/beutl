@@ -155,8 +155,8 @@ internal sealed partial class WindowCommands
                 new(Strings.RenameSceneMenu) { Command = MenuBar.RenameScene, Icon = Icon.Rename },
                 new(Strings.OpenInOwnWindow)
                 {
+                    // No default key, as for New Window. The palette and the key map have it.
                     Command = MenuBar.OpenSceneInWindow,
-                    GestureCommand = MainViewExtension.OpenSceneInWindowCommandId,
                     Icon = Icon.WindowArrowUp,
                     IsVisible = Observable.Return(!KeepsToOneScene)
                 },
