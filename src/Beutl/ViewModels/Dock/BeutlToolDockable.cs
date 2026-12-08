@@ -19,10 +19,12 @@ public class BeutlToolDockable : Tool, IDisposable
     private bool _showsLoadingIndicator;
     private bool _isDisposed;
     private readonly ToolUsageTracker _usage;
+    private readonly List<WeakReference<Control>> _contents = [];
+    private IToolContext? _toolContext;
 
     public BeutlToolDockable(IToolContext context, EditViewModel editViewModel)
     {
-        ToolContext = context;
+        _toolContext = context;
         EditViewModel = editViewModel;
 
         Id = CreateId(context.Extension);
@@ -73,14 +75,19 @@ public class BeutlToolDockable : Tool, IDisposable
         PropertyChanged += OnPropertyChanged;
     }
 
-    internal INotificationService? Notifications => ExtensionGuard.FindNotifications(ToolContext)
+    internal INotificationService? Notifications => (_toolContext is { } context
+            ? ExtensionGuard.FindNotifications(context) : null)
         ?? EditViewModel?.GetService<INotificationService>();
 
-    public IToolContext ToolContext { get; }
+    /// <summary>Gets the tool the tab shows.</summary>
+    /// <exception cref="ObjectDisposedException">The tab has been disposed.</exception>
+    public IToolContext ToolContext => _toolContext ?? throw new ObjectDisposedException(nameof(BeutlToolDockable));
+
+    internal bool IsDisposed => _isDisposed;
 
     /// <summary>Gets the tool when it can be pinned to its target, or <see langword="null"/>.</summary>
     /// <remarks>Unrelated to <c>CanPin</c>, which lets Dock auto-hide the tab.</remarks>
-    public IPinnableToolContext? Pinnable => ToolContext as IPinnableToolContext;
+    public IPinnableToolContext? Pinnable => _toolContext as IPinnableToolContext;
 
     /// <summary>Gets the command the tab header runs to unpin the tool.</summary>
     public ReactiveCommandSlim UnpinCommand { get; } = new();
@@ -97,6 +104,13 @@ public class BeutlToolDockable : Tool, IDisposable
     public EditViewModel EditViewModel { get; }
 
     internal Control? ToolContent { get; set; }
+
+    // Every content made for this tab, which the tab lets go of when it is disposed.
+    internal void TrackContent(Control content)
+    {
+        _contents.RemoveAll(reference => !reference.TryGetTarget(out _));
+        _contents.Add(new WeakReference<Control>(content));
+    }
 
     internal void RecordInteraction()
     {
@@ -126,18 +140,44 @@ public class BeutlToolDockable : Tool, IDisposable
         _usage.Dispose();
         Control? content = ToolContent;
         ToolContent = null;
+        IToolContext context = ToolContext;
         try
         {
+            ReleaseContents();
             if (content is IDisposable disposableContent
-                && !ReferenceEquals(disposableContent, ToolContext))
+                && !ReferenceEquals(disposableContent, context))
             {
                 disposableContent.Dispose();
             }
         }
         finally
         {
-            ToolContext.Dispose();
+            try
+            {
+                context.Dispose();
+            }
+            finally
+            {
+                // A tab a replaced layout leaves behind can stay in memory a while with the controls that showed it.
+                // Holding nothing of the tool, it keeps neither the tool nor the load context of the extension that
+                // made it (b-editor/beutl#5389).
+                _toolContext = null;
+                Context = null;
+            }
         }
+    }
+
+    private void ReleaseContents()
+    {
+        foreach (WeakReference<Control> reference in _contents)
+        {
+            if (!reference.TryGetTarget(out Control? content)) continue;
+            if (content.Parent is ContentControl owner && ReferenceEquals(owner.Content, content))
+                owner.Content = null;
+            content.DataContext = null;
+        }
+
+        _contents.Clear();
     }
 
     // Resolve empty per-instance/menu headers to a readable display or extension name.

@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.PathEditorTab.Services;
@@ -63,19 +64,34 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
         _interaction = new PathEditorInteraction(this, canvas, pan, zoom, fit, toolbarHost);
         canvas.AddHandler(PointerPressedEvent, OnCanvasPointerPressed, RoutingStrategies.Tunnel);
 
+        // The context, its figure and the preview outlive this view, which a replaced dock layout leaves behind. A view
+        // that kept listening to them would stay in memory with the whole layout it was in, so it listens only while
+        // it is shown.
+        IObservable<bool> shown = Observable.Defer(() => Observable.Merge(
+                Observable.FromEventPattern<VisualTreeAttachmentEventArgs>(
+                    h => AttachedToVisualTree += h, h => AttachedToVisualTree -= h).Select(_ => true),
+                Observable.FromEventPattern<VisualTreeAttachmentEventArgs>(
+                    h => DetachedFromVisualTree += h, h => DetachedFromVisualTree -= h).Select(_ => false))
+            .StartWith(this.IsAttachedToVisualTree()));
+        IObservable<IPathEditorContext?> shownContext = this.GetObservable(DataContextProperty)
+            .CombineLatest(shown, (context, isShown) => isShown ? context as IPathEditorContext : null)
+            .DistinctUntilChanged();
+
         view.GetObservable(PathGeometryControl.FigureProperty)
+            .CombineLatest(shown, (geo, isShown) => isShown ? geo : null)
+            .DistinctUntilChanged()
             .Subscribe(geo => Dispatcher.UIThread.Post(() =>
             {
                 // DataContext inheritance can still be walking the visual children here.
                 // Rebuild after that traversal, and discard obsolete figure notifications.
-                if (!ReferenceEquals(view.Figure, geo)) return;
+                PathFigure? current = this.IsAttachedToVisualTree() ? view.Figure : null;
+                if (!ReferenceEquals(current, geo)) return;
                 PathEditorHelper.ReplaceSegmentThumbs(canvas, geo, ref _disposable, OnOperationAttached, OnOperationDetached);
                 Refresh();
             }));
 
         // 選択や IsClosed が変わったら表示を更新する。
-        this.GetObservable(DataContextProperty)
-            .Select(v => v as IPathEditorContext)
+        shownContext
             .Select(v => v?.SelectedOperation.CombineLatest(v.IsClosed).ToUnit()
                          ?? Observable.ReturnThenNever<Unit>(default))
             .Switch()
@@ -83,8 +99,7 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
             .Subscribe(_ => Refresh());
 
         // 個別にBindingするのではなく、一括で位置を変更する
-        this.GetObservable(DataContextProperty)
-            .Select(v => v as IPathEditorContext)
+        shownContext
             .Select(v => v?.EditorContext.GetService<IPreviewPlayer>()?.AfterRendered ?? Observable.ReturnThenNever(Unit.Default))
             .Switch()
             .CombineLatest(this.GetObservable(ScaleProperty), this.GetObservable(MatrixProperty))

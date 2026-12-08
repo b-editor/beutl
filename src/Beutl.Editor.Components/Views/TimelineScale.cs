@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
+using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
@@ -127,13 +128,25 @@ public sealed partial class TimelineScale : TimelineBarsControl
         else if (change.Property == MarkersProperty)
         {
             DetachMarkers();
-            AttachMarkers(change.NewValue as IEnumerable);
+            if (this.IsAttachedToVisualTree())
+                AttachMarkers(change.NewValue as IEnumerable);
         }
+    }
+
+    // The scene's markers outlive this scale, which a replaced dock layout leaves behind. A scale that kept listening
+    // to them would stay in memory with the whole layout it was in, so it listens only while it is shown.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        DetachMarkers();
+        AttachMarkers(Markers);
+        InvalidateVisual();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        DetachMarkers();
         _tickLabels.Clear();
         _markerLabels.Clear();
     }
