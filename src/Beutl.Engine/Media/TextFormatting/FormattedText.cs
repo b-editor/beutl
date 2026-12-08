@@ -39,6 +39,9 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     // How _strokePath has yet to be cut, or null when it is the stroke as it is drawn.
     private StrokeAlignment? _pendingCut;
     private List<Geometry.Resource> _pathList = [];
+    // The glyphs whose outlines ToGeometries puts in _pathList, and whether it has to since the last measure.
+    private GlyphOutline[] _glyphOutlines = [];
+    private bool _geometriesStale;
     private GlyphPart[] _glyphParts = [];
     private readonly ScaledTextCache _scaledCache;
     private readonly Dictionary<int, (ShapedGlyph Glyph, FormattedText? Text)> _nonOutlineGlyphs = [];
@@ -81,6 +84,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         }
 
         _pathList = [];
+        _glyphOutlines = [];
         _glyphParts = [];
         _textBlob = null;
         _fillPath = null;
@@ -316,7 +320,42 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     public ReadOnlySpan<Geometry.Resource> ToGeometries()
     {
         MeasureAndSetField();
+        if (_geometriesStale)
+            BuildGeometries();
+
         return CollectionsMarshal.AsSpan(_pathList);
+    }
+
+    // Most text is drawn as one blob and never asks for its glyphs one by one, so their geometries are made here
+    // rather than with every measure. A glyph's outline is the one the measure added to the fill path.
+    private void BuildGeometries()
+    {
+        Span<Geometry.Resource> pathList = PreparePathList(_glyphOutlines.Length);
+        SKTypeface? typeface = null;
+        SKFont? font = null;
+        try
+        {
+            for (int i = 0; i < _glyphOutlines.Length; i++)
+            {
+                GlyphOutline glyph = _glyphOutlines[i];
+                if (!ReferenceEquals(glyph.Typeface, typeface))
+                {
+                    font?.Dispose();
+                    typeface = glyph.Typeface;
+                    font = CreateSKFont(typeface, 1f);
+                }
+
+                SKPath? path = font!.GetGlyphPath(glyph.Id);
+                path?.Transform(SKMatrix.CreateTranslation(glyph.Position.X, glyph.Position.Y));
+                AssignGlyphGeometry(pathList, i, path);
+            }
+        }
+        finally
+        {
+            font?.Dispose();
+        }
+
+        _geometriesStale = false;
     }
 
     internal readonly record struct GlyphPart(int Cluster, bool HasInk, float AdvanceStart, float AdvanceEnd);
@@ -444,6 +483,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
     private readonly record struct ShapedGlyph(SKTypeface Typeface, ushort Id, SKPoint Position, float Width);
 
+    private readonly record struct GlyphOutline(SKTypeface Typeface, ushort Id, SKPoint Position);
+
     // The caller owns TextBlob, FillPath and StrokePath, and cuts StrokePath to PendingCut before it is drawn.
     private readonly record struct MeasuredText(
         SKTextBlob? TextBlob,
@@ -482,13 +523,14 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
         using var builder = new SKTextBlobBuilder();
         using var fillBuilder = new SKPathBuilder();
-        Span<Geometry.Resource> pathList = default;
         if (updatePathList)
         {
             ClearNonOutlineGlyphs();
-            pathList = PreparePathList(glyphCount);
             if (_glyphParts.Length != glyphCount)
                 _glyphParts = new GlyphPart[glyphCount];
+            if (_glyphOutlines.Length != glyphCount)
+                _glyphOutlines = new GlyphOutline[glyphCount];
+            _geometriesStale = true;
         }
 
         Rect nonOutlineBounds = default;
@@ -566,25 +608,13 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                     SKPoint end = result.PenPositions?[i + 1] ?? result.Advance;
                     _glyphParts[glyphIndex] = new GlyphPart((int)result.Clusters[i], hasInk,
                         penOffset + (upright ? start.Y : start.X), penOffset + (upright ? end.Y : end.X));
+                    _glyphOutlines[glyphIndex] = new GlyphOutline(shapedRun.Typeface, glyphs[i], point);
                 }
 
                 if (tmp != null)
                 {
                     fillBuilder.AddPath(tmp, point.X, point.Y);
-
-                    if (updatePathList)
-                    {
-                        tmp.Transform(SKMatrix.CreateTranslation(point.X, point.Y));
-                        AssignGlyphGeometry(pathList, glyphIndex, tmp);
-                    }
-                    else
-                    {
-                        tmp.Dispose();
-                    }
-                }
-                else if (updatePathList)
-                {
-                    AssignGlyphGeometry(pathList, glyphIndex, tmp);
+                    tmp.Dispose();
                 }
             }
 
