@@ -1,4 +1,5 @@
-﻿using Beutl.Services;
+﻿using Avalonia.Threading;
+using Beutl.Services;
 
 namespace Beutl.ViewModels;
 
@@ -33,6 +34,22 @@ public partial class PlayerViewModel
                 }
             })
             .DisposeWith(_disposables);
+    }
+
+    // Every start of playback ends with this, the shuttle's too. A loop that begins another round has not started again. An
+    // extension can start playback from another thread, and a pause can overtake that start.
+    private void AnnounceStart(int generation)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            Announce();
+        else
+            Dispatcher.UIThread.Post(Announce);
+
+        void Announce()
+        {
+            if (!_isPausing && _sessionGuard.Owns(generation))
+                _editViewModel.EditorService.PlaybackStarted?.Invoke(_editViewModel);
+        }
     }
 
     private void EndPlaybackActivityIfStopped()

@@ -41,6 +41,8 @@ public sealed class ProjectListViewModel : IDisposable
     private ProjectSession? _paneSession;
     private bool _restoringPane;
     private bool _disposed;
+    // Set while the list of a window writes the setting. Used on the UI thread.
+    private static bool s_keepsLastUsed;
 
     // owner is the window's view model, whose account lists the hosted repositories; null lists none.
     internal ProjectListViewModel(
@@ -56,15 +58,17 @@ public sealed class ProjectListViewModel : IDisposable
             ? Task.CompletedTask
             : owner.RepositoryClone.OpenAsync(window, new RepositoryOpenRequest(repositoryId, null));
 
+        // The pane of another window is no change for this one. One that no window made, as settings sync brings it, is.
         IsExpanded = viewConfig.IsProjectListExpanded.GetObservable()
+            .Where(static _ => !s_keepsLastUsed)
             .ToReactiveProperty()
             .AddTo(_subscriptions);
-        // The setting follows the pane, so it is the state last used. A change while a project is active is that
-        // project's own, too.
+        // The setting follows the pane, so it is the state last used in any window. A change while a project is active is
+        // that project's own, too.
         IsExpanded.Skip(1)
             .Subscribe(value =>
             {
-                viewConfig.IsProjectListExpanded.Value = value;
+                KeepLastUsed(viewConfig, value);
                 if (!_restoringPane && _paneSession?.FilePath is { } file)
                     ProjectViewState.SaveProjectListExpanded(file, value);
             })
@@ -188,8 +192,21 @@ public sealed class ProjectListViewModel : IDisposable
     public ReactivePropertySlim<RecentProjectItem?> SelectedItem { get; }
 
     // Whether the pane is open. Closed, it takes no room at all. The active project remembers it in its view state
-    // and the setting keeps it as last used, across runs.
+    // and the setting keeps it as last used, across runs and for the windows that open after this one.
     public ReactiveProperty<bool> IsExpanded { get; }
+
+    private static void KeepLastUsed(ViewConfig viewConfig, bool value)
+    {
+        s_keepsLastUsed = true;
+        try
+        {
+            viewConfig.IsProjectListExpanded.Value = value;
+        }
+        finally
+        {
+            s_keepsLastUsed = false;
+        }
+    }
 
     public ReadOnlyReactivePropertySlim<bool> ShowsStartScreen { get; }
 

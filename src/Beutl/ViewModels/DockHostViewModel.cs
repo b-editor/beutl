@@ -250,11 +250,24 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         OpenDefaultTabs();
         _editViewModel.OpenSelectionInPropertyTabs();
 
-        IsProjectListExpanded.Value = BuiltInDockLayouts.ShowsProjectList(layout);
+        IsProjectListExpanded = BuiltInDockLayouts.ShowsProjectList(layout);
     }
 
-    // The project list is the window's, not the dock's, but a layout keeps whether it is open with it.
-    private IProperty<bool> IsProjectListExpanded
+    // The project list is the window's, not the dock's, but a layout keeps whether it is open with it. An editor without a
+    // window has the setting, as a window that opens now would have it.
+    private bool IsProjectListExpanded
+    {
+        get => _editViewModel.EditorService.IsProjectListExpanded?.Value ?? ProjectListSetting.Value;
+        set
+        {
+            if (_editViewModel.EditorService.IsProjectListExpanded is { } list)
+                list.Value = value;
+            else
+                ProjectListSetting.Value = value;
+        }
+    }
+
+    private IProperty<bool> ProjectListSetting
         => _editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig.IsProjectListExpanded;
 
     public void Dispose()
@@ -364,7 +377,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         {
             ["_dockVersion"] = DockVersion,
             ["DockLayout"] = DockLayoutJsonWriter.SaveNode(Layout.Value, includeToolState: false),
-            [DockLayoutProjectList.Key] = IsProjectListExpanded.Value,
+            [DockLayoutProjectList.Key] = IsProjectListExpanded,
         };
     }
 
@@ -382,7 +395,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
             return false;
 
         if (DockLayoutProjectList.Find(layout) is { } expanded)
-            IsProjectListExpanded.Value = expanded;
+            IsProjectListExpanded = expanded;
 
         return true;
     }

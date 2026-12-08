@@ -105,6 +105,9 @@ URL이 의심스러우면 열지 않는 것이 좋습니다.</value>
   <data name="PackageInstaller_CloseProjectConfirmation" xml:space="preserve">
     <value>현재 프로젝트가 열려 있습니다. 패키지를 수정하기 전에 닫아야 합니다. 닫으시겠습니까?</value>
   </data>
+  <data name="PackageInstaller_ProjectsOfOtherWindows" xml:space="preserve">
+    <value>다른 창에서 열려 있는 다음 프로젝트도 저장 후 닫습니다:</value>
+  </data>
   <data name="PackageInstaller_SaveAndClose" xml:space="preserve">
     <value>저장 후 닫기</value>
   </data>

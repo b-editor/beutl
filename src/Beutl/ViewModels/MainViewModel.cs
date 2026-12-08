@@ -96,6 +96,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         // One coordinator per loaded project, each tracking its own repository.
         _versionControl = new VersionControlCoordinators(_projectService, _editorService);
         ExitPrompt = new RunningOutputsExitPrompt(_editorService);
+        _editorService.PlaybackStarted = app.PauseOtherWindows;
         _ = new ProjectThumbnailService(_projectService, _editorService, _versionControl);
         _editorService.ApiApplication = _beutlClients;
         // Agents generate with the signed-in account and the AI nodes' executor.
@@ -158,6 +159,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             Configuration.EditorConfig,
             sweepInterval: ProjectIdleUnloader.DefaultSweepInterval);
         ProjectList = new ProjectListViewModel(_projectService, Configuration.ViewConfig, MenuBar, this);
+        _editorService.IsProjectListExpanded = ProjectList.IsExpanded;
 
         app.AddWindow(this);
     }
@@ -334,6 +336,8 @@ public sealed partial class MainViewModel : BasePageViewModel
     public ReadOnlyObservableCollection<ToolWindowExtension> ToolWindowExtensions => _app.ToolWindowExtensions;
 
     public ContextCommandManager ContextCommandManager => _app.ContextCommandManager;
+
+    internal bool TryBeginStartupNotices() => _app.TryBeginStartupNotices();
 
     internal SettingsSyncService? SettingsSync => _app.SettingsSync;
 

@@ -239,7 +239,7 @@ public sealed partial class MainView : UserControl
             NotificationPanel.Margin = new(0, titleBar.Height + 8, 8, 0);
         }
 
-        if (configuration != null)
+        if (configuration != null && viewModel?.TryBeginStartupNotices() != false)
         {
             StartupNotificationService.ShowTelemetryConsent(Notifications, configuration.TelemetryConfig);
             await CheckDifferentVersion(configuration);

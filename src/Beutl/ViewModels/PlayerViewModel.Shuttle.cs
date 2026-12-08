@@ -121,6 +121,7 @@ public partial class PlayerViewModel
         });
 
         _playbackTask = Task.Run(() => RunShuttlePlaybackAsync(scene, rate, generation));
+        AnnounceStart(generation);
     }
 
     private async Task RunShuttlePlaybackAsync(Scene scene, Rational rate, int generation)

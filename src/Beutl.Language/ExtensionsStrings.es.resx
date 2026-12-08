@@ -105,6 +105,9 @@ Para aplicar los cambios del paquete, sal de Beutl.</value>
   <data name="PackageInstaller_CloseProjectConfirmation" xml:space="preserve">
     <value>Actualmente hay un proyecto abierto. Debe cerrarse antes de modificar los paquetes. ¿Quieres cerrarlo?</value>
   </data>
+  <data name="PackageInstaller_ProjectsOfOtherWindows" xml:space="preserve">
+    <value>También se guardarán y cerrarán estos proyectos, abiertos en otras ventanas:</value>
+  </data>
   <data name="PackageInstaller_SaveAndClose" xml:space="preserve">
     <value>Guardar y cerrar</value>
   </data>

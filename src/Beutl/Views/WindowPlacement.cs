@@ -5,9 +5,12 @@ using Beutl.Configuration;
 
 namespace Beutl.Views;
 
-// Restores, fits and saves the bounds of a main window through ViewConfig.
+// Restores, fits and saves the bounds of a main window through ViewConfig, and places one beside another.
 internal static class WindowPlacement
 {
+    // Of both kinds of main windows, in device-independent units.
+    public const double TitleBarHeight = 40;
+
     // A saved size below this, in device-independent units, was saved in a broken state: a zero width
     // makes a window that no one can see, wherever it is placed.
     private const int MinimumRestoredWidth = 320;
@@ -26,9 +29,50 @@ internal static class WindowPlacement
         // is placed as on a first launch.
         else if (pos.HasValue && size is { Width: >= MinimumRestoredWidth, Height: >= MinimumRestoredHeight })
         {
+            // The size is saved in device-independent units.
             var rect = new PixelRect(pos.Value.X, pos.Value.Y, size.Value.Width, size.Value.Height);
-            SetRect(window, rect);
+            SetBounds(window, rect, scaling: 1);
         }
+    }
+
+    // Places a window that has not been shown yet beside opener, from which it opens: as large, and lower and further to the
+    // right by a title bar, so that the one of opener stays in view. Nothing is beside a maximized or full-screen window, and
+    // the new one is maximized on the same screen. One that is minimized has no bounds to go by, and window keeps its own.
+    public static void PlaceBeside(Window window, Window opener)
+    {
+        if (opener.WindowState == WindowState.Minimized
+            || (opener.Screens.ScreenFromWindow(opener) ?? opener.Screens.Primary) is not { } screen)
+        {
+            return;
+        }
+
+        // The new window is on the screen of opener, and so has its scaling.
+        double scaling = opener.DesktopScaling;
+        PixelRect area = screen.WorkingArea;
+        if (opener.WindowState == WindowState.Normal)
+        {
+            window.WindowState = WindowState.Normal;
+            SetBounds(window, GetRectBeside(
+                new PixelRect(opener.Position, PixelSize.FromSize(opener.ClientSize, scaling)), area, scaling), scaling);
+        }
+        else
+        {
+            // A window is maximized on the screen that has most of the bounds it goes back to.
+            SetBounds(window, area.CenterRect(new PixelRect(0, 0, area.Width * 3 / 4, area.Height * 3 / 4)), scaling);
+            window.WindowState = WindowState.Maximized;
+        }
+    }
+
+    // In screen pixels. Beside opener, or from the top left of the area when that would leave it.
+    internal static PixelRect GetRectBeside(PixelRect opener, PixelRect workingArea, double scaling)
+    {
+        int offset = (int)Math.Ceiling(TitleBarHeight * scaling);
+        var rect = new PixelRect(
+            opener.X + offset,
+            opener.Y + offset,
+            Math.Min(opener.Width, workingArea.Width),
+            Math.Min(opener.Height, workingArea.Height));
+        return workingArea.Contains(rect) ? rect : new PixelRect(workingArea.Position, rect.Size);
     }
 
     public static void FitToWorkingArea(Window window)
@@ -56,10 +100,7 @@ internal static class WindowPlacement
             return;
 
         rect = rect.WithWidth(Math.Min(area.Width, rect.Width)).WithHeight(Math.Min(area.Height, rect.Height));
-        rect = area.CenterRect(rect);
-        window.Position = rect.Position;
-        window.Width = rect.Width / scaling;
-        window.Height = rect.Height / scaling;
+        SetBounds(window, area.CenterRect(rect), scaling);
     }
 
     public static void Save(Window window, ViewConfig viewConfig)
@@ -69,10 +110,10 @@ internal static class WindowPlacement
         viewConfig.IsWindowMaximized.Value = window.WindowState == WindowState.Maximized;
     }
 
-    private static void SetRect(Window window, PixelRect rect)
+    private static void SetBounds(Window window, PixelRect rect, double scaling)
     {
         window.Position = rect.Position;
-        window.Width = rect.Width;
-        window.Height = rect.Height;
+        window.Width = rect.Width / scaling;
+        window.Height = rect.Height / scaling;
     }
 }

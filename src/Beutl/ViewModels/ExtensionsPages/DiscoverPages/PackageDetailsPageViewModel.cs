@@ -247,7 +247,11 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
             IsBusy, "PackageDetailsPage.Update", _lifetimeCts.Token, _logger,
             async activity =>
             {
-                if (SelectedRelease.Value is not { } release || !await _handler.EnsureProjectClosed())
+                if (SelectedRelease.Value is not { } release)
+                    return;
+
+                using IDisposable? projectsHeld = await _handler.CloseProjectsAsync(_lifetimeCts.Token);
+                if (projectsHeld is null)
                     return;
 
                 StatusText.Value = ExtensionsStrings.Updating;

@@ -74,7 +74,11 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
             IsBusy, "LocalUserPackage.Update", CancellationToken.None, _logger,
             async _ =>
             {
-                if (LatestRelease.Value is not { } release || !await _handler.EnsureProjectClosed())
+                if (LatestRelease.Value is not { } release)
+                    return;
+
+                using IDisposable? projectsHeld = await _handler.CloseProjectsAsync(CancellationToken.None);
+                if (projectsHeld is null)
                     return;
 
                 StatusText.Value = ExtensionsStrings.Updating;
@@ -98,14 +102,14 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
         try
         {
             IsBusy.Value = true;
-            if (!await _handler.EnsureProjectClosed())
+            using IDisposable? projectsHeld = await _handler.CloseProjectsAsync(CancellationToken.None);
+            if (projectsHeld is null)
                 return;
 
             StatusText.Value = ExtensionsStrings.Uninstalling;
 
             using var lease = await _app.Lock.LockAsync();
-            // A project can open while this waits for the lock, and unloading must not race it.
-            if (!await _handler.EnsureProjectClosed())
+            if (!await _handler.EnsureProjectStillClosed(projectsHeld))
                 return;
 
             if (!await _handler.UnloadPackages(Package.Name))

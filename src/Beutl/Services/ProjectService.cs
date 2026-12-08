@@ -394,10 +394,10 @@ public sealed partial class ProjectService
         SpeakerLayout channelLayout = SpeakerLayout.Stereo)
     {
         var creation = new ProjectCreation();
-        await using ProjectTransitionScope transition = await BeginTransitionAsync(
-            ProjectTransitionPurpose.Normal,
-            creation,
-            CancellationToken.None);
+        await using ProjectTransitionScope? transition = await BeginCreationTransitionAsync(creation);
+        if (transition is null)
+            return null;
+
         return await CreateProjectCoreAsync(
             width,
             height,
@@ -422,10 +422,10 @@ public sealed partial class ProjectService
         Func<Project, CancellationToken, Task>? beforeOpening)
     {
         var creation = new ProjectCreation();
-        await using ProjectTransitionScope transition = await BeginTransitionAsync(
-            ProjectTransitionPurpose.Normal,
-            creation,
-            CancellationToken.None);
+        await using ProjectTransitionScope? transition = await BeginCreationTransitionAsync(creation);
+        if (transition is null)
+            return null;
+
         VerifyTransition(transition.Context);
         await App.WaitLoadingExtensions();
 

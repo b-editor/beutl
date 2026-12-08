@@ -100,6 +100,9 @@ URLが不審な場合、開かないことをお勧めします。</value>
   <data name="PackageInstaller_CloseProjectConfirmation" xml:space="preserve">
     <value>プロジェクトが開かれています。パッケージを変更するにはプロジェクトを閉じる必要があります。閉じますか？</value>
   </data>
+  <data name="PackageInstaller_ProjectsOfOtherWindows" xml:space="preserve">
+    <value>ほかのウィンドウで開いている次のプロジェクトも、保存して閉じます:</value>
+  </data>
   <data name="PackageInstaller_SaveAndClose" xml:space="preserve">
     <value>保存して閉じる</value>
   </data>
