@@ -432,7 +432,7 @@ public class WebBrowserTabLifecycleTests
             scripts.Add(script);
             return Task.FromResult<string?>(script.Contains("const percent") ? "\"true\"" : "{\"Index\":1,\"Count\":2}");
         };
-        view.FindControl<Grid>("FindPanel")!.IsVisible = true;
+        view.FindControl<Border>("FindPanel")!.IsVisible = true;
         view.FindControl<TextBox>("FindTextBox")!.Text = "quote \" and slash \\";
         await view.FindInPageAsync(0);
         Assert.That(view.FindControl<TextBlock>("FindCountText")!.Text, Does.Contain("1").And.Contain("2"));

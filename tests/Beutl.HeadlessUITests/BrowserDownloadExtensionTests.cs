@@ -79,7 +79,7 @@ public sealed class BrowserDownloadExtensionTests
         view.PageScriptRunner = _ => Task.FromResult<string?>(isHtml ? displayed.AbsoluteUri : "");
 
         Task download = view.DownloadMediaAsync(vm.CurrentUri, null, vm.CurrentUri, fromMenu: true);
-        var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
+        var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
         options.FindControl<Button>("CancelDownloadOptionsButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await download;
 
@@ -158,7 +158,7 @@ public sealed class BrowserDownloadExtensionTests
         });
 
         browser.Confirm();
-        Assert.That(browser.View.FindControl<ContentControl>("ToolPanelContent")!.Content,
+        Assert.That(browser.View.FindControl<ContentControl>("DownloadOptionsContent")!.Content,
             Is.Not.InstanceOf<BrowserDownloadOptionsView>());
         await imported.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -222,7 +222,7 @@ public sealed class BrowserDownloadExtensionTests
         {
             Assert.That(browser.Extension.Offers.Single().Page, Is.EqualTo(new Uri("https://other.example/")));
             Assert.That(scripts, Is.Empty);
-            Assert.That(browser.View.FindControl<ContentControl>("ToolPanelContent")!.Content,
+            Assert.That(browser.View.FindControl<ContentControl>("DownloadOptionsContent")!.Content,
                 Is.InstanceOf<BrowserDownloadOptionsView>());
             Assert.That(browser.Extension.Imports, Is.Empty);
         });

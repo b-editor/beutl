@@ -153,7 +153,7 @@
             </Border>
         </DataTemplate>
     </UserControl.Resources>
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+    <Grid RowDefinitions="Auto,*">
         <controls:ToolTabBar x:Name="AddressBar">
             <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="2">
                 <Button Grid.Column="0"
@@ -254,23 +254,6 @@
             </Grid>
         </controls:ToolTabBar>
 
-        <Border Grid.Row="1"
-                Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
-                IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                Padding="8,4">
-            <StackPanel Spacing="6">
-                <TextBlock Text="{Binding ErrorMessage.Value}" TextWrapping="Wrap" />
-                <Button x:Name="LinuxRuntimeHelpButton"
-                        Padding="8,4"
-                        HorizontalAlignment="Left"
-                        usage:UsageTracking.Feature="WebBrowser.OpenLinuxRuntimeHelp"
-                        Click="OnOpenLinuxRuntimeHelpClick"
-                        Content="{x:Static lang:Strings.OpenLinuxWebViewSetupGuide}"
-                        IsVisible="{Binding IsLinuxRuntimeHelpVisible.Value}"
-                        Theme="{StaticResource TransparentButton}" />
-            </StackPanel>
-        </Border>
-
         <Popup x:Name="SearchSuggestionsPopup"
                Width="{Binding #AddressTextBox.Bounds.Width}"
                Closed="OnSearchSuggestionsPopupClosed"
@@ -329,220 +312,280 @@
             </Border>
         </Popup>
 
-        <Grid x:Name="AgentPanel"
-              Grid.Row="2"
-              Margin="8,6,8,0"
-              IsVisible="False">
-            <Border Padding="12"
-                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="10">
-                <Grid ColumnDefinitions="Auto,*,Auto"
-                      ColumnSpacing="10"
-                      RowDefinitions="Auto,Auto">
-                    <icons:FluentIcon VerticalAlignment="Center"
-                                      FontSize="18"
-                                      Icon="Bot" />
-                    <StackPanel Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Spacing="4">
-                        <TextBlock x:Name="AgentStatusText"
-                                   FontSize="13"
-                                   TextWrapping="Wrap" />
-                        <ScrollViewer MaxHeight="160">
-                            <TextBlock x:Name="AgentDetailText"
-                                       Classes="browserSecondary"
+        <Popup x:Name="BannerPopup"
+               Opened="OnBannerPopupOpened"
+               IsLightDismissEnabled="False"
+               Placement="Bottom"
+               PlacementTarget="{Binding #AddressBar}"
+               ShouldUseOverlayLayer="False"
+               TakesFocusFromNativeControl="False"
+               VerticalOffset="4"
+               WindowManagerAddShadowHint="True">
+            <!-- The cards use opaque solid fills: over a web page, the translucent card fill
+                 used inside the window would show the page through the banner. -->
+            <ScrollViewer x:Name="BannerScroll"
+                          HorizontalScrollBarVisibility="Disabled"
+                          RenderTransformOrigin="50%,50%"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="8,4,8,8" Spacing="8">
+                    <Border x:Name="ErrorBanner"
+                            Padding="12,8"
+                            Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding ErrorMessage.Value}" TextWrapping="Wrap" />
+                            <Button x:Name="LinuxRuntimeHelpButton"
+                                    Padding="8,4"
+                                    HorizontalAlignment="Left"
+                                    usage:UsageTracking.Feature="WebBrowser.OpenLinuxRuntimeHelp"
+                                    Click="OnOpenLinuxRuntimeHelpClick"
+                                    Content="{x:Static lang:Strings.OpenLinuxWebViewSetupGuide}"
+                                    IsVisible="{Binding IsLinuxRuntimeHelpVisible.Value}"
+                                    Theme="{StaticResource TransparentButton}" />
+                        </StackPanel>
+                    </Border>
+                    <Grid x:Name="AgentPanel"
+                          IsVisible="False">
+                        <Border Padding="12"
+                                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                            <Grid ColumnDefinitions="Auto,*,Auto"
+                                  ColumnSpacing="10"
+                                  RowDefinitions="Auto,Auto">
+                                <icons:FluentIcon VerticalAlignment="Center"
+                                                  FontSize="18"
+                                                  Icon="Bot" />
+                                <StackPanel Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Spacing="4">
+                                    <TextBlock x:Name="AgentStatusText"
+                                               FontSize="13"
+                                               TextWrapping="Wrap" />
+                                    <ScrollViewer MaxHeight="160">
+                                        <TextBlock x:Name="AgentDetailText"
+                                                   Classes="browserSecondary"
+                                                   IsVisible="False"
+                                                   TextWrapping="Wrap" />
+                                    </ScrollViewer>
+                                </StackPanel>
+                                <Button x:Name="AgentStopButton"
+                                        Grid.Column="2"
+                                        VerticalAlignment="Center"
+                                        usage:UsageTracking.Feature="WebBrowser.StopAgent"
+                                        Click="OnAgentStopClick"
+                                        Content="{x:Static lang:Strings.Stop}"
+                                        ToolTip.Tip="{x:Static lang:Strings.BrowserAgentStopTip}" />
+                                <WrapPanel x:Name="AgentAnswerButtons"
+                                           Grid.Row="1"
+                                           Grid.ColumnSpan="3"
+                                           Margin="0,10,0,0"
+                                           HorizontalAlignment="Right"
+                                           IsVisible="False"
+                                           ItemSpacing="6"
+                                           ItemsAlignment="End"
+                                           LineSpacing="6"
+                                           Orientation="Horizontal">
+                                    <Button x:Name="AgentDenyButton"
+                                            usage:UsageTracking.Feature="WebBrowser.DenyAgent"
+                                            Click="OnAgentDenyClick"
+                                            Content="{x:Static lang:Strings.BrowserAgentDeny}" />
+                                    <Button x:Name="AgentAllowOnceButton"
+                                            usage:UsageTracking.Feature="WebBrowser.AllowAgentOnce"
+                                            Click="OnAgentAllowOnceClick"
+                                            Content="{x:Static lang:Strings.BrowserAgentAllowOnce}"
+                                            ToolTip.Tip="{x:Static lang:Strings.BrowserAgentAllowOnceTip}" />
+                                    <Button x:Name="AgentAllowAlwaysButton"
+                                            usage:UsageTracking.Feature="WebBrowser.AllowAgentAlways"
+                                            Classes="accent"
+                                            Click="OnAgentAllowAlwaysClick"
+                                            Content="{x:Static lang:Strings.BrowserAgentAllowAlways}" />
+                                    <Button x:Name="AgentSendFilesButton"
+                                            usage:UsageTracking.Feature="WebBrowser.SendAgentFiles"
+                                            Classes="accent"
+                                            Click="OnAgentSendFilesClick"
+                                            Content="{x:Static lang:Strings.BrowserAgentUploadSend}"
+                                            IsVisible="False" />
+                                </WrapPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                    <Grid x:Name="DownloadStatusPanel"
+                          IsVisible="False">
+                        <Border Padding="12"
+                                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                            <Grid ColumnDefinitions="Auto,*,Auto"
+                                  ColumnSpacing="10"
+                                  RowDefinitions="Auto,Auto"
+                                  RowSpacing="8">
+                                <icons:FluentIcon VerticalAlignment="Center"
+                                                  FontSize="18"
+                                                  Icon="ArrowDownload" />
+                                <StackPanel Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Spacing="4">
+                                    <TextBlock x:Name="DownloadStatusText"
+                                               FontSize="13"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock x:Name="DownloadProgressText"
+                                               Classes="browserSecondary"
+                                               TextTrimming="CharacterEllipsis"
+                                               IsVisible="False" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="4">
+                                    <Button x:Name="ConfirmPageDownloadButton"
+                                            usage:UsageTracking.Feature="WebBrowser.ConfirmPageDownload"
+                                            AutomationProperties.Name="{x:Static lang:Strings.WebDownloadMedia}"
+                                            Classes="browserIcon"
+                                            Click="OnConfirmPageDownloadClick"
+                                            IsVisible="False"
+                                            ToolTip.Tip="{x:Static lang:Strings.WebDownloadMedia}">
+                                        <icons:FluentIcon FontSize="16" Icon="ArrowDownload" />
+                                    </Button>
+                                    <Panel>
+                                        <Button x:Name="DownloadCancelButton"
+                                                usage:UsageTracking.Feature="WebBrowser.CancelDownload"
+                                                AutomationProperties.Name="{x:Static lang:Strings.Cancel}"
+                                                Classes="browserIcon"
+                                                Click="OnCancelDownloadClick"
+                                                IsVisible="False"
+                                                ToolTip.Tip="{x:Static lang:Strings.Cancel}">
+                                            <icons:FluentIcon FontSize="16" Icon="Dismiss" />
+                                        </Button>
+                                        <Button x:Name="DismissDownloadStatusButton"
+                                                usage:UsageTracking.Feature="WebBrowser.DismissDownloadStatus"
+                                                AutomationProperties.Name="{x:Static lang:Strings.Close}"
+                                                Classes="browserIcon"
+                                                Click="OnDismissDownloadStatusClick"
+                                                ToolTip.Tip="{x:Static lang:Strings.Close}">
+                                            <icons:FluentIcon FontSize="16" Icon="Dismiss" />
+                                        </Button>
+                                    </Panel>
+                                </StackPanel>
+                                <ProgressBar x:Name="DownloadProgressBar"
+                                             Grid.Row="1"
+                                             Grid.ColumnSpan="3"
+                                             Height="3"
+                                             IsVisible="False"
+                                             Maximum="100"
+                                             Minimum="0" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                    <Border x:Name="FindPanel"
+                            Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            IsVisible="False">
+                        <Grid RowDefinitions="Auto,Auto">
+                            <Grid Margin="8"
+                                  ColumnDefinitions="*,Auto,Auto,Auto"
+                                  ColumnSpacing="4">
+                                <TextBox x:Name="FindTextBox"
+                                         MinWidth="60"
+                                         VerticalContentAlignment="Center"
+                                         controls:TextBoxAttachment.EnterDownBehavior="None"
+                                         CornerRadius="8"
+                                         KeyDown="OnFindKeyDown"
+                                         PlaceholderText="{x:Static lang:Strings.BrowserFind}"
+                                         TextChanged="OnFindTextChanged">
+                                    <TextBox.InnerLeftContent>
+                                        <icons:FluentIcon Margin="8,0,4,0"
+                                                          VerticalAlignment="Center"
+                                                          FontSize="16"
+                                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                          Icon="Search" />
+                                    </TextBox.InnerLeftContent>
+                                    <TextBox.InnerRightContent>
+                                        <Border Margin="4,0,6,0"
+                                                Padding="5,2"
+                                                VerticalAlignment="Center"
+                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                                CornerRadius="5"
+                                                IsVisible="{Binding #FindCountText.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                            <TextBlock x:Name="FindCountText"
+                                                       MaxWidth="64"
+                                                       FontSize="11"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding #FindCountText.Text}" />
+                                        </Border>
+                                    </TextBox.InnerRightContent>
+                                </TextBox>
+                                <Button x:Name="FindPreviousButton"
+                                        Grid.Column="1"
+                                        usage:UsageTracking.Feature="WebBrowser.FindPrevious"
+                                        AutomationProperties.Name="{x:Static lang:Strings.BrowserFindPrevious}"
+                                        Classes="browserIcon"
+                                        Click="OnFindPreviousClick"
+                                        IsEnabled="False"
+                                        ToolTip.Tip="{x:Static lang:Strings.BrowserFindPrevious}">
+                                    <icons:FluentIcon FontSize="16" Icon="ChevronUp" />
+                                </Button>
+                                <Button x:Name="FindNextButton"
+                                        Grid.Column="2"
+                                        usage:UsageTracking.Feature="WebBrowser.FindNext"
+                                        AutomationProperties.Name="{x:Static lang:Strings.BrowserFindNext}"
+                                        Classes="browserIcon"
+                                        Click="OnFindNextClick"
+                                        IsEnabled="False"
+                                        ToolTip.Tip="{x:Static lang:Strings.BrowserFindNext}">
+                                    <icons:FluentIcon FontSize="16" Icon="ChevronDown" />
+                                </Button>
+                                <Button x:Name="CloseFindButton"
+                                        Grid.Column="3"
+                                        usage:UsageTracking.Feature="WebBrowser.CloseFind"
+                                        AutomationProperties.Name="{x:Static lang:Strings.Close}"
+                                        Classes="browserIcon"
+                                        Click="OnCloseFindClick"
+                                        ToolTip.Tip="{x:Static lang:Strings.Close}">
+                                    <icons:FluentIcon FontSize="16" Icon="Dismiss" />
+                                </Button>
+                            </Grid>
+                            <TextBlock x:Name="FindStatusText"
+                                       Grid.Row="1"
+                                       Margin="12,0,12,8"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                        IsVisible="False"
                                        TextWrapping="Wrap" />
-                        </ScrollViewer>
-                    </StackPanel>
-                    <Button x:Name="AgentStopButton"
-                            Grid.Column="2"
-                            VerticalAlignment="Center"
-                            usage:UsageTracking.Feature="WebBrowser.StopAgent"
-                            Click="OnAgentStopClick"
-                            Content="{x:Static lang:Strings.Stop}"
-                            ToolTip.Tip="{x:Static lang:Strings.BrowserAgentStopTip}" />
-                    <WrapPanel x:Name="AgentAnswerButtons"
-                               Grid.Row="1"
-                               Grid.ColumnSpan="3"
-                               Margin="0,10,0,0"
-                               HorizontalAlignment="Right"
-                               IsVisible="False"
-                               ItemSpacing="6"
-                               ItemsAlignment="End"
-                               LineSpacing="6"
-                               Orientation="Horizontal">
-                        <Button x:Name="AgentDenyButton"
-                                usage:UsageTracking.Feature="WebBrowser.DenyAgent"
-                                Click="OnAgentDenyClick"
-                                Content="{x:Static lang:Strings.BrowserAgentDeny}" />
-                        <Button x:Name="AgentAllowOnceButton"
-                                usage:UsageTracking.Feature="WebBrowser.AllowAgentOnce"
-                                Click="OnAgentAllowOnceClick"
-                                Content="{x:Static lang:Strings.BrowserAgentAllowOnce}"
-                                ToolTip.Tip="{x:Static lang:Strings.BrowserAgentAllowOnceTip}" />
-                        <Button x:Name="AgentAllowAlwaysButton"
-                                usage:UsageTracking.Feature="WebBrowser.AllowAgentAlways"
-                                Classes="accent"
-                                Click="OnAgentAllowAlwaysClick"
-                                Content="{x:Static lang:Strings.BrowserAgentAllowAlways}" />
-                        <Button x:Name="AgentSendFilesButton"
-                                usage:UsageTracking.Feature="WebBrowser.SendAgentFiles"
-                                Classes="accent"
-                                Click="OnAgentSendFilesClick"
-                                Content="{x:Static lang:Strings.BrowserAgentUploadSend}"
-                                IsVisible="False" />
-                    </WrapPanel>
-                </Grid>
-            </Border>
-        </Grid>
-        <Grid x:Name="DownloadStatusPanel"
-              Grid.Row="3"
-              Margin="8,6"
-              IsVisible="False">
-            <Border Padding="12"
-                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Popup>
+        <Popup x:Name="DownloadOptionsPopup"
+               Opened="OnDownloadOptionsPopupOpened"
+               Closed="OnDownloadOptionsPopupClosed"
+               IsLightDismissEnabled="True"
+               Placement="Bottom"
+               PlacementTarget="{Binding #AddressBar}"
+               ShouldUseOverlayLayer="False"
+               VerticalOffset="4"
+               WindowManagerAddShadowHint="True">
+            <Border x:Name="DownloadOptionsCard"
+                    Margin="8,4,8,8"
+                    RenderTransformOrigin="50%,50%"
+                    Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
-                    CornerRadius="10">
-                <Grid ColumnDefinitions="Auto,*,Auto"
-                      ColumnSpacing="10"
-                      RowDefinitions="Auto,Auto"
-                      RowSpacing="8">
-                    <icons:FluentIcon VerticalAlignment="Center"
-                                      FontSize="18"
-                                      Icon="ArrowDownload" />
-                    <StackPanel Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Spacing="4">
-                        <TextBlock x:Name="DownloadStatusText"
-                                   FontSize="13"
-                                   TextWrapping="Wrap" />
-                        <TextBlock x:Name="DownloadProgressText"
-                                   Classes="browserSecondary"
-                                   TextTrimming="CharacterEllipsis"
-                                   IsVisible="False" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="4">
-                        <Button x:Name="ConfirmPageDownloadButton"
-                                usage:UsageTracking.Feature="WebBrowser.ConfirmPageDownload"
-                                AutomationProperties.Name="{x:Static lang:Strings.WebDownloadMedia}"
-                                Classes="browserIcon"
-                                Click="OnConfirmPageDownloadClick"
-                                IsVisible="False"
-                                ToolTip.Tip="{x:Static lang:Strings.WebDownloadMedia}">
-                            <icons:FluentIcon FontSize="16" Icon="ArrowDownload" />
-                        </Button>
-                        <Panel>
-                            <Button x:Name="DownloadCancelButton"
-                                    usage:UsageTracking.Feature="WebBrowser.CancelDownload"
-                                    AutomationProperties.Name="{x:Static lang:Strings.Cancel}"
-                                    Classes="browserIcon"
-                                    Click="OnCancelDownloadClick"
-                                    IsVisible="False"
-                                    ToolTip.Tip="{x:Static lang:Strings.Cancel}">
-                                <icons:FluentIcon FontSize="16" Icon="Dismiss" />
-                            </Button>
-                            <Button x:Name="DismissDownloadStatusButton"
-                                    usage:UsageTracking.Feature="WebBrowser.DismissDownloadStatus"
-                                    AutomationProperties.Name="{x:Static lang:Strings.Close}"
-                                    Classes="browserIcon"
-                                    Click="OnDismissDownloadStatusClick"
-                                    ToolTip.Tip="{x:Static lang:Strings.Close}">
-                                <icons:FluentIcon FontSize="16" Icon="Dismiss" />
-                            </Button>
-                        </Panel>
-                    </StackPanel>
-                    <ProgressBar x:Name="DownloadProgressBar"
-                                 Grid.Row="1"
-                                 Grid.ColumnSpan="3"
-                                 Height="3"
-                                 IsVisible="False"
-                                 Maximum="100"
-                                 Minimum="0" />
-                </Grid>
+                    CornerRadius="12"
+                    Focusable="True"
+                    KeyDown="OnDownloadOptionsKeyDown">
+                <ContentControl x:Name="DownloadOptionsContent"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Stretch" />
             </Border>
-        </Grid>
-        <Grid x:Name="FindPanel"
-              Grid.Row="4"
-              Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-              IsVisible="False"
-              RowDefinitions="Auto,Auto">
-            <Grid Margin="8"
-                  ColumnDefinitions="*,Auto,Auto,Auto"
-                  ColumnSpacing="4">
-                <TextBox x:Name="FindTextBox"
-                         MinWidth="60"
-                         VerticalContentAlignment="Center"
-                         controls:TextBoxAttachment.EnterDownBehavior="None"
-                         CornerRadius="8"
-                         KeyDown="OnFindKeyDown"
-                         PlaceholderText="{x:Static lang:Strings.BrowserFind}"
-                         TextChanged="OnFindTextChanged">
-                    <TextBox.InnerLeftContent>
-                        <icons:FluentIcon Margin="8,0,4,0"
-                                          VerticalAlignment="Center"
-                                          FontSize="16"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                          Icon="Search" />
-                    </TextBox.InnerLeftContent>
-                    <TextBox.InnerRightContent>
-                        <Border Margin="4,0,6,0"
-                                Padding="5,2"
-                                VerticalAlignment="Center"
-                                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                                CornerRadius="5"
-                                IsVisible="{Binding #FindCountText.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                            <TextBlock x:Name="FindCountText"
-                                       MaxWidth="64"
-                                       FontSize="11"
-                                       TextTrimming="CharacterEllipsis"
-                                       ToolTip.Tip="{Binding #FindCountText.Text}" />
-                        </Border>
-                    </TextBox.InnerRightContent>
-                </TextBox>
-                <Button x:Name="FindPreviousButton"
-                        Grid.Column="1"
-                        usage:UsageTracking.Feature="WebBrowser.FindPrevious"
-                        AutomationProperties.Name="{x:Static lang:Strings.BrowserFindPrevious}"
-                        Classes="browserIcon"
-                        Click="OnFindPreviousClick"
-                        IsEnabled="False"
-                        ToolTip.Tip="{x:Static lang:Strings.BrowserFindPrevious}">
-                    <icons:FluentIcon FontSize="16" Icon="ChevronUp" />
-                </Button>
-                <Button x:Name="FindNextButton"
-                        Grid.Column="2"
-                        usage:UsageTracking.Feature="WebBrowser.FindNext"
-                        AutomationProperties.Name="{x:Static lang:Strings.BrowserFindNext}"
-                        Classes="browserIcon"
-                        Click="OnFindNextClick"
-                        IsEnabled="False"
-                        ToolTip.Tip="{x:Static lang:Strings.BrowserFindNext}">
-                    <icons:FluentIcon FontSize="16" Icon="ChevronDown" />
-                </Button>
-                <Button x:Name="CloseFindButton"
-                        Grid.Column="3"
-                        usage:UsageTracking.Feature="WebBrowser.CloseFind"
-                        AutomationProperties.Name="{x:Static lang:Strings.Close}"
-                        Classes="browserIcon"
-                        Click="OnCloseFindClick"
-                        ToolTip.Tip="{x:Static lang:Strings.Close}">
-                    <icons:FluentIcon FontSize="16" Icon="Dismiss" />
-                </Button>
-            </Grid>
-            <TextBlock x:Name="FindStatusText"
-                       Grid.Row="1"
-                       Margin="12,0,12,8"
-                       FontSize="12"
-                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                       IsVisible="False"
-                       TextWrapping="Wrap" />
-        </Grid>
+        </Popup>
 
-        <Grid Grid.Row="5">
+        <Grid Grid.Row="1">
             <Grid x:Name="BrowserSurface">
                 <ContentControl x:Name="WebViewHost"
                                 ext:ContextCommandInput.IsTextInput="True"

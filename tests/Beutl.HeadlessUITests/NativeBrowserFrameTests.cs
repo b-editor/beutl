@@ -360,7 +360,7 @@ internal static partial class NativeBrowserFrameTestHost
         Assert.That(zoomReset.Text, Does.Contain("110%"), "Ctrl++ inside the page must invoke browser zoom.");
 
         await SendGtkKeyPressAsync(gtk.WebKitWebView, 0x066 /* GDK_KEY_f */, gdkControlMask).WaitAsync(token);
-        Grid findPanel = view.FindControl<Grid>("FindPanel")!;
+        Border findPanel = view.FindControl<Border>("FindPanel")!;
         for (int attempt = 0; attempt < 25; attempt++)
         {
             if (findPanel.IsVisible) break;

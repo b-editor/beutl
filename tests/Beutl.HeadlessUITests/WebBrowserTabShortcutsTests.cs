@@ -113,7 +113,7 @@ public sealed class WebBrowserTabShortcutsTests
             Assert.Multiple(() =>
             {
                 Assert.That(find.Handled, Is.True);
-                Assert.That(view.FindControl<Grid>("FindPanel")!.IsVisible, Is.True);
+                Assert.That(view.FindControl<Border>("FindPanel")!.IsVisible, Is.True);
             });
         }
         finally

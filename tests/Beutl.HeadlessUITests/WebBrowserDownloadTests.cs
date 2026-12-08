@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -125,7 +126,7 @@ public class WebBrowserDownloadTests
             Assert.That(vm.IsLoading.Value, Is.False);
             Assert.That(vm.ErrorMessage.Value, Is.Null);
             confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
+            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
             Assert.That(options.FileName, Is.EqualTo("Morning.mp3"));
             Assert.That(options.CanImport, Is.True);
             options.FindControl<CheckBox>("AddToTimelineCheckBox")!.IsChecked = false;
@@ -770,7 +771,7 @@ public class WebBrowserDownloadTests
         { Uri = new Uri(Path.Combine(Path.GetTempPath(), "download-options.scene")) }));
         using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { DataContext = vm, OpensPageDownloadOptionsDirectly = false };
         Task<WebBrowserTabView.BrowserDownloadOptions?> pending = view.ChooseDownloadOptionsAsync(new Uri("https://files.example/" + fileName), default, suggestedName);
-        var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
+        var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
         Assert.That(options.CanImport, Is.EqualTo(canImport));
         Assert.That(options.FindControl<CheckBox>("AddToTimelineCheckBox")!.IsChecked, Is.EqualTo(canImport));
         view.CloseBrowserPanel();
@@ -978,6 +979,47 @@ public class WebBrowserDownloadTests
     }
 
     [AvaloniaTest]
+    public async Task DownloadOptions_SurviveATabSwitchWithoutDeclining()
+    {
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(new Scene()));
+        using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
+        view.DataContext = vm;
+        var window = new Window { Content = view, Width = 480, Height = 640 };
+        try
+        {
+            window.Show();
+            Task<WebBrowserTabView.BrowserDownloadOptions?> pending =
+                view.ChooseDownloadOptionsAsync(new Uri("https://example.com/video.mp4"), CancellationToken.None);
+            Dispatcher.UIThread.RunJobs();
+            var popup = view.FindControl<Popup>("DownloadOptionsPopup")!;
+            Assert.That(popup.IsOpen, Is.True);
+
+            // Switching away hides the popup but keeps the pending choice, as the panel hosted it before.
+            window.Content = null;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Multiple(() =>
+            {
+                Assert.That(popup.IsOpen, Is.False);
+                Assert.That(pending.IsCompleted, Is.False);
+            });
+
+            // Switching back restores the popup over the same options.
+            window.Content = view;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Multiple(() =>
+            {
+                Assert.That(popup.IsOpen, Is.True);
+                Assert.That(pending.IsCompleted, Is.False);
+            });
+
+            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
+            options.FindControl<Button>("CancelDownloadOptionsButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.That(await pending, Is.Null);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
     public async Task OptionsPanel_OffersAllDestinationsAndRestoresBrowser()
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -1000,7 +1042,7 @@ public class WebBrowserDownloadTests
                 Task<WebBrowserTabView.BrowserDownloadOptions?> pending = view.ChooseDownloadOptionsAsync(
                     new Uri("https://example.com/media.mp4"), CancellationToken.None);
                 Dispatcher.UIThread.RunJobs();
-                var content = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
+                var content = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
                 Assert.That(window.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty);
                 var choice = content.FindControl<RadioButton>(destination switch
                 {
@@ -1010,7 +1052,9 @@ public class WebBrowserDownloadTests
                 })!;
                 var checkbox = content.FindControl<CheckBox>("AddToTimelineCheckBox")!;
                 Assert.That(checkbox.IsEnabled, Is.True);
-                Assert.That(view.FindControl<Grid>("BrowserSurface")!.IsVisible, Is.False);
+                // The options float over the page instead of replacing it.
+                Assert.That(view.FindControl<Grid>("BrowserSurface")!.IsVisible, Is.True);
+                Assert.That(view.FindControl<Popup>("DownloadOptionsPopup")!.IsOpen, Is.True);
                 choice.IsChecked = true;
                 if (destination == 2)
                 {
@@ -1814,7 +1858,7 @@ public class WebBrowserDownloadTests
 
         // The file keeps the name WebKit read from the response.
         view.FindControl<Button>("ConfirmPageDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
+        var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
         Assert.That(options.FileName, Is.EqualTo("Sound pack.zip"));
         view.CloseBrowserPanel();
     }
@@ -2325,7 +2369,7 @@ public class WebBrowserDownloadTests
                 Assert.That(vm.IsLoading.Value, Is.False);
             });
             confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
+            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
             Assert.That(options.FileName, Is.EqualTo("README.md"));
             Assert.That(options.SourceHost, Is.EqualTo("github.com"));
             options.FindControl<Button>("ConfirmDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
