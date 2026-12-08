@@ -18,17 +18,21 @@ internal sealed class EditorSelectionImpl : IEditorSelection, IDisposable
         _selectedObject = new ReactiveProperty<CoreObject?>()
             .DisposeWith(_disposables);
 
-        _selectedObject.CombineWithPrevious()
-            .Subscribe(v =>
+        // Only the object selected now is kept: a previous one, such as an effect deleted from the scene, must not stay
+        // alive here, which would keep the build of its extension loaded after a reload (b-editor/beutl#5442).
+        IHierarchical? watched = null;
+        _selectedObject
+            .Subscribe(value =>
             {
-                if (v.OldValue is IHierarchical oldHierarchical)
-                    oldHierarchical.DetachedFromHierarchy -= OnSelectedObjectDetachedFromHierarchy;
+                if (watched is not null)
+                    watched.DetachedFromHierarchy -= OnSelectedObjectDetachedFromHierarchy;
 
-                if (v.NewValue is IHierarchical newHierarchical)
-                    newHierarchical.DetachedFromHierarchy += OnSelectedObjectDetachedFromHierarchy;
+                watched = value as IHierarchical;
+                if (watched is not null)
+                    watched.DetachedFromHierarchy += OnSelectedObjectDetachedFromHierarchy;
 
-                if (v.NewValue is Element element ? !SelectedElements.Contains(element) : SelectedElements.Count > 0)
-                    SelectedElements.Replace(v.NewValue is Element selected ? [selected] : []);
+                if (value is Element element ? !SelectedElements.Contains(element) : SelectedElements.Count > 0)
+                    SelectedElements.Replace(value is Element selected ? [selected] : []);
             })
             .DisposeWith(_disposables);
 
