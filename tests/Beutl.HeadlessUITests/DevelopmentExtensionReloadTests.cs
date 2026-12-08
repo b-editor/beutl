@@ -270,6 +270,60 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
         }
     }
 
+    // An effect deleted from the scene lives on in the undo history, whose undo would bring the old build back and which
+    // keeps it loaded. A reload clears that history too (b-editor/beutl#5442).
+    [AvaloniaTest]
+    public async Task A_reload_clears_a_history_that_holds_a_deleted_object_of_the_build()
+    {
+        string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"dev-reload-deleted-{Guid.NewGuid():N}");
+        string build1 = Compile(root, "v1");
+        string build2 = Compile(root, "v2");
+        PackageManager packages = CreatePackageManager();
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("dev-reload-deleted");
+        var reloader = new DevelopmentExtensionReloader(
+            packages, new InstalledPackageRepository(), TestShell.Editor, notifications: null, Path.Combine(root, "dev"))
+        {
+            WaitForViews = () =>
+            {
+                HeadlessTestHelpers.Settle();
+                return Task.Delay(50);
+            },
+        };
+        try
+        {
+            await reloader.ReloadAsync(build1);
+            (WeakReference context, _) = await UseBuildAsync(packages, editor);
+            DeleteEffect(scene, editor);
+            bool couldUndo = editor.HistoryManager.CanUndo;
+
+            DevelopmentReloadReport report = await reloader.ReloadAsync(build2);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(couldUndo, Is.True, "The deletion is in the history.");
+                Assert.That(report.ObjectsTakenOut, Is.Zero, "No object of the build is left in the scene.");
+                Assert.That(report.HistoriesCleared, Is.EqualTo(1));
+                Assert.That(report.OldBuildCollected, Is.True);
+                Assert.That(context.IsAlive, Is.False);
+                Assert.That(editor.HistoryManager.CanUndo, Is.False, "Undo cannot bring the old build's effect back.");
+            });
+        }
+        finally
+        {
+            foreach (LocalPackage loaded in packages.FindLoadedPackage(Name)) await packages.Unload(loaded);
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Deletes the effect as an edit, which the history records. No local keeps it.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void DeleteEffect(Scene scene, EditViewModel editor)
+    {
+        var group = (FilterEffectGroup)scene.Children.Single().Objects.OfType<RectShape>().Single().FilterEffect.Value!;
+        group.Children.RemoveAt(0);
+        editor.HistoryManager.Commit();
+    }
+
     private static FilterEffect Effect(Scene scene)
         => ((FilterEffectGroup)scene.Children.Single().Objects.OfType<RectShape>().Single().FilterEffect.Value!)
             .Children.Single();

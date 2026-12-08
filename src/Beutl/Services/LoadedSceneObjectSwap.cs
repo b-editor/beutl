@@ -1,4 +1,6 @@
 ﻿using Avalonia.Threading;
+using Beutl.Editor;
+using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -10,19 +12,21 @@ namespace Beutl.Services;
 // Swaps an extension's objects in every scene loaded in any window, for fallbacks and back, while the projects stay open
 // (b-editor/beutl#5384). A selected object stays selected through its replacement. Each scene editor that held a swapped
 // object, or a reference to one, loses its undo history, whose operations hold the old objects and would keep the
-// extension loaded; the operation that reloads the extension tells the user.
+// extension loaded; so does one whose history holds an object of the extension no longer in the scene, such as an effect
+// deleted from it (b-editor/beutl#5442). The operation that reloads the extension tells the user.
 internal static class LoadedSceneObjectSwap
 {
     // Call it once TypeUnloadNotifier announced the extension's types.
     public static Task<LoadedSceneSwapResult> TakeOutAsync(EditorService editors, Func<Type, bool> belongsToExtension)
-        => SwapAsync(editors, scenes => ExtensionObjectSwap.TakeOut(scenes, belongsToExtension));
+        => SwapAsync(editors, scenes => ExtensionObjectSwap.TakeOut(scenes, belongsToExtension), belongsToExtension);
 
     // Call it once a build of the extension is loaded.
     public static Task<LoadedSceneSwapResult> PutBackAsync(EditorService editors, Func<Type, bool> belongsToExtension)
-        => SwapAsync(editors, scenes => ExtensionObjectSwap.PutBack(scenes, belongsToExtension));
+        => SwapAsync(editors, scenes => ExtensionObjectSwap.PutBack(scenes, belongsToExtension), heldBy: null);
 
+    // heldBy: the extension whose objects a history must not keep, when they are taken out.
     private static async Task<LoadedSceneSwapResult> SwapAsync(
-        EditorService editors, Func<IEnumerable<object>, ObjectSwapResult> swap)
+        EditorService editors, Func<IEnumerable<object>, ObjectSwapResult> swap, Func<Type, bool>? heldBy)
     {
         ArgumentNullException.ThrowIfNull(editors);
         Dispatcher.UIThread.VerifyAccess();
@@ -72,11 +76,17 @@ internal static class LoadedSceneObjectSwap
             [.. results.SelectMany(part => part.Swapped)],
             [.. results.SelectMany(part => part.Left)],
             [.. results.SelectMany(part => part.ChangedRoots)]);
-        if (result.ChangedRoots.Count == 0) return new LoadedSceneSwapResult(result, []);
+        var changedScenes = result.ChangedRoots.ToHashSet(ReferenceEqualityComparer.Instance);
+        bool[] holding =
+        [
+            .. sceneEditors.Select(editor => heldBy is not null
+                                             && !changedScenes.Contains(editor.Scene)
+                                             && HoldsObjectOf(editor.HistoryManager, heldBy))
+        ];
+        if (result.ChangedRoots.Count == 0 && !holding.Contains(true)) return new LoadedSceneSwapResult(result, []);
 
         var replacements = result.Swapped.ToDictionary(
             swapped => (object)swapped.Old, swapped => swapped.New, ReferenceEqualityComparer.Instance);
-        var changedScenes = result.ChangedRoots.ToHashSet(ReferenceEqualityComparer.Instance);
         var cleared = new List<EditViewModel>();
         for (int i = 0; i < sceneEditors.Length; i++)
         {
@@ -84,7 +94,7 @@ internal static class LoadedSceneObjectSwap
             if (selected[i] is { } old && FindReplacement(result, replacements, old) is { } replacement)
                 Selection(editor).Select(replacement);
 
-            if (!changedScenes.Contains(editor.Scene)) continue;
+            if (!changedScenes.Contains(editor.Scene) && !holding[i]) continue;
             // The swap itself is a pending operation, which holds the old object until it is committed.
             editor.HistoryManager.Commit();
             editor.HistoryManager.Clear();
@@ -114,6 +124,29 @@ internal static class LoadedSceneObjectSwap
 
         return null;
     }
+
+    // Whether an operation the history keeps holds an object of the extension: the object it changes, the items it adds
+    // or removes, or a value it sets. Undoing it would bring the old build back, and it keeps that build loaded. An
+    // operation that keeps what it changes only in a closure (CustomOperation) cannot be looked into.
+    private static bool HoldsObjectOf(HistoryManager history, Func<Type, bool> belongsToExtension)
+    {
+        foreach (ChangeOperation operation in history.GetRetainedOperations())
+        {
+            (object? target, IEnumerable<object?> items) = ChangeOperationTargets.Find(operation);
+            IEnumerable<object?> values = operation is IUpdatePropertyValueOperation update
+                ? [update.OldValue, update.NewValue]
+                : [];
+            if (items.Append(target).Concat(values).Any(value => value is not null && Holds(value, belongsToExtension)))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool Holds(object value, Func<Type, bool> belongsToExtension)
+        => belongsToExtension(value.GetType())
+           || (value is ICoreSerializable
+               && CoreSerializer.Visit(value, visit => visit.Value is { } inner && belongsToExtension(inner.GetType())));
 
     private static bool ContainsObject(object root, object value)
         => CoreSerializer.Visit(root, visit => ReferenceEquals(visit.Value, value));
