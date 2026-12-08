@@ -1,6 +1,7 @@
 ﻿using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -135,11 +136,34 @@ public class BrowserToolPanelsTests
                 new Uri("https://videos.example.com/forest-light.mp4?download=true"), default);
             Dispatcher.UIThread.RunJobs();
             AssertFits(view);
-            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
+            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
             var confirm = options.FindControl<Button>("ConfirmDownloadButton")!;
             Assert.That(ToolTip.GetTip(confirm), Is.EqualTo(Strings.BrowserDownloadDragHint));
+            // The dialog fades and grows in like the command palette, then settles at rest.
+            var card = view.FindControl<Border>("DownloadOptionsCard")!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(card.Opacity, Is.EqualTo(0));
+                Assert.That(card.RenderTransform, Is.TypeOf<ScaleTransform>());
+            });
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => { HeadlessTestHelpers.Render(); return card.Opacity == 1 && card.RenderTransform is null; },
+                message: "The download options did not settle open.");
             Point confirmPosition = confirm.TranslatePoint(default, window)!.Value;
             Assert.That(confirmPosition.Y + confirm.Bounds.Height, Is.LessThanOrEqualTo(window.Bounds.Height));
+            // The options are a popup under the address bar: on this tall tab their card takes the height of
+            // its content, so the download button is not pinned to the bottom of the window.
+            Assert.Multiple(() =>
+            {
+                Assert.That(view.FindControl<Popup>("DownloadOptionsPopup")!.IsOpen, Is.True);
+                Assert.That(card.Bounds.Height, Is.LessThan(window.Bounds.Height - addressBar.Bounds.Height));
+                Assert.That(confirmPosition.Y + confirm.Bounds.Height,
+                    Is.LessThan(window.Bounds.Height - addressBar.Bounds.Height));
+                // The popup width is capped and centered under the address bar, however wide the tab is.
+                Assert.That(card.Bounds.Width, Is.LessThanOrEqualTo(window.Bounds.Width - 16));
+                double cardCenterX = card.TranslatePoint(default, view)!.Value.X + card.Bounds.Width / 2;
+                Assert.That(cardCenterX, Is.EqualTo(view.Bounds.Width / 2).Within(2));
+            });
             Assert.That(options.SelectedDirectory, Is.EqualTo(Path.Combine(root, "resources", "downloads")));
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserToolPanelsTests), $"download-options-{width}");
             window.Height = 360;
@@ -158,6 +182,14 @@ public class BrowserToolPanelsTests
             await view.FindInPageAsync(0);
             window.UpdateLayout();
             AssertFits(view);
+            // The banner popup is width-capped and centered like the download dialog.
+            var bannerScroll = view.FindControl<ScrollViewer>("BannerScroll")!;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => { HeadlessTestHelpers.Render(); return bannerScroll.Opacity == 1 && bannerScroll.RenderTransform is null; },
+                message: "The find banner did not settle open.");
+            var findPanel = view.FindControl<Border>("FindPanel")!;
+            double findCenterX = findPanel.TranslatePoint(default, view)!.Value.X + findPanel.Bounds.Width / 2;
+            Assert.That(findCenterX, Is.EqualTo(view.Bounds.Width / 2).Within(2));
             Assert.That(view.FindControl<Button>("FindNextButton")!.IsEnabled, Is.True);
             Assert.That(view.FindControl<TextBox>("FindTextBox")!.Bounds.Width, Is.GreaterThan(140));
             Assert.That(view.FindControl<TextBlock>("FindStatusText")!.IsVisible, Is.False);
@@ -257,7 +289,7 @@ public class BrowserToolPanelsTests
     public async Task FindFeedbackIndicatesWhenTheMatchLimitIsReached()
     {
         using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
-        view.FindControl<Grid>("FindPanel")!.IsVisible = true;
+        view.FindControl<Border>("FindPanel")!.IsVisible = true;
         view.FindControl<TextBox>("FindTextBox")!.Text = "a";
         view.PageScriptRunner = _ => Task.FromResult<string?>("{\"Index\":1,\"Count\":1000,\"LimitReached\":true}");
         await view.FindInPageAsync(0);
@@ -270,7 +302,7 @@ public class BrowserToolPanelsTests
     public async Task FindFeedbackIgnoresResultsFromAnOlderRequest()
     {
         using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (false, null, false)) { OpensPageDownloadOptionsDirectly = false };
-        view.FindControl<Grid>("FindPanel")!.IsVisible = true;
+        view.FindControl<Border>("FindPanel")!.IsVisible = true;
         var first = new TaskCompletionSource<string?>();
         var second = new TaskCompletionSource<string?>();
         view.PageScriptRunner = _ => first.Task;
@@ -545,10 +577,28 @@ public class BrowserToolPanelsTests
         try
         {
             window.Show();
+            Rect pageBounds = view.FindControl<ContentControl>("WebViewHost")!.Bounds;
             Task pending = view.DownloadMediaAsync(new Uri("https://example.com/video.mp4"), null);
+            // The progress banner floats over the page in a popup instead of resizing it.
+            Assert.Multiple(() =>
+            {
+                Assert.That(view.FindControl<Popup>("BannerPopup")!.IsOpen, Is.True);
+                Assert.That(view.FindControl<ContentControl>("WebViewHost")!.Bounds, Is.EqualTo(pageBounds));
+                // The banner cards float over the page, so their own fills must be opaque solids; the
+                // translucent card fill used inside the window would show the page through them.
+                Assert.That(BackgroundAlpha(view.FindControl<Grid>("DownloadStatusPanel")!), Is.EqualTo(255));
+                Assert.That(BackgroundAlpha(view.FindControl<Grid>("AgentPanel")!), Is.EqualTo(255));
+                Assert.That(BackgroundAlpha(view.FindControl<Border>("ErrorBanner")!), Is.EqualTo(255));
+                Assert.That(BackgroundAlpha(view.FindControl<Border>("FindPanel")!), Is.EqualTo(255));
+            });
             Assert.That(view.FindControl<ProgressBar>("DownloadProgressBar")!.IsIndeterminate, Is.True);
             Assert.That(view.FindControl<ProgressBar>("DownloadProgressBar")!.IsVisible, Is.True);
             Assert.That(view.FindControl<Button>("DismissDownloadStatusButton")!.IsVisible, Is.False);
+            // The banner fades and grows in on showing, like the command palette; capture it at rest.
+            var bannerScroll = view.FindControl<ScrollViewer>("BannerScroll")!;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => { HeadlessTestHelpers.Render(); return bannerScroll.Opacity == 1 && bannerScroll.RenderTransform is null; },
+                message: "The progress banner did not settle open.");
             HeadlessCapture.SaveIfRequested(window, nameof(BrowserToolPanelsTests), "download-progress-320");
             view.FindControl<Button>("DownloadCancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await pending;
@@ -777,6 +827,13 @@ public class BrowserToolPanelsTests
             menu.Hide();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    // The alpha of the first bordered card under (or being) the control.
+    private static byte BackgroundAlpha(Control control)
+    {
+        Border border = control as Border ?? control.GetVisualDescendants().OfType<Border>().First();
+        return ((ISolidColorBrush)border.Background!).Color.A;
     }
 
     private static void AssertFits(WebBrowserTabView view)

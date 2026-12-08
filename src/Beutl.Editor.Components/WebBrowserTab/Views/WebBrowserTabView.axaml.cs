@@ -71,6 +71,9 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         _reportsNavigationCommits = reportsNavigationCommits;
         FaviconLoader = faviconLoader;
         InitializeComponent();
+        foreach (Control banner in new Control[] { ErrorBanner, AgentPanel, DownloadStatusPanel, FindPanel })
+            banner.PropertyChanged += OnBannerPropertyChanged;
+        PropertyChanged += OnViewPropertyChanged;
         AddressTextBox.SearchSuggestionsChanged += OnSearchSuggestionsChanged;
         AddHandler(KeyDownEvent, OnBrowserKeyDown, RoutingStrategies.Tunnel);
         WebViewHost.AddHandler(KeyDownEvent, OnWebViewKeyDown, RoutingStrategies.Bubble);
@@ -82,6 +85,10 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        // The popups belong to this tab's window; leaving it must not leave them floating over another tab.
+        // Closing the options popup declines its pending choice, banners simply reopen on return.
+        BannerPopup.IsOpen = false;
+        DownloadOptionsPopup.IsOpen = false;
         if (!_disposed
             && _hiddenScope == null
             && _webView is { } webView
@@ -97,6 +104,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        UpdateBannerPopup();
         if (_hiddenScope == null) return;
         Dispatcher.UIThread.Post(() =>
         {

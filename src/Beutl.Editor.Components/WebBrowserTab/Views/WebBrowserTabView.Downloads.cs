@@ -5,8 +5,10 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
+using Beutl.Controls;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 
 namespace Beutl.Editor.Components.WebBrowserTab.Views;
@@ -603,8 +605,30 @@ internal partial class WebBrowserTabView
                 completion.TrySetResult(new BrowserDownloadOptions(directory, content.AddToTimeline));
         };
         content.Canceled += () => completion.TrySetResult(null);
+        // The folder picker belongs to the window the tab is in, not to the popup the options now live in.
+        content.FolderPicker = async () =>
+        {
+            if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return null;
+            IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                AllowMultiple = false,
+                Title = Strings.BrowserDownloadDestination
+            });
+            return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        };
+        // The options float over the page in a popup below the address bar instead of replacing it, so the
+        // download button stays directly under the choices however tall the tab is. A panel the user has open
+        // (the download history) is closed first, as the options took its place before.
+        CloseBrowserPanel();
+        DownloadOptionsContent.Content = content;
         _openDownloadOptions = (NameDownload(uri, suggestedName), options => completion.TrySetResult(options));
-        ShowBrowserPanel(Strings.WebDownloadMedia, content, () => completion.TrySetResult(null));
+        _cancelOpenDownloadOptions = () => completion.TrySetResult(null);
+        SyncPopupSizes();
+        DownloadOptionsPopup.IsOpen = !_disposed;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed && ReferenceEquals(DownloadOptionsContent.Content, content)) DownloadOptionsCard.Focus();
+        }, DispatcherPriority.Loaded);
         try
         {
             using var registration = cancellation.Register(() => completion.TrySetResult(null));
@@ -613,8 +637,49 @@ internal partial class WebBrowserTabView
         finally
         {
             _openDownloadOptions = null;
-            if (ReferenceEquals(ToolPanelContent.Content, content)) CloseBrowserPanel();
+            _cancelOpenDownloadOptions = null;
+            if (ReferenceEquals(DownloadOptionsContent.Content, content)) CloseDownloadOptionsPopup(cancel: false);
         }
+    }
+
+    // Like the command palette (OverlayMotion), the popup fades in while its card grows slightly into place.
+    private void OnDownloadOptionsPopupOpened(object? sender, EventArgs e) =>
+        UiMotion.Pop(DownloadOptionsCard, UiMotion.Normal, PopupStartScale);
+
+    // Closes the options popup and forgets its content. With cancel, a still-pending choice is declined, as
+    // closing the panel that used to host the options declined it.
+    private void CloseDownloadOptionsPopup(bool cancel)
+    {
+        Action? cancelAction = _cancelOpenDownloadOptions;
+        _cancelOpenDownloadOptions = null;
+        DownloadOptionsPopup.IsOpen = false;
+        DownloadOptionsContent.Content = null;
+        SettleDownloadOptionsCard();
+        if (cancel) cancelAction?.Invoke();
+    }
+
+    // The popup closed without an answer (a click outside it, or the tab leaving the window): decline it.
+    private void OnDownloadOptionsPopupClosed(object? sender, EventArgs e)
+    {
+        Action? cancel = _cancelOpenDownloadOptions;
+        _cancelOpenDownloadOptions = null;
+        DownloadOptionsContent.Content = null;
+        SettleDownloadOptionsCard();
+        cancel?.Invoke();
+    }
+
+    // Hiding is at once, as with the command palette: settle a show animation still running.
+    private void SettleDownloadOptionsCard()
+    {
+        UiMotion.Cancel(DownloadOptionsCard);
+        DownloadOptionsCard.Opacity = 1;
+    }
+
+    private void OnDownloadOptionsKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        CloseDownloadOptionsPopup(cancel: true);
     }
 
     private void ShowDownloadRunning(Uri uri)

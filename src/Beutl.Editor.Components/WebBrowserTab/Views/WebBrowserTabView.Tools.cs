@@ -1,8 +1,10 @@
 ﻿using System.Collections.Specialized;
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Services;
 using FluentIcons.Avalonia.Fluent;
@@ -52,6 +54,8 @@ internal partial class WebBrowserTabView
 
     internal void CloseBrowserPanel()
     {
+        // A panel shown in place of the page also dismisses the download options popup that floats over it.
+        CloseDownloadOptionsPopup(cancel: true);
         Action? close = _closePanelAction;
         _closePanelAction = null;
         ToolPanel.IsVisible = false;
@@ -61,6 +65,60 @@ internal partial class WebBrowserTabView
     }
 
     private void OnCloseBrowserPanelClick(object? sender, RoutedEventArgs e) => CloseBrowserPanel();
+
+    // The banners float in a popup below the address bar instead of taking a row of the layout, so showing
+    // one never resizes the page. Their own IsVisible still decides whether each card is in the stack; this
+    // only opens the popup while at least one of them is shown, and only once the view is in a window.
+    private void OnBannerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Visual.IsVisibleProperty) UpdateBannerPopup();
+    }
+
+    internal void UpdateBannerPopup()
+    {
+        bool show = !_disposed && this.IsAttachedToVisualTree()
+            && (ErrorBanner.IsVisible || AgentPanel.IsVisible || DownloadStatusPanel.IsVisible || FindPanel.IsVisible);
+        if (show) SyncPopupSizes();
+        else
+        {
+            // Hiding is at once, as with the command palette: settle a show animation still running.
+            UiMotion.Cancel(BannerScroll);
+            BannerScroll.Opacity = 1;
+        }
+        if (BannerPopup.IsOpen != show) BannerPopup.IsOpen = show;
+    }
+
+    // Like the command palette (OverlayMotion), the popup fades in while its card grows slightly into place.
+    private void OnBannerPopupOpened(object? sender, EventArgs e) =>
+        UiMotion.Pop(BannerScroll, UiMotion.Normal, PopupStartScale);
+
+    private void OnViewPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == BoundsProperty) SyncPopupSizes();
+    }
+
+    // The popups are centered below the address bar at a moderate width, however wide the tab is.
+    private const double MaxPopupWidth = 600;
+
+    // The scale a showing popup grows from, as in OverlayMotion.
+    private const double PopupStartScale = 0.97;
+
+    // A popup takes the height of its card, but never more than the space below the address bar, so its
+    // buttons stay reachable on a short tab and directly under the content on a tall one.
+    private void SyncPopupSizes()
+    {
+        double available = Bounds.Height - AddressBar.Bounds.Height;
+        if (available <= 0) return;
+        // The card margins and the popup offset below the address bar come out of the same space.
+        double maxHeight = Math.Max(0, available - 16);
+        if (Math.Abs(DownloadOptionsCard.MaxHeight - maxHeight) > 0.5) DownloadOptionsCard.MaxHeight = maxHeight;
+        if (Math.Abs(BannerScroll.MaxHeight - maxHeight) > 0.5) BannerScroll.MaxHeight = maxHeight;
+        double width = Math.Min(AddressBar.Bounds.Width, MaxPopupWidth);
+        if (width <= 0) return;
+        // Width starts unset (NaN), which no magnitude comparison would ever replace.
+        if (double.IsNaN(BannerPopup.Width) || Math.Abs(BannerPopup.Width - width) > 0.5) BannerPopup.Width = width;
+        if (double.IsNaN(DownloadOptionsPopup.Width) || Math.Abs(DownloadOptionsPopup.Width - width) > 0.5) DownloadOptionsPopup.Width = width;
+    }
 
     private void OnBookmarksChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateBlankPageState();
 

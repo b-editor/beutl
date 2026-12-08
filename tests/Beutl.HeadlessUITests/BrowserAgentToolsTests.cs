@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
@@ -674,7 +675,7 @@ public sealed class BrowserAgentToolsTests
             window.Show();
             vm.CompleteNavigation(s_page, true, false, false);
             BrowserAgentPermissions.Allow(vm.Profile, always: false);
-            Grid options = view.FindControl<Grid>("ToolPanel")!;
+            Popup options = view.FindControl<Popup>("DownloadOptionsPopup")!;
 
             // The file a page starts during the call is saved into the project, and not put on the timeline.
             await using (EditorBrowserPage page = await AcquireAsync())
@@ -697,7 +698,7 @@ public sealed class BrowserAgentToolsTests
                 Assert.That((await page.ReadDownloadAsync(default)).IsReported, Is.True);
             }
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => options.IsVisible);
+            await HeadlessTestHelpers.WaitUntilAsync(() => options.IsOpen);
 
             // The agent learns of the file the tab asks about, and can take it.
             await using (EditorBrowserPage page = await AcquireAsync())
@@ -709,14 +710,14 @@ public sealed class BrowserAgentToolsTests
                 await page.StartDownloadAsync(null, default);
                 BrowserDownload taken = await FinishAsync(page);
                 Assert.That(Path.GetFileName(taken.FilePath), Is.EqualTo("wind.mp3"), taken.Error);
-                Assert.That(options.IsVisible, Is.False);
+                Assert.That(options.IsOpen, Is.False);
 
                 // A call that starts nothing leaves nothing waiting.
                 await page.StartDownloadAsync(null, default);
             }
 
             view.OnGeneratedDownloadRequested(null, "users.mp3", new MemoryDownloadSource("users.mp3"));
-            await HeadlessTestHelpers.WaitUntilAsync(() => options.IsVisible);
+            await HeadlessTestHelpers.WaitUntilAsync(() => options.IsOpen);
             view.CloseBrowserPanel();
             await HeadlessTestHelpers.WaitUntilAsync(() => ((IBrowserTabAgentPage)view).OfferedDownload == null);
 

@@ -220,7 +220,7 @@ public class BrowserDownloadDragBehaviorTests
                 view.ChooseDownloadOptionsAsync(uri, default, "clip.mp4");
             HeadlessTestHelpers.Render();
 
-            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
+            var options = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("DownloadOptionsContent")!.Content!;
             Func<string, BrowserDownloadDragData?> create = options.DragDataFactory!;
             BrowserDownloadDragData? payload = null;
             options.DragDataFactory = directory => payload = create(directory);
@@ -232,6 +232,11 @@ public class BrowserDownloadDragBehaviorTests
                 transfer = data;
                 return Task.FromResult(DragDropEffects.Copy);
             };
+            // The dialog grows in on showing; drag it at rest, as a user would.
+            var card = view.FindControl<Border>("DownloadOptionsCard")!;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => { HeadlessTestHelpers.Render(); return card.Opacity == 1 && card.RenderTransform is null; },
+                message: "The download options did not settle open.");
             Point point = confirm.TranslatePoint(
                 new Point(confirm.Bounds.Width / 2, confirm.Bounds.Height / 2), window)!.Value;
 
