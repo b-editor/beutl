@@ -448,6 +448,30 @@ public sealed class SceneWindowsTests
         HeadlessTestHelpers.Settle();
     }
 
+    // A scene the main window showed before it went to a window of its own: the first tool floated there belongs to that window.
+    [AvaloniaTest]
+    public async Task A_tool_floated_in_the_scene_window_belongs_to_it()
+    {
+        await using Setup setup = await Setup.StartAsync(2);
+        Scene first = setup.Scenes[0], second = setup.Scenes[1];
+        setup.Editors.ActivateTabItem(second);
+        HeadlessTestHelpers.Settle();
+        setup.Editors.ActivateTabItem(first);
+        HeadlessTestHelpers.Settle();
+        setup.Detach(second);
+        SceneWindow window = setup.WindowOf(second);
+        BeutlDockFactory factory = setup.EditorOf(second).DockHost.Factory;
+        BeutlToolDockable tool = factory.EnumerateTools().First();
+
+        factory.FloatDockable(tool);
+        HeadlessTestHelpers.Settle();
+
+        var floating = (Window)factory.FindRoot(tool, _ => true)!.Window!.Host!;
+        Assert.That((floating.Owner, floating.IsVisible), Is.EqualTo(((WindowBase?)window, true)));
+        ((IHostWindow)floating).Exit();
+        HeadlessTestHelpers.Settle();
+    }
+
     // A dock layout applied in the window of a scene leaves the project list of the main window as it is.
     [AvaloniaTest]
     public async Task A_layout_in_the_scene_window_leaves_the_project_list_alone()
