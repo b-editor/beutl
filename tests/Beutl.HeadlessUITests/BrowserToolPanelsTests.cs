@@ -6,6 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -400,6 +401,126 @@ public class BrowserToolPanelsTests
             Dispatcher.UIThread.RunJobs();
             Assert.That(options.CustomDirectory, Is.EqualTo("/new-folder"));
             Assert.That(BrowserDownloadOptionsView.RememberedCustomDirectory, Is.EqualTo("/new-folder"));
+        }
+        finally
+        {
+            window.Close();
+            BrowserDownloadOptionsView.RememberedCustomDirectory = remembered;
+        }
+    }
+
+    [AvaloniaTest]
+    public void CanceledConfirmPicker_DoesNotConfirmAfterBrowsePick()
+    {
+        string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
+        BrowserDownloadOptionsView.RememberedCustomDirectory = null;
+        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
+        var window = new Window { Content = options, Width = 480, Height = 640 };
+        try
+        {
+            window.Show();
+            bool confirmed = false;
+            options.Confirmed += () => confirmed = true;
+            var browse = options.FindControl<Button>("BrowseCustomDestinationButton")!;
+            var confirm = options.FindControl<Button>("ConfirmDownloadButton")!;
+            var picks = new List<TaskCompletionSource<string?>>();
+            options.FolderPicker = () =>
+            {
+                var pick = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                picks.Add(pick);
+                return pick.Task;
+            };
+
+            // Confirm starts a picker, then Browse supersedes it with its own.
+            options.FindControl<RadioButton>("CustomDestination")!.IsChecked = true;
+            confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(picks, Has.Count.EqualTo(2));
+
+            picks[1].SetResult("/b-folder");
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(options.CustomDirectory, Is.EqualTo("/b-folder"));
+
+            // Canceling the confirm picker's own request must not confirm with the Browse pick's folder.
+            picks[0].SetResult(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(confirmed, Is.False);
+            Assert.That(options.CustomDirectory, Is.EqualTo("/b-folder"));
+
+            // With a folder now picked, confirming again needs no picker and confirms.
+            confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(picks, Has.Count.EqualTo(2));
+            Assert.That(confirmed, Is.True);
+        }
+        finally
+        {
+            window.Close();
+            BrowserDownloadOptionsView.RememberedCustomDirectory = remembered;
+        }
+    }
+
+    [AvaloniaTest]
+    public void WindowFolderPicker_SelectsTheCustomDestination()
+    {
+        string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
+        BrowserDownloadOptionsView.RememberedCustomDirectory = null;
+        string picked = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(picked);
+        var folder = new Mock<IStorageFolder>();
+        folder.SetupGet(x => x.Path).Returns(new Uri(picked));
+        var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
+        storage.Setup(x => x.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
+            .ReturnsAsync(new[] { folder.Object });
+        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
+        var window = new Window { Content = options, Width = 480, Height = 640 };
+        TestStorageProviderFactory.SetProvider(window, storage.Object);
+        try
+        {
+            window.Show();
+            // No FolderPicker seam: Browse must go through the window's storage provider.
+            options.FindControl<Button>("BrowseCustomDestinationButton")!
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            HeadlessTestHelpers.Settle();
+
+            Assert.That(options.CustomDirectory, Is.EqualTo(picked));
+            Assert.That(options.SelectedDirectory, Is.EqualTo(picked));
+            storage.Verify(x => x.OpenFolderPickerAsync(It.Is<FolderPickerOpenOptions>(
+                pickerOptions => !pickerOptions.AllowMultiple)), Times.Once);
+        }
+        finally
+        {
+            window.Close();
+            BrowserDownloadOptionsView.RememberedCustomDirectory = remembered;
+            Directory.Delete(picked);
+        }
+    }
+
+    [AvaloniaTest]
+    public void FolderPickerFailure_LeavesCustomDestinationUnpickedAndUnconfirmed()
+    {
+        string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
+        BrowserDownloadOptionsView.RememberedCustomDirectory = null;
+        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
+        var window = new Window { Content = options, Width = 480, Height = 640 };
+        try
+        {
+            window.Show();
+            bool confirmed = false;
+            options.Confirmed += () => confirmed = true;
+            options.FolderPicker = () => Task.FromException<string?>(new InvalidOperationException("picker failed"));
+
+            options.FindControl<Button>("BrowseCustomDestinationButton")!
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(options.CustomDirectory, Is.Null);
+            Assert.That(options.SelectedDirectory, Is.Null);
+
+            options.FindControl<Button>("ConfirmDownloadButton")!
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(confirmed, Is.False);
         }
         finally
         {

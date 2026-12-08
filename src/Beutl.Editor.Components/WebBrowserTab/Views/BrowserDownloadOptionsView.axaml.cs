@@ -115,19 +115,18 @@ internal partial class BrowserDownloadOptionsView : UserControl
     private async void OnConfirmClick(object? sender, RoutedEventArgs e)
     {
         // Choosing the custom destination without a folder asks for one first; canceling the picker
-        // leaves the options open instead of saving anywhere the user did not choose.
-        if (SelectedDirectory == null)
-        {
-            await PickCustomFolderAsync();
-            if (SelectedDirectory == null) return;
-        }
+        // leaves the options open instead of saving anywhere the user did not choose. Only this click's own
+        // pick confirms: a folder picked by a Browse click that superseded it does not confirm for it.
+        if (SelectedDirectory == null && !await PickCustomFolderAsync()) return;
 
         Confirmed?.Invoke();
     }
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => Canceled?.Invoke();
 
-    private async Task PickCustomFolderAsync()
+    // True only when this request is still the latest and picked a folder; callers that act on a pick
+    // (confirmation) must not treat another request's folder, a cancel, or a failure as their own success.
+    private async Task<bool> PickCustomFolderAsync()
     {
         // Picker requests can overlap (Browse clicked again while an earlier picker is still opening), and an
         // older request finishing later must not replace the folder a newer request picked.
@@ -142,13 +141,14 @@ internal partial class BrowserDownloadOptionsView : UserControl
             // The storage provider can fail to open the picker; the options stay open with nothing picked.
             if (request == _folderPickRequest)
                 s_logger.LogWarning(ex, "Could not open the folder picker for the browser download destination.");
-            return;
+            return false;
         }
 
-        if (request != _folderPickRequest) return;
-        if (string.IsNullOrWhiteSpace(picked)) return;
+        if (request != _folderPickRequest) return false;
+        if (string.IsNullOrWhiteSpace(picked)) return false;
         CustomDirectory = picked;
         s_lastCustomDirectory = picked;
+        return true;
     }
 
     private async Task<string?> PickFolderAsync()
