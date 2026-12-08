@@ -63,10 +63,12 @@ internal static class LoadedSceneObjectSwap
         foreach (EditViewModel editor in sceneEditors) editor.HistoryManager.Commit();
         // Read before the swap, as an editor drops a selected object once it leaves the scene.
         CoreObject?[] selected = [.. sceneEditors.Select(editor => Selection(editor).SelectedObject.Value)];
-        // One project at a time: two copies of a project share Ids, and a reference must not move to the other copy.
+        // One project, or one scene outside a project, at a time: two copies share Ids, and a reference must not move to
+        // the other copy.
         ObjectSwapResult[] results =
         [
-            .. scenes.GroupBy(scene => scene.FindHierarchicalParent<Project>())
+            .. scenes.GroupBy(
+                    scene => (object?)scene.FindHierarchicalParent<Project>() ?? scene, ReferenceEqualityComparer.Instance)
                 .Select(project => swap(project))
         ];
         var result = new ObjectSwapResult(

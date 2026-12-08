@@ -1,9 +1,12 @@
 ﻿using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
+using Beutl.IO;
+using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
 namespace Beutl.UnitTests.Serialization;
@@ -90,6 +93,36 @@ public class ExtensionObjectSwapTests
         });
     }
 
+    // A fallback read from an element file keeps its paths relative to that file, and comes back with them.
+    [Test]
+    public void A_fallback_with_a_path_relative_to_its_file_comes_back()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), $"beutl-swap-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Combine(folder, "media"));
+        string file = Path.Combine(folder, "media", "data.bin");
+        File.WriteAllBytes(file, [1, 2, 3]);
+        try
+        {
+            JsonObject json = CoreSerializer.SerializeToJsonObject(new FileEffect());
+            json[nameof(FileEffect.Data)] = "media/data.bin";
+            var fallback = new FallbackFilterEffect { Json = json };
+            var shape = new RectShape();
+            ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add(fallback);
+            var element = new Element { Uri = UriHelper.CreateFromPath(Path.Combine(folder, "element.belm")) };
+            element.Objects.Add(shape);
+
+            ObjectSwapResult putBack = ExtensionObjectSwap.PutBack([element], type => type == typeof(FileEffect));
+
+            Assert.That(putBack.Left, Is.Empty);
+            var restored = (FileEffect)((FilterEffectGroup)shape.FilterEffect.Value!).Children.Single();
+            Assert.That(restored.Data.Value!.Uri.LocalPath, Is.EqualTo(file));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     // Nothing in the graph holds an object of the old build once it is taken out, so its assembly can be collected.
     [Test]
     public void Taking_an_extension_out_lets_its_build_be_collected()
@@ -161,5 +194,13 @@ public class ExtensionObjectSwapTests
             if (context is not CoreSerializer.VisitorContext) throw new InvalidOperationException("The extension failed.");
             base.Serialize(context);
         }
+    }
+
+    [SuppressResourceClassGeneration]
+    private sealed class FileEffect : ColorShift
+    {
+        public FileEffect() => ScanProperties<FileEffect>();
+
+        public IProperty<IFileSource?> Data { get; } = Property.CreateValue<IFileSource?>(null);
     }
 }

@@ -66,7 +66,7 @@ internal static class ExtensionObjectSwap
 
             if (!replacements.TryGetValue(old, out ICoreSerializable? replacement))
             {
-                replacement = TryReadAgain(old, slot.DeclaredType, toFallback);
+                replacement = TryReadAgain(old, slot.DeclaredType, toFallback, BaseUriOf(visit));
                 replacements.Add(old, replacement);
             }
 
@@ -87,12 +87,17 @@ internal static class ExtensionObjectSwap
             [.. rootList.Where(changedRoots.Contains)]);
     }
 
-    private static ICoreSerializable? TryReadAgain(ICoreSerializable old, Type declaredType, bool toFallback)
+    // The object is written and read against the file that holds it, as a fallback read from that file keeps the
+    // paths in its JSON relative to it.
+    private static ICoreSerializable? TryReadAgain(
+        ICoreSerializable old, Type declaredType, bool toFallback, Uri? baseUri)
     {
+        var options = new CoreSerializerOptions { BaseUri = baseUri };
         object read;
         try
         {
-            read = CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(old), declaredType);
+            read = CoreSerializer.DeserializeFromJsonObject(
+                CoreSerializer.SerializeToJsonObject(old, options), declaredType, options);
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
@@ -157,6 +162,17 @@ internal static class ExtensionObjectSwap
                 changedRoots.Add(root);
             }
         }
+    }
+
+    // The file of the nearest object that has one, as CoreSerializer.Visit resolves paths against.
+    private static Uri? BaseUriOf(CoreSerializationVisit visit)
+    {
+        for (CoreSerializationVisit? current = visit; current is not null; current = current.Parent)
+        {
+            if (current.Value is CoreObject { Uri: { } uri }) return uri;
+        }
+
+        return null;
     }
 
     // A setter can refuse the value; the slot then keeps the old object, and the rest of the swap goes on. A handler
@@ -226,7 +242,8 @@ internal static class ExtensionObjectSwap
         public void Set(object value)
         {
             if (List is not null) List[Index] = value;
-            else Property!.Value = value;
+            // A value equal to the old one, such as one that compares by Id, still takes its place.
+            else Property!.SetValueEvenIfEqual(value);
         }
     }
 }
