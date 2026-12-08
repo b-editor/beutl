@@ -1,4 +1,5 @@
 ﻿using System.Collections.Specialized;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Avalonia;
@@ -158,6 +159,18 @@ public sealed class AgentTabPhase3Tests
             FrameClock.SkipMotion(window);
             Assert.That(footer.Opacity, Is.EqualTo(1).Within(0.01));
             window.MouseMove(new Point(5, 5));
+            FrameClock.SkipMotion(window);
+            Assert.That(footer.Opacity, Is.EqualTo(0));
+            // The keyboard reaches the hidden actions too: focus shows the footer, and Enter copies.
+            var copyButton = Find<Button>(footer, "CopyUserMessage");
+            copyButton.Focus(NavigationMethod.Tab);
+            FrameClock.SkipMotion(window);
+            Assert.That(copyButton.IsFocused, Is.True);
+            Assert.That(footer.Opacity, Is.EqualTo(1).Within(0.01));
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            await HeadlessTestHelpers.WaitUntilAsync(() => (copyButton.Content as FluentIcon)?.Icon == Icon.Checkmark);
+            Assert.That(await window.Clipboard!.TryGetTextAsync(), Is.EqualTo(sender.Text));
+            Find<AgentComposerPromptBox>(view, "PromptBox").Focus();
             FrameClock.SkipMotion(window);
             Assert.That(footer.Opacity, Is.EqualTo(0));
             Capture(view, window, "phase3-timeline-rich");
@@ -1169,11 +1182,25 @@ public sealed class AgentTabPhase3Tests
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
-            Click(Find<Button>(view, "CopyUserMessage", messages[1]));
+            var copyButton = Find<Button>(view, "CopyUserMessage", messages[1]);
+            var copyIcon = (FluentIcon)copyButton.Content!;
+            var iconChanges = new List<(Icon Icon, TimeSpan At)>();
+            var sinceClick = new Stopwatch();
+            copyIcon.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == FluentIcon.IconProperty)
+                    iconChanges.Add((copyIcon.Icon, sinceClick.Elapsed));
+            };
+            sinceClick.Start();
+            Click(copyButton);
             Assert.That(await window.Clipboard!.TryGetTextAsync(), Is.EqualTo("Update the title"));
-            var copyIcon = (FluentIcon)Find<Button>(view, "CopyUserMessage", messages[1]).Content!;
-            await HeadlessTestHelpers.WaitUntilAsync(() => copyIcon.Icon == Icon.Checkmark);
+            // A second copy while the check mark shows restarts its second instead of letting the first one end it.
+            await Task.Delay(300);
+            Click(copyButton);
+            // The check mark is recorded as it changes, so a slow run cannot miss it, and how long it stayed can be checked.
             await HeadlessTestHelpers.WaitUntilAsync(() => copyIcon.Icon == Icon.Copy);
+            Assert.That(iconChanges.Select(change => change.Icon), Is.EqualTo(new[] { Icon.Checkmark, Icon.Copy }));
+            Assert.That(iconChanges[1].At - iconChanges[0].At, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(1200)));
 
             Click(Find<Button>(view, "ForkAssistantMessage", model.Timeline.OfType<AgentAssistantItem>().First()));
             await HeadlessTestHelpers.WaitUntilAsync(() => model.SelectedThread!.Id != source.Id && model.CanActOnMessages);

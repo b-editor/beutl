@@ -7,7 +7,6 @@ using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Logging;
 using FluentIcons.Avalonia.Fluent;
-using FluentIcons.Common;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
@@ -83,7 +82,7 @@ internal sealed partial class AgentTimelineView : UserControl
         if (!await AgentClipboardHelper.TryCopyTextAsync(this, item.Text, s_logger, "Could not copy the agent message to the clipboard."))
             return;
 
-        if (button.Content is FluentIcon { Icon: Icon.Copy } icon)
+        if (button.Content is FluentIcon icon)
             await AgentClipboardHelper.ShowCopiedAsync(icon);
     }
 

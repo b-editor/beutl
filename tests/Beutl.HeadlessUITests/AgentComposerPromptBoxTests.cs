@@ -803,7 +803,7 @@ public sealed class AgentComposerPromptBoxTests
             new Point(host.Composer.Bounds.Width / 2, host.Composer.Bounds.Height - 12), host.Window)!.Value;
         host.Window.MouseMove(toolbar);
         HeadlessTestHelpers.Render(2);
-        Assert.That(CursorAt(host.Window, toolbar), Is.Not.EqualTo("Ibeam"), "the composer's buttons keep the arrow");
+        Assert.That(CursorAt(host.Window, toolbar), Is.Null.Or.EqualTo("Arrow"), "the composer's buttons keep the arrow");
     }
 
     // The cursor a point shows: the first one set on it or above it.
