@@ -81,6 +81,15 @@
   <data name="PackageInstaller_Installed" xml:space="preserve">
     <value>'{0}' 已成功安装。</value>
   </data>
+  <data name="DevelopmentBuild_Reloaded" xml:space="preserve">
+    <value>已从构建重新加载“{0}”。</value>
+  </data>
+  <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
+    <value>已从构建重新加载“{0}”。使用它的场景的撤销历史已清除。</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
+    <value>无法加载“{0}”的构建：{1} 在加载构建之前，其对象将保持为占位符。</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}' 已成功更新。</value>
   </data>

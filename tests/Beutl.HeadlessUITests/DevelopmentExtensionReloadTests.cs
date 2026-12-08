@@ -1,0 +1,242 @@
+﻿using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
+using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Beutl.Api.Services;
+using Beutl.Configuration;
+using Beutl.Editor.Services;
+using Beutl.Extensibility;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Shapes;
+using Beutl.ProjectSystem;
+using Beutl.Services;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Beutl.ViewModels.Dock;
+using Beutl.Views;
+using Dock.Model.Controls;
+using Dock.Model.Core;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Beutl.HeadlessUITests;
+
+// A development build of an extension reloads into the running editor: its effect in the scene and its tool tab come
+// back as the new build with their state, the other tabs stay, and the old build goes (b-editor/beutl#5386). The two
+// builds are compiled here with Roslyn.
+[TestFixture, NonParallelizable]
+public sealed class DevelopmentExtensionReloadTests
+{
+    private const string Name = "DevProbe";
+
+    private const string Source = """
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Nodes;
+using Avalonia.Controls;
+using Beutl;
+using Beutl.Extensibility;
+using Beutl.Graphics.Effects;
+using Reactive.Bindings;
+
+namespace DevProbe;
+
+public sealed class ProbeEffect : ColorShift
+{
+    public const string BuildVersion = "@VERSION@";
+
+    public ProbeEffect() => ScanProperties<ProbeEffect>();
+
+    public IProperty<int> Level { get; } = Property.CreateValue(0);
+}
+
+[Export]
+public sealed class ProbeTabExtension : ToolTabExtension
+{
+    public override string Name => "DevProbeTab";
+
+    public override bool CanMultiple => false;
+
+    public override bool TryCreateContent(IEditorContext editorContext, [NotNullWhen(true)] out Control? control)
+    {
+        control = new TextBlock { Text = ProbeEffect.BuildVersion };
+        return true;
+    }
+
+    public override bool TryCreateContext(IEditorContext editorContext, [NotNullWhen(true)] out IToolContext? context)
+    {
+        context = new ProbeTabContext(this);
+        return true;
+    }
+}
+
+public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
+{
+    public int Counter { get; set; }
+
+    public string BuildVersion => ProbeEffect.BuildVersion;
+
+    public ToolTabExtension Extension => extension;
+
+    public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
+
+    public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>("Dev probe");
+
+    public void ReadFromJson(JsonObject json) => Counter = (int?)json["Counter"] ?? 0;
+
+    public void WriteToJson(JsonObject json) => json["Counter"] = Counter;
+
+    public object? GetService(Type serviceType) => null;
+
+    public void Dispose()
+    {
+    }
+}
+""";
+
+    [AvaloniaTest]
+    public async Task A_development_build_reloads_with_the_editor_open()
+    {
+        string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"dev-reload-{Guid.NewGuid():N}");
+        string build1 = Compile(root, "v1");
+        string build2 = Compile(root, "v2");
+        PackageManager packages = CreatePackageManager();
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("dev-reload");
+        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        var reloader = new DevelopmentExtensionReloader(
+            packages, new InstalledPackageRepository(), TestShell.Editor, notifications: null, Path.Combine(root, "dev"))
+        {
+            // The windows of a headless test render, and its dispatcher runs the auto-save's progress reports, only
+            // when told.
+            WaitForViews = () =>
+            {
+                HeadlessTestHelpers.Settle();
+                HeadlessTestHelpers.Render();
+                return Task.Delay(50);
+            },
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+
+            DevelopmentReloadReport first = await reloader.ReloadAsync(build1);
+            Assert.That(first.FirstLoad, Is.True);
+            (WeakReference oldContext, string[] othersBefore) = await UseBuildAsync(packages, editor);
+            HeadlessTestHelpers.Render(3);
+
+            DevelopmentReloadReport report = await reloader.ReloadAsync(build2);
+            HeadlessTestHelpers.Render(3);
+
+            FilterEffect effect = ((FilterEffectGroup)scene.Children.Single().Objects.OfType<RectShape>().Single()
+                .FilterEffect.Value!).Children.Single();
+            IToolContext tab = editor.DockHost.Factory.EnumerateTools()
+                .Single(tool => tool.ToolContext.Extension.Name == "DevProbeTab").ToolContext;
+            Assert.Multiple(() =>
+            {
+                Assert.That(report.FirstLoad, Is.False);
+                Assert.That(report.LoadError, Is.Null);
+                Assert.That(report.OldBuildCollected, Is.True, "The old build must go while the editor stays shown.");
+                Assert.That(report.ObjectsTakenOut, Is.EqualTo(1));
+                Assert.That(report.ObjectsPutBack, Is.EqualTo(1));
+                Assert.That(report.TabsReopened, Is.EqualTo(1));
+                Assert.That(report.HistoriesCleared, Is.Positive);
+                Assert.That(oldContext.IsAlive, Is.False);
+                Assert.That(effect.GetType().GetField("BuildVersion")!.GetRawConstantValue(), Is.EqualTo("v2"));
+                Assert.That(((IProperty)effect.GetType().GetProperty("Level")!.GetValue(effect)!).Value, Is.EqualTo(5));
+                Assert.That(tab.GetType().GetProperty("BuildVersion")!.GetValue(tab), Is.EqualTo("v2"));
+                Assert.That(tab.GetType().GetProperty("Counter")!.GetValue(tab), Is.EqualTo(7));
+                Assert.That(OtherToolIds(editor), Is.EqualTo(othersBefore), "The other tabs stay as they were.");
+            });
+        }
+        finally
+        {
+            window.Close();
+            foreach (LocalPackage loaded in packages.FindLoadedPackage(Name)) await packages.Unload(loaded);
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Uses build 1: its effect in a shape of the scene, with Level 5, and its tool tab, with Counter 7. No local holds
+    // the build across an await, which would keep it alive in this method's state.
+    private static async Task<(WeakReference Context, string[] Others)> UseBuildAsync(
+        PackageManager packages, EditViewModel editor)
+    {
+        await TestShell.AddElementAsync(editor, () => CreateShape(packages), MediaTime.Zero, MediaTime.FromSeconds(2));
+        return OpenTabAndSelect(packages, editor);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static RectShape CreateShape(PackageManager packages)
+    {
+        Assembly assembly = packages.GetLoadContext(packages.FindLoadedPackage(Name).Single())!.Assemblies.Single();
+        var effect = (FilterEffect)Activator.CreateInstance(assembly.GetType("DevProbe.ProbeEffect")!)!;
+        ((IProperty)effect.GetType().GetProperty("Level")!.GetValue(effect)!).Value = 5;
+        var shape = new RectShape();
+        ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add(effect);
+        return shape;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Context, string[] Others) OpenTabAndSelect(PackageManager packages, EditViewModel editor)
+    {
+        AssemblyLoadContext context = packages.GetLoadContext(packages.FindLoadedPackage(Name).Single())!;
+        Assembly assembly = context.Assemblies.Single();
+        FilterEffect effect = ((FilterEffectGroup)editor.Scene.Children.Single().Objects.OfType<RectShape>().Single()
+            .FilterEffect.Value!).Children.Single();
+        editor.GetRequiredService<IEditorSelection>().Select(effect);
+
+        var extension = TestShell.Extensions.AllExtensions.OfType<ToolTabExtension>()
+            .Single(candidate => candidate.GetType().Assembly == assembly);
+        Assert.That(editor.DockHost.OpenToolTabFromExtension(
+            extension, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)), Is.True);
+        IToolContext tab = editor.DockHost.Factory.EnumerateTools()
+            .Single(tool => tool.ToolContext.Extension == extension).ToolContext;
+        tab.GetType().GetProperty("Counter")!.SetValue(tab, 7);
+        HeadlessTestHelpers.Settle();
+        return (new WeakReference(context, trackResurrection: true), OtherToolIds(editor));
+    }
+
+    private static string[] OtherToolIds(EditViewModel editor)
+        => [.. editor.DockHost.Factory.EnumerateTools()
+            .Where(tool => tool.ToolContext.Extension.Name != "DevProbeTab")
+            .Select(tool => tool.Id)];
+
+    // Compiles a build of the probe extension into its own build output folder.
+    private static string Compile(string root, string version)
+    {
+        string output = Path.Combine(root, "builds", version);
+        Directory.CreateDirectory(output);
+        MetadataReference[] references =
+        [
+            .. AppDomain.CurrentDomain.GetAssemblies()
+                .Where(assembly => !assembly.IsDynamic && assembly.Location.Length > 0)
+                .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
+        ];
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            Name,
+            [CSharpSyntaxTree.ParseText(Source.Replace("@VERSION@", version), new CSharpParseOptions(LanguageVersion.Latest))],
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Microsoft.CodeAnalysis.Emit.EmitResult result = compilation.Emit(Path.Combine(output, $"{Name}.dll"));
+        Assert.That(result.Success, Is.True,
+            string.Join("\n", result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
+        return output;
+    }
+
+    private static PackageManager CreatePackageManager()
+    {
+        string files = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"dev-reload-files-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(files);
+        return new PackageManager(
+            new InstalledPackageRepository(),
+            TestShell.Extensions,
+            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(files, "keymap.json"))),
+            apiApplication: null!,
+            services: new ServiceCollection().BuildServiceProvider(),
+            updateConfig: new UpdateConfig(),
+            settingsStore: new ExtensionSettingsStore(Path.Combine(files, "extensionsSettings.json")));
+    }
+}

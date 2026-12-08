@@ -279,6 +279,20 @@ public sealed partial class PackageManager : IBeutlApiResource
         return Array.Empty<LocalPackage>();
     }
 
+    // The newest copy of each development build (b-editor/beutl#5386), loaded at startup without the sideload
+    // confirmation: a reload put it there at the request of the user or an agent they work with. A sideload or an
+    // installed package of the same name takes precedence.
+    public IReadOnlyList<LocalPackage> GetDevelopmentPackages()
+    {
+        IReadOnlyList<LocalPackage> sideloads = GetSideLoadPackages();
+        return
+        [
+            .. DevelopmentExtensions.GetLatest(DevelopmentExtensions.Root)
+                .Where(development => !sideloads.Any(package =>
+                    StringComparer.OrdinalIgnoreCase.Equals(package.Name, development.Name)))
+        ];
+    }
+
     public Assembly[] Load(LocalPackage package)
         => Prepare(package) is { } prepared ? Load(prepared) : [];
 
@@ -403,6 +417,10 @@ public sealed partial class PackageManager : IBeutlApiResource
             assemblies.Select(Path.GetFileNameWithoutExtension).OfType<string>()
                 .Concat(new PluginDependencyResolver(mainDirectory, reader).AssemblyNames)));
     }
+
+    // The load context of a loaded package; null for one not loaded, or loaded into the default context.
+    internal PluginLoadContext? GetLoadContext(LocalPackage package)
+        => _loadedPackages.TryGetValue(package.LocalId, out LoadedPackageInfo? info) ? info.LoadContext : null;
 
     public LocalPackage[] FindLoadedPackage(string name)
     {
