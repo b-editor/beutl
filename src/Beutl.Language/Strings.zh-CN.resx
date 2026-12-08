@@ -3601,6 +3601,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="BrowserDownloadDestination" xml:space="preserve">
     <value>保存到</value>
   </data>
+  <data name="BrowserDownloadCustomFolder" xml:space="preserve">
+    <value>其他文件夹</value>
+  </data>
+  <data name="BrowserDownloadCustomNotSelected" xml:space="preserve">
+    <value>尚未选择文件夹</value>
+  </data>
   <data name="BrowserDownloadAfter" xml:space="preserve">
     <value>下载后</value>
   </data>

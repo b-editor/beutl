@@ -84,6 +84,29 @@
                             </StackPanel>
                         </RadioButton>
                     </Border>
+                    <Border Classes="destinationCard" Classes.selected="{Binding #CustomDestination.IsChecked}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <RadioButton x:Name="CustomDestination"
+                                         Padding="8,4,0,0"
+                                         HorizontalAlignment="Stretch"
+                                         HorizontalContentAlignment="Stretch"
+                                         GroupName="{Binding DestinationGroup}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{x:Static lang:Strings.BrowserDownloadCustomFolder}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="CustomLocationText"
+                                               Classes="secondary"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </RadioButton>
+                            <HyperlinkButton x:Name="BrowseCustomDestinationButton"
+                                             Grid.Column="1"
+                                             VerticalAlignment="Center"
+                                             Click="OnBrowseCustomDestinationClick"
+                                             AutomationProperties.Name="{x:Static lang:Strings.BrowserDownloadCustomFolder}"
+                                             Content="{x:Static lang:Strings.Browse}"
+                                             IsEnabled="False" />
+                        </Grid>
+                    </Border>
                     <TextBlock Classes="secondary"
                                IsVisible="{Binding !HasProject}"
                                Text="{x:Static lang:Strings.WebDownloadProjectUnavailable}"

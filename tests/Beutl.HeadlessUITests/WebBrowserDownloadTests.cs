@@ -978,7 +978,7 @@ public class WebBrowserDownloadTests
     }
 
     [AvaloniaTest]
-    public async Task OptionsPanel_OffersBothDestinationsAndRestoresBrowser()
+    public async Task OptionsPanel_OffersAllDestinationsAndRestoresBrowser()
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var project = new Project { Uri = new Uri(Path.Combine(root, "project.bep")) };
@@ -989,27 +989,47 @@ public class WebBrowserDownloadTests
         using var view = new WebBrowserTabView(_ => nativeView, () => (true, null, false)) { OpensPageDownloadOptionsDirectly = false };
         view.DataContext = vm;
         var window = new Window { Content = view };
+        // Picking a custom folder here updates the process-wide remembered folder; restore it for other tests.
+        string? remembered = BrowserDownloadOptionsView.RememberedCustomDirectory;
         try
         {
             window.Show();
-            foreach (int destination in new[] { 0, 1 })
+            string customDirectory = Path.Combine(root, "custom");
+            foreach (int destination in new[] { 0, 1, 2 })
             {
                 Task<WebBrowserTabView.BrowserDownloadOptions?> pending = view.ChooseDownloadOptionsAsync(
                     new Uri("https://example.com/media.mp4"), CancellationToken.None);
                 Dispatcher.UIThread.RunJobs();
                 var content = (BrowserDownloadOptionsView)view.FindControl<ContentControl>("ToolPanelContent")!.Content!;
                 Assert.That(window.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty);
-                var choice = content.FindControl<RadioButton>(destination == 0 ? "ProjectDestination" : "MaterialsDestination")!;
+                var choice = content.FindControl<RadioButton>(destination switch
+                {
+                    0 => "ProjectDestination",
+                    1 => "MaterialsDestination",
+                    _ => "CustomDestination"
+                })!;
                 var checkbox = content.FindControl<CheckBox>("AddToTimelineCheckBox")!;
                 Assert.That(checkbox.IsEnabled, Is.True);
                 Assert.That(view.FindControl<Grid>("BrowserSurface")!.IsVisible, Is.False);
                 choice.IsChecked = true;
+                if (destination == 2)
+                {
+                    content.FolderPicker = () => Task.FromResult<string?>(customDirectory);
+                    content.FindControl<Button>("BrowseCustomDestinationButton")!
+                        .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Dispatcher.UIThread.RunJobs();
+                }
+
                 checkbox.IsChecked = destination == 0;
                 content.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ConfirmDownloadButton")
                     .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 var options = await pending.WaitAsync(TimeSpan.FromSeconds(5));
-                Assert.That(options!.Directory, Is.EqualTo(destination == 0
-                    ? Path.Combine(root, "resources", "downloads") : BeutlEnvironment.GetMaterialsDirectoryPath()));
+                Assert.That(options!.Directory, Is.EqualTo(destination switch
+                {
+                    0 => Path.Combine(root, "resources", "downloads"),
+                    1 => BeutlEnvironment.GetMaterialsDirectoryPath(),
+                    _ => customDirectory
+                }));
                 Assert.That(options.AddToTimeline, Is.EqualTo(destination == 0));
                 Assert.That(view.FindControl<Grid>("BrowserSurface")!.IsVisible, Is.True);
             }
@@ -1017,6 +1037,7 @@ public class WebBrowserDownloadTests
         finally
         {
             window.Close();
+            BrowserDownloadOptionsView.RememberedCustomDirectory = remembered;
         }
     }
 

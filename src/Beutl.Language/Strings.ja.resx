@@ -3623,6 +3623,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="BrowserDownloadDestination" xml:space="preserve">
     <value>保存先</value>
   </data>
+  <data name="BrowserDownloadCustomFolder" xml:space="preserve">
+    <value>その他のフォルダー</value>
+  </data>
+  <data name="BrowserDownloadCustomNotSelected" xml:space="preserve">
+    <value>フォルダーが選択されていません</value>
+  </data>
   <data name="BrowserDownloadAfter" xml:space="preserve">
     <value>ダウンロード後</value>
   </data>

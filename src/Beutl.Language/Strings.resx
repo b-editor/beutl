@@ -3628,6 +3628,12 @@ when history recording is enabled.</value>
   <data name="BrowserDownloadDestination" xml:space="preserve">
     <value>Save to</value>
   </data>
+  <data name="BrowserDownloadCustomFolder" xml:space="preserve">
+    <value>Other folder</value>
+  </data>
+  <data name="BrowserDownloadCustomNotSelected" xml:space="preserve">
+    <value>No folder selected</value>
+  </data>
   <data name="BrowserDownloadAfter" xml:space="preserve">
     <value>After download</value>
   </data>
