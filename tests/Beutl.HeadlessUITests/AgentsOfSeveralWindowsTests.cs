@@ -120,7 +120,12 @@ public sealed class AgentsOfSeveralWindowsTests
         AssertRefused(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = theirs }));
         AssertRefused(await client.CallToolAsync("create_project", new Dictionary<string, object?>
         {
-            ["path"] = theirs, ["width"] = 64, ["height"] = 64, ["frameRate"] = 30, ["duration"] = "00:00:01", ["confirmOverwrite"] = true,
+            ["path"] = theirs,
+            ["width"] = 64,
+            ["height"] = 64,
+            ["frameRate"] = 30,
+            ["duration"] = "00:00:01",
+            ["confirmOverwrite"] = true,
         }));
         Assert.Multiple(() =>
         {

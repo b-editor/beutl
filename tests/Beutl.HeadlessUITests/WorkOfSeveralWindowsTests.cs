@@ -306,7 +306,9 @@ public sealed class WorkOfSeveralWindowsTests
             typeof(MainViewExtension), MainViewExtension.ShowCommandPaletteCommandId)!;
         tool.RaiseEvent(new KeyEventArgs
         {
-            RoutedEvent = InputElement.KeyDownEvent, Key = palette.Key, KeyModifiers = palette.KeyModifiers,
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = palette.Key,
+            KeyModifiers = palette.KeyModifiers,
         });
         HeadlessTestHelpers.Settle();
 

@@ -56,7 +56,9 @@ public sealed class FocusOfSeveralWindowsTests
         ShowWindows();
         var dialog = new FAContentDialog
         {
-            PrimaryButtonText = "Yes", CloseButtonText = "No", DefaultButton = FAContentDialogButton.Primary,
+            PrimaryButtonText = "Yes",
+            CloseButtonText = "No",
+            DefaultButton = FAContentDialogButton.Primary,
         };
         Task<FAContentDialogResult> answer = dialog.ShowForAsync(_first);
         HeadlessTestHelpers.Render(3);
