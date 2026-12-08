@@ -81,7 +81,7 @@ internal static class LoadedSceneObjectSwap
         [
             .. sceneEditors.Select(editor => heldBy is not null
                                              && !changedScenes.Contains(editor.Scene)
-                                             && HoldsObjectOf(editor.HistoryManager, heldBy))
+                                             && HoldsObjectOf(editor.HistoryManager.GetRetainedOperations(), heldBy))
         ];
         if (result.ChangedRoots.Count == 0 && !holding.Contains(true)) return new LoadedSceneSwapResult(result, []);
 
@@ -125,17 +125,21 @@ internal static class LoadedSceneObjectSwap
         return null;
     }
 
-    // Whether an operation the history keeps holds an object of the extension: the object it changes, the items it adds
-    // or removes, or a value it sets. Undoing it would bring the old build back, and it keeps that build loaded. An
-    // operation that keeps what it changes only in a closure (CustomOperation) cannot be looked into.
-    private static bool HoldsObjectOf(HistoryManager history, Func<Type, bool> belongsToExtension)
+    // Whether an operation a history keeps holds an object of the extension: the object it changes, the items it adds
+    // or removes, or a value it sets, on a property or on a node's member. Undoing it would bring the old build back,
+    // and it keeps that build loaded. An operation that keeps what it changes only in a closure (CustomOperation) cannot
+    // be looked into.
+    internal static bool HoldsObjectOf(IEnumerable<ChangeOperation> operations, Func<Type, bool> belongsToExtension)
     {
-        foreach (ChangeOperation operation in history.GetRetainedOperations())
+        foreach (ChangeOperation operation in operations)
         {
             (object? target, IEnumerable<object?> items) = ChangeOperationTargets.Find(operation);
-            IEnumerable<object?> values = operation is IUpdatePropertyValueOperation update
-                ? [update.OldValue, update.NewValue]
-                : [];
+            IEnumerable<object?> values = operation switch
+            {
+                IUpdatePropertyValueOperation update => [update.OldValue, update.NewValue],
+                UpdateNodeMemberOperation member => [member.OldValue, member.NewValue],
+                _ => [],
+            };
             if (items.Append(target).Concat(values).Any(value => value is not null && Holds(value, belongsToExtension)))
                 return true;
         }
