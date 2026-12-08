@@ -131,6 +131,9 @@ internal static class LoadedSceneObjectSwap
     // be looked into.
     internal static bool HoldsObjectOf(IEnumerable<ChangeOperation> operations, Func<Type, bool> belongsToExtension)
     {
+        // Operations share what they change, such as a scene that many edits were made in, so each object is looked into
+        // once.
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
         foreach (ChangeOperation operation in operations)
         {
             (object? target, IEnumerable<object?> items) = ChangeOperationTargets.Find(operation);
@@ -140,17 +143,22 @@ internal static class LoadedSceneObjectSwap
                 UpdateNodeMemberOperation member => [member.OldValue, member.NewValue],
                 _ => [],
             };
-            if (items.Append(target).Concat(values).Any(value => value is not null && Holds(value, belongsToExtension)))
+            if (items.Append(target).Concat(values).Any(value => value is not null && Holds(value, belongsToExtension, seen)))
                 return true;
         }
 
         return false;
     }
 
-    private static bool Holds(object value, Func<Type, bool> belongsToExtension)
+    // A value is looked into when it is saved with its members or items, as a list a node's member keeps is.
+    private static bool Holds(object value, Func<Type, bool> belongsToExtension, HashSet<object> seen)
         => belongsToExtension(value.GetType())
-           || (value is ICoreSerializable
-               && CoreSerializer.Visit(value, visit => visit.Value is { } inner && belongsToExtension(inner.GetType())));
+           || (value is ICoreSerializable or (System.Collections.IEnumerable and not string)
+               && CoreSerializer.Visit(value, visit => belongsToExtension(visit.Value.GetType())
+                   ? CoreSerializationVisitAction.Stop
+                   : seen.Add(visit.Value)
+                       ? CoreSerializationVisitAction.Continue
+                       : CoreSerializationVisitAction.SkipChildren));
 
     private static bool ContainsObject(object root, object value)
         => CoreSerializer.Visit(root, visit => ReferenceEquals(visit.Value, value));
