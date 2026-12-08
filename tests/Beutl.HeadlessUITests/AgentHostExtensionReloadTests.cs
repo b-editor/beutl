@@ -1,4 +1,5 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using System.Text.Json.Nodes;
+using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.Api;
 using Beutl.Api.Services;
@@ -49,8 +50,11 @@ public sealed class AgentHostExtensionReloadTests
             var listedTools = await client.ListToolsAsync();
             var relative = await tools.ReloadExtension("bin/Debug");
             var escaping = await tools.ReloadExtension(build1, assemblyName: "../../outside");
-            var first = await tools.ReloadExtension(build1);
-            var second = await tools.ReloadExtension(build2);
+            // The loads go through MCP, as an agent's do.
+            JsonObject first = Success(await client.CallToolAsync("reload_extension",
+                new Dictionary<string, object?> { ["path"] = build1 }));
+            JsonObject second = Success(await client.CallToolAsync("reload_extension",
+                new Dictionary<string, object?> { ["path"] = build2 }));
             var installed = await tools.ListInstalledExtensions();
 
             Assert.Multiple(() =>
@@ -58,12 +62,11 @@ public sealed class AgentHostExtensionReloadTests
                 Assert.That(listedTools.Select(tool => tool.Name), Does.Contain("reload_extension"));
                 Assert.That(relative.Error?.Target, Is.EqualTo("path"));
                 Assert.That(escaping.Error?.Code, Is.EqualTo("build_not_found"), "A name must stay inside the copies' folder.");
-                Assert.That(first.Error, Is.Null);
-                Assert.That(first.Value!.Status, Is.EqualTo("loaded"));
-                Assert.That(first.Value.Name, Is.EqualTo(DevelopmentExtensionReloadTests.Name));
-                Assert.That(first.Value.BeutlVersion, Is.EqualTo(BeutlApplication.Version));
-                Assert.That(second.Value!.Status, Is.EqualTo("reloaded"));
-                Assert.That(second.Value.LoadError, Is.Null);
+                Assert.That(first["status"]!.GetValue<string>(), Is.EqualTo("loaded"));
+                Assert.That(first["name"]!.GetValue<string>(), Is.EqualTo(DevelopmentExtensionReloadTests.Name));
+                Assert.That(first["beutlVersion"]!.GetValue<string>(), Is.EqualTo(BeutlApplication.Version));
+                Assert.That(second["status"]!.GetValue<string>(), Is.EqualTo("reloaded"));
+                Assert.That(second["loadError"], Is.Null);
                 Assert.That(installed.Value!.BeutlVersion, Is.EqualTo(BeutlApplication.Version));
             });
         }

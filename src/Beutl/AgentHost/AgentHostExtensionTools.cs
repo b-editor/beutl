@@ -158,6 +158,9 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
                     "Beutl started without extensions after a crash, so none load until it restarts normally."));
             }
 
+            // The same lock as install_extension, so that an install and a first load of the same name do not both pass
+            // their conflict checks.
+            using var lease = await app.Lock.LockAsync(cancellationToken).ConfigureAwait(false);
             var reloader = new DevelopmentExtensionReloader(
                 app.GetResource<PackageManager>(),
                 app.GetResource<InstalledPackageRepository>(),
