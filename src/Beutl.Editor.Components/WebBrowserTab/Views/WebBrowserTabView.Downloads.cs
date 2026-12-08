@@ -595,7 +595,13 @@ internal partial class WebBrowserTabView
                 return null;
             return new BrowserDownloadDragData(content.FileName, content.SourceUrl, dragged.Task);
         };
-        content.Confirmed += () => completion.TrySetResult(new BrowserDownloadOptions(content.SelectedDirectory, content.AddToTimeline));
+        // The options confirm only with a folder picked, so a custom destination is never null here; the check
+        // keeps that guarantee at this boundary instead of passing a null directory into the download.
+        content.Confirmed += () =>
+        {
+            if (content.SelectedDirectory is { } directory)
+                completion.TrySetResult(new BrowserDownloadOptions(directory, content.AddToTimeline));
+        };
         content.Canceled += () => completion.TrySetResult(null);
         _openDownloadOptions = (NameDownload(uri, suggestedName), options => completion.TrySetResult(options));
         ShowBrowserPanel(Strings.WebDownloadMedia, content, () => completion.TrySetResult(null));

@@ -3601,6 +3601,12 @@ cuando el registro del historial está activado.</value>
   <data name="BrowserDownloadDestination" xml:space="preserve">
     <value>Guardar en</value>
   </data>
+  <data name="BrowserDownloadCustomFolder" xml:space="preserve">
+    <value>Otra carpeta</value>
+  </data>
+  <data name="BrowserDownloadCustomNotSelected" xml:space="preserve">
+    <value>Ninguna carpeta seleccionada</value>
+  </data>
   <data name="BrowserDownloadAfter" xml:space="preserve">
     <value>Después de descargar</value>
   </data>

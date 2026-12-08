@@ -309,6 +309,58 @@ public class BrowserToolPanelsTests
     }
 
     [AvaloniaTest]
+    public void CustomDestination_PicksFolderBeforeConfirmingAndDragRequiresIt()
+    {
+        var options = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
+        var window = new Window { Content = options, Width = 480, Height = 640 };
+        try
+        {
+            window.Show();
+            bool confirmed = false;
+            options.Confirmed += () => confirmed = true;
+            var custom = options.FindControl<RadioButton>("CustomDestination")!;
+            var browse = options.FindControl<Button>("BrowseCustomDestinationButton")!;
+            var confirm = options.FindControl<Button>("ConfirmDownloadButton")!;
+            var behavior = Interaction.GetBehaviors(confirm).OfType<BrowserDownloadDragBehavior>().Single();
+            options.DragDataFactory = directory => new BrowserDownloadDragData("media.mp4",
+                "https://example.com/media.mp4", Task.FromResult<string?>(directory));
+
+            Assert.That(browse.IsEnabled, Is.False);
+            custom.IsChecked = true;
+            Assert.That(browse.IsEnabled, Is.True);
+            Assert.That(options.SelectedDirectory, Is.Null);
+            // No folder has been picked, so a drag cannot start a download to nowhere.
+            Assert.That(behavior.CreateDragData!(), Is.Null);
+
+            // Canceling the picker at confirm keeps the options open and confirms nothing.
+            options.FolderPicker = () => Task.FromResult<string?>(null);
+            confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(confirmed, Is.False);
+            Assert.That(options.SelectedDirectory, Is.Null);
+
+            // Browsing picks the folder, and the choice is then offered for the next download.
+            options.FolderPicker = () => Task.FromResult<string?>("/custom-folder");
+            browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(options.CustomDirectory, Is.EqualTo("/custom-folder"));
+            Assert.That(options.SelectedDirectory, Is.EqualTo("/custom-folder"));
+            Assert.That(options.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                Does.Contain("/custom-folder"));
+            Assert.That(behavior.CreateDragData!()?.File.Result, Is.EqualTo("/custom-folder"));
+
+            var next = new BrowserDownloadOptionsView(new Uri("https://example.com/media.mp4"), "/project", "/materials", true);
+            Assert.That(next.CustomDirectory, Is.EqualTo("/custom-folder"));
+            Assert.That(next.SelectedDirectory, Is.EqualTo("/project"));
+
+            confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(confirmed, Is.True);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
     public async Task PendingDownloadsShowProgressAndCanBeCanceledThenDismissed()
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
