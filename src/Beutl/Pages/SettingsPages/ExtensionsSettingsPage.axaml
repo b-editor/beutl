@@ -90,6 +90,43 @@
                     </ctrls:OptionsGroupPanel>
                 </Border>
 
+                <!--  The builds an agent or a developer loaded from their build folders, which load at every start until removed (#5431).  -->
+                <StackPanel Margin="0,16,0,0"
+                            IsVisible="{Binding HasDevelopmentBuilds.Value}"
+                            Spacing="2"
+                            local:SettingsSyncRow.ThisEnvironmentOnly="True">
+                    <TextBlock Text="{x:Static lang:ExtensionsStrings.DevelopmentBuilds}" Theme="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="{x:Static lang:ExtensionsStrings.DevelopmentBuilds_Description}"
+                               TextWrapping="Wrap"
+                               Theme="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+                <Border Classes="options-group"
+                        IsVisible="{Binding HasDevelopmentBuilds.Value}"
+                        local:SettingsSyncRow.ThisEnvironmentOnly="True">
+                    <ItemsControl x:Name="DevelopmentBuildList" ItemsSource="{Binding DevelopmentBuilds}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ctrls:OptionsGroupPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DevelopmentBuildViewModel">
+                                <ctrls:OptionsDisplayItem Description="{Binding Folder}" Header="{Binding Name}">
+                                    <ctrls:OptionsDisplayItem.Icon>
+                                        <icons:FluentIcon Icon="Wrench" />
+                                    </ctrls:OptionsDisplayItem.Icon>
+                                    <ctrls:OptionsDisplayItem.ActionButton>
+                                        <Button VerticalAlignment="Center"
+                                                Command="{Binding Remove}"
+                                                Content="{x:Static lang:Strings.Remove}" />
+                                    </ctrls:OptionsDisplayItem.ActionButton>
+                                </ctrls:OptionsDisplayItem>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
             </StackPanel>
         </ScrollViewer>
     </Grid>

@@ -3,6 +3,7 @@ using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Controls.Navigation;
 using Beutl.Media.Decoding;
+using Beutl.Services;
 using DynamicData;
 using DynamicData.Binding;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,9 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
 
     private readonly GlobalConfiguration _configuration;
     private readonly DecoderRegistry _decoders;
+    // Removes the development builds of this PC. Null for another environment's settings, which shows none.
+    private readonly DevelopmentExtensionReloader? _developmentBuilds;
+    private readonly INotificationService? _notifications;
 
     public ExtensionsSettingsPageViewModel(ExtensionProvider extensionProvider, IServiceProvider services)
         : this(extensionProvider, services, services.GetRequiredService<GlobalConfiguration>())
@@ -27,11 +31,14 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
 
     // Over a configuration other than the app's: the copy that holds another environment's settings (#5192).
     internal ExtensionsSettingsPageViewModel(
-        ExtensionProvider extensionProvider, IServiceProvider services, GlobalConfiguration configuration)
+        ExtensionProvider extensionProvider, IServiceProvider services, GlobalConfiguration configuration,
+        DevelopmentExtensionReloader? developmentBuilds = null)
     {
         _decoders = services.GetRequiredService<DecoderRegistry>();
         _configuration = configuration;
         _extensionProvider = extensionProvider;
+        _developmentBuilds = developmentBuilds;
+        _notifications = services.GetService<INotificationService>();
 
         NavigateToEditorPriority = new AsyncReactiveCommand()
             .WithSubscribe(async () =>
@@ -73,6 +80,10 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
             .DisposeWith(_disposables);
 
         Extensions = extensions;
+        RefreshDevelopmentBuilds();
+        // An agent can reload or add a build while the page is shown.
+        if (developmentBuilds is not null)
+            DevelopmentExtensionReloader.BuildsChanged += RefreshDevelopmentBuilds;
     }
 
     public EditorExtensionPriorityPageViewModel EditorPriority => _editorPriority ??= new(_extensionProvider, _configuration.ExtensionConfig);
@@ -89,10 +100,63 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
 
     public ReadOnlyObservableCollection<Extension> Extensions { get; }
 
+    // The development builds that load at startup, which the user can remove (b-editor/beutl#5431).
+    public ObservableCollection<DevelopmentBuildViewModel> DevelopmentBuilds { get; } = [];
+
+    public ReactivePropertySlim<bool> HasDevelopmentBuilds { get; } = new();
+
+    internal void RefreshDevelopmentBuilds()
+    {
+        DevelopmentBuilds.Clear();
+        if (_developmentBuilds is { } reloader)
+        {
+            foreach (DevelopmentBuild build in DevelopmentExtensions.List(reloader.Root))
+                DevelopmentBuilds.Add(new DevelopmentBuildViewModel(build, RemoveDevelopmentBuildAsync));
+        }
+
+        HasDevelopmentBuilds.Value = DevelopmentBuilds.Count > 0;
+    }
+
+    private async Task RemoveDevelopmentBuildAsync(string name)
+    {
+        try
+        {
+            await _developmentBuilds!.RemoveAsync(name);
+        }
+        catch (DevelopmentReloadException ex)
+        {
+            _notifications?.ShowWarning(
+                ExtensionsStrings.PackageInstaller, string.Format(ExtensionsStrings.DevelopmentBuild_RemoveFailed, name, ex.Message));
+        }
+        finally
+        {
+            RefreshDevelopmentBuilds();
+        }
+    }
+
     public void Dispose()
     {
         _editorPriority?.Dispose();
         _decoderPriority?.Dispose();
         _disposables.Dispose();
+        DevelopmentExtensionReloader.BuildsChanged -= RefreshDevelopmentBuilds;
+        HasDevelopmentBuilds.Dispose();
     }
+}
+
+// A development build in the extension settings: its name, the folder it was built in, and its removal.
+public sealed class DevelopmentBuildViewModel
+{
+    internal DevelopmentBuildViewModel(DevelopmentBuild build, Func<string, Task> remove)
+    {
+        Name = build.Name;
+        Folder = build.BuildOutput ?? build.Folder;
+        Remove = new AsyncReactiveCommand().WithSubscribe(() => remove(Name));
+    }
+
+    public string Name { get; }
+
+    public string Folder { get; }
+
+    public AsyncReactiveCommand Remove { get; }
 }

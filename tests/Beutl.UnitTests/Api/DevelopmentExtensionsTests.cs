@@ -67,6 +67,46 @@ public class DevelopmentExtensionsTests
         Assert.That(DevelopmentExtensions.GetLatest(_root).Single().InstalledPath, Is.EqualTo(good));
     }
 
+    // The settings list each build with the folder it was built in (b-editor/beutl#5431).
+    [Test]
+    public void Each_build_is_listed_once_with_the_folder_it_was_built_in()
+    {
+        DevelopmentExtensions.CopyBuild(_root, _build, "Probe");
+        // Copies are ordered by the millisecond they were made in.
+        Thread.Sleep(5);
+        string newest = DevelopmentExtensions.CopyBuild(_root, _build, "Probe");
+        // A copy made before the folder was recorded.
+        string older = DevelopmentExtensions.CopyBuild(_root, _build, "Older");
+        File.Copy(Path.Combine(_build, "Probe.dll"), Path.Combine(older, "Older.dll"));
+        File.Delete(Path.Combine(Path.GetDirectoryName(older)!, ".source"));
+
+        IReadOnlyList<DevelopmentBuild> builds = DevelopmentExtensions.List(_root);
+
+        Assert.That(builds, Is.EqualTo(new[]
+        {
+            new DevelopmentBuild("Older", older, null),
+            new DevelopmentBuild("Probe", newest, Path.GetFullPath(_build)),
+        }));
+    }
+
+    // Removing a build deletes every copy, so that it no longer loads at startup.
+    [Test]
+    public void Removing_a_build_deletes_all_its_copies()
+    {
+        DevelopmentExtensions.CopyBuild(_root, _build, "Probe");
+        DevelopmentExtensions.CopyBuild(_root, _build, "Probe");
+        string other = DevelopmentExtensions.CopyBuild(_root, _build, "Other");
+        File.Copy(Path.Combine(_build, "Probe.dll"), Path.Combine(other, "Other.dll"));
+
+        DevelopmentExtensions.DeleteAll(_root, "Probe");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Directory.Exists(Path.Combine(_root, "Probe")), Is.False);
+            Assert.That(DevelopmentExtensions.List(_root).Select(build => build.Name), Is.EqualTo(new[] { "Other" }));
+        });
+    }
+
     [Test]
     public void Older_copies_go_and_those_kept_stay()
     {

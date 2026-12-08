@@ -17,6 +17,8 @@ public sealed class SettingsDialogViewModel : IDisposable
     private readonly IServiceProvider _services;
     private readonly ExtensionProvider _extensionProvider;
     private readonly Action? _refreshAgentProviders;
+    // Removes the development builds of this PC from the extension settings; null without an editor (b-editor/beutl#5431).
+    private readonly DevelopmentExtensionReloader? _developmentBuilds;
 
     private readonly Subject<object> _navigateRequested = new();
     private readonly Lazy<AccountSettingsPageViewModel> _account;
@@ -32,12 +34,17 @@ public sealed class SettingsDialogViewModel : IDisposable
         BeutlApiApplication clients,
         ExtensionProvider extensionProvider,
         IAiPlanCoordinator aiPlanCoordinator,
-        Action? refreshAgentProviders = null)
+        Action? refreshAgentProviders = null,
+        EditorService? editors = null)
     {
         _services = services;
         _extensionProvider = extensionProvider;
         _refreshAgentProviders = refreshAgentProviders;
         _notifications = services.GetRequiredService<INotificationService>();
+        _developmentBuilds = editors is null
+            ? null
+            : new DevelopmentExtensionReloader(clients.GetResource<PackageManager>(),
+                clients.GetResource<InstalledPackageRepository>(), editors, _notifications);
         var configuration = services.GetRequiredService<GlobalConfiguration>();
         ArgumentNullException.ThrowIfNull(aiPlanCoordinator);
         // The pages without synced settings always act on this PC.
@@ -174,7 +181,8 @@ public sealed class SettingsDialogViewModel : IDisposable
             Terminal = Page(() => new TerminalSettingsPageViewModel(configuration.TerminalConfig));
             AiAgent = Page(() => new AiAgentSettingsPageViewModel(
                 configuration.AiAgentConfig, owner._refreshAgentProviders, probesProviders: thisPC));
-            Extensions = Page(() => new ExtensionsSettingsPageViewModel(owner._extensionProvider, owner._services, configuration));
+            Extensions = Page(() => new ExtensionsSettingsPageViewModel(owner._extensionProvider, owner._services, configuration,
+                thisPC ? owner._developmentBuilds : null));
             Information = Page(() => new InformationPageViewModel(configuration.UpdateConfig));
         }
 
