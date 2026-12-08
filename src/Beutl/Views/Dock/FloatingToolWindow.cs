@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
@@ -45,6 +46,10 @@ internal sealed class FloatingToolWindow : HostWindow
         _hostSubscription ??= _editor.EditorService.DetachedScenesChanged.Subscribe(_ => FollowEditorWindow());
         if (NativeMenu.GetMenu(this) is null)
             BuildNativeMenu();
+        // Dock takes the owner from the first dock control of the editor, which can be one that the scene left behind when it
+        // went to a window of its own. It belongs to the window that shows the scene, once it has opened.
+        if (Owner is null)
+            Dispatcher.UIThread.Post(FollowEditorWindow);
     }
 
     private void BuildNativeMenu()
