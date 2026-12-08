@@ -420,6 +420,72 @@ public class BrowserAdBlockFilterConcurrencyTests
     }
 
     [Test]
+    public async Task StaleLoadsJoinTheServingGenerationAndAFailedRetryDoesNotSupersedeThem()
+    {
+        string root = NewRoot();
+        string path = Path.Combine(root, "filters.json");
+        DateTimeOffset updatedAt = DateTimeOffset.UtcNow - BrowserAdBlockFilterStore.AutoUpdateInterval - TimeSpan.FromHours(1);
+        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl], "[Adblock Plus 2.0]\n||original-ad.test^", updatedAt);
+        var enteredFirst = Completion<bool>();
+        var releaseFirst = Completion<bool>();
+        var enteredRetry = Completion<bool>();
+        var releaseRetry = Completion<bool>();
+        int requests = 0;
+        using var client = new HttpClient(new Handler(async (request, _) =>
+        {
+            int attempt = Interlocked.Increment(ref requests);
+            if (attempt == 1)
+            {
+                enteredFirst.TrySetResult(true);
+                await releaseFirst.Task;
+            }
+            else if (attempt == 2)
+            {
+                enteredRetry.TrySetResult(true);
+                await releaseRetry.Task;
+            }
+            throw new HttpRequestException("Subscription unavailable.");
+        }));
+        var store = new BrowserAdBlockFilterStore(path, client);
+        try
+        {
+            Task<BrowserAdBlockRules> serving = store.GetAsync([OriginalUrl]);
+            BrowserAdBlockRules cached = await serving.WaitAsync(Timeout);
+            Assert.That(await enteredFirst.Task.WaitAsync(Timeout), Is.True);
+            // A load during the refresh joins the serving generation instead of replacing it.
+            Assert.That(store.GetAsync([OriginalUrl]), Is.SameAs(serving));
+            releaseFirst.TrySetResult(true);
+            // The failed refresh winds down without an event: keep loading until a load starts the retry.
+            using var deadline = new CancellationTokenSource(Timeout);
+            while (Volatile.Read(ref requests) < 2 && !deadline.IsCancellationRequested)
+            {
+                _ = store.GetAsync([OriginalUrl]);
+                try { await Task.Delay(10, deadline.Token); }
+                catch (OperationCanceledException) { }
+            }
+            Assert.That(await enteredRetry.Task.WaitAsync(Timeout), Is.True);
+            Task<BrowserAdBlockRules> retryLoad = store.GetAsync([OriginalUrl]);
+            Assert.That(retryLoad, Is.SameAs(serving));
+            Assert.That(store.GetAsync([OriginalUrl]), Is.SameAs(retryLoad));
+            releaseRetry.TrySetResult(true);
+            Assert.That(await retryLoad.WaitAsync(Timeout), Is.SameAs(cached));
+            Assert.Multiple(() =>
+            {
+                Assert.That(store.IsSuperseded(retryLoad), Is.False, "A failed retry must not supersede the loads it serves.");
+                Assert.That(store.Current, Is.SameAs(cached));
+                Assert.That(store.UpdatedAt, Is.EqualTo(updatedAt));
+                Assert.That(requests, Is.EqualTo(2));
+            });
+        }
+        finally
+        {
+            releaseFirst.TrySetResult(true);
+            releaseRetry.TrySetResult(true);
+            DeleteRoot(root);
+        }
+    }
+
+    [Test]
     public async Task FailedStaleRefreshKeepsTheCachedRulesAndALaterLoadRetries()
     {
         string root = NewRoot();

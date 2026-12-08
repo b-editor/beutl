@@ -67,26 +67,22 @@ internal sealed class BrowserAdBlockFilterStore
         urls = ParseUrls(string.Join('\n', urls));
         if (cancellationToken.IsCancellationRequested) return Task.FromCanceled<BrowserAdBlockRules>(cancellationToken);
         LoadRequest request;
-        bool servedFromCache = false, staleCache = false;
+        LoadRequest? refresh = null;
+        bool startWork = false;
         lock (_stateLock)
         {
             if (!update && _request is { } pending && SourcesMatch(pending.Urls, urls)
                 && !pending.Completion.Task.IsFaulted && !pending.Completion.Task.IsCanceled)
             {
-                // A completed generation outlives its cache's freshness: recheck the age so a store kept
-                // open across days still refreshes, and a later load retries a failed refresh. A refresh
-                // already in flight is joined as it is; a new one takes a completed generation of its own
-                // so the cached rules still go out at once.
+                // Join the serving generation as it is. A completed generation outlives its cache's
+                // freshness, so recheck the age and refresh in the background when stale; the refresh
+                // is owned by this same generation and must not replace it, or loads another session
+                // is preparing would be superseded by every retry. Publication of new rules, a source
+                // change and a forced update are the only paths that replace the generation.
+                request = pending;
                 if (pending.Completion.Task.IsCompleted && _refreshing == null
                     && _current is { } aged && SourcesMatch(aged.Urls, urls) && IsStale(aged.UpdatedAt))
-                {
-                    request = new LoadRequest(urls);
-                    request.Completion.SetResult(aged.Rules);
-                    Supersede(request);
-                    servedFromCache = true;
-                    staleCache = true;
-                }
-                else return pending.Completion.Task;
+                    refresh = pending;
             }
             else
             {
@@ -97,21 +93,26 @@ internal sealed class BrowserAdBlockFilterStore
                 if (!update && _current is { } current && SourcesMatch(current.Urls, urls))
                 {
                     request.Completion.SetResult(current.Rules);
-                    servedFromCache = true;
-                    staleCache = IsStale(current.UpdatedAt);
+                    if (IsStale(current.UpdatedAt)) refresh = request;
                 }
+                else startWork = true;
             }
         }
-        if (!servedFromCache) _ = RunRequestAsync(request, update, cancellationToken);
-        else if (staleCache) _ = AutoUpdateAsync(request, cancellationToken);
+        if (startWork) _ = RunRequestAsync(request, update, cancellationToken);
+        else if (refresh != null) _ = AutoUpdateAsync(refresh, cancellationToken);
         return request.Completion.Task;
     }
 
-    // Installs the generation and stops the previous one's background refresh, so a newer subscription
-    // does not wait behind an obsolete download for the update lock.
+    // Installs the generation, stops the previous one's background refresh and releases its refresh
+    // ownership, so a newer subscription does not wait behind an obsolete download for the update lock.
+    // Called under _stateLock.
     private void Supersede(LoadRequest request)
     {
-        if (_request is { } previous && !ReferenceEquals(previous, request)) previous.RefreshCancellation.Cancel();
+        if (_request is { } previous && !ReferenceEquals(previous, request))
+        {
+            previous.RefreshCancellation.Cancel();
+            if (ReferenceEquals(_refreshing, previous)) _refreshing = null;
+        }
         _request = request;
     }
 
@@ -153,7 +154,14 @@ internal sealed class BrowserAdBlockFilterStore
     // download. A failed refresh leaves the cached rules in force; a later load tries again.
     private async Task AutoUpdateAsync(LoadRequest request, CancellationToken cancellationToken)
     {
-        lock (_stateLock) { _refreshing = request; }
+        // Claim refresh ownership atomically: only the current generation without a refresh already
+        // in flight may take it. A superseded request, or a duplicate trigger for a generation whose
+        // refresh another load already started, must not write or clear that ownership.
+        lock (_stateLock)
+        {
+            if (_refreshing != null || !ReferenceEquals(_request, request)) return;
+            _refreshing = request;
+        }
         try
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, request.RefreshCancellation.Token);
