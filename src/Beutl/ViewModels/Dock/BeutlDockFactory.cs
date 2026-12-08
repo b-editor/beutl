@@ -3,6 +3,7 @@ using Avalonia.Controls.Recycling;
 using Beutl.Configuration;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.WebBrowserTab;
+using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Views.Dock;
@@ -12,6 +13,7 @@ using Dock.Model.Core;
 using Dock.Model.Core.Events;
 using Dock.Model.Inpc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.ViewModels.Dock;
 
@@ -22,6 +24,7 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
         public long Order;
     }
 
+    private static readonly ILogger s_logger = Log.CreateLogger<BeutlDockFactory>();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IDockable, ActivationStamp> _recentTools = new();
     private long _activationOrder;
     internal INotificationService Notifications => editViewModel.GetRequiredService<INotificationService>();
@@ -645,7 +648,16 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
         RemoveDockable(tool, collapse: place is null);
         ForgetRecycledContent(tool);
-        tool.Dispose();
+        try
+        {
+            tool.Dispose();
+        }
+        catch (Exception ex)
+        {
+            // An extension that fails to dispose its tool does not stop the reload of the others.
+            s_logger.LogWarning(ex, "Failed to dispose tool '{ToolName}' before a reload", tool.ToolContext.Extension.Name);
+        }
+
         return place;
     }
 

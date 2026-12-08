@@ -104,6 +104,37 @@ public sealed class ToolTabReloadSwapTests
         }
     }
 
+    // A tool that throws when disposed is still held, and comes back.
+    [AvaloniaTest]
+    public async Task A_tool_that_fails_to_dispose_still_reloads()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("tool-tab-reload-dispose");
+        var extension = new SwapProbeExtension();
+        TestShell.Extensions.AddExtensions(PackageId, [extension]);
+        try
+        {
+            IToolDock dock = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)!;
+            var context = new SwapProbeContext(extension) { Counter = 7, ThrowsOnDispose = true };
+            Assert.That(editor.DockHost.OpenToolTab(context, dock), Is.True);
+
+            HeldToolTabs held = LoadedToolTabSwap.TakeOut(
+                TestShell.Editor, type => type == typeof(SwapProbeExtension));
+            IReadOnlyList<HeldToolTab> missing = LoadedToolTabSwap.PutBack(held);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(missing, Is.Empty);
+                Assert.That(editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
+                    .OfType<SwapProbeContext>().Single().Counter, Is.EqualTo(7));
+            });
+        }
+        finally
+        {
+            _ = TestShell.Extensions.RemoveExtensions(PackageId);
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (WeakReference Context, string Id, int Index) OpenProbe(
         EditViewModel editor, IToolDock dock, SwapProbeExtension extension)
@@ -137,9 +168,12 @@ public sealed class ToolTabReloadSwapTests
 
         public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>("Swap probe");
 
+        public bool ThrowsOnDispose { get; set; }
+
         public void Dispose()
         {
             IsSelected.Dispose();
+            if (ThrowsOnDispose) throw new InvalidOperationException("The extension failed.");
         }
 
         public object? GetService(Type serviceType) => null;
