@@ -39,10 +39,9 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
 
     private static readonly ILogger s_logger = Log.CreateLogger<LinuxAppIconIntegration>();
 
-    private readonly Func<byte[]> _loadLightIcon;
     private readonly string _systemDesktopFile;
     private readonly string? _dataHome;
-    private byte[]? _lightIcon;
+    private readonly byte[]? _lightIcon;
 
     public LinuxAppIconIntegration()
         : this("/", Environment.GetEnvironmentVariable, Environment.ProcessPath, LoadLightIcon)
@@ -50,11 +49,9 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
     }
 
     // root stands for "/" in the paths of the system's files, so that a test can put them in a temporary folder.
-    // The light icon is read on the first apply that needs it.
     internal LinuxAppIconIntegration(
         string root, Func<string, string?> environment, string? processPath, Func<byte[]> loadLightIcon)
     {
-        _loadLightIcon = loadLightIcon;
         _systemDesktopFile = Path.Combine(root, "usr", "share", "applications", DesktopFileName);
         string? home = environment("HOME");
         if (File.Exists(Path.Combine(root, ".flatpak-info")))
@@ -72,13 +69,28 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
             if (_dataHome != null)
                 Launcher = LinuxAppLauncher.Debian;
         }
+
+        // Read here, on the UI thread that makes the integrations, as Beutl reads its other Avalonia assets; Apply
+        // runs on a background thread. A zip or a source build reads nothing.
+        if (Launcher != LinuxAppLauncher.None)
+        {
+            try
+            {
+                _lightIcon = loadLightIcon();
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException)
+            {
+                s_logger.LogWarning(ex, "Could not read the light app icon, so the launcher keeps its icon.");
+                Launcher = LinuxAppLauncher.None;
+            }
+        }
     }
 
     public LinuxAppLauncher Launcher { get; }
 
     public bool RunsOnUIThread => false;
 
-    private byte[] LightIcon => _lightIcon ??= _loadLightIcon();
+    private byte[] LightIcon => _lightIcon!;
 
     // The 256 px light tile, the size of the icon that the Flatpak exports.
     internal static byte[] LoadLightIcon()

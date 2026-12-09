@@ -105,7 +105,7 @@ public sealed class LinuxAppIconIntegrationTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public void Deb_light_writes_an_override_that_changes_only_the_icon(bool setsXdgDataHome)
+    public void Deb_light_writes_the_system_file_with_the_light_icon_and_the_marker(bool setsXdgDataHome)
     {
         string dataHome = setsXdgDataHome ? Path.Combine(_temp, "xdg data") : UserData;
         LinuxAppIconIntegration integration = Debian(setsXdgDataHome ? dataHome : null);
@@ -221,6 +221,25 @@ public sealed class LinuxAppIconIntegrationTests
 
         integration.Apply(AppIconVariant.Light);
         integration.Apply(AppIconVariant.Dark);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(integration.Launcher, Is.EqualTo(LinuxAppLauncher.None));
+            Assert.That(Directory.EnumerateFileSystemEntries(_home), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void An_unreadable_light_icon_leaves_the_launcher_alone()
+    {
+        File.WriteAllText(Path.Combine(_root, ".flatpak-info"), "[Application]\nname=net.beditor.Beutl\n");
+        var integration = new LinuxAppIconIntegration(
+            _root,
+            Variables(("HOME", _home), ("FLATPAK_ID", "net.beditor.Beutl")),
+            "/app/lib/beutl/Beutl",
+            () => throw new FileNotFoundException("The light icon is not in this build."));
+
+        integration.Apply(AppIconVariant.Light);
 
         Assert.Multiple(() =>
         {
