@@ -7,7 +7,8 @@ using ObjCRuntime = Beutl.Controls.ObjCRuntime;
 namespace Beutl.Services;
 
 // macOS: while Beutl runs, the Dock shows NSApp's applicationIconImage, because Avalonia's Window.Icon does nothing
-// there. Nil gives the Dock back the bundle's icon, which is the dark one.
+// there. Nil gives the Dock back the bundle's icon, which is the dark one. MacOSDockTileIntegration keeps the icon in
+// the Dock once Beutl is quit.
 [SupportedOSPlatform("macos")]
 [ExcludeFromCodeCoverage(Justification = "AppKit interop runs only on macOS; CI collects coverage on Linux.")]
 internal sealed class MacOSAppIconIntegration : IAppIconPlatformIntegration
