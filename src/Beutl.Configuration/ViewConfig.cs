@@ -28,6 +28,7 @@ public sealed partial class ViewConfig : ConfigurationBase
         RecentFiles.CollectionChanged += (_, _) => OnChanged();
         RecentProjects.CollectionChanged += (_, _) => OnChanged();
         PinnedToolTabs.CollectionChanged += (_, _) => OnChanged();
+        WindowProjectFiles.CollectionChanged += (_, _) => OnChanged();
     }
 
     // Serialize and Deserialize write and read the theme, the window bounds and the lists themselves.
@@ -93,6 +94,13 @@ public sealed partial class ViewConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<string?> LastOpenedProjectFile { get; } = Property.CreateValue<string?>(null);
 
+    // The project files that the main windows show, one for each window that shows a project, the window used last at the
+    // end. A crash ends every window, and the next start offers to open each of them again in a window of its own. With
+    // none left, it offers LastOpenedProjectFile, as it did when there was one window. The files are those of this machine.
+    [NotAutoSerialized]
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IListProperty<string> WindowProjectFiles { get; } = new ListProperty<string> { AffectsRender = false };
+
     // The template the last project was created from, which the new project dialog selects first.
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string?> LastProjectTemplate { get; } = Property.CreateValue<string?>(null);
@@ -121,6 +129,11 @@ public sealed partial class ViewConfig : ConfigurationBase
             PinnedToolTabs.Replace(pinnedToolTabs);
         }
 
+        if (TryReadValue(context, nameof(WindowProjectFiles), out CoreList<string>? windowProjectFiles) && windowProjectFiles is not null)
+        {
+            WindowProjectFiles.Replace(windowProjectFiles);
+        }
+
         WindowPosition.Value = null;
         if (TryReadValue(context, nameof(WindowPosition), out WindowPositionRecord? pos) && pos is not null)
         {
@@ -141,6 +154,7 @@ public sealed partial class ViewConfig : ConfigurationBase
         context.SetValue(nameof(RecentFiles), RecentFiles);
         context.SetValue(nameof(RecentProjects), RecentProjects);
         context.SetValue(nameof(PinnedToolTabs), PinnedToolTabs);
+        context.SetValue(nameof(WindowProjectFiles), WindowProjectFiles);
 
         if (WindowPosition.Value.HasValue)
         {
