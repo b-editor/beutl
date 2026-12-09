@@ -275,7 +275,11 @@ public sealed class CrashRecoveryTests
     public async Task Projects_that_are_gone_are_not_offered()
     {
         string kept = WriteFile("kept.bep"), gone = Path.Combine(Path.GetDirectoryName(kept)!, "gone.bep");
-        var configuration = new ViewConfig { WindowProjectFiles = { gone, kept }, LastOpenedProjectFile = { Value = gone } };
+        var configuration = new ViewConfig
+        {
+            WindowProjectFiles = { gone, kept },
+            LastOpenedProjectFile = { Value = gone },
+        };
         (CrashRecoveryPromptTask prompt, Prompt? shown) = await RunAsync(configuration);
         Assert.Multiple(() =>
         {
@@ -283,11 +287,19 @@ public sealed class CrashRecoveryTests
             Assert.That(prompt.ProjectFilesToRestore, Is.EqualTo(new[] { kept }));
         });
 
-        configuration = new ViewConfig { WindowProjectFiles = { gone }, LastOpenedProjectFile = { Value = kept } };
+        configuration = new ViewConfig
+        {
+            WindowProjectFiles = { gone },
+            LastOpenedProjectFile = { Value = kept },
+        };
         (prompt, _) = await RunAsync(configuration);
         Assert.That(prompt.ProjectFilesToRestore, Is.EqualTo(new[] { kept }), "The one project remembered as before.");
 
-        configuration = new ViewConfig { WindowProjectFiles = { gone }, LastOpenedProjectFile = { Value = gone } };
+        configuration = new ViewConfig
+        {
+            WindowProjectFiles = { gone },
+            LastOpenedProjectFile = { Value = gone },
+        };
         (prompt, shown) = await RunAsync(configuration);
         Assert.Multiple(() =>
         {
@@ -302,7 +314,11 @@ public sealed class CrashRecoveryTests
     public async Task A_project_left_out_is_forgotten_and_the_others_come_back()
     {
         string first = WriteFile("first.bep"), second = WriteFile("second.bep");
-        var configuration = new ViewConfig { WindowProjectFiles = { first, second }, LastOpenedProjectFile = { Value = second } };
+        var configuration = new ViewConfig
+        {
+            WindowProjectFiles = { first, second },
+            LastOpenedProjectFile = { Value = second },
+        };
 
         (CrashRecoveryPromptTask prompt, _) = await RunAsync(configuration, shown => shown.Restore[1].IsChecked = false);
 
