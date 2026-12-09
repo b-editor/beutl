@@ -1,0 +1,11 @@
+M:SkiaSharp.SKRuntimeEffect.ToShader(SkiaSharp.SKRuntimeEffectUniforms);Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeEffect.ToShader(SkiaSharp.SKRuntimeEffectUniforms,SkiaSharp.SKRuntimeEffectChildren);Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeEffect.ToShader(SkiaSharp.SKRuntimeEffectUniforms,SkiaSharp.SKRuntimeEffectChildren,SkiaSharp.SKMatrix);Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeEffect.ToColorFilter(SkiaSharp.SKRuntimeEffectUniforms);Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeEffect.ToColorFilter(SkiaSharp.SKRuntimeEffectUniforms,SkiaSharp.SKRuntimeEffectChildren);Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeEffect.ToBlender(SkiaSharp.SKRuntimeEffectUniforms);Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeEffect.ToBlender(SkiaSharp.SKRuntimeEffectUniforms,SkiaSharp.SKRuntimeEffectChildren);Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeShaderBuilder.Build;Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeShaderBuilder.Build(SkiaSharp.SKMatrix);Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeColorFilterBuilder.Build;Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one
+M:SkiaSharp.SKRuntimeBlenderBuilder.Build;Leaves a copy of the uniforms to the finalizer (#5450); use Beutl.Graphics.RuntimeEffectExtensions, adding an overload if it lacks one

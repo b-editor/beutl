@@ -103,6 +103,6 @@ public sealed class SKSLShader : IDisposable
         SKRuntimeEffectChildren children)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return _effect.ToShader(uniforms, children);
+        return _effect.MakeShader(uniforms, children);
     }
 }
