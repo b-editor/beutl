@@ -47,9 +47,9 @@ public class SettingsSyncScopesTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(Count(SettingSyncScope.Shared), Is.EqualTo(46));
+            Assert.That(Count(SettingSyncScope.Shared), Is.EqualTo(47));
             Assert.That(Count(SettingSyncScope.PerEnvironment), Is.EqualTo(27));
-            Assert.That(Count(SettingSyncScope.NotSynced), Is.EqualTo(35));
+            Assert.That(Count(SettingSyncScope.NotSynced), Is.EqualTo(36));
         });
 
         static int Count(SettingSyncScope scope) => SettingsSyncScopes.All.Values.Count(value => value == scope);
@@ -67,6 +67,17 @@ public class SettingsSyncScopesTests
                 SettingsSyncScopes.All["AiAgent.CustomRuntimeProvidersJson"], Is.EqualTo(SettingSyncScope.NotSynced));
             Assert.That(
                 SettingsSyncScopes.All["AiAgent.DefaultPermissionMode"], Is.EqualTo(SettingSyncScope.PerEnvironment));
+        });
+    }
+
+    // The projects that the windows showed are files of this machine, which crash recovery opens again on it (#5307).
+    [Test]
+    public void The_projects_of_the_windows_stay_here()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(SettingsSyncScopes.All["View.WindowProjectFiles"], Is.EqualTo(SettingSyncScope.NotSynced));
+            Assert.That(SettingsSyncScopes.IsSynced("View.WindowProjectFiles"), Is.False);
         });
     }
 
