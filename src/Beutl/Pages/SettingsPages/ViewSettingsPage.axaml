@@ -60,7 +60,9 @@
                             </ctrls:OptionsDisplayItem.Icon>
 
                             <ctrls:OptionsDisplayItem.ActionButton>
-                                <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding AppIcon.Value}">
+                                <ComboBox MinWidth="250"
+                                          AutomationProperties.Name="{x:Static lang:SettingsStrings.AppIcon}"
+                                          SelectedIndex="{CompiledBinding AppIcon.Value}">
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.Dark}" />
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.Light}" />
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.AppIcon_FollowTheme}" />
