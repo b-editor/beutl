@@ -478,6 +478,15 @@
   <data name="Theme" xml:space="preserve">
     <value>Theme</value>
   </data>
+  <data name="AppIcon" xml:space="preserve">
+    <value>App icon</value>
+  </data>
+  <data name="AppIcon_Description" xml:space="preserve">
+    <value>The icon Beutl shows for itself. Follow theme uses the light icon with a light theme and the dark one otherwise.</value>
+  </data>
+  <data name="AppIcon_FollowTheme" xml:space="preserve">
+    <value>Follow theme</value>
+  </data>
   <data name="ThirdPartyLicenses" xml:space="preserve">
     <value>Third Party Licenses</value>
   </data>

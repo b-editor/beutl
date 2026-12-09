@@ -28,7 +28,7 @@
                    Margin="8,0"
                    VerticalAlignment="Center"
                    RenderOptions.BitmapInterpolationMode="HighQuality"
-                   Source="avares://Beutl.Controls/Assets/logo.ico" />
+                   Source="{DynamicResource AppIconImage}" />
 
             <Menu x:Name="MenuBar"
                   Grid.Column="1"

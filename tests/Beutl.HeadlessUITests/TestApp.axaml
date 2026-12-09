@@ -53,6 +53,7 @@
     <StyleInclude Source="avares://AsyncImageLoader.Avalonia/AdvancedImage.axaml" />
     <StyleInclude Source="avares://Beutl.Editor.Components/Styles.axaml" />
     <StyleInclude Source="avares://Beutl/Views/Dock/DockStyles.axaml" />
+    <StyleInclude Source="avares://Beutl/Views/AppIconStyles.axaml" />
 
     <Style Selector="asyncImageLoader|AdvancedImage">
       <Setter Property="Template">

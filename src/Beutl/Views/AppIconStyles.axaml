@@ -1,0 +1,11 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        Every window shows the app icon that the View settings choose; AppIconService puts it in the application's
+        resources. :is, because a window's style key is its own type, or FAAppWindow for MainWindow and the dialogs. A
+        window that sets an icon itself keeps it.
+    -->
+    <Style Selector=":is(Window)">
+        <Setter Property="Icon" Value="{DynamicResource AppWindowIcon}" />
+    </Style>
+</Styles>

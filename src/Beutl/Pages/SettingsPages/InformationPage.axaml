@@ -23,7 +23,7 @@
                 <Image Width="78"
                        Height="78"
                        RenderOptions.BitmapInterpolationMode="HighQuality"
-                       Source="avares://Beutl.Controls/Assets/logo.png" />
+                       Source="{DynamicResource AppIconImage}" />
 
                 <!--  The button stays at the bottom, and below the selector's row while that shows.  -->
                 <DockPanel Grid.Column="2">

@@ -51,6 +51,23 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
+                        <!--  In the order of AppIconMode's values.  -->
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AppIcon_Description}"
+                                                  Header="{x:Static lang:SettingsStrings.AppIcon}"
+                                                  local:SettingsSyncRow.Keys="View.AppIcon">
+                            <ctrls:OptionsDisplayItem.Icon>
+                                <icons:FluentIcon Icon="AppGeneric" />
+                            </ctrls:OptionsDisplayItem.Icon>
+
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding AppIcon.Value}">
+                                    <ComboBoxItem Content="{x:Static lang:SettingsStrings.Dark}" />
+                                    <ComboBoxItem Content="{x:Static lang:SettingsStrings.Light}" />
+                                    <ComboBoxItem Content="{x:Static lang:SettingsStrings.AppIcon_FollowTheme}" />
+                                </ComboBox>
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.Language}" local:SettingsSyncRow.Keys="View.UICulture">
                             <ctrls:OptionsDisplayItem.Icon>
                                 <icons:FluentIcon Icon="LocalLanguage" />

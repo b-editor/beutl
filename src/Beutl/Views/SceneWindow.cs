@@ -23,7 +23,6 @@ internal sealed class SceneWindow : FAAppWindow
     {
         Width = 1280;
         Height = 720;
-        Icon = new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://Beutl.Controls/Assets/logo.png")));
         Bind(BackgroundProperty, this.GetResourceObservable("MainWindowBackground"));
         if (OperatingSystem.IsMacOS())
         {
