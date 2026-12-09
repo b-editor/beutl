@@ -29,6 +29,8 @@ internal static class AppIconPlatformIntegrations
         var integrations = new List<IAppIconPlatformIntegration>();
         if (OperatingSystem.IsMacOS())
             integrations.Add(new MacOSAppIconIntegration());
+        else if (OperatingSystem.IsWindows())
+            integrations.Add(new WindowsAppIconIntegration());
 
         return integrations;
     }
