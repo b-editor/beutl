@@ -177,15 +177,15 @@ public partial class ImmediateCanvas
         VerifyPixelOperation();
         if (paint is null)
         {
-            _sharedFillPaint.Reset();
-            _ = ApplyDirectPaintState(_sharedFillPaint);
-            _sharedFillPaint.IsAntialias = true;
+            SharedFillPaint.Reset();
+            _ = ApplyDirectPaintState(SharedFillPaint);
+            SharedFillPaint.IsAntialias = true;
             Canvas.DrawImage(
                 image,
                 SKRect.Create(image.Width, image.Height),
                 destination.ToSKRect(),
                 sampling ?? new SKSamplingOptions(SKCubicResampler.Mitchell),
-                _sharedFillPaint);
+                SharedFillPaint);
             return;
         }
 
@@ -225,7 +225,7 @@ public partial class ImmediateCanvas
                 localDevicePoint.X,
                 localDevicePoint.Y,
                 new SKSamplingOptions(SKCubicResampler.Mitchell),
-                _sharedFillPaint);
+                SharedFillPaint);
         }
     }
 

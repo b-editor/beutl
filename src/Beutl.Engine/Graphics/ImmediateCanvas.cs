@@ -22,8 +22,9 @@ public partial class ImmediateCanvas : IDisposable, IPopable
 
     private readonly RenderTarget _renderTargetValue;
     private readonly Dispatcher? _dispatcher;
-    private readonly SKPaint _sharedFillPaint = new();
-    private readonly SKPaint _sharedStrokePaint = new();
+    // Made on first use: most execution views only push a transform and a clip and replay their input.
+    private SKPaint? _sharedFillPaint;
+    private SKPaint? _sharedStrokePaint;
     private readonly Stack<CanvasPushedState> _states = new();
     internal bool HasActiveSaveLayer => _states.Any(static state => state is
         CanvasPushedState.LayerPushedState
@@ -162,6 +163,10 @@ public partial class ImmediateCanvas : IDisposable, IPopable
     }
 
     public bool IsDisposed { get; private set; }
+
+    private SKPaint SharedFillPaint => _sharedFillPaint ??= new SKPaint();
+
+    private SKPaint SharedStrokePaint => _sharedStrokePaint ??= new SKPaint();
 
     public BlendMode BlendMode { get; set; } = BlendMode.SrcOver;
 
@@ -503,8 +508,8 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         {
             DrawableBrushMaterializer = null;
             RenderTargetLeaseSession = null;
-            _sharedFillPaint.Dispose();
-            _sharedStrokePaint.Dispose();
+            _sharedFillPaint?.Dispose();
+            _sharedStrokePaint?.Dispose();
         }
     }
 
@@ -514,7 +519,7 @@ public partial class ImmediateCanvas : IDisposable, IPopable
 
     private void ConfigureStrokePaint(Rect bounds, Pen.Resource? pen, float? scale = null)
     {
-        _sharedStrokePaint.Reset();
+        SharedStrokePaint.Reset();
 
         if (pen != null && pen.Thickness != 0)
         {
@@ -523,21 +528,21 @@ public partial class ImmediateCanvas : IDisposable, IPopable
                 pen.Brush,
                 _directBlendMode ?? BlendMode.SrcOver,
                 scale ?? _currentDensity,
-                Canvas.TotalMatrix).ConfigurePaint(_sharedStrokePaint);
-            ApplyDirectOpacityToBrushPaint(_sharedStrokePaint);
+                Canvas.TotalMatrix).ConfigurePaint(SharedStrokePaint);
+            ApplyDirectOpacityToBrushPaint(SharedStrokePaint);
         }
     }
 
     private void ConfigureFillPaint(Rect bounds, Brush.Resource? brush, float? scale = null)
     {
-        _sharedFillPaint.Reset();
+        SharedFillPaint.Reset();
         CreateCanvasBrushConstructor(
             bounds,
             brush,
             _directBlendMode ?? BlendMode.SrcOver,
             scale ?? _currentDensity,
-            Canvas.TotalMatrix).ConfigurePaint(_sharedFillPaint);
-        ApplyDirectOpacityToBrushPaint(_sharedFillPaint);
+            Canvas.TotalMatrix).ConfigurePaint(SharedFillPaint);
+        ApplyDirectOpacityToBrushPaint(SharedFillPaint);
     }
 
     private void ApplyDirectOpacityToBrushPaint(SKPaint paint)
