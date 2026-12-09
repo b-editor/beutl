@@ -194,7 +194,7 @@ internal sealed class PuppetMeshCache
             for (int x = 0; x < columns; x += SamplesPerBatch)
             {
                 uniforms["offset"] = new[] { (float)x, (float)y };
-                using SKShader coverage = effect.ToShader(uniforms, children);
+                using SKShader coverage = effect.MakeShader(uniforms, children);
                 paint.Shader = coverage;
                 canvas.DrawPaint(paint);
             }
