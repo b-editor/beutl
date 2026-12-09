@@ -358,7 +358,7 @@ public partial class ImmediateCanvas
             using (var uniforms = new SKRuntimeEffectUniforms(s_textColorEffect.Value))
             {
                 uniforms["color"] = new[] { color.Red / 255f, color.Green / 255f, color.Blue / 255f, 1f };
-                shader = s_textColorEffect.Value.ToShader(uniforms);
+                shader = s_textColorEffect.Value.MakeShader(uniforms);
             }
 
             _byColor.Add(key, _leastRecentlyUsed.AddFirst((key, shader)));
