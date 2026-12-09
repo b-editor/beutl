@@ -3,11 +3,20 @@ using System.Reflection;
 
 namespace Beutl.Graphics.Rendering;
 
+/// <summary>Both density maps of a supply-mapping contract, answered by an engine object instead of bound delegates.</summary>
+internal interface IRenderScaleMap
+{
+    EffectiveScale MapSupply(EffectiveScale supply);
+
+    EffectiveScale MapDemand(EffectiveScale demand);
+}
+
 public readonly struct RenderScaleContract
 {
     private readonly RenderScaleContractKind _kind;
     private readonly Func<RenderScaleContext, float>? _resolve;
-    private readonly Func<EffectiveScale, EffectiveScale>? _mapInputSupply;
+    // A Func<EffectiveScale, EffectiveScale>, or an IRenderScaleMap that also answers the backward map.
+    private readonly object? _mapInputSupply;
     private readonly Func<EffectiveScale, EffectiveScale>? _mapOutputDemandToInput;
     private readonly object? _structuralIdentity;
 
@@ -50,6 +59,15 @@ public readonly struct RenderScaleContract
         _mapInputSupply = mapInputSupply;
         _mapOutputDemandToInput = mapOutputDemandToInput;
         _structuralIdentity = new RenderScaleContractStructuralIdentity(_kind, structuralIdentity);
+    }
+
+    private RenderScaleContract(IRenderScaleMap map, object structuralIdentity)
+    {
+        _kind = RenderScaleContractKind.MapInputSupply;
+        _resolve = null;
+        _mapInputSupply = map;
+        _mapOutputDemandToInput = null;
+        _structuralIdentity = structuralIdentity;
     }
 
     public static RenderScaleContract Vector { get; } = new(RenderScaleContractKind.Vector);
@@ -193,6 +211,25 @@ public readonly struct RenderScaleContract
     }
 
     /// <summary>
+    /// Maps input supply and backward demand through an engine object, under an identity its caller computed once
+    /// with <see cref="CreateMapInputSupplyIdentity"/>.
+    /// </summary>
+    internal static RenderScaleContract MapInputSupply(IRenderScaleMap map, object structuralIdentity)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(structuralIdentity);
+        return new RenderScaleContract(map, structuralIdentity);
+    }
+
+    /// <summary>The identity <see cref="MapInputSupply{TState}"/> gives a contract with these two maps.</summary>
+    internal static object CreateMapInputSupplyIdentity(Delegate map, Delegate mapOutputDemandToInput)
+        => new RenderScaleContractStructuralIdentity(
+            RenderScaleContractKind.MapInputSupply,
+            new RenderScaleBidirectionalMappingStructuralIdentity(
+                RenderDescriptionValidation.StructuralIdentityOf(map),
+                RenderDescriptionValidation.StructuralIdentityOf(mapOutputDemandToInput)));
+
+    /// <summary>
     /// Resolves this operation's supply density from a resolver that reads call-owned state.
     /// </summary>
     /// <typeparam name="TState">The immutable state the resolver reads.</typeparam>
@@ -300,7 +337,9 @@ public readonly struct RenderScaleContract
                     "MapInputSupply and MapInputSupplyPreservingDemand require exactly one corresponding input supply.");
             }
 
-            EffectiveScale mapped = _mapInputSupply!(inputSupplies[0]);
+            EffectiveScale mapped = _mapInputSupply is IRenderScaleMap map
+                ? map.MapSupply(inputSupplies[0])
+                : ((Func<EffectiveScale, EffectiveScale>)_mapInputSupply!)(inputSupplies[0]);
             if (mapped.IsUnbounded)
                 return EffectiveScale.Unbounded;
 
@@ -346,10 +385,13 @@ public readonly struct RenderScaleContract
         if (outputDemand.IsUnbounded)
             throw new ArgumentException("Output demand must be concrete.", nameof(outputDemand));
 
-        EffectiveScale mapped = _kind == RenderScaleContractKind.MapInputSupply
-                                && _mapOutputDemandToInput is not null
-            ? _mapOutputDemandToInput(outputDemand)
-            : outputDemand;
+        EffectiveScale mapped = _kind != RenderScaleContractKind.MapInputSupply
+            ? outputDemand
+            : _mapOutputDemandToInput is not null
+                ? _mapOutputDemandToInput(outputDemand)
+                : _mapInputSupply is IRenderScaleMap map
+                    ? map.MapDemand(outputDemand)
+                    : outputDemand;
         if (mapped.IsUnbounded)
         {
             throw new InvalidOperationException(

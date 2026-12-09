@@ -130,6 +130,27 @@ public sealed class ValueReplaySafetyTests
         Assert.That(() => renderer.Rasterize().Dispose(), Throws.Nothing);
     }
 
+    // A transform scope answers its scale contract through one engine object. The backward map is what carries a
+    // replay's demand to an unbounded input, and no rendering test reaches it through a transform on its own.
+    [Test]
+    public void TransformScope_MapsAnOutputDemandBackThroughItsScale()
+    {
+        Matrix enlarge = Matrix.CreateScale(4, 4);
+        var declaration = new RenderScopeAmbientTransform(enlarge, TransformOperator.Prepend, TargetDomain: null);
+        TargetScopeDescription scope = RenderScopeAmbientTransform.CreateScope(
+            declaration,
+            declaration.Resolve(Matrix.Identity),
+            capturesBackingTarget: false);
+
+        EffectiveScale demand = scope.Scale.MapOutputDemandToInput(EffectiveScale.At(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(demand, Is.EqualTo(TransformRenderNode.RescaleDemand(EffectiveScale.At(1), enlarge)));
+            Assert.That(demand, Is.EqualTo(EffectiveScale.At(4)), "A 4x enlargement asks its input for four times the density.");
+        });
+    }
+
     // The walk reuses one visited set per thread. A set that came back holding the last walk's fragments would
     // stop the next walk at the first of them and miss the dependency below it.
     [Test]
