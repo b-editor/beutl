@@ -55,6 +55,10 @@ internal sealed partial class LoadedProjects
     internal IEnumerable<string> ShownProjectFiles
         => _registries.Select(static registry => registry.ActiveSession.Value?.FilePath).OfType<string>();
 
+    // The projects that a recovery after a crash has yet to open, on the UI thread. They stay among the projects written down
+    // for the next crash until each has had its try, so that a crash while one of them opens loses none of the others.
+    internal IReadOnlyList<string> RecoveringProjectFiles { get; set; } = [];
+
     // The services of the windows other than asking.
     internal IEnumerable<(ProjectService Projects, EditorService Editors)> GetServicesOfOthers(
         ProjectSessionRegistry asking)

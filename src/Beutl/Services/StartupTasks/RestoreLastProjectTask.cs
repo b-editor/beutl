@@ -73,17 +73,29 @@ public sealed class RestoreLastProjectTask : StartupTask
             return;
         }
 
-        await first.OpenProject(files[0]);
-        for (int i = 1; i < files.Count; i++)
+        // Until each has had its try, a crash while one of them opens offers all of them again.
+        LoadedProjects ledger = first.Sessions.Ledger;
+        ledger.RecoveringProjectFiles = [.. files];
+        try
         {
-            // None opens beside a window that has closed meanwhile, or while Beutl is about to exit.
-            if (openWindow() is not { } projects)
+            await first.OpenProject(files[0]);
+            for (int i = 1; i < files.Count; i++)
             {
-                logger.LogInformation("Skipping the restore of {Count} more projects: no other window opens.", files.Count - i);
-                return;
-            }
+                ledger.RecoveringProjectFiles = [.. files.Skip(i)];
+                // None opens beside a window that has closed meanwhile, or while Beutl is about to exit.
+                if (openWindow() is not { } projects)
+                {
+                    logger.LogInformation("Skipping the restore of {Count} more projects: no other window opens.", files.Count - i);
+                    return;
+                }
 
-            await projects.OpenProject(files[i]);
+                await projects.OpenProject(files[i]);
+            }
+        }
+        finally
+        {
+            ledger.RecoveringProjectFiles = [];
+            first.RememberWindowProjects();
         }
     }
 }

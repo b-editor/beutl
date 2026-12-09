@@ -163,10 +163,15 @@ public sealed class CrashRecoveryTests
         });
 
         MainViewModel existing = after[0];
+        string[]? whileRestoring = null;
         await RestoreLastProjectTask.RestoreAsync(
             prompt.ProjectFilesToRestore, existing.ProjectService, () => after.Runtime.IsOpen(existing),
-            // What the startup of the application is given.
-            () => after.Runtime.OpenWindowBeside(existing) is { } opened ? after.Adopt(opened).ProjectService : null,
+            // What the startup of the application is given. The first project is open by then, and the second one waits.
+            () =>
+            {
+                whileRestoring = [.. ViewConfig.WindowProjectFiles];
+                return after.Runtime.OpenWindowBeside(existing) is { } opened ? after.Adopt(opened).ProjectService : null;
+            },
             NullLogger.Instance).WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
 
@@ -180,6 +185,7 @@ public sealed class CrashRecoveryTests
             Assert.That(existing.ProjectService.Sessions.Sessions, Has.Count.EqualTo(1));
             Assert.That(opened.ProjectService.Sessions.Sessions, Has.Count.EqualTo(1));
             Assert.That(ViewConfig.WindowProjectFiles, Is.EqualTo(remembered));
+            Assert.That(whileRestoring, Is.EqualTo(remembered), "A crash while the second one opens would lose it.");
         });
     }
 

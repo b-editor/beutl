@@ -1000,12 +1000,17 @@ public sealed partial class ProjectService
 
     // Writes down the projects that the windows show now, for crash recovery to open each in a window again. Only when one
     // of them changes, and not when the user only goes to another window, as each change saves the settings file. The
-    // order is that of the windows then.
-    private void RememberWindowProjects()
+    // order is that of the windows then, followed by those that a recovery has yet to open.
+    internal void RememberWindowProjects()
     {
         try
         {
-            _configuration.WindowProjectFiles.Replace([.. Sessions.Ledger.ShownProjectFiles]);
+            string[] shown = [.. Sessions.Ledger.ShownProjectFiles];
+            _configuration.WindowProjectFiles.Replace(
+            [
+                .. shown,
+                .. Sessions.Ledger.RecoveringProjectFiles.Where(file => !shown.Any(other => FilePathComparison.AreSameCanonicalPath(other, file))),
+            ]);
         }
         catch (Exception ex)
         {
