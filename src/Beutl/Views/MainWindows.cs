@@ -200,9 +200,28 @@ internal sealed class MainWindows : IDisposable
             window.DataContext = null;
             viewModel.Dispose();
         };
-        WindowPlacement.PlaceBeside(
-            window, entry.Window, _windows.Select(static other => other.Window).Concat(entry.SceneWindows).Where(other => other != window));
+        // One that opens again with its project goes where it was, and any other beside the main window.
+        IEnumerable<Window> others = _windows.Select(static other => other.Window).Concat(entry.SceneWindows).Where(other => other != window);
+        SavedWindowBounds? saved = scene.Saved?.Bounds;
+        if (scene.Saved is not null)
+            WindowPlacement.PlaceSaved(window, saved, entry.Window, others);
+        else
+            WindowPlacement.PlaceBeside(window, entry.Window, others);
+
+        // One that the user opens takes the keyboard, as any new window does. One that opens again with its project leaves it to
+        // the main window, where the user opened the project, and the user goes to it as to any other window.
+        bool mainWasActive = entry.Window.IsActive;
+        bool showActivated = window.ShowActivated;
+        if (scene.Saved is not null)
+            window.ShowActivated = false;
         window.Show();
+        window.ShowActivated = showActivated;
+        WindowPlacement.ApplySavedState(window, saved);
+        // Windows activates a window that it maximizes, with no way to keep it in the background. The project opened in the
+        // main window, which keeps the keyboard.
+        if (scene.Saved is not null && mainWasActive && !entry.Window.IsActive)
+            entry.Window.Activate();
+
         return window;
     }
 

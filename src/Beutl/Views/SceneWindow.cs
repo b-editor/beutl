@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Beutl.Helpers;
 using Beutl.Services;
 using Beutl.ViewModels;
@@ -16,6 +17,7 @@ internal sealed class SceneWindow : FAAppWindow
     private IDisposable? _state;
     private MacOSTitleBar? _titleBar;
     private bool _givesBack = true;
+    private bool _shown;
     private bool _closing;
     private bool _closed;
 
@@ -75,9 +77,23 @@ internal sealed class SceneWindow : FAAppWindow
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        _shown = true;
         _titleBar ??= MacOSTitleBar.TryAttach(this);
         WindowPlacement.FitToWorkingArea(this);
-        _view?.Focus();
+        // One that opens again with its project, in the background, takes the focus once the user comes to it. Avalonia has
+        // one focus for all windows, and the main window has it.
+        if (ShowActivated)
+            _view?.Focus();
+        else
+            Activated += FocusOnFirstActivation;
+    }
+
+    private void FocusOnFirstActivation(object? sender, EventArgs e)
+    {
+        Activated -= FocusOnFirstActivation;
+        // Unless the user has clicked something here, which has the focus by then.
+        if (FocusManager?.GetFocusedElement() is not Visual focused || TopLevel.GetTopLevel(focused) != this)
+            _view?.Focus();
     }
 
     private void OnStateChanged(SceneInItsOwnWindowState state)
@@ -88,8 +104,9 @@ internal sealed class SceneWindow : FAAppWindow
 
         switch (state)
         {
-            // With its project, without taking the keyboard from the main window, where the user has switched back to it.
-            case SceneInItsOwnWindowState.Shown when !IsVisible && PlatformImpl is not null:
+            // With its project, without taking the keyboard from the main window, where the user has switched back to it. Only
+            // one that has been on the screen: the first time, MainWindows shows it once it has placed it.
+            case SceneInItsOwnWindowState.Shown when _shown && !IsVisible && PlatformImpl is not null:
                 bool showActivated = ShowActivated;
                 SetCurrentValue(ShowActivatedProperty, false);
                 try

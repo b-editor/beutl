@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.Reactive.Subjects;
 using Avalonia.Threading;
 using Beutl.ViewModels;
+using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Window = Avalonia.Controls.Window;
 
@@ -26,16 +27,21 @@ internal sealed class SceneInItsOwnWindow
     private readonly ReactivePropertySlim<EditorTabItem?> _tab;
     private readonly ReactivePropertySlim<SceneInItsOwnWindowState> _state = new(SceneInItsOwnWindowState.Shown);
 
-    internal SceneInItsOwnWindow(string projectFile, string sceneFile, EditorTabItem tab)
+    internal SceneInItsOwnWindow(string projectFile, string sceneFile, EditorTabItem tab, SavedSceneWindow? saved = null)
     {
         ProjectFile = projectFile;
         SceneFile = sceneFile;
+        Saved = saved;
         _tab = new ReactivePropertySlim<EditorTabItem?>(tab);
     }
 
     public string ProjectFile { get; private set; }
 
     public string SceneFile { get; private set; }
+
+    // Where the window was when its project closed, for one that opens again with the project. Null for one that the user
+    // opens, which goes beside the main window.
+    public SavedSceneWindow? Saved { get; }
 
     // The tab of the scene, open or put aside with its project. Null while the window waits for a new one, and once it is gone.
     public IReadOnlyReactiveProperty<EditorTabItem?> Tab => _tab;
@@ -132,7 +138,10 @@ public sealed partial class EditorService
            && OwnSceneTabs.Any(other => !ReferenceEquals(other, tab));
 
     // Shows tab in a window of its own, and the main window the scene it showed before. Null when it cannot go.
-    internal SceneInItsOwnWindow? Detach(EditorTabItem tab)
+    internal SceneInItsOwnWindow? Detach(EditorTabItem tab) => Detach(tab, saved: null);
+
+    // The same for a window that opens again with its project, where saved says it was.
+    private SceneInItsOwnWindow? Detach(EditorTabItem tab, SavedSceneWindow? saved)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (!CanDetach(tab)
@@ -142,7 +151,7 @@ public sealed partial class EditorService
             return null;
         }
 
-        var scene = new SceneInItsOwnWindow(projectFile, sceneFile, tab);
+        var scene = new SceneInItsOwnWindow(projectFile, sceneFile, tab, saved);
         // On the screen before the main window lets it go, so that what follows whether the editor is shown never sees it
         // leave the screen. The presentation window closes on the first moment it is not.
         _detachedScenes.Add(scene);
@@ -215,6 +224,83 @@ public sealed partial class EditorService
     {
         foreach (SceneInItsOwnWindow scene in _detachedScenes)
             scene.Move(map);
+    }
+
+    // Whether this window opens scenes in windows of their own, and so can say which of them have one. A window without a shell,
+    // as in a test, or one that has closed, has nothing to say, and leaves what its projects have saved as it is.
+    internal bool HasSceneWindows => OpenSceneWindow is not null;
+
+    // The scenes of the project at projectFile that have windows of their own: on the screen, hidden with the project, or
+    // waiting for their new tab.
+    internal IEnumerable<SceneInItsOwnWindow> DetachedScenesOf(string projectFile)
+        => _detachedScenes.Where(scene => FilePathComparison.AreSameCanonicalPath(scene.ProjectFile, projectFile));
+
+    // Opens again the windows that scenes of project, the active one, had when it last closed (#5306). The main window shows
+    // selected, the scene it opened on, which never leaves it. Without one, the main window keeps the first scene of the
+    // project when every scene would leave it. A scene that the project no longer has, whose window is already there, as within
+    // a version-control operation, or whose window cannot open, is left out, and only the log says so.
+    internal void RestoreSceneWindows(Project project, ProjectItem? selected, IReadOnlyList<SavedSceneWindow> saved)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (saved.Count == 0
+            || OpenSceneWindow is null
+            || ActiveWorkspace.Value.ProjectFile is not { } projectFile
+            || project.Uri is not { IsFile: true } projectUri
+            || !ActiveWorkspace.Value.IsAt(projectUri.LocalPath))
+        {
+            return;
+        }
+
+        var restoring = new List<(EditorTabItem Tab, SavedSceneWindow Saved)>();
+        foreach (SavedSceneWindow window in saved)
+        {
+            if (project.Items.FirstOrDefault(candidate => candidate.Uri is { IsFile: true } uri
+                    && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, window.SceneFile)) is not { } item
+                || !TryGetTabItem(item, out EditorTabItem? tab)
+                || restoring.Exists(other => ReferenceEquals(other.Tab, tab))
+                || DetachedScenesOf(projectFile).Any(scene => FilePathComparison.AreSameCanonicalPath(scene.SceneFile, window.SceneFile)))
+            {
+                _logger.LogInformation("Did not open the window of a scene again, as it is not in its project or has one. File: {File}", window.SceneFile);
+                continue;
+            }
+
+            restoring.Add((tab, window));
+        }
+
+        bool IsRestoring(EditorTabItem tab) => restoring.Exists(other => ReferenceEquals(other.Tab, tab));
+        // The scenes that the main window has, in the order of the project.
+        IEnumerable<EditorTabItem> own = project.Items
+            .Select(item => TryGetTabItem(item, out EditorTabItem? tab) ? tab : null)
+            .OfType<EditorTabItem>()
+            .Where(tab => !IsDetached(tab));
+        EditorTabItem? kept = selected is not null && TryGetTabItem(selected, out EditorTabItem? selectedTab) ? selectedTab : null;
+        if (kept is null && own.All(IsRestoring))
+            kept = own.FirstOrDefault();
+
+        if (kept is not null)
+        {
+            restoring.RemoveAll(other => ReferenceEquals(other.Tab, kept));
+            SelectedTabItem.Value = kept;
+        }
+        else if (SelectedTabItem.Value is { } shown && IsRestoring(shown))
+        {
+            // It would leave the main window, which then shows the first scene it keeps.
+            SelectedTabItem.Value = own.FirstOrDefault(tab => !IsRestoring(tab));
+        }
+
+        foreach ((EditorTabItem tab, SavedSceneWindow window) in restoring)
+        {
+            try
+            {
+                if (Detach(tab, window) is null)
+                    _logger.LogInformation("Did not open the window of a scene again. File: {File}", window.SceneFile);
+            }
+            catch (Exception ex)
+            {
+                // The scene stays in the main window, and the others still get their windows.
+                _logger.LogWarning(ex, "Failed to open the window of a scene again. File: {File}", window.SceneFile);
+            }
+        }
     }
 
     private void RememberSelection(EditorTabItem? tab)

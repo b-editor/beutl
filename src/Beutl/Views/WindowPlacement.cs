@@ -2,10 +2,12 @@
 using Avalonia.Controls;
 using Avalonia.Platform;
 using Beutl.Configuration;
+using Beutl.Services;
 
 namespace Beutl.Views;
 
-// Restores, fits and saves the bounds of a main window through ViewConfig, and places one beside another.
+// Restores, fits and saves the bounds of a main window through ViewConfig, places one beside another, and puts the window of a
+// scene back where its project's view state says it was.
 internal static class WindowPlacement
 {
     // Of both kinds of main windows, in device-independent units.
@@ -120,6 +122,61 @@ internal static class WindowPlacement
 
         rect = rect.WithWidth(Math.Min(area.Width, rect.Width)).WithHeight(Math.Min(area.Height, rect.Height));
         SetBounds(window, area.CenterRect(rect), scaling);
+    }
+
+    // The bounds of window in the units that Save keeps, or null for one that is minimized, whose position is no place.
+    public static SavedWindowBounds? Read(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+            return null;
+
+        return new SavedWindowBounds(
+            window.Position.X, window.Position.Y, (int)window.ClientSize.Width, (int)window.ClientSize.Height, window.WindowState);
+    }
+
+    // Places a window that has not been shown yet where it was, as Read found it. One that was maximized or in full screen
+    // goes to the screen it was on, with the bounds it goes back to as PlaceBeside gives them; its state is set by
+    // ApplySavedState once it is shown. Without bounds, or with a size that cannot be right, it goes beside opener. A place
+    // that no screen shows any more is brought onto one when the window opens (FitToWorkingArea).
+    public static void PlaceSaved(Window window, SavedWindowBounds? bounds, Window opener, IEnumerable<Window>? others = null)
+    {
+        if (bounds is not { } saved)
+        {
+            PlaceBeside(window, opener, others);
+            return;
+        }
+
+        window.WindowState = WindowState.Normal;
+        if (saved.State is WindowState.Maximized or WindowState.FullScreen)
+        {
+            var center = new PixelPoint(saved.X + (saved.Width / 2), saved.Y + (saved.Height / 2));
+            if ((opener.Screens.ScreenFromPoint(center)
+                 ?? opener.Screens.ScreenFromWindow(opener)
+                 ?? opener.Screens.Primary) is not { } screen)
+            {
+                return;
+            }
+
+            PixelRect area = screen.WorkingArea;
+            SetBounds(window, area.CenterRect(new PixelRect(0, 0, area.Width * 3 / 4, area.Height * 3 / 4)), screen.Scaling);
+        }
+        else if (saved is { Width: >= MinimumRestoredWidth, Height: >= MinimumRestoredHeight })
+        {
+            // The size is saved in device-independent units.
+            SetBounds(window, new PixelRect(saved.X, saved.Y, saved.Width, saved.Height), scaling: 1);
+        }
+        else
+        {
+            PlaceBeside(window, opener, others);
+        }
+    }
+
+    // Once the window placed by PlaceSaved is shown: it is maximized or goes to full screen as it was. After it is shown, as
+    // FitToWorkingArea, when it opens, would move a full-screen window to the working area.
+    public static void ApplySavedState(Window window, SavedWindowBounds? bounds)
+    {
+        if (bounds is { State: WindowState.Maximized or WindowState.FullScreen } saved)
+            window.WindowState = saved.State;
     }
 
     public static void Save(Window window, ViewConfig viewConfig)
