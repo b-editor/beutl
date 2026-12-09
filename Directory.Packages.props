@@ -89,7 +89,7 @@
     <PackageVersion Include="Dock.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Dock.Model.Inpc" Version="12.2.0" />
     <PackageVersion Include="Dock.Avalonia.Themes.Fluent" Version="12.2.0" />
-    <PackageVersion Include="Refit" Version="17.1.0" />
+    <PackageVersion Include="Refit" Version="18.1.0" />
     <PackageVersion Include="Refit.Reflection" Version="17.1.0" />
     <PackageVersion Include="Roslynator.Analyzers" Version="5.0.1" />
     <PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.1" />
