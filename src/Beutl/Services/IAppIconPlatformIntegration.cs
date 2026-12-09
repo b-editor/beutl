@@ -35,6 +35,8 @@ internal static class AppIconPlatformIntegrations
         }
         else if (OperatingSystem.IsWindows())
             integrations.Add(new WindowsAppIconIntegration());
+        else if (OperatingSystem.IsLinux())
+            integrations.Add(new LinuxAppIconIntegration());
 
         return integrations;
     }
