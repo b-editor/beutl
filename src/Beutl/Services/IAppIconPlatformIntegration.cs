@@ -28,7 +28,11 @@ internal static class AppIconPlatformIntegrations
     {
         var integrations = new List<IAppIconPlatformIntegration>();
         if (OperatingSystem.IsMacOS())
+        {
             integrations.Add(new MacOSAppIconIntegration());
+            if (MacOSDockTileIntegration.IsInstalled)
+                integrations.Add(new MacOSDockTileIntegration());
+        }
 
         return integrations;
     }
