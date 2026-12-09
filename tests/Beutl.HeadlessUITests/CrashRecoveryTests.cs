@@ -34,7 +34,7 @@ public sealed class CrashRecoveryTests
     }
 
     // A project file that exists, which is all the prompt looks at.
-    private static string WriteFile(string name)
+    internal static string WriteFile(string name)
     {
         string file = Path.Combine(TestShell.NewWorkspace($"crash-recovery-{Guid.NewGuid():N}"), name);
         File.WriteAllText(file, "{}");
