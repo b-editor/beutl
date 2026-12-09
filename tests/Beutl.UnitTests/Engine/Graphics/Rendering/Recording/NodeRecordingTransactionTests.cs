@@ -723,6 +723,68 @@ public sealed class NodeRecordingTransactionTests
         });
     }
 
+    // The fragment and publication lists go back for reuse at the seal too. A list that came back still holding
+    // its last tenant's entries would put them into the next transaction's commit.
+    [Test]
+    public void Commit_ReturnsItsListsEmptySoTheNextCommitHoldsOnlyItsOwnFragments()
+    {
+        using var owner = new RenderRequestOwner();
+        using var request = CreateRequest(owner);
+        var host = new RecordingHost(request);
+        var bounds = new Rect(0, 0, 10, 10);
+
+        var first = new NodeRecordingTransaction(host, new object(), []);
+        first.Publish(CreateSource(first, bounds));
+        first.Publish(CreateSource(first, bounds));
+        first.Commit();
+
+        var next = new NodeRecordingTransaction(host, new object(), []);
+        RenderFragmentHandle own = CreateSource(next, bounds);
+        RenderFragmentReference ownReference = next.GetReference(own);
+        next.Publish(own);
+        next.Commit();
+
+        NodeRecordingCommit commit = host.Commits[^1];
+        Assert.Multiple(() =>
+        {
+            Assert.That(commit.Fragments.Select(entry => entry.Reference), Is.EqualTo(new[] { ownReference }));
+            Assert.That(commit.Publications, Is.EqualTo(new[] { ownReference }));
+        });
+    }
+
+    // A rollback hands the lists back as well, so a node that failed part-way leaves nothing for the next one.
+    [Test]
+    public void Rollback_ReturnsItsListsEmptySoTheNextCommitHoldsOnlyItsOwnFragments()
+    {
+        var bounds = new Rect(0, 0, 10, 10);
+        using (var failedOwner = new RenderRequestOwner())
+        using (var failedRequest = CreateRequest(failedOwner))
+        {
+            var failed = new NodeRecordingTransaction(new RecordingHost(failedRequest), new object(), []);
+            failed.Publish(CreateSource(failed, bounds));
+            _ = CreateSource(failed, bounds);
+            Assert.That(
+                () => failed.Rollback(new InvalidOperationException("The node failed.")),
+                Throws.InvalidOperationException);
+        }
+
+        using var owner = new RenderRequestOwner();
+        using var request = CreateRequest(owner);
+        var host = new RecordingHost(request);
+        var next = new NodeRecordingTransaction(host, new object(), []);
+        RenderFragmentHandle own = CreateSource(next, bounds);
+        RenderFragmentReference ownReference = next.GetReference(own);
+        next.Publish(own);
+        next.Commit();
+
+        NodeRecordingCommit commit = host.Commits.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(commit.Fragments.Select(entry => entry.Reference), Is.EqualTo(new[] { ownReference }));
+            Assert.That(commit.Publications, Is.EqualTo(new[] { ownReference }));
+        });
+    }
+
     private static RenderFragmentHandle CreateTargetCommand(
         NodeRecordingTransaction transaction,
         Rect bounds,

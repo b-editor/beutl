@@ -106,6 +106,35 @@ public sealed class RenderCacheResolutionTests
         });
     }
 
+    // The recorder takes its node sets from a per-thread pool. A recording that failed part-way must hand them
+    // back empty, or the next request would skip preparing every node the failed one had reached.
+    [Test]
+    public void Recorder_PreparesEveryNodeAgainAfterARecordingThatFailed()
+    {
+        var prepared = new PreparationCountingNode();
+        var failing = new FailsWhileSetNode { Fail = true };
+        using var container = new ContainerRenderNode();
+        container.AddChild(prepared);
+        container.AddChild(failing);
+
+        using (RenderRequest failedRequest = NewRequest())
+        {
+            Assert.That(
+                () => new RenderRequestRecorder(failedRequest).Record(container),
+                Throws.InvalidOperationException.With.Message.EqualTo(FailsWhileSetNode.Message));
+        }
+
+        failing.Fail = false;
+        using RenderRequest request = NewRequest();
+        RecordedRenderGraph graph = new RenderRequestRecorder(request).Record(container);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(prepared.PrepareCount, Is.EqualTo(2), "Each request prepares the node again.");
+            Assert.That(graph.PublicationRoots, Has.Length.EqualTo(2));
+        });
+    }
+
     [Test]
     public void Recorder_PreparesANodeReachedWithExplicitInputsOncePerRequest()
     {
@@ -2063,6 +2092,37 @@ public sealed class RenderCacheResolutionTests
         {
             context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
                 "prepared",
+                static (_, _) => { },
+                OpaqueRenderBoundsContract.Source(s_bounds),
+                RenderHitTestContract.OutputBounds,
+                RenderValueCardinality.Single,
+                RenderScaleContract.MaterializeAtWorkingScale)));
+        }
+    }
+
+    private sealed class FailsWhileSetNode : RenderNode
+    {
+        public const string Message = "The recording failed.";
+
+        private bool _fail;
+
+        public bool Fail
+        {
+            get => _fail;
+            set
+            {
+                _fail = value;
+                MarkChanged();
+            }
+        }
+
+        public override void Process(RenderNodeContext context)
+        {
+            if (Fail)
+                throw new InvalidOperationException(Message);
+
+            context.Publish(context.OpaqueSource(OpaqueRenderDescription.Create(
+                "recorded",
                 static (_, _) => { },
                 OpaqueRenderBoundsContract.Source(s_bounds),
                 RenderHitTestContract.OutputBounds,

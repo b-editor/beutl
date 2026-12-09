@@ -11,8 +11,11 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
     private readonly IRenderRequestRecordingHost _host;
     private readonly NodeRecordingTransaction? _parent;
     private readonly object _origin;
-    private readonly List<RecordedRenderFragmentEntry> _fragments = [];
-    private readonly List<RenderFragmentReference> _publications = [];
+
+    // Rented like _ownedReferences and nulled as the transaction seals, so a recycled list can never answer for a
+    // dead transaction.
+    private List<RecordedRenderFragmentEntry>? _fragments = RecordingCollectionPool<RecordedRenderFragmentEntry>.RentList();
+    private List<RenderFragmentReference>? _publications = RecordingCollectionPool<RenderFragmentReference>.RentList();
 
     // Null until used: most nodes register nothing here, and an empty List<T> still costs an object per visit.
     private List<RenderResource>? _resources;
@@ -66,7 +69,7 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
         get
         {
             VerifyActive();
-            return _publications.Count;
+            return Publications.Count;
         }
     }
 
@@ -83,6 +86,14 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
 
     private HashSet<RenderFragmentReference> OwnedReferences
         => _ownedReferences ?? throw new InvalidOperationException(
+            "The render-node recording context and its fragment handles are no longer active.");
+
+    private List<RecordedRenderFragmentEntry> Fragments
+        => _fragments ?? throw new InvalidOperationException(
+            "The render-node recording context and its fragment handles are no longer active.");
+
+    private List<RenderFragmentReference> Publications
+        => _publications ?? throw new InvalidOperationException(
             "The render-node recording context and its fragment handles are no longer active.");
 
     public RenderFragmentHandle CreateFragment(
@@ -122,7 +133,7 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
             boundsRequirement,
             hasDirectSymbolicBoundsDependency);
         OwnedReferences.Add(reference);
-        _fragments.Add(
+        Fragments.Add(
             new RecordedRenderFragmentEntry(reference, _origin));
         _hasOwnTargetEffectFragment |= IsTargetEffect(kind);
         return new RenderFragmentHandle(this, reference);
@@ -185,7 +196,7 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
     {
         VerifyActive();
         RenderFragmentHandle[] handles = InputHandles;
-        _publications.EnsureCapacity(_publications.Count + handles.Length);
+        Publications.EnsureCapacity(Publications.Count + handles.Length);
         for (int index = 0; index < handles.Length; index++)
         {
             PublishCore(handles[index].GetReference(this));
@@ -195,7 +206,7 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
     public void Drop(RenderFragmentHandle fragment)
     {
         RenderFragmentReference reference = GetReference(fragment);
-        if (_publications.Contains(reference))
+        if (Publications.Contains(reference))
         {
             throw new InvalidOperationException(
                 "The render fragment was already published and cannot be dropped.");
@@ -387,11 +398,11 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
     public ImmutableArray<RenderFragmentReference> Commit()
     {
         VerifyActive();
-        ImmutableArray<RecordedRenderFragmentEntry> fragments = [.. _fragments];
+        ImmutableArray<RecordedRenderFragmentEntry> fragments = [.. Fragments];
         ValidateRecordedInvariants();
         var commit = new NodeRecordingCommit(
             fragments,
-            [.. _publications],
+            [.. Publications],
             _resources is null ? [] : [.. _resources],
             _nestedRequests is null ? [] : [.. _nestedRequests],
             _builtInBackdropBindings is null ? [] : [.. _builtInBackdropBindings],
@@ -405,7 +416,7 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
                 _parent.Absorb(in commit);
 
             State = NodeRecordingTransactionState.Committed;
-            ReleaseOwnedReferences();
+            ReleaseRecycledCollections();
             return commit.Publications;
         }
         catch (Exception ex)
@@ -426,7 +437,7 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
         }
 
         State = NodeRecordingTransactionState.RolledBack;
-        ReleaseOwnedReferences();
+        ReleaseRecycledCollections();
         Request.Options.Owner.RecordPrimaryFailure(primaryFailure);
         for (int index = (_resources?.Count ?? 0) - 1; index >= 0; index--)
         {
@@ -506,7 +517,7 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
     private void Absorb(in NodeRecordingCommit child)
     {
         VerifyActive();
-        _fragments.AddRange(child.Fragments.AsSpan());
+        Fragments.AddRange(child.Fragments.AsSpan());
         if (!child.Resources.IsEmpty)
         {
             foreach (RenderResource resource in child.Resources)
@@ -564,8 +575,13 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
             : new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
     }
 
-    private void ReleaseOwnedReferences()
+    private void ReleaseRecycledCollections()
     {
+        RecordingCollectionPool<RecordedRenderFragmentEntry>.Return(_fragments, RecycledSetSizeLimit, OwnedReferencePoolLimit);
+        _fragments = null;
+        RecordingCollectionPool<RenderFragmentReference>.Return(_publications, RecycledSetSizeLimit, OwnedReferencePoolLimit);
+        _publications = null;
+
         HashSet<RenderFragmentReference>? owned = _ownedReferences;
         _ownedReferences = null;
         if (owned is null || owned.Count > RecycledSetSizeLimit)
@@ -586,7 +602,7 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
                 "The render fragment was already dropped and cannot be published.");
         }
 
-        _publications.Add(reference);
+        Publications.Add(reference);
     }
 
     private bool TryGetBuiltInBackdropReference(
