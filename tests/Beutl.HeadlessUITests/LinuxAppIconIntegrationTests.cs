@@ -162,6 +162,36 @@ public sealed class LinuxAppIconIntegrationTests
     }
 
     [Test]
+    public void Deb_dark_keeps_the_icon_of_an_override_it_could_not_remove()
+    {
+        LinuxAppIconIntegration integration = Debian();
+        integration.Apply(AppIconVariant.Light);
+        string applications = Path.GetDirectoryName(Override(UserData))!;
+
+        // Windows refuses to delete a file open without FileShare.Delete; elsewhere a folder without write
+        // permission refuses it, except to root.
+        FileStream? held = OperatingSystem.IsWindows()
+            ? new FileStream(Override(UserData), FileMode.Open, FileAccess.Read, FileShare.Read)
+            : null;
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(applications, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        try
+        {
+            integration.Apply(AppIconVariant.Dark);
+        }
+        finally
+        {
+            held?.Dispose();
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(applications, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        Assume.That(File.Exists(Override(UserData)), "The override's removal was not refused.");
+        Assert.That(File.ReadAllBytes(DebianIcon(UserData)), Is.EqualTo(s_light));
+    }
+
+    [Test]
     public void Deb_leaves_an_override_of_the_users_alone()
     {
         LinuxAppIconIntegration integration = Debian();

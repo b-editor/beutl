@@ -167,8 +167,9 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
         }
         else
         {
-            if (existing != null)
-                Step("remove", desktopFile, () => Delete(desktopFile));
+            // The override first, so that an override left by a failed removal still has its icon.
+            if (existing != null && Step("remove", desktopFile, () => Delete(desktopFile)) == null)
+                return;
 
             Step("remove", iconPath, () => RemoveLightIcon(iconPath));
         }
