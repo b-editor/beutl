@@ -1,12 +1,26 @@
-﻿namespace Beutl.Graphics.Rendering;
+﻿using Beutl.Graphics.Rendering.Requests;
+
+namespace Beutl.Graphics.Rendering;
 
 internal static class RenderFragmentTargetDependency
 {
+    // A walk usually visits a handful of fragments, and clearing a set costs its whole capacity, so a set a long
+    // walk grew is dropped rather than kept.
+    private const int RecycledSetSizeLimit = 64;
+
     public static bool HasExternalTargetDependency(RenderFragmentReference reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        var visited = new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
-        return Visit(reference, visited);
+        // The walk calls nothing that could start another walk, so one set per thread serves every call.
+        HashSet<RenderFragmentReference> visited = RecordingCollectionPool<RenderFragmentReference>.RentSet();
+        try
+        {
+            return Visit(reference, visited);
+        }
+        finally
+        {
+            RecordingCollectionPool<RenderFragmentReference>.Return(visited, RecycledSetSizeLimit, poolLimit: 1);
+        }
     }
 
     private static bool Visit(

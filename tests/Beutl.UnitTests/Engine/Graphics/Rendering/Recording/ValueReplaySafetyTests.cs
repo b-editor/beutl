@@ -130,6 +130,61 @@ public sealed class ValueReplaySafetyTests
         Assert.That(() => renderer.Rasterize().Dispose(), Throws.Nothing);
     }
 
+    // The walk reuses one visited set per thread. A set that came back holding the last walk's fragments would
+    // stop the next walk at the first of them and miss the dependency below it.
+    [Test]
+    public void TargetDependencyWalk_AnswersAgainForFragmentsAnEarlierWalkVisited()
+    {
+        RenderFragmentReference command = Fragment(RenderFragmentKind.TargetCommand, [], payload: null);
+        RenderFragmentReference opacity = Fragment(RenderFragmentKind.Opacity, [command], payload: null);
+
+        bool first = RenderFragmentTargetDependency.HasExternalTargetDependency(opacity);
+        bool second = RenderFragmentTargetDependency.HasExternalTargetDependency(opacity);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.True);
+            Assert.That(second, Is.True, "The second walk must not see what the first one visited.");
+        });
+    }
+
+    // A walk that fails part-way still hands its set back emptied, so the next walk over the same fragments
+    // reaches the failing one again instead of stopping where the failed walk had been.
+    [Test]
+    public void TargetDependencyWalk_LeavesNothingBehindWhenItFails()
+    {
+        RenderFragmentReference malformedScope = Fragment(RenderFragmentKind.TargetScope, [], payload: new object());
+        RenderFragmentReference opacity = Fragment(RenderFragmentKind.Opacity, [malformedScope], payload: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                () => RenderFragmentTargetDependency.HasExternalTargetDependency(opacity),
+                Throws.InstanceOf<InvalidCastException>());
+            Assert.That(
+                () => RenderFragmentTargetDependency.HasExternalTargetDependency(opacity),
+                Throws.InstanceOf<InvalidCastException>(),
+                "A walk after a failed one must start from nothing.");
+        });
+    }
+
+    private static RenderFragmentReference Fragment(
+        RenderFragmentKind kind,
+        RenderFragmentReference[] inputs,
+        object? payload)
+        => new(
+            kind,
+            new Rect(0, 0, 8, 8),
+            EffectiveScale.Unbounded,
+            RenderValueCardinality.Single,
+            contributesValuesToTarget: true,
+            canBeUsedAsValueInput: true,
+            hasTargetEffects: kind != RenderFragmentKind.Opacity,
+            hasOpaqueExternalWork: false,
+            [.. inputs],
+            payload,
+            RenderFragmentHitTest.Bounds);
+
     private static RenderRequest CreateRequest(
         bool cacheEnabled,
         RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary)
