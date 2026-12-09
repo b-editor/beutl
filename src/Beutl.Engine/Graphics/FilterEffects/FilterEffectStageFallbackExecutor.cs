@@ -375,7 +375,7 @@ internal static class FilterEffectStageFallbackExecutor
         float maxWorkingScale,
         RenderIntent intent)
     {
-        using SKShader shader = effect.ToShader(uniforms, runtimeChildren);
+        using SKShader shader = effect.MakeShader(uniforms, runtimeChildren);
         using var paint = new SKPaint { Shader = shader };
         using var canvas = ImmediateCanvas.CreateExecutorManaged(
             outputTarget,
