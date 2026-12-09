@@ -243,12 +243,16 @@ public sealed class App : Application
                 NativeContextMenus.Install();
 
             MainWindows windows = GetWindows();
+            var launches = new LaunchRequests(windows, WaitStartupTask().AsTask(), HandleBeutlLink);
+            // A later start asks for a window over the pipe of the links. It is answered once the first window is there.
+            Program.ActivationBroker?.SetWindowHandler(launches.AnswerAsync, launches.AnswerLate);
             // The lifetime shows it.
             windows.CreateWindow(GetFirstViewModel());
             _firstViewModel = null;
             _fontWatcher = new Media.FontWatcher(_fonts, _configuration.FontConfig);
             desktop.Exit += (_, _) =>
             {
+                launches.Stop();
                 _activationCts.Cancel();
                 _fontWatcher.Dispose();
                 windows.Dispose();
@@ -256,8 +260,7 @@ public sealed class App : Application
                 _objectTemplateService.Dispose();
                 _libraryService.Dispose();
             };
-            foreach (string argument in desktop.Args ?? [])
-                HandleBeutlLink(argument);
+            launches.OpenArguments(desktop.Args ?? []);
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -92,7 +92,42 @@ public sealed class SceneWindowsCaptureTests
 
         string left = ThemeCaptureTests.Capture(main, "main-window.png");
         string right = ThemeCaptureTests.Capture(window, "scene-window.png");
-        Compose(left, right, Path.Combine(Path.GetDirectoryName(left)!, "main-and-scene-window.png"));
+        Compose(Path.Combine(Path.GetDirectoryName(left)!, "main-and-scene-window.png"), [left, right]);
+        CloseSceneWindows(editors);
+    }
+
+    // The project closed with two scenes in windows of their own, and opened again: both come back beside the main window.
+    [AvaloniaTest]
+    public async Task Capture_scene_windows_after_the_project_opened_again()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1, withViews: true, withKeys: true);
+        Window main = Size(windows.WindowOf(windows[0]));
+        string project = WriteProject();
+        await TwoMainWindows.OpenProjectAsync(windows[0], project);
+        EditorService editors = windows[0].EditorService;
+        editors.ActivateTabItem(editors.TabItems[0].Context.Value.Object);
+        foreach (EditorTabItem tab in editors.TabItems.Skip(1).ToArray())
+            editors.Detach(tab);
+        HeadlessTestHelpers.Settle();
+        foreach (SceneInItsOwnWindow detached in editors.DetachedScenes)
+            (detached.Window!.Width, detached.Window.Height) = (960, 600);
+        HeadlessTestHelpers.Settle();
+
+        await windows[0].ProjectService.CloseProjectAsync();
+        HeadlessTestHelpers.Settle();
+        await TwoMainWindows.OpenProjectAsync(windows[0], project);
+        Assert.That(editors.DetachedScenes, Has.Count.EqualTo(2), "Both came back.");
+        foreach (SceneInItsOwnWindow detached in editors.DetachedScenes)
+            DrawCaptionButtons(detached.Window!);
+        await Task.Delay(1000);
+        HeadlessTestHelpers.Render(5);
+
+        string left = ThemeCaptureTests.Capture(main, "reopened-main-window.png");
+        string[] right =
+        [
+            .. editors.DetachedScenes.Select((detached, index) => ThemeCaptureTests.Capture(detached.Window!, $"reopened-scene-window-{index + 1}.png")),
+        ];
+        Compose(Path.Combine(Path.GetDirectoryName(left)!, "reopened-main-and-scene-windows.png"), [left, .. right]);
         CloseSceneWindows(editors);
     }
 
@@ -156,16 +191,23 @@ public sealed class SceneWindowsCaptureTests
         layer.Children.Add(buttons);
     }
 
-    private static void Compose(string left, string right, string output)
+    // The pictures side by side, from left to right.
+    private static void Compose(string output, string[] inputs)
     {
-        using SKBitmap first = SKBitmap.Decode(left), second = SKBitmap.Decode(right);
+        SKBitmap[] pictures = [.. inputs.Select(static input => SKBitmap.Decode(input))];
         const int Gap = 24;
-        using var composed = new SKBitmap(first.Width + second.Width + (Gap * 3), Math.Max(first.Height, second.Height) + (Gap * 2));
+        using var composed = new SKBitmap(
+            pictures.Sum(static picture => picture.Width) + (Gap * (pictures.Length + 1)), pictures.Max(static picture => picture.Height) + (Gap * 2));
         using (var canvas = new SKCanvas(composed))
         {
             canvas.Clear(new SKColor(0x3A, 0x4A, 0x5C));
-            canvas.DrawBitmap(first, Gap, Gap);
-            canvas.DrawBitmap(second, first.Width + (Gap * 2), Gap);
+            int x = Gap;
+            foreach (SKBitmap picture in pictures)
+            {
+                canvas.DrawBitmap(picture, x, Gap);
+                x += picture.Width + Gap;
+                picture.Dispose();
+            }
         }
 
         using SKData data = composed.Encode(SKEncodedImageFormat.Png, 100);

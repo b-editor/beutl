@@ -1,4 +1,6 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using System.Text.Json.Nodes;
+using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -144,5 +146,63 @@ public class ProjectViewStateTests
         ProjectDiskDeletion.Delete(new ProjectDiskDeletionTarget(file, file, IsFolder: false));
 
         Assert.That(File.Exists(state), Is.False);
+    }
+
+    // A renamed scene keeps its entries: as the scene the project opens on, and as one with a window of its own (#5306).
+    [AvaloniaTest]
+    public void Renaming_a_scene_moves_its_entries_in_the_view_state()
+    {
+        string folder = TestShell.NewWorkspace($"view-state-rename-{Guid.NewGuid():N}");
+        string projectFile = Path.Combine(folder, "project.bep");
+        string file = ProjectViewState.GetPath(projectFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, """
+            {
+              "selected-scene": "a/a.scene",
+              "scene-windows": [
+                { "scene": "a/a.scene", "x": 1, "y": 2, "width": 800, "height": 600, "state": "maximized" },
+                { "scene": "b/b.scene" }
+              ]
+            }
+            """);
+
+        ProjectViewState.UpdateRenamedScenePath(projectFile, Path.Combine(folder, "a", "a.scene"), Path.Combine(folder, "renamed", "renamed.scene"));
+
+        var state = (JsonObject)JsonNode.Parse(File.ReadAllText(file))!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(state["selected-scene"]?.GetValue<string>(), Is.EqualTo("renamed/renamed.scene"));
+            Assert.That(ProjectViewState.FindSceneWindows(projectFile), Is.EqualTo(new[]
+            {
+                new SavedSceneWindow(Path.GetFullPath(Path.Combine(folder, "renamed", "renamed.scene")), new SavedWindowBounds(1, 2, 800, 600, WindowState.Maximized)),
+                new SavedSceneWindow(Path.GetFullPath(Path.Combine(folder, "b", "b.scene")), null),
+            }));
+        });
+    }
+
+    // What cannot be read of an entry is left out, and the rest is used: a window without its bounds opens beside the main
+    // window, and one with a state this Beutl does not know opens as a normal one.
+    [AvaloniaTest]
+    [TestCase("""{ "scene-windows": "second/second.scene" }""", 0)]
+    [TestCase("""{ "scene-windows": [ 1, { "x": 1 }, { "scene": "" }, { "scene": "a/a.scene", "x": "left", "y": 2, "width": 800, "height": 600 }, { "scene": "b/b.scene", "x": 5, "y": 6, "width": 700, "height": 500, "state": "minimized" } ] }""", 2)]
+    public void Scene_windows_that_cannot_be_read_are_left_out(string state, int count)
+    {
+        string folder = TestShell.NewWorkspace($"view-state-windows-{Guid.NewGuid():N}");
+        string projectFile = Path.Combine(folder, "project.bep");
+        string file = ProjectViewState.GetPath(projectFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, state);
+
+        IReadOnlyList<SavedSceneWindow> windows = ProjectViewState.FindSceneWindows(projectFile);
+
+        Assert.That(windows, Has.Count.EqualTo(count));
+        if (count == 2)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(windows[0], Is.EqualTo(new SavedSceneWindow(Path.GetFullPath(Path.Combine(folder, "a", "a.scene")), null)));
+                Assert.That(windows[1].Bounds, Is.EqualTo(new SavedWindowBounds(5, 6, 700, 500, WindowState.Normal)));
+            });
+        }
     }
 }

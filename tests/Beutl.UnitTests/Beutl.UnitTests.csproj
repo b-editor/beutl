@@ -55,6 +55,7 @@
     <Compile Include="..\..\src\Beutl\Services\PackageInstallRequest.cs" Link="Services\Linked\PackageInstallRequest.cs" />
     <Compile Include="..\..\src\Beutl\Services\PackageLinkBroker.cs" Link="Services\Linked\PackageLinkBroker.cs" />
     <Compile Include="..\..\src\Beutl\Services\PackageLinkLauncher.cs" Link="Services\Linked\PackageLinkLauncher.cs" />
+    <Compile Include="..\..\src\Beutl\Services\LaunchArguments.cs" Link="Services\Linked\LaunchArguments.cs" />
     <Compile Include="..\..\src\Beutl\Models\BufferedPlayerWaitGate.cs" Link="Models\Linked\BufferedPlayerWaitGate.cs" />
   </ItemGroup>
 
