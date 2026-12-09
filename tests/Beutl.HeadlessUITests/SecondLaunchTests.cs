@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Beutl.Language;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -12,7 +13,8 @@ using FluentAvalonia.UI.Controls;
 namespace Beutl.HeadlessUITests;
 
 // A start of Beutl while it runs, on Windows and Linux (#5307): it asks the running process for a window over the pipe of the
-// links, and that process opens one. The start and the running process talk over a real pipe here, in one process.
+// links, and that process opens one. The start and the running process talk over a real pipe here, in one process. The
+// projects such a start is given, and those of the first start, are shown in a window (#5308).
 [TestFixture, NonParallelizable]
 public sealed class SecondLaunchTests
 {
@@ -176,7 +178,7 @@ public sealed class SecondLaunchTests
     public async Task A_process_that_has_exited_refuses_without_its_UI_thread()
     {
         await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1);
-        var launches = new LaunchRequests(windows.Windows, static _ => { });
+        var launches = new LaunchRequests(windows.Windows, static _ => Task.CompletedTask, static _ => { });
         launches.Stop();
         int made = windows.Made.Count;
 
@@ -200,7 +202,7 @@ public sealed class SecondLaunchTests
         Task<PackageLinkLaunchResult> start = Task.Run(() => PackageLinkLauncher.PrepareAsync([], name));
         await Task.Delay(TimeSpan.FromMilliseconds(800));
         Assert.That(start.IsCompleted, Is.False, "It waits for the running process to start.");
-        broker.SetWindowHandler(new LaunchRequests(windows.Windows, static _ => { }).AnswerAsync);
+        broker.SetWindowHandler(new LaunchRequests(windows.Windows, static _ => Task.CompletedTask, static _ => { }).AnswerAsync);
         PackageLinkLaunchResult result = await start.WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
 
@@ -297,12 +299,122 @@ public sealed class SecondLaunchTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task A_project_given_to_the_first_start_opens_in_its_window()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1);
+        MainViewModel first = windows[0];
+        string file = TwoMainWindows.WriteProject("first-start");
+        var launches = new LaunchRequests(windows.Windows, static _ => Task.CompletedTask, static _ => { });
+        int made = windows.Made.Count;
+
+        launches.OpenArguments([file]);
+
+        await WaitForProjectAsync(first, file);
+        Assert.That(windows.Made, Has.Count.EqualTo(made), "No other window.");
+    }
+
+    [AvaloniaTest]
+    public async Task A_project_given_to_a_second_start_opens_in_a_window_that_shows_the_start_screen()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
+        MainViewModel withProject = windows[0], onStartScreen = windows[1];
+        await TwoMainWindows.OpenProjectAsync(withProject, TwoMainWindows.WriteProject("kept"));
+        windows.Use(withProject);
+        string file = TwoMainWindows.WriteProject("second-start");
+        string name = UniqueName();
+        using PackageLinkBroker broker = Running(windows, name);
+        int made = windows.Made.Count;
+
+        PackageLinkLaunchResult result = await StartAsync([Path.GetRelativePath(Environment.CurrentDirectory, file)], name);
+
+        Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.Forwarded));
+        await WaitForProjectAsync(onStartScreen, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(windows.Made, Has.Count.EqualTo(made), "No other window.");
+            Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(onStartScreen), "It came to the front.");
+            Assert.That(withProject.ProjectService.Sessions.Find(file), Is.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_project_given_to_a_second_start_opens_in_a_new_window_when_every_window_has_one()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1);
+        MainViewModel first = windows[0];
+        string kept = TwoMainWindows.WriteProject("kept");
+        await TwoMainWindows.OpenProjectAsync(first, kept);
+        string file = TwoMainWindows.WriteProject("second-start");
+        string name = UniqueName();
+        using PackageLinkBroker broker = Running(windows, name);
+        int made = windows.Made.Count;
+
+        PackageLinkLaunchResult result = await StartAsync([file], name);
+
+        Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.Forwarded));
+        await HeadlessTestHelpers.WaitUntilAsync(() => windows.Made.Count == made + 1, s_timeout, "No window opened.");
+        MainViewModel opened = Adopt(windows, made);
+        await WaitForProjectAsync(opened, file);
+        Assert.That(first.ProjectService.Sessions.ActiveSession.Value?.IsAt(kept), Is.True, "The first one keeps its project.");
+    }
+
+    // No window shows the start screen, so a window that did not look for the one that has the project would open another one.
+    [AvaloniaTest]
+    public async Task A_project_that_a_window_has_brings_that_window_to_the_front()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
+        MainViewModel holder = windows[0], other = windows[1];
+        string file = TwoMainWindows.WriteProject("held");
+        await TwoMainWindows.OpenProjectAsync(holder, file);
+        await TwoMainWindows.OpenProjectAsync(holder, TwoMainWindows.WriteProject("shown"));
+        string otherFile = TwoMainWindows.WriteProject("other");
+        await TwoMainWindows.OpenProjectAsync(other, otherFile);
+        windows.GoTo(other);
+        string name = UniqueName();
+        using PackageLinkBroker broker = Running(windows, name);
+        int made = windows.Made.Count;
+
+        PackageLinkLaunchResult result = await StartAsync([file], name);
+
+        Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.Forwarded));
+        await WaitForProjectAsync(holder, file);
+        Assert.Multiple(() =>
+        {
+            Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(holder), "It came to the front.");
+            Assert.That(windows.Made, Has.Count.EqualTo(made), "No other window.");
+            Assert.That(other.ProjectService.Sessions.ActiveSession.Value?.IsAt(otherFile), Is.True, "The other one keeps its project.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_project_file_that_is_missing_is_reported_as_Open_Project_reports_it()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1, withViews: true);
+        MainViewModel first = windows[0];
+        string file = Path.Combine(TestShell.NewWorkspace($"second-start-{Guid.NewGuid():N}"), "missing.bep");
+        string name = UniqueName();
+        using PackageLinkBroker broker = Running(windows, name);
+        int made = windows.Made.Count;
+
+        PackageLinkLaunchResult result = await StartAsync([file], name);
+
+        Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.Forwarded));
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => windows.NotificationsIn(first).Contains(Strings.File), s_timeout, "Nothing was reported.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(windows.Made, Has.Count.EqualTo(made));
+            Assert.That(first.ProjectList.ShowsStartScreen.Value, Is.True);
+        });
+    }
+
     // The broker of the running process, answered by its windows as App answers it.
     private static PackageLinkBroker Running(ShownMainWindows windows, string name)
     {
         PackageLinkBroker broker = PackageLinkBroker.TryCreate(name)!;
         Assert.That(broker, Is.Not.Null);
-        broker.SetWindowHandler(new LaunchRequests(windows.Windows, static _ => { }).AnswerAsync);
+        broker.SetWindowHandler(new LaunchRequests(windows.Windows, static _ => Task.CompletedTask, static _ => { }).AnswerAsync);
         return broker;
     }
 
@@ -322,6 +434,10 @@ public sealed class SecondLaunchTests
         Window window = windows.Made[made];
         return windows.Adopt((MainViewModel)window.DataContext!);
     }
+
+    private static Task WaitForProjectAsync(MainViewModel window, string file)
+        => HeadlessTestHelpers.WaitUntilAsync(
+            () => window.ProjectService.Sessions.ActiveSession.Value?.IsAt(file) == true, s_timeout, "The project did not open there.");
 
     private sealed class Question
     {

@@ -393,6 +393,45 @@ internal sealed class MainWindows : IDisposable
         return entry.ViewModel.IsClosing ? null : entry;
     }
 
+    // Shows the project at file for a start of Beutl that was given it (#5308): in the window that has it, or else in the window
+    // used last when it shows the start screen, or else in another one that does, or else in a new window, which comes to the
+    // front as the others do. A file that is missing or cannot be read is reported there, as Open Project reports it.
+    public async Task OpenProjectAsync(string file)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        MainWindowEntry? entry = FindWindowFor(file);
+        if (entry is null)
+        {
+            if (!TryOpen(out MainViewModel? opened))
+                return;
+
+            entry = _windows.Find(other => ReferenceEquals(other.ViewModel, opened))!;
+        }
+
+        BringToFront(entry.Window);
+        try
+        {
+            await entry.ViewModel.ProjectService.OpenProject(file);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to open a project that Beutl was started with. File: {File}", file);
+            await ex.Handle(entry.ViewModel.Services.GetRequiredService<INotificationService>());
+        }
+    }
+
+    // A window that is still opening the project is not found here. It shows the project all the same, as the window found
+    // asks it to (LoadedProjects.RequestedElsewhere).
+    private MainWindowEntry? FindWindowFor(string file)
+    {
+        MainWindowEntry[] open = [.. _windows.Where(entry => _runtime.IsOpen(entry.ViewModel) && !entry.ViewModel.IsClosing)];
+        return Array.Find(open, entry => entry.ViewModel.ProjectService.Sessions.Find(file) is not null)
+               ?? Array.Find(open, entry => ReferenceEquals(entry.ViewModel, _runtime.LastUsedWindow) && ShowsStartScreen(entry))
+               ?? Array.Find(open, ShowsStartScreen);
+
+        static bool ShowsStartScreen(MainWindowEntry entry) => entry.ViewModel.ProjectList.ShowsStartScreen.Value;
+    }
+
     // Opens what a beutl:// link asks for, in the window used last.
     public async Task OpenLinkAsync(BeutlLinkRequest request, BeutlApiApplication clients, CancellationToken cancellationToken)
     {
