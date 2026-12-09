@@ -57,6 +57,9 @@ internal sealed class MainWindows : IDisposable
     // Completes once a main window has opened.
     public Task Opened => _opened.Task;
 
+    // Whether another window would open (AppRuntime.CanOpenWindow).
+    public bool CanOpenWindow => _runtime.CanOpenWindow;
+
     public bool TryOpen([NotNullWhen(true)] out MainViewModel? opened) => TryOpen(null, out opened);
 
     // Opens another main window, with projects of its own and the start screen, beside the window it is opened from. That is
