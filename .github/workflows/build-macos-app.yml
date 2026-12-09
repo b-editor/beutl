@@ -143,6 +143,12 @@ jobs:
             fi
           done
 
+          # The Dock loads the Dock tile plug-in, not Beutl, so it is signed as a bundle of its own, without the
+          # app's entitlements. Nested code is signed before the app that seals it.
+          DOCK_TILE="$APP_NAME/Contents/PlugIns/BeutlDockTile.docktileplugin"
+          echo "[INFO] Signing $DOCK_TILE"
+          codesign --force --timestamp --options=runtime --sign "$SIGNING_IDENTITY" "$DOCK_TILE"
+
           echo "[INFO] Signing app file"
 
           codesign --deep --force --timestamp --options=runtime --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" "$APP_NAME"
