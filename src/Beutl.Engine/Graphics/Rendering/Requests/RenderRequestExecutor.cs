@@ -391,7 +391,7 @@ internal sealed partial class RenderRequestExecutor
             _executionPlan = executionPlan;
             _executionLedger = executionPlan.CreateExecutionLedger(graph);
             _regions = regions;
-            _resourceUses = ResourcePlanUseTracker.Create(roots, cacheResolution);
+            _resourceUses = ResourcePlanUseTracker.Create(roots, cacheResolution, graph.Fragments.Length);
             _cacheResolution = cacheResolution;
             _materializationDemands = materializationDemands
                 ?? throw new ArgumentNullException(nameof(materializationDemands));
