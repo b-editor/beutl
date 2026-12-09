@@ -14,12 +14,22 @@ public sealed class CrashRecoveryPromptTask : StartupTask
     private readonly ILogger<CrashRecoveryPromptTask> _logger = Log.CreateLogger<CrashRecoveryPromptTask>();
 
     public CrashRecoveryPromptTask(ViewConfig configuration)
+        : this(
+            configuration,
+            UnhandledExceptionHandler.LastExecutionExceptionWasThrown,
+            static dialog => dialog.ShowForLastUsedWindowAsync())
+    {
+    }
+
+    // crashed says whether the last run ended with an unhandled exception, and ask shows the prompt until the user has
+    // answered it. A test gives its own, as the first reads a file of the home and the second needs a window.
+    internal CrashRecoveryPromptTask(ViewConfig configuration, Func<bool> crashed, Func<FAContentDialog, Task> ask)
     {
         Task = Task.Run(async () =>
         {
             using Activity? activity = Telemetry.StartActivity("CrashRecoveryPromptTask");
 
-            if (!UnhandledExceptionHandler.LastExecutionExceptionWasThrown())
+            if (!crashed())
             {
                 return;
             }
@@ -72,7 +82,7 @@ public sealed class CrashRecoveryPromptTask : StartupTask
                 };
 
                 // Closing the window that shows it answers with what the boxes say, as Escape does.
-                await dialog.ShowForLastUsedWindowAsync();
+                await ask(dialog);
 
                 return (
                     restrictedModeCheckBox.IsChecked == true,
