@@ -1,6 +1,5 @@
 ﻿using Avalonia.Threading;
 using Beutl.Logging;
-using Beutl.ViewModels;
 using Beutl.Views;
 using Microsoft.Extensions.Logging;
 
@@ -14,24 +13,37 @@ internal sealed class LaunchRequests
 {
     private readonly ILogger _logger = Log.CreateLogger<LaunchRequests>();
     private readonly MainWindows _windows;
-    private readonly Func<CancellationToken, Task> _waitForStartup;
+    private readonly Task _startup;
     private readonly Action<string> _openLink;
     private readonly CancellationTokenSource _stopped = new();
+    // Starts that come together, such as several files opened at once, each find the windows as the one before has left them.
+    private readonly SemaphoreSlim _projectGate = new(1, 1);
 
-    // waitForStartup completes once the startup tasks have registered the extensions, which a project can need to be read.
-    public LaunchRequests(MainWindows windows, Func<CancellationToken, Task> waitForStartup, Action<string> openLink)
+    // startup completes once the startup tasks are over. They register the extensions, which a project can need to be read.
+    public LaunchRequests(MainWindows windows, Task startup, Action<string> openLink)
     {
         _windows = windows;
-        _waitForStartup = waitForStartup;
+        _startup = startup;
         _openLink = openLink;
     }
 
     // From any thread, as the broker asks on its own. From the exit on it is refused at once, without the UI thread, which
-    // may have stopped by then.
+    // may have stopped by then. Before the first window is there the start is told to ask again, also without the UI thread,
+    // which is busy while Beutl starts.
     public Task<LaunchAnswer> AnswerAsync(WindowRequest request)
-        => _stopped.IsCancellationRequested
-            ? Task.FromResult(LaunchAnswer.Refused)
-            : Dispatcher.UIThread.InvokeAsync(() => Answer(request)).GetTask();
+    {
+        if (_stopped.IsCancellationRequested)
+            return Task.FromResult(LaunchAnswer.Refused);
+        if (!_windows.Opened.IsCompleted)
+            return Task.FromResult(LaunchAnswer.Starting);
+
+        return Dispatcher.UIThread.InvokeAsync(() => Answer(request)).GetTask();
+    }
+
+    // What the broker tells a start when the UI thread has not answered in time. While the startup tasks run, the UI thread
+    // can be busy for a while, and the start asks again. Later the start goes on by itself.
+    public LaunchAnswer AnswerLate()
+        => !_stopped.IsCancellationRequested && !_startup.IsCompleted ? LaunchAnswer.Starting : LaunchAnswer.Refused;
 
     // A window without a project opens here, before the answer, so that a window that cannot open leaves the start to go on by
     // itself. Projects are shown after the answer, once the startup tasks are over.
@@ -50,12 +62,9 @@ internal sealed class LaunchRequests
         {
             try
             {
-                if (!_windows.TryOpen(out MainViewModel? opened))
+                // It is shown with the keyboard, which the start has handed over to this process.
+                if (!_windows.TryOpen(out _))
                     return LaunchAnswer.Refused;
-
-                // Shown with the keyboard already; this restores the one it was opened beside when that is minimized.
-                if (_windows.Find(opened) is { } window)
-                    MainWindows.BringToFront(window);
             }
             catch (Exception ex)
             {
@@ -96,10 +105,13 @@ internal sealed class LaunchRequests
     private async void OpenProjects(string[] files)
     {
         CancellationToken token = _stopped.Token;
+        bool entered = false;
         try
         {
+            await _projectGate.WaitAsync(token);
+            entered = true;
             await _windows.Opened.WaitAsync(token);
-            await _waitForStartup(token);
+            await _startup.WaitAsync(token);
             foreach (string file in files)
             {
                 token.ThrowIfCancellationRequested();
@@ -112,6 +124,11 @@ internal sealed class LaunchRequests
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to open the projects that Beutl was started with.");
+        }
+        finally
+        {
+            if (entered)
+                _projectGate.Release();
         }
     }
 }

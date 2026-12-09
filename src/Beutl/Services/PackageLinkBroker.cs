@@ -19,9 +19,10 @@ internal sealed partial class PackageLinkBroker : IDisposable
     // A message is a link or a window request, whose arguments can be longer than a link.
     private const int MaxMessageLength = 64 * 1024;
     private const string WindowRequestKind = "window";
-    // How long a start waits for the answer to its window request, longer than WindowAnswerTimeout, so that it hears the
-    // answer and does not start by itself while a window opens for it.
-    private static readonly TimeSpan s_windowReplyTimeout = TimeSpan.FromSeconds(8);
+    // How long a start waits for the answer to its window request. Much longer than WindowAnswerTimeout: once the application
+    // has taken the request, the answer comes after the window is made, which takes a few seconds on a slow machine, and a
+    // start that stopped listening would go on by itself while a window opens for it.
+    private static readonly TimeSpan s_windowReplyTimeout = TimeSpan.FromSeconds(30);
     private readonly NamedPipeServerStream _pipe;
     private readonly IDisposable _instance;
     private readonly CancellationTokenSource _cancellation = new();
@@ -30,6 +31,7 @@ internal sealed partial class PackageLinkBroker : IDisposable
     private readonly Task _listener;
     private Action<string>? _handler;
     private Func<WindowRequest, Task<LaunchAnswer>>? _windowHandler;
+    private Func<LaunchAnswer>? _lateWindowAnswer;
 
     internal static string PipeName => ResolvePipeName(
         CreatePipeName(Environment.UserName, BeutlEnvironment.GetHomeDirectoryPath(), AppContext.BaseDirectory),
@@ -114,8 +116,13 @@ internal sealed partial class PackageLinkBroker : IDisposable
     }
 
     // Called on the listener's thread with each window request, once the application can answer them. Until then a request is
-    // answered with Starting, and the start that sent it asks again.
-    public void SetWindowHandler(Func<WindowRequest, Task<LaunchAnswer>> handler) => Volatile.Write(ref _windowHandler, handler);
+    // answered with Starting, and the start that sent it asks again. lateAnswer tells what to answer when handler has not
+    // taken the request within WindowAnswerTimeout; Refused without it.
+    public void SetWindowHandler(Func<WindowRequest, Task<LaunchAnswer>> handler, Func<LaunchAnswer>? lateAnswer = null)
+    {
+        Volatile.Write(ref _lateWindowAnswer, lateAnswer);
+        Volatile.Write(ref _windowHandler, handler);
+    }
 
     // Asks the process that owns the pipe for a window for a start with arguments. Null when it gave no answer: nothing
     // listens, it timed out, or it is a Beutl that does not know window requests and drops them.
@@ -322,8 +329,8 @@ internal sealed partial class PackageLinkBroker : IDisposable
         return true;
     }
 
-    // The application decides on its UI thread, which may be busy. If it does not take the request in time, the start that sent
-    // it goes on by itself, and the request can no longer be taken: a window opens only for a start that is told so.
+    // The application decides on its UI thread, which may be busy. If it does not take the request in time, the request can no
+    // longer be taken, and the start is told what lateAnswer says: a window opens only for a start that is told so.
     private async Task<LaunchAnswer> AnswerWindowRequestAsync(WindowRequest request)
     {
         if (Volatile.Read(ref _windowHandler) is not { } handler)
@@ -348,7 +355,7 @@ internal sealed partial class PackageLinkBroker : IDisposable
             catch (TimeoutException)
             {
                 if (request.TryGiveUp())
-                    return LaunchAnswer.Refused;
+                    return Volatile.Read(ref _lateWindowAnswer)?.Invoke() ?? LaunchAnswer.Refused;
             }
 
             // It was taken just in time, and is being answered.
