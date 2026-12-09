@@ -60,6 +60,8 @@ public sealed class TestApp : Application
                 Beutl.Controls.ControlConfiguration.SetConfiguration(window, Configuration);
         };
         AvaloniaXamlLoader.Load(this);
+        // The app's AppIconService does this with the setting's icon; the tests start with the default, dark one.
+        Beutl.Services.AppIconAssets.Apply(Resources, Beutl.Services.AppIconVariant.Dark);
         App.RegisterBundledEngineFonts(Fonts);
     }
 

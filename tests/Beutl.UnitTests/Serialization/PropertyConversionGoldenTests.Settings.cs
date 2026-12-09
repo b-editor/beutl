@@ -22,6 +22,7 @@ public partial class PropertyConversionGoldenTests
         {
             ["View"] = CoreSerializer.SerializeToJsonObject(new ViewConfig
             {
+                AppIcon = { Value = AppIconMode.FollowTheme },
                 UICulture = { Value = CultureInfo.GetCultureInfo("ja-JP") },
                 WindowPosition = { Value = (10, 20) },
                 WindowSize = { Value = (800, 600) },

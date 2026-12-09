@@ -478,6 +478,15 @@
   <data name="Theme" xml:space="preserve">
     <value>테마</value>
   </data>
+  <data name="AppIcon" xml:space="preserve">
+    <value>앱 아이콘</value>
+  </data>
+  <data name="AppIcon_Description" xml:space="preserve">
+    <value>Beutl 자체의 아이콘입니다. '테마 따르기'는 밝은 테마에서는 밝은 아이콘을, 그 외에는 어두운 아이콘을 사용합니다.</value>
+  </data>
+  <data name="AppIcon_FollowTheme" xml:space="preserve">
+    <value>테마 따르기</value>
+  </data>
   <data name="ThirdPartyLicenses" xml:space="preserve">
     <value>타사 라이선스</value>
   </data>

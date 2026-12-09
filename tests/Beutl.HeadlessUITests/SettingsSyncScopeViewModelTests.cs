@@ -604,6 +604,8 @@ public sealed class SettingsSyncScopeViewModelTests
         {
             Assert.That(SettingsSyncValueFormatter.Format("Editor.SeekOnTimelineClick", JsonValue.Create(true)), Is.EqualTo(Strings.On));
             Assert.That(SettingsSyncValueFormatter.Format("Editor.SeekOnTimelineClick", JsonValue.Create(false)), Is.EqualTo(Strings.Off));
+            Assert.That(SettingsSyncValueFormatter.Format("View.AppIcon", JsonValue.Create(2)),
+                Is.EqualTo(SettingsStrings.AppIcon_FollowTheme));
             Assert.That(SettingsSyncValueFormatter.Format("Editor.TimelineLayerSize", JsonValue.Create(40)),
                 Is.EqualTo(SettingsStrings.TimelineLayerSize_Medium));
             // The server can write a whole number with a fraction.

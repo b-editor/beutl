@@ -45,6 +45,16 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             })
             .DisposeWith(_disposables);
 
+        AppIcon = SettingsPageBinding.Bind(
+            _config.AppIcon.GetObservable().Select(mode => (int)mode),
+            index =>
+            {
+                // The -1 of a transient no-selection, or of a value a newer build wrote, is no choice.
+                if (Enum.IsDefined((AppIconMode)index))
+                    _config.AppIcon.Value = (AppIconMode)index;
+            },
+            _disposables);
+
         // The combo box matches items by CultureInfo equality, so a stored es-MX has to be mapped
         // onto the neutral "es" entry or the box renders with nothing selected. Skip(1) keeps that
         // display-only mapping from being written back as if the user had chosen it.
@@ -125,6 +135,9 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
     public ObservableCollection<ThemeDescriptor> AvailableThemes { get; } = new();
 
     public ReactiveProperty<ThemeDescriptor?> SelectedThemeDescriptor { get; }
+
+    // The index of the setting's AppIconMode in the combo box.
+    public ReactiveProperty<int> AppIcon { get; }
 
     public ReactiveProperty<CultureInfo> SelectedLanguage { get; }
 

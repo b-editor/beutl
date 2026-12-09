@@ -50,6 +50,7 @@ public sealed class App : Application
     private static readonly ILogger s_logger = Log.CreateLogger<App>();
     private FluentAvaloniaTheme? _theme;
     private ThemeService? _themeService;
+    private AppIconService? _appIconService;
     private AppRuntime? _runtime;
     private MainWindows? _windows;
     // Of the first window, until that window is made.
@@ -122,6 +123,10 @@ public sealed class App : Application
 #if DEBUG
         this.AttachDeveloperTools();
 #endif
+        // Before the first window opens, so that it opens with its icon. The OS integrations wait for ThemeService's
+        // first apply below.
+        _appIconService = new AppIconService(this, view, AppIconPlatformIntegrations.ForCurrentOS());
+        _appIconService.Start();
         RegisterBundledEngineFonts(_fonts);
         MainViewModel first = GetFirstViewModel();
         _startUp = GetRuntime().RunStartupTasks(first);

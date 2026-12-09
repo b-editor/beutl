@@ -13,6 +13,14 @@ public enum RecentProjectsLayout
     List,
 }
 
+// Which app icon Beutl shows: the dark tile, the light one, or the one that matches the theme's light or dark look.
+public enum AppIconMode
+{
+    Dark,
+    Light,
+    FollowTheme,
+}
+
 // Settings this section no longer has, dropped rather than kept as unknown members: ShowStorageServices (the file
 // browser always shows the registered storage services) and ShowExactBoundaries (the preview does not draw the
 // selection's outline).
@@ -35,6 +43,10 @@ public sealed partial class ViewConfig : ConfigurationBase
     [NotAutoSerialized]
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string> Theme { get; } = Property.CreateValue(DefaultThemeId);
+
+    // The icon of Beutl's windows, title bars and Information page, and on macOS of the Dock while Beutl runs.
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<AppIconMode> AppIcon { get; } = Property.CreateValue(AppIconMode.Dark);
 
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<CultureInfo> UICulture { get; } = Property.CreateValue(CultureInfo.InstalledUICulture);
@@ -184,7 +196,7 @@ public sealed partial class ViewConfig : ConfigurationBase
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);
-        if (args.PropertyName is nameof(Theme) or nameof(UICulture) or nameof(UseCustomAccentColor) or nameof(CustomAccentColor) or nameof(RecentProjectsLayout) or nameof(IsProjectListExpanded) or nameof(ProjectListWidth) or nameof(UseNativeContextMenus) or nameof(ReduceMotion) or nameof(LastOpenedProjectFile) or nameof(LastProjectTemplate))
+        if (args.PropertyName is nameof(Theme) or nameof(AppIcon) or nameof(UICulture) or nameof(UseCustomAccentColor) or nameof(CustomAccentColor) or nameof(RecentProjectsLayout) or nameof(IsProjectListExpanded) or nameof(ProjectListWidth) or nameof(UseNativeContextMenus) or nameof(ReduceMotion) or nameof(LastOpenedProjectFile) or nameof(LastProjectTemplate))
         {
             OnChanged();
         }

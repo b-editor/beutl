@@ -474,6 +474,15 @@
   <data name="Theme" xml:space="preserve">
     <value>テーマ</value>
   </data>
+  <data name="AppIcon" xml:space="preserve">
+    <value>アプリのアイコン</value>
+  </data>
+  <data name="AppIcon_Description" xml:space="preserve">
+    <value>Beutl 自身のアイコンです。「テーマに合わせる」では、ライトテーマのときはライトのアイコン、それ以外のときはダークのアイコンを使います。</value>
+  </data>
+  <data name="AppIcon_FollowTheme" xml:space="preserve">
+    <value>テーマに合わせる</value>
+  </data>
   <data name="ThirdPartyLicenses" xml:space="preserve">
     <value>サードパーティライセンス</value>
   </data>

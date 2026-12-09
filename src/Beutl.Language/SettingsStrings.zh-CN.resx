@@ -478,6 +478,15 @@
   <data name="Theme" xml:space="preserve">
     <value>主题</value>
   </data>
+  <data name="AppIcon" xml:space="preserve">
+    <value>应用图标</value>
+  </data>
+  <data name="AppIcon_Description" xml:space="preserve">
+    <value>Beutl 自身显示的图标。“跟随主题”在浅色主题下使用浅色图标，其他情况下使用深色图标。</value>
+  </data>
+  <data name="AppIcon_FollowTheme" xml:space="preserve">
+    <value>跟随主题</value>
+  </data>
   <data name="ThirdPartyLicenses" xml:space="preserve">
     <value>第三方许可证</value>
   </data>

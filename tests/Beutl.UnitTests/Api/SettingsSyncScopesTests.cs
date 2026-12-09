@@ -47,7 +47,7 @@ public class SettingsSyncScopesTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(Count(SettingSyncScope.Shared), Is.EqualTo(46));
+            Assert.That(Count(SettingSyncScope.Shared), Is.EqualTo(47));
             Assert.That(Count(SettingSyncScope.PerEnvironment), Is.EqualTo(27));
             Assert.That(Count(SettingSyncScope.NotSynced), Is.EqualTo(36));
         });

@@ -20,6 +20,13 @@ internal static class SettingsSyncValueFormatter
     private static readonly Dictionary<string, Func<JsonNode?, string?>> s_formatters = new(StringComparer.Ordinal)
     {
         ["View.Theme"] = value => ReadString(value) is { } id ? ThemeRegistry.Resolve(id)?.DisplayName : null,
+        ["View.AppIcon"] = EnumName<AppIconMode>(mode => mode switch
+        {
+            AppIconMode.Dark => SettingsStrings.Dark,
+            AppIconMode.Light => SettingsStrings.Light,
+            AppIconMode.FollowTheme => SettingsStrings.AppIcon_FollowTheme,
+            _ => null,
+        }),
         ["View.UICulture"] = FormatCulture,
         ["Editor.TimelineLayerSize"] = EnumName<TimelineLayerSize>(size => size switch
         {
