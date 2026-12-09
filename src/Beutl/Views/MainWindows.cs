@@ -57,6 +57,9 @@ internal sealed class MainWindows : IDisposable
     // Completes once a main window has opened.
     public Task Opened => _opened.Task;
 
+    // Whether another window would open (AppRuntime.CanOpenWindow).
+    public bool CanOpenWindow => _runtime.CanOpenWindow;
+
     public bool TryOpen([NotNullWhen(true)] out MainViewModel? opened) => TryOpen(null, out opened);
 
     // Opens another main window, with projects of its own and the start screen, beside the window it is opened from. That is
@@ -200,9 +203,28 @@ internal sealed class MainWindows : IDisposable
             window.DataContext = null;
             viewModel.Dispose();
         };
-        WindowPlacement.PlaceBeside(
-            window, entry.Window, _windows.Select(static other => other.Window).Concat(entry.SceneWindows).Where(other => other != window));
+        // One that opens again with its project goes where it was, and any other beside the main window.
+        IEnumerable<Window> others = _windows.Select(static other => other.Window).Concat(entry.SceneWindows).Where(other => other != window);
+        SavedWindowBounds? saved = scene.Saved?.Bounds;
+        if (scene.Saved is not null)
+            WindowPlacement.PlaceSaved(window, saved, entry.Window, others);
+        else
+            WindowPlacement.PlaceBeside(window, entry.Window, others);
+
+        // One that the user opens takes the keyboard, as any new window does. One that opens again with its project leaves it to
+        // the main window, where the user opened the project, and the user goes to it as to any other window.
+        bool mainWasActive = entry.Window.IsActive;
+        bool showActivated = window.ShowActivated;
+        if (scene.Saved is not null)
+            window.ShowActivated = false;
         window.Show();
+        window.ShowActivated = showActivated;
+        WindowPlacement.ApplySavedState(window, saved);
+        // Windows activates a window that it maximizes, with no way to keep it in the background. The project opened in the
+        // main window, which keeps the keyboard.
+        if (scene.Saved is not null && mainWasActive && !entry.Window.IsActive)
+            entry.Window.Activate();
+
         return window;
     }
 
@@ -369,6 +391,45 @@ internal sealed class MainWindows : IDisposable
 
         BringToFront(entry.Window);
         return entry.ViewModel.IsClosing ? null : entry;
+    }
+
+    // Shows the project at file for a start of Beutl that was given it (#5308): in the window that has it, or else in the window
+    // used last when it shows the start screen, or else in another one that does, or else in a new window, which comes to the
+    // front as the others do. A file that is missing or cannot be read is reported there, as Open Project reports it.
+    public async Task OpenProjectAsync(string file)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        MainWindowEntry? entry = FindWindowFor(file);
+        if (entry is null)
+        {
+            if (!TryOpen(out MainViewModel? opened))
+                return;
+
+            entry = _windows.Find(other => ReferenceEquals(other.ViewModel, opened))!;
+        }
+
+        BringToFront(entry.Window);
+        try
+        {
+            await entry.ViewModel.ProjectService.OpenProject(file);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to open a project that Beutl was started with. File: {File}", file);
+            await ex.Handle(entry.ViewModel.Services.GetRequiredService<INotificationService>());
+        }
+    }
+
+    // A window that is still opening the project is not found here. It shows the project all the same, as the window found
+    // asks it to (LoadedProjects.RequestedElsewhere).
+    private MainWindowEntry? FindWindowFor(string file)
+    {
+        MainWindowEntry[] open = [.. _windows.Where(entry => _runtime.IsOpen(entry.ViewModel) && !entry.ViewModel.IsClosing)];
+        return Array.Find(open, entry => entry.ViewModel.ProjectService.Sessions.Find(file) is not null)
+               ?? Array.Find(open, entry => ReferenceEquals(entry.ViewModel, _runtime.LastUsedWindow) && ShowsStartScreen(entry))
+               ?? Array.Find(open, ShowsStartScreen);
+
+        static bool ShowsStartScreen(MainWindowEntry entry) => entry.ViewModel.ProjectList.ShowsStartScreen.Value;
     }
 
     // Opens what a beutl:// link asks for, in the window used last.

@@ -20,30 +20,34 @@ public sealed class Startup
     private ProjectService? _projectService;
     private EditorService? _editorService;
     private Func<bool>? _isWindowOpen;
+    // Opens another main window beside the first one and returns its project service, or null when none opens.
+    private Func<ProjectService?>? _openWindow;
 
     public Startup(BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService)
-        : this(apiApp, editorService.AppServices, projectService, editorService, static () => true)
+        : this(apiApp, editorService.AppServices, projectService, editorService, static () => true, static () => null)
     {
     }
 
-    // isWindowOpen says whether the window of the services is still open, on the UI thread.
+    // isWindowOpen says whether the window of the services is still open, and openWindow opens another one beside it for the
+    // projects that come back after a crash, both on the UI thread.
     internal Startup(
         BeutlApiApplication apiApp, IServiceProvider appServices, ProjectService projectService, EditorService editorService,
-        Func<bool> isWindowOpen)
+        Func<bool> isWindowOpen, Func<ProjectService?> openWindow)
         : this(apiApp, projectService, editorService,
-            appServices.GetRequiredService<GlobalConfiguration>().LastStartedVersion, isWindowOpen, appServices)
+            appServices.GetRequiredService<GlobalConfiguration>().LastStartedVersion, isWindowOpen, appServices, openWindow)
     {
     }
 
     internal Startup(
         BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService, string lastStartedVersion,
-        Func<bool>? isWindowOpen = null, IServiceProvider? appServices = null)
+        Func<bool>? isWindowOpen = null, IServiceProvider? appServices = null, Func<ProjectService?>? openWindow = null)
     {
         _apiApp = apiApp;
         _appServices = appServices ?? editorService.AppServices;
         _projectService = projectService;
         _editorService = editorService;
         _isWindowOpen = isWindowOpen ?? (static () => true);
+        _openWindow = openWindow ?? (static () => null);
         IsAppUpgrade = NuGetVersion.TryParse(lastStartedVersion, out var previous) && NuGetVersion.Parse(BeutlApplication.Version) > previous;
         Initialize();
     }
@@ -65,6 +69,7 @@ public sealed class Startup
         _projectService = null;
         _editorService = null;
         _isWindowOpen = null;
+        _openWindow = null;
     }
 
     public async Task WaitAll()
@@ -113,7 +118,7 @@ public sealed class Startup
         Register(() => new LoadSideloadExtensionTask(_apiApp.GetResource<PackageManager>(), this));
         Register(() => new LoadDevelopmentExtensionTask(_apiApp.GetResource<PackageManager>(), this));
         Register(() => new AfterLoadingExtensionsTask(this));
-        Register(() => new RestoreLastProjectTask(this, _projectService!, _isWindowOpen!));
+        Register(() => new RestoreLastProjectTask(this, _projectService!, _isWindowOpen!, _openWindow!));
         Register(() => new CheckForUpdatesTask(_apiApp, _appServices));
         Register(() => new CheckForPackageUpdatesTask(this, _apiApp.GetResource<PackageManager>(), _apiApp));
     }

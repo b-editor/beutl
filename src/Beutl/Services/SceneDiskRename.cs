@@ -396,7 +396,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
         // Best-effort sidecar updates after the core rename succeeded.
         MoveSceneViewState(newSceneFile, oldStem, newName);
         if (projectFile is not null)
-            ProjectViewState.UpdateSelectedScenePath(projectFile, current.SceneFile, newSceneFile);
+            ProjectViewState.UpdateRenamedScenePath(projectFile, current.SceneFile, newSceneFile);
 
         return DocumentRenameOutcome.Renamed;
     }
