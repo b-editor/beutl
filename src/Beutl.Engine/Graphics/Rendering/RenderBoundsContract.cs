@@ -1,11 +1,20 @@
 ﻿namespace Beutl.Graphics.Rendering;
 
+/// <summary>Both maps of a bounds contract, answered by an engine object instead of two bound delegates.</summary>
+internal interface IRenderBoundsMap
+{
+    Rect TransformBounds(Rect value);
+
+    Rect GetRequiredInputBounds(Rect value);
+}
+
 /// <summary>
 /// Declares conservative forward output bounds and backward required-input bounds for recorded work.
 /// </summary>
 public readonly struct RenderBoundsContract
 {
-    private readonly Func<Rect, Rect>? _transformBounds;
+    // A Func<Rect, Rect>, or an IRenderBoundsMap that answers both directions while _getRequiredInputBounds is null.
+    private readonly object? _transformBounds;
     private readonly Func<Rect, Rect>? _getRequiredInputBounds;
     private readonly object? _structuralIdentity;
 
@@ -18,6 +27,14 @@ public readonly struct RenderBoundsContract
         _transformBounds = transformBounds;
         _getRequiredInputBounds = getRequiredInputBounds;
         RequiresFullInput = requiresFullInput;
+        _structuralIdentity = structuralIdentity;
+    }
+
+    private RenderBoundsContract(IRenderBoundsMap map, object structuralIdentity)
+    {
+        _transformBounds = map;
+        _getRequiredInputBounds = null;
+        RequiresFullInput = false;
         _structuralIdentity = structuralIdentity;
     }
 
@@ -124,11 +141,26 @@ public readonly struct RenderBoundsContract
             RenderBoundsStructuralIdentity.CreateFullInput(transformBounds));
     }
 
+    /// <summary>Creates a contract an engine object answers, under an identity its caller computed once.</summary>
+    /// <remarks>
+    /// For a scope recorded on every frame: the <typeparamref name="TState"/> factories bind a delegate to each map
+    /// and box a new identity per call. The identity must be what <see cref="Create{TState}"/> would compute for the
+    /// same maps, so plan caching sees no difference.
+    /// </remarks>
+    internal static RenderBoundsContract Create(IRenderBoundsMap map, object structuralIdentity)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(structuralIdentity);
+        return new RenderBoundsContract(map, structuralIdentity);
+    }
+
     public Rect TransformBounds(Rect inputBounds)
     {
         ThrowIfNotInitialized();
         RenderRectValidation.ThrowIfInvalidInput(inputBounds, nameof(inputBounds));
-        Rect result = _transformBounds!(inputBounds);
+        Rect result = _transformBounds is IRenderBoundsMap map
+            ? map.TransformBounds(inputBounds)
+            : ((Func<Rect, Rect>)_transformBounds!)(inputBounds);
         RenderRectValidation.ThrowIfInvalidResult(result, "The forward bounds mapping returned an invalid rectangle.");
         return result;
     }
@@ -137,10 +169,17 @@ public readonly struct RenderBoundsContract
     {
         ThrowIfNotInitialized();
         RenderRectValidation.ThrowIfInvalidInput(requestedOutputBounds, nameof(requestedOutputBounds));
-        Rect result = _getRequiredInputBounds!(requestedOutputBounds);
+        Rect result = _getRequiredInputBounds is { } getRequiredInputBounds
+            ? getRequiredInputBounds(requestedOutputBounds)
+            : ((IRenderBoundsMap)_transformBounds!).GetRequiredInputBounds(requestedOutputBounds);
         RenderRectValidation.ThrowIfInvalidResult(result, "The backward bounds mapping returned an invalid rectangle.");
         return result;
     }
+
+    private bool IsInitialized
+        => _structuralIdentity is not null
+           && (_transformBounds is IRenderBoundsMap
+               || (_transformBounds is not null && _getRequiredInputBounds is not null));
 
     internal object StructuralIdentity
     {
@@ -153,7 +192,7 @@ public readonly struct RenderBoundsContract
 
     internal void ThrowIfUninitialized(string parameterName)
     {
-        if (_transformBounds is null || _getRequiredInputBounds is null || _structuralIdentity is null)
+        if (!IsInitialized)
         {
             throw new ArgumentException(
                 "default(RenderBoundsContract) is uninitialized; use Identity, FullInput, Create, or CreateFullInput.",
@@ -163,7 +202,7 @@ public readonly struct RenderBoundsContract
 
     private void ThrowIfNotInitialized()
     {
-        if (_transformBounds is null || _getRequiredInputBounds is null || _structuralIdentity is null)
+        if (!IsInitialized)
         {
             throw new InvalidOperationException(
                 "default(RenderBoundsContract) is uninitialized; use Identity, FullInput, Create, or CreateFullInput.");

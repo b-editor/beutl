@@ -57,22 +57,20 @@ internal sealed partial class RenderRequestExecutor
                             : null);
                 }
 
-                ExecuteReplayIsland(
-                    fragment,
-                    () =>
+                ExecutionIsland island = _executionLedger.Begin(fragment);
+                RenderExecutionSessionToken token = CreateExecutionSessionToken();
+                token.RunAndComplete(
+                    (Token: token, Destination: destination, Replay: replay),
+                    static state =>
                     {
-                        RenderExecutionSessionToken token = CreateExecutionSessionToken();
-                        token.RunAndComplete(
-                            () =>
-                            {
-                                using (destination.BeginDirectExecution(token))
-                                {
-                                    replay(new EngineDirectRenderSession(
-                                        token,
-                                        destination));
-                                }
-                            });
+                        using (state.Destination.BeginDirectExecution(state.Token))
+                        {
+                            state.Replay(new EngineDirectRenderSession(
+                                state.Token,
+                                state.Destination));
+                        }
                     });
+                _executionLedger.Complete(island);
                 return true;
             }
             finally
@@ -135,15 +133,14 @@ internal sealed partial class RenderRequestExecutor
                         "A directly executed compiled Shader run requires exactly one materialized input.");
                 }
 
-                MaterializedRenderValue input = inputs[0];
-                ExecuteReplayIsland(
-                    fragment,
-                    () => ExecuteCompiledShaderRunProgram(
-                        run,
-                        input,
-                        ShaderRunDestination.ForDirect(destination, directPlan),
-                        directPlan.OutputBounds,
-                        directPlan.RequiredRegion));
+                ExecutionIsland runIsland = _executionLedger.Begin(fragment);
+                ExecuteCompiledShaderRunProgram(
+                    run,
+                    inputs[0],
+                    ShaderRunDestination.ForDirect(destination, directPlan),
+                    directPlan.OutputBounds,
+                    directPlan.RequiredRegion);
+                _executionLedger.Complete(runIsland);
                 return true;
             }
             finally

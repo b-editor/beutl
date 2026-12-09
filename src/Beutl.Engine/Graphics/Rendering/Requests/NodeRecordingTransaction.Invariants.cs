@@ -9,16 +9,16 @@ internal sealed partial class NodeRecordingTransaction
         {
             HashSet<RenderFragmentReference> reachable = scratch.Reachable;
             HashSet<RenderFragmentReference> fanOutRestricted = scratch.FanOutRestricted;
-            foreach (RenderFragmentReference publication in _publications)
+            foreach (RenderFragmentReference publication in Publications)
                 reachable.Add(publication);
 
             // A fragment's inputs are already owned when it is created and a child's entries are absorbed at
-            // its commit, so _fragments is in creation order. Nothing recorded earlier can make a later entry
+            // its commit, so Fragments is in creation order. Nothing recorded earlier can make a later entry
             // reachable, which is what lets one backward sweep settle reachability and fan-out together.
             bool fanOutViolation = false;
-            for (int index = _fragments.Count - 1; index >= 0; index--)
+            for (int index = Fragments.Count - 1; index >= 0; index--)
             {
-                RenderFragmentReference reference = _fragments[index].Reference;
+                RenderFragmentReference reference = Fragments[index].Reference;
                 if (!reachable.Contains(reference))
                     continue;
 
@@ -36,7 +36,7 @@ internal sealed partial class NodeRecordingTransaction
             if (_hasOwnTargetEffectFragment)
                 ValidateNoOrphanedTargetEffects(reachable);
 
-            foreach (RenderFragmentReference publication in _publications)
+            foreach (RenderFragmentReference publication in Publications)
             {
                 if (!publication.AllowsFanOut && !fanOutRestricted.Add(publication))
                     fanOutViolation = true;
@@ -76,7 +76,7 @@ internal sealed partial class NodeRecordingTransaction
     private void ValidateNoOrphanedTargetEffects(
         HashSet<RenderFragmentReference> reachable)
     {
-        foreach (RecordedRenderFragmentEntry entry in _fragments)
+        foreach (RecordedRenderFragmentEntry entry in Fragments)
         {
             RenderFragmentReference reference = entry.Reference;
             if (!ReferenceEquals(entry.Origin, _origin)

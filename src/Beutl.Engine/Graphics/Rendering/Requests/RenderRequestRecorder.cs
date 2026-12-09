@@ -6,11 +6,19 @@ namespace Beutl.Graphics.Rendering.Requests;
 
 internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
 {
+    // A frame's recording puts every node in these sets and drops them, so a thread keeps two to reuse. The cap
+    // keeps one huge scene from pinning its buckets for the life of the thread.
+    private const int NodeSetPoolLimit = 2;
+    private const int RecycledNodeSetSizeLimit = 1 << 16;
+
     private static readonly ConditionalWeakTable<RenderNode, RenderNodeCacheIdentity> s_cacheIdentities = new();
     private readonly RecordedRenderGraphBuilder _builder;
     private readonly List<PendingRenderCacheCandidate> _pendingCacheCandidates = [];
-    private readonly HashSet<RenderNode> _cacheCandidateNodes = new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<RenderNode> _preparedNodes = new(ReferenceEqualityComparer.Instance);
+
+    // Rented for the recording and returned empty when Record ends, then nulled so nothing reads a set that
+    // another recorder holds by then.
+    private HashSet<RenderNode>? _cacheCandidateNodes = RecordingCollectionPool<RenderNode>.RentSet();
+    private HashSet<RenderNode>? _preparedNodes = RecordingCollectionPool<RenderNode>.RentSet();
     private readonly Dictionary<object, ImmutableArray<RenderFragmentReference>> _sharedSubtrees = new(ReferenceEqualityComparer.Instance);
     private bool _recorded;
 
@@ -58,6 +66,13 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
                 Request.Fail(ex);
             Request.Options.Owner.ThrowIfFailed();
             throw;
+        }
+        finally
+        {
+            RecordingCollectionPool<RenderNode>.Return(_preparedNodes, RecycledNodeSetSizeLimit, NodeSetPoolLimit);
+            _preparedNodes = null;
+            RecordingCollectionPool<RenderNode>.Return(_cacheCandidateNodes, RecycledNodeSetSizeLimit, NodeSetPoolLimit);
+            _cacheCandidateNodes = null;
         }
     }
 
@@ -227,7 +242,8 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
     /// </remarks>
     private void PrepareForRequest(RenderNode node)
     {
-        if (!_preparedNodes.Add(node))
+        HashSet<RenderNode> preparedNodes = _preparedNodes ?? throw RecordingEnded();
+        if (!preparedNodes.Add(node))
             return;
 
         try
@@ -236,10 +252,13 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         }
         catch
         {
-            _preparedNodes.Remove(node);
+            preparedNodes.Remove(node);
             throw;
         }
     }
+
+    private static InvalidOperationException RecordingEnded()
+        => new("The render request recorder has finished recording.");
 
     private RenderRecordingFamily.Scope EnterNode(RenderNode node)
         => Request.Options.Owner.RecordingFamily.Enter(node);
@@ -255,7 +274,7 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
 
         // A node reachable from several parents offers its cache once; later recordings render uncached, which
         // costs work, not correctness.
-        if (!_cacheCandidateNodes.Add(node))
+        if (!(_cacheCandidateNodes ?? throw RecordingEnded()).Add(node))
             return;
 
         RenderNodeCacheIdentity identity = s_cacheIdentities.GetValue(

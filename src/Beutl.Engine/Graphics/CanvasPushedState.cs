@@ -44,10 +44,10 @@ public partial class ImmediateCanvas
         {
             public override void Pop(ImmediateCanvas canvas)
             {
-                canvas._sharedFillPaint.Reset();
-                canvas._sharedFillPaint.BlendMode = Invert ? SKBlendMode.DstOut : SKBlendMode.DstIn;
+                canvas.SharedFillPaint.Reset();
+                canvas.SharedFillPaint.BlendMode = Invert ? SKBlendMode.DstOut : SKBlendMode.DstIn;
 
-                canvas.Canvas.SaveLayer(canvas._sharedFillPaint);
+                canvas.Canvas.SaveLayer(canvas.SharedFillPaint);
                 using (SKPaint maskPaint = Paint)
                 {
                     canvas.Canvas.DrawPaint(maskPaint);

@@ -15,7 +15,7 @@ public partial class ImmediateCanvas
         VerifyNativeTargetOperation();
         PrepareBlitPaint(antialias: true);
 
-        Canvas.DrawSurface(surface, point.X, point.Y, GetPointBlitSampling(), _sharedFillPaint);
+        Canvas.DrawSurface(surface, point.X, point.Y, GetPointBlitSampling(), SharedFillPaint);
 
         if (!CanConsumeWithoutFlush(surface))
         {
@@ -38,7 +38,7 @@ public partial class ImmediateCanvas
         renderTarget.PrepareBackendForSkiaSampling();
         PrepareBlitPaint(antialias: true);
 
-        Canvas.DrawSurface(renderTarget.Value, point.X, point.Y, GetPointBlitSampling(), _sharedFillPaint);
+        Canvas.DrawSurface(renderTarget.Value, point.X, point.Y, GetPointBlitSampling(), SharedFillPaint);
 
         if (flushSource)
         {
@@ -74,9 +74,9 @@ public partial class ImmediateCanvas
     /// <summary>Resets the shared fill paint for a raw blit: no brush, the direct blend mode and the given edge mode.</summary>
     private void PrepareBlitPaint(bool antialias)
     {
-        _sharedFillPaint.Reset();
-        ApplyDirectPaintState(_sharedFillPaint);
-        _sharedFillPaint.IsAntialias = antialias;
+        SharedFillPaint.Reset();
+        ApplyDirectPaintState(SharedFillPaint);
+        SharedFillPaint.IsAntialias = antialias;
     }
 
     public void DrawRenderTargetScaled(RenderTarget renderTarget, Rect dest)
@@ -189,7 +189,7 @@ public partial class ImmediateCanvas
                 source,
                 destination,
                 new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None),
-                _sharedFillPaint);
+                SharedFillPaint);
         }
     }
 
@@ -257,7 +257,7 @@ public partial class ImmediateCanvas
         PrepareBlitPaint(antialias: true);
 
         var src = SKRect.Create(image.Width, image.Height);
-        Canvas.DrawImage(image, src, dest.ToSKRect(), s_compositeSampling, _sharedFillPaint);
+        Canvas.DrawImage(image, src, dest.ToSKRect(), s_compositeSampling, SharedFillPaint);
     }
 
     // Draw a surface into its own logical footprint (pixel size / density) at the given origin.
@@ -273,7 +273,7 @@ public partial class ImmediateCanvas
             SKImage image = snapshot.Image;
             var src = SKRect.Create(image.Width, image.Height);
             var dest = SKRect.Create((float)origin.X, (float)origin.Y, image.Width / scale, image.Height / scale);
-            Canvas.DrawImage(image, src, dest, s_compositeSampling, _sharedFillPaint);
+            Canvas.DrawImage(image, src, dest, s_compositeSampling, SharedFillPaint);
         }
 
         if (!CanConsumeWithoutFlush(surface))

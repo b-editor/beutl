@@ -130,6 +130,82 @@ public sealed class ValueReplaySafetyTests
         Assert.That(() => renderer.Rasterize().Dispose(), Throws.Nothing);
     }
 
+    // A transform scope answers its scale contract through one engine object. The backward map is what carries a
+    // replay's demand to an unbounded input, and no rendering test reaches it through a transform on its own.
+    [Test]
+    public void TransformScope_MapsAnOutputDemandBackThroughItsScale()
+    {
+        Matrix enlarge = Matrix.CreateScale(4, 4);
+        var declaration = new RenderScopeAmbientTransform(enlarge, TransformOperator.Prepend, TargetDomain: null);
+        TargetScopeDescription scope = RenderScopeAmbientTransform.CreateScope(
+            declaration,
+            declaration.Resolve(Matrix.Identity),
+            capturesBackingTarget: false);
+
+        EffectiveScale demand = scope.Scale.MapOutputDemandToInput(EffectiveScale.At(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(demand, Is.EqualTo(TransformRenderNode.RescaleDemand(EffectiveScale.At(1), enlarge)));
+            Assert.That(demand, Is.EqualTo(EffectiveScale.At(4)), "A 4x enlargement asks its input for four times the density.");
+        });
+    }
+
+    // The walk reuses one visited set per thread. A set that came back holding the last walk's fragments would
+    // stop the next walk at the first of them and miss the dependency below it.
+    [Test]
+    public void TargetDependencyWalk_AnswersAgainForFragmentsAnEarlierWalkVisited()
+    {
+        RenderFragmentReference command = Fragment(RenderFragmentKind.TargetCommand, [], payload: null);
+        RenderFragmentReference opacity = Fragment(RenderFragmentKind.Opacity, [command], payload: null);
+
+        bool first = RenderFragmentTargetDependency.HasExternalTargetDependency(opacity);
+        bool second = RenderFragmentTargetDependency.HasExternalTargetDependency(opacity);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.True);
+            Assert.That(second, Is.True, "The second walk must not see what the first one visited.");
+        });
+    }
+
+    // A walk that fails part-way still hands its set back emptied, so the next walk over the same fragments
+    // reaches the failing one again instead of stopping where the failed walk had been.
+    [Test]
+    public void TargetDependencyWalk_LeavesNothingBehindWhenItFails()
+    {
+        RenderFragmentReference malformedScope = Fragment(RenderFragmentKind.TargetScope, [], payload: new object());
+        RenderFragmentReference opacity = Fragment(RenderFragmentKind.Opacity, [malformedScope], payload: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                () => RenderFragmentTargetDependency.HasExternalTargetDependency(opacity),
+                Throws.InstanceOf<InvalidCastException>());
+            Assert.That(
+                () => RenderFragmentTargetDependency.HasExternalTargetDependency(opacity),
+                Throws.InstanceOf<InvalidCastException>(),
+                "A walk after a failed one must start from nothing.");
+        });
+    }
+
+    private static RenderFragmentReference Fragment(
+        RenderFragmentKind kind,
+        RenderFragmentReference[] inputs,
+        object? payload)
+        => new(
+            kind,
+            new Rect(0, 0, 8, 8),
+            EffectiveScale.Unbounded,
+            RenderValueCardinality.Single,
+            contributesValuesToTarget: true,
+            canBeUsedAsValueInput: true,
+            hasTargetEffects: kind != RenderFragmentKind.Opacity,
+            hasOpaqueExternalWork: false,
+            [.. inputs],
+            payload,
+            RenderFragmentHitTest.Bounds);
+
     private static RenderRequest CreateRequest(
         bool cacheEnabled,
         RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary)

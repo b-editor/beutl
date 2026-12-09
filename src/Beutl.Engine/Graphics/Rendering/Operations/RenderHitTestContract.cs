@@ -1,9 +1,16 @@
 ﻿namespace Beutl.Graphics.Rendering;
 
+/// <summary>A custom hit test answered by an engine object instead of a bound delegate.</summary>
+internal interface IRenderHitTestMap
+{
+    bool HitTest(RenderHitTestContext context, Point point);
+}
+
 public readonly struct RenderHitTestContract
 {
     private readonly RenderHitTestContractKind _kind;
-    private readonly Func<RenderHitTestContext, Point, bool>? _hitTest;
+    // A Func<RenderHitTestContext, Point, bool> or an IRenderHitTestMap.
+    private readonly object? _hitTest;
     private readonly object? _structuralIdentity;
 
     private RenderHitTestContract(RenderHitTestContractKind kind, object structuralIdentity)
@@ -16,6 +23,13 @@ public readonly struct RenderHitTestContract
     private RenderHitTestContract(
         Func<RenderHitTestContext, Point, bool> hitTest,
         object structuralIdentity)
+    {
+        _kind = RenderHitTestContractKind.Custom;
+        _hitTest = hitTest;
+        _structuralIdentity = structuralIdentity;
+    }
+
+    private RenderHitTestContract(IRenderHitTestMap hitTest, object structuralIdentity)
     {
         _kind = RenderHitTestContractKind.Custom;
         _hitTest = hitTest;
@@ -66,6 +80,17 @@ public readonly struct RenderHitTestContract
         return new RenderHitTestContract(
             binding.HitTest,
             RenderDescriptionValidation.StructuralIdentityOf(hitTest));
+    }
+
+    /// <summary>
+    /// Creates a hit test an engine object answers, under the identity <see cref="Custom{TState}"/> would give
+    /// the same test, which its caller computed once.
+    /// </summary>
+    internal static RenderHitTestContract Custom(IRenderHitTestMap hitTest, object structuralIdentity)
+    {
+        ArgumentNullException.ThrowIfNull(hitTest);
+        ArgumentNullException.ThrowIfNull(structuralIdentity);
+        return new RenderHitTestContract(hitTest, structuralIdentity);
     }
 
     /// <summary>
@@ -175,8 +200,11 @@ public readonly struct RenderHitTestContract
             RenderHitTestContractKind.None => false,
             RenderHitTestContractKind.OutputBounds => outputBounds.Contains(point),
             RenderHitTestContractKind.AnyInput => AnyInputAccepts(inputs, point),
-            RenderHitTestContractKind.Custom =>
-                _hitTest!(new RenderHitTestContext(outputBounds, inputs, resources), point),
+            RenderHitTestContractKind.Custom => _hitTest is IRenderHitTestMap map
+                ? map.HitTest(new RenderHitTestContext(outputBounds, inputs, resources), point)
+                : ((Func<RenderHitTestContext, Point, bool>)_hitTest!)(
+                    new RenderHitTestContext(outputBounds, inputs, resources),
+                    point),
             _ => throw new InvalidOperationException("The hit-test contract is invalid."),
         };
     }

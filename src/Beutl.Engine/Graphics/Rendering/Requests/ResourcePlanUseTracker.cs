@@ -13,13 +13,20 @@ internal sealed class ResourcePlanUseTracker
         _remainingUses = remainingUses;
     }
 
+    /// <param name="roots">The fragments the request publishes.</param>
+    /// <param name="cacheResolution">The cache decisions, whose hits prune the subtrees below them.</param>
+    /// <param name="capacity">
+    /// How many fragments the tracker may hold, usually the graph's fragment count, so a request does not grow the
+    /// dictionary step by step to its size.
+    /// </param>
     internal static ResourcePlanUseTracker Create(
         IReadOnlyList<RenderFragmentReference> roots,
-        RenderCacheResolution cacheResolution)
+        RenderCacheResolution cacheResolution,
+        int capacity = 0)
     {
         ArgumentNullException.ThrowIfNull(roots);
         var remainingUses = new Dictionary<RenderFragmentReference, int>(
-            roots.Count,
+            Math.Max(roots.Count, capacity),
             ReferenceEqualityComparer.Instance);
         foreach (RenderFragmentReference root in roots)
         {
