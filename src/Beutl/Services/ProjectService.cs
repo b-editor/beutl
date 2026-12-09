@@ -818,6 +818,7 @@ public sealed partial class ProjectService
             }
         }
 
+        RememberWindowProjects();
         _logger.LogInformation("Closed project. Project: {Project}", project.Uri);
         PublishTransitionCommitted(new ProjectTransitionCommit(
             closeIntent == ProjectCloseIntent.DiscardChanges ? ProjectSessionChange.Discarded : ProjectSessionChange.Closed,
@@ -992,6 +993,23 @@ public sealed partial class ProjectService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to update recent-project settings. File: {File}", file);
+        }
+
+        RememberWindowProjects();
+    }
+
+    // Writes down the projects that the windows show now, for crash recovery to open each in a window again. Only when one
+    // of them changes, and not when the user only goes to another window, as each change saves the settings file. The
+    // order is that of the windows then.
+    private void RememberWindowProjects()
+    {
+        try
+        {
+            _configuration.WindowProjectFiles.Replace([.. Sessions.Ledger.ShownProjectFiles]);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to update the projects of the windows to recover after a crash.");
         }
     }
 

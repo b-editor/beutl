@@ -50,6 +50,11 @@ internal sealed partial class LoadedProjects
     // The loaded projects of every window, those of the current one last.
     public IEnumerable<ProjectSession> Sessions => _registries.SelectMany(static registry => registry.Sessions);
 
+    // The files of the projects that the windows show, one for each window that shows one, in the order the windows were
+    // current, the current one last.
+    internal IEnumerable<string> ShownProjectFiles
+        => _registries.Select(static registry => registry.ActiveSession.Value?.FilePath).OfType<string>();
+
     // The services of the windows other than asking.
     internal IEnumerable<(ProjectService Projects, EditorService Editors)> GetServicesOfOthers(
         ProjectSessionRegistry asking)

@@ -84,7 +84,7 @@ Beutl.Utilities
   keys: AutoCommitOnClose, AutoCommitOnSave, EnableForNewProjects, GitExecutablePath, LargeMediaWarningThresholdMb, UseLfsWhenAvailable
 [Beutl.Configuration]:ViewConfig
   sealed
-  keys: CustomAccentColor, IsProjectListExpanded, IsWindowMaximized, LastOpenedProjectFile, LastProjectTemplate, PinnedToolTabs, ProjectListWidth, RecentFiles, RecentProjects, RecentProjectsLayout, ReduceMotion, Theme, UICulture, UseCustomAccentColor, UseNativeContextMenus
+  keys: CustomAccentColor, IsProjectListExpanded, IsWindowMaximized, LastOpenedProjectFile, LastProjectTemplate, PinnedToolTabs, ProjectListWidth, RecentFiles, RecentProjects, RecentProjectsLayout, ReduceMotion, Theme, UICulture, UseCustomAccentColor, UseNativeContextMenus, WindowProjectFiles
 [Beutl.Core]Beutl:BeutlApplication
   unsealed
   keys: ActiveProject, Id, Name, Projects

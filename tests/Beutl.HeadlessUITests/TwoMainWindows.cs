@@ -22,6 +22,7 @@ internal sealed class TwoMainWindows : IAsyncDisposable
     private readonly string[] _oldRecentProjects;
     private readonly string[] _oldRecentFiles;
     private readonly string? _oldLastOpened;
+    private readonly string[] _oldWindowProjects;
     private readonly bool _oldProjectListExpanded;
     private readonly List<HeldOpening> _heldOpenings = [];
 
@@ -36,6 +37,7 @@ internal sealed class TwoMainWindows : IAsyncDisposable
         _oldRecentProjects = [.. ViewConfig.RecentProjects];
         _oldRecentFiles = [.. ViewConfig.RecentFiles];
         _oldLastOpened = ViewConfig.LastOpenedProjectFile.Value;
+        _oldWindowProjects = [.. ViewConfig.WindowProjectFiles];
         _oldProjectListExpanded = ViewConfig.IsProjectListExpanded.Value;
         ViewConfig.RecentProjects.Clear();
 
@@ -181,6 +183,7 @@ internal sealed class TwoMainWindows : IAsyncDisposable
             ViewConfig.RecentProjects.Replace(_oldRecentProjects);
             ViewConfig.RecentFiles.Replace(_oldRecentFiles);
             ViewConfig.LastOpenedProjectFile.Value = _oldLastOpened;
+            ViewConfig.WindowProjectFiles.Replace(_oldWindowProjects);
             ViewConfig.IsProjectListExpanded.Value = _oldProjectListExpanded;
             HeadlessTestHelpers.Settle();
         }
