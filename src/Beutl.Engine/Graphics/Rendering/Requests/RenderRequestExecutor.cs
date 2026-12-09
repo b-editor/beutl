@@ -647,55 +647,9 @@ internal sealed partial class RenderRequestExecutor
 
                     return;
                 case RenderFragmentKind.Opacity:
-                    ExecuteReplayIsland(
-                        fragment,
-                        () =>
-                        {
-                            float opacity = ((OpacityRenderFragmentPayload)fragment.Payload!).Opacity;
-                            RenderFragmentReference child = fragment.Inputs.Single();
-                            using (destination.CanUseDirectOpacity
-                                   && !fragment.HasTargetEffects
-                                   && CanReplayWithDirectOpacity(child)
-                                ? destination.PushDirectOpacity(opacity)
-                                : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment)))
-                            {
-                                Replay(child, destination, callerScale);
-                            }
-                        });
-                    return;
                 case RenderFragmentKind.Blend:
-                    ExecuteReplayIsland(
-                        fragment,
-                        () =>
-                        {
-                            BlendMode blendMode =
-                                ((BlendRenderFragmentPayload)fragment.Payload!).BlendMode;
-                            RenderFragmentReference child = fragment.Inputs.Single();
-                            // DstOut leaves the destination unchanged for a transparent source,
-                            // so a replay-safe source can erase directly without a coverage-changing
-                            // intermediate layer. Any other non-destructive mode can also draw directly
-                            // when the child emits a single non-overlapping draw.
-                            bool useDirect =
-                                (blendMode == BlendMode.DstOut && CanReplayWithDirectDstOut(child))
-                                || (blendMode != BlendMode.DstOut
-                                    && !BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
-                                    && destination.CanUseDirectBlendMode
-                                    && !child.HasTargetEffects
-                                    && CanReplayWithDirectOpacity(child));
-                            using (useDirect
-                                ? destination.PushDirectBlendMode(blendMode)
-                                : destination.PushBlendMode(
-                                    blendMode,
-                                    BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
-                                        ? null
-                                        : ResolveSaveLayerBounds(fragment)))
-                            {
-                                Replay(child, destination, callerScale);
-                            }
-                        });
-                    return;
                 case RenderFragmentKind.OpacityMask:
-                    ExecuteReplayIsland(fragment, () => ReplayOpacityMask(fragment, destination, callerScale));
+                    ReplayIsland(fragment, destination, callerScale);
                     return;
                 case RenderFragmentKind.Layer:
                     if (fragment.ContributesValuesToTarget)
@@ -706,7 +660,7 @@ internal sealed partial class RenderRequestExecutor
                         _ = Materialize(fragment, destination);
                     return;
                 case RenderFragmentKind.TargetLayerScope:
-                    ExecuteReplayIsland(fragment, () => ReplayTargetLayerScope(fragment, destination, callerScale));
+                    ReplayIsland(fragment, destination, callerScale);
                     return;
                 case RenderFragmentKind.OpaqueSource:
                 case RenderFragmentKind.OpaqueCombine:
@@ -746,19 +700,102 @@ internal sealed partial class RenderRequestExecutor
                         return;
                     }
                 case RenderFragmentKind.TargetCommand:
-                    ExecuteReplayIsland(fragment, () => ExecuteTargetCommand(fragment, destination));
-                    return;
                 case RenderFragmentKind.RawTargetCommand:
-                    ExecuteReplayIsland(fragment, () => ExecuteRawTargetCommand(fragment, destination));
-                    return;
                 case RenderFragmentKind.TargetScope:
-                    ExecuteReplayIsland(fragment, () => ExecuteTargetScope(fragment, destination, callerScale));
-                    return;
                 case RenderFragmentKind.RawTargetScope:
-                    ExecuteReplayIsland(fragment, () => ExecuteRawTargetScope(fragment, destination, callerScale));
+                    ReplayIsland(fragment, destination, callerScale);
                     return;
                 default:
                     throw new InvalidOperationException("The recorded render-fragment kind is invalid.");
+            }
+        }
+
+        // The kinds that run as an execution island of their own. Kept out of ReplayCore, whose other branches
+        // would otherwise pay for a closure over its parameters on every replay.
+        private void ReplayIsland(
+            RenderFragmentReference fragment,
+            ImmediateCanvas destination,
+            EffectiveScale callerScale)
+        {
+            ExecutionIsland island = _executionLedger.Begin(fragment);
+            switch (fragment.Kind)
+            {
+                case RenderFragmentKind.Opacity:
+                    ReplayOpacity(fragment, destination, callerScale);
+                    break;
+                case RenderFragmentKind.Blend:
+                    ReplayBlend(fragment, destination, callerScale);
+                    break;
+                case RenderFragmentKind.OpacityMask:
+                    ReplayOpacityMask(fragment, destination, callerScale);
+                    break;
+                case RenderFragmentKind.TargetLayerScope:
+                    ReplayTargetLayerScope(fragment, destination, callerScale);
+                    break;
+                case RenderFragmentKind.TargetCommand:
+                    ExecuteTargetCommand(fragment, destination);
+                    break;
+                case RenderFragmentKind.RawTargetCommand:
+                    ExecuteRawTargetCommand(fragment, destination);
+                    break;
+                case RenderFragmentKind.TargetScope:
+                    ExecuteTargetScope(fragment, destination, callerScale);
+                    break;
+                case RenderFragmentKind.RawTargetScope:
+                    ExecuteRawTargetScope(fragment, destination, callerScale);
+                    break;
+                default:
+                    throw new InvalidOperationException("The recorded render-fragment kind is invalid.");
+            }
+
+            _executionLedger.Complete(island);
+        }
+
+        private void ReplayOpacity(
+            RenderFragmentReference fragment,
+            ImmediateCanvas destination,
+            EffectiveScale callerScale)
+        {
+            float opacity = ((OpacityRenderFragmentPayload)fragment.Payload!).Opacity;
+            RenderFragmentReference child = fragment.Inputs.Single();
+            using (destination.CanUseDirectOpacity
+                   && !fragment.HasTargetEffects
+                   && CanReplayWithDirectOpacity(child)
+                ? destination.PushDirectOpacity(opacity)
+                : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment)))
+            {
+                Replay(child, destination, callerScale);
+            }
+        }
+
+        private void ReplayBlend(
+            RenderFragmentReference fragment,
+            ImmediateCanvas destination,
+            EffectiveScale callerScale)
+        {
+            BlendMode blendMode =
+                ((BlendRenderFragmentPayload)fragment.Payload!).BlendMode;
+            RenderFragmentReference child = fragment.Inputs.Single();
+            // DstOut leaves the destination unchanged for a transparent source,
+            // so a replay-safe source can erase directly without a coverage-changing
+            // intermediate layer. Any other non-destructive mode can also draw directly
+            // when the child emits a single non-overlapping draw.
+            bool useDirect =
+                (blendMode == BlendMode.DstOut && CanReplayWithDirectDstOut(child))
+                || (blendMode != BlendMode.DstOut
+                    && !BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
+                    && destination.CanUseDirectBlendMode
+                    && !child.HasTargetEffects
+                    && CanReplayWithDirectOpacity(child));
+            using (useDirect
+                ? destination.PushDirectBlendMode(blendMode)
+                : destination.PushBlendMode(
+                    blendMode,
+                    BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
+                        ? null
+                        : ResolveSaveLayerBounds(fragment)))
+            {
+                Replay(child, destination, callerScale);
             }
         }
 

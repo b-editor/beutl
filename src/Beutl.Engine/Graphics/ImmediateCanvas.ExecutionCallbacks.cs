@@ -156,7 +156,8 @@ public partial class ImmediateCanvas
         if (IsDisposed)
             return;
 
-        if (_dispatcher == null)
+        // Dispatcher.Invoke runs inline on its own thread; calling directly there saves a delegate per execution view.
+        if (_dispatcher == null || _dispatcher.CheckAccess())
         {
             CloseCore(flush: false, submit: false);
         }

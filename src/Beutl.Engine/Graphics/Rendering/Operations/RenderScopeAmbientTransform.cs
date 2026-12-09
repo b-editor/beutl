@@ -90,13 +90,15 @@ internal readonly record struct RenderScopeAmbientTransform(
 
     private static void ExecuteTransform(TargetScopeSession session, Matrix transform)
     {
-        session.Canvas.Use(canvas =>
-        {
-            using (canvas.PushTransform(transform))
+        session.Canvas.Use(
+            (Session: session, Transform: transform),
+            static (canvas, state) =>
             {
-                session.ReplayInput();
-            }
-        });
+                using (canvas.PushTransform(state.Transform))
+                {
+                    state.Session.ReplayInput();
+                }
+            });
     }
 
     private readonly record struct AffineScopeState(Matrix Transform, Matrix Inverse, Rect? DeliveredTo)

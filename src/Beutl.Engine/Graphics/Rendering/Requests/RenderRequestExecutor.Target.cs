@@ -148,36 +148,49 @@ internal sealed partial class RenderRequestExecutor
                     : callerScale;
             RenderExecutionSessionToken token = CreateExecutionSessionToken();
             token.RunAndComplete(
-                () =>
+                (State: this, Fragment: fragment, Destination: destination, Token: token,
+                    InputScale: inputCallerScale, Part: part),
+                static s => s.State.RunTargetScope(s.Fragment, s.Destination, s.Token, s.InputScale, s.Part));
+        }
+
+        // The body of ExecuteTargetScope's session, apart from it so only the input replay needs a closure.
+        private void RunTargetScope(
+            RenderFragmentReference fragment,
+            ImmediateCanvas destination,
+            RenderExecutionSessionToken token,
+            EffectiveScale inputCallerScale,
+            MaterializedRenderValue? part)
+        {
+            TargetScopeDescription description =
+                ((TargetScopeRenderFragmentPayload)fragment.Payload!).Description;
+            RenderFragmentReference input = fragment.Inputs[0];
+            Rect? parentDomain = fragment.Id is { } id
+                && _resolvedExecutionDomains?.TryGetValue(id, out Rect resolvedParent) == true
+                    ? resolvedParent
+                    : _options.TargetDomain;
+            Rect callbackBounds = TargetWriteMetadataResolver.Resolve(fragment, parentDomain)
+                ?? fragment.Bounds;
+            Rect requiredRegion = ResolveFragmentRequirement(fragment, callbackBounds);
+            RenderCallbackCanvas callbackCanvas = RenderCallbackCanvas.CreateTargetAttached(
+                token,
+                requiredRegion,
+                destination,
+                CallbackCanvasCapability.TargetScope);
+            var session = new TargetScopeSession(
+                fragment.Bounds,
+                _options.Intent,
+                _options.Purpose,
+                callbackCanvas,
+                description.Resources,
+                canvas =>
                 {
-                    Rect? parentDomain = fragment.Id is { } id
-                        && _resolvedExecutionDomains?.TryGetValue(id, out Rect resolvedParent) == true
-                            ? resolvedParent
-                            : _options.TargetDomain;
-                    Rect callbackBounds = TargetWriteMetadataResolver.Resolve(fragment, parentDomain)
-                        ?? fragment.Bounds;
-                    Rect requiredRegion = ResolveFragmentRequirement(fragment, callbackBounds);
-                    RenderCallbackCanvas callbackCanvas = RenderCallbackCanvas.CreateTargetAttached(
-                        token,
-                        requiredRegion,
-                        destination,
-                        CallbackCanvasCapability.TargetScope);
-                    var session = new TargetScopeSession(
-                        fragment.Bounds,
-                        _options.Intent,
-                        _options.Purpose,
-                        callbackCanvas,
-                        description.Resources,
-                        canvas =>
-                        {
-                            if (part is null)
-                                Replay(input, canvas, inputCallerScale);
-                            else
-                                DrawValue(part, canvas);
-                        });
-                    description.Execute(session);
-                    session.ValidateCompletion();
+                    if (part is null)
+                        Replay(input, canvas, inputCallerScale);
+                    else
+                        DrawValue(part, canvas);
                 });
+            description.Execute(session);
+            session.ValidateCompletion();
         }
 
         private IReadOnlyList<MaterializedRenderValue> MaterializeValueReplayMap(

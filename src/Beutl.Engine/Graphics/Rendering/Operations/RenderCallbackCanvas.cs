@@ -8,7 +8,9 @@ public sealed class RenderCallbackCanvas
     private readonly RenderExecutionSessionToken _token;
     private readonly RenderPlacement _placement;
     private readonly PixelPoint _backingDeviceOrigin;
-    private readonly Func<ImmediateCanvas> _openCanvas;
+    private readonly Func<ImmediateCanvas>? _openCanvas;
+    // Set instead of _openCanvas when the canvas is a view of an existing one, which saves a delegate per callback.
+    private readonly ImmediateCanvas? _viewSource;
     private readonly CallbackCanvasCapability _capability;
     private readonly bool _mapLogicalOrigin;
     private bool _used;
@@ -23,6 +25,31 @@ public sealed class RenderCallbackCanvas
         bool mapLogicalOrigin = true,
         PixelPoint? backingDeviceOrigin = null,
         Rect? rasterBounds = null)
+        : this(
+            token,
+            density,
+            logicalBounds,
+            deviceBounds,
+            openCanvas,
+            viewSource: null,
+            capability,
+            mapLogicalOrigin,
+            backingDeviceOrigin,
+            rasterBounds)
+    {
+    }
+
+    private RenderCallbackCanvas(
+        RenderExecutionSessionToken token,
+        float density,
+        Rect logicalBounds,
+        PixelRect deviceBounds,
+        Func<ImmediateCanvas>? openCanvas,
+        ImmediateCanvas? viewSource,
+        CallbackCanvasCapability capability,
+        bool mapLogicalOrigin,
+        PixelPoint? backingDeviceOrigin,
+        Rect? rasterBounds)
     {
         ArgumentNullException.ThrowIfNull(token);
         if (!float.IsFinite(density) || density <= 0)
@@ -32,7 +59,8 @@ public sealed class RenderCallbackCanvas
         }
 
         RenderRectValidation.ThrowIfInvalidInput(logicalBounds, nameof(logicalBounds));
-        ArgumentNullException.ThrowIfNull(openCanvas);
+        if (viewSource is null)
+            ArgumentNullException.ThrowIfNull(openCanvas);
         if (!Enum.IsDefined(capability))
             throw new ArgumentOutOfRangeException(nameof(capability), capability, "The callback capability is invalid.");
 
@@ -44,6 +72,7 @@ public sealed class RenderCallbackCanvas
             ? _placement.DeviceBounds.Position
             : backingDeviceOrigin ?? default;
         _openCanvas = openCanvas;
+        _viewSource = viewSource;
         _capability = capability;
         _mapLogicalOrigin = mapLogicalOrigin;
     }
@@ -67,7 +96,8 @@ public sealed class RenderCallbackCanvas
             destination.Density,
             logicalBounds,
             deviceBounds,
-            destination.CreateExecutionView,
+            openCanvas: null,
+            viewSource: destination,
             capability,
             mapLogicalOrigin: false,
             backingDeviceOrigin: destination.DeviceOrigin,
@@ -87,11 +117,19 @@ public sealed class RenderCallbackCanvas
     {
         _token.ThrowIfInactive();
         ArgumentNullException.ThrowIfNull(draw);
+        Use(draw, static (canvas, callback) => callback(canvas));
+    }
+
+    /// <summary>Uses the canvas with <paramref name="state"/>, for an engine callback that would otherwise capture it.</summary>
+    internal void Use<TState>(TState state, Action<ImmediateCanvas, TState> draw)
+    {
+        _token.ThrowIfInactive();
+        ArgumentNullException.ThrowIfNull(draw);
         if (_used)
             throw new InvalidOperationException("A callback canvas facade can be used only once.");
 
         _used = true;
-        ImmediateCanvas canvas = _openCanvas()
+        ImmediateCanvas canvas = (_viewSource is { } viewSource ? viewSource.CreateExecutionView() : _openCanvas!())
             ?? throw new InvalidOperationException("The callback canvas provider returned null.");
         ExceptionDispatchInfo? primaryFailure = null;
         bool entered = false;
@@ -121,7 +159,7 @@ public sealed class RenderCallbackCanvas
                 canvas.ClipRectCoveringDevicePixels(_placement.LogicalBounds);
             }
             canvas.PinExecutionCallbackState();
-            draw(canvas);
+            draw(canvas, state);
         }
         catch (Exception ex)
         {

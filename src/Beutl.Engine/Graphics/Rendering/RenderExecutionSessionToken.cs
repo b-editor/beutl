@@ -42,12 +42,36 @@ internal sealed class RenderExecutionSessionToken
     public void RunAndComplete(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        RunAndComplete(
-            () =>
+        RunAndComplete(action, static run => run());
+    }
+
+    /// <summary>Runs <paramref name="action"/> with <paramref name="state"/>, then completes the session.</summary>
+    /// <remarks>Lets a per-fragment caller pass what it needs instead of capturing it in a new closure.</remarks>
+    public void RunAndComplete<TState>(TState state, Action<TState> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ExceptionDispatchInfo? primaryFailure = null;
+        try
+        {
+            action(state);
+        }
+        catch (Exception ex)
+        {
+            primaryFailure = ExceptionDispatchInfo.Capture(ex);
+        }
+        finally
+        {
+            try
             {
-                action();
-                return true;
-            });
+                Complete();
+            }
+            catch when (primaryFailure is not null)
+            {
+                // The callback failure remains primary; session cleanup is best-effort on this path.
+            }
+        }
+
+        primaryFailure?.Throw();
     }
 
     public T RunAndComplete<T>(Func<T> action)
