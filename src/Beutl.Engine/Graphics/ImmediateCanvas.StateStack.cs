@@ -439,6 +439,6 @@ public partial class ImmediateCanvas
         {
             { "opacity", opacity },
         };
-        return s_opacityScaleEffect.Value.ToColorFilter(uniforms);
+        return s_opacityScaleEffect.Value.MakeColorFilter(uniforms);
     }
 }

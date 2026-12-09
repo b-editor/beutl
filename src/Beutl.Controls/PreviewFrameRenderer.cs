@@ -1,5 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
 using Beutl.Configuration;
+using Beutl.Graphics;
 using SkiaSharp;
 using BtlBitmap = Beutl.Media.Bitmap;
 using PreviewDisplayMapping = Beutl.Media.PreviewDisplayMapping;
@@ -151,7 +152,7 @@ internal static class PreviewFrameRenderer
             using var children = new SKRuntimeEffectChildren(s_toneMappingEffect!);
             children["src"] = imageShader;
 
-            using var finalShader = s_toneMappingEffect!.ToShader(uniforms, children);
+            using var finalShader = s_toneMappingEffect!.MakeShader(uniforms, children);
             using var paint = BitmapView.CreatePreviewPaint(null);
             paint.Shader = finalShader;
             canvas.DrawRect(destRect, paint);
