@@ -33,6 +33,8 @@ internal static class AppIconPlatformIntegrations
             if (MacOSDockTileIntegration.IsInstalled)
                 integrations.Add(new MacOSDockTileIntegration());
         }
+        else if (OperatingSystem.IsWindows())
+            integrations.Add(new WindowsAppIconIntegration());
 
         return integrations;
     }

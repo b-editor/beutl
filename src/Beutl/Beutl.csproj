@@ -217,6 +217,11 @@
     <!-- The light macOS tile that MacOSAppIconIntegration shows in the Dock while Beutl runs. -->
     <AvaloniaResource Include="..\..\assets\logos\rounded-logo-light.png" Link="Assets\rounded-logo-light.png" />
   </ItemGroup>
+  <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
+    <!-- The light icon that WindowsAppIconIntegration points the user's shortcuts at. It ships next to Beutl.exe, so the
+         installer installs it and uninstalling removes it. -->
+    <None Include="..\Beutl.Controls\Assets\logo-light.ico" Link="AppIcons\logo-light.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Beutl.Configuration\Beutl.Configuration.csproj" />
     <ProjectReference Include="..\Beutl.Core\Beutl.Core.csproj" />
