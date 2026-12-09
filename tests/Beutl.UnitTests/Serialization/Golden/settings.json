@@ -22,6 +22,10 @@
     "PinnedToolTabs": [
       "Golden.Tab"
     ],
+    "WindowProjectFiles": [
+      "/golden/p.bproj",
+      "/golden/q.bproj"
+    ],
     "WindowPosition": {
       "X": 10,
       "Y": 20

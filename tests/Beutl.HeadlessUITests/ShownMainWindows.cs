@@ -264,6 +264,7 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         EditViewModel.IsAutoSaveSuppressedForTesting = true;
         ViewConfig view = TestShell.Configuration.ViewConfig;
         string[] recentProjects = [.. view.RecentProjects], recentFiles = [.. view.RecentFiles];
+        string[] windowProjects = [.. view.WindowProjectFiles];
         var old = (view.LastOpenedProjectFile.Value, view.IsProjectListExpanded.Value,
             view.WindowPosition.Value, view.WindowSize.Value, view.IsWindowMaximized.Value);
         view.RecentProjects.Clear();
@@ -274,6 +275,7 @@ internal sealed class ShownMainWindows : IAsyncDisposable
             EditViewModel.IsAutoSaveSuppressedForTesting = autoSaveSuppressed;
             view.RecentProjects.Replace(recentProjects);
             view.RecentFiles.Replace(recentFiles);
+            view.WindowProjectFiles.Replace(windowProjects);
             (view.LastOpenedProjectFile.Value, view.IsProjectListExpanded.Value,
                 view.WindowPosition.Value, view.WindowSize.Value, view.IsWindowMaximized.Value) = old;
         };

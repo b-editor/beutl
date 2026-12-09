@@ -64,7 +64,8 @@ internal sealed partial class AppRuntime
     {
         IsRunningStartupTasks.Value = true;
         var startup = new Startup(
-            ApiApplication, AppServices, firstWindow.ProjectService, firstWindow.EditorService, () => IsOpen(firstWindow));
+            ApiApplication, AppServices, firstWindow.ProjectService, firstWindow.EditorService, () => IsOpen(firstWindow),
+            () => OpenWindowBeside(firstWindow)?.ProjectService);
         ExtensionStartupRestrictedMode = GetExtensionStartupModeAsync(startup);
         startup.WaitAll().ContinueWith(_ => IsRunningStartupTasks.Value = false);
 

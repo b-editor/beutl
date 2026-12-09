@@ -37,6 +37,7 @@ public partial class PropertyConversionGoldenTests
                 RecentFiles = { "/golden/a.belm" },
                 RecentProjects = { "/golden/p.bproj" },
                 PinnedToolTabs = { "Golden.Tab" },
+                WindowProjectFiles = { "/golden/p.bproj", "/golden/q.bproj" },
                 LastOpenedProjectFile = { Value = "/golden/p.bproj" },
                 LastProjectTemplate = { Value = "builtin:square" },
             }),
