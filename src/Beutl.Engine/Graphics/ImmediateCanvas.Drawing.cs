@@ -522,7 +522,7 @@ public partial class ImmediateCanvas
         uniforms["scaleX"] = MathF.Abs(_currentTransform.M11);
         uniforms["scaleY"] = MathF.Abs(_currentTransform.M22);
         children["src"] = sourceShader;
-        using SKShader coverageShader = s_rectCoverageEffect.Value.ToShader(uniforms, children);
+        using SKShader coverageShader = s_rectCoverageEffect.Value.MakeShader(uniforms, children);
         bool previousAntialias = paint.IsAntialias;
         try
         {

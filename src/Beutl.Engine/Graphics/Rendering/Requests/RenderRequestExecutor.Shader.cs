@@ -319,7 +319,7 @@ internal sealed partial class RenderRequestExecutor
                         children);
                 }
 
-                using SKShader shader = lease.Program.Effect.ToShader(uniforms, runtimeChildren);
+                using SKShader shader = lease.Program.Effect.MakeShader(uniforms, runtimeChildren);
                 PaintInEvaluationFrame(output, shader, frame);
             }
             finally
