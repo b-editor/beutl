@@ -35,6 +35,9 @@ class Build : NukeBuild
         ("Beutl.Agents.Worker", false, true),
     ];
 
+    // The Dock tile plug-in in Beutl.app/Contents/PlugIns, which the app's Info.plist names.
+    private const string DockTilePlugInName = "BeutlDockTile.docktileplugin";
+
     Target Clean => _ => _
         .Executes(() =>
         {
@@ -246,7 +249,9 @@ class Build : NukeBuild
                 new XElement("key", "NSRemovableVolumesUsageDescription"),
                 new XElement("string", "Beutl needs access to project and media files on removable volumes."),
                 new XElement("key", "NSNetworkVolumesUsageDescription"),
-                new XElement("string", "Beutl needs access to project and media files on network volumes."));
+                new XElement("string", "Beutl needs access to project and media files on network volumes."),
+                new XElement("key", "NSDockTilePlugIn"),
+                new XElement("string", DockTilePlugInName));
             // XDocument emits an empty [] internal subset when re-serializing
             // this DTD, which makes the bundle's Info.plist invalid to plutil.
             plist.DocumentType?.Remove();
@@ -254,7 +259,38 @@ class Build : NukeBuild
 
             AddHelpers(output / "Beutl.app" / "Contents" / "MacOS", tfm, selfContained: true, noRestore: false);
             CopyDistributionLicenses(output / "Beutl.app" / "Contents" / "Resources");
+            BuildDockTilePlugIn(output / "Beutl.app" / "Contents" / "PlugIns" / DockTilePlugInName);
         });
+
+    // The plug-in that keeps the chosen app icon in the Dock while Beutl is quit (#5457). The Dock loads it into a
+    // process of the Mac's own architecture, so it is universal, whichever RID the app is for.
+    private void BuildDockTilePlugIn(AbsolutePath bundle)
+    {
+        AbsolutePath source = SourceDirectory / "Beutl" / "native" / "BeutlDockTile";
+        AbsolutePath slices = TemporaryDirectory / "BeutlDockTile";
+        AbsolutePath executable = bundle / "Contents" / "MacOS" / "BeutlDockTile";
+        slices.CreateOrCleanDirectory();
+        executable.Parent.CreateDirectory();
+
+        string[] architectures = ["arm64", "x86_64"];
+        foreach (string architecture in architectures)
+        {
+            // -Xlinker -bundle makes the MH_BUNDLE that NSBundle loads. 12.0 is Beutl's minimum macOS.
+            string target = $"{architecture}-apple-macos12.0";
+            using IProcess swiftc = StartProcess(
+                "/usr/bin/xcrun",
+                $"swiftc -parse-as-library -emit-library -Xlinker -bundle -O -swift-version 5 -module-name BeutlDockTile -target {target} -o {slices / architecture} {source / "BeutlDockTilePlugIn.swift"}");
+            swiftc.AssertZeroExitCode();
+        }
+
+        using IProcess lipo = StartProcess(
+            "/usr/bin/xcrun",
+            $"lipo -create -output {executable} {slices / architectures[0]} {slices / architectures[1]}");
+        lipo.AssertZeroExitCode();
+
+        (source / "Info.plist").Copy(bundle / "Contents" / "Info.plist");
+        (RootDirectory / "assets" / "logos" / "rounded-logo-light.png").Copy(bundle / "Contents" / "Resources" / "rounded-logo-light.png");
+    }
 
     Target NuGetPack => _ => _
         .DependsOn(Restore)
