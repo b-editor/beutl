@@ -89,6 +89,35 @@ public sealed class WindowsAppIconIntegrationTests
         });
     }
 
+    // Light changes only the exe's own icon, so Dark never has to guess what an icon was before.
+    [Test]
+    public void Light_leaves_an_icon_that_the_user_chose()
+    {
+        string customIcon = CreateFile("Custom", "custom.ico");
+        string shortcut = CreateShortcut(_desktop, _exe, customIcon, 3);
+        File.SetLastWriteTimeUtc(shortcut, s_backdated);
+
+        CreateIntegration().Apply(AppIconVariant.Light);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(IconOf(shortcut), Is.EqualTo((customIcon, 3)));
+            Assert.That(File.GetLastWriteTimeUtc(shortcut), Is.EqualTo(s_backdated));
+            Assert.That(_notifications, Is.Zero);
+        });
+    }
+
+    // A shortcut can name the exe itself for its icon, which is the same icon as none.
+    [Test]
+    public void Light_replaces_the_exe_icon_named_by_path()
+    {
+        string shortcut = CreateShortcut(_pinned, _exe, _exe, 0);
+
+        CreateIntegration().Apply(AppIconVariant.Light);
+
+        Assert.That(IconOf(shortcut), Is.EqualTo((_lightIcon, 0)));
+    }
+
     [Test]
     public void A_shortcut_to_another_program_is_left_alone()
     {

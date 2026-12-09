@@ -7,10 +7,10 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.Services;
 
 // Windows: a pinned taskbar button shows its shortcut's icon even while Beutl runs, as do the Start menu and the
-// desktop, so the window icon reaches none of them. Light points the user's shortcuts to the running Beutl.exe at the
-// light .ico that ships next to it; Dark gives back the exe's own icon to the shortcuts that Light changed, and leaves
-// an icon that the user chose. Every other shortcut stays as it is, and so do the all-users ones, which a normal user
-// cannot write. The installer recreates its shortcuts without an icon on update, and the next start applies again.
+// desktop, so the window icon reaches none of them. Light points the user's shortcuts to the running Beutl.exe that
+// show the exe's own icon at the light .ico that ships next to it; Dark gives back the exe's own icon to the shortcuts
+// that Light changed. An icon that the user chose stays with either. Every other shortcut stays as it is, and so do the
+// all-users ones, which a normal user cannot write. The installer recreates its shortcuts without an icon on update, and the next start applies again.
 [SupportedOSPlatform("windows")]
 [ExcludeFromCodeCoverage(Justification = "Shell link COM runs only on Windows; CI collects coverage on Linux.")]
 internal sealed partial class WindowsAppIconIntegration : IAppIconPlatformIntegration
@@ -119,9 +119,12 @@ internal sealed partial class WindowsAppIconIntegration : IAppIconPlatformIntegr
 
         (string iconPath, int index) = link.GetIconLocation();
         bool showsLight = IsPath(iconPath, _lightIconPath);
+        // The exe's own icon: no path, as the installer writes it, or the exe itself.
+        bool showsExe = iconPath.Length == 0 || IsPath(iconPath, _exePath!);
         string? newIconPath = icon switch
         {
-            AppIconVariant.Light when !showsLight || index != 0 => _lightIconPath,
+            // An icon that the user chose stays, as it does with Dark.
+            AppIconVariant.Light when showsExe || (showsLight && index != 0) => _lightIconPath,
             // An empty path is what the installer writes: the exe's own icon.
             AppIconVariant.Dark when showsLight => "",
             _ => null,
