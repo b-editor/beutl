@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Beutl.Collections;
+using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Language;
 
@@ -51,4 +52,57 @@ public sealed partial class Pen : EngineObject
 
     [Display(Name = nameof(GraphicsStrings.Pen_Offset), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Offset { get; } = Property.CreateAnimatable<float>(0);
+
+    public new partial class Resource
+    {
+        // The editor writes a dash into the list DashArray holds, which leaves the list the reconcile compares as it
+        // was. The values the version stands for are kept, so that such a change still moves it, and with it every
+        // stroke cached by the pen's version.
+        private float[]? _dashes;
+        private bool _dashesKept;
+        private int _versionBeforeReconcile;
+
+        partial void PreReconcile(Pen obj, CompositionContext context) => _versionBeforeReconcile = Version;
+
+        partial void PostReconcile(Pen obj, CompositionContext context)
+        {
+            if (_dashesKept && HasDashes(DashArray))
+                return;
+
+            bool first = !_dashesKept;
+            _dashes = CopyDashes(DashArray);
+            _dashesKept = true;
+            // A resource just made has no earlier version to move, and a pass that moved it already said so.
+            if (!first && Version == _versionBeforeReconcile)
+                Version++;
+        }
+
+        // Read by index, as PenHelper reads them, so a list that changes meanwhile cannot fail an enumeration.
+        private static float[]? CopyDashes(CoreList<float>? dashes)
+        {
+            if (dashes is not { Count: > 0 })
+                return null;
+
+            var copy = new float[dashes.Count];
+            for (int i = 0; i < copy.Length; i++)
+                copy[i] = dashes[i];
+            return copy;
+        }
+
+        private bool HasDashes(CoreList<float>? dashes)
+        {
+            if (dashes is not { Count: > 0 })
+                return _dashes == null;
+            if (_dashes == null || _dashes.Length != dashes.Count)
+                return false;
+
+            for (int i = 0; i < _dashes.Length; i++)
+            {
+                if (!_dashes[i].Equals(dashes[i]))
+                    return false;
+            }
+
+            return true;
+        }
+    }
 }
