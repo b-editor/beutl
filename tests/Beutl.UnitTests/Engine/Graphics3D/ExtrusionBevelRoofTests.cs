@@ -451,11 +451,12 @@ public class ExtrusionBevelRoofTests
     }
 
     // Far from the origin, where a float holds fewer digits, the front of the offset of "む" turns over on itself just
-    // before the full size and leaves a ring that runs as a hole inside no outer ring. It encloses nothing; taken for a
-    // flat face, it left a level triangle in the bevel.
+    // before the full size and leaves a ring that runs as a hole inside no outer ring. It encloses nothing: taken for
+    // a flat face it left a level triangle in the bevel, and the creases that lead to it sloped the band around it
+    // wrongly.
     [TestCase(2.76f)]
     [TestCase(2.88f)]
-    public void WhereTheFrontTurnsOverOnItself_ItMakesNoFlatFace(float size)
+    public void WhereTheFrontTurnsOverOnItself_ItMakesNoFlatFaceAndNoCreases(float size)
     {
         using SKPath path = ExtrusionMeshBuilderTests.TextPath("む", FontWeight.Regular);
         // Where a text block puts the letter on a canvas of 1920 x 1080.
@@ -468,7 +469,30 @@ public class ExtrusionBevelRoofTests
         double level = band.Triangles.Chunk(3)
             .Where(corners => corners.All(corner => heights![corner] == 0))
             .Sum(corners => AreaOf(band.Points[corners[0]], band.Points[corners[1]], band.Points[corners[2]]));
-        Assert.That(level, Is.LessThan(1e-3), "The area of the level triangles");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(level, Is.LessThan(1e-3), "The area of the level triangles");
+            Assert.That(ShareOffTheSlopeOfABevel(solid.Bevel), Is.LessThan(1e-3), "The share of the bevel off a bevel's slope");
+        }
+    }
+
+    // A triangle of the band along a crease of "む" has its third corner on the edge across and no area. Cut into steps
+    // for the rounded profile, it gave pieces with two corners at one point, whose edges belonged to more than two
+    // triangles. Every edge of the solid belongs to two with either profile.
+    [Test]
+    public void ATriangleWithoutArea_CutIntoSteps_LeavesEveryEdgeInTwoTriangles()
+    {
+        using SKPath path = ExtrusionMeshBuilderTests.TextPath("む", FontWeight.Regular);
+        Solid solid = Build(path, 2.88f);
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (ExtrusionBevelProfile profile in Enum.GetValues<ExtrusionBevelProfile>())
+            {
+                ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(solid.Outline, solid.Bevel, Depth, profile: profile);
+                ExtrusionMeshBuilderTests.MeasureClosedSolid(faces, solid.Walls, everyEdgeTwice: true);
+            }
+        }
     }
 
     private static IEnumerable<TestCaseData> TouchingCases()

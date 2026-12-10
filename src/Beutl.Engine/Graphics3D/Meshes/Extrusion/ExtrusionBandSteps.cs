@@ -258,14 +258,23 @@ internal sealed class ExtrusionBandSteps
                 else
                     next = around[++j];
 
-                // The two ways start and end at one vertex.
-                if (from == across || next == from || next == across)
+                // The two ways start and end at one vertex. Where the triangle has no area, as one along a crease
+                // with its third corner on the edge across, their vertices also meet at one point between.
+                if (from == across || next == from || next == across
+                    || IsOnePoint(from, across) || IsOnePoint(next, from) || IsOnePoint(next, across))
+                {
                     continue;
+                }
 
                 Corners.Add(turned ? across : from);
                 Corners.Add(turned ? from : across);
                 Corners.Add(next);
             }
+        }
+
+        private bool IsOnePoint(int first, int second)
+        {
+            return Vertices[first].Position == Vertices[second].Position && _heights[first] == _heights[second];
         }
 
         // The vertices on the cuts of the edge from the lower of two of the band's own vertices to the higher,
