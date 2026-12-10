@@ -134,6 +134,87 @@ public class ExtrusionRoofTests
         }
     }
 
+    // At the full size the front makes the rings of the area the offset leaves, each running as the outline's ring
+    // it came from: one for a rectangle 40 x 20, the outer ring and the hole's for a frame, and none for a strip
+    // narrower than twice the size.
+    [Test]
+    public void AtTheFullSize_TheFrontMakesTheRingsOfWhatTheOffsetLeaves()
+    {
+        ExtrusionRoof rectangle = CreateRoof(Polygon(SKPathFillType.Winding, Square(0, 0, 40, 20)), 5, out ExtrusionOutline rectangleOutline);
+        ExtrusionRoof frame = CreateRoof(
+            Polygon(SKPathFillType.EvenOdd, Square(0, 0, 60, 60), Square(20, 20, 40, 40)), 5, out ExtrusionOutline frameOutline);
+        ExtrusionRoof strip = CreateRoof(Polygon(SKPathFillType.Winding, Square(0, 0, 40, 4)), 5, out _);
+
+        Assert.That(rectangle.TopRings, Is.Not.Null);
+        Assert.That(frame.TopRings, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rectangle.TopRings!.Select(ring => Places(ring.Select(top => rectangle.Tops[top]))),
+                Is.EqualTo(new[] { new Vector2[] { new(5, 5), new(35, 5), new(35, 15), new(5, 15) } }).Using(new RingComparer()));
+            Assert.That(Math.Sign(SignedArea(rectangle.TopRings[0].Select(top => rectangle.Tops[top]))),
+                Is.EqualTo(Math.Sign(SignedArea(RingPoints(rectangleOutline, 0)))), "The rectangle's ring runs as the outline's.");
+
+            Assert.That(frame.TopRings!, Has.Count.EqualTo(2));
+            foreach (int[] ring in frame.TopRings)
+            {
+                Vector2[] tops = [.. ring.Select(top => frame.Tops[top])];
+                bool hole = tops.All(top => top.X is > 10 and < 50 && top.Y is > 10 and < 50);
+                Vector2[] expected = hole
+                    ? [new(15, 15), new(45, 15), new(45, 45), new(15, 45)]
+                    : [new(5, 5), new(55, 5), new(55, 55), new(5, 55)];
+                int source = Enumerable.Range(0, frameOutline.Rings.Length).Single(r => frameOutline.Rings[r].IsHole == hole);
+                Assert.That(Places(tops), Is.EquivalentTo(expected), hole ? "The hole's ring" : "The outer ring");
+                Assert.That(Math.Sign(SignedArea(tops)), Is.EqualTo(Math.Sign(SignedArea(RingPoints(frameOutline, source)))),
+                    hole ? "The hole's ring runs as the hole does." : "The outer ring runs as the outline's does.");
+            }
+
+            Assert.That(strip.TopRings, Is.Empty, "Nothing of the strip lies 5 inside it.");
+        }
+    }
+
+    private static IEnumerable<Vector2> RingPoints(ExtrusionOutline outline, int ring)
+    {
+        return outline.Points.Skip(outline.Rings[ring].Start).Take(outline.Rings[ring].Count);
+    }
+
+    private static double SignedArea(IEnumerable<Vector2> ring)
+    {
+        Vector2[] points = [.. ring];
+        double area = 0;
+        for (int i = 0; i < points.Length; i++)
+        {
+            Vector2 a = points[i], b = points[(i + 1) % points.Length];
+            area += ((double)a.X * b.Y) - ((double)b.X * a.Y);
+        }
+
+        return area / 2;
+    }
+
+    // Two rings are the same when they hold the same points in the same order, from any start and either way round:
+    // which way they run is asserted apart.
+    private sealed class RingComparer : IEqualityComparer<Vector2[]>
+    {
+        public bool Equals(Vector2[]? x, Vector2[]? y)
+        {
+            if (x == null || y == null || x.Length != y.Length)
+                return x == y;
+
+            Vector2[] reversed = [.. x.Reverse()];
+            for (int shift = 0; shift < x.Length; shift++)
+            {
+                if (Enumerable.Range(0, x.Length).All(i => x[(i + shift) % x.Length] == y[i])
+                    || Enumerable.Range(0, x.Length).All(i => reversed[(i + shift) % x.Length] == y[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public int GetHashCode(Vector2[] obj) => obj.Length;
+    }
+
     private static ExtrusionRoof CreateRoof(SKPath path, float size, out ExtrusionOutline outline)
     {
         using (path)

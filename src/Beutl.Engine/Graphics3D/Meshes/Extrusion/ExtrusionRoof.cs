@@ -25,12 +25,13 @@ internal sealed class ExtrusionRoof
     // differ by the rounding of their points, and a bevel that is off by this much cannot be told from an exact one.
     private const double Tolerance = 2e-3;
 
-    private ExtrusionRoof(List<Node> nodes, List<Arc> arcs, List<Vector2> tops, double scale)
+    private ExtrusionRoof(List<Node> nodes, List<Arc> arcs, List<Vector2> tops, List<int[]>? topRings, double scale)
     {
         Scale = scale;
         Nodes = nodes;
         Arcs = arcs;
         Tops = tops;
+        TopRings = topRings;
     }
 
     /// <summary>What an arc ends at.</summary>
@@ -56,6 +57,13 @@ internal sealed class ExtrusionRoof
     public List<Vector2> Tops { get; }
 
     /// <summary>
+    /// Gets the rings of <see cref="Tops"/> the front makes at the full size, which bound the area the offset leaves
+    /// at that size. Each runs as the outline's rings do, with the area on its left as the canvas shows it. Null when
+    /// a part of the front there does not close or lies nearer the outline than the full size.
+    /// </summary>
+    public List<int[]>? TopRings { get; }
+
+    /// <summary>
     /// Gets the length that lengths were told apart against: the size, or how deep the rings go where that is less.
     /// </summary>
     public double Scale { get; }
@@ -77,7 +85,7 @@ internal sealed class ExtrusionRoof
             return null;
 
         var front = new Front(outline, selected, size);
-        return front.Run() ? new ExtrusionRoof(front.Nodes, front.Arcs, front.Tops, front.Scale) : null;
+        return front.Run() ? new ExtrusionRoof(front.Nodes, front.Arcs, front.Tops, front.TopRings, front.Scale) : null;
     }
 
     /// <summary>
@@ -285,6 +293,8 @@ internal sealed class ExtrusionRoof
 
         public List<Vector2> Tops { get; } = [];
 
+        public List<int[]>? TopRings { get; private set; }
+
         public bool Run()
         {
             if (_edgeCount == 0 || !(_size > 0) || !double.IsFinite(_size))
@@ -342,6 +352,8 @@ internal sealed class ExtrusionRoof
                     Arcs.Add(new Arc(new End(EndKind.Top, topOf[i]), new End(EndKind.Top, topOf[_corners[i].Next])));
             }
 
+            TopRings = FollowTopRings(topOf);
+
             // An offset reaches no point sooner than the outline lies from it. A node that claims otherwise comes
             // from a front that lost its way there, and is left out with the arcs that end at it.
             double slack = _scale * 0.02;
@@ -355,10 +367,42 @@ internal sealed class ExtrusionRoof
             for (int i = 0; i < Tops.Count; i++)
             {
                 if (!IsClear(Tops[i].X, Tops[i].Y, _size - slack))
+                {
                     Tops[i] = new Vector2(float.NaN, float.NaN);
+                    TopRings = null;
+                }
             }
 
             return true;
+        }
+
+        // The rings the corners alive at the full size make along the front, or null when one of them does not lead
+        // back to where it started.
+        private List<int[]>? FollowTopRings(int[] topOf)
+        {
+            var rings = new List<int[]>();
+            var visited = new bool[_corners.Count];
+            for (int i = 0; i < _corners.Count; i++)
+            {
+                if (topOf[i] < 0 || visited[i])
+                    continue;
+
+                var ring = new List<int>();
+                int corner = i;
+                while (topOf[corner] >= 0 && !visited[corner])
+                {
+                    visited[corner] = true;
+                    ring.Add(topOf[corner]);
+                    corner = _corners[corner].Next;
+                }
+
+                if (corner != i)
+                    return null;
+
+                rings.Add([.. ring]);
+            }
+
+            return rings;
         }
 
         private static (double X, double Y) At(in Corner corner, double time)
@@ -544,7 +588,9 @@ internal sealed class ExtrusionRoof
                 bool nextEnds = !(toNext > toPrevious + _closeEnough);
                 double mx = previousEnds && nextEnds ? (px + qx) / 2 : previousEnds ? px : qx;
                 double my = previousEnds && nextEnds ? (py + qy) / 2 : previousEnds ? py : qy;
-                End meeting = reach <= _closeEnough && corner.Origin.Kind == EndKind.Node
+                // The corner's own node stands for the meeting when the front closes there. A corner is put where the
+                // offsets of its edges meet, which can lie well away from the event that made it.
+                End meeting = reach <= _closeEnough && IsNear(corner.Origin, mx, my)
                     ? corner.Origin
                     : AddNode(mx, my, time);
                 AddArc(corner.Origin, meeting);
@@ -572,6 +618,15 @@ internal sealed class ExtrusionRoof
                 index = AddCorner(mx, my, time, incoming, outgoing, before, after, meeting);
                 AddPiece(outgoing, index);
             }
+        }
+
+        private bool IsNear(End end, double x, double y)
+        {
+            if (end.Kind != EndKind.Node)
+                return false;
+
+            Vector2 node = Nodes[end.Index].Position;
+            return Distance(node.X, node.Y, x, y) <= _closeEnough;
         }
 
         private static double Distance(double ax, double ay, double bx, double by)

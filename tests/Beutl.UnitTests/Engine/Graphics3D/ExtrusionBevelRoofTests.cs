@@ -426,11 +426,18 @@ public class ExtrusionBevelRoofTests
     }
 
     // Every part of a letter's bevel slopes as a bevel does. The crotch of "林" lies beside a notch sharper than a
-    // stroke's usual miter. In the others, the band's triangles were less steep than a bevel but not by half, or
+    // stroke's usual miter. In "N" and "掌", the band's triangles were less steep than a bevel but not by half, or
     // steeper, and their parts got no roof.
     [TestCase("林", FontWeight.Regular, 3f)]
     [TestCase("N", FontWeight.Bold, 5f)]
     [TestCase("掌", FontWeight.Regular, 2f)]
+    // Beside a convex corner with a short edge, a stroke's inset reaches farther than the mitred offset of the creases,
+    // and made two flat faces where the creases have one.
+    [TestCase("段", FontWeight.Bold, 3f)]
+    [TestCase("金", FontWeight.Bold, 3f)]
+    // Where the two sides of a stroke meet just before its oblique end closes, the end's face closed at the place
+    // the sides met.
+    [TestCase("タ", FontWeight.Bold, 10f)]
     public void OnALetter_EveryPartOfTheBevelSlopesAsABevelDoes(string letter, FontWeight weight, float size)
     {
         using SKPath path = ExtrusionMeshBuilderTests.TextPath(letter, weight);
@@ -441,6 +448,27 @@ public class ExtrusionBevelRoofTests
             Assert.That(ShareOffTheSlopeOfABevel(solid.Bevel), Is.LessThan(1e-3), "The share of the bevel off a bevel's slope");
             AssertClosedWithEveryProfile(solid, everyEdgeTwice: true);
         }
+    }
+
+    // Far from the origin, where a float holds fewer digits, the front of the offset of "む" turns over on itself just
+    // before the full size and leaves a ring that runs as a hole inside no outer ring. It encloses nothing; taken for a
+    // flat face, it left a level triangle in the bevel.
+    [TestCase(2.76f)]
+    [TestCase(2.88f)]
+    public void WhereTheFrontTurnsOverOnItself_ItMakesNoFlatFace(float size)
+    {
+        using SKPath path = ExtrusionMeshBuilderTests.TextPath("む", FontWeight.Regular);
+        // Where a text block puts the letter on a canvas of 1920 x 1080.
+        path.Transform(SKMatrix.CreateTranslation(924, 571.392f));
+        Solid solid = Build(path, size);
+        float[]? heights = solid.Bevel.BandHeights;
+        Assert.That(heights, Is.Not.Null, "The strokes are narrower than twice the size.");
+
+        ExtrusionOutline band = solid.Bevel.Band;
+        double level = band.Triangles.Chunk(3)
+            .Where(corners => corners.All(corner => heights![corner] == 0))
+            .Sum(corners => AreaOf(band.Points[corners[0]], band.Points[corners[1]], band.Points[corners[2]]));
+        Assert.That(level, Is.LessThan(1e-3), "The area of the level triangles");
     }
 
     private static IEnumerable<TestCaseData> TouchingCases()
