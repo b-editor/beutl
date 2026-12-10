@@ -428,9 +428,11 @@ public class ExtrusionBevelRoofTests
         ExtrusionBandCorners corners = bevel.BandCorners;
         double limit = Math.Cos(31 * Math.PI / 180);
 
+        int sloped = 0;
         var off = new List<string>();
         foreach ((int triangle, double x, double y) in TrianglesThatSlopeAsABevel(bevel))
         {
+            sloped++;
             for (int k = triangle; k < triangle + 3; k++)
             {
                 ExtrusionBandCorners.Vertex vertex = corners.Vertices[corners.Corners[k]];
@@ -440,7 +442,11 @@ public class ExtrusionBevelRoofTests
             }
         }
 
-        Assert.That(off, Is.Empty, "Corners more than 31 degrees off the slope of their triangle");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sloped, Is.Positive, "Triangles that slope as a bevel does");
+            Assert.That(off, Is.Empty, "Corners more than 31 degrees off the slope of their triangle");
+        }
     }
 
     // At a sharp corner of a ring, a triangle that slopes as the bevel of one of the corner's two edges is a part of
