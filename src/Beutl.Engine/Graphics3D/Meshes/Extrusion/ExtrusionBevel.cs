@@ -182,9 +182,9 @@ internal sealed class ExtrusionBevel
 
     // An outline leaves out a point exactly in line with its neighbours, as earcut does, but a point of the front
     // there is where creases end, as where a crease meets a level edge of the flat face far from the origin, where
-    // the floats of the edge's points are equal. Each such point moves by the least a float can, off the line, so the
-    // creases find it.
-    private static void KeepPointsInLine(Vector2[] ring)
+    // the floats of the edge's points are equal. Each such point moves off the line by about the least a float can,
+    // across a level line and along X otherwise, so the creases find it.
+    internal static void KeepPointsInLine(Vector2[] ring)
     {
         for (int i = 0; i < ring.Length; i++)
         {
@@ -192,12 +192,15 @@ internal sealed class ExtrusionBevel
             if (point == previous || point == next || Cross(previous, point, next) != 0)
                 continue;
 
-            Vector2 moved = previous.Y == point.Y
-                ? new Vector2(point.X, MathF.BitIncrement(point.Y))
-                : new Vector2(MathF.BitIncrement(point.X), point.Y);
-            if (Cross(previous, moved, next) == 0)
-                moved = new Vector2(MathF.BitIncrement(point.X), MathF.BitIncrement(point.Y));
-            ring[i] = moved;
+            // Beside zero the least step of a float is lost against the neighbours' coordinates, so the step is at
+            // least that of the largest of them.
+            float scale = Math.Max(
+                Math.Max(Math.Max(Math.Abs(previous.X), Math.Abs(previous.Y)), Math.Max(Math.Abs(point.X), Math.Abs(point.Y))),
+                Math.Max(Math.Abs(next.X), Math.Abs(next.Y)));
+            float least = MathF.ScaleB(scale, -22);
+            ring[i] = previous.Y == point.Y
+                ? new Vector2(point.X, Math.Max(MathF.BitIncrement(point.Y), point.Y + least))
+                : new Vector2(Math.Max(MathF.BitIncrement(point.X), point.X + least), point.Y);
         }
     }
 

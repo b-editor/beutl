@@ -517,6 +517,26 @@ public class ExtrusionBevelRoofTests
         }
     }
 
+    // A point of the flat face exactly in line with its neighbours moves off the line, so the outline keeps it: on a
+    // level edge far from the origin, on an upright one, and on a slanted one beside zero, where the least step of a
+    // float is lost against the neighbours.
+    [TestCase(948.53516f, 520.18304f, 959.96906f, 520.18304f, 973.9838f, 520.18304f)]
+    [TestCase(0f, -10f, 0f, 0f, 0f, 10f)]
+    [TestCase(-10f, -10f, 0f, 0f, 10f, 10f)]
+    public void APointOfTheFlatFaceInLineWithItsNeighbours_MovesOffTheLine(float ax, float ay, float bx, float by, float cx, float cy)
+    {
+        Vector2[] ring = [new(ax, ay), new(bx, by), new(cx, cy), new(cx + 5, cy + 20)];
+
+        ExtrusionBevel.KeepPointsInLine(ring);
+
+        double cross = ((double)(ring[1].Y - ring[0].Y) * (ring[2].X - ring[1].X)) - ((double)(ring[1].X - ring[0].X) * (ring[2].Y - ring[1].Y));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cross, Is.Not.Zero, "The point lies off the line");
+            Assert.That(Vector2.Distance(ring[1], new Vector2(bx, by)), Is.LessThan(1e-3f), "by little.");
+        }
+    }
+
     private static IEnumerable<TestCaseData> TouchingCases()
     {
         foreach (string name in new[] { "HoleTouchingOuterAtVertex", "HoleTouchingEverySide", "HolesTouchingAtCorner" })
