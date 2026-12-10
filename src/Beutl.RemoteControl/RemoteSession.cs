@@ -402,6 +402,8 @@ public sealed class RemoteSession
         // A request handler runs until its first await before the next message.
         await foreach (JsonElement body in _dispatch.Reader.ReadAllAsync().ConfigureAwait(false))
         {
+            // What was queued before a close, such as a revocation, never reaches the handlers.
+            if (IsClosed) return;
             try { Dispatch(body); }
             catch (Exception)
             {
