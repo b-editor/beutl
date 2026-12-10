@@ -105,7 +105,7 @@
     <PackageVersion Include="System.Reactive" Version="7.0.0" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="11.0.1" />
-    <PackageVersion Include="Tomlyn" Version="2.11.1" />
+    <PackageVersion Include="Tomlyn" Version="2.11.2" />
     <PackageVersion Include="Vortice.MediaFoundation" Version="3.8.3" />
     <PackageVersion Include="Vortice.XAudio2" Version="3.8.3" />
   </ItemGroup>
