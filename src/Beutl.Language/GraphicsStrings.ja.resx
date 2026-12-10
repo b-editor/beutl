@@ -1735,6 +1735,15 @@
   <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
     <value>丸み</value>
   </data>
+  <data name="Extrusion3D_OutlineSource" xml:space="preserve">
+    <value>輪郭の取得方法</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Shapes" xml:space="preserve">
+    <value>図形と文字</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Pixels" xml:space="preserve">
+    <value>描画結果</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>量</value>
   </data>

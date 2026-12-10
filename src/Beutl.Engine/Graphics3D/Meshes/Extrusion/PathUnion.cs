@@ -78,7 +78,7 @@ internal static class PathUnion
     }
 
     // The finest grid on which every point of the contours is a whole number of GridBits bits.
-    private static double GetGridScale(List<Contour> contours)
+    internal static double GetGridScale(List<Contour> contours)
     {
         // Not zero, which has no exponent: contours of nothing but the origin fill nothing on any grid.
         float extent = float.Epsilon;
@@ -91,7 +91,7 @@ internal static class PathUnion
         return Math.ScaleB(1, GridBits - Math.ILogB(extent) - 1);
     }
 
-    private static Path64 ToGrid(Vector2[] points, double scale)
+    internal static Path64 ToGrid(Vector2[] points, double scale)
     {
         var path = new Path64(points.Length);
         foreach (Vector2 point in points)
@@ -99,7 +99,7 @@ internal static class PathUnion
         return path;
     }
 
-    private static Paths64? Execute(Paths64 contours, FillRule rule)
+    internal static Paths64? Execute(Paths64 contours, FillRule rule)
     {
         var clipper = new Clipper64();
         clipper.AddSubject(contours);
@@ -108,7 +108,7 @@ internal static class PathUnion
     }
 
     // The contours in groups whose bounds are apart, in the order they came in.
-    private static IEnumerable<List<Contour>> GroupByBounds(List<Contour> contours)
+    internal static IEnumerable<List<Contour>> GroupByBounds(List<Contour> contours)
     {
         if (contours.Count <= 1)
             return contours.Count == 0 ? [] : [contours];
@@ -141,7 +141,7 @@ internal static class PathUnion
         }
     }
 
-    private readonly struct Contour
+    internal readonly struct Contour
     {
         public Contour(int path, FillRule rule, Vector2[] points)
         {

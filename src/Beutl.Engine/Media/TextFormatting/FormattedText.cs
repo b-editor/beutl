@@ -238,7 +238,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         MeasureAndSetField();
         if (_pendingCut is { } alignment)
         {
-            PenHelper.CutStrokePath(_strokePath!, _fillPath!, alignment);
+            _strokePath = PenHelper.CutTextStroke(_strokePath!, _fillPath!, alignment);
             _pendingCut = null;
         }
 
@@ -692,7 +692,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 }
                 else
                 {
-                    strokePath = PenHelper.CreateStrokePath(fillPath, Pen, actualBounds, density);
+                    strokePath = PenHelper.CreateTextStrokePath(fillPath, Pen, actualBounds, density);
                     strokeBounds = strokePath.TightBounds;
                 }
 
@@ -830,13 +830,14 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     {
         MeasuredText measured = MeasureCore(density, updatePathList: false);
         // A text is measured at another density to be drawn at it.
-        if (measured.PendingCut is { } alignment)
-            PenHelper.CutStrokePath(measured.StrokePath!, measured.FillPath, alignment);
+        SKPath? strokePath = measured.PendingCut is { } alignment
+            ? PenHelper.CutTextStroke(measured.StrokePath!, measured.FillPath, alignment)
+            : measured.StrokePath;
         measured.FillPath.Dispose();
         Rect rasterBounds = measured.RasterBounds;
         return (
             measured.TextBlob,
-            measured.StrokePath,
+            strokePath,
             new Rect(
                 rasterBounds.X / density,
                 rasterBounds.Y / density,

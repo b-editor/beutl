@@ -15,13 +15,14 @@ using SkiaSharp;
 namespace Beutl.Graphics3D;
 
 /// <summary>
-/// Extrudes the outline of 2D shapes and text into a solid with depth.
+/// Extrudes the outline of 2D shapes, text and, traced from their pixels, other drawables into a solid with depth.
 /// </summary>
 /// <remarks>
 /// <para>
 /// It takes the drawables that come before it in the flow, or its own <see cref="Children"/>, lays them out as a 2D
 /// scene the size of the 3D scene would, and extrudes the area they paint, fill and stroke, by <see cref="Depth"/>.
-/// The area is taken before filter effects; clips, masks, images and video add nothing to it.
+/// By default the area is taken before filter effects, and clips, masks, images and video add nothing to it. With
+/// <see cref="OutlineSource"/> set to <see cref="ExtrusionOutlineSource.Pixels"/> it is traced from what they draw.
 /// </para>
 /// <para>
 /// With the default camera the front face lies at z = 0 where the drawables are in 2D, and the solid extends away
@@ -51,6 +52,20 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
     [Display(Name = nameof(GraphicsStrings.Depth), ResourceType = typeof(GraphicsStrings))]
     [Range(0.001f, float.MaxValue), NumberStep(1, 0.1)]
     public IExpressionProperty<float> Depth { get; } = Property.CreateAnimatable(40f);
+
+    /// <summary>
+    /// Gets what the outline the solid is extruded from is taken from.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="ExtrusionOutlineSource.Shapes"/>, the default, takes the outlines of the shapes and text as exact
+    /// curves, before filter effects; images, video, masks and clips add nothing.
+    /// <see cref="ExtrusionOutlineSource.Pixels"/> traces the opaque part of a 2D render of the drawables at one pixel
+    /// per canvas unit, so filter effects, masks, images and video shape the solid too, and its sides follow the edges
+    /// of the pixels. Only what lies on the canvas is traced, and specks smaller than four units by four are left out.
+    /// The render is read back from the GPU whenever the drawables change, which is slow for video and animated effects.
+    /// </remarks>
+    [Display(Name = nameof(GraphicsStrings.Extrusion3D_OutlineSource), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<ExtrusionOutlineSource> OutlineSource { get; } = Property.CreateExpression(ExtrusionOutlineSource.Shapes);
 
     /// <summary>
     /// Gets how far the bevel of the front and back edges reaches inward from the outline, in canvas units.
@@ -150,7 +165,12 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
 
         // What the last layout read. While it stays as it is, the drawables paint what they painted then and the
         // solid is bevelled as it was.
-        private (int Children, Size Canvas, long Fonts, PaintedParts Painted, Bevel Bevel)? _laidOutFrom;
+        private (int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source, PaintedParts Painted, Bevel Bevel)? _laidOutFrom;
+
+        // What the paths in _builtFrom were collected from. The drawables paint the same paths while it stays as it is,
+        // so a change to the bevel or to which parts show the paint does not collect them again, which for traced pixels
+        // means rendering and reading the drawables back.
+        private (int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source)? _collectedFrom;
 
         // The paths the outline was built from, or null before the first layout.
         private PaintedPaths? _builtFrom;
@@ -237,26 +257,35 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             // The children's versions miss a font revision that reshapes text before the text reconciles again.
             Bevel bevel = GetBevel();
             var painted = new PaintedParts(ShowPaintOnFaces, ShowPaintOnSides);
-            (int, Size, long, PaintedParts, Bevel) key = (
-                _childrenRevision, canvasSize, _fonts?.Revision ?? 0, painted, bevel);
+            ExtrusionOutlineSource source = OutlineSource;
+            (int, Size, long, ExtrusionOutlineSource) collect = (_childrenRevision, canvasSize, _fonts?.Revision ?? 0, source);
+            (int, Size, long, ExtrusionOutlineSource, PaintedParts, Bevel) key = (
+                collect.Item1, collect.Item2, collect.Item3, source, painted, bevel);
             if (_laidOutFrom == key)
                 return;
 
             // The key also moves when the drawables paint the paths they painted before, as with an animated fill
             // color or a canvas resized around drawables aligned to its top-left corner. The outlines are the slow
             // part, so each stays until what it is built from differs.
-            PaintedPaths paths = Children.Count > 0 && canvasSize.Width > 0 && canvasSize.Height > 0
-                ? PaintedArea.CollectPaths(Children, canvasSize)
-                : new PaintedPaths();
-            if (_builtFrom is { } built && paths.Matches(built))
+            if (_collectedFrom != collect)
             {
-                paths.Dispose();
-            }
-            else
-            {
-                BuildOutline(paths);
-                _builtFrom?.Dispose();
-                _builtFrom = paths;
+                PaintedPaths paths = Children.Count == 0 || canvasSize.Width <= 0 || canvasSize.Height <= 0
+                    ? new PaintedPaths()
+                    : source == ExtrusionOutlineSource.Pixels
+                        ? TracedArea.CollectPaths(Children, canvasSize)
+                        : PaintedArea.CollectPaths(Children, canvasSize);
+                if (_builtFrom is { } built && paths.Matches(built))
+                {
+                    paths.Dispose();
+                }
+                else
+                {
+                    BuildOutline(paths);
+                    _builtFrom?.Dispose();
+                    _builtFrom = paths;
+                }
+
+                _collectedFrom = collect;
             }
 
             if (_outline == null || bevel.Size == 0)
