@@ -24,15 +24,16 @@ internal static class BrowserAdBlockTestRules
         public override long GetTimestamp() => 0;
     }
 
-    // Serves Response as the filter list and counts the requests.
-    internal sealed class FilterResponseHandler : HttpMessageHandler
+    // Serves Response, or what respond gives for the requested address, as the filter list and counts the requests.
+    internal sealed class FilterResponseHandler(Func<Uri, string>? respond = null) : HttpMessageHandler
     {
         internal string Response = "[Adblock Plus 2.0]\n||ads.example.test^";
         internal int Requests;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests++;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Response) });
+            string text = respond?.Invoke(request.RequestUri!) ?? Response;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(text) });
         }
     }
 }

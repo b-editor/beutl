@@ -226,11 +226,14 @@ public class BrowserAdBlockTests
         using var client = new HttpClient(new BrowserAdBlockTestRules.FilterResponseHandler(uri =>
         {
             requested.Add(uri.AbsoluteUri);
-            return uri.AbsoluteUri == otherUrl ? "||custom-ad.example^\n" : "||default-ad.example^\n";
+            return uri.AbsoluteUri == otherUrl
+                ? "[Adblock Plus 2.0]\n||custom-ad.example^\n"
+                : "[Adblock Plus 2.0]\n||default-ad.example^\n";
         }));
         var store = new BrowserAdBlockFilterStore(Path.Combine(root, "filters.json"), client);
         try
         {
+            await store.UpdateAsync([BrowserAdBlockFilterStore.EasyListUrl], CancellationToken.None);
             var profile = new BrowserProfile(Path.Combine(root, "profile.json"), adBlockFilters: store);
             profile.UpdateSettings(BrowserSearchEngine.Google, true, true, blockAds: true);
             var webView = new NativeWebView();
@@ -243,8 +246,8 @@ public class BrowserAdBlockTests
                     if (applied.Count == 2) secondApplied.TrySetResult();
                     return Task.FromResult<IBrowserAdBlockBackend>(new FakeBackend());
                 });
+            // The rules are loaded already, so attaching applies them before it returns.
             session.Attach(new PlatformHandle((nint)1, "test"));
-            await store.GetAsync(profile.AdBlockListUrls);
             Assert.That(applied, Has.Count.EqualTo(1));
 
             bool replaced = profile.ReplaceSettings(BrowserSearchEngine.Google, true, true, blockAds: true, [otherUrl]);
