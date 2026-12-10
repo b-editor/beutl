@@ -2408,6 +2408,9 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="WebViewLinuxRuntimeHint" xml:space="preserve">
     <value>Instala WebKitGTK 4.1 o WPE WebKit.</value>
   </data>
+  <data name="WebViewFlatpakRuntimeHint" xml:space="preserve">
+    <value>Esta versión Flatpak no pudo cargar WebKitGTK. Actualiza su runtime con "flatpak update" o reinstala Beutl.</value>
+  </data>
   <data name="OpenLinuxWebViewSetupGuide" xml:space="preserve">
     <value>Abrir la guía de configuración de WebView</value>
   </data>

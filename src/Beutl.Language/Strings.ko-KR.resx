@@ -2408,6 +2408,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="WebViewLinuxRuntimeHint" xml:space="preserve">
     <value>WebKitGTK 4.1 또는 WPE WebKit을 설치하세요.</value>
   </data>
+  <data name="WebViewFlatpakRuntimeHint" xml:space="preserve">
+    <value>이 Flatpak 빌드에서 WebKitGTK를 불러오지 못했습니다. "flatpak update"로 런타임을 업데이트하거나 Beutl을 다시 설치하세요.</value>
+  </data>
   <data name="OpenLinuxWebViewSetupGuide" xml:space="preserve">
     <value>WebView 설정 안내 열기</value>
   </data>

@@ -654,12 +654,16 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
             }
         }
 
+        // Inside a Flatpak the libraries come from the runtime, so installing WebKit on the host cannot help.
+        bool flatpak = OperatingSystem.IsLinux() && File.Exists("/.flatpak-info");
         string? detail = OperatingSystem.IsWindows()
             ? Strings.WebViewWindowsRuntimeHint
-            : OperatingSystem.IsLinux()
-                ? Strings.WebViewLinuxRuntimeHint
-                : null;
-        return (false, detail, OperatingSystem.IsLinux());
+            : flatpak
+                ? Strings.WebViewFlatpakRuntimeHint
+                : OperatingSystem.IsLinux()
+                    ? Strings.WebViewLinuxRuntimeHint
+                    : null;
+        return (false, detail, OperatingSystem.IsLinux() && !flatpak);
     }
 
     internal static bool IsAdapterAvailable(DetailedWebViewAdapterInfo info)

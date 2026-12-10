@@ -1,7 +1,10 @@
 app-id: net.beditor.Beutl
-runtime: org.freedesktop.Platform
-runtime-version: '24.08'
-sdk: org.freedesktop.Sdk
+# The GNOME runtime ships WebKitGTK 4.1 and libsoup 3 for the browser tab; the freedesktop runtime has neither,
+# and the sandbox cannot load the host's copies. GNOME 51 is the last runtime with WebKitGTK 4.1 (GTK 3):
+# GNOME 52 keeps only webkitgtk-6.0, which Avalonia's WebView does not use (b-editor/beutl#5481).
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
 command: beutl
 
 finish-args:
