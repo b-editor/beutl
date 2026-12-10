@@ -369,6 +369,8 @@ public class ExtrusionBevelRoofTests
     [TestCase("段", FontWeight.Bold, 4f)]
     // Two concave corners of the outline lie across a neck that is nearly closed.
     [TestCase("種", FontWeight.Regular, 3f)]
+    // Beside a notch sharper than a stroke's usual miter, the flat face was cut off where the creases were not.
+    [TestCase("張", FontWeight.Bold, 2.2f)]
     public void OnALetter_NoTriangleBetweenTheBevelsIsLevel(string letter, FontWeight weight, float size)
     {
         using SKPath path = ExtrusionMeshBuilderTests.TextPath(letter, weight);
@@ -384,6 +386,59 @@ public class ExtrusionBevelRoofTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(level, Is.LessThan(1e-3), "The area of the level triangles");
+            AssertClosedWithEveryProfile(solid, everyEdgeTwice: true);
+        }
+    }
+
+    // Beside a notch, however sharp, the flat face and the creases follow one mitred offset. The bevels of the
+    // notch's two sides meet in a crease along the line that halves it, which reaches the full size at
+    // size / sin(half the opening) beyond the notch's tip, and the flat face's corner lies there.
+    [TestCase(20.0, 5f)]
+    [TestCase(10.0, 5f)]
+    [TestCase(20.0, 10f)]
+    public void BesideASharpNotch_TheFlatFaceReachesAsFarAsTheCrease_AndEveryFacetSlopesAsABevelDoes(double opening, float size)
+    {
+        // A plate 200 x 140 with a notch 60 deep in the middle of its top edge.
+        double halfOpening = opening / 2 * Math.PI / 180;
+        float halfWidth = (float)(60 * Math.Tan(halfOpening));
+        using var builder = new SKPathBuilder();
+        builder.MoveTo(0, 0);
+        builder.LineTo(100 - halfWidth, 0);
+        builder.LineTo(100, 60);
+        builder.LineTo(100 + halfWidth, 0);
+        builder.LineTo(200, 0);
+        builder.LineTo(200, 140);
+        builder.LineTo(0, 140);
+        builder.Close();
+        using SKPath path = builder.Detach();
+        Solid solid = Build(path, size);
+        Assert.That(solid.Bevel.Inner, Is.Not.Null, "The plate is wider than twice the size.");
+
+        var corner = new Vector2(100, (float)(60 + (size / Math.Sin(halfOpening))));
+        float nearest = solid.Bevel.Inner!.Points.Min(point => Vector2.Distance(point, corner));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(nearest, Is.LessThan(0.05f), $"How far the flat face's nearest corner lies from {corner}");
+            Assert.That(ShareOffTheSlopeOfABevel(solid.Bevel), Is.LessThan(1e-4), "The share of the bevel off a bevel's slope");
+            AssertClosedWithEveryProfile(solid, everyEdgeTwice: true);
+        }
+    }
+
+    // Every part of a letter's bevel slopes as a bevel does. The crotch of "林" lies beside a notch sharper than a
+    // stroke's usual miter. In the others, the band's triangles were less steep than a bevel but not by half, or
+    // steeper, and their parts got no roof.
+    [TestCase("林", FontWeight.Regular, 3f)]
+    [TestCase("N", FontWeight.Bold, 5f)]
+    [TestCase("掌", FontWeight.Regular, 2f)]
+    public void OnALetter_EveryPartOfTheBevelSlopesAsABevelDoes(string letter, FontWeight weight, float size)
+    {
+        using SKPath path = ExtrusionMeshBuilderTests.TextPath(letter, weight);
+        Solid solid = Build(path, size);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ShareOffTheSlopeOfABevel(solid.Bevel), Is.LessThan(1e-3), "The share of the bevel off a bevel's slope");
             AssertClosedWithEveryProfile(solid, everyEdgeTwice: true);
         }
     }
@@ -512,21 +567,30 @@ public class ExtrusionBevelRoofTests
         }
     }
 
+    // The heights of the band's points. Without a roof, they lie on the outline at height 0 and on the inner outline
+    // at the size.
+    private static float[] HeightsOf(ExtrusionBevel bevel)
+    {
+        if (bevel.BandHeights is { } roof)
+            return roof;
+
+        ExtrusionOutline band = bevel.Band;
+        var heights = new float[band.Points.Length];
+        for (int r = 0; r < band.Rings.Length; r++)
+        {
+            if (bevel.BandRingsAreInner[r])
+                Array.Fill(heights, bevel.Size, band.Rings[r].Start, band.Rings[r].Count);
+        }
+
+        return heights;
+    }
+
     // The band's triangles that slope as a bevel does, within a tenth, with the normal on the canvas they descend
-    // along. Without a roof, the band's points lie on the outline at height 0 and on the inner outline at the size.
+    // along.
     private static IEnumerable<(int Triangle, double X, double Y)> TrianglesThatSlopeAsABevel(ExtrusionBevel bevel)
     {
         ExtrusionOutline band = bevel.Band;
-        float[] heights = bevel.BandHeights ?? new float[band.Points.Length];
-        if (bevel.BandHeights == null)
-        {
-            for (int r = 0; r < band.Rings.Length; r++)
-            {
-                if (bevel.BandRingsAreInner[r])
-                    Array.Fill(heights, bevel.Size, band.Rings[r].Start, band.Rings[r].Count);
-            }
-        }
-
+        float[] heights = HeightsOf(bevel);
         for (int t = 0; t < band.Triangles.Length; t += 3)
         {
             int a = band.Triangles[t], b = band.Triangles[t + 1], c = band.Triangles[t + 2];
@@ -564,17 +628,22 @@ public class ExtrusionBevelRoofTests
     {
         ExtrusionOutline outline = ExtrusionOutline.Create(path)!;
         ExtrusionBevel bevel = ExtrusionBevel.Create(outline, size)!;
+        Assert.That(bevel.BandHeights, Is.Not.Null, "The strokes are narrower than twice the size.");
+        return ShareOffTheSlopeOfABevel(bevel);
+    }
 
+    private static double ShareOffTheSlopeOfABevel(ExtrusionBevel bevel)
+    {
         ExtrusionOutline band = bevel.Band;
-        float[]? heights = bevel.BandHeights;
-        Assert.That(heights, Is.Not.Null, "The strokes are narrower than twice the size.");
+        float[] heights = HeightsOf(bevel);
+        float size = bevel.Size;
         double area = 0, offSlope = 0;
         for (int t = 0; t < band.Triangles.Length; t += 3)
         {
             int a = band.Triangles[t], b = band.Triangles[t + 1], c = band.Triangles[t + 2];
             Vector2 pa = band.Points[a], pb = band.Points[b], pc = band.Points[c];
             double triangle = AreaOf(pa, pb, pc);
-            (double X, double Y)? rise = ExtrusionBandRoof.Rise(pa, pb, pc, heights![a], heights[b], heights[c]);
+            (double X, double Y)? rise = ExtrusionBandRoof.Rise(pa, pb, pc, heights[a], heights[b], heights[c]);
             double steepness = rise is { } r ? Math.Sqrt((r.X * r.X) + (r.Y * r.Y)) : 0;
             area += triangle;
             // A triangle level at the full size is a part of the flat face the band reaches into.

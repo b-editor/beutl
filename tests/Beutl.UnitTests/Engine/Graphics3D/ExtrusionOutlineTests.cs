@@ -379,7 +379,9 @@ public class ExtrusionOutlineTests
     }
 
     // Earcut alone clips ears off a curve's points until one would hold a point of the other outline, which leaves
-    // triangles on one outline reaching across the band: a ledge where the bevel should slope.
+    // triangles on one outline reaching across the band: a ledge where the bevel should slope. Where a part of the
+    // band gets a roof, a point of the roof inside the band joins a triangle's corners on one outline as well, and a
+    // sliver too thin to show is no ledge.
     [TestCase("Circle", 5f)]
     [TestCase("CircleWithAHole", 5f)]
     [TestCase("BoldText", 1.5f)]
@@ -398,12 +400,14 @@ public class ExtrusionOutlineTests
 
         Assert.That(bevel.Inner, Is.Not.Null);
         var innerPoints = new HashSet<Vector2>(bevel.Inner!.Points);
+        var outerPoints = new HashSet<Vector2>(outline.Points);
         ExtrusionOutline band = bevel.Band;
         int onOneOutline = 0;
         for (int i = 0; i < band.Triangles.Length; i += 3)
         {
             int inner = Enumerable.Range(i, 3).Count(k => innerPoints.Contains(band.Points[band.Triangles[k]]));
-            if (inner is 0 or 3)
+            int outer = Enumerable.Range(i, 3).Count(k => outerPoints.Contains(band.Points[band.Triangles[k]]));
+            if ((inner == 3 || outer == 3) && Math.Abs(Cross(band, i)) > 1e-3)
                 onOneOutline++;
         }
 

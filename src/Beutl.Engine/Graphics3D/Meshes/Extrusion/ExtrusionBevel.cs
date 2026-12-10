@@ -28,9 +28,10 @@ internal sealed class ExtrusionBevel
     /// </summary>
     public const float MinSize = 0.05f;
 
-    // A corner of the flat area inside a concave corner of the outline stays sharp while the outline turns by less
-    // than about 151 degrees there, and is cut off beyond that, as a stroke's miter is.
-    private const float MiterLimit = 4;
+    // A corner of the flat area inside a concave corner of the outline stays sharp however far its miter reaches, as
+    // the roof's creases do, or the two disagree beside a sharp notch. The stroke cuts a miter off only where the
+    // outline turns back to within about a tenth of a degree.
+    private const float MiterLimit = 1000;
 
     // The edges of a ring that are stroked together when the stroke along the whole ring does not resolve.
     private const int EdgesPerPiece = 4;
