@@ -1739,6 +1739,15 @@
   <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
     <value>Redondeado</value>
   </data>
+  <data name="Extrusion3D_OutlineSource" xml:space="preserve">
+    <value>Origen del contorno</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Shapes" xml:space="preserve">
+    <value>Formas</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Pixels" xml:space="preserve">
+    <value>Píxeles</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>Cantidad</value>
   </data>

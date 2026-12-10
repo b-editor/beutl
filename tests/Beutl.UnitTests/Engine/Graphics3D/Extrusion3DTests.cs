@@ -1,6 +1,7 @@
 ﻿using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -20,6 +21,7 @@ using Beutl.Graphics3D.Models;
 using Beutl.Graphics3D.Nodes;
 using Beutl.Graphics3D.Textures;
 using Beutl.Media;
+using Beutl.Media.Source;
 using Beutl.Media.TextFormatting;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -569,6 +571,202 @@ public class Extrusion3DTests
                 Assert.That(resource.GetMesh(), Is.Null);
                 Assert.That(resource.GetPartMesh(0), Is.Null);
                 Assert.That(resource.GetPartMesh(1), Is.Null);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // An opaque disc of this radius in the middle of a transparent square image of this size.
+    private const int DiscImageSize = 200;
+    private const float DiscRadius = 80;
+
+    private static ImageSource WriteDiscImage(string path)
+    {
+        using var bitmap = new SKBitmap(new SKImageInfo(DiscImageSize, DiscImageSize, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(bitmap))
+        using (var paint = new SKPaint { IsAntialias = true, Color = SKColors.OrangeRed })
+        {
+            canvas.Clear(SKColors.Transparent);
+            canvas.DrawCircle(DiscImageSize / 2f, DiscImageSize / 2f, DiscRadius, paint);
+        }
+
+        using (FileStream stream = File.Create(path))
+            Assert.That(bitmap.Encode(stream, SKEncodedImageFormat.Png, 100), Is.True);
+
+        var source = new ImageSource();
+        source.ReadFrom(new Uri(path));
+        return source;
+    }
+
+    private static string CreateImagePath() => Path.Combine(Path.GetTempPath(), $"beutl_extrusion3d_{Guid.NewGuid():N}.png");
+
+    private static Extrusion3D CreateTracing(params Drawable[] children)
+    {
+        var extrusion = new Extrusion3D { OutlineSource = { Value = ExtrusionOutlineSource.Pixels } };
+        foreach (Drawable child in children)
+            extrusion.Children.Add(child);
+        return extrusion;
+    }
+
+    // Traced from the pixels, an image is extruded where it is opaque, where it sits on the canvas.
+    [Test]
+    public void TracingThePixels_ExtrudesWhereAnImageIsOpaque()
+    {
+        string path = CreateImagePath();
+        try
+        {
+            var image = new SourceImage { Source = { Value = WriteDiscImage(path) } };
+            using Extrusion3D.Resource resource = LayOut(CreateTracing(image), s_canvas);
+
+            ExtrusionOutline outline = resource.Outline!;
+            using SKPath area = CreatePath(outline);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(outline.Rings, Has.Length.EqualTo(1));
+                Assert.That(CoverageArea(area), Is.EqualTo(MathF.PI * DiscRadius * DiscRadius).Within(1).Percent);
+                // The image is centered on the canvas.
+                Assert.That(outline.Bounds.Center.X, Is.EqualTo(960).Within(0.2));
+                Assert.That(outline.Bounds.Center.Y, Is.EqualTo(540).Within(0.2));
+                Assert.That(outline.Bounds.Width, Is.EqualTo(DiscRadius * 2).Within(0.5));
+                Assert.That(resource.GetPartMesh(0), Is.Not.Null);
+                Assert.That(resource.GetPartMesh(1), Is.Not.Null);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // Traced from the pixels, a filter effect shapes the solid: a shadow off the rect is extruded beside it.
+    [Test]
+    public void TracingThePixels_ExtrudesWhatAFilterEffectDraws()
+    {
+        RectShape shadowed = CreateRect(100, 50);
+        shadowed.FilterEffect.Value = new DropShadow { Position = { Value = new Point(300, 300) } };
+
+        using Extrusion3D.Resource resource = LayOut(CreateTracing(shadowed), s_canvas);
+
+        ExtrusionOutline outline = resource.Outline!;
+        using SKPath area = CreatePath(outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outline.Rings, Has.Length.EqualTo(2), "The rect and its shadow, apart.");
+            Assert.That(CoverageArea(area), Is.EqualTo(2 * 400 * 250).Within(0.5).Percent);
+        }
+    }
+
+    // An effect animated over time draws something else at another time, and the solid follows it: the shadow lies under
+    // the rect at first and off it a second later.
+    [Test]
+    public void TracingThePixels_FollowsAnEffectAnimatedOverTime()
+    {
+        var position = new KeyFrameAnimation<Point> { UseGlobalClock = { Value = true } };
+        position.KeyFrames.Add(new KeyFrame<Point> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = new Point(0, 0) } });
+        position.KeyFrames.Add(new KeyFrame<Point> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = new Point(300, 300) } });
+        var shadow = new DropShadow();
+        shadow.Position.SetKeyFrameAnimation(position);
+        RectShape shadowed = CreateRect(100, 50);
+        shadowed.FilterEffect.Value = shadow;
+        Extrusion3D extrusion = CreateTracing(shadowed);
+
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        ExtrusionOutline atFirst = resource.Outline!;
+        bool versionBumped = false;
+        resource.Reconcile(extrusion, new CompositionContext(MediaTime.FromSeconds(1)) { Fonts = TestFonts.Manager }, ref versionBumped);
+        resource.UpdateLayout(s_canvas, density: 1);
+        ExtrusionOutline later = resource.Outline!;
+
+        using SKPath first = CreatePath(atFirst);
+        using SKPath second = CreatePath(later);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(atFirst.Rings, Has.Length.EqualTo(1));
+            Assert.That(CoverageArea(first), Is.EqualTo(400 * 250).Within(0.5).Percent);
+            Assert.That(later.Rings, Has.Length.EqualTo(2));
+            Assert.That(CoverageArea(second), Is.EqualTo(2 * 400 * 250).Within(0.5).Percent);
+        }
+    }
+
+    // The drawables are traced at one pixel per canvas unit whatever the scene's density, so a reduced preview builds
+    // the solid an export does.
+    [Test]
+    public void TracingThePixels_BuildsTheSameSolidAtAnyDensity()
+    {
+        string path = CreateImagePath();
+        try
+        {
+            Extrusion3D extrusion = CreateTracing(new SourceImage { Source = { Value = WriteDiscImage(path) } });
+            using var atHalf = (Extrusion3D.Resource)extrusion.ToResource(CreateContext());
+            atHalf.UpdateLayout(s_canvas, HalfDensity);
+            using var atTwice = (Extrusion3D.Resource)extrusion.ToResource(CreateContext());
+            atTwice.UpdateLayout(s_canvas, 2);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(MeshState.Of(atHalf, 0).Vertices, Is.Not.Empty);
+                Assert.That(MeshState.Of(atHalf, 0).Vertices, Is.EqualTo(MeshState.Of(atTwice, 0).Vertices));
+                Assert.That(MeshState.Of(atHalf, 1).Vertices, Is.EqualTo(MeshState.Of(atTwice, 1).Vertices));
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void SwitchingTheOutlineSource_BuildsTheOutlineAgain()
+    {
+        string path = CreateImagePath();
+        try
+        {
+            var extrusion = new Extrusion3D();
+            extrusion.Children.Add(new SourceImage { Source = { Value = WriteDiscImage(path) } });
+            using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+            Assert.That(resource.GetMesh(), Is.Null, "An image has no outline of shapes.");
+
+            extrusion.OutlineSource.Value = ExtrusionOutlineSource.Pixels;
+            Reconcile(extrusion, resource);
+            resource.UpdateLayout(s_canvas, density: 1);
+            Assert.That(resource.GetMesh(), Is.Not.Null);
+
+            extrusion.OutlineSource.Value = ExtrusionOutlineSource.Shapes;
+            Reconcile(extrusion, resource);
+            resource.UpdateLayout(s_canvas, density: 1);
+            Assert.That(resource.GetMesh(), Is.Null);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // A scene lays the extrusion out as it records on the render thread, where the drawables are rendered on the GPU and
+    // read back to be traced, inside the scene's own render.
+    [Test]
+    public void TracingThePixels_WorksInsideASceneRender()
+    {
+        Object3DPartTests.RequireRenderer();
+        string path = CreateImagePath();
+        try
+        {
+            byte[] frame = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+            {
+                Extrusion3D extrusion = CreateTracing(new SourceImage { Source = { Value = WriteDiscImage(path) } });
+                using var scene = (Scene3D.Resource)CreateScene(s_canvas, extrusion).ToResource(CreateContext());
+                return RenderScene(scene);
+            });
+
+            int width = (int)s_canvas.Width;
+            byte Alpha(int x, int y) => frame[(((y * width) + x) * 4) + 3];
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Alpha(960, 540), Is.EqualTo(255), "The disc's front face is in the middle.");
+                Assert.That(Alpha(960 + (int)DiscRadius + 20, 540), Is.Zero, "Nothing lies beside the disc.");
             }
         }
         finally

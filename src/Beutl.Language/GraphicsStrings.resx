@@ -1740,6 +1740,15 @@
   <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
     <value>Round</value>
   </data>
+  <data name="Extrusion3D_OutlineSource" xml:space="preserve">
+    <value>Outline Source</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Shapes" xml:space="preserve">
+    <value>Shapes</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Pixels" xml:space="preserve">
+    <value>Pixels</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>Amount</value>
   </data>

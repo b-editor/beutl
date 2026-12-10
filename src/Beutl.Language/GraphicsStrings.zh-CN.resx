@@ -1739,6 +1739,15 @@
   <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
     <value>圆角</value>
   </data>
+  <data name="Extrusion3D_OutlineSource" xml:space="preserve">
+    <value>轮廓来源</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Shapes" xml:space="preserve">
+    <value>形状</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Pixels" xml:space="preserve">
+    <value>像素</value>
+  </data>
   <data name="Amount" xml:space="preserve">
     <value>数量</value>
   </data>
