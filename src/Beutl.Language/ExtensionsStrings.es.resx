@@ -114,6 +114,33 @@ Si la URL es sospechosa, te recomendamos que no la abras.</value>
   <data name="Publish_Published" xml:space="preserve">
     <value>{0} {1} se publicó en la Beutl Store.</value>
   </data>
+  <data name="StoreProject_Title" xml:space="preserve">
+    <value>Proyecto de la Beutl Store</value>
+  </data>
+  <data name="StoreProject_Created" xml:space="preserve">
+    <value>{0} se creó en la Beutl Store. Seguirá oculto hasta que se haga público.</value>
+  </data>
+  <data name="StoreProject_ListingUpdated" xml:space="preserve">
+    <value>Se actualizó la ficha de {0} en la Store.</value>
+  </data>
+  <data name="StoreProject_MadePublic" xml:space="preserve">
+    <value>{0} ya es público en la Beutl Store.</value>
+  </data>
+  <data name="StoreProject_MadeHidden" xml:space="preserve">
+    <value>{0} ya está oculto en la Beutl Store.</value>
+  </data>
+  <data name="StoreProject_ReleaseUpdated" xml:space="preserve">
+    <value>Se actualizó la versión {1} de {0}.</value>
+  </data>
+  <data name="StoreProject_ReleaseDeleted" xml:space="preserve">
+    <value>Se eliminó la versión {1} de {0} de la Beutl Store.</value>
+  </data>
+  <data name="StoreProject_Deleted" xml:space="preserve">
+    <value>{0} se eliminó de la Beutl Store.</value>
+  </data>
+  <data name="StoreProject_OpenDashboard" xml:space="preserve">
+    <value>Abrir el panel de desarrollador</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}' se ha actualizado correctamente.</value>
   </data>

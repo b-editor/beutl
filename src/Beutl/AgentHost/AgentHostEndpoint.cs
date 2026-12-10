@@ -528,6 +528,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .WithTools<AgentHostTools>(toolSerializerOptions)
             .WithTools<AgentHostUiTools>(toolSerializerOptions)
             .WithTools<AgentHostExtensionTools>(toolSerializerOptions)
+            .WithTools<AgentHostStoreTools>(toolSerializerOptions)
             .WithTools<ProxyTools>(toolSerializerOptions)
             .WithTools<Beutl.AgentToolkit.Browser.BrowserTools>(toolSerializerOptions)
             .WithSharedAgentToolkitTools(toolSerializerOptions)

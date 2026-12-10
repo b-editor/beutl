@@ -114,6 +114,33 @@ If the URL is suspicious, we recommend that you do not open it.</value>
   <data name="Publish_Published" xml:space="preserve">
     <value>{0} {1} was published to the Beutl Store.</value>
   </data>
+  <data name="StoreProject_Title" xml:space="preserve">
+    <value>Beutl Store project</value>
+  </data>
+  <data name="StoreProject_Created" xml:space="preserve">
+    <value>{0} was created in the Beutl Store. It stays hidden until it is made public.</value>
+  </data>
+  <data name="StoreProject_ListingUpdated" xml:space="preserve">
+    <value>The Store listing of {0} was updated.</value>
+  </data>
+  <data name="StoreProject_MadePublic" xml:space="preserve">
+    <value>{0} is now public in the Beutl Store.</value>
+  </data>
+  <data name="StoreProject_MadeHidden" xml:space="preserve">
+    <value>{0} is now hidden in the Beutl Store.</value>
+  </data>
+  <data name="StoreProject_ReleaseUpdated" xml:space="preserve">
+    <value>Release {1} of {0} was updated.</value>
+  </data>
+  <data name="StoreProject_ReleaseDeleted" xml:space="preserve">
+    <value>Release {1} of {0} was deleted from the Beutl Store.</value>
+  </data>
+  <data name="StoreProject_Deleted" xml:space="preserve">
+    <value>{0} was deleted from the Beutl Store.</value>
+  </data>
+  <data name="StoreProject_OpenDashboard" xml:space="preserve">
+    <value>Open dashboard</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}' has been updated successfully.</value>
   </data>

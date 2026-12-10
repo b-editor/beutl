@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Api;
+using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Logging;
@@ -34,7 +35,9 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
         string Name, string BeutlVersion, string Status, bool OldBuildCollected, int ObjectsTakenOut,
         IReadOnlyList<string> ObjectsNotTakenOut, int ObjectsPutBack, IReadOnlyList<string> ObjectsNotPutBack,
         int TabsReopened, IReadOnlyList<string> TabsMissing, bool UndoHistoryCleared, string? LoadError);
-    public sealed record PublishResponse(string PackageId, string Version, string Status, string DashboardUrl);
+    // Listed is true only while the project and this release are both public.
+    public sealed record PublishResponse(string PackageId, string Version, string Status, string DashboardUrl,
+        bool ProjectCreated, bool Listed, AgentHostStoreTools.ProjectResponse Project);
 
     [McpServerTool(Name = "search_extensions", ReadOnly = true, OpenWorld = true)]
     [Description("Searches the Beutl Store for extensions. Use a returned packageId with install_extension.")]
@@ -194,13 +197,18 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
     [McpServerTool(Name = "publish_extension", Destructive = false, OpenWorld = true)]
     [Description("Publishes a release of an extension to the Beutl Store with the signed-in user's Beutl account. "
         + "Pack it first with `dotnet pack`; the release takes its title from Title and its notes from PackageReleaseNotes in the project. "
-        + "The Store adds releases only to a project the signed-in user already made in the developer dashboard under the same package ID, "
-        + "and lists them only while that project is public there. "
-        + "Returns published, or an error such as extension_not_in_store.")]
+        + "When the user has no project with the package ID yet, this creates one, hidden: the Store lists it only once update_store_project makes it public. "
+        + "Returns published with projectCreated, listed (true only while the project and this release are both public) and the project as read_store_project returns it, "
+        + "whose missing lists what its listing still lacks. "
+        + "Errors: sign_in_required, extension_not_owned, version_exists, package_id_unavailable, invalid_package_id, invalid_package, "
+        + "package_too_large, storage_quota_exceeded, publish_failed.")]
     public async Task<ToolResult<PublishResponse>> PublishExtension(
         [Description("Absolute path to the .nupkg file.")] string path,
         CancellationToken cancellationToken = default)
     {
+        PackageToPublish? package = null;
+        bool created = false;
+        bool published = false;
         try
         {
             if (!Path.IsPathFullyQualified(path) || !Path.GetExtension(path).Equals(".nupkg", StringComparison.OrdinalIgnoreCase))
@@ -208,14 +216,30 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             var app = RequireApplication();
             using var lifetime = app.CreateLifetimeLinkedTokenSource(cancellationToken);
             CancellationToken token = lifetime.Token;
-            PackageToPublish package = await PackagePublisher.ReadAsync(path, token).ConfigureAwait(false);
-            await PackagePublisher.CheckAsync(app, package, token).ConfigureAwait(false);
-            await PackagePublisher.PublishAsync(app, package, token).ConfigureAwait(false);
+            package = await PackagePublisher.ReadAsync(path, token).ConfigureAwait(false);
 
-            (editor.AppServices.GetService(typeof(INotificationService)) as INotificationService)?.ShowSuccess(
-                ExtensionsStrings.Publish_Title, string.Format(ExtensionsStrings.Publish_Published, package.Id, package.Version));
-            return ToolResult<PublishResponse>.Success(new PublishResponse(
-                package.Id, package.Version, "published", PackagePublisher.DashboardUrl(package.Id)));
+            // The owner's view tells a missing project from another user's, hidden ones included.
+            DeveloperPackageResponse project;
+            try
+            {
+                project = await StoreProjects.GetAsync(app, package.Id, token).ConfigureAwait(false);
+            }
+            catch (StoreProjectException ex) when (ex.Failure == StoreProjectFailure.ProjectNotFound)
+            {
+                project = await StoreProjects.CreateAsync(app, package.Id, token).ConfigureAwait(false);
+                created = true;
+            }
+
+            PackagePublisher.RequireNewVersion(package, project.Releases.Select(release => release.Version));
+            await PackagePublisher.PublishAsync(app, package, token).ConfigureAwait(false);
+            published = true;
+
+            project = await StoreProjects.GetAsync(app, package.Id, token).ConfigureAwait(false);
+            var version = NuGetVersion.Parse(package.Version);
+            bool listed = project.Published && project.Releases.Any(release =>
+                release.Published && NuGetVersion.TryParse(release.Version, out NuGetVersion? other) && other == version);
+            return ToolResult<PublishResponse>.Success(new PublishResponse(package.Id, package.Version, "published",
+                PackagePublisher.DashboardUrl(package.Id), created, listed, AgentHostStoreTools.ToProject(project)));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -227,27 +251,64 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
         }
         catch (PackagePublishException ex)
         {
-            return ex.Failure switch
+            ToolError error = ex.Failure switch
             {
-                PackagePublishFailure.SignInRequired => ToolResult<PublishResponse>.Failure("sign_in_required", ex.Message,
-                    hint: "Ask the user to sign in to Beutl, then call this again."),
-                PackagePublishFailure.InvalidPackage => ToolResult<PublishResponse>.Failure("invalid_package", ex.Message, "path"),
-                PackagePublishFailure.TooLarge => ToolResult<PublishResponse>.Failure("package_too_large", ex.Message, "path"),
-                PackagePublishFailure.PackageNotFound => ToolResult<PublishResponse>.Failure("extension_not_in_store", ex.Message,
-                    hint: $"Ask the user to create the project with this package ID at {PackagePublisher.NewProjectUrl}, then call this again."),
-                PackagePublishFailure.NotOwner => ToolResult<PublishResponse>.Failure("extension_not_owned", ex.Message,
-                    hint: "Use a package ID of the user's own project."),
-                PackagePublishFailure.VersionExists => ToolResult<PublishResponse>.Failure("version_exists", ex.Message,
-                    hint: "Raise Version in the project and pack it again."),
-                PackagePublishFailure.QuotaExceeded => ToolResult<PublishResponse>.Failure("storage_quota_exceeded", ex.Message),
-                _ => ToolResult<PublishResponse>.Failure("publish_failed", ex.Message),
+                PackagePublishFailure.SignInRequired => new ToolError("sign_in_required", ex.Message,
+                    Hint: "Ask the user to sign in to Beutl, then call this again."),
+                PackagePublishFailure.InvalidPackage => new ToolError("invalid_package", ex.Message, "path"),
+                PackagePublishFailure.TooLarge => new ToolError("package_too_large", ex.Message, "path"),
+                // The project went away after it was looked up.
+                PackagePublishFailure.PackageNotFound => new ToolError("store_project_not_found", ex.Message,
+                    Hint: "Call this again to create the project."),
+                PackagePublishFailure.NotOwner => new ToolError("extension_not_owned", ex.Message,
+                    Hint: "Use a package ID of the user's own project."),
+                PackagePublishFailure.VersionExists => new ToolError("version_exists", ex.Message,
+                    Hint: "Raise Version in the project and pack it again."),
+                PackagePublishFailure.QuotaExceeded => new ToolError("storage_quota_exceeded", ex.Message),
+                _ => new ToolError("publish_failed", ex.Message),
             };
+            return new ToolResult<PublishResponse>(null, AfterPartialPublish(error));
+        }
+        catch (StoreProjectException ex)
+        {
+            ToolError error = ex.Failure switch
+            {
+                StoreProjectFailure.NotOwner => new ToolError("extension_not_owned", ex.Message,
+                    Hint: "Use a package ID of the user's own project."),
+                StoreProjectFailure.PackageNameUnavailable => new ToolError("package_id_unavailable", ex.Message, "path",
+                    "Change PackageId in the project and pack it again."),
+                StoreProjectFailure.InvalidPackageName => new ToolError("invalid_package_id", ex.Message, "path",
+                    $"{AgentHostStoreTools.PackageIdRule} Change PackageId in the project and pack it again."),
+                StoreProjectFailure.Failed => new ToolError("publish_failed", ex.Message),
+                _ => AgentHostStoreTools.ToError(ex),
+            };
+            return new ToolResult<PublishResponse>(null, AfterPartialPublish(error));
         }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Publishing an extension failed.");
-            return ToolResult<PublishResponse>.Failure("publish_failed",
-                $"The release could not be published ({ex.GetType().Name}).", hint: "See the Beutl log for details.");
+            return new ToolResult<PublishResponse>(null, AfterPartialPublish(new ToolError("publish_failed",
+                $"The release could not be published ({ex.GetType().Name}).", Hint: "See the Beutl log for details.")));
+        }
+        finally
+        {
+            // What the Store accepted is told even when a later step failed.
+            var lines = new List<string>();
+            if (created)
+                lines.Add(string.Format(ExtensionsStrings.StoreProject_Created, package!.Id));
+            if (published)
+                lines.Add(string.Format(ExtensionsStrings.Publish_Published, package!.Id, package.Version));
+            if (lines.Count != 0)
+                AgentHostStoreTools.Notify(editor, ExtensionsStrings.Publish_Title, string.Join(Environment.NewLine, lines), package!.Id);
+        }
+
+        ToolError AfterPartialPublish(ToolError error)
+        {
+            if (published)
+                return AgentHostStoreTools.AfterPartialChange(error, "The release was published before this failed");
+            if (created)
+                return AgentHostStoreTools.AfterPartialChange(error, "A hidden project with this package ID was created before this failed");
+            return error;
         }
     }
 
