@@ -7,6 +7,7 @@ using Beutl.Editor;
 using Beutl.Editor.Operations;
 using Beutl.Editor.VersionControl;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -365,6 +366,27 @@ public class EditorProjectSessionGatewayTests
         });
     }
 
+    // add_scene writes the new scene and the project file alone, so a scene whose file changed on disk since the project
+    // read it, as an agent's own tools change it, keeps the change (#5488).
+    [AvaloniaTest]
+    public async Task AddScene_leaves_the_files_of_the_other_scenes_as_they_are_on_disk()
+    {
+        await TestReset.ResetShellAsync();
+        string projectFile = CreateProjectFilesOnDisk("gateway-addscene-disk", TimeSpan.FromSeconds(4));
+        EditorProjectSessionGateway gateway = CreateGateway();
+        ProjectSessionResult opened = await ShowAndAttachAsync(gateway, projectFile);
+        var existing = (Scene)opened.Session.Root;
+        Scene written = CoreSerializer.RestoreFromUri<Scene>(existing.Uri!);
+        written.Name.Value = "written-on-disk";
+        CoreSerializer.StoreToUri(written, written.Uri!);
+
+        await gateway.AddSceneAsync(opened.Session, new SceneCreateOptions(
+            320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "second-scene"));
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(CoreSerializer.RestoreFromUri<Scene>(existing.Uri!).Name.Value, Is.EqualTo("written-on-disk"));
+    }
+
     [AvaloniaTest]
     public async Task AddScene_rejects_a_session_whose_scene_left_the_open_project()
     {
@@ -406,7 +428,7 @@ public class EditorProjectSessionGatewayTests
             .Select(s => s.Uri!.LocalPath)
             .ToArray();
 
-        // A directory occupying the project file path makes ProjectOperations.Save throw after the
+        // A directory occupying the project file path makes the project file write throw after the
         // scene was added to the live project.
         File.Delete(projectPath);
         Directory.CreateDirectory(projectPath);

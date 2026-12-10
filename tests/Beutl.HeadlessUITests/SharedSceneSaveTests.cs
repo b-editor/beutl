@@ -1,4 +1,6 @@
 ﻿using Avalonia.Headless.NUnit;
+using Beutl.AgentHost;
+using Beutl.AgentToolkit.Sessions;
 using Beutl.Configuration;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -68,6 +70,36 @@ public class SharedSceneSaveTests
             Assert.Multiple(() =>
             {
                 Assert.That(File.ReadAllText(sharer.Uri!.LocalPath), Does.Contain("added.scene"));
+                Assert.That(CoreSerializer.RestoreFromUri<Scene>(sceneUri).Duration.Value, Is.EqualTo(saved));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // As an agent's add_scene adds one, here to the project the editor keeps in the background (#5488).
+    [AvaloniaTest]
+    public async Task An_agent_adding_a_scene_leaves_a_shared_scene_alone()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (Project sharer, Uri sceneUri, MediaTime saved) = await LoadSharedSceneAsync("agent-add-scene");
+            var gateway = new EditorProjectSessionGateway(TestShell.Project, TestShell.Editor);
+            ProjectSessionResult opened = await gateway.OpenProjectAsync(sharer.Uri!.LocalPath);
+            ProjectSceneResult added = await gateway.AddSceneAsync(opened.Session, new SceneCreateOptions(
+                320, 180, TimeSpan.Zero, TimeSpan.FromSeconds(2), "added"));
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(added.Project, Is.SameAs(sharer));
+                // Still the owner's file, not a copy moved into the sharer's folder.
+                Assert.That(sharer.Items.OfType<Scene>().Select(scene => scene.Uri), Does.Contain(sceneUri));
+                Assert.That(File.ReadAllText(sharer.Uri!.LocalPath), Does.Contain("added.scene"));
+                Assert.That(File.Exists(added.Scene.Uri!.LocalPath), Is.True);
                 Assert.That(CoreSerializer.RestoreFromUri<Scene>(sceneUri).Duration.Value, Is.EqualTo(saved));
             });
         }
