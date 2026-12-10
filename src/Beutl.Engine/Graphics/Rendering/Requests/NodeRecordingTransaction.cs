@@ -80,6 +80,11 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
            && !_cacheDisabled
            && (_parent?.IsRenderCacheEnabled ?? _host.IsRenderCacheEnabled);
 
+    /// <summary>
+    /// Whether this node, or one it records inside, disabled the render cache, whatever the request's cache policy.
+    /// </summary>
+    public bool DisablesRenderCache => _cacheDisabled || (_parent?.DisablesRenderCache ?? false);
+
     public NodeRecordingTransactionState State { get; private set; }
 
     public bool IsRecording => State == NodeRecordingTransactionState.Active;

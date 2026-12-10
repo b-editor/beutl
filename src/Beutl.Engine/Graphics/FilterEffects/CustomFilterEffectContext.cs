@@ -30,6 +30,71 @@ public class CustomFilterEffectContext
 
     internal CompositionTargetAccess? TargetAccess { get; set; }
 
+    /// <summary>What the targets were made from, when the renderer can vouch for it, or <see langword="null"/>.</summary>
+    internal CustomEffectInputSource? InputSource { get; set; }
+
+    /// <summary>
+    /// Identifies what the target at <paramref name="index"/> holds, or returns <see langword="null"/> when the renderer
+    /// cannot tell.
+    /// </summary>
+    /// <remarks>
+    /// Two equal identities, from this frame or an earlier one, stand for the same pixels: the nodes the target was made
+    /// from recorded the same things, and the request laid them on the same pixels. Only a callback with
+    /// <see cref="CustomFilterEffectOptions.ReusesWorkForUnchangedInput"/> is given one, and none when something its
+    /// targets hold does not follow from the recording, such as a backdrop or a callback without that option. Read it
+    /// before replacing the target.
+    /// </remarks>
+    internal object? GetInputIdentity(int index)
+    {
+        if (InputSource is not { } source || (uint)index >= (uint)Targets.Count || Targets[index].RenderTarget is null)
+            return null;
+
+        return CreateTargetInput(source, index);
+    }
+
+    /// <summary>
+    /// Identifies what all of the targets hold together, as <see cref="GetInputIdentity(int)"/> does for one, or returns
+    /// <see langword="null"/> when the renderer cannot tell.
+    /// </summary>
+    internal object? GetInputIdentity()
+    {
+        if (InputSource is not { } source || Targets.Count == 0)
+            return null;
+
+        var targets = new CustomEffectTargetInput[Targets.Count];
+        for (int index = 0; index < targets.Length; index++)
+        {
+            if (Targets[index].RenderTarget is null)
+                return null;
+
+            targets[index] = CreateTargetInput(source, index);
+        }
+
+        return new CustomEffectTargetsInput(targets);
+    }
+
+    private CustomEffectTargetInput CreateTargetInput(CustomEffectInputSource source, int index)
+    {
+        EffectTarget target = Targets[index];
+        RenderTarget backing = target.RenderTarget!;
+        return new CustomEffectTargetInput(
+            source,
+            WorkingScale,
+            DeviceGridOffset,
+            index,
+            Targets.Count,
+            target.Allocation,
+            target.Bounds,
+            target.OriginalBounds,
+            target.CompleteBounds,
+            target.ContentBounds,
+            target.TextPart,
+            new PixelSize(backing.Width, backing.Height),
+            target.PreserveImperativeRasterPlacement,
+            target.KeepDeviceFootprintOnFlush,
+            target.HoldsNoPixel);
+    }
+
     /// <summary>The individual input an enclosing continuation is executing, or null outside one.</summary>
     public FilterEffectInstance? Instance => _settings.Instance;
 

@@ -239,4 +239,85 @@ public class StrokeEffectRenderTests
                 $"pen coverage differs most at ({worst % Frame.Width}, {worst / Frame.Width})");
         });
     }
+
+    // StrokeEffect strokes a target with the path of the last frame while the target's alpha, the working scale and the
+    // pen stay the same. These draw one resource again after a change and hold it to a resource made with the change.
+    private static (RoundedRectShape Shape, Pen Pen) Rounded(float cornerRadius)
+    {
+        var shape = new RoundedRectShape();
+        shape.AlignmentX.Value = AlignmentX.Center;
+        shape.AlignmentY.Value = AlignmentY.Center;
+        shape.Width.Value = 100;
+        shape.Height.Value = 80;
+        shape.CornerRadius.Value = new CornerRadius(cornerRadius);
+        shape.Fill.Value = Brushes.White;
+        var pen = new Pen();
+        pen.Thickness.Value = 10;
+        pen.Brush.Value = Brushes.Red;
+        pen.StrokeAlignment.Value = StrokeAlignment.Outside;
+        var effect = new StrokeEffect();
+        effect.Pen.Value = pen;
+        shape.FilterEffect.Value = effect;
+        return (shape, pen);
+    }
+
+    [Test]
+    public void An_unchanged_stroke_draws_the_same_pixels_again()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using Drawable.Resource resource = Rounded(20).Shape.ToResource(CompositionContext.Default);
+            using Bitmap first = GoldenImageHarness.RenderAtScale(resource, Frame, 1f);
+            using Bitmap second = GoldenImageHarness.RenderAtScale(resource, Frame, 1f);
+
+            GoldenImageHarness.AssertByteIdentical(first, second, "the second frame", requireVisibleContent: true);
+        });
+    }
+
+    // Rounding the corners changes the alpha within the same bounds, so only its pixels tell the old stroke from the new.
+    [Test]
+    public void A_stroke_follows_content_that_changes_within_the_same_bounds()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            RoundedRectShape shape = Rounded(0).Shape;
+            using Drawable.Resource resource = shape.ToResource(CompositionContext.Default);
+            using Bitmap square = GoldenImageHarness.RenderAtScale(resource, Frame, 1f);
+
+            shape.CornerRadius.Value = new CornerRadius(30);
+            bool changed = false;
+            resource.Reconcile(shape, CompositionContext.Default, ref changed);
+            using Bitmap rounded = GoldenImageHarness.RenderAtScale(resource, Frame, 1f);
+
+            using Drawable.Resource fresh = Rounded(30).Shape.ToResource(CompositionContext.Default);
+            using Bitmap expected = GoldenImageHarness.RenderAtScale(fresh, Frame, 1f);
+            GoldenImageHarness.AssertByteIdentical(expected, rounded, "rounded corners after square ones",
+                requireVisibleContent: true);
+        });
+    }
+
+    [Test]
+    public void A_stroke_follows_its_pen_over_the_same_content()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            (RoundedRectShape shape, Pen pen) = Rounded(20);
+            using Drawable.Resource resource = shape.ToResource(CompositionContext.Default);
+            using Bitmap thick = GoldenImageHarness.RenderAtScale(resource, Frame, 1f);
+
+            pen.Thickness.Value = 3;
+            bool changed = false;
+            resource.Reconcile(shape, CompositionContext.Default, ref changed);
+            using Bitmap thin = GoldenImageHarness.RenderAtScale(resource, Frame, 1f);
+
+            (RoundedRectShape freshShape, Pen freshPen) = Rounded(20);
+            freshPen.Thickness.Value = 3;
+            using Drawable.Resource fresh = freshShape.ToResource(CompositionContext.Default);
+            using Bitmap expected = GoldenImageHarness.RenderAtScale(fresh, Frame, 1f);
+            GoldenImageHarness.AssertByteIdentical(expected, thin, "a thinner pen", requireVisibleContent: true);
+        });
+    }
 }

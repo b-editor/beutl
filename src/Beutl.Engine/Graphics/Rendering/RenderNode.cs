@@ -5,6 +5,7 @@ namespace Beutl.Graphics.Rendering;
 
 public abstract class RenderNode : IDisposable
 {
+    private static long s_nextId;
     private long _changeVersion;
     private long _clearedVersion;
 
@@ -12,6 +13,9 @@ public abstract class RenderNode : IDisposable
     {
         Cache = new RenderNodeCache(this);
     }
+
+    /// <summary>Tells this node from every other node made in the process, including one made later in its place.</summary>
+    internal long Id { get; } = Interlocked.Increment(ref s_nextId);
 
     public bool IsDisposed { get; private set; }
 

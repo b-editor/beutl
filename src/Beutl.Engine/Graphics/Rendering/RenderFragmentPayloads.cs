@@ -109,6 +109,13 @@ internal sealed record FilterEffectSegmentRenderFragmentPayload(
 
     public bool SupportsDirectReplay => !EffectItemSamplingSupport.RequiresCoverage(StreamInputCount, BoundsItems);
 
+    /// <summary>
+    /// Whether what the segment leaves follows from its inputs and its recorded items alone: every callback in it
+    /// declares <see cref="CustomFilterEffectOptions.ReusesWorkForUnchangedInput"/>.
+    /// </summary>
+    public bool FollowsFromItems
+        => !AnyCustom(static custom => !custom.Options.HasFlag(CustomFilterEffectOptions.ReusesWorkForUnchangedInput));
+
     // ImmutableArray's own enumerator is a struct; Enumerable.Any would box it.
     private bool AnyCustom(Func<IFEItem_Custom, bool> predicate)
     {

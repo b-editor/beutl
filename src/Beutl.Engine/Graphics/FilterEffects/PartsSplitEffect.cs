@@ -11,45 +11,79 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.PartsSplitEffect), ResourceType = typeof(GraphicsStrings))]
 public partial class PartsSplitEffect : FilterEffect
 {
-    private static void ApplyCore(Unit unit, CustomFilterEffectContext context)
+    private static void ApplyCore((Unit Unit, TargetAnalysisCache<SplitParts> Parts) data, CustomFilterEffectContext context)
     {
-        for (int i = 0; i < context.Targets.Count; i++)
+        // Each target is replaced by its parts, so what each one holds is read before any of them is replaced.
+        int count = context.Targets.Count;
+        var identities = new object?[count];
+        for (int index = 0; index < count; index++)
+            identities[index] = context.GetInputIdentity(index);
+
+        for (int i = 0, original = 0; i < context.Targets.Count; i++, original++)
         {
             EffectTarget target = context.Targets[i];
             RenderTarget srcRenderTarget = target.RenderTarget!;
-            using Bitmap src = srcRenderTarget.SnapshotAlpha();
+            // A target the renderer can tell holds what it held is not split again.
+            SplitParts parts = data.Parts.GetOrAnalyze(
+                original,
+                identities[original],
+                () => SplitParts.Find(srcRenderTarget));
 
+            var newTargets = new EffectTargets();
+            try
+            {
+                if (!TryRenderParts(context, target, srcRenderTarget, parts.Paths, newTargets))
+                {
+                    newTargets.Dispose();
+                    continue;
+                }
+
+                int inserted = newTargets.Count;
+                context.Targets.ReplaceAt(i, newTargets);
+                i += inserted - 1;
+            }
+            catch
+            {
+                newTargets.Dispose();
+                throw;
+            }
+        }
+
+        data.Parts.Trim(count);
+    }
+
+    /// <summary>The parts of a target's content, each with its holes cut out, in the target's device px.</summary>
+    internal sealed class SplitParts(IReadOnlyList<SKPath> paths) : IDisposable
+    {
+        public IReadOnlyList<SKPath> Paths { get; } = paths;
+
+        public static SplitParts Find(RenderTarget source)
+        {
+            using Bitmap src = source.SnapshotAlpha();
             ContourTracer.FindContoursWithHierarchy(src, out var points, out var parentIndices);
             using (points)
             using (parentIndices)
             {
-                var newTargets = new EffectTargets();
                 var pathes = new List<(SKPath Path, int Parent, int Index)>(points.Count);
                 try
                 {
                     AppendContourPaths(points, parentIndices, pathes);
                     MergeHolesIntoParents(pathes);
-                    if (!TryRenderParts(context, target, srcRenderTarget, pathes, newTargets))
-                    {
-                        newTargets.Dispose();
-                        continue;
-                    }
-
-                    int inserted = newTargets.Count;
-                    context.Targets.ReplaceAt(i, newTargets);
-                    i += inserted - 1;
+                    return new SplitParts(pathes.Select(static path => path.Path).ToArray());
                 }
                 catch
                 {
-                    newTargets.Dispose();
-                    throw;
-                }
-                finally
-                {
                     foreach (var path in pathes)
                         path.Path.Dispose();
+                    throw;
                 }
             }
+        }
+
+        public void Dispose()
+        {
+            foreach (SKPath path in Paths)
+                path.Dispose();
         }
     }
 
@@ -104,12 +138,12 @@ public partial class PartsSplitEffect : FilterEffect
         CustomFilterEffectContext context,
         EffectTarget target,
         RenderTarget srcRenderTarget,
-        List<(SKPath Path, int Parent, int Index)> pathes,
+        IReadOnlyList<SKPath> pathes,
         EffectTargets newTargets)
     {
         // Contours are device px; convert path bounds to logical (/ w).
         float w = context.WorkingScale;
-        foreach ((SKPath skpath, _, _) in pathes)
+        foreach (SKPath skpath in pathes)
         {
             SKRect pathBounds = skpath.TightBounds;
             var bounds = new Rect(
@@ -142,10 +176,21 @@ public partial class PartsSplitEffect : FilterEffect
 
     public new partial class Resource
     {
+        // Lives as long as the resource, so content that stays the same is split once rather than every frame.
+        private readonly TargetAnalysisCache<SplitParts> _parts = new();
+
+        internal TargetAnalysisCache<SplitParts> Parts => _parts;
+
         protected override void ApplyTo(FilterEffectContext context)
         {
             // Every traced contour comes from the source's own alpha, so no part leaves the incoming extent.
-            context.CustomEffect(Unit.Default, ApplyCore, static (_, bounds) => bounds);
+            context.CustomEffect(
+                (Unit.Default, _parts),
+                ApplyCore,
+                static (_, bounds) => bounds,
+                CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
         }
+
+        partial void PostDispose(bool disposing) => _parts.Dispose();
     }
 }

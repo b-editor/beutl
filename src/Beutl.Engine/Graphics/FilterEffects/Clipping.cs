@@ -32,7 +32,9 @@ public sealed partial class Clipping : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Clipping_AutoClip), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> AutoClip { get; } = Property.CreateAnimatable(false);
 
-    private static Rect TransformBounds((Thickness thickness, bool autoCenter, bool autoClip) data, Rect rect)
+    private static Rect TransformBounds(
+        (Thickness thickness, bool autoCenter, bool autoClip, TargetAnalysisCache<DetectedEdges> edges) data,
+        Rect rect)
     {
         if (data.autoClip) return Rect.Invalid;
 
@@ -70,21 +72,35 @@ public sealed partial class Clipping : FilterEffect
         return new Thickness(x0, y0, bitmap.Width - x1, bitmap.Height - y1);
     }
 
-    private static void Apply((Thickness thickness, bool autoCenter, bool autoClip) data,
+    private static void Apply(
+        (Thickness thickness, bool autoCenter, bool autoClip, TargetAnalysisCache<DetectedEdges> edges) data,
         CustomFilterEffectContext context)
     {
         Thickness originalThickness = data.thickness;
         bool autoCenter = data.autoCenter;
-        for (int i = 0; i < context.Targets.Count; i++)
+        // A target may be removed, so what each one holds is read before any of them is.
+        int count = context.Targets.Count;
+        object?[]? identities = null;
+        if (data.autoClip)
+        {
+            identities = new object?[count];
+            for (int index = 0; index < count; index++)
+                identities[index] = context.GetInputIdentity(index);
+        }
+
+        for (int i = 0, original = 0; i < context.Targets.Count; i++, original++)
         {
             Thickness thickness = originalThickness;
             var target = context.Targets[i];
             float w = context.WorkingScale;
-            if (data.autoClip)
+            if (identities != null)
             {
-                // FindRect detects in device px; convert to logical (/ w).
-                using Bitmap bitmap = target.RenderTarget!.SnapshotAlpha();
-                Thickness detected = FindRectAndReturnThickness(bitmap);
+                // Detected in device px, and not again while the renderer can tell the target holds what it held.
+                Thickness detected = data.edges.GetOrAnalyze(original, identities[original], () =>
+                {
+                    using Bitmap bitmap = target.RenderTarget!.SnapshotAlpha();
+                    return new DetectedEdges(FindRectAndReturnThickness(bitmap));
+                }).Thickness;
                 thickness += new Thickness(detected.Left / w, detected.Top / w, detected.Right / w, detected.Bottom / w);
             }
 
@@ -140,20 +156,37 @@ public sealed partial class Clipping : FilterEffect
                 context.Targets[i] = newTarget;
             }
         }
+
+        data.edges.Trim(data.autoClip ? count : 0);
+    }
+
+    /// <summary>How far in from each side of a target its content starts, in the target's device px.</summary>
+    internal sealed class DetectedEdges(Thickness thickness)
+    {
+        public Thickness Thickness { get; } = thickness;
     }
 
     public new partial class Resource
     {
+        // Lives as long as the resource, so content that stays the same is measured once rather than every frame.
+        private readonly TargetAnalysisCache<DetectedEdges> _edges = new();
+
+        internal TargetAnalysisCache<DetectedEdges> Edges => _edges;
+
         protected override void ApplyTo(FilterEffectContext context)
         {
             var thickness = new Thickness(Left, Top, Right, Bottom);
             // Cropping in whole device pixels moves nothing, so the content stays where it is drawn without the
-            // effect. Centring the result moves it.
-            context.CustomEffect(
-                (thickness, AutoCenter, AutoClip),
-                Apply,
-                TransformBounds,
-                AutoCenter ? CustomFilterEffectOptions.None : CustomFilterEffectOptions.KeepsPlacement);
+            // effect. Centring the result moves it. Only clipping to the content measures it, and so keeps work.
+            CustomFilterEffectOptions options = AutoCenter
+                ? CustomFilterEffectOptions.None
+                : CustomFilterEffectOptions.KeepsPlacement;
+            if (AutoClip)
+                options |= CustomFilterEffectOptions.ReusesWorkForUnchangedInput;
+
+            context.CustomEffect((thickness, AutoCenter, AutoClip, _edges), Apply, TransformBounds, options);
         }
+
+        partial void PostDispose(bool disposing) => _edges.Dispose();
     }
 }

@@ -116,6 +116,8 @@ public sealed partial class FilterEffectContext : IDisposable
         _renderTimeItems = new PooledList<IFEItem>(obj._renderTimeItems);
         _items = new PooledList<IFEItem>(obj._items);
         _skipColorStages = obj._skipColorStages;
+        InputStamp = obj.InputStamp;
+        NodeStamp = obj.NodeStamp;
     }
 
     private FilterEffectContext(
@@ -144,6 +146,24 @@ public sealed partial class FilterEffectContext : IDisposable
     internal Rect Bounds => _bounds;
 
     internal bool IsPreviewFrame => _resourceState.IsPreviewFrame;
+
+    /// <summary>
+    /// What the nodes this segment's inputs come from recorded, when its inputs are those of the node that records it,
+    /// or <see langword="null"/>.
+    /// </summary>
+    /// <remarks>
+    /// The renderer stamps a segment for the callbacks that keep work across frames
+    /// (<see cref="CustomFilterEffectOptions.ReusesWorkForUnchangedInput"/>). This stamp holds for what the segment's
+    /// first item receives: the effect's own settings do not change it. A clone keeps the stamps, since it holds the
+    /// same items over the same inputs; a child context starts without them.
+    /// </remarks>
+    internal RenderInputStamp? InputStamp { get; private set; }
+
+    /// <summary>
+    /// What the node that records this segment and the nodes it records through recorded, or <see langword="null"/>.
+    /// </summary>
+    /// <remarks>It holds for what any item of the segment receives, after the effect's own earlier items.</remarks>
+    internal RenderInputStamp? NodeStamp { get; private set; }
 
     public Rect OriginalBounds { get; }
 
@@ -599,10 +619,16 @@ public sealed partial class FilterEffectContext : IDisposable
         Rect bounds,
         float outputScale,
         float workingScale,
-        IEnumerable<IFEItem> items)
+        IEnumerable<IFEItem> items,
+        RenderInputStamp? inputStamp = null,
+        RenderInputStamp? nodeStamp = null)
     {
         ArgumentNullException.ThrowIfNull(items);
-        var context = new FilterEffectContext(bounds, outputScale, workingScale);
+        var context = new FilterEffectContext(bounds, outputScale, workingScale)
+        {
+            InputStamp = inputStamp,
+            NodeStamp = nodeStamp,
+        };
         context.AppendItems(items);
         return context;
     }

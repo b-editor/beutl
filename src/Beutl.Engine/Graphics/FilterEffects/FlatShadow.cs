@@ -29,7 +29,8 @@ public partial class FlatShadow : FilterEffect
     [Display(Name = nameof(GraphicsStrings.ShadowOnly), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> ShadowOnly { get; } = Property.CreateAnimatable(false);
 
-    private static Rect TransformBounds((float Angle, float Length, Brush.Resource? Brush, bool ShadowOnly) data,
+    private static Rect TransformBounds(
+        (float Angle, float Length, Brush.Resource? Brush, bool ShadowOnly, TargetAnalysisCache<TracedOutline> Outlines) data,
         Rect rect)
     {
         float length = data.Length;
@@ -45,7 +46,8 @@ public partial class FlatShadow : FilterEffect
         return new Rect(rect.X - (xAbs - x) / 2, rect.Y - (yAbs - y) / 2, width, height);
     }
 
-    private static void Apply((float Angle, float Length, Brush.Resource? Brush, bool ShadowOnly) data,
+    private static void Apply(
+        (float Angle, float Length, Brush.Resource? Brush, bool ShadowOnly, TargetAnalysisCache<TracedOutline> Outlines) data,
         CustomFilterEffectContext context)
     {
         Brush.Resource? brush = data.Brush;
@@ -58,6 +60,8 @@ public partial class FlatShadow : FilterEffect
         for (int ii = 0; ii < context.Targets.Count; ii++)
         {
             var target = context.Targets[ii];
+            // Read before the target is replaced. A target the renderer can tell holds what it held is not traced again.
+            object? identity = context.GetInputIdentity(ii);
             // The outline is in device px, so the shadow is extruded in device space.
             float w = context.WorkingScale;
             // The output grows by whole device pixels, so the content is copied pixel for pixel and stays where it is.
@@ -74,8 +78,9 @@ public partial class FlatShadow : FilterEffect
             }
 
             float lenAbs = Math.Abs(length) * w;
-            using SKPath? shadow = lenAbs > 0 && float.IsFinite(lenAbs)
-                ? CreateShadowPath(target.RenderTarget!, x1 * unit, y1 * unit, lenAbs)
+            SKPath? shadow = lenAbs > 0 && float.IsFinite(lenAbs)
+                ? data.Outlines.GetOrAnalyze(ii, identity, () => TracedOutline.Trace(target.RenderTarget!))
+                    .GetShadow(x1 * unit, y1 * unit, lenAbs)
                 : null;
 
             using (var brushPaint = new SKPaint())
@@ -127,15 +132,50 @@ public partial class FlatShadow : FilterEffect
             newTarget.ContentBounds = target.ContentBounds is { } content ? TransformBounds(data, content) : null;
             context.Targets[ii] = newTarget;
         }
+
+        data.Outlines.Trim(context.Targets.Count);
+    }
+
+    /// <summary>
+    /// The outlines of a target's content in its device px, and the shadow the last angle and length made of them.
+    /// </summary>
+    /// <remarks>
+    /// Tracing reads the target back, which waits for the GPU, so the outlines are kept as long as the target is the one
+    /// they were traced from (<see cref="TargetAnalysisCache{T}"/>), and a shadow that changes is made from them again.
+    /// </remarks>
+    internal sealed class TracedOutline(IReadOnlyList<Point[]> outlines) : IDisposable
+    {
+        private SKPath? _shadow;
+        private (float Dx, float Dy, float Length) _shadowKey;
+
+        public static TracedOutline Trace(RenderTarget source)
+        {
+            using Bitmap alpha = source.SnapshotAlpha();
+            return new TracedOutline(AlphaOutlineTracer.Trace(alpha));
+        }
+
+        /// <summary>Gets the shadow along the unit vector (dx, dy) out to <paramref name="length"/> device px.</summary>
+        /// <returns>A path this outline owns, valid until the next call with another shadow or until it is disposed.</returns>
+        public SKPath GetShadow(float dx, float dy, float length)
+        {
+            if (_shadow == null || _shadowKey != (dx, dy, length))
+            {
+                SKPath shadow = CreateShadowPath(outlines, dx, dy, length);
+                _shadow?.Dispose();
+                _shadow = shadow;
+                _shadowKey = (dx, dy, length);
+            }
+
+            return _shadow;
+        }
+
+        public void Dispose() => _shadow?.Dispose();
     }
 
     // The region the content covers as it moves along the unit vector (dx, dy) from one device pixel out to length, in
     // the source's device px. One fill draws it, however long the shadow is.
-    private static SKPath CreateShadowPath(RenderTarget source, float dx, float dy, float length)
+    private static SKPath CreateShadowPath(IReadOnlyList<Point[]> outlines, float dx, float dy, float length)
     {
-        using Bitmap alpha = source.SnapshotAlpha();
-        IReadOnlyList<Point[]> outlines = AlphaOutlineTracer.Trace(alpha);
-
         // The shadow starts a pixel out, even when it is shorter than that: any nearer, it would show through the
         // content's anti-aliased edge on the side facing away, which a length growing from zero would flash for a frame.
         var origin = new Vector(dx, dy);
@@ -217,13 +257,20 @@ public partial class FlatShadow : FilterEffect
 
     public new partial class Resource
     {
+        // Lives as long as the resource, so content that stays the same is traced once rather than every frame.
+        private readonly TargetAnalysisCache<TracedOutline> _outlines = new();
+
+        internal TargetAnalysisCache<TracedOutline> Outlines => _outlines;
+
         protected override void ApplyTo(FilterEffectContext context)
         {
             context.CustomEffect(
-                (Angle, Length, Brush, ShadowOnly),
+                (Angle, Length, Brush, ShadowOnly, _outlines),
                 Apply,
                 TransformBounds,
-                CustomFilterEffectOptions.KeepsPlacement);
+                CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
         }
+
+        partial void PostDispose(bool disposing) => _outlines.Dispose();
     }
 }
