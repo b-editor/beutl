@@ -89,6 +89,9 @@ public class EditorProjectSessionGatewayTests
             Assert.That(loaded.Session.Source, Is.EqualTo(EditingSessionSource.LiveEditor));
             Assert.That(BeutlApplication.Current.Projects, Is.EqualTo(new[] { shown.Project, loaded.Project }));
             Assert.That(TestShell.Editor.HasInactiveTabs(loaded.Project), Is.True);
+            // Listed, so the user can find the project and switch to it, but not the one to open at the next start.
+            Assert.That(TestShell.Configuration.ViewConfig.RecentProjects.First(), Is.EqualTo(second));
+            Assert.That(TestShell.Configuration.ViewConfig.LastOpenedProjectFile.Value, Is.EqualTo(first));
         });
 
         ProjectSessionResult again = await gateway.OpenProjectAsync(second);

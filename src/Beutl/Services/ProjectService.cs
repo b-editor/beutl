@@ -211,7 +211,10 @@ public sealed partial class ProjectService
                 if (Sessions.Ledger.TryBeginOpening(Sessions) is { } opening)
                 {
                     transition.Context.HoldUntilEnd(opening);
-                    return await OpenProjectCoreAsync(file, transition.Context, activate: false);
+                    ProjectSession? session = await OpenProjectCoreAsync(file, transition.Context, activate: false);
+                    if (session is not null)
+                        TryListRecentProject(file);
+                    return session;
                 }
 
                 reservation.StopKeepingFiles();
@@ -1028,6 +1031,20 @@ public sealed partial class ProjectService
         }
 
         RememberWindowProjects();
+    }
+
+    // Puts a project loaded in the background in the project list, which marks it loaded, so the user can find it and switch
+    // to it. It does not become the project to open at the next start: the user has not opened it.
+    private void TryListRecentProject(string file)
+    {
+        try
+        {
+            _configuration.UpdateRecentProject(file);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to list a project loaded in the background. File: {File}", file);
+        }
     }
 
     // Writes down the projects that the windows show now, for crash recovery to open each in a window again. Only when one
