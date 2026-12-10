@@ -86,9 +86,10 @@ internal sealed class BrowserAdBlockSession : IDisposable
         if (enabledChanged) _ = RefreshAsync();
         else if (_enabled)
         {
-            // As with a filter publication, a refresh still preparing the page finishes first, and the pending
-            // refresh then follows the new lists.
-            if (IsPreparing) _refreshPending = true;
+            // A page still being prepared must not open with the old lists. Requesting the new ones supersedes the
+            // load its refresh waits on, so that refresh drops the old load's rules or failure and retries with the
+            // new lists while the navigation stays held.
+            if (IsPreparing) _ = _profile.AdBlockFilters.GetAsync(_adBlockListUrls);
             else _ = RefreshAsync();
         }
     }

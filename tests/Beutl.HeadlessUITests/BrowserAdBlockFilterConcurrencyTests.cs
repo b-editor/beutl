@@ -223,6 +223,54 @@ public class BrowserAdBlockFilterConcurrencyTests
     }
 
     [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SettingsSyncKeepsAPreparingSessionWaitingForTheSelectedFilters(bool oldLoadFails)
+    {
+        string root = NewRoot();
+        string path = Path.Combine(root, "filters.json");
+        using var client = new HttpClient(new Handler((request, _) => Task.FromResult(
+            Response(request.RequestUri!.AbsoluteUri == OriginalUrl ? "original" : "selected"))));
+        await new BrowserAdBlockFilterStore(path, client).UpdateAsync([OriginalUrl], CancellationToken.None);
+        var entered = Completion<bool>();
+        var release = Completion<bool>();
+        var store = new BrowserAdBlockFilterStore(path, client, async (text, _) =>
+        {
+            if (text.Contains("original-ad.test", StringComparison.Ordinal))
+            {
+                entered.TrySetResult(true);
+                await release.Task;
+                if (oldLoadFails) throw new InvalidDataException("Invalid old cache.");
+            }
+            return BrowserAdBlockRules.Parse(text);
+        });
+        var profile = new BrowserProfile(Path.Combine(root, "profile.json"), adBlockFilters: store);
+        profile.UpdateAdBlockListUrls([OriginalUrl]);
+        profile.UpdateSettings(BrowserSearchEngine.Google, false, false, true);
+        var ready = Completion<BrowserAdBlockRules>();
+        var errors = new List<string>();
+        var webView = new NativeWebView();
+        var destination = new Uri("https://publisher.test/page");
+        using var session = new BrowserAdBlockSession(webView, profile, destination, errors.Add,
+            (_, rules) => Task.FromResult<IBrowserAdBlockBackend>(new Backend(() => ready.TrySetResult(rules))));
+        Task<BrowserAdBlockRules> old = store.GetAsync([OriginalUrl]);
+        try
+        {
+            session.Attach(new PlatformHandle((nint)1, "test"));
+            await entered.Task.WaitAsync(Timeout);
+            // Unlike the settings page, settings sync replaces the lists without requesting them itself.
+            Assert.That(profile.ReplaceSettings(BrowserSearchEngine.Google, false, false, true, [SelectedUrl]), Is.True);
+            release.SetResult(true);
+            // The first rules applied, before the page opens, are those of the selected lists.
+            BrowserAdBlockRules applied = await ready.Task.WaitAsync(Timeout);
+            Assert.That(applied, Is.SameAs(await store.GetAsync([SelectedUrl]).WaitAsync(Timeout)));
+            Assert.That(errors, Is.Empty);
+            Assert.That(webView.Source, Is.EqualTo(destination));
+        }
+        finally { release.TrySetResult(true); await DrainAsync(old); DeleteRoot(root); }
+    }
+
+    [AvaloniaTest]
     public async Task SessionDiscardsABackendPreparedForSupersededSources()
     {
         string root = NewRoot();
