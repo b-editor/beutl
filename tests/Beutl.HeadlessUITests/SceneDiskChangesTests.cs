@@ -334,6 +334,34 @@ public sealed class SceneDiskChangesTests
         });
     }
 
+    // An element file the scene loads through its own patterns counts whatever its extension, so no save writes over another
+    // writer's change to it.
+    [AvaloniaTest]
+    public async Task A_save_checks_an_element_file_that_does_not_end_in_belm()
+    {
+        await TestReset.ResetShellAsync();
+        string file = TwoMainWindows.WriteProject("disk-json");
+        string sceneFile = Path.Combine(Path.GetDirectoryName(file)!, "disk-json", "disk-json.scene");
+        string clip = Path.Combine(Path.GetDirectoryName(sceneFile)!, "clip.json");
+        WriteElementOutside(clip, start: 0);
+        SetIncludes(sceneFile, "clip.json");
+        await TestShell.Project.OpenProject(file);
+        Scene scene = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
+        TestShell.Editor.ActivateTabItem(scene);
+        HeadlessTestHelpers.Settle();
+        var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+        WriteOutside(clip, "written outside");
+
+        bool saved = await editor.SaveAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scene.Children, Has.Count.EqualTo(1));
+            Assert.That(saved, Is.False);
+            Assert.That(NameIn(clip), Is.EqualTo("written outside"));
+        });
+    }
+
     // A scene whose files cannot be listed counts as changed, so no save writes over what nothing could check.
     [AvaloniaTest]
     public async Task A_scene_whose_files_cannot_be_listed_counts_as_changed()
