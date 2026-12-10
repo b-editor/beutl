@@ -383,6 +383,27 @@ public sealed class RemoteSessionTests
     }
 
     [Test]
+    public async Task AHandlerThatFallsTooFarBehindEndsTheSession()
+    {
+        using var block = new ManualResetEventSlim();
+        await using var pair = new RemotePair(configureHost: options => new RemoteHostOptions
+        {
+            Trust = options.Trust,
+            Info = options.Info,
+            MaxUnackedMessages = 20,
+            SessionInitialized = session => session.NotificationHandler = (_, _, _) => block.Wait(s_timeout),
+        });
+        var (connection, _, _) = await pair.ConnectAsync();
+        var hostSession = pair.Host.Sessions.Single();
+
+        for (int i = 0; i < 25; i++) connection.Session.Notify("event", Json(new { n = i }));
+
+        await WaitUntilAsync(() => hostSession!.IsClosed);
+        await WaitUntilAsync(() => connection.Session.IsClosed);
+        block.Set();
+    }
+
+    [Test]
     public async Task AcknowledgedMessagesAreReleased()
     {
         await using var pair = new RemotePair();
