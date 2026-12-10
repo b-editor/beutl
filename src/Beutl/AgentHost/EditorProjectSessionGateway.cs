@@ -11,38 +11,38 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.AgentHost;
 
+// A scene that live tools reach. Session is the loaded project it belongs to, or null for the scene of an open tab outside
+// any project; IsShown says whether it belongs to what the editor shows.
+internal readonly record struct LiveScene(Scene Scene, ProjectSession? Session, bool IsShown);
+
 public sealed class EditorProjectSessionGateway(
     ProjectService projectService,
     EditorService editorService,
     AgentEditFollower? follower = null)
     : IProjectSessionGateway, IProjectSceneRemovalGateway, ILiveProjectVersionControlGateway, ILiveProjectAssetGateway
 {
-    // The toolkit edits the project the editor shows. Opening another project makes it the active one, as selecting it
-    // in the project list does; the project that was active stays loaded in the background with its edits.
+    // The toolkit edits every project loaded in this window: the one the editor shows and those it keeps in the
+    // background. Opening a project loads it without showing it, as the user did not ask to look at it, and attaches a
+    // loaded one as it is, with its edits. Only the user switches the project the editor shows.
     public async ValueTask<ProjectSessionResult> OpenProjectAsync(string fullPath, CancellationToken cancellationToken = default)
     {
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            if (projectService.CurrentProject.Value is { } current && IsAt(current, fullPath))
-                return AttachToOpenProject(current);
+            if (projectService.Sessions.Find(fullPath) is { } loaded)
+                return AttachToOpenProject(loaded.Project);
 
             // The client works with this window. One that has the project is not brought to the front for it, as the
             // user did not ask for that.
             if (projectService.Sessions.FindElsewhere(fullPath) is { } window)
-            {
-                string? instance = FindInstance(window);
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"'{fullPath}' is open in {DescribeOtherWindow(instance)}.",
-                    fullPath,
-                    instance is null
-                        ? "Work on the project in the window that has it, or close it there first."
-                        : $"Pass instanceId '{instance}' on every call to work on the project in the window that has it, or close it there first."));
-            }
+                throw OpenElsewhere(fullPath, window);
 
-            ProjectSession? session = await projectService.EnsureSessionAsync(fullPath);
+            ProjectSession? session = await projectService.LoadSessionInBackgroundAsync(fullPath, cancellationToken);
             if (session is null)
             {
+                // Another window can have taken the project while this one waited for its turn.
+                if (projectService.Sessions.FindElsewhere(fullPath) is { } other)
+                    throw OpenElsewhere(fullPath, other);
+
                 throw new ReconcileException(new ToolError(
                     ErrorCode.ValidationRejected,
                     $"The Beutl editor could not open '{fullPath}'.",
@@ -50,19 +50,20 @@ public sealed class EditorProjectSessionGateway(
                     "Check the editor notification for the failure reason (unreadable file, version mismatch, ...)."));
             }
 
-            // A newer request, from the user or another client, can take the activation while the file is read. The
-            // session is only attached while it is the one the editor shows, checked with no await before binding.
-            if (!ReferenceEquals(projectService.CurrentProject.Value, session.Project))
-            {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Another project became active in the Beutl editor while '{fullPath}' was opening.",
-                    fullPath,
-                    "Call open_project again to make the project active."));
-            }
-
             return AttachToOpenProject(session.Project);
         });
+    }
+
+    private static ReconcileException OpenElsewhere(string fullPath, ProjectSessionRegistry window)
+    {
+        string? instance = FindInstance(window);
+        return new ReconcileException(new ToolError(
+            ErrorCode.ValidationRejected,
+            $"'{fullPath}' is open in {DescribeOtherWindow(instance)}.",
+            fullPath,
+            instance is null
+                ? "Work on the project in the window that has it, or close it there first."
+                : $"Pass instanceId '{instance}' on every call to work on the project in the window that has it, or close it there first."));
     }
 
     public async ValueTask<ProjectSessionResult> CreateProjectAsync(ProjectCreateOptions options, CancellationToken cancellationToken = default)
@@ -117,17 +118,21 @@ public sealed class EditorProjectSessionGateway(
     {
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            using var fileWrite = await editorService.BeginProjectFileWriteAsync(cancellationToken);
+            // The project of the caller's session, shown or not. Adding a scene saves it, so its own files are reserved.
+            Project project = RequireLoadedProject(activeSession);
+            using var fileWrite = await editorService.WorkspaceFor(project).BeginProjectFileWriteAsync(cancellationToken);
             if (activeSession is LiveEditingSession liveSession && !liveSession.ProbeIsAlive())
             {
                 throw new SessionUnavailableException();
             }
 
-            // The caller's session must still be the one bound to the open editor project. If the user
-            // switched projects (or closed and reopened one) after the session was captured, its Root
-            // scene is no longer in the live project, so adding a scene to `project` would mutate a
-            // different document than the client is editing.
-            Project project = RequireOpenProject(activeSession);
+            // The caller's session must still edit a scene of that project. If the project was closed, or closed and
+            // opened again, while the write waited, its Root scene is no longer in the loaded project, so adding a scene
+            // to `project` would mutate a different document than the client is editing.
+            if (!ReferenceEquals(RequireLoadedProject(activeSession), project))
+            {
+                throw new SessionUnavailableException();
+            }
 
             ProjectUriState uriState = ProjectOperations.CaptureUriState(project);
             Scene scene;
@@ -158,10 +163,11 @@ public sealed class EditorProjectSessionGateway(
     async ValueTask<SceneRemovalResult> IProjectSceneRemovalGateway.RemoveSceneAsync(
         Guid sceneId, CancellationToken cancellationToken)
     {
+        string? requestProject = RequestProjectFile;
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            Project project = projectService.CurrentProject.Value ?? throw new SessionUnavailableException();
-            Scene scene = ProjectOperations.FindScene(project, sceneId);
+            Scene scene = FindScene(sceneId, requestProject);
+            Project project = scene.FindHierarchicalParent<Project>() ?? throw new SessionUnavailableException();
             return await editorService.RemoveSceneFromProjectAsync(projectService, project, scene, cancellationToken);
         });
     }
@@ -169,9 +175,10 @@ public sealed class EditorProjectSessionGateway(
     async ValueTask<ProjectAssetService.Inspection> ILiveProjectAssetGateway.InspectProjectAssetsAsync(
         Guid? sceneId, CancellationToken cancellationToken)
     {
+        string? requestProject = RequestProjectFile;
         return await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            var (project, assets) = ResolveProjectAssets(sceneId);
+            var (project, assets) = ResolveProjectAssets(sceneId, requestProject);
             return assets.InspectAsync(project, cancellationToken);
         });
     }
@@ -180,9 +187,10 @@ public sealed class EditorProjectSessionGateway(
         Guid? sceneId, ProjectAssetAction action, Func<ProjectAssetPreview, ProjectAssetItem[]> select,
         CancellationToken cancellationToken)
     {
+        string? requestProject = RequestProjectFile;
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            var (project, assets) = ResolveProjectAssets(sceneId);
+            var (project, assets) = ResolveProjectAssets(sceneId, requestProject);
             ProjectAssetPreview preview = await assets.PreviewAsync(project, cancellationToken);
             ProjectAssetItem[] selected = select(preview);
             await assets.ApplyAsync(project, preview, action, selected, cancellationToken);
@@ -190,28 +198,29 @@ public sealed class EditorProjectSessionGateway(
         });
     }
 
-    private (Project Project, ProjectAssetCoordinator Assets) ResolveProjectAssets(Guid? sceneId)
+    // A scene ID names its project, shown or not, without creating or selecting an editor tab. Without one, the project of
+    // the Agent tab thread that makes the request, which the user may have left for another one meanwhile, and otherwise
+    // the project the editor shows.
+    private (Project Project, ProjectAssetCoordinator Assets) ResolveProjectAssets(Guid? sceneId, string? requestProject)
     {
-        if (projectService.CurrentProject.Value is not { } project
+        Project? project = sceneId is { } id
+            ? FindScene(id, requestProject).FindHierarchicalParent<Project>()
+            : (requestProject is null ? null : projectService.Sessions.Find(requestProject)?.Project)
+              ?? projectService.CurrentProject.Value;
+        if (project is null
+            || projectService.Sessions.Find(project) is null
             || projectService.IsTransitionAffecting(project)
-            || editorService.ProjectAssets is not { } assets)
+            || editorService.WorkspaceFor(project).ProjectAssets is not { } assets)
         {
             throw new SessionUnavailableException();
         }
-
-        // A scene ID identifies the open project without creating or selecting an editor tab.
-        if (sceneId is { } id)
-            ProjectOperations.FindScene(project, id);
 
         return (project, assets);
     }
 
     IProjectVersionControlService? ILiveProjectVersionControlGateway.GetVersionControl(IEditingSession activeSession)
         => activeSession.ReadOnSession(() =>
-        {
-            RequireOpenProject(activeSession);
-            return editorService.ProjectVersionControlService.Value;
-        });
+            editorService.WorkspaceFor(RequireLoadedProject(activeSession)).ProjectVersionControlService.Value);
 
     async ValueTask<CommitResult> ILiveProjectVersionControlGateway.CommitAsync(
         IEditingSession activeSession, string message, CancellationToken cancellationToken)
@@ -221,8 +230,8 @@ public sealed class EditorProjectSessionGateway(
             if (activeSession is not LiveEditingSession live || !live.IsAlive)
                 throw new SessionUnavailableException();
 
-            Project project = RequireOpenProject(activeSession);
-            if (editorService.ProjectVersionControlCoordinator is not VersionControlCoordinator coordinator)
+            Project project = RequireLoadedProject(activeSession);
+            if (editorService.WorkspaceFor(project).VersionControl is not VersionControlCoordinator coordinator)
                 throw new VersionControlLifecycleUnavailableException("Version control is not available.");
 
             try
@@ -236,11 +245,14 @@ public sealed class EditorProjectSessionGateway(
         });
     }
 
-    private Project RequireOpenProject(IEditingSession activeSession)
+    // The loaded project, shown or not, whose scene the session edits. A session whose scene left the project, or whose
+    // project was closed or is in a transition, is unavailable.
+    private Project RequireLoadedProject(IEditingSession activeSession)
     {
-        if (projectService.CurrentProject.Value is not { } project
+        if (activeSession.Root is not Scene scene
+            || scene.FindHierarchicalParent<Project>() is not { } project
+            || projectService.Sessions.Find(project) is null
             || projectService.IsTransitionAffecting(project)
-            || activeSession.Root is not Scene scene
             || !project.Items.Contains(scene))
         {
             throw new SessionUnavailableException();
@@ -249,8 +261,9 @@ public sealed class EditorProjectSessionGateway(
         return project;
     }
 
-    private static bool IsAt(Project project, string fullPath)
-        => project.Uri is { IsFile: true } uri && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, fullPath);
+    // The project of the Agent tab thread that makes the request, if any. Read on the request's own flow, before a call
+    // moves to the UI thread.
+    private static string? RequestProjectFile => AgentTurnHistoryTracker.RequestTurn?.ProjectFile;
 
     // What an agent passes as instanceId to work in window. Null while that one has no live MCP endpoint.
     private static string? FindInstance(ProjectSessionRegistry window)
@@ -319,60 +332,93 @@ public sealed class EditorProjectSessionGateway(
         return LiveEditingSession.Create(new EditViewModelLiveBinding(editViewModel, follower), editViewModel.GetRequiredService<Beutl.Media.FontManager>());
     }
 
-    // Call only on the UI thread. An open project also exposes scenes whose tabs are closed;
-    // without a project, standalone open scene tabs remain addressable.
-    internal IReadOnlyList<Scene> GetScenes()
+    // Call only on the UI thread. The scenes of every project loaded in this window, including those whose tabs are
+    // closed, the project the editor shows first. While it shows no project, the scenes of its open tabs follow.
+    internal IReadOnlyList<LiveScene> GetScenes()
     {
-        Scene[] scenes = projectService.CurrentProject.Value is { } project
-            ? project.Items.OfType<Scene>().ToArray()
-            : editorService.TabItems.Select(tab => tab.Context.Value).OfType<EditViewModel>()
-                .Where(editor => !editor.IsDisposingOrDisposed && editor.Scene is not null)
-                .Select(editor => editor.Scene).Distinct().ToArray();
-
-        // Copied scene files keep their persisted IDs. Do not publish ambiguous targets or
-        // let a request for one of them silently bind the first matching document.
-        var sceneIds = new HashSet<Guid>();
-        foreach (Scene scene in scenes)
+        ProjectSession? shown = projectService.Sessions.ActiveSession.Value;
+        var scenes = new List<LiveScene>();
+        foreach (ProjectSession session in projectService.Sessions.Sessions.OrderBy(session => !ReferenceEquals(session, shown)))
         {
-            if (!sceneIds.Add(scene.Id.Value))
-            {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
-                    $"Multiple available scenes share sceneId '{scene.Id.Value}'; live MCP cannot select a unique target.",
-                    "sceneId",
-                    "Ensure all available scenes have unique persisted IDs, then call list_scenes again."));
-            }
+            bool isShown = ReferenceEquals(session, shown);
+            scenes.AddRange(session.Project.Items.OfType<Scene>().Select(scene => new LiveScene(scene, session, isShown)));
+        }
+
+        if (shown is null)
+        {
+            scenes.AddRange(editorService.TabItems.Select(tab => tab.Context.Value).OfType<EditViewModel>()
+                .Where(editor => !editor.IsDisposingOrDisposed && editor.Scene is not null)
+                .Select(editor => editor.Scene).Distinct()
+                .Where(scene => !scenes.Any(listed => ReferenceEquals(listed.Scene, scene)))
+                .Select(scene => new LiveScene(scene, null, IsShown: true)));
         }
 
         return scenes;
     }
 
-    public LiveEditingSession ResolveScene(Guid sceneId)
-        => Dispatcher.UIThread.Invoke(() =>
-        {
-            Scene scene = GetScenes().FirstOrDefault(scene => scene.Id.Value == sceneId)
-                ?? throw SceneUnavailable(sceneId);
-            return BindScene(scene);
-        });
+    // The scene IDs that name more than one scene listed by GetScenes.
+    internal static HashSet<Guid> FindSharedSceneIds(IReadOnlyList<LiveScene> scenes)
+        => [.. scenes.GroupBy(entry => entry.Scene.Id.Value).Where(group => group.Count() > 1).Select(group => group.Key)];
 
-    // Only the active project's scenes are addressable. A scene of a project loaded in the background names that
-    // project, so the client can make it active instead of looking for the scene elsewhere.
+    public LiveEditingSession ResolveScene(Guid sceneId)
+    {
+        string? requestProject = RequestProjectFile;
+        return Dispatcher.UIThread.Invoke(() => BindScene(FindScene(sceneId, requestProject)));
+    }
+
+    // Call only on the UI thread. The scene sceneId names. Copies of a project, and projects made from one template, keep
+    // their scenes' IDs, so one ID can name scenes of several loaded projects. The project of the Agent tab thread that
+    // makes the request then decides, and next the project the editor shows, the only one live tools reached before they
+    // reached every loaded project. Anything else is refused rather than editing a scene the client did not mean.
+    private Scene FindScene(Guid sceneId, string? requestProject)
+    {
+        LiveScene[] matches = [.. GetScenes().Where(entry => entry.Scene.Id.Value == sceneId)];
+        if (matches is [var only])
+            return only.Scene;
+        if (matches.Length == 0)
+            throw SceneUnavailable(sceneId);
+        if (requestProject is not null
+            && matches.Where(entry => entry.Session?.IsAt(requestProject) == true).ToArray() is [var own])
+            return own.Scene;
+        if (matches.Where(entry => entry.IsShown).ToArray() is [var shown])
+            return shown.Scene;
+
+        string[] projects = [.. matches.Select(entry => entry.Session?.FilePath ?? "a tab outside any project").Distinct()];
+        throw new ReconcileException(new ToolError(
+            ErrorCode.ValidationRejected,
+            projects.Length == 1
+                ? $"More than one scene of '{projects[0]}' has the sceneId '{sceneId}'; live MCP cannot select a unique target."
+                : $"Scenes of several projects loaded in this Beutl window have the sceneId '{sceneId}' ({string.Join(", ", projects)}): "
+                  + "copies of a project, and projects made from one template, keep their scenes' IDs.",
+            sceneId.ToString(),
+            projects.Length == 1
+                ? "Ensure the scenes of the project have unique persisted IDs, then call list_scenes again."
+                : "Ask the user to show the project to work on in the editor, or to open the other one in a window of its own "
+                  + "(Open in New Window in the project list), then call the tool again."));
+    }
+
+    // Only the scenes of this window's projects are addressable. A scene of a project that another window has names that
+    // window's instance, so the client can go on there.
     private ReconcileException SceneUnavailable(Guid sceneId)
     {
-        string? inactiveProject = projectService.Sessions.Sessions
-            .Where(session => !ReferenceEquals(session.Project, projectService.CurrentProject.Value))
-            .FirstOrDefault(session => session.Project.Items.OfType<Scene>().Any(scene => scene.Id.Value == sceneId))
-            ?.FilePath;
-        return inactiveProject is not null
-            ? new ReconcileException(new ToolError(
-                ErrorCode.StaleHandle,
-                $"Scene '{sceneId}' belongs to '{inactiveProject}', which is loaded in the Beutl editor but is not the active project.",
-                sceneId.ToString(),
-                "Call open_project with that path to make the project active, then call the tool again."))
-            : new ReconcileException(new ToolError(
-                ErrorCode.StaleHandle,
-                $"Scene '{sceneId}' is not available in this Beutl instance.",
-                sceneId.ToString(),
-                "Call list_scenes on the target instance and pass one of its sceneIds."));
+        foreach ((ProjectService projects, EditorService editors) in projectService.Sessions.Ledger.GetServicesOfOthers(projectService.Sessions))
+        {
+            if (projects.Sessions.Sessions.FirstOrDefault(session => session.Project.Items.OfType<Scene>().Any(scene => scene.Id.Value == sceneId))
+                    is { FilePath: { } projectFile }
+                && editors.AgentHost is { IsRunning: true } host)
+            {
+                return new ReconcileException(new ToolError(
+                    ErrorCode.StaleHandle,
+                    $"Scene '{sceneId}' belongs to '{projectFile}', which is loaded in {DescribeOtherWindow(host.InstanceId)}.",
+                    sceneId.ToString(),
+                    $"Pass instanceId '{host.InstanceId}' to work on the scene in the window that has it."));
+            }
+        }
+
+        return new ReconcileException(new ToolError(
+            ErrorCode.StaleHandle,
+            $"Scene '{sceneId}' is not available in this Beutl instance.",
+            sceneId.ToString(),
+            "Call list_scenes on the target instance and pass one of its sceneIds."));
     }
 }

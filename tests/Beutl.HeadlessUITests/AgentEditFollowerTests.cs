@@ -323,6 +323,45 @@ public sealed class AgentEditFollowerTests
         }
     }
 
+    // Following an edit in a project kept in the background would move the user into that project, or leave its selection
+    // and playhead changed for when they return to it (#4939). Nothing moves.
+    [AvaloniaTest]
+    public async Task An_edit_in_a_project_kept_in_the_background_moves_nothing()
+    {
+        Fixture fixture = await CreateFixtureAsync(follow: true);
+        try
+        {
+            await TestShell.Project.OpenProject(TwoMainWindows.WriteProject("follow-other"));
+            HeadlessTestHelpers.Settle();
+            var shown = TestShell.Editor.SelectedTabItem.Value;
+            Project? shownProject = TestShell.Project.CurrentProject.Value;
+            await using AgentHostEndpoint host = fixture.CreateHost();
+            await host.StartAsync();
+            await using McpClient client = await ConnectAsync(host);
+
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Width"] = 200 })));
+            Dictionary<string, object?> arguments = Target(fixture.Editor.Scene.Id.Value);
+            arguments["outputPath"] = Path.Combine(fixture.Directory, "frame.png");
+            arguments["timeSeconds"] = 13.25;
+            Success(await client.CallToolAsync("render_still", arguments));
+            HeadlessTestHelpers.Render(60);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(fixture.FarRect.Width.Value, Is.EqualTo(200));
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(shownProject));
+                Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(shown));
+                Assert.That(fixture.Selection.Value, Is.Null);
+                Assert.That(fixture.Clock.Value, Is.EqualTo(MediaTime.Zero));
+            });
+        }
+        finally
+        {
+            fixture.Window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     // Records each control in the window that is given an adorner, which is how EditFlash outlines it. The outline
     // comes down once its pulse has played, on wall-clock time a loaded run can use up before it looks, so check what
     // was flashed rather than what still is.

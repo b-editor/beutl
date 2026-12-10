@@ -140,8 +140,12 @@ public sealed partial class AgentEditFollower(EditorService editorService, AiAge
         }, DispatcherPriority.Normal);
     }
 
+    // Only an editor among the tabs the window shows is followed. One of a project kept in the background waits there
+    // unseen, and following its edit would move what the user sees into that project, or leave its selection and playhead
+    // changed for when the user switches to it.
     private bool CanNavigate(EditViewModel editor)
-        => IsEnabled && !editor.IsDisposingOrDisposed && editor.IsEnabled.Value;
+        => IsEnabled && !editor.IsDisposingOrDisposed && editor.IsEnabled.Value
+           && editorService.TabItems.Any(item => ReferenceEquals(item.Context.Value, editor));
 
     private EditViewModel? FindEditor(Guid sceneId)
         => editorService.TabItems

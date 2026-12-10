@@ -73,7 +73,7 @@ public sealed class SessionTools(
     RenderJobManager renderJobs) : ToolBase
 {
     [McpServerTool(Name = "open_project")]
-    [Description("Opens a Beutl .bep project from an absolute local path and returns its scene IDs. Live MCP calls must still pass sceneId on each subsequent scene operation; stdio selects a file-backed session. In the in-app host this makes the project the active one of the instance's Beutl window (other loaded projects stay loaded in the background, and live tools reach only the active project's scenes; the session is LiveEditor and edits show live), and a project that another window has is refused with the instanceId of that window; in the stdio host it opens a file-backed session.")]
+    [Description("Opens a Beutl .bep project from an absolute local path and returns its scene IDs. Live MCP calls must still pass sceneId on each subsequent scene operation; stdio selects a file-backed session. In the in-app host this loads the project into the instance's Beutl window without changing the project the window shows (a project it has loaded already, shown or kept in the background, is used as it is; live tools reach the scenes of every loaded project, and the session is LiveEditor), and a project that another window has is refused with the instanceId of that window; in the stdio host it opens a file-backed session, which is refused for a project that a running Beutl has loaded.")]
     public ValueTask<ToolResult<OpenProjectResponse>> OpenProject(
         [Description("Absolute path of the .bep project file.")]
         string path,
@@ -198,7 +198,7 @@ public sealed class SessionTools(
         IReadOnlyList<RecoveryIncident> RecoveryIncidents);
 
     [McpServerTool(Name = "create_project")]
-    [Description("Creates and saves a new Beutl .bep project with one scene and returns its scene ID. Live MCP calls must still pass sceneId on each subsequent scene operation; stdio selects a file-backed session. In the in-app host the project opens as the active project of the instance's Beutl window (others stay loaded in the background; LiveEditor session); in the stdio host it becomes a file-backed session. Paths without an extension are saved as .bep; .beutl is reserved for project packages.")]
+    [Description("Creates and saves a new Beutl .bep project with one scene and returns its scene ID. Live MCP calls must still pass sceneId on each subsequent scene operation; stdio selects a file-backed session. In the in-app host the project is loaded into the instance's Beutl window without changing the project the window shows (LiveEditor session); in the stdio host it becomes a file-backed session. Paths without an extension are saved as .bep; .beutl is reserved for project packages.")]
     public ValueTask<ToolResult<CreateProjectResponse>> CreateProject(
         [Description("Absolute project file path; project files use path, while render/export outputs use outputPath/outputDirectory.")]
         string path,

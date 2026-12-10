@@ -134,6 +134,11 @@ public partial class ProjectService
     {
     }
 
+    // Owns the transition that loads a project without showing it (LoadSessionInBackgroundAsync).
+    internal sealed class ProjectBackgroundLoad
+    {
+    }
+
     // Owns an automatic background close (such as an idle unload) that yields before finalizing
     // when a foreground transition is requested.
     internal sealed class BackgroundClose : IDisposable

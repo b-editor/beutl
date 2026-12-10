@@ -187,6 +187,38 @@ public sealed partial class ProjectService
         }
     }
 
+    // Loads the project at file without showing it, for work the user did not ask to look at, such as an agent's. The
+    // project the editor shows stays shown, and the user's own open requests are left alone. A loaded session is returned as
+    // it is. Null when the project could not be read, or another window has it or is opening it.
+    internal async Task<ProjectSession?> LoadSessionInBackgroundAsync(string file, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        if (Sessions.Find(file) is { } loaded)
+            return loaded;
+
+        using ProjectFileReservation? reservation = Sessions.TryReserve(file);
+        if (reservation is null)
+            return null;
+
+        var owner = new ProjectBackgroundLoad();
+        while (true)
+        {
+            await Sessions.Ledger.WaitForOthersAsync(reservation, readsFiles: Sessions.Find(file) is null, cancellationToken);
+            await using ProjectTransitionScope transition = await BeginTransitionAsync(
+                ProjectTransitionPurpose.Normal, owner, cancellationToken, cancelPendingOpens: false);
+            if (Sessions.Find(file) is not null || reservation.TryKeepFiles())
+            {
+                if (Sessions.Ledger.TryBeginOpening(Sessions) is { } opening)
+                {
+                    transition.Context.HoldUntilEnd(opening);
+                    return await OpenProjectCoreAsync(file, transition.Context, activate: false);
+                }
+
+                reservation.StopKeepingFiles();
+            }
+        }
+    }
+
     // Closes every loaded session, the inactive ones first, for shutdown. A veto or failed save stops it with the
     // remaining sessions loaded.
     internal void CloseAllProjectsOrThrow()

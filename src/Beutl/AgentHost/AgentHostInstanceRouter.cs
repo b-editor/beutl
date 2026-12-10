@@ -46,13 +46,24 @@ internal sealed class AgentHostInstanceRouter
             Project? project = _projects.CurrentProject.Value;
             var editor = _editors.SelectedTabItem.Value?.Context.Value as EditViewModel;
             string? projectPath = project?.Uri is { IsFile: true } uri ? uri.LocalPath : null;
-            string? projectName = string.IsNullOrWhiteSpace(project?.Name.Value)
-                ? Path.GetFileNameWithoutExtension(projectPath)
-                : project.Name.Value;
             return new AgentHostInstanceInfo(
-                InstanceId, Environment.ProcessId, projectName, projectPath,
-                editor?.Scene.Id.Value.ToString(), editor?.Scene.Name.Value);
+                InstanceId, Environment.ProcessId, ProjectNameOf(project, projectPath), projectPath,
+                editor?.Scene.Id.Value.ToString(), editor?.Scene.Name.Value)
+            {
+                Projects =
+                [
+                    .. _projects.Sessions.Sessions
+                        .Where(session => session.FilePath is not null)
+                        .Select(session => new AgentHostInstanceProject(
+                            ProjectNameOf(session.Project, session.FilePath), session.FilePath!, ReferenceEquals(session.Project, project)))
+                ]
+            };
         }, DispatcherPriority.Normal, cancellationToken);
+
+    private static string? ProjectNameOf(Project? project, string? projectPath)
+        => string.IsNullOrWhiteSpace(project?.Name.Value)
+            ? Path.GetFileNameWithoutExtension(projectPath)
+            : project.Name.Value;
 
     public async Task<ListAgentHostInstancesResponse> ListAsync(CancellationToken cancellationToken)
     {

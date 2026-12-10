@@ -10,6 +10,7 @@ using Beutl.AgentToolkit;
 using Beutl.AgentToolkit.Live;
 using Beutl.ProjectSystem;
 using Beutl.Services;
+using Beutl.Testing.Headless;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -439,6 +440,68 @@ public sealed class AgentHostInstanceTests
         {
             File.SetUnixFileMode(directory, permissions);
             Directory.Delete(directory, true);
+        }
+    }
+
+    // A file session would save behind the editor that has the project loaded, shown or kept in the background, and that
+    // editor's copy would later be saved over it (#4939). The installed server refuses such a project and names the
+    // instance that has it.
+    [AvaloniaTest]
+    public async Task Headless_sessions_refuse_a_project_that_a_running_editor_has_loaded()
+    {
+        await TestReset.ResetShellAsync();
+        string directory = CreateDirectory("beutl-instance-tests-");
+        string backgroundFile = TwoMainWindows.WriteProject("loaded-background");
+        string shownFile = TwoMainWindows.WriteProject("loaded-shown");
+        string freeFile = TwoMainWindows.WriteProject("not-loaded");
+        await TestShell.Project.OpenProject(backgroundFile);
+        await TestShell.Project.OpenProject(shownFile);
+        HeadlessTestHelpers.Settle();
+        string shownContent = await File.ReadAllTextAsync(shownFile);
+        await using AgentHostEndpoint host = CreateHost(TestShell.Editor, directory, AgentHostInstanceTestWorker.Token);
+        try
+        {
+            await host.StartAsync();
+            await using AgentServerHarness server = await AgentServerHarness.StartAsync(directory);
+            McpClient client = server.Client;
+
+            AssertRefused(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = shownFile }));
+            AssertRefused(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = backgroundFile }));
+            AssertRefused(await client.CallToolAsync("create_project", new Dictionary<string, object?>
+            {
+                ["path"] = shownFile,
+                ["width"] = 64,
+                ["height"] = 64,
+                ["frameRate"] = 30,
+                ["duration"] = "00:00:01",
+                ["confirmOverwrite"] = true,
+            }));
+            JsonObject opened = Success(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = freeFile }));
+            JsonObject instance = Success(await client.CallToolAsync("list_instances"))["instances"]!.AsArray().Single()!.AsObject();
+            string contentAfter = await File.ReadAllTextAsync(shownFile);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(contentAfter, Is.EqualTo(shownContent));
+                Assert.That(opened["source"]!.GetValue<string>(), Is.EqualTo("File"));
+                Assert.That(instance["projects"]!.AsArray().Select(project => project!["projectPath"]!.GetValue<string>()),
+                    Is.EquivalentTo(new[] { backgroundFile, shownFile }));
+            });
+        }
+        finally
+        {
+            await host.StopAsync();
+            Directory.Delete(directory, true);
+        }
+
+        void AssertRefused(CallToolResult result)
+        {
+            JsonObject error = Payload(result)["error"]!.AsObject();
+            Assert.Multiple(() =>
+            {
+                Assert.That(error["code"]!.GetValue<string>(), Is.EqualTo("validation_rejected"));
+                Assert.That(error["hint"]!.GetValue<string>(), Does.Contain($"instanceId '{host.InstanceId}'"));
+            });
         }
     }
 

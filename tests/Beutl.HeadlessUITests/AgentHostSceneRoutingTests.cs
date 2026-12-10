@@ -379,7 +379,7 @@ public sealed class AgentHostSceneRoutingTests
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
-    public async Task Copied_scenes_with_duplicate_ids_are_rejected_before_listing_or_editing(bool inProject)
+    public async Task Copied_scenes_with_duplicate_ids_are_listed_with_a_warning_and_refused_for_editing(bool inProject)
     {
         (Scene first, _, string directory) = await CreateScenesAsync();
         string originalPath = first.Uri!.LocalPath;
@@ -413,7 +413,14 @@ public sealed class AgentHostSceneRoutingTests
         await host.StartAsync();
         await using McpClient client = await ConnectAsync(host);
 
-        AssertError(await client.CallToolAsync("list_scenes"), ErrorCode.ValidationRejected);
+        // Both copies are listed, so the other scenes stay reachable, and a warning says why their ID is refused.
+        JsonObject listed = Success(await client.CallToolAsync("list_scenes"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(listed["scenes"]!.AsArray().Count(scene => scene!["sceneId"]!.GetValue<string>() == sharedId.ToString()),
+                Is.EqualTo(2));
+            Assert.That(listed["warnings"]!.AsArray().Single()!.GetValue<string>(), Does.Contain(sharedId.ToString()));
+        });
         AssertError(await client.CallToolAsync("read_document", Target(sharedId)), ErrorCode.ValidationRejected);
         var arguments = Target(sharedId);
         arguments["schemaVersion"] = "1";
@@ -685,6 +692,10 @@ public sealed class AgentHostSceneRoutingTests
             ["duration"] = "00:00:05"
         }));
         string firstId = created["summary"]!["scenes"]![0]!["sceneId"]!.GetValue<string>();
+        // The project is loaded without being shown; the user opens it.
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
+        await TestShell.Project.OpenProject(path);
+        HeadlessTestHelpers.Settle();
         Scene firstScene = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
         TestShell.Editor.ActivateTabItem(firstScene);
         var firstEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;

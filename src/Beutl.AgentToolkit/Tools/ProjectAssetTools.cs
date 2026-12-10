@@ -27,7 +27,7 @@ public sealed class ProjectAssetTools(
     AgentSessionManager sessions, IProjectSessionGateway projects, DecoderRegistry decoders) : ToolBase
 {
     private const string SceneDescription =
-        "Live only. ID from list_scenes to identify the open project. Omit to use the open project directly. File calls use the active file session.";
+        "Live only. ID from list_scenes of a scene of the project to use, shown or kept in the background. Omit to use the project of your Agent tab thread, or else the project the window shows. File calls use the active file session.";
 
     private readonly ProjectAssetService _assets = new(decoders);
 
