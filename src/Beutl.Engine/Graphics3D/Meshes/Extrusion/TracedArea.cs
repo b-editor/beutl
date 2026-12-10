@@ -11,10 +11,11 @@ namespace Beutl.Graphics3D.Meshes;
 /// images and video included.
 /// </summary>
 /// <remarks>
-/// The drawables are rendered at one pixel per canvas unit, whatever the density of the scene, so a preview and an
-/// export build the same solid. <see cref="AlphaOutlineTracer"/> outlines the render where its pixels are half
-/// covered, between pixel centres, so a slanted side or a curve comes out smooth rather than in steps. Only what lies on
-/// the canvas is traced.
+/// What the drawables draw is rendered at one pixel per canvas unit, also past the canvas's edges, whatever the density
+/// of the scene, so a preview and an export build the same solid. Only a render longer than
+/// <see cref="MaxTraceSize"/> pixels or larger than <see cref="MaxTracePixels"/> is scaled down to fit, by a scale
+/// that follows from its size alone. <see cref="AlphaOutlineTracer"/> outlines the render where its pixels are half
+/// covered, between pixel centres, so a slanted side or a curve comes out smooth rather than in steps.
 /// </remarks>
 internal static class TracedArea
 {
@@ -22,6 +23,14 @@ internal static class TracedArea
     // alpha, such as grain or a fringe a key left, rather than parts of the shape. Each would be extruded with walls and
     // a bevel of its own.
     internal const float MinArea = 16;
+
+    // The longest side, in pixels, of the render that is traced. Every GPU Beutl renders on attaches a target this long.
+    internal const int MaxTraceSize = 8192;
+
+    // The most pixels of the render that is traced, as of 4096 by 4096. Drawables far past the canvas would otherwise
+    // ask for a render that takes seconds to read back and trace. Like MaxTraceSize, a constant keeps one machine
+    // tracing at the scale another does.
+    internal const int MaxTracePixels = 4096 * 4096;
 
     /// <summary>
     /// Renders <paramref name="drawables"/> on a canvas of <paramref name="canvasSize"/>, as a 2D scene of that size
@@ -44,32 +53,38 @@ internal static class TracedArea
             }
         }
 
-        using var renderer = new RenderNodeRenderer(
-            root,
-            new RenderNodeRenderRequest
-            {
-                // The render is for the solid's shape, which preview and export share.
-                Intent = RenderIntent.Delivery,
-                TargetDomain = new Rect(canvasSize),
-                OutputScale = 1,
-                MaxWorkingScale = 1,
-                CacheOptions = RenderCacheOptions.Disabled,
-            });
-        using RenderNodeRasterization raster = renderer.Rasterize();
+        (RenderNodeRenderer measured, RenderNodeRenderRequest request, Rect bounds) = Measure(root, canvasSize);
+        using RenderNodeRenderer renderer = measured;
+        if (!float.IsFinite(bounds.Width) || !float.IsFinite(bounds.Height))
+            bounds = bounds.Intersect(new Rect(canvasSize));
+
+        if (bounds.IsInvalid || !(bounds.Width > 0) || !(bounds.Height > 0))
+            return new PaintedPaths();
+
+        float scale = Math.Min(
+            Math.Min(1, MaxTraceSize / Math.Max(bounds.Width, bounds.Height)),
+            MathF.Sqrt(MaxTracePixels / (bounds.Width * bounds.Height)));
+        using RenderNodeRasterization raster = renderer.Rasterize(request with
+        {
+            RequestedRegion = bounds,
+            OutputScale = scale,
+            MaxWorkingScale = scale,
+        });
         if (raster.Bitmap is not { } bitmap)
             return new PaintedPaths();
 
         IReadOnlyList<Point[]> outlines = AlphaOutlineTracer.Trace(bitmap);
         using var builder = new SKPathBuilder();
         float x = raster.Bounds.X, y = raster.Bounds.Y;
+        float minArea = MinArea * scale * scale;
         foreach (Point[] outline in outlines)
         {
-            if (Math.Abs(GetArea(outline)) < MinArea)
+            if (Math.Abs(GetArea(outline)) < minArea)
                 continue;
 
-            builder.MoveTo(outline[0].X + x, outline[0].Y + y);
+            builder.MoveTo(x + (outline[0].X / scale), y + (outline[0].Y / scale));
             for (int i = 1; i < outline.Length; i++)
-                builder.LineTo(outline[i].X + x, outline[i].Y + y);
+                builder.LineTo(x + (outline[i].X / scale), y + (outline[i].Y / scale));
 
             builder.Close();
         }
@@ -82,6 +97,45 @@ internal static class TracedArea
         }
 
         return new PaintedPaths([path]);
+    }
+
+    // What the drawables draw past the canvas's edges is part of the solid too, as their outlines are, and a target
+    // domain would cut it off there, so they are measured without one. A graph that reads the whole target, such as a
+    // backdrop, needs one, and gets the canvas. The render is for the solid's shape, which preview and export share.
+    private static (RenderNodeRenderer Renderer, RenderNodeRenderRequest Request, Rect Bounds) Measure(
+        RenderNode root, Size canvasSize)
+    {
+        var request = new RenderNodeRenderRequest
+        {
+            Intent = RenderIntent.Delivery,
+            CacheOptions = RenderCacheOptions.Disabled,
+        };
+        var renderer = new RenderNodeRenderer(root, request);
+        try
+        {
+            return (renderer, request, renderer.Measure().OutputBounds);
+        }
+        catch (RenderTargetDomainRequiredException)
+        {
+            renderer.Dispose();
+        }
+        catch
+        {
+            renderer.Dispose();
+            throw;
+        }
+
+        request = request with { TargetDomain = new Rect(canvasSize) };
+        renderer = new RenderNodeRenderer(root, request);
+        try
+        {
+            return (renderer, request, renderer.Measure().OutputBounds);
+        }
+        catch
+        {
+            renderer.Dispose();
+            throw;
+        }
     }
 
     private static float GetArea(Point[] outline)

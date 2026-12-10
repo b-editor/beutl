@@ -659,6 +659,62 @@ public class Extrusion3DTests
         }
     }
 
+    // Traced from the pixels, what is drawn past the canvas's edges is extruded too, as the outlines of shapes are: a rect
+    // past the right edge, and one wholly off the canvas.
+    [TestCase(900f)]
+    [TestCase(3000f)]
+    public void TracingThePixels_ExtrudesWhatLiesPastTheCanvas(float x)
+    {
+        using Extrusion3D.Resource resource = LayOut(CreateTracing(CreateRect(x, 0)), s_canvas);
+
+        Rect bounds = resource.Outline!.Bounds;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bounds.X, Is.EqualTo(960 - 200 + x).Within(0.2));
+            Assert.That(bounds.Y, Is.EqualTo(540 - 125).Within(0.2));
+            Assert.That(bounds.Width, Is.EqualTo(400).Within(0.2));
+            Assert.That(bounds.Height, Is.EqualTo(250).Within(0.2));
+        }
+    }
+
+    // A render longer than the GPU attaches is traced scaled down, whole, rather than refused.
+    [Test]
+    public void TracingThePixels_ScalesDownARenderPastItsLimit()
+    {
+        Object3DPartTests.RequireRenderer();
+        RectShape wide = CreateRect(0, 0);
+        wide.Width.Value = 20_000;
+        wide.Height.Value = 400;
+
+        Rect bounds = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using Extrusion3D.Resource resource = LayOut(CreateTracing(wide), s_canvas);
+            return resource.Outline!.Bounds;
+        });
+
+        // At 8192 pixels for 20,000 units, a pixel is about 2.4 units.
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bounds.X, Is.EqualTo(960 - 10_000).Within(2.5));
+            Assert.That(bounds.Width, Is.EqualTo(20_000).Within(2.5));
+            Assert.That(bounds.Height, Is.EqualTo(400).Within(2.5));
+        }
+    }
+
+    // A backdrop reads the whole target, which needs a domain: the drawables are then traced within the canvas, as before.
+    [Test]
+    public void TracingThePixels_WithABackdrop_TracesWithinTheCanvas()
+    {
+        using Extrusion3D.Resource resource = LayOut(CreateTracing(new SourceBackdrop(), CreateRect(900, 0)), s_canvas);
+
+        Rect bounds = resource.Outline!.Bounds;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bounds.X, Is.EqualTo(960 - 200 + 900).Within(0.2));
+            Assert.That(bounds.Right, Is.EqualTo(1920).Within(0.2));
+        }
+    }
+
     // An effect animated over time draws something else at another time, and the solid follows it: the shadow lies under
     // the rect at first and off it a second later.
     [Test]
