@@ -49,7 +49,11 @@ public sealed partial class EditTools
             {
                 JsonObject current = session.Documents.Read(session.Root);
                 JsonObject desired = session.Documents.Read(CoreSerializer.RestoreFromUri<Scene>(file));
-                return (desired, CollectionReconciler.CollectInsertedIds(current, desired));
+                // The files are what the scene becomes, so every object they hold that the open copy lacks is new: an
+                // element, and as well a brush or an effect saved in a property in place of another or of none.
+                HashSet<Guid> newIds = CollectionReconciler.CollectIds(desired);
+                newIds.ExceptWith(CollectionReconciler.CollectIds(current));
+                return (desired, newIds);
             }, ReloadFromDiskHistoryName, cancellationToken);
 
             return new ReloadFromDiskResponse(
