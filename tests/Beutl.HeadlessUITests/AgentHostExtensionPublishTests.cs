@@ -1,9 +1,12 @@
 ﻿using System.IO.Compression;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Styling;
 using Beutl.AgentHost;
 using Beutl.Api;
 using Beutl.Api.Clients;
@@ -123,6 +126,61 @@ public sealed class AgentHostExtensionPublishTests
                 string.Format(ExtensionsStrings.StoreProject_Created, PackageId),
                 string.Format(ExtensionsStrings.Publish_Published, PackageId, "1.2.0"))));
         });
+    }
+
+    // For design review: the notifications an agent's Store changes show, drawn as the editor draws them. Run it alone
+    // with BEUTL_HEADLESS_CAPTURE_DIR set.
+    [AvaloniaTest, Explicit]
+    [TestCase("en-US")]
+    [TestCase("ja-JP")]
+    public async Task Capture_store_notifications(string culture)
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+        try
+        {
+            await CaptureStoreNotificationsAsync($"store-notifications-{culture}");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    private async Task CaptureStoreNotificationsAsync(string name)
+    {
+        await TestReset.ResetShellAsync();
+        var store = new FakeDeveloperStore();
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
+        var extensions = new AgentHostExtensionTools(editor, TestShell.Project);
+        var projects = new AgentHostStoreTools(editor);
+        Assert.That((await extensions.PublishExtension(WritePackage("1.2.0")).WaitAsync(s_timeout)).Error, Is.Null);
+        Assert.That((await projects.UpdateStoreProject(PackageId, displayName: "Probe effects", @public: true)
+            .WaitAsync(s_timeout)).Error, Is.Null);
+
+        var handler = new NotificationServiceHandler();
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(16) };
+        foreach (Notification notice in notifications.All)
+            panel.Children.Add(handler.BuildInfoBar(notice, new TaskCompletionSource(), () => { }));
+        var window = new Window
+        {
+            Width = 382,
+            SizeToContent = SizeToContent.Height,
+            RequestedThemeVariant = ThemeVariant.Dark,
+            Content = panel,
+        };
+        window.Show();
+        try
+        {
+            HeadlessTestHelpers.Render(4);
+            HeadlessCapture.SaveIfRequested(window, nameof(AgentHostExtensionPublishTests), name);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     [AvaloniaTest]

@@ -110,10 +110,10 @@ URLが不審な場合、開かないことをお勧めします。</value>
     <value>Beutl Store のプロジェクト</value>
   </data>
   <data name="StoreProject_Created" xml:space="preserve">
-    <value>Beutl Store に {0} を作成しました。公開するまでは非公開のままです。</value>
+    <value>Beutl Store に {0} を作成しました。公開するまでストアには表示されません。</value>
   </data>
   <data name="StoreProject_ListingUpdated" xml:space="preserve">
-    <value>{0} の Store の掲載情報を更新しました。</value>
+    <value>Beutl Store の {0} の掲載情報を更新しました。</value>
   </data>
   <data name="StoreProject_MadePublic" xml:space="preserve">
     <value>{0} を Beutl Store で公開しました。</value>
