@@ -658,6 +658,53 @@ public sealed class BrowserAgentToolsTests
         finally { window.Close(); }
     }
 
+    // An Agent tab thread's tab opens in the thread's own editor, of a project the window keeps in the background, and the
+    // thread finds it there again, while the project the user shows gets no tab (#5489).
+    [AvaloniaTest]
+    public async Task A_threads_browser_tab_opens_in_its_own_project_kept_in_the_background()
+    {
+        await TestReset.ResetShellAsync();
+        string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "browser-thread-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        Project own = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Own", directory))!;
+        Scene ownScene = own.Items.OfType<Scene>().Single();
+        TestShell.Editor.ActivateTabItem(ownScene);
+        HeadlessTestHelpers.Settle();
+        var ownEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+        Project shown = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Shown", directory))!;
+        TestShell.Editor.ActivateTabItem(shown.Items.OfType<Scene>().Single());
+        HeadlessTestHelpers.Settle();
+        var shownEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+
+        await using var host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, new AiAgentConfig());
+        await host.StartAsync();
+        Guid thread = Guid.NewGuid();
+        Assert.That(host.TurnHistory.TryBegin(thread, Guid.NewGuid(), ownEditor.HistoryManager, own.Uri!.LocalPath, ownEditor),
+            Is.Not.Null);
+        await using McpClient client = await ConnectAsync(host, thread);
+
+        JsonObject opened = Success(await client.CallToolAsync("open_browser_tab"));
+        string tabId = opened["tabId"]!.GetValue<string>();
+        string[] listed = [.. Success(await client.CallToolAsync("list_browser_tabs"))["tabs"]!.AsArray()
+            .Select(tab => tab!["tabId"]!.GetValue<string>())];
+        WebBrowserTabViewModel[] ownTabs = [.. ownEditor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
+            .OfType<WebBrowserTabViewModel>()];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(opened["sceneId"]!.GetValue<string>(), Is.EqualTo(ownScene.Id.Value.ToString()));
+            Assert.That(ownTabs.Select(tab => tab.Agent.Id), Is.EqualTo(new[] { tabId }));
+            Assert.That(shownEditor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
+                .OfType<WebBrowserTabViewModel>(), Is.Empty);
+            Assert.That(listed, Is.EqualTo(new[] { tabId }));
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(shown));
+        });
+
+        Success(await client.CallToolAsync("close_browser_tab", new Dictionary<string, object?> { ["tabId"] = tabId }));
+        Assert.That(ownEditor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext)
+            .OfType<WebBrowserTabViewModel>(), Is.Empty);
+    }
+
     [AvaloniaTest]
     public async Task An_agent_saves_files_without_the_question_and_the_rest_stay_the_users()
     {
