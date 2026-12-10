@@ -22,6 +22,9 @@ internal sealed class ExtrusionBandCorners
     // A corner's triangle lies on the line that halves the corner when it is within this sine of it.
     private const double OnTheLine = 1e-4;
 
+    // A triangle slopes as an edge's bevel does when its own normal is within this cosine of the edge's.
+    private static readonly double SameSlope = Math.Cos(5 * Math.PI / 180);
+
     private ExtrusionBandCorners(Vertex[] vertices, int[] corners, int ringPoints, bool[] pointsAreInner)
     {
         Vertices = vertices;
@@ -151,12 +154,13 @@ internal sealed class ExtrusionBandCorners
                 return shared;
             }
 
-            int which = ChooseNormal(point, q, r);
+            int which = ChooseNormal(point, q, r, slope);
             ExtrusionVector normal = GetNormal(point, which);
             // A triangle can slope away from the edges at its corner where the band is not a plain strip, as
-            // between a ring and a part of the inner outline that belongs to other edges. Its own normal is then
-            // the one that points out of the solid.
-            if (slope is { } own && normal.Dot(own.Normal) < 0)
+            // between a ring and a part of the inner outline that belongs to other edges, or where the bevel of an
+            // edge further along reaches the corner. Its own normal then lights it evenly. A normal that is off it
+            // by less than a smooth turn stays, as on the bevel of a curve.
+            if (slope is { } own && normal.Dot(own.Normal) < ExtrusionVector.SmoothTurnCosine)
                 return Add(point, own.Normal, own.Run);
 
             ref int cached = ref _cache[point * 3 + which];
@@ -212,12 +216,23 @@ internal sealed class ExtrusionBandCorners
 
         // The two bevels of a sharp corner meet along the line that halves it, so the side of that line the
         // triangle lies on decides which edge's normal its corner takes. A triangle across the line, as where the
-        // inner outline cuts a corner off, takes the normal between them.
-        private int ChooseNormal(int point, int q, int r)
+        // inner outline cuts a corner off, takes the normal between them. A triangle that slopes as one of the
+        // two bevels does belongs to that one wherever it lies: where the ridges of several strokes meet, the end of
+        // a crease can lie a little to the other side of the line, and a bevel can reach past the corner along
+        // another edge that runs as one of the two.
+        private int ChooseNormal(int point, int q, int r, Slope? slope)
         {
             RingPoint ringPoint = points[point];
             if (ringPoint.IsSmooth)
                 return Between;
+
+            if (slope is { } own)
+            {
+                if (GetNormal(point, Incoming).Dot(own.Normal) > SameSlope)
+                    return Incoming;
+                if (GetNormal(point, Outgoing).Dot(own.Normal) > SameSlope)
+                    return Outgoing;
+            }
 
             // Points on this side of the halving line are nearer the edge that starts here.
             var toOutgoing = new ExtrusionVector(
