@@ -425,10 +425,21 @@ public class ExtrusionOutlineTests
         // The block covers (0, 0) to (40, 40), and the arm, 4 thick, x from 40 to 80.
         using (Assert.EnterMultipleScope())
         {
+            // The block's own flat face, with a point a float off its right side where the arm's crease ends.
             Assert.That(bevel.Inner!.Points.Select(p => (p.X, p.Y)),
-                Is.EquivalentTo(new[] { (5f, 5f), (35f, 5f), (35f, 35f), (5f, 35f) }));
+                Is.SupersetOf(new[] { (5f, 5f), (35f, 5f), (35f, 35f), (5f, 35f) }));
+            Assert.That(bevel.Inner.Points.Where(p => !IsOnSquare(p, 5, 35)), Is.Empty, "No point of the flat face lies off the block's.");
             Assert.That(bevel.Band.Points.Count(p => p.X == 80), Is.EqualTo(2), "The band reaches the arm's end.");
         }
+    }
+
+    // Whether the point lies on the sides of the square from (low, low) to (high, high), within a few floats.
+    internal static bool IsOnSquare(Vector2 point, float low, float high)
+    {
+        const float Near = 1e-4f;
+        bool across = point.X > low - Near && point.X < high + Near, down = point.Y > low - Near && point.Y < high + Near;
+        return (across && (Math.Abs(point.Y - low) < Near || Math.Abs(point.Y - high) < Near))
+            || (down && (Math.Abs(point.X - low) < Near || Math.Abs(point.X - high) < Near));
     }
 
     // The hole lies 4 from the left side, so what the bevels of 5 leave is one ring around the hole's three other

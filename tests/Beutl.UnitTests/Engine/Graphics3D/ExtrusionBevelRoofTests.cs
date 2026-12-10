@@ -128,8 +128,12 @@ public class ExtrusionBevelRoofTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(solid.Bevel.Inner!.Points, Is.EquivalentTo(new Vector2[] { new(5, 5), new(35, 5), new(35, 35), new(5, 35) }),
-                "The flat face is the block's, as it was.");
+            // The flat face is the block's, as it was. Where the arm's crease meets its right side it has a point a
+            // float off the line as well, for the crease to end at.
+            Assert.That(solid.Bevel.Inner!.Points, Is.SupersetOf(new Vector2[] { new(5, 5), new(35, 5), new(35, 35), new(5, 35) }),
+                "The flat face keeps the block's corners");
+            Assert.That(solid.Bevel.Inner.Points.Where(p => !ExtrusionOutlineTests.IsOnSquare(p, 5, 35)), Is.Empty,
+                "and has no point off its sides.");
             for (float y = 3.03f; y < 37; y += 0.37f)
             {
                 AssertHeight(mesh, 37.5f, y, 2.5, size, "2.5 inside the block's right side");
@@ -492,6 +496,44 @@ public class ExtrusionBevelRoofTests
                 ExtrusionMeshPart faces = ExtrusionMeshBuilder.BuildFaces(solid.Outline, solid.Bevel, Depth, profile: profile);
                 ExtrusionMeshBuilderTests.MeasureClosedSolid(faces, solid.Walls, everyEdgeTwice: true);
             }
+        }
+    }
+
+    // Far from the origin, the front of the offset of "道" bold reaches the full size at a point on a level edge of
+    // the flat face, and the flat face's ring leaves out a point in line with its neighbours. The creases that end
+    // there found no point to end at, and the band beside them sloped wrongly.
+    [Test]
+    public void WhereCreasesEndOnALevelEdgeOfTheFlatFace_TheBandBesideThemSlopesAsABevelDoes()
+    {
+        using SKPath path = ExtrusionMeshBuilderTests.TextPath("道", FontWeight.Bold);
+        // Where a text block puts the letter on a canvas of 1920 x 1080.
+        path.Transform(SKMatrix.CreateTranslation(924, 571.392f));
+        Solid solid = Build(path, 2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ShareOffTheSlopeOfABevel(solid.Bevel), Is.LessThan(1e-4), "The share of the bevel off a bevel's slope");
+            AssertClosedWithEveryProfile(solid, everyEdgeTwice: true);
+        }
+    }
+
+    // A point of the flat face exactly in line with its neighbours moves off the line, so the outline keeps it: on a
+    // level edge far from the origin, on an upright one, and on a slanted one beside zero, where the least step of a
+    // float is lost against the neighbours.
+    [TestCase(948.53516f, 520.18304f, 959.96906f, 520.18304f, 973.9838f, 520.18304f)]
+    [TestCase(0f, -10f, 0f, 0f, 0f, 10f)]
+    [TestCase(-10f, -10f, 0f, 0f, 10f, 10f)]
+    public void APointOfTheFlatFaceInLineWithItsNeighbours_MovesOffTheLine(float ax, float ay, float bx, float by, float cx, float cy)
+    {
+        Vector2[] ring = [new(ax, ay), new(bx, by), new(cx, cy), new(cx + 5, cy + 20)];
+
+        ExtrusionBevel.KeepPointsInLine(ring);
+
+        double cross = ((double)(ring[1].Y - ring[0].Y) * (ring[2].X - ring[1].X)) - ((double)(ring[1].X - ring[0].X) * (ring[2].Y - ring[1].Y));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cross, Is.Not.Zero, "The point lies off the line");
+            Assert.That(Vector2.Distance(ring[1], new Vector2(bx, by)), Is.LessThan(1e-3f), "by little.");
         }
     }
 
