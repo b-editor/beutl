@@ -10,7 +10,8 @@ namespace Beutl.Graphics.Effects;
 /// </summary>
 /// <remarks>
 /// Cutting the stroke to the pen's alignment takes far longer than drawing it: over 20 ms for a line of caption with an
-/// outside pen. The stroke is made again only for another pen, and the outline is kept as long as the target is the one
+/// outside pen. Clipper2 cuts it (<see cref="PenHelper.CutStrokeByClipper"/>): Skia's path operation goes wrong for a
+/// few outlines of text, and takes three to eight times as long. The stroke is made again only for another pen, and the outline is kept as long as the target is the one
 /// it was traced from (<see cref="TargetAnalysisCache{T}"/>), so a pen that changes does not read the target back.
 /// </remarks>
 internal sealed class StrokeOutline : IDisposable
@@ -60,7 +61,7 @@ internal sealed class StrokeOutline : IDisposable
         // stroke.
         if (_stroke == null || !ReferenceEquals(_pen, pen) || _penVersion != pen.Version)
         {
-            SKPath stroke = PenHelper.CreateStrokePath(Outline, pen, Bounds);
+            SKPath stroke = PenHelper.CreateStrokePathCutByClipper(Outline, pen, Bounds);
             _stroke?.Dispose();
             _stroke = stroke;
             _pen = pen;
