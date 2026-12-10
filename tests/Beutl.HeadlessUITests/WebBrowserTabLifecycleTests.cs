@@ -267,6 +267,7 @@ public class WebBrowserTabLifecycleTests
 
         Assert.That(starting.Cancel, Is.True);
     }
+
     [AvaloniaTest]
     public void BrowserSettingsMenu_UsesApplicationSettingsHost()
     {
