@@ -83,7 +83,14 @@ internal sealed class BrowserAdBlockSession : IDisposable
         if (!enabledChanged && !urlsChanged) return;
         _enabled = _profile.BlockAds;
         _adBlockListUrls = _profile.AdBlockListUrls;
-        if (enabledChanged || _enabled) _ = RefreshAsync();
+        if (enabledChanged) _ = RefreshAsync();
+        else if (_enabled)
+        {
+            // As with a filter publication, a refresh still preparing the page finishes first, and the pending
+            // refresh then follows the new lists.
+            if (IsPreparing) _refreshPending = true;
+            else _ = RefreshAsync();
+        }
     }
 
     private void OnFiltersChanged() => Dispatcher.UIThread.Post(() =>
