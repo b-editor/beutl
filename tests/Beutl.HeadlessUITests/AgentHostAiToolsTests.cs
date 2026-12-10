@@ -894,6 +894,57 @@ public sealed class AgentHostAiToolsTests
         }
     }
 
+    // An Agent tab thread's call without a sceneId generates for the thread's own scene, of a project the window keeps in the
+    // background, not for the scene of the tab the user selected in another project (#5489).
+    [AvaloniaTest]
+    public async Task AThreadsGenerationWithoutASceneIdIsSavedForTheThreadsOwnScene()
+    {
+        await TestReset.ResetShellAsync();
+        string workspace = Path.Combine(BeutlHomeIsolation.CurrentHome!, "agent-ai-thread-scene");
+        Directory.CreateDirectory(workspace);
+        Project own = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "agent-ai-own", workspace))!;
+        Scene ownScene = own.Items.OfType<Scene>().Single();
+        TestShell.Editor.ActivateTabItem(ownScene);
+        HeadlessTestHelpers.Settle();
+        var ownEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+        Project shown = (await TestShell.Project.CreateProject(360, 640, new Rational(30), 44100, "agent-ai-shown", workspace))!;
+        TestShell.Editor.ActivateTabItem(shown.Items.OfType<Scene>().Single());
+        HeadlessTestHelpers.Settle();
+        var backend = new FakeBackend { ResultForScene = scene => WritePngIn(AiResultImporter.GetResourceDirectory(scene)) };
+        var endpoint = new AgentHostEndpoint(
+            TestShell.Project,
+            TestShell.Editor,
+            backend,
+            AvailablePort(),
+            "test-token",
+            registryDirectory: _directory);
+        try
+        {
+            await endpoint.StartAsync();
+            Guid thread = Guid.NewGuid();
+            Assert.That(endpoint.TurnHistory.TryBegin(
+                thread, Guid.NewGuid(), ownEditor.HistoryManager, own.Uri!.LocalPath, ownEditor), Is.Not.Null);
+            await using McpClient client = await ConnectAsync(endpoint, thread);
+
+            JsonObject generated = Success(await client.CallToolAsync(
+                "generate_image",
+                new Dictionary<string, object?> { ["prompt"] = "a lighthouse", ["waitSeconds"] = 10 }));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(generated["sceneId"]?.GetValue<string>(), Is.EqualTo(ownScene.Id.Value.ToString()));
+                Assert.That(generated["output"]?["outputPath"]?.GetValue<string>(),
+                    Does.StartWith(AiResultImporter.GetResourceDirectory(ownScene)));
+                Assert.That(backend.Requests.Cast<AiImageGenerationNodeRequest>().Single().AspectRatio, Is.EqualTo("16:9"));
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(shown));
+            });
+        }
+        finally
+        {
+            await endpoint.StopAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task WithoutAnOpenSceneThereIsNowhereToSaveTheResult()
     {

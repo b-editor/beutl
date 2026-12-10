@@ -35,11 +35,12 @@ internal sealed class AgentTurnHistoryTracker
         }
     }
 
-    // projectFile is the project of the Agent tab the thread belongs to.
-    internal Turn? TryBegin(Guid threadId, Guid turnId, HistoryManager history, string? projectFile = null)
+    // projectFile is the project of the Agent tab the thread belongs to, and editor the editor of that tab.
+    internal Turn? TryBegin(
+        Guid threadId, Guid turnId, HistoryManager history, string? projectFile = null, IEditorContext? editor = null)
     {
         Dispatcher.UIThread.VerifyAccess();
-        var turn = new Turn(threadId, turnId, history, projectFile);
+        var turn = new Turn(threadId, turnId, history, projectFile, editor);
         return _activeTurns.TryAdd(threadId, turn) ? turn : null;
     }
 
@@ -108,7 +109,8 @@ internal sealed class AgentTurnHistoryTracker
         }
     }
 
-    internal sealed class Turn(Guid threadId, Guid id, HistoryManager history, string? projectFile = null)
+    internal sealed class Turn(
+        Guid threadId, Guid id, HistoryManager history, string? projectFile = null, IEditorContext? editor = null)
     {
         private const int ChangeLimit = 50;
         private readonly Dictionary<(HistoryManager, long), string> _labels = [];
@@ -122,6 +124,9 @@ internal sealed class AgentTurnHistoryTracker
         // The project the thread belongs to. Live calls of the turn resolve a scene ID that several loaded projects share
         // to this project's scene.
         internal string? ProjectFile { get; } = projectFile;
+        // The editor of the thread's Agent tab. A live call of the turn without a sceneId works there rather than in the tab
+        // the user selected, which can be of another project.
+        internal IEditorContext? Editor { get; } = editor;
         internal bool IsFinished { get; set; }
         internal IReadOnlyList<string> Changes => [.. _applied.Take(ChangeLimit).Select(entry => _labels[entry])];
 

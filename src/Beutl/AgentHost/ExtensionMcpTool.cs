@@ -39,13 +39,18 @@ internal sealed class ExtensionMcpTool(
             try
             {
                 JsonElement arguments = CreateArguments(request.Params?.Arguments);
+                AgentTurnHistoryTracker.Turn? turn = AgentTurnHistoryTracker.RequestTurn;
                 Task<McpToolResult> invocation = await Dispatcher.UIThread.InvokeAsync(
                     () =>
                     {
+                        // An Agent tab thread's call works in the thread's own editor; another client's in the selected tab.
+                        IEditorContext? editor = turn is null
+                            ? editorService.SelectedTabItem.Value?.Context.Value
+                            : AgentRequestEditor.Resolve(editorService, turn);
                         var call = new McpToolCall(
                             protocolTool.Name,
                             arguments,
-                            editorService.SelectedTabItem.Value?.Context.Value,
+                            editor,
                             services);
                         return lease.Extension.InvokeAsync(call, cancellationToken).AsTask();
                     },

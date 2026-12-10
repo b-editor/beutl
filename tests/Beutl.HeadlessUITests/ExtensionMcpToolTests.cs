@@ -10,8 +10,10 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Live;
 using Beutl.Api.Services;
 using Beutl.Extensibility;
+using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Services;
+using Beutl.Testing.Headless;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Beutl.HeadlessUITests.AgentHostTestHelpers;
@@ -90,6 +92,56 @@ public sealed class ExtensionMcpToolTests
             await host.StopAsync();
             await provider.RemoveExtensions(-45001).DrainAsync();
             await editor.CloseTabItem(editor.SelectedTabItem.Value!, saveChanges: false);
+            Directory.Delete(directory, true);
+        }
+    }
+
+    // An Agent tab thread's call gets the editor of the thread's own tab, though its project is kept in the background, and
+    // another client's call the tab the user selected (#5489).
+    [AvaloniaTest]
+    public async Task Extension_tool_called_by_an_agent_thread_gets_the_threads_own_editor()
+    {
+        await TestReset.ResetShellAsync();
+        string directory = CreateDirectory("beutl-extension-mcp-tests-");
+        ExtensionProvider provider = TestShell.Extensions;
+        Project own = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Own", directory))!;
+        Scene ownScene = own.Items.OfType<Scene>().Single();
+        TestShell.Editor.ActivateTabItem(ownScene);
+        HeadlessTestHelpers.Settle();
+        var ownEditor = (Beutl.ViewModels.EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+        Project shown = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Shown", directory))!;
+        Scene shownScene = shown.Items.OfType<Scene>().Single();
+        TestShell.Editor.ActivateTabItem(shownScene);
+        HeadlessTestHelpers.Settle();
+        var objects = new List<object?>();
+        provider.AddExtensions(-45003, [new ToolExtension(
+            [new McpToolDefinition("test.where", "Names the edited object.", Schema("{\"type\":\"object\",\"properties\":{}}"))],
+            call =>
+            {
+                objects.Add(call.EditorContext?.Object);
+                return new(McpToolResult.Json(JsonSerializer.SerializeToElement(new JsonObject())));
+            })]);
+        await using var host = new AgentHostEndpoint(
+            TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, new Beutl.Configuration.AiAgentConfig());
+        try
+        {
+            await host.StartAsync();
+            Guid thread = Guid.NewGuid();
+            Assert.That(host.TurnHistory.TryBegin(
+                thread, Guid.NewGuid(), ownEditor.HistoryManager, own.Uri!.LocalPath, ownEditor), Is.Not.Null);
+            await using McpClient threadClient = await ConnectAsync(host, thread);
+            await using McpClient otherClient = await ConnectAsync(host);
+
+            await threadClient.CallToolAsync("test.where");
+            await otherClient.CallToolAsync("test.where");
+
+            Assert.That(objects, Is.EqualTo(new object?[] { ownScene, shownScene }));
+        }
+        finally
+        {
+            await host.StopAsync();
+            await provider.RemoveExtensions(-45003).DrainAsync();
+            await TestReset.ResetShellAsync();
             Directory.Delete(directory, true);
         }
     }
