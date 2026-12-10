@@ -9,10 +9,10 @@ namespace Beutl.Graphics3D.Meshes;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The flat area is what lies farther than <see cref="Size"/> from the outline's rings. Parts of the outline
-/// narrower than twice the size have none, so the band covers them from side to side. There the bevels of the two
-/// sides meet in a ridge before they reach their size, and the band has points along it: see
-/// <see cref="ExtrusionBandRoof"/>.
+/// The flat area is what a mitred inward offset of the outline by <see cref="Size"/> leaves: the offset whose
+/// creases <see cref="ExtrusionRoof"/> follows. Parts of the outline narrower than twice the size have none, so the
+/// band covers them from side to side. There the bevels of the two sides meet in a ridge before they reach their
+/// size, and the band has points along it: see <see cref="ExtrusionBandRoof"/>.
 /// </para>
 /// <para>
 /// The outline's own rings bound the band on the outside, so the silhouette of a bevelled solid is the outline's.
@@ -103,6 +103,20 @@ internal sealed class ExtrusionBevel
         if (!(size >= MinSize))
             return null;
 
+        // The flat face is where the mitred offset that makes the creases reaches the full size, so the two agree.
+        // A stroke cut off the outline gives nearly the same face, but measures from the edges where the offset
+        // measures from their lines, and the two part beside a short edge. It stands in where the offset cannot be
+        // followed.
+        if (TryCreateInnerFromRoof(outline, size, out ExtrusionOutline? roofInner))
+        {
+            if (roofInner == null)
+                return Create(size, null, outline, new bool[outline.Rings.Length]);
+
+            ExtrusionOutline? roofBand = ExtrusionOutline.CreateBand(outline, roofInner, out bool[] roofRings);
+            if (roofBand != null)
+                return Create(size, roofInner, roofBand, roofRings);
+        }
+
         using SKPath innerPath = CreateInnerPath(outline, size);
 
         // The path comes from a path operation, which leaves nothing to resolve.
@@ -121,9 +135,76 @@ internal sealed class ExtrusionBevel
         return new ExtrusionBevel(size, inner, band, innerRings, ExtrusionBandRoof.Create(band, innerRings, size));
     }
 
-    // The area farther than the size from the outline's rings: each outer ring with its holes, less a stroke of
-    // twice the size along them. The outline's polygons are stroked, not the curves they came from, so the result
-    // follows the points the walls stand on.
+    // The area the mitred inward offset of the outline leaves at the size: the rings its front makes there, or null
+    // when nothing reaches the size. False when the offset cannot be followed.
+    private static bool TryCreateInnerFromRoof(ExtrusionOutline outline, float size, out ExtrusionOutline? inner)
+    {
+        inner = null;
+        var all = new bool[outline.Rings.Length];
+        Array.Fill(all, true);
+        if (ExtrusionRoof.Create(outline, all, size) is not { TopRings: { } rings } roof)
+            return false;
+
+        // Less than three points enclose nothing.
+        List<Vector2[]> fronts = [.. rings.Where(ring => ring.Length >= 3).Select(ring => ring.Select(top => roof.Tops[top]).ToArray())];
+        ExtrusionRing first = outline.Rings.First(ring => !ring.IsHole);
+        int outer = Math.Sign(SignedArea(outline.Points.AsSpan(first.Start, first.Count)));
+        List<Vector2[]> outerFronts = [.. fronts.Where(front => Math.Sign(SignedArea(front)) == outer)];
+
+        using var builder = new SKPathBuilder { FillType = SKPathFillType.Winding };
+        foreach (Vector2[] ring in fronts)
+        {
+            // A ring of the front runs as the outline's ring it came from, so one that runs as a hole and lies in no
+            // ring that runs as an outer ring is where the front turned over on itself, which encloses nothing.
+            if (Math.Sign(SignedArea(ring)) != outer && !outerFronts.Any(front => Contains(front, ring[0])))
+                continue;
+
+            builder.MoveTo(ring[0].X, ring[0].Y);
+            for (int i = 1; i < ring.Length; i++)
+                builder.LineTo(ring[i].X, ring[i].Y);
+            builder.Close();
+        }
+
+        using SKPath path = builder.Detach();
+        if (path.IsEmpty)
+            return true;
+
+        // The rings may touch where the front split at the size, which the union resolves.
+        inner = ExtrusionOutline.Create(path);
+        return inner != null;
+    }
+
+    private static double SignedArea(ReadOnlySpan<Vector2> ring)
+    {
+        double area = 0;
+        for (int i = 0; i < ring.Length; i++)
+        {
+            Vector2 a = ring[i], b = ring[(i + 1) % ring.Length];
+            area += ((double)a.X * b.Y) - ((double)b.X * a.Y);
+        }
+
+        return area;
+    }
+
+    private static bool Contains(Vector2[] ring, Vector2 point)
+    {
+        bool inside = false;
+        for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+        {
+            Vector2 a = ring[i], b = ring[j];
+            if ((a.Y > point.Y) != (b.Y > point.Y)
+                && point.X < a.X + ((double)(b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y)))
+            {
+                inside = !inside;
+            }
+        }
+
+        return inside;
+    }
+
+    // Where the offset cannot be followed: the area farther than the size from the outline's rings, each outer ring
+    // with its holes less a stroke of twice the size along them. The outline's polygons are stroked, not the curves
+    // they came from, so the result follows the points the walls stand on.
     private static SKPath CreateInnerPath(ExtrusionOutline outline, float size)
     {
         using var result = new SKPathBuilder { FillType = SKPathFillType.EvenOdd };
