@@ -22,10 +22,10 @@ namespace Beutl.Graphics3D.Meshes;
 /// </remarks>
 internal sealed class ExtrusionBandRoof
 {
-    // A triangle whose height rises by less than this share of what a bevel's does is no slope of a bevel: it
-    // lies along the outline where the band should cross to the inner outline, or it has no inner outline to
-    // cross to.
-    private const double GentlestSlope = 0.5;
+    // A triangle whose slope is off a bevel's by more than this share is no slope of a bevel: it lies along the
+    // outline where the band should cross to the inner outline, it has no inner outline to cross to, or it crosses
+    // to a part of the inner outline that belongs to other edges.
+    private const double SlopeTolerance = 0.1;
 
     // The share of the roof's scale within which two points are one.
     private const double Tolerance = 2e-3;
@@ -164,7 +164,7 @@ internal sealed class ExtrusionBandRoof
             (double X, double Y)? rise = Rise(
                 points[a], points[b], points[c],
                 ringsAreInner[ringOf[a]] ? size : 0, ringsAreInner[ringOf[b]] ? size : 0, ringsAreInner[ringOf[c]] ? size : 0);
-            if (rise is not { } slope || Math.Sqrt((slope.X * slope.X) + (slope.Y * slope.Y)) < GentlestSlope)
+            if (rise is not { } slope || Math.Abs(Math.Sqrt((slope.X * slope.X) + (slope.Y * slope.Y)) - 1) > SlopeTolerance)
             {
                 flawed[ringOf[a]] = true;
                 any = true;
