@@ -53,7 +53,8 @@ The relay addresses a device by its key **fingerprint**. Messages are JSON text,
 
 A **connection** is one transport: the phone picks a new ID (1 to 64 characters of `A-Za-z0-9_-`) for each attempt,
 and the first frame on it is a `hello`. A device that leaves the `peers` list ends all its connections. A device that
-connects again replaces its earlier socket (close code 4000); an account may have 16 devices online. The relay never
+connects again replaces its earlier socket (close code 4000); an account may have 16 devices online. A socket ends
+after an hour (close code 4001) so that the device authenticates again; it reconnects and its sessions resume. The relay never
 reads the frames, and does not check that a socket holds its key's private key: the handshake does.
 
 ### WebRTC DataChannel
