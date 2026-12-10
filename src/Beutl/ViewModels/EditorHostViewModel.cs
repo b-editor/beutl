@@ -139,13 +139,17 @@ public class EditorHostViewModel
         return QueueOperationAsync(async () =>
         {
             // A session that was active before shows the tabs it had, as it had them.
-            if (_editorService.TryTakeInactiveTabs(project, out EditorService.InactiveTabSet? inactiveTabs))
+            if (_editorService.TryGetInactiveTabs(project, out EditorService.InactiveTabSet? shownTabs)
+                && shownTabs.WasShown
+                && _editorService.TryTakeInactiveTabs(project, out EditorService.InactiveTabSet? inactiveTabs))
             {
                 await DispatchAsync(() => RestoreInactiveTabsAsync(project, inactiveTabs));
                 return;
             }
 
-            await DispatchAsync(() => OnProjectChangedAsync(project, null, saveChanges: true));
+            // A project loaded in the background opens as one read from its file, keeping the editors opened for it
+            // meanwhile, such as an agent's, with their edits and history.
+            await DispatchAsync(() => OnProjectChangedAsync(project, null, saveChanges: true, adoptTabsAside: true));
             if (_closedSelections.TryGetValue(project, out ClosedProjectSelection? selection))
                 _closedSelections.Remove(project);
 
@@ -388,8 +392,10 @@ public class EditorHostViewModel
 
     public IReactiveProperty<EditorTabItem?> SelectedTabItem => _editorService.SelectedTabItem;
 
+    // adoptTabsAside takes the editors of @new opened while it was loaded in the background, which join its tabs.
     private async Task OnProjectChangedAsync(
-        Project? @new, Project? old, bool saveChanges, ProjectService.ProjectCloseContext? closeContext = null)
+        Project? @new, Project? old, bool saveChanges, ProjectService.ProjectCloseContext? closeContext = null,
+        bool adoptTabsAside = false)
     {
         var oldItems = _editorService.TabItems.ToArray();
         if (saveChanges && !await _editorService.SaveSceneEditorsBeforeCloseAsync(oldItems)
@@ -398,6 +404,13 @@ public class EditorHostViewModel
             throw new ProjectCloseAbortedException(MessageStrings.FileSaveException);
         }
 
+        // Taken only now, so a switch that the save above stops leaves them aside for the next time.
+        EditorTabItem[] adopted = adoptTabsAside
+                                  && @new is not null
+                                  && _editorService.TryTakeInactiveTabs(@new, out EditorService.InactiveTabSet? aside)
+            ? aside.Items
+            : [];
+        var stale = new List<EditorTabItem>();
         try
         {
             try
@@ -413,6 +426,18 @@ public class EditorHostViewModel
                 if (@new != null)
                 {
                     SubscribeToProject(@new);
+                    // First, so the tabs of the project's items reuse them. One whose item left the project goes.
+                    foreach (EditorTabItem item in adopted)
+                    {
+                        if (item.Context.Value is null)
+                            continue;
+
+                        if (item.Context.Value.Object is ProjectItem projectItem && !@new.Items.Contains(projectItem))
+                            stale.Add(item);
+                        else
+                            _editorService.TabItems.Add(item);
+                    }
+
                     foreach (ProjectItem item in @new.Items)
                     {
                         _editorService.ActivateTabItem(item);
@@ -421,7 +446,7 @@ public class EditorHostViewModel
             }
             finally
             {
-                await DisposeTabsAsync(oldItems);
+                await DisposeTabsAsync([.. oldItems, .. stale]);
             }
         }
         catch (OperationCanceledException)

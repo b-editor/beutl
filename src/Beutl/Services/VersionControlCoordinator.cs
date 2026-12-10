@@ -10,9 +10,10 @@ using Reactive.Bindings;
 namespace Beutl.Services;
 
 // Tracks one project with Git: its repository, the backend and watcher that follow it, and the operations that
-// change it. A coordinator claims the workspace of the first project that becomes active without one, and tracks
-// that project, active or in the background, until it closes; each loaded project thus keeps its own repository
-// state and watcher while another project is active (VersionControlCoordinators keeps one per project).
+// change it. A coordinator claims the workspace of the first project without one that becomes active or is loaded in
+// the background, and tracks that project, active or in the background, until it closes; each loaded project thus
+// keeps its own repository state and watcher while another project is active (VersionControlCoordinators keeps one per
+// project).
 //
 // All of the coordinator's state belongs to the UI thread. Entry points called from another thread move
 // there once, and every continuation after that stays there; only the Git commands themselves run

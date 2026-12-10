@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Configuration;
 using Beutl.Editor;
@@ -17,7 +18,7 @@ namespace Beutl.AgentToolkit.Live;
 // window of a running Beutl after proving its identity with the profile's live MCP token; a call without
 // one runs the server's own headless tools on project files. The agent chooses per call, and a
 // call to a window that has closed fails instead of reaching a replacement or the headless editor.
-public sealed class LiveMcpBroker
+public sealed class LiveMcpBroker : ILoadedProjectLocator
 {
     public const string ListInstancesToolName = "list_instances";
     private const string InstanceIdArgument = "instanceId";
@@ -58,11 +59,16 @@ public sealed class LiveMcpBroker
     {
         ArgumentNullException.ThrowIfNull(options);
         options.ServerInstructions =
-            "Beutl video editor. Call list_instances first; each main window of a running Beutl is an instance. If the "
-            + "project the user is working on is open in one, pass its instanceId on every call so edits happen live there; "
-            + "scene operations there also take sceneId from list_scenes. Without instanceId, calls work headlessly "
-            + "on project files through file sessions returned by open_project/create_project. File paths passed to "
-            + "tools must be absolute. "
+            "Beutl video editor. Call list_instances first; each main window of a running Beutl is an instance, and its "
+            + "projects list names every project it has loaded, the one it shows and those it keeps in the background. If "
+            + "the project the user is working on is loaded in one, pass its instanceId on every call so edits happen live "
+            + "there, whether or not the window shows that project; scene operations there also take sceneId from list_scenes. "
+            + "Without instanceId, calls work headlessly on project files through file sessions returned by "
+            + "open_project/create_project. A running Beutl keeps its own copy of each project it has loaded, so after "
+            + "writing such a project's scene or element files by any means, call reload_from_disk there with instanceId "
+            + "and the sceneId of each changed scene. It does not read the project's list of scenes again, so add or remove "
+            + "scenes of such a project with add_scene and remove_scene on that instance. "
+            + "File paths passed to tools must be absolute. "
             + "A call naming the instanceId of a window that has closed returns instance_unavailable rather than editing "
             + "another project.";
         options.Capabilities ??= new ServerCapabilities();
@@ -144,6 +150,19 @@ public sealed class LiveMcpBroker
         // No connected instance: this server never picks one on the agent's behalf.
         return ToolResult<ListAgentHostInstancesResponse>.Success(
             new ListAgentHostInstancesResponse(null, LiveToolRouting.OrderByProcess(infos)));
+    }
+
+    // Asks every running window, oldest first. One that does not answer, or credentials that cannot be read, count as
+    // not having the project, as nothing then proves that it is loaded.
+    public async ValueTask<string?> FindInstanceAsync(string fullPath, CancellationToken cancellationToken)
+    {
+        AgentHostInstanceRegistration[] registrations = [.. OldestFirst(_registry.Read())];
+        if (registrations.Length == 0 || !TryGetPeers(out AgentHostPeerClient? peers, out _))
+            return null;
+
+        AgentHostInstanceInfo?[] infos = await Task.WhenAll(
+            registrations.Select(entry => peers.ReadInfoAsync(entry, cancellationToken))).ConfigureAwait(false);
+        return infos.FirstOrDefault(info => info?.HasLoaded(fullPath) == true)?.InstanceId;
     }
 
     internal async ValueTask<ListToolsResult> DescribeToolsAsync(

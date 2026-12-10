@@ -147,16 +147,18 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         return ApplyFromCurrent(session, () => resolve(session.Documents.Read(session.Root)), DefaultHistoryName, cancellationToken);
     }
 
+    // readFromFiles says the desired document was read from the scene's own files; see DocumentAdapter.Write.
     internal ReconcileResult ApplyFromCurrent(
         IEditingSession session,
         Func<(JsonObject Desired, IReadOnlySet<Guid>? KnownNewIds)> resolve,
         string historyName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool readFromFiles = false)
     {
         return session.EditOnSession(() =>
         {
             (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
-            return ApplyCore(session, desired, knownNewIds, historyName: historyName);
+            return ApplyCore(session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles);
         }, cancellationToken);
     }
 
@@ -184,9 +186,10 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         JsonObject desired,
         IReadOnlySet<Guid>? knownNewIds,
         Func<ReconcilePlan, ToolError?>? validate = null,
-        string historyName = DefaultHistoryName)
+        string historyName = DefaultHistoryName,
+        bool readFromFiles = false)
     {
-        JsonObject desiredDocument = PrepareDesired(session, desired);
+        JsonObject desiredDocument = PrepareDesired(session, desired, readFromFiles);
         ReconcilePlan plan = PlanPrepared(session, desiredDocument, knownNewIds);
         if (validate?.Invoke(plan) is { } error)
         {
@@ -197,7 +200,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         session.History.ExecuteInTransaction(
             () =>
             {
-                session.Documents.Write(session.Root, desiredDocument);
+                session.Documents.Write(session.Root, desiredDocument, readFromFiles);
                 if (session.Root is Scene scene)
                 {
                     ProjectOperations.NormalizeSidecarUrisWithinProject(scene);
@@ -456,7 +459,9 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                && deleteNode?.GetValueKind() == JsonValueKind.True;
     }
 
-    private static JsonObject PrepareDesired(IEditingSession session, JsonObject desired)
+    // A document read from the scene's files takes their references as opening the files would, whether or not the open
+    // copy holds their targets yet.
+    private static JsonObject PrepareDesired(IEditingSession session, JsonObject desired, bool readFromFiles = false)
     {
         JsonObject document = (JsonObject)desired.DeepClone();
         SchemaVersion.EnsureKnown(document);
@@ -466,7 +471,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
             document[nameof(CoreObject.Id)] = session.Root.Id.Value.ToString();
         }
 
-        ValidateReferenceValues(new ObjectLookup(session.Root), document);
+        ValidateReferenceValues(new ObjectLookup(session.Root), document, requireTargets: !readFromFiles);
         return document;
     }
 }

@@ -36,6 +36,9 @@ public partial class ProjectService
 
         // The session was unloaded and its unsaved changes were thrown away.
         Discarded,
+
+        // The session was loaded without becoming the one the editor shows.
+        Loaded,
     }
 
     // Published once a transition has changed a session.
@@ -131,6 +134,11 @@ public partial class ProjectService
 
     // Owns the transition held by RunExclusiveOfTransitionsAsync, which opens and closes nothing.
     internal sealed class ProjectFileChange
+    {
+    }
+
+    // Owns the transition that loads a project without showing it (LoadSessionInBackgroundAsync).
+    internal sealed class ProjectBackgroundLoad
     {
     }
 

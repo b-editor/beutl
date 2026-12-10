@@ -379,10 +379,18 @@ public sealed partial class EditorService
     }
 
     // Background editing shares the normal context, history, save admission and tab lifecycle,
-    // without changing either the selected tab or the recent-file navigation state.
+    // without changing either the selected tab or the recent-file navigation state. An object of a loaded project the
+    // editor does not show gets its editor among the tabs put aside for that project, which come back with the project.
     internal EditorTabItem? GetOrCreateBackgroundTabItem(CoreObject obj, bool inheritDockLayout = false)
     {
         Dispatcher.UIThread.VerifyAccess();
+        if ((obj as IHierarchical)?.FindHierarchicalParent<Project>() is { } project
+            && _sessions.Find(project) is { } session
+            && !ReferenceEquals(session, _sessions.ActiveSession.Value))
+        {
+            return GetOrCreateTabItemAside(obj, project);
+        }
+
         using IDisposable? open = TryBeginEditorFileOpen();
         if (open is null)
             return null;
@@ -392,13 +400,18 @@ public sealed partial class EditorService
             : CreateTabItem(obj, isSelected: false, inheritDockLayout);
     }
 
-    private EditorTabItem? CreateTabItem(CoreObject obj, bool isSelected, bool inheritDockLayout)
+    private IEditorContext? CreateContext(CoreObject obj)
     {
         EditorExtension? ext = _extensionProvider.MatchEditorExtension(obj.Uri!.LocalPath);
-        if (ext is null
-            || ExtensionGuard.Call(ext, AppServices.GetService<INotificationService>(),
-                () => ext.TryCreateContext(obj, new EditorContextServices(this, _extensionProvider), out IEditorContext? created) ? created : null)
-            is not { } context)
+        return ext is null
+            ? null
+            : ExtensionGuard.Call(ext, AppServices.GetService<INotificationService>(),
+                () => ext.TryCreateContext(obj, new EditorContextServices(this, _extensionProvider), out IEditorContext? created) ? created : null);
+    }
+
+    private EditorTabItem? CreateTabItem(CoreObject obj, bool isSelected, bool inheritDockLayout)
+    {
+        if (CreateContext(obj) is not { } context)
             return null;
 
         if (inheritDockLayout && context is EditViewModel editor

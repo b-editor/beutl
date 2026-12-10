@@ -7,9 +7,9 @@ namespace Beutl.Services;
 
 internal partial class VersionControlCoordinator
 {
-    // The coordinator follows its own project: it claims the first project that becomes active without a
-    // coordinator, keeps tracking it while it is deactivated, and lets go of it once it closes. A change to any
-    // other project concerns it not at all.
+    // The coordinator follows its own project: it claims the first project without a coordinator that becomes active
+    // or is loaded in the background, keeps tracking it while it is not shown, and lets go of it once it closes. A
+    // change to any other project concerns it not at all.
     private void OnTransitionCommitted(ProjectService.ProjectTransitionCommit commit)
     {
         if (_disposed)
@@ -37,6 +37,14 @@ internal partial class VersionControlCoordinator
                     // only deactivated is still tracked as it was.
                     OnProjectChanged(commit.Project);
                 }
+
+                break;
+
+            case ProjectService.ProjectSessionChange.Loaded:
+                // A project loaded without being shown, as an agent loads the one it works on, is claimed at once, so
+                // its saves and commits reach its repository while the editor shows another project.
+                if (_workspace is null && !_reservedForNewProject && TryClaim(commit.Session))
+                    OnProjectChanged(commit.Project);
 
                 break;
 

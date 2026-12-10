@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.ComponentModel;
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Rendering;
@@ -41,7 +42,11 @@ public sealed record OpenProjectResponse(string Session, string Source, SessionS
     public string? LastSavedWith { get; init; }
 }
 
-public sealed record CreateProjectResponse(string Session, string SavedPath, SessionSummary Summary);
+public sealed record CreateProjectResponse(string Session, string SavedPath, SessionSummary Summary)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Warnings { get; init; }
+}
 
 public sealed record AddSceneResponse(string SceneId, string Session, SessionSummary Summary);
 
@@ -73,7 +78,7 @@ public sealed class SessionTools(
     RenderJobManager renderJobs) : ToolBase
 {
     [McpServerTool(Name = "open_project")]
-    [Description("Opens a Beutl .bep project from an absolute local path and returns its scene IDs. Live MCP calls must still pass sceneId on each subsequent scene operation; stdio selects a file-backed session. In the in-app host this makes the project the active one of the instance's Beutl window (other loaded projects stay loaded in the background, and live tools reach only the active project's scenes; the session is LiveEditor and edits show live), and a project that another window has is refused with the instanceId of that window; in the stdio host it opens a file-backed session.")]
+    [Description("Opens a Beutl .bep project from an absolute local path and returns its scene IDs. Live MCP calls must still pass sceneId on each subsequent scene operation; stdio selects a file-backed session. In the in-app host this loads the project into the instance's Beutl window, which shows it only while it shows no project (a project it has loaded already, shown or kept in the background, is used as it is; live tools reach the scenes of every loaded project, and the session is LiveEditor), and a project that another window has is refused with the instanceId of that window; in the stdio host it opens a file-backed session, and warns, naming the instance, when a running Beutl has the project loaded too: that editor reads what the session saves once reload_from_disk is called there.")]
     public ValueTask<ToolResult<OpenProjectResponse>> OpenProject(
         [Description("Absolute path of the .bep project file.")]
         string path,
@@ -96,7 +101,7 @@ public sealed class SessionTools(
                 result.Session.Source.ToString(),
                 CreateSummary(result.Session, result.Project))
             {
-                Warnings = recovery.Warnings,
+                Warnings = [.. recovery.Warnings, .. result.Warnings],
                 RecoveryIncidents = recovery.RecoveryIncidents,
                 LastSavedWith = result.Session.ReadOnSession(() => RootFileVersions.GetLastSavedVersion(result.Project)),
             };
@@ -198,7 +203,7 @@ public sealed class SessionTools(
         IReadOnlyList<RecoveryIncident> RecoveryIncidents);
 
     [McpServerTool(Name = "create_project")]
-    [Description("Creates and saves a new Beutl .bep project with one scene and returns its scene ID. Live MCP calls must still pass sceneId on each subsequent scene operation; stdio selects a file-backed session. In the in-app host the project opens as the active project of the instance's Beutl window (others stay loaded in the background; LiveEditor session); in the stdio host it becomes a file-backed session. Paths without an extension are saved as .bep; .beutl is reserved for project packages.")]
+    [Description("Creates and saves a new Beutl .bep project with one scene and returns its scene ID. Live MCP calls must still pass sceneId on each subsequent scene operation; stdio selects a file-backed session. In the in-app host the project is loaded into the instance's Beutl window, which shows it only while it shows no project (LiveEditor session); in the stdio host it becomes a file-backed session. Paths without an extension are saved as .bep; .beutl is reserved for project packages.")]
     public ValueTask<ToolResult<CreateProjectResponse>> CreateProject(
         [Description("Absolute project file path; project files use path, while render/export outputs use outputPath/outputDirectory.")]
         string path,
@@ -228,7 +233,10 @@ public sealed class SessionTools(
             return new CreateProjectResponse(
                 result.Session.SessionId,
                 result.Project.Uri!.LocalPath,
-                CreateSummary(result.Session, result.Project));
+                CreateSummary(result.Session, result.Project))
+            {
+                Warnings = result.Warnings.Count == 0 ? null : result.Warnings
+            };
         });
     }
 

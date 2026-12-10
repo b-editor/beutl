@@ -63,6 +63,8 @@ public static class AgentToolkitMcpServer
 
         services.AddSingleton(provider => LiveMcpBroker.CreateForProfile(
             profileDirectory, provider.GetService<ILoggerFactory>()?.CreateLogger<LiveMcpBroker>(), agentThreadId));
+        // File sessions leave the projects that a running Beutl has loaded to its live tools.
+        services.AddSingleton<ILoadedProjectLocator>(provider => provider.GetRequiredService<LiveMcpBroker>());
         services.AddOptions<McpServerOptions>()
             .Configure<LiveMcpBroker>((options, broker) => broker.ConfigureServer(options));
         return services;

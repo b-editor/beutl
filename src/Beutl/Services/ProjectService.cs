@@ -187,6 +187,41 @@ public sealed partial class ProjectService
         }
     }
 
+    // Loads the project at file without showing it, for work the user did not ask to look at, such as an agent's. The
+    // project the editor shows stays shown, and the user's own open requests are left alone. A loaded session is returned as
+    // it is. Null when the project could not be read, or another window has it or is opening it.
+    internal async Task<ProjectSession?> LoadSessionInBackgroundAsync(string file, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        if (Sessions.Find(file) is { } loaded)
+            return loaded;
+
+        using ProjectFileReservation? reservation = Sessions.TryReserve(file);
+        if (reservation is null)
+            return null;
+
+        var owner = new ProjectBackgroundLoad();
+        while (true)
+        {
+            await Sessions.Ledger.WaitForOthersAsync(reservation, readsFiles: Sessions.Find(file) is null, cancellationToken);
+            await using ProjectTransitionScope transition = await BeginTransitionAsync(
+                ProjectTransitionPurpose.Normal, owner, cancellationToken, cancelPendingOpens: false);
+            if (Sessions.Find(file) is not null || reservation.TryKeepFiles())
+            {
+                if (Sessions.Ledger.TryBeginOpening(Sessions) is { } opening)
+                {
+                    transition.Context.HoldUntilEnd(opening);
+                    ProjectSession? session = await OpenProjectCoreAsync(file, transition.Context, activate: false);
+                    if (session is not null)
+                        TryListRecentProject(file);
+                    return session;
+                }
+
+                reservation.StopKeepingFiles();
+            }
+        }
+    }
+
     // Closes every loaded session, the inactive ones first, for shutdown. A veto or failed save stops it with the
     // remaining sessions loaded.
     internal void CloseAllProjectsOrThrow()
@@ -504,6 +539,7 @@ public sealed partial class ProjectService
                 {
                     target = LoadSession(CoreSerializer.RestoreFromUri<Project>(projectUri));
                     _logger.LogInformation("Loaded project without activating it. File: {File}", file);
+                    PublishTransitionCommitted(new ProjectTransitionCommit(ProjectSessionChange.Loaded, target));
                 }
 
                 usage?.Complete("skipped");
@@ -996,6 +1032,20 @@ public sealed partial class ProjectService
         }
 
         RememberWindowProjects();
+    }
+
+    // Puts a project loaded in the background in the project list, which marks it loaded, so the user can find it and switch
+    // to it. It does not become the project to open at the next start: the user has not opened it.
+    private void TryListRecentProject(string file)
+    {
+        try
+        {
+            _configuration.UpdateRecentProject(file);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to list a project loaded in the background. File: {File}", file);
+        }
     }
 
     // Writes down the projects that the windows show now, for crash recovery to open each in a window again. Only when one

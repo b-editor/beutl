@@ -10,7 +10,9 @@ public sealed partial class EditorService
     // The tabs of a session put aside while another one is active, kept in the workspace of its project. The tabs
     // stay whole, so the session's edits, selection, undo history and unsaved sidecars come back with it. Selected is
     // the tab that was selected; Project is the model they edit, so a later model of the same file never takes them.
-    internal sealed record InactiveTabSet(Project Project, EditorTabItem[] Items, EditorTabItem? Selected);
+    // WasShown is false for the editors opened for a project loaded in the background that the editor has not shown yet,
+    // such as those of an agent; that project still opens as one read from its file does, with these editors among its tabs.
+    internal sealed record InactiveTabSet(Project Project, EditorTabItem[] Items, EditorTabItem? Selected, bool WasShown = true);
 
     // Every tab put aside, for checks that cover every editor this service owns.
     internal IEnumerable<EditorTabItem> InactiveTabItems
@@ -65,6 +67,30 @@ public sealed partial class EditorService
                 _logger.LogWarning(ex, "Failed to pause an editor that is put aside.");
             }
         }
+    }
+
+    // The editor of obj, an object of a loaded project the editor does not show: the one among the tabs put aside for that
+    // project, or a new one that waits there, unselected, until the user switches to the project. Null when the editor cannot
+    // be created, or the workspace holds tabs of another model of the same file.
+    private EditorTabItem? GetOrCreateTabItemAside(CoreObject obj, Project project)
+    {
+        EditorWorkspace workspace = WorkspaceOfFile(project);
+        InactiveTabSet? set = workspace.InactiveTabs;
+        if (set is not null && !ReferenceEquals(set.Project, project))
+            return null;
+
+        if (set?.Items.FirstOrDefault(item => ReferenceEquals(item.Context.Value?.Object, obj)) is { } existing)
+            return existing;
+
+        using IDisposable? open = workspace.TryBeginEditorFileOpen();
+        if (open is null || CreateContext(obj) is not { } context)
+            return null;
+
+        var created = new EditorTabItem(context) { IsSelected = { Value = false } };
+        workspace.InactiveTabs = set is null
+            ? new InactiveTabSet(project, [created], null, WasShown: false)
+            : set with { Items = [.. set.Items, created] };
+        return created;
     }
 
     // Returns the tabs put aside for project and leaves them there.

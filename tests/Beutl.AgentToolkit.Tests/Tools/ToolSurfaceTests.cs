@@ -71,6 +71,7 @@ public sealed class ToolSurfaceTests
             "measure_object_bounds",
             "read_document",
             "apply_edit",
+            "reload_from_disk",
             "list_markers",
             "add_marker",
             "edit_marker",

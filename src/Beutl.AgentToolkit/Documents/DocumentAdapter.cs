@@ -24,6 +24,11 @@ public sealed class DocumentAdapter(Media.FontManager fonts)
     }
 
     public void Write(ICoreSerializable root, JsonObject document)
+        => Write(root, document, readFromFiles: false);
+
+    // readFromFiles says the document was read from the scene's own files, as a reload reads it, so that an element new
+    // to the open copy keeps the file it came from.
+    internal void Write(ICoreSerializable root, JsonObject document, bool readFromFiles)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(document);
@@ -31,7 +36,8 @@ public sealed class DocumentAdapter(Media.FontManager fonts)
         SchemaVersion.EnsureKnown(document);
         JsonObject payload = (JsonObject)document.DeepClone();
         payload.Remove(SchemaVersion.PropertyName);
-        _applier.Apply((CoreObject)root, payload);
+        DeclarativeDocumentApplier applier = readFromFiles ? new(fonts) { KeepsIncomingElementFiles = true } : _applier;
+        applier.Apply((CoreObject)root, payload);
     }
 
     // Snapshot clones are detached from the live tree but keep its Uri: Scene.Children_CollectionChanged

@@ -33,7 +33,7 @@ internal static class AgentHostSceneRouter
                     properties[AgentHostSceneRouting.SceneIdArgument] = new JsonObject
                     {
                         ["type"] = "string",
-                        ["description"] = "Target scene ID from list_scenes or open_project/create_project/add_scene. Pass it on every scene call. The visible editor selection stays unchanged. Closed scenes receive an unselected background tab for normal history and save lifecycle; no attach or shared selected scene is used."
+                        ["description"] = "Target scene ID from list_scenes or open_project/create_project/add_scene, of any project loaded in the window, shown or kept in the background. Pass it on every scene call. The project the window shows and the visible editor selection stay unchanged. Closed scenes receive an unselected background tab for normal history and save lifecycle; no attach or shared selected scene is used."
                     };
                     LiveToolRouting.RemoveRequired(schema, "session");
                     if (s_required.Contains(tool.Name))

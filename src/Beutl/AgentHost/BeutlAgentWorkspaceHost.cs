@@ -137,7 +137,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         var turn = await Dispatcher.UIThread.InvokeAsync(() =>
         {
             EnsureEditorAvailable(edit);
-            return endpoint.TurnHistory.TryBegin(request.ThreadId, request.TurnId, edit.HistoryManager);
+            return endpoint.TurnHistory.TryBegin(request.ThreadId, request.TurnId, edit.HistoryManager, projectPath);
         }, DispatcherPriority.Normal, cancellationToken) ?? throw new InvalidOperationException(AgentStrings.ThreadBusy);
 
         try

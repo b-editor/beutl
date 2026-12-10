@@ -12,6 +12,8 @@ using Beutl.Language;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.Services;
+using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
@@ -290,6 +292,58 @@ public sealed class AgentHostProjectWorkflowTests
                 Assert.That(File.ReadAllBytes(scenePath), Is.EqualTo(sceneBefore));
                 Assert.That(editor.HasUnsavedSceneChanges, Is.True);
                 Assert.That(editor.IsEnabled.Value, Is.True);
+            });
+        }
+        finally
+        {
+            EditViewModel.IsAutoSaveSuppressedForTesting = autoSaveSuppressed;
+        }
+    }
+
+    // A project an agent loads while the editor shows another one keeps its own repository, as one the user put aside
+    // does: the agent reads it and commits to it without the project being shown (#4939).
+    [AvaloniaTest]
+    public async Task Live_commit_reaches_a_project_loaded_in_the_background()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false, autoCommitOnClose: false, useLfsWhenAvailable: false);
+        Project tracked = await git.CreateProjectAsync("agent-background-vcs", "Background");
+        string file = tracked.Uri!.LocalPath;
+        string sceneId = tracked.Items.OfType<Scene>().Single().Id.Value.ToString();
+        await TestShell.Project.CloseProjectAsync();
+        Project shown = await git.CreateProjectAsync("agent-background-vcs-shown", "Shown", initialize: false);
+        bool autoSaveSuppressed = EditViewModel.IsAutoSaveSuppressedForTesting;
+        try
+        {
+            EditViewModel.IsAutoSaveSuppressedForTesting = true;
+            await using AgentHostEndpoint host = CreateHost();
+            await host.StartAsync();
+            await using McpClient client = await ConnectAsync(host);
+            Success(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = file }));
+            Project background = TestShell.Project.Sessions.Find(file)!.Project;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => TestShell.Editor.WorkspaceFor(background).VersionControl is VersionControlCoordinator { IsTracked.Value: true },
+                TimeSpan.FromSeconds(10),
+                "The project loaded in the background was never tracked.");
+            Scene scene = background.Items.OfType<Scene>().Single();
+            Assert.That(TestShell.Editor.TryGetInactiveTabs(background, out EditorService.InactiveTabSet? aside), Is.True);
+            EditViewModel editor = aside!.Items.Select(item => item.Context.Value).OfType<EditViewModel>().Single();
+            editor.HistoryManager.ExecuteInTransaction(() => scene.Name.Value = "Committed in the background", "Rename");
+
+            var target = new Dictionary<string, object?> { ["sceneId"] = sceneId };
+            JsonObject status = Success(await client.CallToolAsync("read_version_control_status", target));
+            JsonObject created = Success(await client.CallToolAsync(
+                "commit_project", new Dictionary<string, object?>(target) { ["message"] = "Background agent snapshot" }));
+            JsonNode newest = Success(await client.CallToolAsync(
+                    "read_version_control_history", new Dictionary<string, object?>(target) { ["take"] = 1 }))["commits"]!
+                .AsArray().Single()!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(status["hasRepository"]!.GetValue<bool>(), Is.True);
+                Assert.That(created["committed"]!.GetValue<bool>(), Is.True);
+                Assert.That(newest["subject"]!.GetValue<string>(), Is.EqualTo("Background agent snapshot"));
+                Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Name.Value, Is.EqualTo("Committed in the background"));
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(shown));
             });
         }
         finally
