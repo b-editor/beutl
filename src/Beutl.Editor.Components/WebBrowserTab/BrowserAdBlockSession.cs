@@ -18,6 +18,8 @@ internal sealed class BrowserAdBlockSession : IDisposable
     private readonly Func<IPlatformHandle, BrowserAdBlockRules, Task<IBrowserAdBlockBackend>> _createBackend;
     private IBrowserAdBlockBackend? _backend;
     private BrowserAdBlockRules? _activeRules;
+    private string[]? _activeUrls;
+    private string[] _adBlockListUrls;
     private bool _refreshPending;
     private IPlatformHandle? _handle;
     private Uri? _pendingNavigation;
@@ -39,6 +41,7 @@ internal sealed class BrowserAdBlockSession : IDisposable
         getPage ??= () => webView.Source;
         _createBackend = createBackend ?? ((handle, rules) => BrowserAdBlockBackend.CreateAsync(handle, rules, getPage));
         _enabled = profile.BlockAds;
+        _adBlockListUrls = profile.AdBlockListUrls;
         IsPreparing = _enabled;
         if (_enabled && BrowserMediaDownload.IsHttpUri(initialUri)) _pendingNavigation = initialUri;
         webView.AdapterCreated += OnAdapterCreated;
@@ -68,15 +71,27 @@ internal sealed class BrowserAdBlockSession : IDisposable
         _backend?.Dispose();
         _backend = null;
         _activeRules = null;
+        _activeUrls = null;
         IsPreparing = _enabled;
         if (_enabled && BrowserMediaDownload.IsHttpUri(_webView.Source)) _pendingNavigation = _webView.Source;
     }
 
     private void OnSettingsChanged()
     {
-        if (_enabled == _profile.BlockAds) return;
+        bool enabledChanged = _enabled != _profile.BlockAds;
+        bool urlsChanged = !_adBlockListUrls.SequenceEqual(_profile.AdBlockListUrls, StringComparer.Ordinal);
+        if (!enabledChanged && !urlsChanged) return;
         _enabled = _profile.BlockAds;
-        _ = RefreshAsync();
+        _adBlockListUrls = _profile.AdBlockListUrls;
+        if (enabledChanged) _ = RefreshAsync();
+        else if (_enabled)
+        {
+            // A page still being prepared must not open with the old lists. Requesting the new ones supersedes the
+            // load its refresh waits on, so that refresh drops the old load's rules or failure and retries with the
+            // new lists while the navigation stays held.
+            if (IsPreparing) _ = _profile.AdBlockFilters.GetAsync(_adBlockListUrls);
+            else _ = RefreshAsync();
+        }
     }
 
     private void OnFiltersChanged() => Dispatcher.UIThread.Post(() =>
@@ -89,13 +104,14 @@ internal sealed class BrowserAdBlockSession : IDisposable
     internal async Task RefreshAsync()
     {
         if (_disposed) return;
-        if (_enabled && _backend != null && ReferenceEquals(_activeRules, _profile.AdBlockFilters.Current)) return;
+        if (_enabled && _backend != null && ReferenceEquals(_activeRules, _profile.AdBlockFilters.Current) && _activeUrls != null && _activeUrls.SequenceEqual(_profile.AdBlockListUrls, StringComparer.Ordinal)) return;
         int revision = ++_revision;
         if (!_enabled)
         {
             _backend?.Dispose();
             _backend = null;
             _activeRules = null;
+            _activeUrls = null;
             IsPreparing = false;
             ResumeNavigation();
             await ApplyCosmeticsAsync();
@@ -111,7 +127,8 @@ internal sealed class BrowserAdBlockSession : IDisposable
         {
             while (true)
             {
-                Task<BrowserAdBlockRules> load = _profile.AdBlockFilters.GetAsync(_profile.AdBlockListUrls);
+                string[] urls = _profile.AdBlockListUrls;
+                Task<BrowserAdBlockRules> load = _profile.AdBlockFilters.GetAsync(urls);
                 try
                 {
                     BrowserAdBlockRules rules = await load;
@@ -129,6 +146,7 @@ internal sealed class BrowserAdBlockSession : IDisposable
                     _backend?.Dispose();
                     _backend = candidate;
                     _activeRules = rules;
+                    _activeUrls = urls;
                     candidate = null;
                     break;
                 }
