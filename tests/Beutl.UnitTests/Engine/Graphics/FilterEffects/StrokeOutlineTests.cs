@@ -92,7 +92,7 @@ public sealed class StrokeOutlineTests
         });
     }
 
-    // The editor changes a pen's dash list in place, which leaves the pen's version where it was.
+    // The editor changes a pen's dash list in place; the pen's version still moves with it (#5503).
     [Test]
     public void A_dash_changed_in_place_gets_a_new_stroke()
     {

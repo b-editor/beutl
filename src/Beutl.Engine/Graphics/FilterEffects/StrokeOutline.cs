@@ -18,7 +18,6 @@ internal sealed class StrokeOutline : IDisposable
     private SKPath? _stroke;
     private Pen.Resource? _pen;
     private int _penVersion;
-    private float[]? _dashes;
 
     private StrokeOutline(SKPath outline, Rect bounds)
     {
@@ -57,38 +56,19 @@ internal sealed class StrokeOutline : IDisposable
     /// <returns>A path this outline owns, valid until the next call with another pen or until it is disposed.</returns>
     public SKPath GetStroke(Pen.Resource pen)
     {
-        // The pen's version moves with every change to it, its brush included, so any change makes a new stroke. The
-        // dash list is the exception: the editor changes it in place, which leaves the version where it was.
-        if (_stroke == null || !ReferenceEquals(_pen, pen) || _penVersion != pen.Version
-            || !HasDashes(pen.DashArray))
+        // The pen's version moves with every change to it, its brush and dashes included, so any change makes a new
+        // stroke.
+        if (_stroke == null || !ReferenceEquals(_pen, pen) || _penVersion != pen.Version)
         {
             SKPath stroke = PenHelper.CreateStrokePath(Outline, pen, Bounds);
             _stroke?.Dispose();
             _stroke = stroke;
             _pen = pen;
             _penVersion = pen.Version;
-            _dashes = pen.DashArray is { Count: > 0 } dashes ? [.. dashes] : null;
             Strokes++;
         }
 
         return _stroke;
-    }
-
-    // Whether the stroke was cut with these dash values.
-    private bool HasDashes(IReadOnlyList<float>? dashes)
-    {
-        if (dashes is not { Count: > 0 })
-            return _dashes == null;
-        if (_dashes == null || _dashes.Length != dashes.Count)
-            return false;
-
-        for (int i = 0; i < _dashes.Length; i++)
-        {
-            if (!_dashes[i].Equals(dashes[i]))
-                return false;
-        }
-
-        return true;
     }
 
     public void Dispose()
