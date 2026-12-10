@@ -104,9 +104,10 @@ public sealed class PenDashVersionTests
         Bitmap changed = RenderThread.Dispatcher.Invoke(() =>
         {
             using Renderer renderer = RendererTestSupport.CreateCpuRenderer(Size, Size);
-            if (!cacheEnabled)
-                renderer.CacheOptions = RenderCacheOptions.Disabled;
-            // Past the render cache's warm-up, so that it can take part.
+            // The renderer's default keeps the cache off. With it on, as the preview has it, nothing may serve the old
+            // stroke either. A shape's geometry lies under its drawable's transform, which keeps it out of the cache
+            // itself, so there is no hit to invalidate here.
+            renderer.CacheOptions = cacheEnabled ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled;
             for (int frame = 0; frame < 4; frame++)
                 Render(renderer, resource);
 
