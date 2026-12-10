@@ -126,13 +126,14 @@ internal sealed class RenderFragmentReference
     public bool AllowsFanOut => CanBeUsedAsValueInput;
 
     /// <summary>
-    /// Gets whether a node that disabled the render cache, or a node recorded inside one, recorded this fragment:
-    /// something its pixels depend on may lie outside the recording, so a custom effect's input identity does not
-    /// vouch for it.
+    /// Gets whether a node that disabled the render cache, a node recorded inside one, or a node recorded over inputs
+    /// handed to it recorded this fragment: something its pixels depend on may lie outside what a stamp of the nodes
+    /// below a custom effect covers, so the effect's input identity does not vouch for it.
     /// </summary>
     /// <remarks>
     /// Marked under any cache policy. A node recorded inside another commits fragments that have no id yet, which
-    /// <see cref="RenderRequest.DisableCacheForOutputs"/> passes over.
+    /// <see cref="RenderRequest.DisableCacheForOutputs"/> passes over. Inputs handed to a node come from outside its
+    /// children, which is all such a stamp walks.
     /// </remarks>
     public bool IsUndetermined { get; private set; }
 

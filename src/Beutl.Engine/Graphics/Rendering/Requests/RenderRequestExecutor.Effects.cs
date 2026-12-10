@@ -339,8 +339,8 @@ internal sealed partial class RenderRequestExecutor
         /// <remarks>
         /// The stamp holds what the nodes below recorded. It covers neither a backdrop nor any other target the inputs
         /// read, nor a callback that does not declare that it follows from its targets and data, nor what a node kept
-        /// out of the render cache, so inputs that hold one get none. Neither does a request that already dropped
-        /// content for want of a buffer.
+        /// out of the render cache or recorded over inputs handed to it, so inputs that hold one get none. Neither does
+        /// a request that already dropped content for want of a buffer.
         /// </remarks>
         private CustomEffectInputSource? ResolveCustomEffectInputSource(
             RenderFragmentReference fragment,

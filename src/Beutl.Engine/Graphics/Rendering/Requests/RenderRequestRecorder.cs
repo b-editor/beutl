@@ -86,9 +86,19 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(inputs);
 
-        return subtree
-            ? RecordSubtreeCore(node, parent)
-            : InvokeNode(node, inputs, parent, guardAlreadyHeld: false);
+        if (subtree)
+            return RecordSubtreeCore(node, parent);
+
+        ImmutableArray<RenderFragmentReference> outputs = InvokeNode(node, inputs, parent, guardAlreadyHeld: false);
+        // Inputs handed to a node, such as a node graph's input, come from outside its children, where a stamp of the
+        // nodes that record a custom effect's input does not look.
+        if (inputs.Count > 0)
+        {
+            foreach (RenderFragmentReference output in outputs)
+                output.MarkUndetermined();
+        }
+
+        return outputs;
     }
 
     public IReadOnlyList<RenderFragmentReference> RecordSharedSubtree(

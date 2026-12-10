@@ -31,10 +31,10 @@ internal static class RenderFragmentTargetDependencies
                && ((TargetScopeRenderFragmentPayload)fragment.Payload!).Description.IsValueReplayMap is false);
 
     /// <summary>
-    /// Whether the recording alone determines <paramref name="value"/>'s pixels at a placement: it holds no fragment of
-    /// a node that disabled the render cache, no raw target work but effect segments whose callbacks all follow from
-    /// their items (<see cref="FilterEffectSegmentRenderFragmentPayload.FollowsFromItems"/>), and, outside a layer of
-    /// its own, no work that depends on its target.
+    /// Whether the recording alone determines <paramref name="value"/>'s pixels at a placement: it holds no fragment
+    /// marked <see cref="RenderFragmentReference.IsUndetermined"/>, no raw target work but effect segments whose
+    /// callbacks all follow from their items (<see cref="FilterEffectSegmentRenderFragmentPayload.FollowsFromItems"/>),
+    /// and, outside a layer of its own, no work that depends on its target.
     /// </summary>
     public static bool IsDeterminedByRecording(RenderFragmentReference value)
     {

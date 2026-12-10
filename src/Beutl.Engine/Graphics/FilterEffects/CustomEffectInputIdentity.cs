@@ -10,8 +10,8 @@ namespace Beutl.Graphics.Effects;
 /// </summary>
 /// <remarks>
 /// The renderer makes one only for a segment whose inputs hold no backdrop or other target access, no callback that does
-/// not declare that it follows from its targets and data, and nothing a node kept out of the render cache, and only
-/// while no content was dropped for want of a target. Where the targets lie is not part of it:
+/// not declare that it follows from its targets and data, and nothing a node kept out of the render cache or recorded
+/// over inputs handed to it, and only while no content was dropped for want of a target. Where the targets lie is not part of it:
 /// <see cref="CustomEffectTargetInput"/> adds that.
 /// </remarks>
 internal sealed record CustomEffectInputSource(

@@ -6,6 +6,8 @@ using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
+using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes;
 using Beutl.UnitTests.Engine.Graphics.Rendering;
 using Beutl.UnitTests.Engine.Graphics.Rendering.Golden;
 
@@ -272,6 +274,51 @@ public sealed class TargetAnalysisReuseTests
                 GoldenImageHarness.AssertByteIdentical(expected, changed, "a thicker stroke under the shadow",
                     requireVisibleContent: true);
             });
+        }
+    }
+
+    private static NodeGraphFilterEffect StrokeInGraph()
+    {
+        var graph = new NodeGraphFilterEffect();
+        GraphModel model = graph.Model.Value!;
+        var input = new FilterEffectInputNode();
+        var stroke = new FilterEffectNode<StrokeEffect>();
+        stroke.Object.Value.Pen.Value = OutsidePen();
+        var output = new OutputNode();
+        model.Nodes.Add(input);
+        model.Nodes.Add(stroke);
+        model.Nodes.Add(output);
+        model.Connect((IInputPort)stroke.Items[1], input.Output);
+        model.Connect(output.InputPort, (IOutputPort)stroke.Items[0]);
+        return graph;
+    }
+
+    // A node graph hands its input to the effects inside it instead of recording it as their children, so a stamp of
+    // their children says nothing about it, and an effect there must look at new content again.
+    [Test]
+    public void A_stroke_inside_a_node_graph_follows_new_content()
+    {
+        RectShape shape = Content(StrokeInGraph());
+        using var resource = (Drawable.Resource)shape.ToResource(CompositionContext.Default);
+
+        Bitmap changed = RenderThread.Dispatcher.Invoke(() =>
+        {
+            using Renderer renderer = CreateRenderer(cacheEnabled: false);
+            Render(renderer, resource);
+            Render(renderer, resource);
+            shape.Fill.Value = HalfClear();
+            Reconcile(resource, shape);
+            Render(renderer, resource);
+            return renderer.Snapshot();
+        });
+
+        RectShape fresh = Content(StrokeInGraph());
+        fresh.Fill.Value = HalfClear();
+        using (changed)
+        using (Bitmap expected = RenderFresh(fresh))
+        {
+            GoldenImageHarness.AssertByteIdentical(expected, changed, "new content inside a node graph",
+                requireVisibleContent: true);
         }
     }
 }
