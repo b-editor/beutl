@@ -100,14 +100,31 @@ public sealed class RemoteSessionTests
     }
 
     [Test]
+    public async Task AHostThatCannotSetUpASessionAnswersInitializeAtOnce()
+    {
+        await using var pair = new RemotePair(configureHost: options => new RemoteHostOptions
+        {
+            Trust = options.Trust,
+            Info = options.Info,
+            SessionInitialized = _ => throw new InvalidOperationException("setup failed"),
+            HandshakeTimeout = TimeSpan.FromMinutes(5),
+        });
+
+        var error = await Assert.ThrowsAsync<RemoteRpcException>(() => pair.ConnectAsync());
+
+        Assert.That(error!.Code, Is.EqualTo(RemoteErrorCodes.InternalError));
+        Assert.That(error.Message, Does.Not.Contain("setup failed"));
+    }
+
+    [Test]
     public async Task ErrorsReachTheCallerWithoutTheHostsDetails()
     {
         await using var pair = new RemotePair();
         var (connection, _, _) = await pair.ConnectAsync();
 
-        var refused = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("fail", null));
-        var crashed = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("crash", null));
-        var unknown = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("nothing", null));
+        var refused = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("fail", null).WaitAsync(s_timeout));
+        var crashed = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("crash", null).WaitAsync(s_timeout));
+        var unknown = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("nothing", null).WaitAsync(s_timeout));
 
         Assert.That(refused!.Code, Is.EqualTo(-1));
         Assert.That(refused.ErrorData!.Value.GetProperty("why").GetString(), Is.EqualTo("test"));

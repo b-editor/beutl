@@ -54,12 +54,18 @@ public sealed class RemoteClient : IAsyncDisposable
     // showed from an earlier session must be fetched again.
     public async Task<RemoteConnection> ConnectAsync(IRemoteTransport transport, CancellationToken cancellationToken = default)
     {
-        await _connectGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { await _connectGate.WaitAsync(cancellationToken).ConfigureAwait(false); }
+        catch
+        {
+            await transport.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
         RemoteLink? link = null;
         bool attached = false;
+        RemoteSession? previous = null;
         try
         {
-            RemoteSession? previous = Session is { IsClosed: false } current ? current : null;
+            previous = Session is { IsClosed: false } current ? current : null;
             // Stop reading the old link first, so the position sent in open cannot move while the host answers.
             if (previous is not null) await previous.DetachAsync().ConfigureAwait(false);
 
@@ -88,8 +94,8 @@ public sealed class RemoteClient : IAsyncDisposable
             {
                 if (previous is null || opened.Session != previous.Id)
                     throw new RemoteProtocolException("The host resumed a session this client did not ask for.");
-                attached = true;
                 previous.Attach(link, opened.Received);
+                attached = true;
                 return new RemoteConnection(previous, Resumed: true);
             }
 
@@ -101,9 +107,14 @@ public sealed class RemoteClient : IAsyncDisposable
                 RequestHandler = _options.RequestHandler,
                 NotificationHandler = _options.NotificationHandler,
             };
-            Session = session;
             attached = true;
-            session.Attach(link, opened.Received);
+            try { session.Attach(link, opened.Received); }
+            catch
+            {
+                await session.CloseCoreAsync("The host sent a bad opened.", notifyPeer: false).ConfigureAwait(false);
+                throw;
+            }
+            Session = session;
             try
             {
                 await session.InitializeClientAsync(new RemoteInitializeParams(_options.ProtocolVersion, _options.MinProtocolVersion,
@@ -119,12 +130,12 @@ public sealed class RemoteClient : IAsyncDisposable
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // Once attached, the session owns the link and has closed or will close it.
-            if (!attached) await DisposeAsync(link, transport).ConfigureAwait(false);
+            if (!attached) await FailAsync(link, transport, previous).ConfigureAwait(false);
             throw new RemoteProtocolException("The handshake timed out.");
         }
         catch
         {
-            if (!attached) await DisposeAsync(link, transport).ConfigureAwait(false);
+            if (!attached) await FailAsync(link, transport, previous).ConfigureAwait(false);
             throw;
         }
         finally
@@ -138,9 +149,11 @@ public sealed class RemoteClient : IAsyncDisposable
         if (Session is { } session) await session.CloseAsync("The client stopped.").ConfigureAwait(false);
     }
 
-    private static async Task DisposeAsync(RemoteLink? link, IRemoteTransport transport)
+    // The old link was already let go, so the session is now without one: say so, as a dropped link would.
+    private static async Task FailAsync(RemoteLink? link, IRemoteTransport transport, RemoteSession? previous)
     {
         if (link is not null) await link.DisposeAsync().ConfigureAwait(false);
         else await transport.DisposeAsync().ConfigureAwait(false);
+        previous?.RaiseDisconnected();
     }
 }

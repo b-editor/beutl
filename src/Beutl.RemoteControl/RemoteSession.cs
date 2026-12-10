@@ -50,6 +50,10 @@ public sealed class RemoteSession
     private long _nextRequestId;
     private bool _closed;
     private IReadOnlyList<string> _capabilities = [];
+    // Bodies in the order they were accepted, from whichever link. One reader dispatches them, so a move to another
+    // link cannot let a later message overtake an earlier one.
+    private readonly System.Threading.Channels.Channel<JsonElement> _dispatch =
+        System.Threading.Channels.Channel.CreateUnbounded<JsonElement>(new() { SingleReader = true });
 
     internal RemoteSession(string id, RemotePublicKey peer, bool isHost, RemoteSessionOptions options)
     {
@@ -57,6 +61,7 @@ public sealed class RemoteSession
         Peer = peer;
         _isHost = isHost;
         _options = options;
+        _ = DispatchAsync();
     }
 
     public string Id { get; }
@@ -151,6 +156,12 @@ public sealed class RemoteSession
         Initialized(result with { Capabilities = result.Capabilities.Where(parameters.Capabilities.Contains).ToArray() }, result.Host);
     }
 
+    internal void ResetInitialization()
+    {
+        IsInitialized = false;
+        lock (_gate) _capabilities = [];
+    }
+
     internal void Initialized(RemoteInitializeResult result, RemotePeerInfo peer)
     {
         lock (_gate) _capabilities = result.Capabilities;
@@ -171,19 +182,18 @@ public sealed class RemoteSession
                 _ = link.DisposeAsync().AsTask();
                 throw new RemoteSessionClosedException("The session has closed.");
             }
+            if (peerReceived > _sent)
+            {
+                // The peer claims messages that were never sent. Refuse the link and leave the session as it was.
+                _ = link.DisposeAsync().AsTask();
+                throw new RemoteProtocolException("The peer acknowledged messages that were never sent.");
+            }
             previous = _link;
             _link = link;
             _expiry?.Cancel();
             _expiry = null;
             if (hostResumed is { } resumed)
                 link.Post(new RemoteOpenedMessage(Id, resumed, _received));
-            if (peerReceived > _sent)
-            {
-                // The peer claims messages that were never sent. Treat it as a broken peer.
-                _link = null;
-                _ = link.DisposeAsync().AsTask();
-                throw new RemoteProtocolException("The peer acknowledged messages that were never sent.");
-            }
             DropAcknowledged(peerReceived);
             foreach (var message in _unacked)
                 link.Post(message with { Ack = _received });
@@ -205,14 +215,15 @@ public sealed class RemoteSession
         if (link is not null) await link.DisposeAsync().ConfigureAwait(false);
     }
 
-    internal Task CloseCoreAsync(string? reason, bool notifyPeer)
+    // With expiry, closes only while that expiry is still the current one: a resume in the meantime keeps the session.
+    internal Task CloseCoreAsync(string? reason, bool notifyPeer, CancellationTokenSource? expiry = null)
     {
         RemoteLink? link;
         TaskCompletionSource<JsonElement>[] pending;
         CancellationTokenSource[] incoming;
         lock (_gate)
         {
-            if (_closed) return Task.CompletedTask;
+            if (_closed || (expiry is not null && _expiry != expiry)) return Task.CompletedTask;
             _closed = true;
             link = _link;
             _link = null;
@@ -224,12 +235,18 @@ public sealed class RemoteSession
             _unacked.Clear();
             _expiry?.Cancel();
             _expiry = null;
+            _dispatch.Writer.TryComplete();
         }
         var error = new RemoteSessionClosedException(reason is null ? "The session has closed." : $"The session has closed: {reason}");
         foreach (var completion in pending) completion.TrySetException(error);
         foreach (var cancellation in incoming) Cancel(cancellation);
-        Closed?.Invoke(this, reason);
-        return link?.CloseAsync(TimeSpan.FromSeconds(2)) ?? Task.CompletedTask;
+        Task closing = link?.CloseAsync(TimeSpan.FromSeconds(2)) ?? Task.CompletedTask;
+        try { Closed?.Invoke(this, reason); }
+        catch (Exception)
+        {
+            // A subscriber's failure must not keep the session half closed.
+        }
+        return closing;
     }
 
     private void Send(JsonElement body)
@@ -261,7 +278,6 @@ public sealed class RemoteSession
         {
             while (await link.ReceiveAsync().ConfigureAwait(false) is { } message)
             {
-                JsonElement? body = null;
                 string? closeReason = null;
                 bool close = false;
                 lock (_gate)
@@ -275,7 +291,7 @@ public sealed class RemoteSession
                             if (data.Seq != _received + 1)
                                 throw new RemoteProtocolException($"Expected message {_received + 1}, got {data.Seq}.");
                             _received = data.Seq;
-                            body = data.Body;
+                            _dispatch.Writer.TryWrite(data.Body);
                             ScheduleAck();
                             break;
                         case RemoteAckMessage ack:
@@ -294,8 +310,6 @@ public sealed class RemoteSession
                     await CloseCoreAsync(closeReason ?? "Closed by the peer.", notifyPeer: false).ConfigureAwait(false);
                     return;
                 }
-                // Dispatch in arrival order. A request handler runs until its first await before the next message.
-                if (body is { } value) Dispatch(value);
             }
         }
         catch (Exception)
@@ -353,17 +367,47 @@ public sealed class RemoteSession
                     _expiry = expiry = new CancellationTokenSource();
             }
         }
-        await link.DisposeAsync().ConfigureAwait(false);
-        if (!lost) return;
-        Disconnected?.Invoke(this, EventArgs.Empty);
-        if (expiry is not null) _ = ExpireAsync(expiry.Token);
+        if (expiry is not null) _ = ExpireAsync(expiry);
+        try { await link.DisposeAsync().ConfigureAwait(false); }
+        catch (Exception)
+        {
+            // The link is gone either way.
+        }
+        if (lost) RaiseDisconnected();
     }
 
-    private async Task ExpireAsync(CancellationToken cancellationToken)
+    // Tells the application the session has no link, unless one was attached again meanwhile.
+    internal void RaiseDisconnected()
     {
-        try { await Task.Delay(_options.ResumeWindow, cancellationToken).ConfigureAwait(false); }
+        lock (_gate)
+        {
+            if (_link is not null || _closed) return;
+        }
+        try { Disconnected?.Invoke(this, EventArgs.Empty); }
+        catch (Exception)
+        {
+            // A subscriber's failure must not stop the session from waiting for a resume.
+        }
+    }
+
+    private async Task ExpireAsync(CancellationTokenSource expiry)
+    {
+        try { await Task.Delay(_options.ResumeWindow, expiry.Token).ConfigureAwait(false); }
         catch (OperationCanceledException) { return; }
-        await CloseCoreAsync("The client did not come back.", notifyPeer: false).ConfigureAwait(false);
+        await CloseCoreAsync("The client did not come back.", notifyPeer: false, expiry).ConfigureAwait(false);
+    }
+
+    private async Task DispatchAsync()
+    {
+        // A request handler runs until its first await before the next message.
+        await foreach (JsonElement body in _dispatch.Reader.ReadAllAsync().ConfigureAwait(false))
+        {
+            try { Dispatch(body); }
+            catch (Exception)
+            {
+                // Handlers report their own failures; one message must not stop the rest.
+            }
+        }
     }
 
     private void Dispatch(JsonElement body)
@@ -430,7 +474,10 @@ public sealed class RemoteSession
     private static void Cancel(CancellationTokenSource? cancellation)
     {
         try { cancellation?.Cancel(); }
-        catch (ObjectDisposedException) { }
+        catch (Exception)
+        {
+            // Disposed meanwhile, or a callback threw; neither may stop the other cancellations.
+        }
     }
 
     private void HandleNotification(string method, JsonElement? parameters)
@@ -475,10 +522,16 @@ public sealed class RemoteSession
 
         string key = id.GetRawText();
         using var cancellation = new CancellationTokenSource();
+        bool duplicate;
         lock (_gate)
         {
             if (_closed) return;
-            _incoming[key] = cancellation;
+            duplicate = !_incoming.TryAdd(key, cancellation);
+        }
+        if (duplicate)
+        {
+            Send(JsonRpc.Error(id, RemoteErrorCodes.InvalidRequest, "A request with this id is still running."));
+            return;
         }
         JsonElement response;
         try
@@ -501,7 +554,8 @@ public sealed class RemoteSession
         }
         finally
         {
-            lock (_gate) _incoming.Remove(key);
+            lock (_gate)
+                if (_incoming.TryGetValue(key, out var current) && current == cancellation) _incoming.Remove(key);
         }
         Send(response);
     }
