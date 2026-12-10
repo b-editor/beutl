@@ -172,7 +172,14 @@ public partial class MenuBarViewModel
                     await Task.Run(() =>
                     {
                         foreach (ProjectItem item in items)
+                        {
+                            // A scene whose files another writer changed keeps them. Only an editor holds edits to write
+                            // over them, and its own save below asks first.
+                            if (item is Scene scene && SceneDiskChanges.HasChanged(scene))
+                                continue;
+
                             CoreSerializer.StoreToUri(item, item.Uri!);
+                        }
 
                         DuplicateIds.Report(project, "save");
                     });

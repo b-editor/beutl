@@ -102,6 +102,8 @@ public sealed partial class EditViewModel
     {
         _reportsChangeOnDisk = false;
         _overwritesChangesOnDisk = true;
+        // Every element, as the first save writes them: another writer may have changed one this copy has not edited.
+        _unsavedElements.AddAll();
         try
         {
             await SaveAsync();

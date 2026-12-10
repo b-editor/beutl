@@ -1,15 +1,18 @@
 ﻿using System.Runtime.CompilerServices;
+using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
-// What each loaded copy of a scene last read of its files: the scene's own file and the element files of its folder, which
-// a scene loads by the pattern **/*.belm. A file that is neither as the copy read it nor as this process last wrote it was
-// changed by another writer, such as an agent's own tools, git or a sync tool. The editor checks for that before it shows
-// the copy again and before it saves over the files.
+// What each loaded copy of a scene last read of its files: the scene's own file and the element files a load of it reads.
+// A file that differs from the later of what the copy read and what this process wrote was changed by another writer, such
+// as an agent's own tools, git or a sync tool. The editor checks for that before it shows the copy again and before it saves
+// over the files, and Save All leaves such a scene's files as they are.
 internal static class SceneDiskChanges
 {
+    private static readonly ILogger s_logger = Log.CreateLogger(typeof(SceneDiskChanges));
     private static readonly ConditionalWeakTable<Scene, Record> s_records = [];
 
     // The files as this copy has just read them.
@@ -19,22 +22,28 @@ internal static class SceneDiskChanges
             s_records.AddOrUpdate(scene, record);
     }
 
-    // Whether another writer changed, added or deleted a file of the scene since this copy read them. A copy without a record
-    // gets one now and counts as unchanged.
+    // Whether another writer changed, added or deleted a file of the scene since this copy read it or this process wrote it,
+    // the files of the copy's own elements included. A copy without a record gets one now and counts as unchanged.
     internal static bool HasChanged(Scene scene)
     {
         if (Record.Capture(scene) is not { } now)
             return false;
 
-        if (s_records.TryGetValue(scene, out Record? record))
-            return record.ChangedIn(now);
+        if (!s_records.TryGetValue(scene, out Record? record))
+        {
+            s_records.AddOrUpdate(scene, now);
+            return false;
+        }
 
-        s_records.AddOrUpdate(scene, now);
-        return false;
+        IEnumerable<string> children = scene.Children.ToArray()
+            .Select(element => element.Uri).OfType<Uri>().Where(uri => uri.IsFile)
+            .Select(uri => Path.GetFullPath(uri.LocalPath));
+        return record.Paths.Union(now.Paths).Union(children).Any(path => record.ChangedTo(path, now.StampOf(path)));
     }
 
-    // Whether another writer changed any of paths, which a save is about to replace, since this copy read them. Only the
-    // scene's own file and element files count. A copy without a record gets one now and counts as unchanged.
+    // Whether another writer changed any of paths, which a save is about to replace, since this copy read it or this process
+    // wrote it. Only the scene's own file and element files count. A copy without a record gets one now and counts as
+    // unchanged.
     internal static bool HasChanged(Scene scene, IEnumerable<string> paths)
     {
         if (!s_records.TryGetValue(scene, out Record? record))
@@ -43,38 +52,56 @@ internal static class SceneDiskChanges
             return false;
         }
 
-        return paths.Where(path => IsFileOf(scene, path)).Any(path => record.ChangedTo(path, FileStamp.Of(path)));
+        return paths.Select(path => Path.GetFullPath(path)).Where(path => IsFileOf(scene, path))
+            .Any(path => record.ChangedTo(path, FileStamp.Of(path)));
     }
 
-    private static bool IsFileOf(Scene scene, string path)
+    private static bool IsFileOf(Scene scene, string fullPath)
         => scene.Uri is { IsFile: true } uri
-           && (path == uri.LocalPath || path.EndsWith(".belm", StringComparison.OrdinalIgnoreCase));
+           && (fullPath == Path.GetFullPath(uri.LocalPath) || fullPath.EndsWith(".belm", StringComparison.OrdinalIgnoreCase));
 
-    private sealed class Record(Dictionary<string, FileStamp> files)
+    private sealed class Record(long sequence, Dictionary<string, FileStamp> files)
     {
+        private readonly long _sequence = sequence;
         private readonly Dictionary<string, FileStamp> _files = files;
+
+        internal IEnumerable<string> Paths => _files.Keys;
 
         internal static Record? Capture(Scene scene)
         {
             if (scene.Uri is not { IsFile: true } uri)
                 return null;
 
-            string sceneFile = uri.LocalPath;
-            var files = new Dictionary<string, FileStamp>(StringComparer.Ordinal) { [sceneFile] = FileStamp.Of(sceneFile) };
-            if (Path.GetDirectoryName(sceneFile) is { } directory && Directory.Exists(directory))
+            // Numbered before the files are listed: a write numbered later may have reached the disk after the listing.
+            long sequence = OwnFileWrites.NextSequence();
+            try
             {
-                foreach (string path in Directory.EnumerateFiles(directory, "*.belm", SearchOption.AllDirectories))
+                string sceneFile = Path.GetFullPath(uri.LocalPath);
+                var files = new Dictionary<string, FileStamp>(StringComparer.Ordinal) { [sceneFile] = FileStamp.Of(sceneFile) };
+                foreach (string path in scene.FindElementFiles())
                     files[path] = FileStamp.Of(path);
-            }
 
-            return new Record(files);
+                return new Record(sequence, files);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A copy whose files cannot be listed goes unchecked rather than kept from loading or saving.
+                s_logger.LogWarning(ex, "Could not list the files of scene {SceneFile}.", uri.LocalPath);
+                return null;
+            }
         }
 
-        // Whether the file at path, now as stamp says, is neither as this copy read it nor as this process last wrote it.
-        internal bool ChangedTo(string path, FileStamp stamp)
-            => _files.GetValueOrDefault(path) != stamp && !OwnFileWrites.Left(path, stamp);
+        // The file at path as the listing found it, or as it is now where the listing did not reach.
+        internal FileStamp StampOf(string path) => _files.TryGetValue(path, out FileStamp stamp) ? stamp : FileStamp.Of(path);
 
-        internal bool ChangedIn(Record now)
-            => _files.Keys.Union(now._files.Keys).Any(path => ChangedTo(path, now._files.GetValueOrDefault(path)));
+        // Whether the file at path, now as stamp says, differs from the later of what this copy read and what this process
+        // last wrote of it.
+        internal bool ChangedTo(string path, FileStamp stamp)
+        {
+            FileStamp expected = OwnFileWrites.Last(path) is { } written && written.Sequence > _sequence
+                ? written.Stamp
+                : _files.GetValueOrDefault(path);
+            return stamp != expected;
+        }
     }
 }
