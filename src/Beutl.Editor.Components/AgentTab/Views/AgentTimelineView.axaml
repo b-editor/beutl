@@ -144,11 +144,13 @@
             <StackPanel>
                 <ToggleButton x:Name="ThinkingToggle" Classes="agent-disclosure" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                               IsChecked="{Binding IsExpanded, Mode=TwoWay}"
-                              MinHeight="24" Padding="4,2" AutomationProperties.Name="{Binding Summary}">
+                              MinHeight="24" Padding="4,2" AutomationProperties.Name="{Binding Title}">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
                         <icons:FluentIcon Classes="agent-status agent-disclosure-glyph" Icon="Lightbulb" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="{Binding Summary}" Classes="agent-caption agent-disclosure-label" FontSize="12" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" />
+                        <!-- A thought that goes on says so, as the live status did before it came. -->
+                        <views:AgentShimmerTextBlock x:Name="ThinkingTitle" Grid.Column="1" HorizontalAlignment="Left" Text="{Binding Title}"
+                                                     IsLive="{Binding !IsFinished}" FontSize="12" VerticalAlignment="Center"
+                                                     TextTrimming="CharacterEllipsis" />
                         <icons:FluentIcon Grid.Column="2" Classes="agent-status agent-chevron agent-disclosure-glyph" VerticalAlignment="Center" />
                     </Grid>
                 </ToggleButton>

@@ -1286,11 +1286,17 @@ public sealed class AgentTabPhase3Tests
             string? workStarted = workTime.Text;
             Assert.That(workStarted, Is.Not.Null.And.Not.Empty);
             var now = DateTimeOffset.UtcNow;
+            // A thought that goes on says so in its own row, and the status says nothing below it meanwhile. So does a tool that runs.
+            AgentShimmerTextBlock? Thought() => view.GetVisualDescendants().OfType<AgentShimmerTextBlock>()
+                .SingleOrDefault(text => text.Name == "ThinkingTitle" && text.IsEffectivelyVisible);
             workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, now, "Check the title and edit points."));
-            await HeadlessTestHelpers.WaitUntilAsync(() => Live()?.Text is { } text && text.Any(char.IsDigit),
-                message: "The live thinking phase did not show elapsed time.");
+            await HeadlessTestHelpers.WaitUntilAsync(() => Thought() is { IsLive: true, Text: { } text } && text.Any(char.IsDigit) && Live() is null,
+                message: "The thought that goes on did not show elapsed time in place of the status.");
             workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now.AddSeconds(2), "inspect", "get_scene", "beutl"));
-            await HeadlessTestHelpers.WaitUntilAsync(() => Live()?.Text == string.Format(AgentStrings.RunningTool, "get_scene"));
+            string running = string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, "get_scene");
+            await HeadlessTestHelpers.WaitUntilAsync(() => Thought() is { IsLive: false } && Live() is null
+                && view.GetVisualDescendants().OfType<AgentShimmerTextBlock>()
+                    .Any(text => text.Text == running && text.IsLive && text.IsEffectivelyVisible));
             workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now.AddSeconds(2), "inspect", AgentToolStatus.Completed));
             workspace.Bridge.Emit(new AgentTurnPhaseChanged(thread, turn, now, AgentTurnPhase.Compacting));
             await HeadlessTestHelpers.WaitUntilAsync(() => Live()?.Text == AgentStrings.CompactingContext);
