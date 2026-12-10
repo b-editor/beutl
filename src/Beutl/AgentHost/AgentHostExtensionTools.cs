@@ -287,8 +287,12 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Publishing an extension failed.");
-            return new ToolResult<PublishResponse>(null, AfterPartialPublish(new ToolError("publish_failed",
-                $"The release could not be published ({ex.GetType().Name}).", Hint: "See the Beutl log for details.")));
+            // Once the Store took the release, only reading the project back can have failed.
+            string message = published
+                ? $"The release was published, but the project could not be read back ({ex.GetType().Name})."
+                : $"The release could not be published ({ex.GetType().Name}).";
+            return new ToolResult<PublishResponse>(null, AfterPartialPublish(new ToolError("publish_failed", message,
+                Hint: "See the Beutl log for details.")));
         }
         finally
         {
