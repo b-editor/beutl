@@ -54,6 +54,7 @@ public sealed class RemoteSession
     // link cannot let a later message overtake an earlier one.
     private readonly System.Threading.Channels.Channel<JsonElement> _dispatch =
         System.Threading.Channels.Channel.CreateUnbounded<JsonElement>(new() { SingleReader = true });
+    private int _queued;
 
     internal RemoteSession(string id, RemotePublicKey peer, bool isHost, RemoteSessionOptions options)
     {
@@ -280,6 +281,7 @@ public sealed class RemoteSession
             {
                 string? closeReason = null;
                 bool close = false;
+                bool notifyPeer = false;
                 lock (_gate)
                 {
                     if (_link != link) return;
@@ -291,6 +293,14 @@ public sealed class RemoteSession
                             if (data.Seq != _received + 1)
                                 throw new RemoteProtocolException($"Expected message {_received + 1}, got {data.Seq}.");
                             _received = data.Seq;
+                            // Handlers that fall this far behind would let the queue grow without bound.
+                            if (Interlocked.Increment(ref _queued) > _options.MaxUnackedMessages)
+                            {
+                                close = true;
+                                closeReason = "Too many messages waiting for their handlers.";
+                                notifyPeer = true;
+                                break;
+                            }
                             _dispatch.Writer.TryWrite(data.Body);
                             ScheduleAck();
                             break;
@@ -307,7 +317,7 @@ public sealed class RemoteSession
                 }
                 if (close)
                 {
-                    await CloseCoreAsync(closeReason ?? "Closed by the peer.", notifyPeer: false).ConfigureAwait(false);
+                    await CloseCoreAsync(closeReason ?? "Closed by the peer.", notifyPeer).ConfigureAwait(false);
                     return;
                 }
             }
@@ -402,8 +412,9 @@ public sealed class RemoteSession
         // A request handler runs until its first await before the next message.
         await foreach (JsonElement body in _dispatch.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            // What was queued before a close, such as a revocation, never reaches the handlers.
-            if (IsClosed) return;
+            Interlocked.Decrement(ref _queued);
+            // What was queued before a close, such as a revocation, never reaches the handlers; it is only drained.
+            if (IsClosed) continue;
             try { Dispatch(body); }
             catch (Exception)
             {
