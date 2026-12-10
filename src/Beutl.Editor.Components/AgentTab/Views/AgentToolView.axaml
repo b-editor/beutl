@@ -9,10 +9,11 @@
              xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
              x:DataType="vm:AgentToolItem">
     <UserControl.Styles>
-        <!-- A call that runs says so in words, as the live status did before it came, and then shows the tool's name. -->
+        <!-- A call that runs says so in words, as the live status did before it came, and then shows the tool's name. The
+             words take the room of the name and of the server's badge, which shows only with the name. -->
         <Style Selector="views|AgentShimmerTextBlock.agent-tool-heading">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="MaxWidth" Value="220" />
+            <Setter Property="MaxWidth" Value="223" />
         </Style>
         <Style Selector="views|AgentShimmerTextBlock.agent-tool-heading:not(.running)">
             <Setter Property="FontFamily" Value="monospace" />
@@ -65,7 +66,7 @@
                                              IsLive="{Binding IsInProgress}" VerticalAlignment="Center" Text="{Binding Heading}"
                                              MaxLines="1" TextTrimming="CharacterEllipsis" />
                 <Border Grid.Column="2" CornerRadius="4" Padding="5,1" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                        VerticalAlignment="Center" IsVisible="{Binding ServerName, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}">
+                        VerticalAlignment="Center" IsVisible="{Binding ShowsServerName}">
                     <TextBlock Text="{Binding ServerName}" Classes="agent-caption agent-disclosure-label" MaxWidth="68" TextTrimming="CharacterEllipsis" />
                 </Border>
                 <TextBlock Grid.Column="3" Classes="agent-caption agent-disclosure-label" VerticalAlignment="Center" Text="{Binding ActivitySummary}"

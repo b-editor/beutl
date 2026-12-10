@@ -87,8 +87,15 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     public string? ServerName
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            if (Set(ref field, value))
+                Notify(nameof(ShowsServerName));
+        }
     }
+
+    // The server goes with the tool's name. A call that runs says it in a sentence instead, which takes the room of both.
+    public bool ShowsServerName => !IsInProgress && !string.IsNullOrEmpty(ServerName);
 
     public string? Input
     {
@@ -278,6 +285,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
             nameof(IsRunning),
             nameof(IsInProgress),
             nameof(Heading),
+            nameof(ShowsServerName),
             nameof(IsSuccessful),
             nameof(IsFailed),
             nameof(ToolIcon));

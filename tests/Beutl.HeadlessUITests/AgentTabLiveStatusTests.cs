@@ -30,16 +30,18 @@ public sealed class AgentTabLiveStatusTests
             Assert.That(thought.IsFinished, Is.False);
             Assert.That(thought.Title, Does.StartWith(AgentStrings.ThinkingInProgress));
 
-            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "cmd", "Bash"));
+            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "scene", "get_scene", "beutl"));
             await HeadlessTestHelpers.WaitUntilAsync(() => thought.IsFinished);
             Assert.That(Status(model)?.IsSaid, Is.False, "The status spoke of the tool that runs right above it.");
             Assert.That(thought.Title, Is.EqualTo(thought.Summary));
-            // The row says it in the status's words, and its name once it is done.
-            Assert.That(Tool(model, "cmd").Heading, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, "Bash")));
+            // The row says it in the status's words, and shows the tool's name with its server once it is done.
+            var tool = Tool(model, "scene");
+            Assert.That((tool.Heading, tool.ShowsServerName),
+                Is.EqualTo((string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, "get_scene"), false)));
 
-            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, "cmd", AgentToolStatus.Completed));
+            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, "scene", AgentToolStatus.Completed));
             await UntilThinkingAsync(model);
-            Assert.That(Tool(model, "cmd").Heading, Is.EqualTo("Bash"));
+            Assert.That((tool.Heading, tool.ShowsServerName), Is.EqualTo(("get_scene", true)));
 
             workspace.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, DateTimeOffset.UtcNow, "The cut", "reply"));
             await UntilSaysAsync(model, AgentStrings.Working);

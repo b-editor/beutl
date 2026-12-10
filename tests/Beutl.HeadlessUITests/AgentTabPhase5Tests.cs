@@ -75,13 +75,14 @@ public sealed class AgentTabPhase5Tests
                 && Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus") is null);
             HeadlessTestHelpers.Render(4);
 
-            // 1. Shimmer renders highlight text through a single control-wide opacity mask, so the runs of a text share one sweep.
+            // 1. Shimmer renders highlight text through a single control-wide opacity mask so Latin + Japanese runs share one sweep.
             var running = Running()!;
+            Assert.That(running.Text, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, "render_storyboard")));
             Assert.That(running.Foreground, Is.Not.InstanceOf<LinearGradientBrush>());
             Assert.That(running.ShimmerMaskBrush, Is.Not.Null);
             Assert.That(running.ShimmerMaskBrush!.StartPoint.Unit, Is.EqualTo(RelativeUnit.Relative));
             Assert.That(running.ShimmerMaskBrush!.EndPoint.Unit, Is.EqualTo(RelativeUnit.Relative));
-            Capture(view, "polish-shimmer-running-tool");
+            Capture(view, "polish-shimmer-mixed");
 
             // 2. Collapsed tool details are lazily omitted from the visual tree; expanding constrains height and scrolls.
             Assert.That(view.GetVisualDescendants().OfType<ScrollViewer>().Any(sv => sv.Name == "ToolDetailsScroll" && sv.IsEffectivelyVisible), Is.False);
