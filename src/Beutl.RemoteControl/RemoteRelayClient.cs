@@ -29,6 +29,8 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     private readonly Dictionary<(string Peer, string Connection), RemoteRelayTransport> _transports = [];
     private readonly CancellationTokenSource _stop = new();
     private IReadOnlyList<RemoteRelayPeer> _peers = [];
+    // Messages posted and not yet handed to the socket.
+    private int _unsent;
 
     public RemoteRelayClient(WebSocket socket)
     {
@@ -54,11 +56,23 @@ public sealed class RemoteRelayClient : IAsyncDisposable
         return transport;
     }
 
+    // Waits until what is queued has been handed to the socket, or the timeout passes.
+    public async Task FlushAsync(TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (Volatile.Read(ref _unsent) > 0 && !Completion.IsCompleted
+            && DateTime.UtcNow < deadline)
+            await Task.Delay(10).ConfigureAwait(false);
+    }
+
     internal bool Post(object envelope)
     {
         string text = JsonSerializer.Serialize(envelope);
         if (Encoding.UTF8.GetByteCount(text) > MaxMessageBytes) return false;
-        return _outgoing.Writer.TryWrite(text);
+        Interlocked.Increment(ref _unsent);
+        if (_outgoing.Writer.TryWrite(text)) return true;
+        Interlocked.Decrement(ref _unsent);
+        return false;
     }
 
     internal void Forget(RemoteRelayTransport transport, bool notifyPeer)
@@ -103,7 +117,10 @@ public sealed class RemoteRelayClient : IAsyncDisposable
         try
         {
             await foreach (string text in _outgoing.Reader.ReadAllAsync(_stop.Token).ConfigureAwait(false))
+            {
                 await _socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, _stop.Token).ConfigureAwait(false);
+                Interlocked.Decrement(ref _unsent);
+            }
         }
         finally
         {

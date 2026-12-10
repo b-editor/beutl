@@ -56,6 +56,23 @@ public sealed class RemoteDeviceStoreTests
     }
 
     [Test]
+    public void AnotherProcessesChangesAreKept()
+    {
+        var first = new RemoteDeviceStore(_directory);
+        var second = new RemoteDeviceStore(_directory);
+        using var phone = RemoteIdentity.Create();
+
+        first.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "Phone", "iOS", DateTimeOffset.UnixEpoch));
+        // The second store read the file before the approval; its own change must not drop it.
+        second.SetAllowControl(true);
+
+        var restored = new RemoteDeviceStore(_directory);
+        Assert.That(restored.IsTrusted(phone.PublicKey), Is.True);
+        Assert.That(restored.AllowControl, Is.True);
+        Assert.That(Directory.GetFiles(_directory, "*.tmp"), Is.Empty);
+    }
+
+    [Test]
     public void ADamagedFileApprovesNobody()
     {
         Directory.CreateDirectory(_directory);

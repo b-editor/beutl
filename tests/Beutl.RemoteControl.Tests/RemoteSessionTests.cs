@@ -144,6 +144,10 @@ public sealed class RemoteSessionTests
         var tooLarge = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("repeat",
             Json(new { length = RemoteProtocol.MaxMessageBytes })).WaitAsync(s_timeout));
 
+        var largeError = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+            connection.Session.RequestAsync("fail-large", null).WaitAsync(s_timeout));
+        Assert.That(largeError!.Code, Is.EqualTo(RemoteErrorCodes.InternalError));
+
         // The result does not fit, so the host answers with an error instead, and the session goes on.
         Assert.That(tooLarge!.Code, Is.EqualTo(RemoteErrorCodes.InternalError));
         Assert.That(connection.Session.IsConnected, Is.True);

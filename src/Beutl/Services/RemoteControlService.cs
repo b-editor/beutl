@@ -21,6 +21,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private readonly object _gate = new();
     private readonly Dictionary<RemotePublicKey, CancellationTokenSource> _prompts = [];
     private Task _update = Task.CompletedTask;
+    // The account the host runs for, or null while it is stopped.
+    private string? _runningFor;
     private bool _disposed;
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications)
@@ -90,16 +92,19 @@ internal sealed class RemoteControlService : IAsyncDisposable
         lock (_gate)
         {
             if (_disposed) return;
-            bool run = Store.AllowControl && IsSignedIn;
+            string? account = Store.AllowControl ? _api.AuthenticatedUser.Value?.Profile.Id : null;
+            // Another account's phones must not keep their sessions, so a change of account stops before it starts.
+            bool restart = _runningFor is not null && account != _runningFor;
+            _runningFor = account;
             // One change at a time, in order: a stop still in progress must finish before the next start.
             _update = _update.ContinueWith(async _ =>
             {
-                if (run) Host.Start();
-                else
+                if (restart || account is null)
                 {
                     await Host.StopAsync().ConfigureAwait(false);
                     DismissAllPrompts();
                 }
+                if (account is not null) Host.Start();
             }, TaskScheduler.Default).Unwrap();
         }
     }

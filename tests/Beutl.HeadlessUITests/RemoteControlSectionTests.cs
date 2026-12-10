@@ -60,6 +60,19 @@ public sealed class RemoteControlSectionTests
     }
 
     [AvaloniaTest]
+    public async Task Opening_the_row_keeps_control_on()
+    {
+        await using var api = CreateApi();
+        await using var service = new RemoteControlService(api, new NotificationService(), _directory);
+        service.Store.SetAllowControl(true);
+
+        using var viewModel = new RemoteControlSectionViewModel(service, new ReactivePropertySlim<bool>(true));
+
+        Assert.That(viewModel.AllowControl.Value, Is.True);
+        Assert.That(service.Store.AllowControl, Is.True);
+    }
+
+    [AvaloniaTest]
     public async Task The_switch_approvals_and_removal_act_on_the_store()
     {
         await using var api = CreateApi();

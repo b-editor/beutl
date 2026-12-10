@@ -65,6 +65,7 @@ public sealed class RemoteDeviceStore
     {
         lock (_gate)
         {
+            Reload();
             if (_state.AllowControl == value) return;
             Save(_state with { AllowControl = value });
         }
@@ -74,7 +75,10 @@ public sealed class RemoteDeviceStore
     public void Trust(RemoteTrustedDevice device)
     {
         lock (_gate)
+        {
+            Reload();
             Save(_state with { Devices = [.. _state.Devices.Where(d => d.Key != device.Key), device] });
+        }
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -82,12 +86,16 @@ public sealed class RemoteDeviceStore
     {
         lock (_gate)
         {
+            Reload();
             if (_state.Devices.All(device => device.Key != key)) return false;
             Save(_state with { Devices = [.. _state.Devices.Where(device => device.Key != key)] });
         }
         Changed?.Invoke(this, EventArgs.Empty);
         return true;
     }
+
+    // Another Beutl process with the same home may have changed the file since; build each change on what it holds.
+    private void Reload() => _state = Read();
 
     private State Read()
     {
@@ -114,7 +122,8 @@ public sealed class RemoteDeviceStore
     private void WriteFile(string path, byte[] contents, bool secret)
     {
         Directory.CreateDirectory(_directory);
-        string temporary = path + ".tmp";
+        // A name of its own, so two processes writing at once do not write into one file.
+        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         using (var stream = new FileStream(temporary, new FileStreamOptions
         {
             Mode = FileMode.Create,

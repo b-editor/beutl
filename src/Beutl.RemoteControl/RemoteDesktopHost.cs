@@ -107,6 +107,10 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         // Tell the phones first, while the relay socket can still carry the close.
         await Task.WhenAll(_host.Sessions.Select(session => session.CloseAsync("Control from a phone was turned off.")))
             .ConfigureAwait(false);
+        RemoteRelayClient? relay;
+        lock (_gate) relay = _relay;
+        // The closes are queued on the relay socket; let them leave before it closes.
+        if (relay is not null) await relay.FlushAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
         run.Cancel();
         await task.ConfigureAwait(false);
         run.Dispose();

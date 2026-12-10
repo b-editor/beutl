@@ -557,9 +557,6 @@ public sealed class RemoteSession
         {
             JsonElement? result = await handler(this, method, parameters, cancellation.Token).ConfigureAwait(false);
             response = JsonRpc.Result(id, result);
-            int size = System.Text.Encoding.UTF8.GetByteCount(response.GetRawText());
-            if (size > RemoteProtocol.MaxMessageBytes)
-                response = JsonRpc.Error(id, RemoteErrorCodes.InternalError, "The result is too large.");
         }
         catch (RemoteRpcException ex)
         {
@@ -579,6 +576,9 @@ public sealed class RemoteSession
             lock (_gate)
                 if (_incoming.TryGetValue(key, out var current) && current == cancellation) _incoming.Remove(key);
         }
+        // A result, or an error's message and data, can be too large to send; the caller then gets a small error.
+        if (System.Text.Encoding.UTF8.GetByteCount(response.GetRawText()) > RemoteProtocol.MaxMessageBytes)
+            response = JsonRpc.Error(id, RemoteErrorCodes.InternalError, "The response is too large.");
         Send(response);
     }
 

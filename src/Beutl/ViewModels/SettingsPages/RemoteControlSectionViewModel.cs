@@ -23,7 +23,9 @@ public sealed class RemoteControlSectionViewModel : IDisposable
 
         ThisComputerKey = string.Format(SettingsStrings.RemoteControl_ThisComputer,
             RemoteControlService.ShortFingerprint(service.Host.PublicKey));
-        AllowControl.Subscribe(value =>
+        // Skip the value the property holds when subscribed: it is not the saved setting, and writing it would turn
+        // control off whenever the page opens.
+        AllowControl.Skip(1).Subscribe(value =>
         {
             if (!_updating) service.SetAllowControl(value);
         }).DisposeWith(_disposables);
