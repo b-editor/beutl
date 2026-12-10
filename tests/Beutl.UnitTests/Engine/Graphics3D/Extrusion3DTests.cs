@@ -716,6 +716,19 @@ public class Extrusion3DTests
         Assert.That(PixelRect.FromRect(bounds, scale).Width, Is.LessThanOrEqualTo(TracedArea.MaxTraceSize));
     }
 
+    // A device that attaches less than the trace's limit, as Vulkan allows down to 4096, traces within its own (from
+    // review): bounds that fit 8192 pixels at one per unit are scaled down to fit 4096.
+    [TestCase(-123.45f, 6000f)]
+    [TestCase(0.3f, 4095.8f)]
+    public void TheTracedRender_StaysWithinASmallerDevicesLimit(float x, float width)
+    {
+        var bounds = new Rect(x, 0.3f, width, 400);
+
+        float scale = TracedArea.GetTraceScale(bounds, maxSize: 4096);
+
+        Assert.That(PixelRect.FromRect(bounds, scale).Width, Is.LessThanOrEqualTo(4096));
+    }
+
     // A backdrop reads the whole target, which needs a domain: the drawables are then traced within the canvas, as before.
     [Test]
     public void TracingThePixels_WithABackdrop_TracesWithinTheCanvas()

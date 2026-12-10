@@ -24,7 +24,9 @@ internal static class TracedArea
     // a bevel of its own.
     internal const float MinArea = 16;
 
-    // The longest side, in pixels, of the render that is traced. Every GPU Beutl renders on attaches a target this long.
+    // The longest side, in pixels, of the render that is traced. Desktop GPUs and SwiftShader attach a target this long;
+    // a device that attaches less, which Vulkan allows down to 4096, traces within its own limit, so there alone the
+    // scale differs rather than the layout failing.
     internal const int MaxTraceSize = 8192;
 
     // The most pixels of the render that is traced, as of 4096 by 4096. Drawables far past the canvas would otherwise
@@ -61,7 +63,8 @@ internal static class TracedArea
         if (bounds.IsInvalid || !(bounds.Width > 0) || !(bounds.Height > 0))
             return new PaintedPaths();
 
-        float scale = GetTraceScale(bounds);
+        int maxSize = Math.Min(MaxTraceSize, BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation).MaxDimension);
+        float scale = GetTraceScale(bounds, maxSize);
         using RenderNodeRasterization raster = renderer.Rasterize(request with
         {
             RequestedRegion = bounds,
@@ -100,13 +103,13 @@ internal static class TracedArea
     /// <summary>The scale <paramref name="bounds"/> are traced at, one pixel per unit unless that is too large.</summary>
     /// <remarks>
     /// The render covers the bounds in whole pixels, rounded outward on either side, which makes it up to two pixels
-    /// longer than the bounds at the scale; it is left room for them, so it stays within <see cref="MaxTraceSize"/>.
+    /// longer than the bounds at the scale; it is left room for them, so it stays within <paramref name="maxSize"/>.
     /// </remarks>
-    internal static float GetTraceScale(Rect bounds)
+    internal static float GetTraceScale(Rect bounds, int maxSize = MaxTraceSize)
     {
         float longest = Math.Max(bounds.Width, bounds.Height);
         return Math.Min(
-            Math.Min(1, (MaxTraceSize - 2) / longest),
+            Math.Min(1, (maxSize - 2) / longest),
             MathF.Sqrt(MaxTracePixels / (bounds.Width * bounds.Height)));
     }
 
