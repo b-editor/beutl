@@ -189,7 +189,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         string historyName = DefaultHistoryName,
         bool readFromFiles = false)
     {
-        JsonObject desiredDocument = PrepareDesired(session, desired);
+        JsonObject desiredDocument = PrepareDesired(session, desired, readFromFiles);
         ReconcilePlan plan = PlanPrepared(session, desiredDocument, knownNewIds);
         if (validate?.Invoke(plan) is { } error)
         {
@@ -459,7 +459,9 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                && deleteNode?.GetValueKind() == JsonValueKind.True;
     }
 
-    private static JsonObject PrepareDesired(IEditingSession session, JsonObject desired)
+    // A document read from the scene's files takes their references as opening the files would, whether or not the open
+    // copy holds their targets yet.
+    private static JsonObject PrepareDesired(IEditingSession session, JsonObject desired, bool readFromFiles = false)
     {
         JsonObject document = (JsonObject)desired.DeepClone();
         SchemaVersion.EnsureKnown(document);
@@ -469,7 +471,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
             document[nameof(CoreObject.Id)] = session.Root.Id.Value.ToString();
         }
 
-        ValidateReferenceValues(new ObjectLookup(session.Root), document);
+        ValidateReferenceValues(new ObjectLookup(session.Root), document, requireTargets: !readFromFiles);
         return document;
     }
 }

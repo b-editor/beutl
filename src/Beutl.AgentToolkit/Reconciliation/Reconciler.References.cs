@@ -9,14 +9,15 @@ public sealed partial class Reconciler
     // A reference (a scene, or a presenter's target) is set through the Expressions form (ReferenceExpression),
     // which resolves its ObjectId against the project at composition time. A direct value on the property cannot
     // resolve that way — the engine would mint a new empty object from it — so any non-null direct value is
-    // rejected here, and the Expressions form (if present) is validated for a resolvable target.
-    private static void ValidateReferenceValues(ObjectLookup liveObjects, JsonNode? node, string path = "$")
+    // rejected here, and the Expressions form (if present) is validated for a resolvable target. requireTargets false
+    // leaves out that last check, for a document read from files: its targets may be objects the same files add.
+    private static void ValidateReferenceValues(ObjectLookup liveObjects, JsonNode? node, bool requireTargets, string path = "$")
     {
         if (node is JsonObject obj)
         {
             foreach (ReferencePropertyDescriptor property in ResolveReferenceProperties(liveObjects, obj))
             {
-                ValidateReferenceExpression(liveObjects, obj, property, path);
+                ValidateReferenceExpression(liveObjects, obj, property, path, requireTargets);
                 if (obj.TryGetPropertyValue(property.Name, out JsonNode? valueNode) && valueNode is not null)
                 {
                     throw new ReconcileException(new ToolError(
@@ -29,14 +30,14 @@ public sealed partial class Reconciler
 
             foreach (KeyValuePair<string, JsonNode?> pair in obj.ToArray())
             {
-                ValidateReferenceValues(liveObjects, pair.Value, $"{path}/{pair.Key}");
+                ValidateReferenceValues(liveObjects, pair.Value, requireTargets, $"{path}/{pair.Key}");
             }
         }
         else if (node is JsonArray array)
         {
             for (int i = 0; i < array.Count; i++)
             {
-                ValidateReferenceValues(liveObjects, array[i], $"{path}[{i}]");
+                ValidateReferenceValues(liveObjects, array[i], requireTargets, $"{path}[{i}]");
             }
         }
     }
@@ -45,7 +46,7 @@ public sealed partial class Reconciler
     // would render empty; validate it against the live project. PropertyPath references are rejected
     // because the toolkit never emits them and detached render snapshots cannot resolve them.
     private static void ValidateReferenceExpression(
-        ObjectLookup liveObjects, JsonObject obj, ReferencePropertyDescriptor property, string path)
+        ObjectLookup liveObjects, JsonObject obj, ReferencePropertyDescriptor property, string path, bool requireTargets)
     {
         if (!obj.TryGetPropertyValue("Expressions", out JsonNode? expressionsNode)
             || expressionsNode is not JsonObject expressions
@@ -103,6 +104,9 @@ public sealed partial class Reconciler
                 expressionPath,
                 $"Set Expressions.{property.Name} = {{\"ObjectId\": \"<guid>\"}} without a PropertyPath."));
         }
+
+        if (!requireTargets)
+            return;
 
         ICoreObject? target = liveObjects.FindReference(objectId);
         if (target is null || !property.ReferencedType.IsInstanceOfType(target))

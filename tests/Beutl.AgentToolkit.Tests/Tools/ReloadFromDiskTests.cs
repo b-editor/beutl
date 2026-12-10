@@ -1,6 +1,7 @@
 ﻿using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -39,6 +40,40 @@ public sealed class ReloadFromDiskTests
             Assert.That(((SolidColorBrush)shape.Fill.Value!).Color.Value, Is.EqualTo(Colors.Blue));
             Assert.That(shape.Fill.Value!.Id.Value, Is.EqualTo(fill.Id.Value));
             Assert.That(shape.FilterEffect.Value, Is.TypeOf<Blur>());
+        });
+    }
+
+    // The files may add an object and a reference to it at once, as a presenter of a brush they add. Opening them takes
+    // both, and so does a reload, though the open copy holds neither before it.
+    [Test]
+    public void Reload_takes_a_reference_to_an_object_the_same_files_add()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var shape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } };
+        element.AddObject(shape);
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+
+        Scene written = CoreSerializer.RestoreFromUri<Scene>(scene.Uri!);
+        Element writtenElement = written.Children.Single();
+        var shared = new SolidColorBrush(Colors.Blue);
+        writtenElement.AddObject(new RectShape { Fill = { Value = shared } });
+        var presenter = new BrushPresenter();
+        presenter.Target.Expression = new ReferenceExpression<Brush?>(shared.Id.Value);
+        ((RectShape)writtenElement.Objects[0]).Fill.Value = presenter;
+        CoreSerializer.StoreToUri(written, written.Uri!);
+
+        using var session = new AgentToolkitTestSession(scene);
+        ToolResult<ReloadFromDiskResponse> result = session.CreateEditTools().ReloadFromDisk();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(element.Objects, Has.Count.EqualTo(2));
+            Assert.That(shape.Fill.Value, Is.TypeOf<BrushPresenter>());
+            Assert.That((((BrushPresenter)shape.Fill.Value!).Target.Expression as ReferenceExpression<Brush?>)?.ObjectId,
+                Is.EqualTo(shared.Id.Value));
+            Assert.That(((RectShape)element.Objects[1]).Fill.Value?.Id.Value, Is.EqualTo(shared.Id.Value));
         });
     }
 
