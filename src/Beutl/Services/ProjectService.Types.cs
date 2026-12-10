@@ -36,6 +36,9 @@ public partial class ProjectService
 
         // The session was unloaded and its unsaved changes were thrown away.
         Discarded,
+
+        // The session was loaded without becoming the one the editor shows.
+        Loaded,
     }
 
     // Published once a transition has changed a session.

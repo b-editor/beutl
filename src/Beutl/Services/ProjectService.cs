@@ -539,6 +539,7 @@ public sealed partial class ProjectService
                 {
                     target = LoadSession(CoreSerializer.RestoreFromUri<Project>(projectUri));
                     _logger.LogInformation("Loaded project without activating it. File: {File}", file);
+                    PublishTransitionCommitted(new ProjectTransitionCommit(ProjectSessionChange.Loaded, target));
                 }
 
                 usage?.Complete("skipped");

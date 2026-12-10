@@ -9,7 +9,8 @@ namespace Beutl.Services;
 
 // The version control of the window's projects: a coordinator for each loaded project, which keeps tracking that
 // project's repository with its own watcher while another project is active, and one more waiting to claim the next
-// project that becomes active. The window's menus and title bar act on the coordinator of the active project.
+// project that becomes active or is loaded in the background. The window's menus and title bar act on the coordinator
+// of the active project.
 internal sealed class VersionControlCoordinators :
     IProjectVersionControlCoordinator,
     IProjectVersionControlSession,
