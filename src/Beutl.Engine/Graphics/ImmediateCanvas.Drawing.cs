@@ -448,11 +448,16 @@ public partial class ImmediateCanvas
 
         if (pen != null && pen.Thickness > 0)
         {
-            ConfigureStrokePaint(rect, pen);
-
             using SKPath strokePath = PenHelper.CreateStrokePath(skPath, pen, rect);
-            Canvas.DrawPath(strokePath, SharedStrokePaint);
+            DrawStrokePath(strokePath, rect, pen);
         }
+    }
+
+    // Draws a stroke PenHelper.CreateStrokePath made, with the pen's brush laid out on the bounds of the path it follows.
+    internal void DrawStrokePath(SKPath strokePath, Rect bounds, Pen.Resource pen)
+    {
+        ConfigureStrokePaint(bounds, pen);
+        Canvas.DrawPath(strokePath, SharedStrokePaint);
     }
 
     public void DrawGeometry(Geometry.Resource geometry, Brush.Resource? fill, Pen.Resource? pen)

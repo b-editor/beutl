@@ -156,13 +156,20 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                 ];
             }
 
+            // A callback that keeps work across frames learns whether its targets changed from what the nodes below
+            // recorded. They have recorded by now, since recording walks children first, and nothing has run yet.
+            RenderInputStamp? inputStamp = AnyReusesWorkForUnchangedInput(items)
+                ? RenderInputStamp.CaptureInputs(this)
+                : null;
             IReadOnlyList<RenderFragmentHandle> current = RecordEffectItems(
                 context,
                 items,
                 effectInputs,
                 resolvedWorkingScalePolicy,
                 outputScale,
-                maxWorkingScale);
+                maxWorkingScale,
+                inputStamp,
+                inputStamp?.WithNode(this));
             context.PublishRange(current);
             recordingContext.TransferResources();
         }
@@ -170,6 +177,20 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
         {
             recordingContext.Dispose();
         }
+    }
+
+    private static bool AnyReusesWorkForUnchangedInput(IReadOnlyList<IFEItem> items)
+    {
+        for (int index = 0; index < items.Count; index++)
+        {
+            if (items[index] is IFEItem_Custom custom
+                && custom.Options.HasFlag(CustomFilterEffectOptions.ReusesWorkForUnchangedInput))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool AnyInputRequiresIsolation(IReadOnlyList<RenderFragmentHandle> inputs)
@@ -191,7 +212,9 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
         IReadOnlyList<RenderFragmentHandle> effectInputs,
         FilterEffectWorkingScalePolicy resolvedWorkingScalePolicy,
         float outputScale,
-        float maxWorkingScale)
+        float maxWorkingScale,
+        RenderInputStamp? inputStamp,
+        RenderInputStamp? nodeStamp)
     {
         // An effect accessing the composition target is ordered target work. Keep its suffix together,
         // including continuation-owned branches, so none of it runs outside the declared access boundary.
@@ -255,7 +278,10 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
                     outputScale,
                     maxWorkingScale,
                     pendingWorkingScalePolicy),
-                effectItems);
+                effectItems,
+                // Past the node's own earlier items, what a segment receives also depends on their settings.
+                ReferenceEquals(current, effectInputs) ? inputStamp : null,
+                nodeStamp);
             try
             {
                 Rect segmentOutputBounds = segment.Bounds;

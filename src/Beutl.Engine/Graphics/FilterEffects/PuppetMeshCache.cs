@@ -16,6 +16,11 @@ internal sealed class PuppetMeshCache
     private Point[]? _anchors;
     private (PuppetMesh Mesh, PuppetDeformer Deformer)? _prepared;
     private (PuppetDeformer Deformer, Size Size, Point[] Targets, Vector2[] Result)? _lastSolve;
+    // What the source held when the mesh was made, as the renderer identifies it, or null when it could not tell.
+    private object? _identity;
+
+    /// <summary>How many times the source was sampled to find its coverage. Tests read it.</summary>
+    internal int MaskSamples { get; private set; }
 
     // A solve depends only on the mesh, the size and the destinations, and never starts from an earlier frame.
     public Vector2[] Deform(PuppetDeformer deformer, Size size, Point[] targets)
@@ -29,16 +34,32 @@ internal sealed class PuppetMeshCache
         return result;
     }
 
-    public (PuppetMesh Mesh, PuppetDeformer Deformer)? GetOrCreate(EffectTarget source, Point[] anchors)
+    /// <param name="source">The materialized input.</param>
+    /// <param name="anchors">The pins' rest positions.</param>
+    /// <param name="identity">
+    /// What the source holds (<see cref="CustomFilterEffectContext.GetInputIdentity()"/>), or <see langword="null"/>
+    /// when the renderer cannot tell. A source that holds what it held is not sampled, since sampling reads it back
+    /// from the GPU. Another one is still compared by its coverage, which a video under the pins keeps from frame to
+    /// frame.
+    /// </param>
+    public (PuppetMesh Mesh, PuppetDeformer Deformer)? GetOrCreate(EffectTarget source, Point[] anchors, object? identity = null)
     {
         Size size = source.Bounds.Size;
+        if (identity != null && identity.Equals(_identity) && _size == size && anchors.AsSpan().SequenceEqual(_anchors))
+            return _prepared;
+
         float scale = source.Placement.Scale.Value;
         PixelSize maskSize = CalculateMaskSize(size, scale, AnalysisLongestSide);
         using Bitmap mask = SampleMask(source, maskSize);
+        MaskSamples++;
         if (_size == size && _maskSize == maskSize && anchors.AsSpan().SequenceEqual(_anchors)
             && _coverage is { } cachedCoverage && HasCoverage(mask, cachedCoverage))
+        {
+            _identity = identity;
             return _prepared;
+        }
 
+        _identity = identity;
         _size = size;
         _maskSize = maskSize;
         _anchors = anchors;

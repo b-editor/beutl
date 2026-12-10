@@ -226,9 +226,15 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
                         && !node.HasChanges
                         && !node.Cache.IsDisposed;
         bool cacheDisabled = Request.Options.CachePolicy.IsEnabled && !transaction.IsRenderCacheEnabled;
+        bool undetermined = transaction.DisablesRenderCache;
         ImmutableArray<RenderFragmentReference> outputs = transaction.Commit();
         if (cacheDisabled)
             Request.DisableCacheForOutputs(outputs);
+        if (undetermined)
+        {
+            foreach (RenderFragmentReference output in outputs)
+                output.MarkUndetermined();
+        }
         if (canCache)
             QueueCacheCandidates(node, outputs);
         return outputs;

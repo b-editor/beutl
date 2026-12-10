@@ -23,7 +23,7 @@ public sealed partial class Puppet
         if (!EffectEditingFrames.HasArea(bounds) || !source.IsMaterialized) return;
 
         state.Editing?.Capture(bounds);
-        if (state.Cache.GetOrCreate(source, state.Rest) is not { } prepared) return;
+        if (state.Cache.GetOrCreate(source, state.Rest, context.GetInputIdentity()) is not { } prepared) return;
 
         (PuppetMesh mesh, PuppetDeformer deformer) = prepared;
         Vector2[] deformed = state.Cache.Deform(deformer, bounds.Size, state.Positions);
@@ -79,6 +79,8 @@ public sealed partial class Puppet
     {
         private readonly PuppetMeshCache _meshCache = new();
 
+        internal PuppetMeshCache MeshCache => _meshCache;
+
         protected override void ApplyTo(FilterEffectContext context)
         {
             EffectEditingFrames.Pending? editing = null;
@@ -117,11 +119,15 @@ public sealed partial class Puppet
             if (moves)
             {
                 // Alpha topology and displaced bounds are determined from the full, materialized input.
-                context.CustomEffect(state, Apply);
+                context.CustomEffect(state, Apply, CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
             }
             else
             {
-                context.CustomEffect(state, Apply, static (_, bounds) => bounds);
+                context.CustomEffect(
+                    state,
+                    Apply,
+                    static (_, bounds) => bounds,
+                    CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
             }
         }
 

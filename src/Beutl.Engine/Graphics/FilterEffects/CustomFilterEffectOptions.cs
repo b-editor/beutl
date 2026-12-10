@@ -20,4 +20,11 @@ internal enum CustomFilterEffectOptions
     KeepsPlacement = 4,
     /// <summary>The callback can read existing raster placements, including their device-pixel aprons.</summary>
     AcceptsMaterializedTargets = 8,
+    /// <summary>
+    /// What the callback leaves follows from its targets and its data alone, and it keeps work from one frame to the
+    /// next for targets whose <see cref="CustomFilterEffectContext.GetInputIdentity"/> is the one they had. The
+    /// recording then stamps the nodes the targets are made from, and a later callback with this option still learns
+    /// whether its targets changed.
+    /// </summary>
+    ReusesWorkForUnchangedInput = 16,
 }

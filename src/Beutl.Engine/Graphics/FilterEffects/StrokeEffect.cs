@@ -47,7 +47,9 @@ public partial class StrokeEffect : FilterEffect
     // the content's bounds is cut where the output ends. A star's 36 degree points lose next to nothing.
     private const float MiterReach = 3;
 
-    private static Rect TransformBounds((Point Offset, Pen.Resource? Pen) data, Rect rect)
+    private static Rect TransformBounds(
+        (Point Offset, Pen.Resource? Pen, TargetAnalysisCache<StrokeOutline> Outlines) data,
+        Rect rect)
     {
         Rect borderBounds = PenHelper.GetBounds(rect, data.Pen);
         if (data.Pen is { StrokeJoin: StrokeJoin.Miter } pen)
@@ -65,7 +67,9 @@ public partial class StrokeEffect : FilterEffect
             Math.Abs(data.Offset.X), Math.Abs(data.Offset.Y)));
     }
 
-    private static void Apply((Point Offset, Pen.Resource? Pen) data, CustomFilterEffectContext context)
+    private static void Apply(
+        (Point Offset, Pen.Resource? Pen, TargetAnalysisCache<StrokeOutline> Outlines) data,
+        CustomFilterEffectContext context)
     {
         if (data.Pen is { } pen)
         {
@@ -73,12 +77,16 @@ public partial class StrokeEffect : FilterEffect
             {
                 EffectTarget target = context.Targets[i];
                 RenderTarget srcRenderTarget = target.RenderTarget!;
-                using Bitmap src = srcRenderTarget.SnapshotAlpha();
-
-                // The contour path is device px; map to logical (/ w) for logical pen width/offset.
                 float w = context.WorkingScale;
-                using SKPath borderPath = ContourPaths.CreateOutline(src);
-                if (w != 1f) borderPath.Transform(SKMatrix.CreateScale(1f / w, 1f / w));
+                // The stroke follows the outline of the target's alpha. It is traced only for a pen that paints, and not
+                // again while the renderer can tell the target holds what it held.
+                StrokeOutline? outline = pen.Thickness > 0
+                    ? data.Outlines.GetOrAnalyze(i, context.GetInputIdentity(i), () =>
+                    {
+                        using Bitmap alpha = srcRenderTarget.SnapshotAlpha();
+                        return StrokeOutline.Trace(alpha, w);
+                    })
+                    : null;
 
                 // The output grows by whole device pixels, so the content is copied pixel for pixel and stays where
                 // it is.
@@ -106,9 +114,12 @@ public partial class StrokeEffect : FilterEffect
                         target.Draw(newCanvas);
                     }
 
-                    using (newCanvas.PushTransform(Matrix.CreateTranslation(data.Offset.X, data.Offset.Y)))
+                    if (outline != null)
                     {
-                        newCanvas.DrawSKPath(borderPath, pen);
+                        using (newCanvas.PushTransform(Matrix.CreateTranslation(data.Offset.X, data.Offset.Y)))
+                        {
+                            newCanvas.DrawStrokePath(outline.GetStroke(pen), outline.Bounds, pen);
+                        }
                     }
 
                     if (strokeBeneath)
@@ -120,18 +131,31 @@ public partial class StrokeEffect : FilterEffect
                 newTarget.ContentBounds = target.ContentBounds is { } content ? TransformBounds(data, content) : null;
                 context.Targets[i] = newTarget;
             }
+
+            data.Outlines.Trim(context.Targets.Count);
+        }
+        else
+        {
+            data.Outlines.Trim(0);
         }
     }
 
     public new partial class Resource
     {
+        // Lives as long as the resource, so a caption that stays the same is outlined once rather than every frame.
+        private readonly TargetAnalysisCache<StrokeOutline> _outlines = new();
+
+        internal TargetAnalysisCache<StrokeOutline> Outlines => _outlines;
+
         protected override void ApplyTo(FilterEffectContext context)
         {
             context.CustomEffect(
-                (Offset, Pen),
+                (Offset, Pen, _outlines),
                 Apply,
                 TransformBounds,
-                CustomFilterEffectOptions.KeepsPlacement);
+                CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
         }
+
+        partial void PostDispose(bool disposing) => _outlines.Dispose();
     }
 }

@@ -97,6 +97,18 @@ public sealed partial class FilterEffectExecutor : IDisposable
         set => _settings = _settings with { ExecutionContext = value };
     }
 
+    /// <summary>
+    /// What the targets were made from, with the stamp of the node that records the effect, when the renderer vouches
+    /// for it, or <see langword="null"/>. It reaches the callbacks of <see cref="Apply(FilterEffectContext)"/> that keep
+    /// work across frames (<see cref="CustomFilterEffectOptions.ReusesWorkForUnchangedInput"/>), up to the first
+    /// callback without that option, and no executor a callback starts.
+    /// </summary>
+    /// <remarks>
+    /// A callback that the effect's first item runs receives the node's inputs as they are, so it is given the stamp of
+    /// the inputs (<see cref="FilterEffectContext.InputStamp"/>), which the effect's own settings leave alone.
+    /// </remarks>
+    internal CustomEffectInputSource? InputSource { get; set; }
+
     public SKImageFilterBuilder Builder { get; }
 
     public EffectTargets CurrentTargets { get; }
@@ -216,8 +228,11 @@ public sealed partial class FilterEffectExecutor : IDisposable
         context.PrepareStandaloneResourcesForExecution();
 
         IReadOnlyList<IFEItem> items = context.GetOrderedItems();
+        CustomEffectInputSource? inputSource = InputSource;
         for (int index = 0; index < items.Count; index++)
         {
+            // Nothing has acted on the targets yet, so they hold the inputs as the nodes below recorded them.
+            bool first = index == 0;
             if (index == context._items.Count && context._renderTimeItems.Count > 0)
             {
                 Flush(false);
@@ -241,8 +256,19 @@ public sealed partial class FilterEffectExecutor : IDisposable
                     AlignedPlacement? placement = Flush(force: true, callbackOptions: custom.Options);
                     if (CurrentTargets.Count == 0) return;
                     bool controlsContinuation = custom.Options.HasFlag(CustomFilterEffectOptions.ControlsContinuation);
-                    RunCustomEffectItem(custom, controlsContinuation ? items.Skip(index + 1).ToArray() : null, placement);
+                    bool reusesWork = custom.Options.HasFlag(CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
+                    CustomEffectInputSource? source = reusesWork ? inputSource : null;
+                    if (source is not null && first && context.InputStamp is { } inputStamp)
+                        source = source with { Stamp = inputStamp };
+                    RunCustomEffectItem(
+                        custom,
+                        controlsContinuation ? items.Skip(index + 1).ToArray() : null,
+                        placement,
+                        source);
                     if (controlsContinuation) return;
+                    // What any other callback leaves need not follow from the recording.
+                    if (!reusesWork)
+                        inputSource = null;
                     break;
                 case FEItem_ShaderGraph graph:
                     Flush(false);
@@ -318,13 +344,20 @@ public sealed partial class FilterEffectExecutor : IDisposable
             : item.TransformBounds(bounds.Translate(offset)).Translate(-offset);
 
     /// <summary>Hands the materialized targets to author code, and re-anchors what it left behind.</summary>
-    private void RunCustomEffectItem(IFEItem_Custom custom, IFEItem[]? continuation, AlignedPlacement? placement)
+    private void RunCustomEffectItem(
+        IFEItem_Custom custom,
+        IFEItem[]? continuation,
+        AlignedPlacement? placement,
+        CustomEffectInputSource? inputSource)
     {
         _customEffectBoundaryMaterialized = true;
         PartBounds[]? parts = CapturePartBounds();
 
         RenderExecutionContext? execution = ExecutionContext?.CreateCallbackScope(WorkingScale, custom);
         var customContext = new CustomFilterEffectContext(CurrentTargets, _settings with { ExecutionContext = execution });
+        // A target that lost content for want of a buffer holds less than its recording describes.
+        if (_settings.RenderTargetLeaseSession?.ContentDropObserved != true)
+            customContext.InputSource = inputSource;
         if (continuation is not null)
             customContext.Continuation = new FilterEffectContinuation(customContext, continuation);
         if (execution is { CanAccessTarget: true })

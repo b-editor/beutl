@@ -36,28 +36,11 @@ internal sealed partial class RenderCacheResolver
                 RenderFragmentReference f = fragments[i];
                 ImmutableArray<RenderFragmentReference> inputs = f.Inputs;
 
-                bool raw = f.Kind is RenderFragmentKind.RawTargetScope or RenderFragmentKind.RawTargetCommand
-                           || (f.Kind == RenderFragmentKind.FilterEffectSegment
-                               && !FilterEffectSegmentDirectReplaySupport.CanMaterialize(f));
+                bool raw = RenderFragmentTargetDependencies.IsRawTargetWork(f);
 
-                bool ext;
-                if (f.Kind == RenderFragmentKind.Layer)
-                {
-                    // A finite Layer owns a fresh transparent target. Target operations below it are
-                    // self-contained inputs to the resulting value, not dependencies on the caller's target token.
-                    ext = false;
-                }
-                else
-                {
-                    ext = f.Kind is RenderFragmentKind.TargetCapture
-                        or RenderFragmentKind.BuiltInBackdropCapture
-                        or RenderFragmentKind.TargetCommand
-                        or RenderFragmentKind.RawTargetCommand
-                        or RenderFragmentKind.TargetLayerScope
-                        or RenderFragmentKind.RawTargetScope
-                        || (f.Kind == RenderFragmentKind.TargetScope
-                            && ((TargetScopeRenderFragmentPayload)f.Payload!).Description.IsValueReplayMap is false);
-                }
+                // A finite Layer owns a fresh transparent target. Target operations below it are
+                // self-contained inputs to the resulting value, not dependencies on the caller's target token.
+                bool ext = f.Kind != RenderFragmentKind.Layer && RenderFragmentTargetDependencies.DependsOnTarget(f);
 
                 bool maskBlend = f.Kind == RenderFragmentKind.Blend
                                  && ((BlendRenderFragmentPayload)f.Payload!).BlendMode

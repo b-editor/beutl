@@ -262,6 +262,7 @@ internal sealed partial class RenderRequestExecutor
                             targets,
                             builder,
                             fragment.EffectiveScale.Value);
+                        executor.InputSource = ResolveCustomEffectInputSource(fragment, effectContext);
                         ApplyFilterEffects(
                             executor,
                             effectContext,
@@ -329,6 +330,43 @@ internal sealed partial class RenderRequestExecutor
                 foreach (RenderFragmentReference input in fragment.Inputs)
                     CompleteFragmentUse(input);
             }
+        }
+
+        /// <summary>
+        /// What a segment's inputs were made from, for the callbacks that keep work across frames, or
+        /// <see langword="null"/> when no callback asks or their recording does not determine them.
+        /// </summary>
+        /// <remarks>
+        /// The stamp holds what the nodes below recorded. It covers neither a backdrop nor any other target the inputs
+        /// read, nor a callback that does not declare that it follows from its targets and data, nor what a node kept
+        /// out of the render cache, so inputs that hold one get none. Neither does a request that already dropped
+        /// content for want of a buffer.
+        /// </remarks>
+        private CustomEffectInputSource? ResolveCustomEffectInputSource(
+            RenderFragmentReference fragment,
+            FilterEffectContext program)
+        {
+            if (program.NodeStamp is not { } stamp
+                || PreviewAllocationDropObserved
+                || fragment.IsUndetermined)
+            {
+                return null;
+            }
+
+            foreach (RenderFragmentReference input in fragment.Inputs)
+            {
+                if (!RenderFragmentTargetDependencies.IsDeterminedByRecording(input))
+                    return null;
+            }
+
+            return new CustomEffectInputSource(
+                stamp,
+                _options.Intent,
+                _options.Purpose,
+                _options.OutputScale,
+                _options.MaxWorkingScale,
+                _options.FusionMode,
+                _programCacheContext);
         }
 
         /// <summary>
