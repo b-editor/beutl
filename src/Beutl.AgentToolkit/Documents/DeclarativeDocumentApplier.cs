@@ -24,6 +24,10 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // whose own ancestry cannot supply the Uri their relative file sources were written against.
     private Uri? _documentBaseUri;
 
+    // Set when the document was read from the scene's files: an element new to the open copy then keeps the file it was
+    // read from, as a file beside it would make the scene load the element twice once saved.
+    internal bool KeepsIncomingElementFiles { get; init; }
+
     public void Apply(CoreObject root, JsonObject document)
     {
         _documentBaseUri = ResolveBaseUri(root);
@@ -691,6 +695,21 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         }
 
         element.Uri = UriHelper.CreateFromPath(path);
+    }
+
+    // The element file the incoming element was read from, unless another element of the scene uses it. Like
+    // AssignNewElementUri, it reads nothing from the filesystem.
+    private static bool TryKeepIncomingElementUri(Scene scene, Element element, Uri? incoming)
+    {
+        if (incoming is not { IsFile: true }
+            || !incoming.LocalPath.EndsWith($".{EditorConstants.ElementFileExtension}", StringComparison.OrdinalIgnoreCase)
+            || scene.Children.Any(item => item.Uri?.LocalPath == incoming.LocalPath))
+        {
+            return false;
+        }
+
+        element.Uri = UriHelper.CreateFromPath(incoming.LocalPath);
+        return true;
     }
 
     private static bool IdentityMatches(CoreObject current, JsonObject desired)

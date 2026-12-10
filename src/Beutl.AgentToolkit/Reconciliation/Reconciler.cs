@@ -147,16 +147,18 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         return ApplyFromCurrent(session, () => resolve(session.Documents.Read(session.Root)), DefaultHistoryName, cancellationToken);
     }
 
+    // readFromFiles says the desired document was read from the scene's own files; see DocumentAdapter.Write.
     internal ReconcileResult ApplyFromCurrent(
         IEditingSession session,
         Func<(JsonObject Desired, IReadOnlySet<Guid>? KnownNewIds)> resolve,
         string historyName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool readFromFiles = false)
     {
         return session.EditOnSession(() =>
         {
             (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
-            return ApplyCore(session, desired, knownNewIds, historyName: historyName);
+            return ApplyCore(session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles);
         }, cancellationToken);
     }
 
@@ -184,7 +186,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         JsonObject desired,
         IReadOnlySet<Guid>? knownNewIds,
         Func<ReconcilePlan, ToolError?>? validate = null,
-        string historyName = DefaultHistoryName)
+        string historyName = DefaultHistoryName,
+        bool readFromFiles = false)
     {
         JsonObject desiredDocument = PrepareDesired(session, desired);
         ReconcilePlan plan = PlanPrepared(session, desiredDocument, knownNewIds);
@@ -197,7 +200,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         session.History.ExecuteInTransaction(
             () =>
             {
-                session.Documents.Write(session.Root, desiredDocument);
+                session.Documents.Write(session.Root, desiredDocument, readFromFiles);
                 if (session.Root is Scene scene)
                 {
                     ProjectOperations.NormalizeSidecarUrisWithinProject(scene);

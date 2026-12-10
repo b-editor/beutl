@@ -124,7 +124,8 @@ internal sealed partial class DeclarativeDocumentApplier
                         element.AccentColor.Value = ElementAccentColorGenerator.GenerateColor(contentType.FullName ?? contentType.Name);
                     }
 
-                    AssignNewElementUri(scene, element);
+                    if (!KeepsIncomingElementFiles || !TryKeepIncomingElementUri(scene, element, incomingBaseUri))
+                        AssignNewElementUri(scene, element);
                 }
                 else
                 {

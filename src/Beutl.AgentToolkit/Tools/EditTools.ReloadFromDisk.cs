@@ -54,7 +54,7 @@ public sealed partial class EditTools
                 HashSet<Guid> newIds = CollectionReconciler.CollectIds(desired);
                 newIds.ExceptWith(CollectionReconciler.CollectIds(current));
                 return (desired, newIds);
-            }, ReloadFromDiskHistoryName, cancellationToken);
+            }, ReloadFromDiskHistoryName, cancellationToken, readFromFiles: true);
 
             return new ReloadFromDiskResponse(
                 sceneId, file.LocalPath, result.Plan.ChangeCount, result.Plan.Operations, quiet ? null : result.Plan.Changes);
