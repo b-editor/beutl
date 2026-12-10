@@ -61,6 +61,11 @@ internal sealed class ExtrusionRoof
     /// at that size. Each runs as the outline's rings do, with the area on its left as the canvas shows it. Null when
     /// a part of the front there does not close or lies nearer the outline than the full size.
     /// </summary>
+    /// <remarks>
+    /// A ring that runs as a hole and lies in no ring that runs as an outer one is where the front turned over on
+    /// itself. It encloses nothing, so it is left out, and its tops are not numbers, as those of a front that lost
+    /// its way are.
+    /// </remarks>
     public List<int[]>? TopRings { get; }
 
     /// <summary>
@@ -191,6 +196,9 @@ internal sealed class ExtrusionRoof
         private int _query;
 
         private readonly int _edgeCount;
+
+        // The sign of the area an outer ring encloses, as the corners run it.
+        private readonly int _outerSign;
         private int _performed;
         private int _budget = int.MaxValue;
 
@@ -218,6 +226,9 @@ internal sealed class ExtrusionRoof
                     continue;
 
                 ExtrusionRing ring = outline.Rings[r];
+                if (_outerSign == 0 && !ring.IsHole)
+                    _outerSign = Math.Sign(SignedArea(_points.AsSpan(ring.Start, ring.Count)));
+
                 int first = _corners.Count;
                 for (int i = 0; i < ring.Count; i++)
                 {
@@ -353,6 +364,8 @@ internal sealed class ExtrusionRoof
             }
 
             TopRings = FollowTopRings(topOf);
+            if (TopRings != null)
+                LeaveOutTurnedRings(TopRings);
 
             // An offset reaches no point sooner than the outline lies from it. A node that claims otherwise comes
             // from a front that lost its way there, and is left out with the arcs that end at it.
@@ -366,7 +379,7 @@ internal sealed class ExtrusionRoof
 
             for (int i = 0; i < Tops.Count; i++)
             {
-                if (!IsClear(Tops[i].X, Tops[i].Y, _size - slack))
+                if (!float.IsNaN(Tops[i].X) && !IsClear(Tops[i].X, Tops[i].Y, _size - slack))
                 {
                     Tops[i] = new Vector2(float.NaN, float.NaN);
                     TopRings = null;
@@ -374,6 +387,71 @@ internal sealed class ExtrusionRoof
             }
 
             return true;
+        }
+
+        // Leaves out the rings that run as holes and lie in no ring that runs as an outer one: the front turned over on
+        // itself there. A ring narrower than what counts as nothing has no way it runs, as where a strip twice the size
+        // wide closes at the size, and stays.
+        private void LeaveOutTurnedRings(List<int[]> rings)
+        {
+            List<Vector2[]> outer = [.. rings
+                .Where(ring => ring.Length >= 3)
+                .Select(ring => ring.Select(top => Tops[top]).ToArray())
+                .Where(points => Math.Sign(SignedArea(points)) == _outerSign)];
+            rings.RemoveAll(ring =>
+            {
+                if (ring.Length < 3)
+                    return false;
+
+                Vector2[] points = [.. ring.Select(top => Tops[top])];
+                double area = SignedArea(points);
+                if (Math.Sign(area) == _outerSign
+                    || Math.Abs(area) <= _closeEnough * Perimeter(points)
+                    || outer.Any(other => Contains(other, points[0])))
+                {
+                    return false;
+                }
+
+                foreach (int top in ring)
+                    Tops[top] = new Vector2(float.NaN, float.NaN);
+                return true;
+            });
+        }
+
+        private static double SignedArea(ReadOnlySpan<Vector2> ring)
+        {
+            double area = 0;
+            for (int i = 0; i < ring.Length; i++)
+            {
+                Vector2 a = ring[i], b = ring[(i + 1) % ring.Length];
+                area += ((double)a.X * b.Y) - ((double)b.X * a.Y);
+            }
+
+            return area;
+        }
+
+        private static double Perimeter(Vector2[] ring)
+        {
+            double length = 0;
+            for (int i = 0; i < ring.Length; i++)
+                length += Vector2.Distance(ring[i], ring[(i + 1) % ring.Length]);
+            return length;
+        }
+
+        private static bool Contains(Vector2[] ring, Vector2 point)
+        {
+            bool inside = false;
+            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+            {
+                Vector2 a = ring[i], b = ring[j];
+                if ((a.Y > point.Y) != (b.Y > point.Y)
+                    && point.X < a.X + ((double)(b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y)))
+                {
+                    inside = !inside;
+                }
+            }
+
+            return inside;
         }
 
         // The rings the corners alive at the full size make along the front, or null when one of them does not lead

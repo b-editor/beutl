@@ -145,23 +145,16 @@ internal sealed class ExtrusionBevel
         if (ExtrusionRoof.Create(outline, all, size) is not { TopRings: { } rings } roof)
             return false;
 
-        // Less than three points enclose nothing.
-        List<Vector2[]> fronts = [.. rings.Where(ring => ring.Length >= 3).Select(ring => ring.Select(top => roof.Tops[top]).ToArray())];
-        ExtrusionRing first = outline.Rings.First(ring => !ring.IsHole);
-        int outer = Math.Sign(SignedArea(outline.Points.AsSpan(first.Start, first.Count)));
-        List<Vector2[]> outerFronts = [.. fronts.Where(front => Math.Sign(SignedArea(front)) == outer)];
-
         using var builder = new SKPathBuilder { FillType = SKPathFillType.Winding };
-        foreach (Vector2[] ring in fronts)
+        foreach (int[] ring in rings)
         {
-            // A ring of the front runs as the outline's ring it came from, so one that runs as a hole and lies in no
-            // ring that runs as an outer ring is where the front turned over on itself, which encloses nothing.
-            if (Math.Sign(SignedArea(ring)) != outer && !outerFronts.Any(front => Contains(front, ring[0])))
+            // Less than three points enclose nothing.
+            if (ring.Length < 3)
                 continue;
 
-            builder.MoveTo(ring[0].X, ring[0].Y);
+            builder.MoveTo(roof.Tops[ring[0]].X, roof.Tops[ring[0]].Y);
             for (int i = 1; i < ring.Length; i++)
-                builder.LineTo(ring[i].X, ring[i].Y);
+                builder.LineTo(roof.Tops[ring[i]].X, roof.Tops[ring[i]].Y);
             builder.Close();
         }
 
@@ -172,34 +165,6 @@ internal sealed class ExtrusionBevel
         // The rings may touch where the front split at the size, which the union resolves.
         inner = ExtrusionOutline.Create(path);
         return inner != null;
-    }
-
-    private static double SignedArea(ReadOnlySpan<Vector2> ring)
-    {
-        double area = 0;
-        for (int i = 0; i < ring.Length; i++)
-        {
-            Vector2 a = ring[i], b = ring[(i + 1) % ring.Length];
-            area += ((double)a.X * b.Y) - ((double)b.X * a.Y);
-        }
-
-        return area;
-    }
-
-    private static bool Contains(Vector2[] ring, Vector2 point)
-    {
-        bool inside = false;
-        for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
-        {
-            Vector2 a = ring[i], b = ring[j];
-            if ((a.Y > point.Y) != (b.Y > point.Y)
-                && point.X < a.X + ((double)(b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y)))
-            {
-                inside = !inside;
-            }
-        }
-
-        return inside;
     }
 
     // Where the offset cannot be followed: the area farther than the size from the outline's rings, each outer ring
