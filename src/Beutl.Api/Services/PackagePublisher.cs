@@ -1,9 +1,9 @@
 ﻿using System.IO.Compression;
-using System.Net;
 using System.Net.Http.Headers;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using NuGet.Packaging;
+using NuGet.Versioning;
 using Refit;
 
 namespace Beutl.Api.Services;
@@ -38,7 +38,7 @@ internal sealed class PackagePublishException(PackagePublishFailure failure, str
 }
 
 // Publishes a release to the Beutl Store with the signed-in user's session, never with a key of its own
-// (b-editor/beutl#5388). The Store adds releases only to projects that already exist.
+// (b-editor/beutl#5388). The Store adds releases only to projects that already exist; StoreProjects creates a missing one.
 internal static class PackagePublisher
 {
     // The Store's limit for one archive.
@@ -46,8 +46,6 @@ internal static class PackagePublisher
 
     internal static string DashboardUrl(string packageId)
         => $"{BeutlApiApplication.BaseUrl}/dashboard/developer/projects/{Uri.EscapeDataString(packageId)}";
-
-    internal static string NewProjectUrl => $"{BeutlApiApplication.BaseUrl}/dashboard/developer/new/project";
 
     internal static async Task<PackageToPublish> ReadAsync(string path, CancellationToken cancellationToken)
     {
@@ -91,42 +89,12 @@ internal static class PackagePublisher
         return new PackageToPublish(archive, package);
     }
 
-    // Asks the Store whether the user can add this release, so that a refusal comes back without uploading the archive.
-    // The Store checks again when it is sent.
-    internal static async Task CheckAsync(BeutlApiApplication app, PackageToPublish package,
-        CancellationToken cancellationToken)
+    // Refuses a version the project already has, so that the refusal comes back without uploading the archive. The Store
+    // checks again when it is sent.
+    internal static void RequireNewVersion(PackageToPublish package, IEnumerable<string> versions)
     {
-        AuthenticatedUser user = await RequireUserAsync(app, cancellationToken).ConfigureAwait(false);
-        PackageResponse project;
-        try
-        {
-            project = await app.Packages.GetPackage(package.Id, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            throw NotFound(package);
-        }
-        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
-        {
-            // The hidden project of another user.
-            throw NotOwner(package);
-        }
-
-        if (!StringComparer.Ordinal.Equals(project.Owner.Id, user.Profile.Id))
-            throw NotOwner(package);
-
-        bool exists;
-        try
-        {
-            await app.Releases.GetRelease(project.Name, package.Version, cancellationToken).ConfigureAwait(false);
-            exists = true;
-        }
-        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            exists = false;
-        }
-
-        if (exists)
+        NuGetVersion version = NuGetVersion.Parse(package.Version);
+        if (versions.Any(existing => NuGetVersion.TryParse(existing, out NuGetVersion? other) && other == version))
             throw VersionExists(package);
     }
 
@@ -147,7 +115,8 @@ internal static class PackagePublisher
         }
     }
 
-    private static async Task<AuthenticatedUser> RequireUserAsync(BeutlApiApplication app, CancellationToken cancellationToken)
+    // The user signed in now, with a token the Store accepts: an expired one is refreshed first.
+    internal static async Task<AuthenticatedUser> RequireUserAsync(BeutlApiApplication app, CancellationToken cancellationToken)
     {
         if (app.AuthenticatedUser.Value is { } user)
         {
@@ -169,19 +138,22 @@ internal static class PackagePublisher
         throw new PackagePublishException(PackagePublishFailure.SignInRequired, "Nobody is signed in to Beutl.");
     }
 
-    private static async Task<PackagePublishException> TranslateAsync(ApiException exception, PackageToPublish package)
+    // The error the Store answered with, or null when its body cannot be read: such an error is told by its status alone.
+    internal static async Task<ApiErrorResponse?> ReadErrorAsync(ApiException exception)
     {
-        ApiErrorCode code = ApiErrorCode.Unknown;
         try
         {
-            code = (await exception.GetContentAsAsync<ApiErrorResponse>().ConfigureAwait(false))?.ErrorCode
-                   ?? ApiErrorCode.Unknown;
+            return await exception.GetContentAsAsync<ApiErrorResponse>().ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // An error that cannot be read is told by its status alone.
+            return null;
         }
+    }
 
+    private static async Task<PackagePublishException> TranslateAsync(ApiException exception, PackageToPublish package)
+    {
+        ApiErrorCode code = (await ReadErrorAsync(exception).ConfigureAwait(false))?.ErrorCode ?? ApiErrorCode.Unknown;
         return code switch
         {
             ApiErrorCode.AuthenticationIsRequired => new PackagePublishException(PackagePublishFailure.SignInRequired,

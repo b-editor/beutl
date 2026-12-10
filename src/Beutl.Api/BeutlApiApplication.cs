@@ -140,6 +140,7 @@ public partial class BeutlApiApplication : IAsyncDisposable
         Releases = RestService.For<IReleasesClient>(_httpClient, RefitSettings);
         Files = RestService.For<IFilesClient>(_httpClient, RefitSettings);
         Storage = RestService.For<IStorageClient>(_httpClient, RefitSettings);
+        DeveloperPackages = RestService.For<IDeveloperPackagesClient>(_httpClient, RefitSettings);
         SettingsSync = RestService.For<ISettingsSyncClient>(_httpClient, new RefitSettings
         {
             ContentSerializer = new SystemTextJsonContentSerializer(SettingsSyncJson.WireOptions),
@@ -174,6 +175,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
     public IFilesClient Files { get; }
 
     internal IStorageClient Storage { get; }
+
+    internal IDeveloperPackagesClient DeveloperPackages { get; }
 
     internal ISettingsSyncClient SettingsSync { get; }
 

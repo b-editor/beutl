@@ -114,6 +114,33 @@ URL이 의심스러우면 열지 않는 것이 좋습니다.</value>
   <data name="Publish_Published" xml:space="preserve">
     <value>{0} {1}을(를) Beutl Store에 게시했습니다.</value>
   </data>
+  <data name="StoreProject_Title" xml:space="preserve">
+    <value>Beutl Store 프로젝트</value>
+  </data>
+  <data name="StoreProject_Created" xml:space="preserve">
+    <value>Beutl Store에 {0}을(를) 만들었습니다. 공개하기 전까지는 비공개로 유지됩니다.</value>
+  </data>
+  <data name="StoreProject_ListingUpdated" xml:space="preserve">
+    <value>{0}의 Store 소개 정보를 업데이트했습니다.</value>
+  </data>
+  <data name="StoreProject_MadePublic" xml:space="preserve">
+    <value>{0}을(를) Beutl Store에 공개했습니다.</value>
+  </data>
+  <data name="StoreProject_MadeHidden" xml:space="preserve">
+    <value>{0}을(를) Beutl Store에서 비공개로 전환했습니다.</value>
+  </data>
+  <data name="StoreProject_ReleaseUpdated" xml:space="preserve">
+    <value>{0}의 릴리스 {1}을(를) 업데이트했습니다.</value>
+  </data>
+  <data name="StoreProject_ReleaseDeleted" xml:space="preserve">
+    <value>{0}의 릴리스 {1}을(를) Beutl Store에서 삭제했습니다.</value>
+  </data>
+  <data name="StoreProject_Deleted" xml:space="preserve">
+    <value>{0}을(를) Beutl Store에서 삭제했습니다.</value>
+  </data>
+  <data name="StoreProject_OpenDashboard" xml:space="preserve">
+    <value>대시보드 열기</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}'이(가) 성공적으로 업데이트되었습니다.</value>
   </data>

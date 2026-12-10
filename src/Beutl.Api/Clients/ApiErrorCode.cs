@@ -102,4 +102,10 @@ public enum ApiErrorCode
     ReleaseVersionAlreadyExists,
 
     StorageQuotaExceeded,
+
+    /// <summary>Another package has the name, or it was published before and stays reserved.</summary>
+    PackageNameUnavailable,
+
+    /// <summary>An uploaded image is not a PNG, JPEG, GIF or WebP file.</summary>
+    InvalidImageFile,
 }

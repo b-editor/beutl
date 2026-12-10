@@ -114,6 +114,33 @@
   <data name="Publish_Published" xml:space="preserve">
     <value>已将 {0} {1} 发布到 Beutl Store。</value>
   </data>
+  <data name="StoreProject_Title" xml:space="preserve">
+    <value>Beutl Store 项目</value>
+  </data>
+  <data name="StoreProject_Created" xml:space="preserve">
+    <value>已在 Beutl Store 中创建 {0}。在公开之前，它会保持隐藏。</value>
+  </data>
+  <data name="StoreProject_ListingUpdated" xml:space="preserve">
+    <value>已更新 {0} 在 Store 中的展示信息。</value>
+  </data>
+  <data name="StoreProject_MadePublic" xml:space="preserve">
+    <value>{0} 现已在 Beutl Store 中公开。</value>
+  </data>
+  <data name="StoreProject_MadeHidden" xml:space="preserve">
+    <value>{0} 现已在 Beutl Store 中隐藏。</value>
+  </data>
+  <data name="StoreProject_ReleaseUpdated" xml:space="preserve">
+    <value>已更新 {0} 的版本 {1}。</value>
+  </data>
+  <data name="StoreProject_ReleaseDeleted" xml:space="preserve">
+    <value>已从 Beutl Store 中删除 {0} 的版本 {1}。</value>
+  </data>
+  <data name="StoreProject_Deleted" xml:space="preserve">
+    <value>已从 Beutl Store 中删除 {0}。</value>
+  </data>
+  <data name="StoreProject_OpenDashboard" xml:space="preserve">
+    <value>打开仪表板</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}' 已成功更新。</value>
   </data>

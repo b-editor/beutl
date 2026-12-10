@@ -12,4 +12,8 @@ public class ApiErrorResponse
 
     [JsonPropertyName("documentation_url")]
     public required string? DocumentationUrl { get; init; }
+
+    /// <summary>The request field a validation failure is about, when the server names one.</summary>
+    [JsonPropertyName("field")]
+    public string? Field { get; init; }
 }

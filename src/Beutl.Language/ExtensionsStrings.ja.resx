@@ -106,6 +106,33 @@ URLが不審な場合、開かないことをお勧めします。</value>
   <data name="Publish_Published" xml:space="preserve">
     <value>{0} {1} を Beutl Store に公開しました。</value>
   </data>
+  <data name="StoreProject_Title" xml:space="preserve">
+    <value>Beutl Store のプロジェクト</value>
+  </data>
+  <data name="StoreProject_Created" xml:space="preserve">
+    <value>Beutl Store に {0} を作成しました。公開するまでストアには表示されません。</value>
+  </data>
+  <data name="StoreProject_ListingUpdated" xml:space="preserve">
+    <value>Beutl Store の {0} の掲載情報を更新しました。</value>
+  </data>
+  <data name="StoreProject_MadePublic" xml:space="preserve">
+    <value>{0} を Beutl Store で公開しました。</value>
+  </data>
+  <data name="StoreProject_MadeHidden" xml:space="preserve">
+    <value>{0} を Beutl Store で非公開にしました。</value>
+  </data>
+  <data name="StoreProject_ReleaseUpdated" xml:space="preserve">
+    <value>{0} のリリース {1} を更新しました。</value>
+  </data>
+  <data name="StoreProject_ReleaseDeleted" xml:space="preserve">
+    <value>{0} のリリース {1} を Beutl Store から削除しました。</value>
+  </data>
+  <data name="StoreProject_Deleted" xml:space="preserve">
+    <value>{0} を Beutl Store から削除しました。</value>
+  </data>
+  <data name="StoreProject_OpenDashboard" xml:space="preserve">
+    <value>ダッシュボードを開く</value>
+  </data>
   <data name="PackageInstaller_Updated" xml:space="preserve">
     <value>'{0}'を更新しました。</value>
   </data>
