@@ -167,6 +167,11 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
         // solid is bevelled as it was.
         private (int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source, PaintedParts Painted, Bevel Bevel)? _laidOutFrom;
 
+        // What the paths in _builtFrom were collected from. The drawables paint the same paths while it stays as it is,
+        // so a change to the bevel or to which parts show the paint does not collect them again, which for traced pixels
+        // means rendering and reading the drawables back.
+        private (int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source)? _collectedFrom;
+
         // The paths the outline was built from, or null before the first layout.
         private PaintedPaths? _builtFrom;
 
@@ -253,28 +258,34 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             Bevel bevel = GetBevel();
             var painted = new PaintedParts(ShowPaintOnFaces, ShowPaintOnSides);
             ExtrusionOutlineSource source = OutlineSource;
+            (int, Size, long, ExtrusionOutlineSource) collect = (_childrenRevision, canvasSize, _fonts?.Revision ?? 0, source);
             (int, Size, long, ExtrusionOutlineSource, PaintedParts, Bevel) key = (
-                _childrenRevision, canvasSize, _fonts?.Revision ?? 0, source, painted, bevel);
+                collect.Item1, collect.Item2, collect.Item3, source, painted, bevel);
             if (_laidOutFrom == key)
                 return;
 
             // The key also moves when the drawables paint the paths they painted before, as with an animated fill
             // color or a canvas resized around drawables aligned to its top-left corner. The outlines are the slow
             // part, so each stays until what it is built from differs.
-            PaintedPaths paths = Children.Count == 0 || canvasSize.Width <= 0 || canvasSize.Height <= 0
-                ? new PaintedPaths()
-                : source == ExtrusionOutlineSource.Pixels
-                    ? TracedArea.CollectPaths(Children, canvasSize)
-                    : PaintedArea.CollectPaths(Children, canvasSize);
-            if (_builtFrom is { } built && paths.Matches(built))
+            if (_collectedFrom != collect)
             {
-                paths.Dispose();
-            }
-            else
-            {
-                BuildOutline(paths);
-                _builtFrom?.Dispose();
-                _builtFrom = paths;
+                PaintedPaths paths = Children.Count == 0 || canvasSize.Width <= 0 || canvasSize.Height <= 0
+                    ? new PaintedPaths()
+                    : source == ExtrusionOutlineSource.Pixels
+                        ? TracedArea.CollectPaths(Children, canvasSize)
+                        : PaintedArea.CollectPaths(Children, canvasSize);
+                if (_builtFrom is { } built && paths.Matches(built))
+                {
+                    paths.Dispose();
+                }
+                else
+                {
+                    BuildOutline(paths);
+                    _builtFrom?.Dispose();
+                    _builtFrom = paths;
+                }
+
+                _collectedFrom = collect;
             }
 
             if (_outline == null || bevel.Size == 0)

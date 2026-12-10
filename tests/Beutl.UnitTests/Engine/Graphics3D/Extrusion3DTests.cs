@@ -718,6 +718,33 @@ public class Extrusion3DTests
         }
     }
 
+    // The bevel and the paint change the meshes but not what the drawables draw, so the drawables are not rendered and
+    // read back again for them.
+    [Test]
+    public void ChangingOnlyTheBevel_DoesNotTraceThePixelsAgain()
+    {
+        var probe = new DrawCountingRect();
+        Extrusion3D extrusion = CreateTracing(probe);
+        extrusion.BevelSize.Value = 4;
+        using Extrusion3D.Resource resource = LayOut(extrusion, s_canvas);
+        int traced = probe.Draws;
+        int facesVersion = MeshState.Of(resource, 0).Version;
+
+        extrusion.BevelDepth.Value = 8;
+        extrusion.BevelProfile.Value = ExtrusionBevelProfile.Round;
+        extrusion.ShowPaintOnFaces.Value = true;
+        Reconcile(extrusion, resource);
+        resource.UpdateLayout(s_canvas, density: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(traced, Is.GreaterThan(0));
+            Assert.That(resource.BevelOutlines, Is.Not.Null);
+            Assert.That(probe.Draws, Is.EqualTo(traced));
+            Assert.That(MeshState.Of(resource, 0).Version, Is.Not.EqualTo(facesVersion), "The faces are built again.");
+        }
+    }
+
     [Test]
     public void SwitchingTheOutlineSource_BuildsTheOutlineAgain()
     {
@@ -3049,6 +3076,24 @@ public class Extrusion3DTests
             Assert.That(now.Version, Is.Not.EqualTo(Version), $"part {part}: the mesh version");
             Assert.That(now.Vertices, Is.Not.SameAs(Vertices), $"part {part}: the vertex array");
             Assert.That(now.Indices, Is.Not.SameAs(Indices), $"part {part}: the index array");
+        }
+    }
+}
+
+// A white rect that counts how often it is drawn, so a test can tell whether a layout traced the drawables again. Top-level
+// and partial because the resource generator does not support nested types.
+internal sealed partial class DrawCountingRect : Drawable
+{
+    public int Draws { get; set; }
+
+    public new partial class Resource
+    {
+        protected override Size MeasureCore(Size availableSize) => new(200, 100);
+
+        protected override void OnDraw(GraphicsContext2D context)
+        {
+            RequireOriginal().Draws++;
+            context.DrawRectangle(new Rect(0, 0, 200, 100), Brushes.Resource.White, null);
         }
     }
 }
