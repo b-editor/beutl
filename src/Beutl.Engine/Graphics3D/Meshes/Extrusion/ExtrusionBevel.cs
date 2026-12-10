@@ -163,8 +163,48 @@ internal sealed class ExtrusionBevel
             return true;
 
         // The rings may touch where the front split at the size, which the union resolves.
-        inner = ExtrusionOutline.Create(path);
+        if (PathUnion.Unite([path], ExtrusionOutline.DefaultTolerance) is not { } united)
+            return false;
+        if (united.Count == 0)
+            return true;
+
+        using var resolved = new SKPathBuilder { FillType = SKPathFillType.Winding };
+        foreach (Vector2[] ring in united)
+        {
+            KeepPointsInLine(ring);
+            ExtrusionOutline.AppendContour(resolved, ring);
+        }
+
+        using SKPath resolvedPath = resolved.Detach();
+        inner = ExtrusionOutline.CreateFromResolved(resolvedPath);
         return inner != null;
+    }
+
+    // An outline leaves out a point exactly in line with its neighbours, as earcut does, but a point of the front
+    // there is where creases end, as where a crease meets a level edge of the flat face far from the origin, where
+    // the floats of the edge's points are equal. Each such point moves by the least a float can, off the line, so the
+    // creases find it.
+    private static void KeepPointsInLine(Vector2[] ring)
+    {
+        for (int i = 0; i < ring.Length; i++)
+        {
+            Vector2 previous = ring[(i + ring.Length - 1) % ring.Length], point = ring[i], next = ring[(i + 1) % ring.Length];
+            if (point == previous || point == next || Cross(previous, point, next) != 0)
+                continue;
+
+            Vector2 moved = previous.Y == point.Y
+                ? new Vector2(point.X, MathF.BitIncrement(point.Y))
+                : new Vector2(MathF.BitIncrement(point.X), point.Y);
+            if (Cross(previous, moved, next) == 0)
+                moved = new Vector2(MathF.BitIncrement(point.X), MathF.BitIncrement(point.Y));
+            ring[i] = moved;
+        }
+    }
+
+    // As the outline tells points in line: zero exactly when they are.
+    private static double Cross(Vector2 p, Vector2 q, Vector2 r)
+    {
+        return (((double)q.Y - p.Y) * ((double)r.X - q.X)) - (((double)q.X - p.X) * ((double)r.Y - q.Y));
     }
 
     // Where the offset cannot be followed: the area farther than the size from the outline's rings, each outer ring
