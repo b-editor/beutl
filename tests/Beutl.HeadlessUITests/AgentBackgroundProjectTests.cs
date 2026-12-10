@@ -136,4 +136,39 @@ public sealed class AgentBackgroundProjectTests
             Assert.That(window.ProjectService.Sessions.Find(backgroundFile), Is.SameAs(background));
         });
     }
+
+    // An agent may rewrite a loaded project's files with its own tools. reload_from_disk then brings the copy the editor
+    // holds up to date, for a project kept in the background too, without showing it; a scene whose files did not change
+    // is left as it is.
+    [AvaloniaTest]
+    public async Task A_project_kept_in_the_background_reads_again_the_files_an_agent_wrote_itself()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1, asInApp: true);
+        MainViewModel window = windows[0];
+        await TwoMainWindows.OpenProjectAsync(window, TwoMainWindows.WriteProject("written"));
+        Scene written = TwoMainWindows.EditorOf(window).Scene;
+        ProjectSession shown = await TwoMainWindows.OpenProjectAsync(window, TwoMainWindows.WriteProject("shown"));
+        Scene untouched = TwoMainWindows.EditorOf(window).Scene;
+        await window.AgentHostEndpoint.StartAsync().WaitAsync(s_timeout);
+        await using McpClient client = await ConnectAsync(window.AgentHostEndpoint);
+
+        string file = written.Uri!.LocalPath;
+        JsonObject json = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        json["Name"] = "written-by-the-agent";
+        File.WriteAllText(file, json.ToJsonString());
+
+        JsonObject reloaded = Success(await client.CallToolAsync("reload_from_disk",
+            new Dictionary<string, object?> { ["sceneId"] = written.Id.Value.ToString() }));
+        JsonObject unchanged = Success(await client.CallToolAsync("reload_from_disk",
+            new Dictionary<string, object?> { ["sceneId"] = untouched.Id.Value.ToString() }));
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(written.Name.Value, Is.EqualTo("written-by-the-agent"));
+            Assert.That(reloaded["changeCount"]!.GetValue<int>(), Is.EqualTo(1));
+            Assert.That(unchanged["changeCount"]!.GetValue<int>(), Is.Zero);
+            Assert.That(window.ProjectService.CurrentProject.Value, Is.SameAs(shown.Project));
+        });
+    }
 }

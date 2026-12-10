@@ -692,10 +692,7 @@ public sealed class AgentHostSceneRoutingTests
             ["duration"] = "00:00:05"
         }));
         string firstId = created["summary"]!["scenes"]![0]!["sceneId"]!.GetValue<string>();
-        // The project is loaded without being shown; the user opens it.
-        Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
-        await TestShell.Project.OpenProject(path);
-        HeadlessTestHelpers.Settle();
+        // The editor showed no project, so the new one is shown.
         Scene firstScene = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
         TestShell.Editor.ActivateTabItem(firstScene);
         var firstEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;

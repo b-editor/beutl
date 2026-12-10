@@ -30,7 +30,7 @@ public static class AgentHostSceneRouting
         "generate_proxies", "read_proxy_status", "remove_proxies", "scan_missing_media", "relink_missing_media",
         "import_subtitles", "list_subtitles", "export_subtitles",
         "plan_composition", "apply_composition", "measure_object_bounds",
-        "undo", "redo", "read_history", "render_still", "render_storyboard",
+        "undo", "redo", "read_history", "reload_from_disk", "render_still", "render_storyboard",
         "measure_frame_differences", "check_scene", "export_video", "add_scene", "save_project"
     ], StringComparer.Ordinal);
 

@@ -64,9 +64,9 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             + "the project the user is working on is loaded in one, pass its instanceId on every call so edits happen live "
             + "there, whether or not the window shows that project; scene operations there also take sceneId from list_scenes. "
             + "Without instanceId, calls work headlessly on project files through file sessions returned by "
-            + "open_project/create_project, which refuse a project that a running Beutl has loaded; do not edit such a "
-            + "project's files with other tools either, as Beutl later saves its own copy over them. File paths passed to "
-            + "tools must be absolute. "
+            + "open_project/create_project. A running Beutl keeps its own copy of each project it has loaded, so after "
+            + "writing such a project's files by any means, call reload_from_disk there with instanceId and sceneId. "
+            + "File paths passed to tools must be absolute. "
             + "A call naming the instanceId of a window that has closed returns instance_unavailable rather than editing "
             + "another project.";
         options.Capabilities ??= new ServerCapabilities();

@@ -443,21 +443,21 @@ public sealed class AgentHostInstanceTests
         }
     }
 
-    // A file session would save behind the editor that has the project loaded, shown or kept in the background, and that
-    // editor's copy would later be saved over it (#4939). The installed server refuses such a project and names the
-    // instance that has it.
+    // Agents may work on the files of a project that a running editor has loaded, through a file session or their own
+    // tools (#4939). The file session names the instance that has the project, and reload_from_disk there makes that
+    // editor read what was saved, as one edit that undo takes back.
     [AvaloniaTest]
-    public async Task Headless_sessions_refuse_a_project_that_a_running_editor_has_loaded()
+    public async Task A_file_session_on_a_loaded_project_names_the_instance_whose_editor_reloads_the_files()
     {
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-instance-tests-");
         string backgroundFile = TwoMainWindows.WriteProject("loaded-background");
         string shownFile = TwoMainWindows.WriteProject("loaded-shown");
-        string freeFile = TwoMainWindows.WriteProject("not-loaded");
         await TestShell.Project.OpenProject(backgroundFile);
         await TestShell.Project.OpenProject(shownFile);
         HeadlessTestHelpers.Settle();
-        string shownContent = await File.ReadAllTextAsync(shownFile);
+        Scene shownScene = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
+        string originalName = shownScene.Name.Value;
         await using AgentHostEndpoint host = CreateHost(TestShell.Editor, directory, AgentHostInstanceTestWorker.Token);
         try
         {
@@ -465,25 +465,44 @@ public sealed class AgentHostInstanceTests
             await using AgentServerHarness server = await AgentServerHarness.StartAsync(directory);
             McpClient client = server.Client;
 
-            AssertRefused(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = shownFile }));
-            AssertRefused(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = backgroundFile }));
-            AssertRefused(await client.CallToolAsync("create_project", new Dictionary<string, object?>
+            JsonObject opened = Success(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = shownFile }));
+            Success(await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
             {
-                ["path"] = shownFile,
-                ["width"] = 64,
-                ["height"] = 64,
-                ["frameRate"] = 30,
-                ["duration"] = "00:00:01",
-                ["confirmOverwrite"] = true,
+                ["schemaVersion"] = "1",
+                ["patch"] = new JsonObject
+                {
+                    ["Name"] = "edited-in-a-file-session",
+                    ["Elements"] = new JsonArray(new JsonObject
+                    {
+                        ["$type"] = "[Beutl.ProjectSystem]:Element",
+                        ["Start"] = "00:00:00",
+                        ["Length"] = "00:00:04"
+                    })
+                }
             }));
-            JsonObject opened = Success(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = freeFile }));
+            Success(await client.CallToolAsync("save_project"));
+            (string Name, int Elements) beforeReload = (shownScene.Name.Value, shownScene.Children.Count);
+            var target = new Dictionary<string, object?>
+            {
+                ["instanceId"] = host.InstanceId,
+                ["sceneId"] = shownScene.Id.Value.ToString()
+            };
+            JsonObject reloaded = Success(await client.CallToolAsync("reload_from_disk", target));
+            (string Name, int Elements) afterReload = (shownScene.Name.Value, shownScene.Children.Count);
+            Success(await client.CallToolAsync("undo", target));
+            JsonObject background = Success(await client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = backgroundFile }));
             JsonObject instance = Success(await client.CallToolAsync("list_instances"))["instances"]!.AsArray().Single()!.AsObject();
-            string contentAfter = await File.ReadAllTextAsync(shownFile);
 
             Assert.Multiple(() =>
             {
-                Assert.That(contentAfter, Is.EqualTo(shownContent));
                 Assert.That(opened["source"]!.GetValue<string>(), Is.EqualTo("File"));
+                Assert.That(Warnings(opened), Has.Some.Contains($"instanceId '{host.InstanceId}'"));
+                Assert.That(Warnings(opened), Has.Some.Contains("reload_from_disk"));
+                Assert.That(Warnings(background), Has.Some.Contains(host.InstanceId));
+                Assert.That(beforeReload, Is.EqualTo((originalName, 0)), "The editor keeps its own copy until it reads the files again.");
+                Assert.That(reloaded["changeCount"]!.GetValue<int>(), Is.GreaterThan(0));
+                Assert.That(afterReload, Is.EqualTo(("edited-in-a-file-session", 1)));
+                Assert.That((shownScene.Name.Value, shownScene.Children.Count), Is.EqualTo((originalName, 0)), "Undo takes the reload back.");
                 Assert.That(instance["projects"]!.AsArray().Select(project => project!["projectPath"]!.GetValue<string>()),
                     Is.EquivalentTo(new[] { backgroundFile, shownFile }));
             });
@@ -494,15 +513,8 @@ public sealed class AgentHostInstanceTests
             Directory.Delete(directory, true);
         }
 
-        void AssertRefused(CallToolResult result)
-        {
-            JsonObject error = Payload(result)["error"]!.AsObject();
-            Assert.Multiple(() =>
-            {
-                Assert.That(error["code"]!.GetValue<string>(), Is.EqualTo("validation_rejected"));
-                Assert.That(error["hint"]!.GetValue<string>(), Does.Contain($"instanceId '{host.InstanceId}'"));
-            });
-        }
+        static string[] Warnings(JsonObject response)
+            => [.. response["warnings"]!.AsArray().Select(warning => warning!.GetValue<string>())];
     }
 
     private static Dictionary<string, object?> Target(AgentHostEndpoint endpoint, Scene? scene = null)

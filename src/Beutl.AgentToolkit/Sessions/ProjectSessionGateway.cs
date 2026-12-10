@@ -1,20 +1,21 @@
-﻿using Beutl.AgentToolkit.Common;
-using Beutl.AgentToolkit.Reconciliation;
-using Beutl.Editor;
+﻿using Beutl.Editor;
 using Beutl.Editor.VersionControl;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 
 namespace Beutl.AgentToolkit.Sessions;
 
-public sealed record ProjectSessionResult(IEditingSession Session, Project Project);
+// Warnings are notes for the agent about the opened project, such as a running Beutl that has it loaded too.
+public sealed record ProjectSessionResult(IEditingSession Session, Project Project)
+{
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+}
 
 public sealed record ProjectSceneResult(Scene Scene, Project Project, IEditingSession Session);
 
 /// <summary>
-/// Host seam for open_project/create_project/add_scene: stdio serves file-backed
-/// sessions; the in-app host makes the project the editor's active one and serves it as a live
-/// session, leaving the other projects the editor has loaded in the background.
+/// Host seam for open_project/create_project/add_scene: stdio serves file-backed sessions; the in-app host
+/// serves live sessions of the projects the editor has loaded, shown or kept in the background.
 /// </summary>
 public interface IProjectSessionGateway
 {
@@ -64,34 +65,34 @@ public sealed class FileProjectSessionGateway(
     {
         // The session saves back to this path, so bind it to the file a symlink names.
         string resolved = FilePathComparison.ResolveCanonicalPath(fullPath);
-        await RequireNotLoadedLiveAsync(resolved, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> warnings = await WarnIfLoadedLiveAsync(resolved, cancellationToken).ConfigureAwait(false);
         FileEditingSession session = fileSessions.OpenProject(resolved);
         sessions.UseSource(fileSessions);
-        return new ProjectSessionResult(session, session.Project);
+        return new ProjectSessionResult(session, session.Project) { Warnings = warnings };
     }
 
-    // A running Beutl that has the project loaded keeps it in memory, and its next save, or the save when the project is
-    // closed or unloaded, writes that copy back over what a file session saved. Such a project is edited live there.
-    private async ValueTask RequireNotLoadedLiveAsync(string fullPath, CancellationToken cancellationToken)
+    // A running Beutl that has the project loaded keeps its own copy in memory, and saves that copy later. The agent may
+    // still work on the files; this tells it how to have that editor read them again.
+    private async ValueTask<IReadOnlyList<string>> WarnIfLoadedLiveAsync(string fullPath, CancellationToken cancellationToken)
     {
         if (liveProjects is null
             || await liveProjects.FindInstanceAsync(fullPath, cancellationToken).ConfigureAwait(false) is not { } instance)
         {
-            return;
+            return [];
         }
 
-        throw new ReconcileException(new ToolError(
-            ErrorCode.ValidationRejected,
-            $"'{fullPath}' is loaded in the running Beutl instance '{instance}'. A file session would save behind that editor, "
-            + "whose copy of the project would later be saved over these edits.",
-            fullPath,
-            $"Pass instanceId '{instance}' to edit the project live there, whether or not its window shows it: "
-            + "list_scenes with that instanceId lists its scenes."));
+        return
+        [
+            $"The running Beutl instance '{instance}' has this project loaded and keeps its own copy in memory, which it saves later. "
+            + $"After saving here, call reload_from_disk with instanceId '{instance}' and each changed scene's sceneId so that "
+            + $"editor reads the files again; or pass instanceId '{instance}' to edit the project live there."
+        ];
     }
 
     public async ValueTask<ProjectSessionResult> CreateProjectAsync(ProjectCreateOptions options, CancellationToken cancellationToken = default)
     {
-        await RequireNotLoadedLiveAsync(Path.GetFullPath(options.ProjectPath), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> warnings =
+            await WarnIfLoadedLiveAsync(Path.GetFullPath(options.ProjectPath), cancellationToken).ConfigureAwait(false);
         FileEditingSession session = fileSessions.CreateProjectSession(options);
         try
         {
@@ -107,7 +108,7 @@ public sealed class FileProjectSessionGateway(
 
         fileSessions.MakeCurrent(session);
         sessions.UseSource(fileSessions);
-        return new ProjectSessionResult(session, session.Project);
+        return new ProjectSessionResult(session, session.Project) { Warnings = warnings };
     }
 
     public ValueTask<ProjectSceneResult> AddSceneAsync(IEditingSession activeSession, SceneCreateOptions options, CancellationToken cancellationToken = default)

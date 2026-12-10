@@ -22,13 +22,15 @@ public sealed class EditorProjectSessionGateway(
     : IProjectSessionGateway, IProjectSceneRemovalGateway, ILiveProjectVersionControlGateway, ILiveProjectAssetGateway
 {
     // The toolkit edits every project loaded in this window: the one the editor shows and those it keeps in the
-    // background. Opening a project loads it without showing it, as the user did not ask to look at it, and attaches a
-    // loaded one as it is, with its edits. Only the user switches the project the editor shows.
+    // background. Opening a project shows it only while the editor shows no project, as a project the user is in is never
+    // replaced on the screen; otherwise it is loaded in the background, or attached as it is, with its edits, when it is
+    // loaded already.
     public async ValueTask<ProjectSessionResult> OpenProjectAsync(string fullPath, CancellationToken cancellationToken = default)
     {
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            if (projectService.Sessions.Find(fullPath) is { } loaded)
+            bool showsNothing = projectService.Sessions.ActiveSession.Value is null;
+            if (projectService.Sessions.Find(fullPath) is { } loaded && !showsNothing)
                 return AttachToOpenProject(loaded.Project);
 
             // The client works with this window. One that has the project is not brought to the front for it, as the
@@ -36,7 +38,9 @@ public sealed class EditorProjectSessionGateway(
             if (projectService.Sessions.FindElsewhere(fullPath) is { } window)
                 throw OpenElsewhere(fullPath, window);
 
-            ProjectSession? session = await projectService.LoadSessionInBackgroundAsync(fullPath, cancellationToken);
+            ProjectSession? session = showsNothing
+                ? await projectService.EnsureSessionAsync(fullPath)
+                : await projectService.LoadSessionInBackgroundAsync(fullPath, cancellationToken);
             if (session is null)
             {
                 // Another window can have taken the project while this one waited for its turn.

@@ -45,7 +45,7 @@ public class EditorProjectSessionGatewayTests
     }
 
     [AvaloniaTest]
-    public async Task OpenProject_loads_the_project_without_showing_it_and_serves_a_live_session()
+    public async Task OpenProject_shows_the_project_while_the_editor_shows_none()
     {
         await TestReset.ResetShellAsync();
         string projectFile = CreateProjectFilesOnDisk("gateway-open", TimeSpan.FromSeconds(4));
@@ -53,30 +53,15 @@ public class EditorProjectSessionGatewayTests
 
         ProjectSessionResult result = await gateway.OpenProjectAsync(projectFile);
         HeadlessTestHelpers.Settle();
-        var scene = (Scene)result.Session.Root;
-        EditViewModel agentEditor = AsideEditorOf(result.Project, scene);
 
         Assert.Multiple(() =>
         {
-            // Loaded, but the editor goes on showing what it showed: nothing.
-            Assert.That(BeutlApplication.Current.Projects, Is.EqualTo(new[] { result.Project }));
-            Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
+            // Nothing the user looks at is replaced, so the project is shown.
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(result.Project));
             Assert.That(result.Project.Uri!.LocalPath, Is.EqualTo(projectFile));
             Assert.That(result.Session.Source, Is.EqualTo(EditingSessionSource.LiveEditor));
-            Assert.That(TestShell.Editor.TryGetTabItem(scene, out _), Is.False);
-        });
-
-        // The user opens it later: it opens as a project read from its file does, with the agent's editor among its tabs.
-        await TestShell.Project.OpenProject(projectFile);
-        HeadlessTestHelpers.Settle();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(result.Project));
-            Assert.That(TestShell.Editor.HasInactiveTabs(result.Project), Is.False);
-            Assert.That(TestShell.Editor.TryGetTabItem(scene, out EditorTabItem? tab), Is.True);
-            Assert.That(tab!.Context.Value, Is.SameAs(agentEditor));
-            Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(tab));
+            Assert.That(TestShell.Editor.TryGetTabItem(result.Session.Root, out EditorTabItem? tab), Is.True);
+            Assert.That(((EditViewModel)tab!.Context.Value).Scene, Is.SameAs(result.Session.Root));
         });
     }
 
@@ -115,6 +100,19 @@ public class EditorProjectSessionGatewayTests
             Assert.That(again.Project, Is.SameAs(loaded.Project));
             Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(shown.Project));
             Assert.That(BeutlApplication.Current.Projects, Has.Count.EqualTo(2));
+        });
+
+        // The user opens it later: it opens as a project read from its file does, with the agent's editor among its tabs.
+        EditViewModel agentEditor = AsideEditorOf(loaded.Project, (Scene)loaded.Session.Root);
+        await TestShell.Project.OpenProject(second);
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(loaded.Project));
+            Assert.That(TestShell.Editor.HasInactiveTabs(loaded.Project), Is.False);
+            Assert.That(TestShell.Editor.TryGetTabItem(loaded.Session.Root, out EditorTabItem? tab), Is.True);
+            Assert.That(tab!.Context.Value, Is.SameAs(agentEditor));
         });
     }
 
@@ -191,7 +189,7 @@ public class EditorProjectSessionGatewayTests
         {
             Assert.That(other.Project, Is.Not.SameAs(opened.Project));
             Assert.That(other.Project.Uri!.LocalPath, Is.EqualTo(second));
-            Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(opened.Project));
             Assert.That(BeutlApplication.Current.Projects, Is.EqualTo(new[] { opened.Project, other.Project }));
         });
     }
@@ -220,7 +218,7 @@ public class EditorProjectSessionGatewayTests
     }
 
     [AvaloniaTest]
-    public async Task CreateProject_creates_at_the_requested_path_and_loads_it_without_showing_it()
+    public async Task CreateProject_creates_at_the_requested_path_and_shows_it_while_the_editor_shows_none()
     {
         await TestReset.ResetShellAsync();
         string path = Path.Combine(TestShell.NewWorkspace("gateway-create"), "fresh.bep");
@@ -233,8 +231,7 @@ public class EditorProjectSessionGatewayTests
         Assert.Multiple(() =>
         {
             Assert.That(File.Exists(path), Is.True);
-            Assert.That(BeutlApplication.Current.Projects.Single().Uri!.LocalPath, Is.EqualTo(path));
-            Assert.That(BeutlApplication.Current.ActiveProject.Value, Is.Null);
+            Assert.That(BeutlApplication.Current.ActiveProject.Value!.Uri!.LocalPath, Is.EqualTo(path));
             Assert.That(result.Session.Source, Is.EqualTo(EditingSessionSource.LiveEditor));
             Scene scene = result.Project.Items.OfType<Scene>().Single();
             Assert.That(scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
