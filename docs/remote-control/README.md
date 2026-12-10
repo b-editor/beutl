@@ -1,0 +1,206 @@
+# Remote control protocol
+
+The protocol the Beutl mobile app ([b-editor/beutl-mobile](https://github.com/b-editor/beutl-mobile)) uses to control
+the desktop app. The desktop is the **host**; the phone is the **client** and always starts a connection.
+
+- Reference implementation: `src/Beutl.RemoteControl` (C#). `RemoteClient` is the client side the mobile apps follow.
+- Message types: [`protocol.schema.json`](protocol.schema.json), generated from the C# types. Generate the Swift and
+  Kotlin types from it. Do not edit it by hand; see [Changing the protocol](#changing-the-protocol).
+
+The protocol has four layers. Each is independent of the one below it.
+
+| Layer | Job |
+|---|---|
+| Transport | Carries text frames in order: the Beutl Web relay, or a WebRTC DataChannel. |
+| Handshake and encryption | Authenticates both devices and seals every later frame. |
+| Session | Numbers messages so a session survives reconnects and moves between transports. |
+| JSON-RPC 2.0 | Requests, responses and notifications, after an `initialize` that agrees on a version and features. |
+
+## Transports
+
+A transport carries **frames**: one JSON object per transport message, as UTF-8 text. It must deliver frames in order
+or end; it never reorders or silently drops a frame. Two transports exist:
+
+- **Beutl Web relay.** Always available while the desktop allows control from a phone. The relay forwards frames
+  between the two devices without reading them. It is used for the project list, threads and notifications.
+- **WebRTC DataChannel.** While a project is open on the phone, the session moves to a reliable, ordered DataChannel
+  on the same peer connection as the preview stream, for lower latency. It works over TURN-only paths like the
+  preview does.
+
+Moving between them is the same operation as reconnecting: the client runs a new handshake on the new transport and
+resumes its session there (see [Sessions](#sessions)). Nothing is lost, and the old transport is released.
+
+## Keys
+
+Every device has one long-term **P-256** key pair. The private key never leaves the device. The public key is written
+as the uncompressed SEC1 point (`0x04 || X || Y`, 65 bytes) in **unpadded base64url** (87 characters). Its
+**fingerprint** is the base64url SHA-256 of those 65 bytes; a person compares it when approving a device.
+
+Each device publishes its public key through Beutl Web. Beutl Web only distributes keys: the desktop trusts a phone's
+key only after its user approves it on the desktop, so a compromised Beutl Web cannot add a device unnoticed. An
+approved device may perform every action; there are no per-action permissions. Revoking a device on the desktop ends
+its sessions at once.
+
+Receivers must check that a public key is a point on the curve before using it (an invalid point can leak the private
+key through ECDH). `RemotePublicKey.TryParse` shows the check.
+
+P-256, HKDF-SHA256 and AES-256-GCM are available without extra libraries in .NET, Apple's CryptoKit and Android.
+
+## Handshake
+
+The first frames on a transport are in the clear:
+
+```text
+client                                              host
+  hello   { version, from, to, ephemeral, nonce } -->
+          <-- welcome { ephemeral, nonce }    or    reject { reason }
+```
+
+- `version` is the **wire version**, currently `1`. It covers the framing, the key exchange and the session messages.
+  A host that sees another value answers `reject` with `unsupported-version`.
+- `from` and `to` are the client's and the host's long-term public keys. A host answers `wrong-host` to a hello for
+  another key.
+- `ephemeral` is a P-256 key pair created for this connection only; `nonce` is 32 random bytes in base64url.
+
+The host checks the client's key against its trust list. An unknown key gets `reject` with `approval-required` while
+the desktop asks its user; the client tries again later. A key the host will not trust gets `untrusted`.
+
+### Key derivation
+
+Both sides compute three ECDH agreements (each the raw 32-byte X coordinate, as every platform's ECDH returns it):
+
+| | Client computes | Host computes | Proves |
+|---|---|---|---|
+| `ee` | client ephemeral × host ephemeral | host ephemeral × client ephemeral | forward secrecy |
+| `es` | client ephemeral × host static | host static × client ephemeral | only the real host holds the host key |
+| `se` | client static × host ephemeral | host ephemeral × client static | only the real client holds the client key |
+
+```text
+transcript = SHA-256("beutl-remote/1" || 0x00 || clientStatic || hostStatic
+                     || clientEphemeral || hostEphemeral || clientNonce || hostNonce)
+               (keys as 65-byte points, nonces as 32 bytes)
+keys       = HKDF-SHA256(ikm = ee || es || se, salt = transcript, info = "beutl-remote/1 keys", length = 64)
+clientToHost = keys[0..32], hostToClient = keys[32..64]
+```
+
+A peer without the right private key derives different keys, so the first sealed frame it receives fails to open and
+the transport is closed. There is no separate confirmation step.
+
+### Sealed frames
+
+Every frame after `welcome` is
+
+```json
+{ "type": "sealed", "counter": 0, "data": "<base64url ciphertext || 16-byte tag>" }
+```
+
+- AES-256-GCM with the key for that direction.
+- Nonce: four zero bytes, then `counter` as a big-endian 64-bit integer.
+- Associated data: the 32-byte transcript.
+- `counter` starts at 0 in each direction on each transport and increases by one per frame. A receiver accepts only
+  the next value, which rules out replayed, reordered and skipped frames. Any failure closes the transport; the
+  session resumes on the next one.
+
+The plaintext is one **session message**, a JSON object with a `type`.
+
+## Sessions
+
+A session is one logical conversation between a phone and a desktop. It outlives its transports.
+
+The client's first sealed message on a transport is `open`; the host answers `opened`:
+
+```json
+{ "type": "open", "resume": { "session": "<id>", "received": 41 } }
+{ "type": "opened", "session": "<id>", "resumed": true, "received": 17 }
+```
+
+- Omit `resume` to start a new session.
+- `received` is the highest message number that side has received in order.
+- `resumed: false` means the host started a **new** session, for example because it restarted or the old session
+  expired. The client must fail what was in flight on the old session, send `initialize` again and **fetch its state
+  again** (resync).
+- A session belongs to the key that started it. Naming another device's session ID starts a new session instead.
+
+Application messages travel as
+
+```json
+{ "type": "message", "seq": 42, "ack": 17, "body": { "jsonrpc": "2.0", ... } }
+```
+
+- `seq` numbers each side's messages on the session from 1. A receiver accepts only `received + 1`, ignores numbers it
+  has already received, and closes the transport on a gap.
+- `ack` acknowledges everything up to that number. Each side keeps its unacknowledged messages and, after `opened`,
+  sends again every message above the peer's `received`, in order.
+- `{ "type": "ack", "ack": n }` acknowledges when there is nothing else to send. The reference implementation sends one
+  after 32 unacknowledged messages or 200 ms, whichever comes first.
+- `{ "type": "close", "reason": "..." }` ends the session for good, as when a device is revoked.
+
+When a transport ends, the host keeps the session for 10 minutes (`RemoteHostOptions.ResumeWindow`) for the client to
+resume. A side that holds more than 4096 unacknowledged messages ends the session; the client then starts a new one
+and resyncs.
+
+Before resuming on a new transport, the client stops reading the old one, so the `received` it sends cannot change
+while the host answers. The host, likewise, stops the old transport before it answers `opened`.
+
+## JSON-RPC 2.0
+
+`body` is a [JSON-RPC 2.0](https://www.jsonrpc.org/specification) request, notification or response object. Batches
+are not used. Either side may send requests and notifications; the host mostly sends notifications (events) and the
+client mostly sends requests.
+
+### initialize
+
+The first request on a new session, from the client:
+
+```json
+{ "jsonrpc": "2.0", "id": 1, "method": "initialize",
+  "params": { "protocolVersion": 1, "minProtocolVersion": 1,
+              "capabilities": ["threads", "playback"],
+              "client": { "name": "Beutl for iOS", "version": "1.0" } } }
+```
+
+The host answers with the highest protocol version both speak and the capabilities both support:
+
+```json
+{ "jsonrpc": "2.0", "id": 1,
+  "result": { "protocolVersion": 1, "capabilities": ["threads"],
+              "host": { "name": "Beutl", "version": "2.0.0" } } }
+```
+
+- Both sides use only that version and those capabilities, so an older app keeps working with a newer desktop and
+  the other way round. Methods built on this channel name the capability they need.
+- With no version in common the host answers error `-32003` with `data: { minProtocolVersion, protocolVersion }`.
+- Until `initialize` succeeds the host answers every other request with `-32002`. A resumed session is not
+  initialized again.
+- Readers ignore object members they do not know, so a newer peer may add optional members without a new version.
+
+### Cancellation
+
+`$/cancelRequest` with `params: { "id": <request id> }` asks the peer to stop a request. The peer answers the request
+with `-32800`, or with its result if it had already finished.
+
+### Error codes
+
+| Code | Meaning |
+|---|---|
+| -32700, -32600, -32601, -32602, -32603 | The JSON-RPC 2.0 standard errors. |
+| -32002 | Not initialized: call `initialize` first. |
+| -32003 | No protocol version in common. |
+| -32004 | The method needs a capability that was not negotiated. |
+| -32800 | The request was cancelled. |
+
+Internal errors carry no exception text, which could name local paths.
+
+## Changing the protocol
+
+- **A new method, notification or optional member:** add it behind a new capability. No version change.
+- **A change an older peer would misread:** raise `RemoteProtocol.ProtocolVersion`. Raise `MinimumProtocolVersion` only
+  when the desktop drops the old behaviour.
+- **A change to frames, the key exchange or session messages:** raise `RemoteProtocol.WireVersion`. Peers on different
+  wire versions cannot talk at all, so avoid it.
+
+After changing a message type, regenerate the schema and commit it with the change:
+
+```sh
+BEUTL_UPDATE_REMOTE_SCHEMA=1 dotnet test tests/Beutl.RemoteControl.Tests --filter "FullyQualifiedName~RemoteProtocolSchemaTests"
+```

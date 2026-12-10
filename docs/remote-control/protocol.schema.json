@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/b-editor/beutl/blob/main/docs/remote-control/protocol.schema.json",
+  "title": "Beutl remote control protocol",
+  "description": "Wire version 1, protocol version 1. Generated from src/Beutl.RemoteControl; see docs/remote-control/README.md.",
+  "$defs": {
+    "RemoteAckMessage": {
+      "description": "Acknowledges received messages when there is nothing else to send.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "ack"
+        },
+        "ack": {
+          "description": "The highest sequence number this side has received in order.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "ack"
+      ]
+    },
+    "RemoteCancelParams": {
+      "description": "The params of $/cancelRequest.",
+      "type": "object",
+      "properties": {
+        "id": true
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteCloseMessage": {
+      "description": "Ends the session. Neither side resumes it afterwards.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "close"
+        },
+        "reason": {
+          "description": "Why the session ended, for logs.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "RemoteDataMessage": {
+      "description": "One JSON-RPC 2.0 message, numbered so it can be sent again after a reconnect.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "message"
+        },
+        "seq": {
+          "description": "Numbers this side's messages on the session, from 1.",
+          "type": "integer"
+        },
+        "ack": {
+          "description": "The highest sequence number this side has received in order.",
+          "type": "integer"
+        },
+        "body": true
+      },
+      "required": [
+        "type",
+        "seq",
+        "ack",
+        "body"
+      ]
+    },
+    "RemoteFrame": {
+      "description": "A frame on a transport.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RemoteHelloFrame"
+        },
+        {
+          "$ref": "#/$defs/RemoteWelcomeFrame"
+        },
+        {
+          "$ref": "#/$defs/RemoteRejectFrame"
+        },
+        {
+          "$ref": "#/$defs/RemoteSealedFrame"
+        }
+      ]
+    },
+    "RemoteHelloFrame": {
+      "description": "The client's first frame. Keys are P-256 points in uncompressed SEC1 form, written as unpadded base64url.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "hello"
+        },
+        "version": {
+          "description": "The wire version; see RemoteProtocol.WireVersion.",
+          "type": "integer"
+        },
+        "from": {
+          "description": "The client's long-term public key.",
+          "type": "string"
+        },
+        "to": {
+          "description": "The host's long-term public key, so a host can tell a hello meant for another host.",
+          "type": "string"
+        },
+        "ephemeral": {
+          "description": "A key pair the client creates for this connection only.",
+          "type": "string"
+        },
+        "nonce": {
+          "description": "32 random bytes in base64url.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "version",
+        "from",
+        "to",
+        "ephemeral",
+        "nonce"
+      ]
+    },
+    "RemoteInitializeParams": {
+      "description": "The params of initialize, the first request a client sends on a new session.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "The highest protocol version the client speaks.",
+          "type": "integer"
+        },
+        "minProtocolVersion": {
+          "description": "The lowest protocol version the client speaks.",
+          "type": "integer"
+        },
+        "capabilities": {
+          "description": "The features the client supports.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "client": {
+          "description": "The client application.",
+          "$ref": "#/$defs/RemotePeerInfo"
+        }
+      },
+      "required": [
+        "protocolVersion",
+        "minProtocolVersion",
+        "capabilities",
+        "client"
+      ]
+    },
+    "RemoteInitializeResult": {
+      "description": "The result of initialize. Both sides use only the version and features listed here.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "The highest protocol version both sides speak.",
+          "type": "integer"
+        },
+        "capabilities": {
+          "description": "The features both sides support.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "host": {
+          "description": "The host application.",
+          "$ref": "#/$defs/RemotePeerInfo"
+        }
+      },
+      "required": [
+        "protocolVersion",
+        "capabilities",
+        "host"
+      ]
+    },
+    "RemoteOpenMessage": {
+      "description": "The client's first sealed message on a connection: start a session, or resume one.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "open"
+        },
+        "resume": {
+          "description": "The session to resume. Absent to start a new session.",
+          "$ref": "#/$defs/RemoteResume"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "RemoteOpenedMessage": {
+      "description": "The host's answer to open.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "opened"
+        },
+        "session": {
+          "description": "The session ID to give when resuming.",
+          "type": "string"
+        },
+        "resumed": {
+          "description": "True when the requested session continues. False when the host started a new one, and the client must initialize it and fetch its state again.",
+          "type": "boolean"
+        },
+        "received": {
+          "description": "The highest message sequence number the host has received in order on this session.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "resumed",
+        "received"
+      ]
+    },
+    "RemotePeerInfo": {
+      "description": "Who is on the other end, for display and logs.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The application, such as \"Beutl\" or \"Beutl for iOS\".",
+          "type": "string"
+        },
+        "version": {
+          "description": "The application's version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "RemoteRejectFrame": {
+      "description": "The host's answer to a hello it refuses. The host closes the transport after sending it.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "reject"
+        },
+        "reason": {
+          "description": "Why the hello was refused.",
+          "$ref": "#/$defs/RemoteRejectReason"
+        }
+      },
+      "required": [
+        "type",
+        "reason"
+      ]
+    },
+    "RemoteRejectReason": {
+      "enum": [
+        "untrusted",
+        "approval-required",
+        "wrong-host",
+        "unsupported-version",
+        "invalid"
+      ]
+    },
+    "RemoteResume": {
+      "description": "A session the client wants to continue on this connection.",
+      "type": "object",
+      "properties": {
+        "session": {
+          "description": "The session ID the host gave in opened.",
+          "type": "string"
+        },
+        "received": {
+          "description": "The highest message sequence number the client has received in order.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "session",
+        "received"
+      ]
+    },
+    "RemoteRpcError": {
+      "description": "The error member of a JSON-RPC 2.0 response.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "See RemoteErrorCodes.",
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "data": {
+          "default": null
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "RemoteSealedFrame": {
+      "description": "A session message encrypted with AES-256-GCM.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "sealed"
+        },
+        "counter": {
+          "description": "Counts the sealed frames sent in this direction on this connection, from 0. It forms the nonce, so it never repeats, and a receiver accepts only the next value.",
+          "type": "integer"
+        },
+        "data": {
+          "description": "The ciphertext followed by the 16-byte tag, in base64url.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "counter",
+        "data"
+      ]
+    },
+    "RemoteSessionMessage": {
+      "description": "A message inside a sealed frame.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RemoteOpenMessage"
+        },
+        {
+          "$ref": "#/$defs/RemoteOpenedMessage"
+        },
+        {
+          "$ref": "#/$defs/RemoteDataMessage"
+        },
+        {
+          "$ref": "#/$defs/RemoteAckMessage"
+        },
+        {
+          "$ref": "#/$defs/RemoteCloseMessage"
+        }
+      ]
+    },
+    "RemoteVersionRange": {
+      "description": "The data of an UnsupportedProtocolVersion error.",
+      "type": "object",
+      "properties": {
+        "minProtocolVersion": {
+          "description": "The lowest protocol version the host speaks.",
+          "type": "integer"
+        },
+        "protocolVersion": {
+          "description": "The highest protocol version the host speaks.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "minProtocolVersion",
+        "protocolVersion"
+      ]
+    },
+    "RemoteWelcomeFrame": {
+      "description": "The host's answer to a hello it accepts.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "welcome"
+        },
+        "ephemeral": {
+          "description": "A key pair the host creates for this connection only.",
+          "type": "string"
+        },
+        "nonce": {
+          "description": "32 random bytes in base64url.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ephemeral",
+        "nonce"
+      ]
+    }
+  }
+}
