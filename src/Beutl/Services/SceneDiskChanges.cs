@@ -52,13 +52,16 @@ internal static class SceneDiskChanges
             return false;
         }
 
-        return paths.Select(path => Path.GetFullPath(path)).Where(path => IsFileOf(scene, path))
+        return paths.Select(path => Path.GetFullPath(path)).Where(path => IsFileOf(scene, record, path))
             .Any(path => record.ChangedTo(path, FileStamp.Of(path)));
     }
 
-    private static bool IsFileOf(Scene scene, string fullPath)
+    // The scene's own file and its element files: those the copy read, whatever their extension, and new .belm files.
+    private static bool IsFileOf(Scene scene, Record record, string fullPath)
         => scene.Uri is { IsFile: true } uri
-           && (fullPath == Path.GetFullPath(uri.LocalPath) || fullPath.EndsWith(".belm", StringComparison.OrdinalIgnoreCase));
+           && (fullPath == Path.GetFullPath(uri.LocalPath)
+               || record.Holds(fullPath)
+               || fullPath.EndsWith(".belm", StringComparison.OrdinalIgnoreCase));
 
     private sealed class Record(long sequence, Dictionary<string, FileStamp> files)
     {
@@ -69,6 +72,8 @@ internal static class SceneDiskChanges
         private readonly Dictionary<string, FileStamp> _files = files;
 
         internal IEnumerable<string> Paths => _files.Keys;
+
+        internal bool Holds(string path) => _files.ContainsKey(path);
 
         internal static Record? Capture(Scene scene, DateTime? readSince = null)
         {
