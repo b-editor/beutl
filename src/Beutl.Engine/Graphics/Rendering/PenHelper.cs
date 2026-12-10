@@ -329,6 +329,45 @@ public static class PenHelper
         }
     }
 
+    // How far a text's cut stroke may stray from the curves of its band and its letters, in the pixels it is measured
+    // in.
+    private const float TextCutTolerance = 0.02f;
+
+    /// <summary>
+    /// Cuts the band a pen draws along the letters of a text to what its alignment leaves, as
+    /// <see cref="CutStrokePath"/> does, but with <see cref="PathCut"/>: Skia's path operation goes wrong for a few
+    /// texts (#5316).
+    /// </summary>
+    /// <returns>
+    /// The cut stroke, which replaces <paramref name="band"/>; the band is returned as it is when nothing cuts it.
+    /// </returns>
+    internal static SKPath CutTextStroke(SKPath band, SKPath letters, StrokeAlignment alignment)
+    {
+        if (alignment is not (StrokeAlignment.Inside or StrokeAlignment.Outside))
+            return band;
+
+        if (PathCut.Cut(band, letters, alignment == StrokeAlignment.Inside, TextCutTolerance) is { } cut)
+        {
+            band.Dispose();
+            return cut;
+        }
+
+        CutStrokePath(band, letters, alignment);
+        return band;
+    }
+
+    /// <summary>
+    /// The stroke of a text, as <see cref="CreateStrokePath(SKPath, Pen.Resource, Rect, float)"/> makes it but cut by
+    /// <see cref="CutTextStroke"/>.
+    /// </summary>
+    internal static SKPath CreateTextStrokePath(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale = 1f)
+    {
+        scale = float.IsFinite(scale) && scale > 0f ? scale : 1f;
+        using SKPath? offsetFillPath = CreateOffsetPath(fillPath, pen, bounds, scale);
+        SKPath strokedPath = offsetFillPath ?? fillPath;
+        return CutTextStroke(CreateBand(strokedPath, pen, bounds, scale), strokedPath, pen.StrokeAlignment);
+    }
+
     private static SKPath CreateBand(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale)
     {
         using var paint = new SKPaint();
