@@ -64,11 +64,17 @@ internal partial class WebBrowserTabView
         _ = UpdatePageTitleAsync(restored);
     }
 
+    private static readonly Uri SrcdocPage = new("about:srcdoc");
+
     internal void OnNavigationStarted(object? sender, WebViewNavigationStartingEventArgs e)
     {
         if (sender is NativeWebView webView && !ReferenceEquals(webView, _webView)) return;
         if (e.Cancel) return;
         Uri? request = e.Request;
+        // WebKitGTK and WPE report subframe navigations here without frame identity, so an
+        // <iframe srcdoc="..."> arrives as about:srcdoc. Allow it when subframes share this
+        // callback, and leave top-level navigation and download state untouched.
+        if (_navigationStartedIncludesSubframes && request == SrcdocPage) return;
         if (request is { } unsupportedRequest && unsupportedRequest != WebBrowserTabViewModel.BlankPage
             && !BrowserMediaDownload.IsHttpUri(unsupportedRequest))
         {

@@ -227,6 +227,48 @@ public class WebBrowserTabLifecycleTests
     }
 
     [AvaloniaTest]
+    public void SubframeNavigationMode_AllowsSrcdocFramesWithoutChangingTopLevelPage()
+    {
+        var page = new Uri("https://example.com/captcha");
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), page);
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: true);
+        view.DataContext = vm;
+        vm.CompleteNavigation(page, true, false, false);
+
+        var starting = new WebViewNavigationStartingEventArgs { Request = new Uri("about:srcdoc") };
+        view.OnNavigationStarted(null, starting);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(starting.Cancel, Is.False);
+            Assert.That(vm.CurrentUri, Is.EqualTo(page));
+            Assert.That(vm.Address.Value, Is.EqualTo(page.AbsoluteUri));
+            Assert.That(vm.IsLoading.Value, Is.False);
+        });
+    }
+
+    [AvaloniaTest]
+    public void MainFrameNavigationMode_CancelsSrcdocNavigation()
+    {
+        var page = new Uri("https://example.com/");
+        using var vm = new WebBrowserTabViewModel(new BrowserEditorContext(), page);
+        using var view = new WebBrowserTabView(
+            uri => new NativeWebView { Source = uri },
+            () => (true, null, false),
+            navigationStartedIncludesSubframes: false);
+        view.DataContext = vm;
+        vm.CompleteNavigation(page, true, false, false);
+
+        var starting = new WebViewNavigationStartingEventArgs { Request = new Uri("about:srcdoc") };
+        view.OnNavigationStarted(null, starting);
+
+        Assert.That(starting.Cancel, Is.True);
+    }
+
+    [AvaloniaTest]
     public void BrowserSettingsMenu_UsesApplicationSettingsHost()
     {
         var host = new SettingsHostProbe();
