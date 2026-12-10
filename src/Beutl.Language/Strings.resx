@@ -257,6 +257,21 @@
   <data name="SceneFile" xml:space="preserve">
     <value>Scene File</value>
   </data>
+  <data name="ChangedOnDisk" xml:space="preserve">
+    <value>Changed on disk</value>
+  </data>
+  <data name="SceneChangedOnDiskFormat" xml:space="preserve">
+    <value>{0} was changed outside Beutl after this editor read it.</value>
+  </data>
+  <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
+    <value>{0} was read again from disk.</value>
+  </data>
+  <data name="ReadAgainFromDisk" xml:space="preserve">
+    <value>Read again</value>
+  </data>
+  <data name="OverwriteOnDisk" xml:space="preserve">
+    <value>Overwrite</value>
+  </data>
   <data name="Info" xml:space="preserve">
     <value>Info</value>
   </data>

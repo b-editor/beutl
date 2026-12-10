@@ -267,6 +267,21 @@
   <data name="SceneFile" xml:space="preserve">
     <value>シーンファイル</value>
   </data>
+  <data name="ChangedOnDisk" xml:space="preserve">
+    <value>ディスク上で変更されました</value>
+  </data>
+  <data name="SceneChangedOnDiskFormat" xml:space="preserve">
+    <value>{0} は、このエディタが読み込んだあとに Beutl の外で変更されました。</value>
+  </data>
+  <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
+    <value>{0} をディスクから読み直しました。</value>
+  </data>
+  <data name="ReadAgainFromDisk" xml:space="preserve">
+    <value>読み直す</value>
+  </data>
+  <data name="OverwriteOnDisk" xml:space="preserve">
+    <value>上書きする</value>
+  </data>
   <data name="StartTime" xml:space="preserve">
     <value>開始時間</value>
   </data>

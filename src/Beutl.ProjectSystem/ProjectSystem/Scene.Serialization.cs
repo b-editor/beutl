@@ -330,6 +330,15 @@ public partial class Scene
         _includeElements.AddRange(unmatched.Where(rel => !matched.Contains(rel)));
     }
 
+    // The element files a load of the scene would read now, by full path: its patterns matched in its folder, without
+    // entering the folders it excludes.
+    internal string[] FindElementFiles()
+    {
+        string directoryName = Path.GetDirectoryName(Uri!.LocalPath)!;
+        return [.. MatchElementFiles(directoryName, [.. _includeElements], [.. _excludeElements])
+            .Select(path => Path.GetFullPath(path, directoryName))];
+    }
+
     private static string[] MatchElementFiles(
         string directoryName, IEnumerable<string> includes, IEnumerable<string> excludes)
     {

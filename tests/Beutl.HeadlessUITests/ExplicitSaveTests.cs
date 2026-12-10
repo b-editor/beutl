@@ -367,6 +367,28 @@ public sealed class ExplicitSaveTests
         }
     }
 
+    // An element edited while the save writes the others is written too, but not over a change another writer made to its
+    // file: the save fails and puts back what it wrote (#5491).
+    [AvaloniaTest]
+    public async Task A_save_fails_rather_than_write_an_element_edited_during_it_over_another_writers_change()
+    {
+        (Scene scene, EditViewModel editor, _, Element untouched) = await OpenAsync();
+        HeldWhileSaving held = AddHeldClip(scene, out Clip heldClip);
+        await SaveAsync(editor);
+        File.AppendAllText(untouched.Uri!.LocalPath, Mark);
+        heldClip.Shape.Width.Value = 1;
+
+        Task<bool> save = await StartSaveAsync(editor, held);
+        untouched.Name.Value = "during the save";
+        held.Release.Set();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await FailureOf(save), Is.Not.Null);
+            Assert.That(File.ReadAllText(untouched.Uri!.LocalPath), Does.EndWith(Mark));
+        }
+    }
+
     // Saving all writes every scene of the project too, so editing stops for it as it does for a lifecycle save.
     [AvaloniaTest]
     public async Task Save_all_writes_the_project_off_the_thread_that_edits()
@@ -468,7 +490,7 @@ public sealed class ExplicitSaveTests
     public async Task The_first_save_writes_every_element()
     {
         (Scene scene, EditViewModel editor, Clip edited, Element untouched) = await OpenAsync();
-        File.WriteAllText(untouched.Uri!.LocalPath, "{}");
+        ChangeFile(untouched, path => File.WriteAllText(path, "{}"));
 
         await SaveAsync(editor);
 
@@ -480,7 +502,7 @@ public sealed class ExplicitSaveTests
     {
         (Scene scene, EditViewModel editor, Clip edited, Element untouched) = await OpenAsync();
         await SaveAsync(editor);
-        File.Delete(untouched.Uri!.LocalPath);
+        ChangeFile(untouched, File.Delete);
 
         await SaveAsync(editor);
 
@@ -555,7 +577,16 @@ public sealed class ExplicitSaveTests
     }
 
     // Whitespace reads the same but any write removes it, so it stays only in a file the save left alone.
-    private static void MarkFile(Element element) => File.AppendAllText(element.Uri!.LocalPath, Mark);
+    private static void MarkFile(Element element) => ChangeFile(element, path => File.AppendAllText(path, Mark));
+
+    // These tests change files to see what a save writes. Beutl takes such a change for one of its own writes, and not for
+    // another writer's, which a save asks about before it writes over it (#5491).
+    private static void ChangeFile(Element element, Action<string> change)
+    {
+        string path = element.Uri!.LocalPath;
+        change(path);
+        OwnFileWrites.Record(path);
+    }
 
     private static JsonObject Serialized(Element element) => CoreSerializer.SerializeToJsonObject(element, new CoreSerializerOptions
     {
