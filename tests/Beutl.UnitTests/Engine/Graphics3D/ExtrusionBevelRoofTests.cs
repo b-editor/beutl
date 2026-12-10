@@ -411,6 +411,144 @@ public class ExtrusionBevelRoofTests
         }
     }
 
+    // A triangle of the band is a plane, so a corner whose normal is off the triangle's own lights the triangle
+    // unevenly, as a dark or bright wedge under a light from the side. Where the outline bends, a corner may be off
+    // by less than the turn below which the walls' normals are smoothed, as on the bevel of a curve.
+    // The end of a crease lies a little to the other side of the line that halves a corner.
+    [TestCase("田", FontWeight.Bold, 10f)]
+    [TestCase("は", FontWeight.Bold, 3f)]
+    // The bevel of an edge further along reaches a corner, and slopes as neither of the corner's edges does.
+    [TestCase("掌", FontWeight.Regular, 2f)]
+    [TestCase("林", FontWeight.Regular, 3f)]
+    [TestCase("煮", FontWeight.Regular, 3f)]
+    public void OnALetter_EveryCornerOfABevelsTriangleIsLitAsTheTriangleSlopes(string letter, FontWeight weight, float size)
+    {
+        using SKPath path = ExtrusionMeshBuilderTests.TextPath(letter, weight);
+        ExtrusionBevel bevel = Build(path, size).Bevel;
+        ExtrusionBandCorners corners = bevel.BandCorners;
+        double limit = Math.Cos(31 * Math.PI / 180);
+
+        int sloped = 0;
+        var off = new List<string>();
+        foreach ((int triangle, double x, double y) in TrianglesThatSlopeAsABevel(bevel))
+        {
+            sloped++;
+            for (int k = triangle; k < triangle + 3; k++)
+            {
+                ExtrusionBandCorners.Vertex vertex = corners.Vertices[corners.Corners[k]];
+                double cosine = (vertex.NormalX * x) + (vertex.NormalY * y);
+                if (cosine < limit)
+                    off.Add($"{bevel.Band.Points[vertex.Point]}: {Math.Acos(Math.Clamp(cosine, -1, 1)) * 180 / Math.PI:F0} degrees");
+            }
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sloped, Is.Positive, "Triangles that slope as a bevel does");
+            Assert.That(off, Is.Empty, "Corners more than 31 degrees off the slope of their triangle");
+        }
+    }
+
+    // At a sharp corner of a ring, a triangle that slopes as the bevel of one of the corner's two edges is a part of
+    // that bevel wherever it lies, and takes the edge's normal there as the rest of the bevel does. Where the ridges
+    // of several strokes meet, the end of a crease lies a little to the other side of the line that halves the
+    // corner, and a bevel can reach past the corner along another edge that runs as one of the two.
+    [TestCase("は", FontWeight.Bold, 3f)]
+    [TestCase("別", FontWeight.Bold, 5f)]
+    public void AtASharpCorner_ATriangleThatSlopesAsAnEdgesBevelTakesTheEdgesNormal(string letter, FontWeight weight, float size)
+    {
+        using SKPath path = ExtrusionMeshBuilderTests.TextPath(letter, weight);
+        ExtrusionBevel bevel = Build(path, size).Bevel;
+        ExtrusionOutline band = bevel.Band;
+        ExtrusionBandCorners corners = bevel.BandCorners;
+
+        // The normals of the edges that end and start at each point of the rings.
+        var edges = new ((double X, double Y) Incoming, (double X, double Y) Outgoing)[corners.RingPoints];
+        for (int r = 0; r < band.Rings.Length; r++)
+        {
+            ExtrusionRing ring = band.Rings[r];
+            bool inner = bevel.BandRingsAreInner[r];
+            for (int i = 0; i < ring.Count; i++)
+            {
+                Vector2 previous = band.Points[ring.Start + ((i + ring.Count - 1) % ring.Count)];
+                Vector2 point = band.Points[ring.Start + i];
+                Vector2 next = band.Points[ring.Start + ((i + 1) % ring.Count)];
+                edges[ring.Start + i] = (NormalOfEdge(previous, point, inner), NormalOfEdge(point, next, inner));
+            }
+        }
+
+        double sameSlope = Math.Cos(1 * Math.PI / 180);
+        int sloped = 0;
+        var wrong = new List<string>();
+        foreach ((int triangle, double x, double y) in TrianglesThatSlopeAsABevel(bevel))
+        {
+            for (int k = triangle; k < triangle + 3; k++)
+            {
+                int point = band.Triangles[k];
+                if (point >= corners.RingPoints)
+                    continue;
+
+                ((double X, double Y) incoming, (double X, double Y) outgoing) = edges[point];
+                if ((incoming.X * outgoing.X) + (incoming.Y * outgoing.Y) > ExtrusionVector.SmoothTurnCosine)
+                    continue;
+
+                (double X, double Y)? edge = (incoming.X * x) + (incoming.Y * y) > sameSlope ? incoming
+                    : (outgoing.X * x) + (outgoing.Y * y) > sameSlope ? outgoing
+                    : null;
+                if (edge is not { } expected)
+                    continue;
+
+                sloped++;
+                ExtrusionBandCorners.Vertex vertex = corners.Vertices[corners.Corners[k]];
+                if (Math.Abs(vertex.NormalX - expected.X) > 1e-9 || Math.Abs(vertex.NormalY - expected.Y) > 1e-9)
+                    wrong.Add($"{band.Points[point]}: ({vertex.NormalX:F4}, {vertex.NormalY:F4}) for ({expected.X:F4}, {expected.Y:F4})");
+            }
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sloped, Is.Positive, "Corners of triangles that slope as an edge's bevel");
+            Assert.That(wrong, Is.Empty, "Corners that did not take the normal of the edge their triangle slopes as");
+        }
+    }
+
+    // The band's triangles that slope as a bevel does, within a tenth, with the normal on the canvas they descend
+    // along. Without a roof, the band's points lie on the outline at height 0 and on the inner outline at the size.
+    private static IEnumerable<(int Triangle, double X, double Y)> TrianglesThatSlopeAsABevel(ExtrusionBevel bevel)
+    {
+        ExtrusionOutline band = bevel.Band;
+        float[] heights = bevel.BandHeights ?? new float[band.Points.Length];
+        if (bevel.BandHeights == null)
+        {
+            for (int r = 0; r < band.Rings.Length; r++)
+            {
+                if (bevel.BandRingsAreInner[r])
+                    Array.Fill(heights, bevel.Size, band.Rings[r].Start, band.Rings[r].Count);
+            }
+        }
+
+        for (int t = 0; t < band.Triangles.Length; t += 3)
+        {
+            int a = band.Triangles[t], b = band.Triangles[t + 1], c = band.Triangles[t + 2];
+            if (ExtrusionBandRoof.Rise(band.Points[a], band.Points[b], band.Points[c], heights[a], heights[b], heights[c]) is not { } rise)
+                continue;
+
+            double steepness = Math.Sqrt((rise.X * rise.X) + (rise.Y * rise.Y));
+            if (Math.Abs(steepness - 1) <= 0.1)
+                yield return (t, -rise.X / steepness, -rise.Y / steepness);
+        }
+    }
+
+    // The normal on the canvas of the bevel along an edge of a band's ring, away from the outline's area, which lies
+    // on the left of the outline's rings and on the right of the inner outline's.
+    private static (double X, double Y) NormalOfEdge(Vector2 from, Vector2 to, bool inner)
+    {
+        double dx = (double)to.X - from.X;
+        double dy = (double)to.Y - from.Y;
+        double length = Math.Sqrt((dx * dx) + (dy * dy));
+        return inner ? (dy / length, -dx / length) : (-dy / length, dx / length);
+    }
+
     private static void AssertClosedWithEveryProfile(Solid solid, bool everyEdgeTwice)
     {
         foreach (ExtrusionBevelProfile profile in Enum.GetValues<ExtrusionBevelProfile>())
