@@ -10,6 +10,7 @@ internal sealed class RemotePair : IAsyncDisposable
     internal static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     private readonly List<MemoryTransport> _transports = [];
+    private readonly bool _ownsHostIdentity;
 
     public RemotePair(
         IReadOnlyList<string>? hostCapabilities = null,
@@ -17,6 +18,7 @@ internal sealed class RemotePair : IAsyncDisposable
         Func<RemoteHostOptions, RemoteHostOptions>? configureHost = null,
         RemoteIdentity? hostIdentity = null)
     {
+        _ownsHostIdentity = hostIdentity is null;
         HostIdentity = hostIdentity ?? RemoteIdentity.Create();
         ClientIdentity = RemoteIdentity.Create();
         Trusted.Add(ClientIdentity.PublicKey);
@@ -143,8 +145,16 @@ internal sealed class RemotePair : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await Client.DisposeAsync();
-        await Host.DisposeAsync();
-        foreach (var transport in _transports) await transport.DisposeAsync();
+        try
+        {
+            await Client.DisposeAsync();
+            await Host.DisposeAsync();
+            foreach (var transport in _transports) await transport.DisposeAsync();
+        }
+        finally
+        {
+            ClientIdentity.Dispose();
+            if (_ownsHostIdentity) HostIdentity.Dispose();
+        }
     }
 }

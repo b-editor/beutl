@@ -80,7 +80,12 @@ public sealed class RemoteHost : IAsyncDisposable
             }
 
             var (welcome, cipher) = RemoteHandshake.AcceptHello(_identity, client!, hello);
-            await RemoteFrames.SendAsync(transport, welcome, timeout.Token).ConfigureAwait(false);
+            try { await RemoteFrames.SendAsync(transport, welcome, timeout.Token).ConfigureAwait(false); }
+            catch
+            {
+                cipher.Dispose();
+                throw;
+            }
             link = new RemoteLink(transport, cipher);
 
             if (await link.ReceiveAsync(timeout.Token).ConfigureAwait(false) is not RemoteOpenMessage open)
@@ -91,6 +96,13 @@ public sealed class RemoteHost : IAsyncDisposable
                 throw new RemoteProtocolException("The client's key is no longer trusted.");
 
             RemoteSession session = Resolve(client!, open.Resume, out bool resumed);
+            // Checked again once the session is listed: a revocation either saw it in Sessions and closes it, or
+            // removed the key before this check.
+            if (_options.Trust(client!) != RemoteTrust.Trusted)
+            {
+                await session.CloseAsync("The device was revoked.").ConfigureAwait(false);
+                throw new RemoteProtocolException("The client's key is no longer trusted.");
+            }
             session.Attach(link, resumed ? open.Resume!.Received : 0, hostResumed: resumed);
             return session;
         }
@@ -189,7 +201,13 @@ public sealed class RemoteHost : IAsyncDisposable
         string[] capabilities = _options.Capabilities.Where(request.Capabilities.Contains).ToArray();
         var result = new RemoteInitializeResult(version, capabilities, _options.Info);
         session.Initialized(result, request.Client);
-        _options.SessionInitialized?.Invoke(session);
+        try { _options.SessionInitialized?.Invoke(session); }
+        catch (Exception)
+        {
+            // Without its handlers the session cannot serve anything; let the client try again.
+            session.ResetInitialization();
+            throw new RemoteRpcException(RemoteErrorCodes.InternalError, "The host could not start the session.");
+        }
         return result;
     }
 
