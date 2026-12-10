@@ -46,6 +46,9 @@ public sealed class AgentTabMotionTests
 
         public Control Status => All<RollingContent>().Single();
 
+        // Where the thread ends, right above the room the composer takes.
+        public Control End => Find<Border>("TimelineBottomInset");
+
         private IEnumerable<AgentMarkdownRenderer> Replies => All<AgentMarkdownRenderer>().Where(text => text.DataContext is AgentAssistantItem);
 
         // Fills a thread, and leaves the agent to the test after that.
@@ -220,9 +223,11 @@ public sealed class AgentTabMotionTests
         Assert.That(stage.Scroll.Offset.Y, Is.EqualTo(stage.EndOffset).Within(0.5));
     }
 
-    // What the agent does comes in above its status and pushes the rest up, and what folds there lets it down again.
+    // What the agent does comes in at the end of the thread, which stays where it is, and pushes the rest up, and what folds
+    // there lets it down again. A tool that runs says so in its own row, which takes the place of the status as it comes in, and
+    // the status comes back below it when it ends.
     [AvaloniaTest]
-    public async Task The_status_stays_in_place_as_the_agent_works()
+    public async Task The_end_of_the_thread_stays_in_place_as_the_agent_works()
     {
         await using var stage = new Stage();
         await stage.StartAsync();
@@ -230,13 +235,14 @@ public sealed class AgentTabMotionTests
         stage.Model.Prompt = "Check the cut.";
         await stage.SendAsync();
         stage.Play();
-        Control status = stage.Status;
-        double place = stage.Top(status);
+        Control end = stage.End;
+        double place = stage.Top(end);
 
         await stage.StartToolAsync("read");
-        Assert.That(Watch(), Is.Negative, "The first tool did not push the thread up.");
+        double[] still = stage.Watch(reply, KeepsTheEnd);
+        Assert.That(still.Max() - still.Min(), Is.LessThanOrEqualTo(1), "The first tool did not take the place of the status.");
         await stage.EndToolAsync("read");
-        Watch();
+        Assert.That(Watch(), Is.Negative, "The status did not come back below the tool.");
         await stage.StartToolAsync("edit");
         Assert.That(Watch(), Is.Negative, "The second tool did not push the thread up.");
         await stage.EndToolAsync("edit");
@@ -246,11 +252,12 @@ public sealed class AgentTabMotionTests
         // How far the reply above goes.
         double Watch()
         {
-            double[] places = stage.Watch(reply, () =>
-                Assert.That((stage.Status, stage.Top(status)), Is.EqualTo((status, place)), "The status moved."));
+            double[] places = stage.Watch(reply, KeepsTheEnd);
             HeightMotionTests.AssertGlides(places, places[0], places[^1]);
             return places[^1] - places[0];
         }
+
+        void KeepsTheEnd() => Assert.That(stage.Top(end), Is.EqualTo(place), "The end of the thread moved.");
     }
 
     // The reply leaves the rows of its turn as they fold away, and its footer takes the place of the status.
@@ -332,8 +339,9 @@ public sealed class AgentTabMotionTests
         await stage.SendAsync();
         await stage.StartToolAsync("read");
         stage.Clock.Advance(FrameClock.Frame * 3);
-        AgentRow[] rows = [.. stage.All<AgentRow>()];
-        Control status = stage.Status;
+        // The status leaves while the tool says what runs.
+        AgentRow[] rows = [.. stage.All<AgentRow>().Where(row => row.DataContext is not AgentLiveStatusItem)];
+        Control end = stage.End;
 
         object? content = stage.Window.Content;
         stage.Window.Content = null;
@@ -348,7 +356,7 @@ public sealed class AgentTabMotionTests
         Assert.That(now.Except(rows).Single().DataContext, Is.InstanceOf<AgentToolItem>(), "The second tool is not there.");
         Assert.That(now.Select(row => row.Opacity), Is.All.EqualTo(1));
         Assert.That(stage.Scroll.Offset.Y, Is.EqualTo(stage.EndOffset).Within(0.5));
-        Assert.That(stage.Watch(status).Distinct().Count(), Is.EqualTo(1), "The rows moved into place.");
+        Assert.That(stage.Watch(end).Distinct().Count(), Is.EqualTo(1), "The rows moved into place.");
     }
 
     // Opened, a turn pushes down what is below it. Closed at the end of the thread, it lets down what is above it.

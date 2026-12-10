@@ -267,38 +267,27 @@ internal sealed class AgentTurnWorkItem(AgentTurnStatsItem header, bool expanded
     }
 }
 
-// Says at the end of the timeline what the agent is doing, from the moment a message is sent until its turn ends. While a row
-// in sight says it already, it keeps its place and says nothing.
+// Says at the end of the timeline what the agent is doing, from the moment a message is sent until its turn ends, unless a row
+// in sight says it already.
 internal sealed class AgentLiveStatusItem() : AgentTimelineItemViewModel(null)
 {
     public AgentLiveStatus? Status { get; private set => Set(ref field, value); }
 
-    // Another activity is another status, and so is saying nothing. Time that goes by in the same one only changes what it says.
-    public void Update(AgentThreadTimeline transcript, bool shownByRow)
+    // Another activity is another status. Time that goes by in the same one only changes what it says.
+    public void Update(AgentThreadTimeline transcript)
     {
-        if (shownByRow)
-        {
-            if (Status is not { IsSaid: false })
-                Status = new AgentLiveStatus(null, transcript.LiveStatusIcon, "");
-        }
-        else if (Status is { IsSaid: true } status && Equals(status.Activity, transcript.Activity))
-        {
+        if (Status is { } status && Equals(status.Activity, transcript.Activity))
             status.Text = transcript.LiveStatus;
-        }
         else
-        {
             Status = new AgentLiveStatus(transcript.Activity, transcript.LiveStatusIcon, transcript.LiveStatus);
-        }
     }
 
     public void Clear() => Status = null;
 }
 
-// What the live status says, or, without an activity, that it says nothing.
-internal sealed class AgentLiveStatus(object? activity, Icon icon, string text) : AgentBindable
+internal sealed class AgentLiveStatus(object activity, Icon icon, string text) : AgentBindable
 {
-    public object? Activity { get; } = activity;
-    public bool IsSaid => Activity is not null;
+    public object Activity { get; } = activity;
     public Icon Icon { get; } = icon;
     public string Text { get; set => Set(ref field, value); } = text;
 }

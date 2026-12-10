@@ -400,10 +400,8 @@ public sealed class AgentTabPhase4Tests
                 && Visible<Button>(view, "ToolImageThumbnail") is not null);
             var header = Find<TextBlock>(view, "TurnWorkTime");
             var section = model.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
-            Assert.That(model.DisplayTimeline.SkipLast(1), Is.EqualTo(new AgentTimelineItemViewModel[] { model.Timeline.OfType<AgentUserItem>().Single(), section }));
-            Assert.That(model.DisplayTimeline.Last(), Is.InstanceOf<AgentLiveStatusItem>());
-            // The thought that goes on says so itself, and the status keeps its place below it without a word. What it said
-            // before rolls out for a moment.
+            // The thought that goes on says so itself, and the status leaves the timeline meanwhile. It fades out for a moment.
+            Assert.That(model.DisplayTimeline, Is.EqualTo(new AgentTimelineItemViewModel[] { model.Timeline.OfType<AgentUserItem>().Single(), section }));
             FrameClock.SkipMotion(window);
             Assert.That(Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus"), Is.Null);
             var live = Visible<AgentShimmerTextBlock>(view, "ThinkingTitle")!;

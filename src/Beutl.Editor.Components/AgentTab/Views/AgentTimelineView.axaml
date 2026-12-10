@@ -300,13 +300,12 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- As high, with the space above it, as a reply's footer, which takes its place, whatever font the language brings.
-             It keeps that place while a row above says what the agent does. -->
+        <!-- As high, with the space above it, as a reply's footer, which takes its place, whatever font the language brings. -->
         <DataTemplate DataType="vm:AgentLiveStatusItem" x:DataType="vm:AgentLiveStatusItem">
             <views:RollingContent Height="18" Margin="6,0,4,1" Content="{Binding Status}">
                 <views:RollingContent.ContentTemplate>
                     <DataTemplate x:DataType="vm:AgentLiveStatus">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" IsVisible="{Binding IsSaid}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
                             <icons:FluentIcon Classes="agent-status" Icon="{Binding Icon}" VerticalAlignment="Center" />
                             <views:AgentShimmerTextBlock x:Name="LiveTurnStatus" Grid.Column="1" HorizontalAlignment="Left"
                                                          IsLive="True" Text="{Binding Text}" FontSize="12"
