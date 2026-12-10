@@ -5,6 +5,7 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.Editor;
 using Beutl.Editor.VersionControl;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -138,7 +139,6 @@ public sealed class EditorProjectSessionGateway(
                 throw new SessionUnavailableException();
             }
 
-            ProjectUriState uriState = ProjectOperations.CaptureUriState(project);
             Scene scene;
             using (editorService.SuppressProjectItemActivation())
             {
@@ -146,15 +146,13 @@ public sealed class EditorProjectSessionGateway(
             }
             try
             {
-                ProjectOperations.Save(project);
+                StoreAddedScene(project, scene);
             }
             catch
             {
-                // A failed save (permissions, disk, serialization) must not leave the unsaved scene
-                // behind in the live editor, nor the sidecar URIs Save rewrote before the fallible
-                // project write.
+                // A failed write (permissions, disk, serialization) must not leave the unsaved scene
+                // behind in the live editor.
                 project.Items.Remove(scene);
-                ProjectOperations.RestoreUriState(project, uriState);
                 throw;
             }
             // Bind the new scene without selecting it. Subsequent calls still name their own
@@ -162,6 +160,15 @@ public sealed class EditorProjectSessionGateway(
             LiveEditingSession session = BindScene(scene, inheritDockLayout: true);
             return new ProjectSceneResult(scene, project, session);
         });
+    }
+
+    // The new scene, then the project file alone, as the editor's New Scene writes them. The project's other scenes stay
+    // as they are on disk: their editors may hold unsaved edits, and a scene that another loaded project shares may have
+    // been saved there since this project read it.
+    private static void StoreAddedScene(Project project, Scene scene)
+    {
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        CoreSerializer.StoreToUri(project, project.Uri!, CoreSerializationMode.Write);
     }
 
     async ValueTask<SceneRemovalResult> IProjectSceneRemovalGateway.RemoveSceneAsync(
