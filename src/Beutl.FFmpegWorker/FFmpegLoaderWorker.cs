@@ -69,7 +69,12 @@ internal static class FFmpegLoaderWorker
         else if (OperatingSystem.IsLinux())
         {
             if (FFmpegNativeRid.GetLinuxMultiarchDirectory() is { } multiarch)
+            {
+                // A Flatpak runtime's own FFmpeg lacks patented codecs such as H.264; the codecs-extra
+                // extension mounts the full build here (b-editor/beutl#5483). Only Flatpaks have this directory.
+                paths.Add($"/usr/lib/{multiarch}/codecs-extra/lib");
                 paths.Add($"/usr/lib/{multiarch}");
+            }
             paths.Add("/usr/lib");
             var libraryPath = Environment.GetEnvironmentVariable("LD_LIBRARY_PATH")?.Split(Path.PathSeparator) ?? [];
             paths.AddRange(libraryPath);
