@@ -328,11 +328,15 @@ internal sealed partial class AgentThreadController : AgentBindable
         }
     }
 
-    public Task StopAsync()
+    public Task StopAsync() => StopAsync(reason: null);
+
+    // reason, when given, is left in the thread under the stopped turn, so that the user finds out why it stopped.
+    public Task StopAsync(string? reason)
     {
         if (_active is not { StopRequested: false } turn)
             return Task.CompletedTask;
         turn.StopRequested = true;
+        turn.StopReason = reason;
         PublishState();
         return turn.Cancellation.CancelAsync();
     }
@@ -435,6 +439,9 @@ internal sealed partial class AgentThreadController : AgentBindable
                 NotifyTurnFinished(turn, DateTimeOffset.UtcNow, AgentThreadNotificationKind.Completed);
         }
 
+        if (turn.StopReason is { } reason)
+            RecordStopReason(reason);
+
         if (!turn.PromptPublished)
         {
             _transcript.TakeBackSending();
@@ -446,6 +453,16 @@ internal sealed partial class AgentThreadController : AgentBindable
         return turn.StopRequested || _project.Lifetime.IsCancellationRequested ? null :
             turn.Promoted ?? (outcome is { Status: AgentTurnStatus.Completed } && failure is null && turn.PromptPublished
                 ? _queue.FirstOrDefault() : null);
+    }
+
+    // Written after the runtime has written the stopped turn, so the thread shows the reason under it when it loads again,
+    // as it does when the turn's project closed with the tab that showed it. It belongs to no turn: a finished turn folds
+    // its own entries away, and the reason has to stay in sight.
+    private void RecordStopReason(string reason)
+    {
+        _transcript.AddNotice(null, reason, FAInfoBarSeverity.Warning);
+        var notice = new AgentErrorNotice(ThreadId, null, DateTimeOffset.UtcNow, reason);
+        _project.TrackMetadataWork(_host.Runtime.RecordNoticeAsync(_project.ProjectPath, notice, _project.Lifetime));
     }
 
     private void EnqueueTimeline(ActiveTurn turn, AgentTimelineEvent entry)
@@ -568,6 +585,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         public bool PromptPublished { get; set; }
         public bool Ended { get; set; }
         public bool StopRequested { get; set; }
+        public string? StopReason { get; set; }
         public Task? Steering { get; set; }
         public AgentQueuedMessage? Promoted { get; set; }
     }

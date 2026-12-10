@@ -189,6 +189,9 @@
   <data name="TurnStopped" xml:space="preserve">
     <value>ターンを停止しました。</value>
   </data>
+  <data name="TurnStoppedProjectLeft" xml:space="preserve">
+    <value>プロジェクトが閉じられたか、別のウィンドウに移されたか、名前が変わったため、このターンを停止しました。</value>
+  </data>
   <data name="HistorySaveFailed" xml:space="preserve">
     <value>ターンの編集件数を保存できませんでした。</value>
   </data>

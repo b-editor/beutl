@@ -73,6 +73,7 @@
   <data name="HistoryChanged" xml:space="preserve"><value>El historial de la escena cambió. Ya no se puede deshacer este turno en conjunto.</value></data>
   <data name="RevertUnavailable" xml:space="preserve"><value>La sesión original del editor no está disponible.</value></data>
   <data name="TurnStopped" xml:space="preserve"><value>Turno detenido.</value></data>
+  <data name="TurnStoppedProjectLeft" xml:space="preserve"><value>Este turno se detuvo porque su proyecto se cerró, se movió a otra ventana o cambió de nombre.</value></data>
   <data name="HistorySaveFailed" xml:space="preserve"><value>No se pudo guardar el número de ediciones del turno.</value></data>
   <data name="EditorUnavailable" xml:space="preserve"><value>El editor de escenas no está disponible.</value></data>
   <data name="ThreadBusy" xml:space="preserve"><value>Ya hay un turno en ejecución en esta conversación.</value></data>

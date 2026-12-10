@@ -189,6 +189,9 @@
   <data name="TurnStopped" xml:space="preserve">
     <value>Turn stopped.</value>
   </data>
+  <data name="TurnStoppedProjectLeft" xml:space="preserve">
+    <value>This turn stopped because its project was closed, moved to another window or renamed.</value>
+  </data>
   <data name="HistorySaveFailed" xml:space="preserve">
     <value>Unable to save the turn’s edit count.</value>
   </data>

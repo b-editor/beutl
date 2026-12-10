@@ -129,6 +129,12 @@ public sealed partial class MainViewModel : BasePageViewModel
         // An agent thread works on the project file its tab was opened for, which keys that project's session.
         agentWorkspaceHost.ThreadSessions.BeginProjectActivity =
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
+        // Once that project is no longer loaded in this window, because it was closed, moved to another window or renamed,
+        // its running turns stop, as they do when the window closes. A version-control restore reopens it in the same
+        // transition, so its turns go on.
+        _projectService.TransitionEnded += () => Dispatcher.UIThread.Post(() =>
+            _editorService.AgentWorkspaceHost?.ThreadSessions.StopTurnsOfProjectsNotLoaded(
+                file => _projectService.Sessions.Find(file) is not null, AgentStrings.TurnStoppedProjectLeft));
 
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
         // What the user picks of a scene in a window of its own brings that window to the front.

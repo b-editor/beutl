@@ -38,6 +38,20 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
         return project;
     }
 
+    // Stops the running turns of each project that isLoaded no longer finds in the window, as one the user closed, moved to
+    // another window or renamed, and leaves reason in their threads. Their queued messages stay for the next time.
+    public void StopTurnsOfProjectsNotLoaded(Func<string, bool> isLoaded, string reason)
+    {
+        if (_lifetime.IsCancellationRequested)
+            return;
+
+        foreach ((string path, AgentProjectThreadSessions project) in _projects.ToArray())
+        {
+            if (project.RunningCount > 0 && !isLoaded(path))
+                project.StopRunning(reason);
+        }
+    }
+
     private void NotifyRunningChanged()
     {
         if (_lifetime.IsCancellationRequested)
@@ -130,6 +144,15 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     public AgentThreadController? Find(Guid threadId) => _controllers.GetValueOrDefault(threadId);
+
+    public void StopRunning(string reason)
+    {
+        foreach (AgentThreadController controller in _controllers.Values.ToArray())
+        {
+            if (controller.IsRunning)
+                TrackMetadataWork(controller.StopAsync(reason));
+        }
+    }
 
     public void AttachEditor(IEditorContext editor)
     {

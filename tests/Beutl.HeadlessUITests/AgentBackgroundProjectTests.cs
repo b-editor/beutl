@@ -4,6 +4,7 @@ using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Testing.Headless;
@@ -93,6 +94,73 @@ public sealed class AgentBackgroundProjectTests
             catch (Exception ex)
             {
                 edited.TrySetException(ex);
+            }
+        }
+    }
+
+    // A turn goes on while the user keeps its project in the background, and stops once they close the project, as it does
+    // when the window closes. Its thread keeps a note of why (#5490).
+    [AvaloniaTest]
+    public async Task A_thread_stops_its_turn_when_the_user_closes_its_project()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1, asInApp: true);
+        MainViewModel window = windows[0];
+        string ownFile = TwoMainWindows.WriteProject("closed");
+        ProjectSession own = await TwoMainWindows.OpenProjectAsync(window, ownFile);
+        await window.AgentHostEndpoint.StartAsync().WaitAsync(s_timeout);
+        EditViewModel ownEditor = TwoMainWindows.EditorOf(window);
+        TaskCompletionSource started = new(), stopped = new();
+        var bridge = new AgentTabTestBridge { Script = WorkAsync };
+        string home = TestShell.NewWorkspace($"agent-home-{Guid.NewGuid():N}");
+        var config = new AiAgentConfig
+        {
+            StdioCommand = { Value = "test-mcp" },
+            CodexExecutablePath = { Value = Environment.ProcessPath! },
+            DefaultRuntimeProviderId = { Value = "codex" },
+        };
+        await using var runtime = new AgentRuntimeManager(
+            bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
+        var host = new BeutlAgentWorkspaceHost(runtime, window.AgentHostEndpoint, config, home);
+        host.ThreadSessions.BeginProjectActivity = window.EditorService.AgentWorkspaceHost!.ThreadSessions.BeginProjectActivity;
+        window.EditorService.AgentWorkspaceHost = host;
+        using AgentTabViewModel tab = host.CreateWorkspace(ownEditor)!;
+        await tab.InitializeAsync();
+        tab.Prompt = "Work until stopped";
+        Task turn = tab.SendAsync();
+        await started.Task.WaitAsync(s_timeout);
+
+        await TwoMainWindows.OpenProjectAsync(window, TwoMainWindows.WriteProject("shown"));
+        HeadlessTestHelpers.Settle();
+        Assert.That(host.ThreadSessions.ForProject(ownFile).RunningCount, Is.EqualTo(1),
+            "Kept in the background, the project's turn goes on.");
+
+        Assert.That(await window.ProjectService.TryCloseProjectAsync(own.Project, ProjectService.ProjectCloseIntent.SaveChanges),
+            Is.True);
+        await stopped.Task.WaitAsync(s_timeout);
+        await turn.WaitAsync(s_timeout);
+        HeadlessTestHelpers.Settle();
+        IReadOnlyList<AgentTimelineEvent> timeline = await runtime.LoadTimelineAsync(ownFile, tab.SelectedThread!.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ThreadSessions.ForProject(ownFile).RunningCount, Is.Zero);
+            Assert.That(timeline.OfType<AgentTurnCancelled>(), Is.Not.Empty);
+            // Outside the stopped turn, whose own entries fold away once it ends.
+            Assert.That(timeline.OfType<AgentErrorNotice>().Where(notice => notice.TurnId is null).Select(notice => notice.Message),
+                Does.Contain(AgentStrings.TurnStoppedProjectLeft));
+        });
+
+        async Task WorkAsync(AgentTurnRequest request, CancellationToken token)
+        {
+            started.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            catch (OperationCanceledException)
+            {
+                stopped.TrySetResult();
+                throw;
             }
         }
     }
