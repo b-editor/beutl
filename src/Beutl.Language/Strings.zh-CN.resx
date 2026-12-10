@@ -2408,6 +2408,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="WebViewLinuxRuntimeHint" xml:space="preserve">
     <value>请安装 WebKitGTK 4.1 或 WPE WebKit。</value>
   </data>
+  <data name="WebViewFlatpakRuntimeHint" xml:space="preserve">
+    <value>此 Flatpak 版本无法加载 WebKitGTK。请使用“flatpak update”更新其运行时，或重新安装 Beutl。</value>
+  </data>
   <data name="OpenLinuxWebViewSetupGuide" xml:space="preserve">
     <value>打开 WebView 设置指南</value>
   </data>
