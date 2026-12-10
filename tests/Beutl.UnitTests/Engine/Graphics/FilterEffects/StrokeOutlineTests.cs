@@ -92,6 +92,29 @@ public sealed class StrokeOutlineTests
         });
     }
 
+    // The editor changes a pen's dash list in place, which leaves the pen's version where it was.
+    [Test]
+    public void A_dash_changed_in_place_gets_a_new_stroke()
+    {
+        using Bitmap alpha = Disc(20);
+        using StrokeOutline outline = StrokeOutline.Trace(alpha, 1);
+        Pen pen = OutsidePen(4);
+        pen.DashArray.Value = [2, 2];
+        using var resource = (Pen.Resource)pen.ToResource(CompositionContext.Default);
+
+        string before = outline.GetStroke(resource).ToSvgPathData();
+        pen.DashArray.Value![0] = 8;
+        bool changed = false;
+        resource.Reconcile(pen, CompositionContext.Default, ref changed);
+        string after = outline.GetStroke(resource).ToSvgPathData();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(after, Is.Not.EqualTo(before));
+            Assert.That(outline.Strokes, Is.EqualTo(2));
+        });
+    }
+
     // The same alpha at twice the density is content of half the size, and so is its outline.
     [Test]
     public void An_outline_traced_at_twice_the_working_scale_is_half_the_size()
