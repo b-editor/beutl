@@ -73,6 +73,7 @@
   <data name="HistoryChanged" xml:space="preserve"><value>장면 기록이 변경되었습니다. 이번 턴을 한꺼번에 되돌릴 수 없습니다.</value></data>
   <data name="RevertUnavailable" xml:space="preserve"><value>원래 편집기 세션을 사용할 수 없습니다.</value></data>
   <data name="TurnStopped" xml:space="preserve"><value>턴을 중지했습니다.</value></data>
+  <data name="TurnStoppedProjectLeft" xml:space="preserve"><value>프로젝트가 닫히거나 다른 창으로 옮겨지거나 이름이 바뀌어 이 턴을 중지했습니다.</value></data>
   <data name="HistorySaveFailed" xml:space="preserve"><value>턴의 편집 횟수를 저장할 수 없습니다.</value></data>
   <data name="EditorUnavailable" xml:space="preserve"><value>장면 편집기를 사용할 수 없습니다.</value></data>
   <data name="ThreadBusy" xml:space="preserve"><value>이 대화에서 이미 턴이 실행 중입니다.</value></data>

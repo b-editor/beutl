@@ -73,6 +73,7 @@
   <data name="HistoryChanged" xml:space="preserve"><value>场景历史已更改，无法一次撤销本轮更改。</value></data>
   <data name="RevertUnavailable" xml:space="preserve"><value>原始编辑器会话不可用。</value></data>
   <data name="TurnStopped" xml:space="preserve"><value>本轮已停止。</value></data>
+  <data name="TurnStoppedProjectLeft" xml:space="preserve"><value>由于项目已关闭、移到其他窗口或已重命名，本轮已停止。</value></data>
   <data name="HistorySaveFailed" xml:space="preserve"><value>无法保存本轮的编辑次数。</value></data>
   <data name="EditorUnavailable" xml:space="preserve"><value>场景编辑器不可用。</value></data>
   <data name="ThreadBusy" xml:space="preserve"><value>此对话已有一轮正在运行。</value></data>
