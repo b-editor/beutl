@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel;
 using System.Net;
-using Avalonia.Threading;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tools;
@@ -10,7 +9,6 @@ using Beutl.Api.Services;
 using Beutl.Logging;
 using Beutl.Services;
 using Beutl.ViewModels.ExtensionsPages;
-using Beutl.Views.Dialogs;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using NuGet.Packaging;
@@ -37,9 +35,6 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
         IReadOnlyList<string> ObjectsNotTakenOut, int ObjectsPutBack, IReadOnlyList<string> ObjectsNotPutBack,
         int TabsReopened, IReadOnlyList<string> TabsMissing, bool UndoHistoryCleared, string? LoadError);
     public sealed record PublishResponse(string PackageId, string Version, string Status, string DashboardUrl);
-
-    // One question at a time: the user approves each release in a dialog of its own.
-    private static readonly SemaphoreSlim s_publishGate = new(1, 1);
 
     [McpServerTool(Name = "search_extensions", ReadOnly = true, OpenWorld = true)]
     [Description("Searches the Beutl Store for extensions. Use a returned packageId with install_extension.")]
@@ -197,10 +192,11 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
     }
 
     [McpServerTool(Name = "publish_extension", Destructive = false, OpenWorld = true)]
-    [Description("Publishes a release of an extension to the Beutl Store with the user's Beutl account, once the user approves it in Beutl. "
+    [Description("Publishes a release of an extension to the Beutl Store with the signed-in user's Beutl account. "
         + "Pack it first with `dotnet pack`; the release takes its title from Title and its notes from PackageReleaseNotes in the project. "
-        + "The Store adds releases only to a project the signed-in user already made in the developer dashboard under the same package ID. "
-        + "Returns published, or an error such as publish_declined.")]
+        + "The Store adds releases only to a project the signed-in user already made in the developer dashboard under the same package ID, "
+        + "and lists them only while that project is public there. "
+        + "Returns published, or an error such as extension_not_in_store.")]
     public async Task<ToolResult<PublishResponse>> PublishExtension(
         [Description("Absolute path to the .nupkg file.")] string path,
         CancellationToken cancellationToken = default)
@@ -212,25 +208,9 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             var app = RequireApplication();
             using var lifetime = app.CreateLifetimeLinkedTokenSource(cancellationToken);
             CancellationToken token = lifetime.Token;
-            PackageToPublish package;
-            await s_publishGate.WaitAsync(token).ConfigureAwait(false);
-            try
-            {
-                // Inside the gate, so that calls waiting their turn do not each hold an archive.
-                package = await PackagePublisher.ReadAsync(path, token).ConfigureAwait(false);
-                AuthenticatedUser user = await PackagePublisher.CheckAsync(app, package, token).ConfigureAwait(false);
-                bool published = await Dispatcher.UIThread.InvokeAsync(() => ExtensionPublishDialog.ShowAsync(
-                    editor, package, user.Profile.Name, () => PackagePublisher.PublishAsync(app, package, user, token), token));
-                if (!published)
-                {
-                    return ToolResult<PublishResponse>.Failure("publish_declined",
-                        "The user did not approve publishing the release.", package.Id);
-                }
-            }
-            finally
-            {
-                s_publishGate.Release();
-            }
+            PackageToPublish package = await PackagePublisher.ReadAsync(path, token).ConfigureAwait(false);
+            await PackagePublisher.CheckAsync(app, package, token).ConfigureAwait(false);
+            await PackagePublisher.PublishAsync(app, package, token).ConfigureAwait(false);
 
             (editor.AppServices.GetService(typeof(INotificationService)) as INotificationService)?.ShowSuccess(
                 ExtensionsStrings.Publish_Title, string.Format(ExtensionsStrings.Publish_Published, package.Id, package.Version));
@@ -251,8 +231,6 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             {
                 PackagePublishFailure.SignInRequired => ToolResult<PublishResponse>.Failure("sign_in_required", ex.Message,
                     hint: "Ask the user to sign in to Beutl, then call this again."),
-                PackagePublishFailure.AccountChanged => ToolResult<PublishResponse>.Failure("account_changed", ex.Message,
-                    hint: "Call this again, so that the user approves the release for the account signed in now."),
                 PackagePublishFailure.InvalidPackage => ToolResult<PublishResponse>.Failure("invalid_package", ex.Message, "path"),
                 PackagePublishFailure.TooLarge => ToolResult<PublishResponse>.Failure("package_too_large", ex.Message, "path"),
                 PackagePublishFailure.PackageNotFound => ToolResult<PublishResponse>.Failure("extension_not_in_store", ex.Message,

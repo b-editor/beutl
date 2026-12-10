@@ -5,8 +5,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
-using Avalonia.Styling;
-using Avalonia.VisualTree;
 using Beutl.AgentHost;
 using Beutl.Api;
 using Beutl.Api.Clients;
@@ -14,15 +12,14 @@ using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Services;
 using Beutl.Testing.Headless;
-using FluentAvalonia.UI.Controls;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Beutl.HeadlessUITests.AgentHostTestHelpers;
 
 namespace Beutl.HeadlessUITests;
 
-// An agent publishes the extension it packed with publish_extension, and Beutl sends it only once the user approves
-// it (b-editor/beutl#5388).
+// An agent publishes the extension it packed with publish_extension, and Beutl sends it with the signed-in session
+// without asking the user (b-editor/beutl#5388, b-editor/beutl#5496).
 [TestFixture, NonParallelizable]
 public sealed class AgentHostExtensionPublishTests
 {
@@ -46,15 +43,18 @@ public sealed class AgentHostExtensionPublishTests
     }
 
     [AvaloniaTest]
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task The_user_approves_what_is_sent(bool approve)
+    public async Task A_release_is_published_without_asking()
     {
         await TestReset.ResetShellAsync();
         string path = WritePackage("1.2.0");
         byte[] packed = await File.ReadAllBytesAsync(path);
-        var store = new PublishStore { Projects = { PackageId } };
-        var window = new Window { Width = 720, Height = 560, RequestedThemeVariant = ThemeVariant.Dark };
+        // The file changes once the Store was asked about it: the release that was checked is the one sent.
+        var store = new PublishStore
+        {
+            Projects = { PackageId },
+            Checked = () => File.WriteAllBytes(path, CreatePackage("9.9.9")),
+        };
+        var window = new Window { Width = 720, Height = 560 };
         window.Show();
         await using BeutlApiApplication app = CreateApplication(store, window, out EditorService editor);
         await using var host = CreateHost(editor, _directory, "extension-publish-token");
@@ -62,48 +62,23 @@ public sealed class AgentHostExtensionPublishTests
         await using McpClient client = await ConnectAsync(host);
         try
         {
-            Task<CallToolResult> call = client.CallToolAsync("publish_extension",
-                new Dictionary<string, object?> { ["path"] = path }).AsTask();
-            FAContentDialog dialog = await FindDialogAsync(window);
-            // The file changes after the question; the release the user sees is the one sent.
-            await File.WriteAllBytesAsync(path, CreatePackage("9.9.9"));
-            string shown = string.Join("\n", dialog.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
-            if (HeadlessCapture.IsRequested)
-            {
-                // After the dialog's opening animation.
-                await Task.Delay(550);
-                HeadlessTestHelpers.Render(4);
-                HeadlessCapture.SaveIfRequested(window, nameof(AgentHostExtensionPublishTests), "publish-dialog");
-            }
+            // Nothing in the window is answered: the call finishes on its own.
+            CallToolResult result = await client.CallToolAsync("publish_extension",
+                new Dictionary<string, object?> { ["path"] = path }).AsTask().WaitAsync(s_timeout);
 
-            Assert.That(store.Puts, Is.Zero, "Nothing is sent before the user answers.");
-            Click(dialog, approve ? "PrimaryButton" : "CloseButton");
-            CallToolResult result = await call.WaitAsync(s_timeout);
-
+            JsonObject published = Success(result);
             Assert.Multiple(() =>
             {
-                Assert.That(shown, Does.Contain(PackageId).And.Contain("1.2.0").And.Contain("Probe effects")
-                    .And.Contain("First release.").And.Contain("test-user"));
-                if (approve)
-                {
-                    JsonObject published = Success(result);
-                    Assert.That(published["status"]!.GetValue<string>(), Is.EqualTo("published"));
-                    Assert.That(published["version"]!.GetValue<string>(), Is.EqualTo("1.2.0"));
-                    Assert.That(published["dashboardUrl"]!.GetValue<string>(), Does.EndWith($"/dashboard/developer/projects/{PackageId}"));
-                    Assert.That(store.Published, Is.EqualTo(packed));
-                    Assert.That(store.ContentType, Is.EqualTo("application/octet-stream"));
-                }
-                else
-                {
-                    AssertError(result, "publish_declined");
-                    Assert.That(store.Puts, Is.Zero);
-                }
+                Assert.That(published["status"]!.GetValue<string>(), Is.EqualTo("published"));
+                Assert.That(published["version"]!.GetValue<string>(), Is.EqualTo("1.2.0"));
+                Assert.That(published["dashboardUrl"]!.GetValue<string>(), Does.EndWith($"/dashboard/developer/projects/{PackageId}"));
+                Assert.That(store.Puts, Is.EqualTo(1));
+                Assert.That(store.Published, Is.EqualTo(packed));
+                Assert.That(store.ContentType, Is.EqualTo("application/octet-stream"));
             });
         }
         finally
         {
-            foreach (FAContentDialog dialog in window.GetVisualDescendants().OfType<FAContentDialog>().ToArray())
-                dialog.Hide();
             window.Close();
             HeadlessTestHelpers.Settle();
         }
@@ -118,7 +93,7 @@ public sealed class AgentHostExtensionPublishTests
     [TestCase("corrupt", "invalid_package")]
     [TestCase("two-manifests", "invalid_package")]
     [TestCase("relative", null)]
-    public async Task What_the_store_would_refuse_is_refused_before_asking(string problem, string? code)
+    public async Task What_the_store_would_refuse_is_refused_before_sending(string problem, string? code)
     {
         await TestReset.ResetShellAsync();
         var store = new PublishStore
@@ -151,38 +126,6 @@ public sealed class AgentHostExtensionPublishTests
                 if (code is null) Assert.That(result.Error?.Target, Is.EqualTo("path"));
                 else Assert.That(result.Error?.Code, Is.EqualTo(code), result.Error?.Message);
                 if (problem == "unknown") Assert.That(result.Error?.Hint, Does.Contain("/dashboard/developer/new/project"));
-                Assert.That(window.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty, "The user is not asked.");
-                Assert.That(store.Puts, Is.Zero);
-            });
-        }
-        finally
-        {
-            window.Close();
-            HeadlessTestHelpers.Settle();
-        }
-    }
-
-    // Another window signs in as someone else while the user is asked: nothing goes under the account they did not see.
-    [AvaloniaTest]
-    public async Task A_release_approved_for_one_account_is_not_sent_as_another()
-    {
-        await TestReset.ResetShellAsync();
-        var store = new PublishStore { Projects = { PackageId } };
-        var window = new Window { Width = 720, Height = 560 };
-        window.Show();
-        await using BeutlApiApplication app = CreateApplication(store, window, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
-        try
-        {
-            var call = tools.PublishExtension(WritePackage("1.2.0"));
-            FAContentDialog dialog = await FindDialogAsync(window);
-            AiTestSupport.SetAuthenticatedUser(app, "someone-else");
-            Click(dialog, "PrimaryButton");
-            var result = await call.WaitAsync(s_timeout);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(result.Error?.Code, Is.EqualTo("account_changed"));
                 Assert.That(store.Puts, Is.Zero);
             });
         }
@@ -198,7 +141,7 @@ public sealed class AgentHostExtensionPublishTests
     [TestCase(HttpStatusCode.RequestEntityTooLarge, "storageQuotaExceeded", "storage_quota_exceeded")]
     [TestCase(HttpStatusCode.BadRequest, "invalidPackageFile", "invalid_package")]
     [TestCase(HttpStatusCode.InternalServerError, "unknown", "publish_failed")]
-    public async Task A_release_the_store_refuses_after_approval_is_reported(HttpStatusCode status, string error, string code)
+    public async Task A_release_the_store_refuses_is_reported(HttpStatusCode status, string error, string code)
     {
         await TestReset.ResetShellAsync();
         var store = new PublishStore { Projects = { PackageId }, PutError = (status, error) };
@@ -208,15 +151,12 @@ public sealed class AgentHostExtensionPublishTests
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);
         try
         {
-            var call = tools.PublishExtension(WritePackage("1.2.0"));
-            Click(await FindDialogAsync(window), "PrimaryButton");
-            var result = await call.WaitAsync(s_timeout);
+            var result = await tools.PublishExtension(WritePackage("1.2.0")).WaitAsync(s_timeout);
 
             Assert.Multiple(() =>
             {
                 Assert.That(result.Error?.Code, Is.EqualTo(code));
                 Assert.That(store.Puts, Is.EqualTo(1));
-                Assert.That(window.GetVisualDescendants().OfType<FAContentDialog>(), Is.Empty);
             });
         }
         finally
@@ -259,23 +199,6 @@ public sealed class AgentHostExtensionPublishTests
             .GetValue(app)!;
         state.Value = user;
     }
-
-    private static async Task<FAContentDialog> FindDialogAsync(Window window)
-    {
-        FAContentDialog? dialog = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            dialog = window.GetVisualDescendants().OfType<FAContentDialog>().FirstOrDefault();
-            return dialog?.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "PrimaryButton") == true;
-        }, s_timeout, "The user is not asked.");
-        HeadlessTestHelpers.Render(4);
-        return dialog!;
-    }
-
-    private static void Click(FAContentDialog dialog, string name)
-        => HeadlessTestHelpers.Click(dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name),
-            move: true, ticks: 5);
 
     private string WritePackage(string version) => WriteFile($"{PackageId}.{version}.nupkg", CreatePackage(version));
 
@@ -328,6 +251,9 @@ public sealed class AgentHostExtensionPublishTests
 
         public (HttpStatusCode Status, string Code)? PutError { get; init; }
 
+        // Runs when Beutl asks about the project, before it sends anything.
+        public Action? Checked { get; init; }
+
         public int Puts { get; private set; }
 
         public byte[]? Published { get; private set; }
@@ -359,6 +285,7 @@ public sealed class AgentHostExtensionPublishTests
 
             if (request.Method == HttpMethod.Get && path is ["api", "v3", "packages", var name])
             {
+                Checked?.Invoke();
                 return Projects.Contains(name)
                     ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(Project(name)) }
                     : Error(HttpStatusCode.NotFound, "packageNotFound");

@@ -103,24 +103,6 @@ URLが不審な場合、開かないことをお勧めします。</value>
   <data name="Publish_Title" xml:space="preserve">
     <value>拡張機能を公開</value>
   </data>
-  <data name="Publish_Message" xml:space="preserve">
-    <value>エージェントが、このリリースをあなたのアカウント {0} で Beutl Store に公開しようとしています。</value>
-  </data>
-  <data name="Publish_Version" xml:space="preserve">
-    <value>バージョン</value>
-  </data>
-  <data name="Publish_ReleaseTitle" xml:space="preserve">
-    <value>リリースのタイトル</value>
-  </data>
-  <data name="Publish_ReleaseNotes" xml:space="preserve">
-    <value>リリースノート</value>
-  </data>
-  <data name="Publish_Publish" xml:space="preserve">
-    <value>公開</value>
-  </data>
-  <data name="Publish_Publishing" xml:space="preserve">
-    <value>公開中...</value>
-  </data>
   <data name="Publish_Published" xml:space="preserve">
     <value>{0} {1} を Beutl Store に公開しました。</value>
   </data>

@@ -8,8 +8,8 @@ using Refit;
 
 namespace Beutl.Api.Services;
 
-// A release read from a .nupkg. It keeps the archive, so that what the user approves is what is sent, even when the
-// file changes in between.
+// A release read from a .nupkg. It keeps the archive, so that what was checked is what is sent, even when the file
+// changes in between.
 internal sealed class PackageToPublish(byte[] archive, LocalPackage package)
 {
     public byte[] Archive { get; } = archive;
@@ -17,19 +17,11 @@ internal sealed class PackageToPublish(byte[] archive, LocalPackage package)
     public string Id => package.Name;
 
     public string Version => package.Version;
-
-    // The release's title and notes in the Store come from the nuspec's title and release notes.
-    public string? Title => string.IsNullOrWhiteSpace(package.DisplayName) ? null : package.DisplayName;
-
-    public string? ReleaseNotes => string.IsNullOrWhiteSpace(package.Description) ? null : package.Description;
-
-    public string? TargetVersion => package.TargetVersion;
 }
 
 internal enum PackagePublishFailure
 {
     SignInRequired,
-    AccountChanged,
     InvalidPackage,
     TooLarge,
     PackageNotFound,
@@ -99,9 +91,9 @@ internal static class PackagePublisher
         return new PackageToPublish(archive, package);
     }
 
-    // Asks the Store whether the user can add this release, so that nobody approves a release the Store would refuse.
+    // Asks the Store whether the user can add this release, so that a refusal comes back without uploading the archive.
     // The Store checks again when it is sent.
-    internal static async Task<AuthenticatedUser> CheckAsync(BeutlApiApplication app, PackageToPublish package,
+    internal static async Task CheckAsync(BeutlApiApplication app, PackageToPublish package,
         CancellationToken cancellationToken)
     {
         AuthenticatedUser user = await RequireUserAsync(app, cancellationToken).ConfigureAwait(false);
@@ -136,20 +128,13 @@ internal static class PackagePublisher
 
         if (exists)
             throw VersionExists(package);
-        return user;
     }
 
-    // Sends the release as approved, which is as the user CheckAsync returned: not as an account signed in meanwhile.
-    internal static async Task PublishAsync(BeutlApiApplication app, PackageToPublish package, AuthenticatedUser approved,
+    // Sends the release with the session of the user signed in now; the Store checks ownership again.
+    internal static async Task PublishAsync(BeutlApiApplication app, PackageToPublish package,
         CancellationToken cancellationToken)
     {
-        AuthenticatedUser user = await RequireUserAsync(app, cancellationToken).ConfigureAwait(false);
-        if (!StringComparer.Ordinal.Equals(user.Profile.Id, approved.Profile.Id))
-        {
-            throw new PackagePublishException(PackagePublishFailure.AccountChanged,
-                "Another account signed in to Beutl while the user was asked.");
-        }
-
+        await RequireUserAsync(app, cancellationToken).ConfigureAwait(false);
         using var content = new ByteArrayContent(package.Archive);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         try
