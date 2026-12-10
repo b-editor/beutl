@@ -289,6 +289,18 @@ public sealed class SceneDiskChangesTests
         Assert.That(SceneDiskChanges.HasChanged(scene), Is.True);
     }
 
+    // A last write later than now comes from another clock, as a file copied from another machine keeps; it is no sign of a
+    // write during the read, and the copy that read it may save without asking.
+    [AvaloniaTest]
+    public async Task A_file_with_a_last_write_in_the_future_counts_as_read()
+    {
+        (_, Scene scene, _) = await OpenProjectAsync("disk-future");
+        File.SetLastWriteTimeUtc(scene.Uri!.LocalPath, DateTime.UtcNow.AddDays(1));
+        SceneDiskChanges.Remember(scene, DateTime.UtcNow);
+
+        Assert.That(SceneDiskChanges.HasChanged(scene), Is.False);
+    }
+
     // A read can bring in an element whose file the copy's own patterns do not match, such as one another writer added to the
     // scene's list. That file is the copy's own afterwards, and a save writes it without asking.
     [AvaloniaTest]

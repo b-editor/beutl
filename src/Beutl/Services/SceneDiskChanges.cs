@@ -96,9 +96,12 @@ internal static class SceneDiskChanges
 
                 if (readSince is { } since)
                 {
+                    // A last write after the listing comes from another clock, as a copy from another machine keeps, and
+                    // says nothing about the read.
+                    DateTime listed = DateTime.UtcNow;
                     foreach ((string path, FileStamp stamp) in files.ToArray())
                     {
-                        if (stamp.LastWriteUtc >= since && OwnFileWrites.Last(path)?.Stamp != stamp)
+                        if (stamp.LastWriteUtc >= since && stamp.LastWriteUtc <= listed && OwnFileWrites.Last(path)?.Stamp != stamp)
                             files[path] = s_unconfirmed;
                     }
                 }
