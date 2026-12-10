@@ -117,6 +117,22 @@ public sealed class RemoteSessionTests
     }
 
     [Test]
+    public async Task MessagesOverTheLimitAreRefusedBeforeSending()
+    {
+        await using var pair = new RemotePair();
+        var (connection, _, _) = await pair.ConnectAsync();
+        string big = new('x', RemoteProtocol.MaxMessageBytes);
+
+        await Assert.ThrowsAsync<RemoteMessageTooLargeException>(() => connection.Session.RequestAsync("echo", Json(new { big })));
+        var tooLarge = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync("repeat",
+            Json(new { length = RemoteProtocol.MaxMessageBytes })).WaitAsync(s_timeout));
+
+        // The result does not fit, so the host answers with an error instead, and the session goes on.
+        Assert.That(tooLarge!.Code, Is.EqualTo(RemoteErrorCodes.InternalError));
+        Assert.That(connection.Session.IsConnected, Is.True);
+    }
+
+    [Test]
     public async Task CancellingARequestCancelsTheHandler()
     {
         await using var pair = new RemotePair();

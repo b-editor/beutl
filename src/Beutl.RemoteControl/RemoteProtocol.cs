@@ -15,6 +15,10 @@ public static class RemoteProtocol
     // Mixed into the transcript and the key derivation so these keys can never match another protocol's.
     internal const string KeyLabel = "beutl-remote/1";
 
+    // The largest JSON-RPC message, in UTF-8 bytes. Sealed and wrapped for the relay, it stays under the 256 KiB a
+    // WebRTC DataChannel message may have. Methods page or split anything larger.
+    public const int MaxMessageBytes = 128 * 1024;
+
     // The method a client calls first on a new session, and the notification that cancels a request.
     public const string InitializeMethod = "initialize";
     public const string CancelRequestMethod = "$/cancelRequest";

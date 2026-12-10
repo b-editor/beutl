@@ -14,6 +14,16 @@ internal sealed partial class MobilePreviewServer
 
     private void OnTransportMessage(PreviewTransportEvent message)
     {
+        if (message.Kind == PreviewTransportEventKind.ControlMessage)
+        {
+            OnControlMessage(message.Id, message.ConnectionId, message.Value);
+            return;
+        }
+        if (message.Kind == PreviewTransportEventKind.ControlClosed)
+        {
+            EndControl(message.Id);
+            return;
+        }
         if (message.Kind == PreviewTransportEventKind.PlaybackReady)
         {
             SendCurrentPlayback(message.Id);
@@ -76,6 +86,8 @@ internal sealed partial class MobilePreviewServer
                     }
                     SetViewer(id, new Viewer(hdr, relayOnly));
                 }
+                // A new offer replaces the viewer's peer, and with it the control channel.
+                EndControl(id);
                 // The viewer is registered before its peer exists, so a failed HDR encoder can still reach it. A
                 // rejected offer leaves it without a peer, and nothing may keep encoding video or audio for it.
                 if (!_transport.Offer(id, connectionId, payload.GetString()!, hdr, servers, relayOnly))
@@ -104,6 +116,7 @@ internal sealed partial class MobilePreviewServer
             {
                 SetViewer(id, null);
             }
+            EndControl(id);
             if (_transport is not null && !_stop.IsCancellationRequested)
                 _transport.Remove(id);
         }

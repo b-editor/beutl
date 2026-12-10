@@ -1,0 +1,212 @@
+﻿using System.Text.Json;
+using Beutl.RemoteControl;
+
+namespace Beutl.RemoteControl.Tests;
+
+// The desktop's side end to end: a phone reaches it through a relay that behaves like Beutl Web's.
+public sealed class RemoteDesktopHostTests
+{
+    private static readonly TimeSpan s_timeout = RemotePair.Timeout;
+    private string _directory = null!;
+
+    [SetUp]
+    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-tests", Guid.NewGuid().ToString("N"));
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + s_timeout;
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) Assert.Fail("Timed out waiting for the condition.");
+            await Task.Delay(10);
+        }
+    }
+
+    private sealed class Phone : IAsyncDisposable
+    {
+        public required RemoteIdentity Identity { get; init; }
+        public required RemoteRelayClient Relay { get; init; }
+        public required RemoteClient Client { get; init; }
+
+        public Task<RemoteConnection> ConnectAsync(RemotePublicKey desktop)
+            => Client.ConnectAsync(Relay.Open(desktop.Fingerprint));
+
+        public async ValueTask DisposeAsync()
+        {
+            await Client.DisposeAsync();
+            await Relay.DisposeAsync();
+            Identity.Dispose();
+        }
+    }
+
+    private static async Task<Phone> ConnectPhoneAsync(FakeRelay relay, RemotePublicKey desktop, string name = "Yuto's iPhone")
+    {
+        var identity = RemoteIdentity.Create();
+        var socket = await relay.ConnectAsync("client", identity.PublicKey, name);
+        var client = new RemoteClient(identity, desktop, new RemoteClientOptions { Info = new RemotePeerInfo("Beutl for iOS", "1.0") });
+        return new Phone { Identity = identity, Relay = new RemoteRelayClient(socket), Client = client };
+    }
+
+    private RemoteDesktopHost CreateDesktop(FakeRelay relay, RemoteDeviceStore? store = null)
+        => new(store ?? new RemoteDeviceStore(_directory), new RemoteDesktopHostOptions
+        {
+            ConnectRelay = (key, _) => relay.ConnectAsync("host", key, "Studio Mac", "macOS"),
+            Info = new RemotePeerInfo("Beutl", "test"),
+            SessionInitialized = session => session.RequestHandler = (_, method, parameters, _) =>
+                Task.FromResult<JsonElement?>(method == "echo" ? parameters : null),
+            MinRetryDelay = TimeSpan.FromMilliseconds(20),
+            MaxRetryDelay = TimeSpan.FromMilliseconds(100),
+        });
+
+    [Test]
+    public async Task APhoneIsAskedAboutThenConnectsAfterApproval()
+    {
+        await using var relay = new FakeRelay();
+        var store = new RemoteDeviceStore(_directory);
+        store.SetAllowControl(true);
+        await using var desktop = CreateDesktop(relay, store);
+        var requested = RemotePair.NewSource<RemoteApprovalRequest>();
+        desktop.ApprovalRequested += (_, request) => requested.TrySetResult(request);
+        desktop.Start();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey);
+        await WaitUntilAsync(() => phone.Relay.Peers.Count == 1);
+
+        var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => phone.ConnectAsync(desktop.PublicKey));
+        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired));
+        var request = await requested.Task.WaitAsync(s_timeout);
+        Assert.That(request.Name, Is.EqualTo("Yuto's iPhone"), "the relay's list names the phone");
+        Assert.That(request.Key, Is.EqualTo(phone.Identity.PublicKey));
+        Assert.That(desktop.PendingApprovals, Has.Count.EqualTo(1));
+
+        desktop.Approve(request.Key);
+        var connection = await phone.ConnectAsync(desktop.PublicKey).WaitAsync(s_timeout);
+
+        Assert.That(connection.Session.IsInitialized, Is.True);
+        Assert.That((await connection.Session.RequestAsync("echo", JsonSerializer.SerializeToElement(new { a = 1 })))
+            .GetProperty("a").GetInt32(), Is.EqualTo(1));
+        Assert.That(desktop.PendingApprovals, Is.Empty);
+        Assert.That(store.Devices.Single().Name, Is.EqualTo("Yuto's iPhone"));
+        Assert.That(new RemoteDeviceStore(_directory).IsTrusted(phone.Identity.PublicKey), Is.True, "approval is saved");
+    }
+
+    [Test]
+    public async Task ADeniedPhoneIsRefusedWithoutAskingAgain()
+    {
+        await using var relay = new FakeRelay();
+        var store = new RemoteDeviceStore(_directory);
+        store.SetAllowControl(true);
+        await using var desktop = CreateDesktop(relay, store);
+        int asked = 0;
+        desktop.ApprovalRequested += (_, _) => Interlocked.Increment(ref asked);
+        desktop.Start();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey);
+
+        await Assert.ThrowsAsync<RemoteRejectedException>(() => phone.ConnectAsync(desktop.PublicKey));
+        await Assert.ThrowsAsync<RemoteRejectedException>(() => phone.ConnectAsync(desktop.PublicKey));
+        Assert.That(asked, Is.EqualTo(1), "a phone that asks again is not announced twice");
+        desktop.Deny(phone.Identity.PublicKey);
+
+        var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => phone.ConnectAsync(desktop.PublicKey));
+        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.Untrusted));
+        Assert.That(store.Devices, Is.Empty);
+    }
+
+    [Test]
+    public async Task RevokingAPhoneEndsItsSessionAndItsAccess()
+    {
+        await using var relay = new FakeRelay();
+        var store = new RemoteDeviceStore(_directory);
+        store.SetAllowControl(true);
+        await using var desktop = CreateDesktop(relay, store);
+        desktop.Start();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey);
+        desktop.Approve(phone.Identity.PublicKey);
+        var connection = await phone.ConnectAsync(desktop.PublicKey).WaitAsync(s_timeout);
+        var closed = RemotePair.NewSource<string?>();
+        connection.Session.Closed += (_, reason) => closed.TrySetResult(reason);
+
+        await desktop.RevokeAsync(phone.Identity.PublicKey);
+
+        Assert.That(await closed.Task.WaitAsync(s_timeout), Is.EqualTo("The device was revoked."));
+        Assert.That(store.Devices, Is.Empty);
+        var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => phone.ConnectAsync(desktop.PublicKey));
+        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired));
+    }
+
+    [Test]
+    public async Task TurningControlOffRefusesEvenApprovedPhones()
+    {
+        await using var relay = new FakeRelay();
+        var store = new RemoteDeviceStore(_directory);
+        await using var desktop = CreateDesktop(relay, store);
+        using var phoneIdentity = RemoteIdentity.Create();
+        store.Trust(new RemoteTrustedDevice(phoneIdentity.PublicKey.Value, "Phone", "iOS", DateTimeOffset.UtcNow));
+
+        // Not started: a DataChannel that reaches the desktop is refused too.
+        var (clientEnd, hostEnd) = MemoryTransport.CreatePair();
+        Task accept = desktop.AcceptAsync(hostEnd);
+        var client = new RemoteClient(phoneIdentity, desktop.PublicKey, new RemoteClientOptions { Info = new("x", "1") });
+        var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => client.ConnectAsync(clientEnd));
+        await accept.WaitAsync(s_timeout);
+        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.Untrusted));
+        Assert.That(relay.Connections, Is.Zero, "the relay socket opens only while control is allowed");
+    }
+
+    [Test]
+    public async Task StoppingClosesTheRelaySocketAndTheSessions()
+    {
+        await using var relay = new FakeRelay();
+        var store = new RemoteDeviceStore(_directory);
+        await using var desktop = CreateDesktop(relay, store);
+        desktop.Start();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey);
+        desktop.Approve(phone.Identity.PublicKey);
+        var connection = await phone.ConnectAsync(desktop.PublicKey).WaitAsync(s_timeout);
+
+        await desktop.StopAsync();
+
+        Assert.That(desktop.Status, Is.EqualTo(RemoteRelayStatus.Stopped));
+        await WaitUntilAsync(() => connection.Session.IsClosed);
+        await WaitUntilAsync(() => !relay.Online().Contains("Studio Mac"));
+    }
+
+    [Test]
+    public async Task TheDesktopReconnectsAndThePhoneResumes()
+    {
+        await using var relay = new FakeRelay();
+        await using var desktop = CreateDesktop(relay);
+        desktop.Start();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        var phone = await ConnectPhoneAsync(relay, desktop.PublicKey);
+        desktop.Approve(phone.Identity.PublicKey);
+        var first = await phone.ConnectAsync(desktop.PublicKey).WaitAsync(s_timeout);
+
+        // Beutl Web drops every socket. The desktop comes back by itself; the phone reconnects with its session.
+        relay.Refuse = true;
+        await relay.DropAllAsync();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Retrying);
+        relay.Refuse = false;
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        await phone.Relay.DisposeAsync();
+        var socket = await relay.ConnectAsync("client", phone.Identity.PublicKey, "Yuto's iPhone");
+        await using var relayAgain = new RemoteRelayClient(socket);
+        await WaitUntilAsync(() => relayAgain.Peers.Count == 1);
+        var resumed = await phone.Client.ConnectAsync(relayAgain.Open(desktop.PublicKey.Fingerprint)).WaitAsync(s_timeout);
+
+        Assert.That(resumed.Resumed, Is.True);
+        Assert.That(resumed.Session, Is.SameAs(first.Session));
+        Assert.That(relay.Connections, Is.GreaterThanOrEqualTo(3));
+        await phone.Client.DisposeAsync();
+        phone.Identity.Dispose();
+    }
+}

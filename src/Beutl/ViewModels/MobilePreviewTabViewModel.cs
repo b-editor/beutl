@@ -122,6 +122,9 @@ public sealed class MobilePreviewTabViewModel : IToolContext
             _server = server;
             server.ClientsChanged += OnClientsChanged;
             server.RelayDisconnected += OnRelayDisconnected;
+            // A phone app can move its remote control session onto this preview's DataChannel.
+            if (GetService(typeof(Services.RemoteControlService)) is Services.RemoteControlService remoteControl)
+                server.ControlTransportOpened += remoteControl.AcceptDataChannel;
             _previewPlayer = new MobilePreviewPlayer(_player, server);
             using var data = QRCodeGenerator.GenerateQrCode(server.Endpoint.AbsoluteUri, QRCodeGenerator.ECCLevel.M);
             using var qr = new PngByteQRCode(data);

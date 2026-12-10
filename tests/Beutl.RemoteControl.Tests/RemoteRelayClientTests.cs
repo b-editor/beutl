@@ -1,0 +1,106 @@
+﻿using Beutl.RemoteControl;
+
+namespace Beutl.RemoteControl.Tests;
+
+public sealed class RemoteRelayClientTests
+{
+    private static readonly TimeSpan s_timeout = RemotePair.Timeout;
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + s_timeout;
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) Assert.Fail("Timed out waiting for the condition.");
+            await Task.Delay(10);
+        }
+    }
+
+    [Test]
+    public async Task FramesTravelBothWaysOnOneConnection()
+    {
+        await using var relay = new FakeRelay();
+        using var desktopKey = RemoteIdentity.Create();
+        using var phoneKey = RemoteIdentity.Create();
+        await using var desktop = new RemoteRelayClient(await relay.ConnectAsync("host", desktopKey.PublicKey, "Desktop"));
+        var opened = RemotePair.NewSource<RemoteRelayTransport>();
+        desktop.TransportOpened += transport => opened.TrySetResult(transport);
+        await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        await WaitUntilAsync(() => desktop.Peers.Count == 1 && phone.Peers.Count == 1);
+        Assert.That(phone.Peers.Single().Name, Is.EqualTo("Desktop"));
+
+        var outgoing = phone.Open(desktopKey.PublicKey.Fingerprint);
+        await outgoing.SendAsync("one", default);
+        await outgoing.SendAsync("two", default);
+        var incoming = await opened.Task.WaitAsync(s_timeout);
+
+        Assert.That(incoming.Peer, Is.EqualTo(phoneKey.PublicKey.Fingerprint));
+        Assert.That(await incoming.ReceiveAsync(default), Is.EqualTo("one"));
+        Assert.That(await incoming.ReceiveAsync(default), Is.EqualTo("two"));
+        await incoming.SendAsync("back", default);
+        Assert.That(await outgoing.ReceiveAsync(default).AsTask().WaitAsync(s_timeout), Is.EqualTo("back"));
+
+        // Closing one end ends the other.
+        await outgoing.DisposeAsync();
+        Assert.That(await incoming.ReceiveAsync(default).AsTask().WaitAsync(s_timeout), Is.Null);
+    }
+
+    [Test]
+    public async Task AFrameForADeviceThatIsNotOnlineEndsTheConnection()
+    {
+        await using var relay = new FakeRelay();
+        using var phoneKey = RemoteIdentity.Create();
+        using var absent = RemoteIdentity.Create();
+        await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+
+        var transport = phone.Open(absent.PublicKey.Fingerprint);
+        await transport.SendAsync("hello", default);
+
+        Assert.That(await transport.ReceiveAsync(default).AsTask().WaitAsync(s_timeout), Is.Null);
+    }
+
+    [Test]
+    public async Task ConnectionsToAPeerThatLeavesEnd()
+    {
+        await using var relay = new FakeRelay();
+        using var desktopKey = RemoteIdentity.Create();
+        using var phoneKey = RemoteIdentity.Create();
+        var desktop = new RemoteRelayClient(await relay.ConnectAsync("host", desktopKey.PublicKey, "Desktop"));
+        await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        await WaitUntilAsync(() => phone.Peers.Count == 1);
+        var transport = phone.Open(desktopKey.PublicKey.Fingerprint);
+
+        await desktop.DisposeAsync();
+
+        Assert.That(await transport.ReceiveAsync(default).AsTask().WaitAsync(s_timeout), Is.Null);
+        await WaitUntilAsync(() => phone.Peers.Count == 0);
+    }
+
+    [Test]
+    public async Task ADroppedSocketEndsEveryConnection()
+    {
+        await using var relay = new FakeRelay();
+        using var phoneKey = RemoteIdentity.Create();
+        using var desktopKey = RemoteIdentity.Create();
+        await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        var transport = phone.Open(desktopKey.PublicKey.Fingerprint);
+
+        await relay.DropAllAsync();
+
+        await phone.Completion.WaitAsync(s_timeout);
+        Assert.That(await transport.ReceiveAsync(default), Is.Null);
+        await Assert.ThrowsAsync<IOException>(async () => await transport.SendAsync("late", default));
+    }
+
+    [Test]
+    public async Task AFrameTooLargeForTheRelayIsRefusedHere()
+    {
+        await using var relay = new FakeRelay();
+        using var phoneKey = RemoteIdentity.Create();
+        await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        var transport = phone.Open(phoneKey.PublicKey.Fingerprint);
+
+        await Assert.ThrowsAsync<IOException>(async () => await transport.SendAsync(new string('x', 600 * 1024), default));
+        Assert.That(phone.Completion.IsCompleted, Is.False, "the socket stays open");
+    }
+}

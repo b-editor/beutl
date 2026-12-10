@@ -103,6 +103,8 @@ public sealed class App : Application
             .Add<ProxyMediaServices>(() => _proxyMediaServices)
             // Created with the runtime's API application, for the Account settings page and the Settings dialog.
             .Add<SettingsSyncService>(() => _runtime?.SettingsSync)
+            // Lets the mobile app control this desktop; the Account settings and the mobile preview reach it.
+            .Add<RemoteControlService>(() => _runtime?.RemoteControl)
             // For what needs the application and is not made by it, such as the Restart button of the extensions.
             .Add(() => _runtime);
     }

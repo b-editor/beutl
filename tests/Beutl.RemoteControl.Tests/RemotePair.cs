@@ -119,6 +119,8 @@ internal sealed class RemotePair : IAsyncDisposable
         {
             case "echo":
                 return parameters;
+            case "repeat":
+                return JsonSerializer.SerializeToElement(new { text = new string('x', parameters!.Value.GetProperty("length").GetInt32()) });
             case "fail":
                 throw new RemoteRpcException(-1, "Refused.", JsonSerializer.SerializeToElement(new { why = "test" }));
             case "crash":

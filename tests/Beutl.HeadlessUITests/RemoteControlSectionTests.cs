@@ -1,0 +1,156 @@
+﻿using System.Threading.Channels;
+using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Beutl.Api;
+using Beutl.Api.Services;
+using Beutl.Language;
+using Beutl.Pages.SettingsPages;
+using Beutl.RemoteControl;
+using Beutl.Services;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels.SettingsPages;
+using Reactive.Bindings;
+
+namespace Beutl.HeadlessUITests;
+
+// The "Control from a phone" row of the Account settings (#5521).
+[TestFixture]
+[NonParallelizable] // uses the shared test app configuration
+public sealed class RemoteControlSectionTests
+{
+    private string _directory = null!;
+
+    [SetUp]
+    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-section", Guid.NewGuid().ToString("N"));
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+
+    private static BeutlApiApplication CreateApi()
+        => new(new HttpClient(), new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+
+    [AvaloniaTest]
+    public async Task The_row_asks_for_sign_in_while_signed_out()
+    {
+        await using var api = CreateApi();
+        await using var service = new RemoteControlService(api, new NotificationService(), _directory);
+        using var viewModel = new RemoteControlSectionViewModel(service, new ReactivePropertySlim<bool>(false));
+        var section = new RemoteControlSection { DataContext = viewModel };
+        var window = new Window { Content = section, Width = 800, Height = 400, RequestedThemeVariant = ThemeVariant.Dark };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+
+            ToggleSwitch toggle = section.GetVisualDescendants().OfType<ToggleSwitch>().Single();
+            Assert.That(toggle.IsEnabled, Is.False);
+            Assert.That(viewModel.StatusText.Value, Is.EqualTo(SettingsStrings.RemoteControl_SignInRequired));
+            HeadlessCapture.SaveIfRequested(window, nameof(RemoteControlSectionTests), "signed-out");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_switch_approvals_and_removal_act_on_the_store()
+    {
+        await using var api = CreateApi();
+        await using var service = new RemoteControlService(api, new NotificationService(), _directory);
+        using var approved = RemoteIdentity.Create();
+        service.Store.Trust(new RemoteTrustedDevice(approved.PublicKey.Value, "Yuto's iPhone", "iOS 26.1", DateTimeOffset.UtcNow));
+        using var viewModel = new RemoteControlSectionViewModel(service, new ReactivePropertySlim<bool>(true));
+        var section = new RemoteControlSection { DataContext = viewModel };
+        var window = new Window { Content = section, Width = 800, Height = 520, RequestedThemeVariant = ThemeVariant.Dark };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+
+            ToggleSwitch toggle = section.GetVisualDescendants().OfType<ToggleSwitch>().Single();
+            Assert.That(toggle.IsEnabled, Is.True);
+            toggle.IsChecked = true;
+            Assert.That(service.Store.AllowControl, Is.True);
+
+            // Signed out, the service keeps the host stopped; start it by hand once it has settled.
+            await service.UpdateCompletion;
+            // An unknown phone reaches the host (here without a relay): it waits for approval in the row.
+            service.Host.Start();
+            using var phone = RemoteIdentity.Create();
+            var (phoneEnd, hostEnd) = TransportPair.Create();
+            Task accept = service.Host.AcceptAsync(hostEnd);
+            var client = new RemoteClient(phone, service.Host.PublicKey, new RemoteClientOptions { Info = new("Beutl for iOS", "1.0") });
+            var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => client.ConnectAsync(phoneEnd));
+            Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired));
+            await accept;
+            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Pending.Count == 1);
+            HeadlessTestHelpers.Render(3);
+            Assert.That(section.GetVisualDescendants().OfType<Beutl.Controls.OptionsDisplayItem>().Single().IsExpanded, Is.True,
+                "a waiting phone unfolds the row");
+
+            Assert.That(viewModel.Devices.Select(d => d.Name), Is.EqualTo(new[] { "Yuto's iPhone" }));
+            if (HeadlessCapture.IsRequested)
+            {
+                // Past the unfold animation, which runs on the wall clock.
+                await Task.Delay(800);
+                HeadlessTestHelpers.Render(3);
+            }
+            HeadlessCapture.SaveIfRequested(window, nameof(RemoteControlSectionTests), "pending-and-approved");
+
+            Button allow = section.GetVisualDescendants().OfType<Button>()
+                .Single(button => Equals(button.Content, SettingsStrings.RemoteControl_Allow));
+            allow.Command!.Execute(null);
+            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Devices.Count == 2 && viewModel.Pending.Count == 0);
+            Assert.That(service.Store.IsTrusted(phone.PublicKey), Is.True);
+
+            Button remove = section.GetVisualDescendants().OfType<Button>()
+                .First(button => Equals(button.Content, SettingsStrings.RemoteControl_Remove));
+            remove.Command!.Execute(null);
+            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Devices.Count == 1);
+            Assert.That(service.Store.IsTrusted(approved.PublicKey), Is.False);
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, nameof(RemoteControlSectionTests), "after-removal");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Two connected ends, enough for one handshake.
+    private sealed class TransportPair(Channel<string> incoming, Channel<string> outgoing) : IRemoteTransport
+    {
+        public static (TransportPair, TransportPair) Create()
+        {
+            var a = Channel.CreateUnbounded<string>();
+            var b = Channel.CreateUnbounded<string>();
+            return (new TransportPair(a, b), new TransportPair(b, a));
+        }
+
+        public async ValueTask SendAsync(string frame, CancellationToken cancellationToken)
+        {
+            try { await outgoing.Writer.WriteAsync(frame, cancellationToken); }
+            catch (ChannelClosedException ex) { throw new IOException("Closed.", ex); }
+        }
+
+        public async ValueTask<string?> ReceiveAsync(CancellationToken cancellationToken)
+        {
+            try { return await incoming.Reader.ReadAsync(cancellationToken); }
+            catch (ChannelClosedException) { return null; }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            incoming.Writer.TryComplete();
+            outgoing.Writer.TryComplete();
+            return ValueTask.CompletedTask;
+        }
+    }
+}

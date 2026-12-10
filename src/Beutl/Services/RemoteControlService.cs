@@ -1,0 +1,170 @@
+﻿using System.Runtime.InteropServices;
+using Beutl.Api;
+using Beutl.Api.Objects;
+using Beutl.Language;
+using Beutl.Logging;
+using Beutl.RemoteControl;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Services;
+
+// Lets the Beutl mobile app control this desktop (#5521). While "allow control from a phone" is on and an account is
+// signed in, the desktop keeps a socket to the account's relay on Beutl Web and answers phones on it; a phone it does
+// not know is asked about in a notification and in the Account settings. The methods phones call are added on top of
+// this channel by later work; see docs/remote-control/README.md.
+internal sealed class RemoteControlService : IAsyncDisposable
+{
+    private readonly ILogger _logger = Log.CreateLogger<RemoteControlService>();
+    private readonly BeutlApiApplication _api;
+    private readonly INotificationService _notifications;
+    private readonly IDisposable _userSubscription;
+    private readonly object _gate = new();
+    private readonly Dictionary<RemotePublicKey, CancellationTokenSource> _prompts = [];
+    private Task _update = Task.CompletedTask;
+    private bool _disposed;
+
+    public RemoteControlService(BeutlApiApplication api, INotificationService notifications)
+        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"))
+    {
+    }
+
+    internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory)
+    {
+        _api = api;
+        _notifications = notifications;
+        Store = new RemoteDeviceStore(directory);
+        Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
+        {
+            ConnectRelay = (key, cancellationToken) => _api.ConnectRemoteRelayAsync(
+                new RemoteRelayDevice("host", key.Value, DeviceName, Platform, BeutlApplication.Version), cancellationToken),
+            Info = new RemotePeerInfo("Beutl", BeutlApplication.Version),
+            OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
+        });
+        Host.ApprovalRequested += OnApprovalRequested;
+        Store.Changed += (_, _) => Update();
+        _userSubscription = _api.AuthenticatedUser.Subscribe(_ => Update());
+    }
+
+    public RemoteDeviceStore Store { get; }
+
+    public RemoteDesktopHost Host { get; }
+
+    public bool IsSignedIn => _api.AuthenticatedUser.Value is not null;
+
+    // Completes when the host has followed the last change of the setting or the account.
+    internal Task UpdateCompletion { get { lock (_gate) return _update; } }
+
+    // The name phones show for this desktop.
+    internal static string DeviceName => Environment.MachineName;
+
+    internal static string Platform
+        => OperatingSystem.IsMacOS() ? $"macOS {Environment.OSVersion.Version}"
+            : OperatingSystem.IsWindows() ? $"Windows {Environment.OSVersion.Version}"
+            : RuntimeInformation.OSDescription;
+
+    // The first 16 characters of the key fingerprint, in groups of four, for a person to compare.
+    internal static string ShortFingerprint(RemotePublicKey key)
+        => string.Join(' ', key.Fingerprint[..16].Chunk(4).Select(chunk => new string(chunk)));
+
+    public void SetAllowControl(bool value) => Store.SetAllowControl(value);
+
+    // The preview's DataChannel, when a phone moves its session there.
+    public void AcceptDataChannel(IRemoteTransport transport) => _ = Host.AcceptAsync(transport);
+
+    public void Approve(RemotePublicKey key)
+    {
+        Host.Approve(key);
+        DismissPrompt(key);
+    }
+
+    public void Deny(RemotePublicKey key)
+    {
+        Host.Deny(key);
+        DismissPrompt(key);
+    }
+
+    public Task RevokeAsync(RemotePublicKey key) => Host.RevokeAsync(key);
+
+    private void Update()
+    {
+        lock (_gate)
+        {
+            if (_disposed) return;
+            bool run = Store.AllowControl && IsSignedIn;
+            // One change at a time, in order: a stop still in progress must finish before the next start.
+            _update = _update.ContinueWith(async _ =>
+            {
+                if (run) Host.Start();
+                else
+                {
+                    await Host.StopAsync().ConfigureAwait(false);
+                    DismissAllPrompts();
+                }
+            }, TaskScheduler.Default).Unwrap();
+        }
+    }
+
+    private void OnApprovalRequested(object? sender, RemoteApprovalRequest request)
+    {
+        var dismiss = new CancellationTokenSource();
+        lock (_gate)
+        {
+            if (_disposed || _prompts.ContainsKey(request.Key)) return;
+            _prompts[request.Key] = dismiss;
+        }
+        string name = string.IsNullOrWhiteSpace(request.Name) ? SettingsStrings.RemoteControl_UnknownDevice : request.Name;
+        _notifications.Show(new Notification(
+            string.Format(SettingsStrings.RemoteControl_ApprovalTitle, name),
+            string.Format(SettingsStrings.RemoteControl_ApprovalMessage, name, ShortFingerprint(request.Key)),
+            NotificationType.Warning,
+            // The phone keeps asking until the user answers here or in the Account settings.
+            Expiration: Timeout.InfiniteTimeSpan,
+            Actions:
+            [
+                new NotificationAction(SettingsStrings.RemoteControl_Allow, () => Approve(request.Key)),
+                new NotificationAction(SettingsStrings.RemoteControl_Deny, () => Deny(request.Key)),
+            ])
+        {
+            CancellationToken = dismiss.Token
+        });
+    }
+
+    private void DismissPrompt(RemotePublicKey key)
+    {
+        CancellationTokenSource? dismiss;
+        lock (_gate) _prompts.Remove(key, out dismiss);
+        dismiss?.Cancel();
+        dismiss?.Dispose();
+    }
+
+    private void DismissAllPrompts()
+    {
+        CancellationTokenSource[] prompts;
+        lock (_gate)
+        {
+            prompts = [.. _prompts.Values];
+            _prompts.Clear();
+        }
+        foreach (var dismiss in prompts)
+        {
+            dismiss.Cancel();
+            dismiss.Dispose();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Task update;
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            update = _update;
+        }
+        _userSubscription.Dispose();
+        try { await update.ConfigureAwait(false); }
+        catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
+        await Host.DisposeAsync().ConfigureAwait(false);
+        DismissAllPrompts();
+    }
+}

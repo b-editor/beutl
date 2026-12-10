@@ -98,6 +98,7 @@
     <ProjectReference Include="..\Beutl.Controls\Beutl.Controls.csproj" />
     <ProjectReference Include="..\Beutl.Editor\Beutl.Editor.csproj" />
     <ProjectReference Include="..\Beutl.Editor.Components\Beutl.Editor.Components.csproj" />
+    <ProjectReference Include="..\Beutl.RemoteControl\Beutl.RemoteControl.csproj" />
     <ProjectReference Condition="'$(NukePublish)'!='True'"
       Include="..\Beutl.PackageTools.UI\Beutl.PackageTools.UI.csproj" />
     <ProjectReference Condition="'$(NukePublish)'!='True'"

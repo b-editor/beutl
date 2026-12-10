@@ -877,6 +877,60 @@
   <data name="AiPlan_Loading" xml:space="preserve">
     <value>Cargando el plan de IA…</value>
   </data>
+  <data name="RemoteControl" xml:space="preserve">
+    <value>Control desde un teléfono</value>
+  </data>
+  <data name="RemoteControl_Description" xml:space="preserve">
+    <value>Permite que la app Beutl de un teléfono con esta cuenta controle Beutl en este equipo. Cada teléfono necesita primero tu aprobación aquí.</value>
+  </data>
+  <data name="RemoteControl_SignInRequired" xml:space="preserve">
+    <value>Inicia sesión para usar esta función.</value>
+  </data>
+  <data name="RemoteControl_Status_Off" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="RemoteControl_Status_Connecting" xml:space="preserve">
+    <value>Conectando con Beutl Web…</value>
+  </data>
+  <data name="RemoteControl_Status_Online" xml:space="preserve">
+    <value>Listo para tus teléfonos</value>
+  </data>
+  <data name="RemoteControl_Status_Retrying" xml:space="preserve">
+    <value>No se puede conectar con Beutl Web. Reintentando…</value>
+  </data>
+  <data name="RemoteControl_ThisComputer" xml:space="preserve">
+    <value>Clave de este equipo: {0}</value>
+  </data>
+  <data name="RemoteControl_Pending" xml:space="preserve">
+    <value>Esperando tu aprobación</value>
+  </data>
+  <data name="RemoteControl_Devices" xml:space="preserve">
+    <value>Teléfonos aprobados</value>
+  </data>
+  <data name="RemoteControl_NoDevices" xml:space="preserve">
+    <value>Aún no hay teléfonos aprobados.</value>
+  </data>
+  <data name="RemoteControl_DeviceKey" xml:space="preserve">
+    <value>Clave: {0}</value>
+  </data>
+  <data name="RemoteControl_UnknownDevice" xml:space="preserve">
+    <value>Un teléfono</value>
+  </data>
+  <data name="RemoteControl_ApprovalTitle" xml:space="preserve">
+    <value>¿Permitir el control desde {0}?</value>
+  </data>
+  <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
+    <value>{0} solicita controlar Beutl en este equipo. Permítelo solo si es tu teléfono y su clave coincide: {1}</value>
+  </data>
+  <data name="RemoteControl_Allow" xml:space="preserve">
+    <value>Permitir</value>
+  </data>
+  <data name="RemoteControl_Deny" xml:space="preserve">
+    <value>Rechazar</value>
+  </data>
+  <data name="RemoteControl_Remove" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Sincronización de la configuración</value>
   </data>

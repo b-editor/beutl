@@ -90,6 +90,17 @@ internal sealed class PreviewTransport : IAsyncDisposable
         }
     }
 
+    // Returns false when the viewer has no peer on this connection or its control channel is not open.
+    internal bool SendControl(string id, string connectionId, string frame)
+    {
+        lock (_gate)
+        {
+            if (!_peers.TryGetValue(id, out var peer) || peer.ConnectionId != connectionId || peer.Handle == IntPtr.Zero)
+                return false;
+            return Control(peer.Handle, frame) == 0;
+        }
+    }
+
     internal void SendPlayback(string id, PreviewPlaybackState state)
     {
         lock (_gate)
@@ -156,6 +167,8 @@ internal sealed class PreviewTransport : IAsyncDisposable
     private static extern int Send(IntPtr peer, int video, [In] byte[] data, int size, uint timestamp);
     [DllImport(Library, EntryPoint = "beutl_rtc_delete", CallingConvention = CallingConvention.Cdecl)]
     private static extern void Delete(IntPtr peer);
+    [DllImport(Library, EntryPoint = "beutl_rtc_control", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int Control(IntPtr peer, [MarshalAs(UnmanagedType.LPUTF8Str)] string frame);
     [DllImport(Library, EntryPoint = "beutl_rtc_playback", CallingConvention = CallingConvention.Cdecl)]
     private static extern int Playback(IntPtr peer, [MarshalAs(UnmanagedType.LPUTF8Str)] string state);
     [DllImport(Library, EntryPoint = "beutl_rtc_error", CallingConvention = CallingConvention.Cdecl)]

@@ -140,6 +140,9 @@ internal sealed partial class AppRuntime
     // Cancels a cycle in flight; the outbox keeps what it had not pushed for the next start.
     public void DisposeSettingsSync() => SettingsSync?.Dispose();
 
+    // Closes the relay socket, so the account's phones see this desktop go offline.
+    public ValueTask DisposeRemoteControlAsync() => RemoteControl.DisposeAsync();
+
     public void DisposeNotifiers()
     {
         AiJobCompletionNotifier.Dispose();

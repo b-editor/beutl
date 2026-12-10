@@ -889,6 +889,60 @@
     <value>AIプランを読み込んでいます…</value>
     <comment/>
   </data>
+  <data name="RemoteControl" xml:space="preserve">
+    <value>スマホからの操作</value>
+  </data>
+  <data name="RemoteControl_Description" xml:space="preserve">
+    <value>このアカウントでサインインしたスマホの Beutl アプリから、このコンピューターの Beutl を操作できるようにします。スマホごとに、ここでの承認が最初に必要です。</value>
+  </data>
+  <data name="RemoteControl_SignInRequired" xml:space="preserve">
+    <value>使うにはサインインしてください。</value>
+  </data>
+  <data name="RemoteControl_Status_Off" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="RemoteControl_Status_Connecting" xml:space="preserve">
+    <value>Beutl Web に接続しています…</value>
+  </data>
+  <data name="RemoteControl_Status_Online" xml:space="preserve">
+    <value>スマホからの接続を待っています</value>
+  </data>
+  <data name="RemoteControl_Status_Retrying" xml:space="preserve">
+    <value>Beutl Web に接続できません。再試行しています…</value>
+  </data>
+  <data name="RemoteControl_ThisComputer" xml:space="preserve">
+    <value>このコンピューターの鍵: {0}</value>
+  </data>
+  <data name="RemoteControl_Pending" xml:space="preserve">
+    <value>承認待ち</value>
+  </data>
+  <data name="RemoteControl_Devices" xml:space="preserve">
+    <value>許可したスマホ</value>
+  </data>
+  <data name="RemoteControl_NoDevices" xml:space="preserve">
+    <value>許可したスマホはまだありません。</value>
+  </data>
+  <data name="RemoteControl_DeviceKey" xml:space="preserve">
+    <value>鍵: {0}</value>
+  </data>
+  <data name="RemoteControl_UnknownDevice" xml:space="preserve">
+    <value>スマホ</value>
+  </data>
+  <data name="RemoteControl_ApprovalTitle" xml:space="preserve">
+    <value>{0} からの操作を許可しますか？</value>
+  </data>
+  <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
+    <value>{0} がこのコンピューターの Beutl の操作を求めています。自分のスマホで、鍵が一致するときだけ許可してください: {1}</value>
+  </data>
+  <data name="RemoteControl_Allow" xml:space="preserve">
+    <value>許可</value>
+  </data>
+  <data name="RemoteControl_Deny" xml:space="preserve">
+    <value>拒否</value>
+  </data>
+  <data name="RemoteControl_Remove" xml:space="preserve">
+    <value>解除</value>
+  </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>設定の同期</value>
   </data>

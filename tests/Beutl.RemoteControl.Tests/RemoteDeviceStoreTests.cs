@@ -1,0 +1,69 @@
+﻿using Beutl.RemoteControl;
+
+namespace Beutl.RemoteControl.Tests;
+
+public sealed class RemoteDeviceStoreTests
+{
+    private string _directory = null!;
+
+    [SetUp]
+    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-tests", Guid.NewGuid().ToString("N"));
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+
+    [Test]
+    public void TheKeyPairIsCreatedOnceAndKeptPrivate()
+    {
+        using var first = new RemoteDeviceStore(_directory).LoadOrCreateIdentity();
+        using var second = new RemoteDeviceStore(_directory).LoadOrCreateIdentity();
+
+        Assert.That(second.PublicKey, Is.EqualTo(first.PublicKey));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.That(File.GetUnixFileMode(Path.Combine(_directory, "identity.key")),
+                Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
+        }
+    }
+
+    [Test]
+    public void SettingsAndApprovedPhonesSurviveARestart()
+    {
+        var store = new RemoteDeviceStore(_directory);
+        int changes = 0;
+        store.Changed += (_, _) => changes++;
+        using var phone = RemoteIdentity.Create();
+        using var other = RemoteIdentity.Create();
+
+        store.SetAllowControl(true);
+        store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "Phone", "iOS 26", DateTimeOffset.UnixEpoch));
+        store.Trust(new RemoteTrustedDevice(other.PublicKey.Value, "Tablet", "iPadOS 26", DateTimeOffset.UnixEpoch));
+        Assert.That(store.Remove(other.PublicKey.Value), Is.True);
+        Assert.That(store.Remove(other.PublicKey.Value), Is.False);
+
+        var restored = new RemoteDeviceStore(_directory);
+        Assert.That(restored.AllowControl, Is.True);
+        Assert.That(restored.Devices, Is.EqualTo(new[]
+        {
+            new RemoteTrustedDevice(phone.PublicKey.Value, "Phone", "iOS 26", DateTimeOffset.UnixEpoch)
+        }));
+        Assert.That(restored.IsTrusted(phone.PublicKey), Is.True);
+        Assert.That(restored.IsTrusted(other.PublicKey), Is.False);
+        Assert.That(changes, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void ADamagedFileApprovesNobody()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "state.json"), "{ not json");
+
+        var store = new RemoteDeviceStore(_directory);
+
+        Assert.That(store.AllowControl, Is.False);
+        Assert.That(store.Devices, Is.Empty);
+    }
+}

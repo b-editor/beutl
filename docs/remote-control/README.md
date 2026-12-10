@@ -30,6 +30,38 @@ or end; it never reorders or silently drops a frame. Two transports exist:
 Moving between them is the same operation as reconnecting: the client runs a new handshake on the new transport and
 resumes its session there (see [Sessions](#sessions)). Nothing is lost, and the old transport is released.
 
+A JSON-RPC message (the `body` below) may be at most 128 KiB of UTF-8 (`RemoteProtocol.MaxMessageBytes`). Sealed and
+wrapped for the relay, it stays under the 256 KiB a DataChannel message may have. Methods page or split anything
+larger. A side refuses to send a larger message; a host whose result would be too large answers `-32603` instead.
+
+### Beutl Web relay
+
+`GET /api/v3/remote/relay` upgrades to a WebSocket into a relay for the signed-in account (the same `Authorization`
+and, for native sign-in, `DPoP` headers as other API calls). The query names the device:
+`role` (`host` for a desktop, `client` for a phone), `key` (its public key, see [Keys](#keys)), `name`, `platform`
+and `version`, each at most 100 characters. Implementation: beutl-web `packages/api/src/remote/relay.ts`.
+
+The relay addresses a device by its key **fingerprint**. Messages are JSON text, at most 512 KiB:
+
+| Direction | Message |
+|---|---|
+| relay → device | `{"type":"peers","peers":[{role,key,fingerprint,name,platform,version}]}`: the other online devices of the account, sent whenever they change. |
+| device → relay | `{"type":"frame","to":<fingerprint>,"connection":<id>,"frame":<frame text>}` |
+| relay → device | `{"type":"frame","from":<fingerprint>,"connection":<id>,"frame":<frame text>}` |
+| device → relay → device | `{"type":"close","to"/"from":<fingerprint>,"connection":<id>}`: ends one connection. |
+| relay → device | `{"type":"unreachable","to":<fingerprint>,"connection":<id>}`: the receiver is not online. |
+
+A **connection** is one transport: the phone picks a new ID (1 to 64 characters of `A-Za-z0-9_-`) for each attempt,
+and the first frame on it is a `hello`. A device that leaves the `peers` list ends all its connections. A device that
+connects again replaces its earlier socket (close code 4000); an account may have 16 devices online. The relay never
+reads the frames, and does not check that a socket holds its key's private key: the handshake does.
+
+### WebRTC DataChannel
+
+The preview's peer connection has a negotiated, reliable and ordered DataChannel with ID 1 and label `beutl-control`
+(beside `beutl-playback`, ID 0). Each text message is one frame; the phone sends the `hello`. A new offer for the same
+viewer replaces the peer, and with it the channel, which ends that transport.
+
 ## Keys
 
 Every device has one long-term **P-256** key pair. The private key never leaves the device. The public key is written
@@ -40,6 +72,13 @@ Each device publishes its public key through Beutl Web. Beutl Web only distribut
 key only after its user approves it on the desktop, so a compromised Beutl Web cannot add a device unnoticed. An
 approved device may perform every action; there are no per-action permissions. Revoking a device on the desktop ends
 its sessions at once.
+
+On the desktop, "Control from a phone" in the Account settings turns the relay socket on and off; while it is off,
+the desktop refuses every phone, approved or not, on every transport. An unknown phone's hello gets
+`approval-required`, and the desktop shows a notification with Allow and Deny, naming the phone as the relay lists it
+and the first 16 characters of its fingerprint. Deny refuses the key until Beutl restarts. The desktop keeps its key
+pair and the approved phones in `~/.beutl/remote-control/` (`identity.key`, readable only by the user, and
+`state.json`); they are not synced between computers.
 
 Receivers must check that a public key is a point on the curve before using it (an invalid point can leak the private
 key through ECDH). `RemotePublicKey.TryParse` shows the check.
