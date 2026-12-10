@@ -65,7 +65,9 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             + "there, whether or not the window shows that project; scene operations there also take sceneId from list_scenes. "
             + "Without instanceId, calls work headlessly on project files through file sessions returned by "
             + "open_project/create_project. A running Beutl keeps its own copy of each project it has loaded, so after "
-            + "writing such a project's files by any means, call reload_from_disk there with instanceId and sceneId. "
+            + "writing such a project's scene or element files by any means, call reload_from_disk there with instanceId "
+            + "and the sceneId of each changed scene. It does not read the project's list of scenes again, so add or remove "
+            + "scenes of such a project with add_scene and remove_scene on that instance. "
             + "File paths passed to tools must be absolute. "
             + "A call naming the instanceId of a window that has closed returns instance_unavailable rather than editing "
             + "another project.";
