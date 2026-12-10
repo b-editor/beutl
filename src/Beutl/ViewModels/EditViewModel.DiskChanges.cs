@@ -23,8 +23,9 @@ public sealed partial class EditViewModel
         if (_disposed || !SceneDiskChanges.HasChanged(Scene))
             return;
 
-        // Files that another writer has yet to finish can fail to read; the user can read them again later.
-        if (HasUnsavedSceneChanges || TryReadAgainFromDisk() is not { } changes)
+        // Files that another writer has yet to finish can fail to read, and a change to a locked element waits for the user,
+        // who can read them again.
+        if (HasUnsavedSceneChanges || TryReadAgainFromDisk(byUser: false) is not { } changes)
         {
             ReportChangeOnDisk();
             return;
@@ -61,7 +62,7 @@ public sealed partial class EditViewModel
             [
                 new NotificationAction(Strings.ReadAgainFromDisk, () =>
                 {
-                    if (TryReadAgainFromDisk() is null)
+                    if (TryReadAgainFromDisk(byUser: true) is null)
                     {
                         this.GetRequiredService<INotificationService>().ShowError(
                             Strings.ChangedOnDisk, MessageStrings.OperationFailed);
@@ -72,8 +73,9 @@ public sealed partial class EditViewModel
     }
 
     // Reads the scene's files into this copy as one edit, which undo takes back with any unsaved edits it replaced, as
-    // reload_from_disk does; the binding records what it read. Returns how many changes it made.
-    internal int ReadAgainFromDisk()
+    // reload_from_disk does; the binding records what it read. Only the user's own read changes locked elements. Returns how
+    // many changes it made.
+    internal int ReadAgainFromDisk(bool byUser)
     {
         _reportsChangeOnDisk = false;
         if (_disposed || Scene.Uri is not { IsFile: true } file)
@@ -81,15 +83,15 @@ public sealed partial class EditViewModel
 
         IEditingSession session = LiveEditingSession.Create(
             new EditViewModelLiveBinding(this), this.GetRequiredService<Media.FontManager>());
-        return SceneReload.FromDisk(session, file).Plan.ChangeCount;
+        return SceneReload.FromDisk(session, file, honorLocks: !byUser).Plan.ChangeCount;
     }
 
     // Null when the files could not be read.
-    private int? TryReadAgainFromDisk()
+    private int? TryReadAgainFromDisk(bool byUser)
     {
         try
         {
-            return ReadAgainFromDisk();
+            return ReadAgainFromDisk(byUser);
         }
         catch (Exception ex)
         {

@@ -38,7 +38,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         "Uri"
     };
 
-    private ReconcilePlan PlanPrepared(IEditingSession session, JsonObject desiredDocument, IReadOnlySet<Guid>? knownNewIds)
+    private ReconcilePlan PlanPrepared(
+        IEditingSession session, JsonObject desiredDocument, IReadOnlySet<Guid>? knownNewIds, bool honorLocks = true)
     {
         JsonObject currentDocument = session.Documents.Read(session.Root);
         PrepareNewObjectAnimations(desiredDocument);
@@ -73,7 +74,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         var changes = new List<ChangeSetEntry>();
         CompareObject(new ObjectLookup(session.Root), currentDocument, desiredDocument, "$", changes, validation);
-        ThrowIfLockedChanges(session, sandbox.Root, currentDocument);
+        if (honorLocks)
+            ThrowIfLockedChanges(session, sandbox.Root, currentDocument);
         ValidateInsertedSubtrees(sandbox, changes, validation);
         ValidateChangedElementTimelines(sandbox, changes, validation);
         ValidateChangedObjectTimelines(sandbox, changes, validation);
@@ -147,18 +149,21 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         return ApplyFromCurrent(session, () => resolve(session.Documents.Read(session.Root)), DefaultHistoryName, cancellationToken);
     }
 
-    // readFromFiles says the desired document was read from the scene's own files; see DocumentAdapter.Write.
+    // readFromFiles says the desired document was read from the scene's own files; see DocumentAdapter.Write. honorLocks false
+    // lets the user's own reload change locked elements, which no agent edit may.
     internal ReconcileResult ApplyFromCurrent(
         IEditingSession session,
         Func<(JsonObject Desired, IReadOnlySet<Guid>? KnownNewIds)> resolve,
         string historyName,
         CancellationToken cancellationToken,
-        bool readFromFiles = false)
+        bool readFromFiles = false,
+        bool honorLocks = true)
     {
         return session.EditOnSession(() =>
         {
             (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
-            return ApplyCore(session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles);
+            return ApplyCore(
+                session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles, honorLocks: honorLocks);
         }, cancellationToken);
     }
 
@@ -187,10 +192,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         IReadOnlySet<Guid>? knownNewIds,
         Func<ReconcilePlan, ToolError?>? validate = null,
         string historyName = DefaultHistoryName,
-        bool readFromFiles = false)
+        bool readFromFiles = false,
+        bool honorLocks = true)
     {
         JsonObject desiredDocument = PrepareDesired(session, desired, readFromFiles);
-        ReconcilePlan plan = PlanPrepared(session, desiredDocument, knownNewIds);
+        ReconcilePlan plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks);
         if (validate?.Invoke(plan) is { } error)
         {
             throw new ReconcileException(error);

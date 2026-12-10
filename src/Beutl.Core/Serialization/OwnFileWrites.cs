@@ -23,12 +23,17 @@ internal static class OwnFileWrites
     // Later than every write recorded before it.
     internal static long NextSequence() => Interlocked.Increment(ref s_sequence);
 
-    internal static void Record(string path)
+    // As the file is now, for a writer that cannot read what it published before another writer could replace it.
+    internal static void Record(string path) => Record(path, FileStamp.Of(path));
+
+    // stamp is what this process published at path: a moved file's, read before the move, which keeps it.
+    internal static void Record(string path, FileStamp stamp)
     {
-        string fullPath = Path.GetFullPath(path);
         long sequence = NextSequence();
-        s_files[fullPath] = (FileStamp.Of(fullPath), sequence);
+        s_files[Path.GetFullPath(path)] = (stamp, sequence);
     }
+
+    internal static void RecordDeleted(string path) => Record(path, default);
 
     // What this process's last write or delete of path left in it, and when; null for a file it has not written.
     internal static (FileStamp Stamp, long Sequence)? Last(string path)

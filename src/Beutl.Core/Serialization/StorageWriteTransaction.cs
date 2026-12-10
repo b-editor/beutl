@@ -119,7 +119,7 @@ internal sealed class StorageWriteTransaction : IDisposable
         else
         {
             File.Delete(path);
-            OwnFileWrites.Record(path);
+            OwnFileWrites.RecordDeleted(path);
         }
     }
 
@@ -281,8 +281,10 @@ internal sealed class StorageWriteTransaction : IDisposable
             File.SetUnixFileMode(temporaryPath, previousMode.Value);
         }
 
+        // A move keeps the file's length and last write, and another writer may replace the destination right after it.
+        FileStamp published = FileStamp.Of(temporaryPath);
         File.Move(temporaryPath, destinationPath, overwrite);
-        OwnFileWrites.Record(destinationPath);
+        OwnFileWrites.Record(destinationPath, published);
         return previousMode;
     }
 
@@ -437,13 +439,14 @@ internal sealed class StorageWriteTransaction : IDisposable
                 {
                     File.Delete(entry.FullPath);
                 }
+
+                OwnFileWrites.RecordDeleted(entry.FullPath);
             }
             else
             {
                 WriteBytesAtomically(entry.FullPath, entry.PreviousBytes, entry.PreviousMode);
             }
 
-            OwnFileWrites.Record(entry.FullPath);
             return true;
         }
         catch (Exception ex)
@@ -478,7 +481,9 @@ internal sealed class StorageWriteTransaction : IDisposable
 
             if (!OperatingSystem.IsWindows() && previousMode is { } mode)
                 File.SetUnixFileMode(temporaryPath, mode);
+            FileStamp published = FileStamp.Of(temporaryPath);
             File.Move(temporaryPath, path, overwrite: true);
+            OwnFileWrites.Record(path, published);
         }
         finally
         {
@@ -532,7 +537,7 @@ internal sealed class StorageWriteTransaction : IDisposable
             byte[]? previousBytes = journal ? File.ReadAllBytes(fullPath) : null;
             UnixFileMode? previousMode = journal && !OperatingSystem.IsWindows() ? File.GetUnixFileMode(fullPath) : null;
             File.Delete(fullPath);
-            OwnFileWrites.Record(fullPath);
+            OwnFileWrites.RecordDeleted(fullPath);
             if (journal)
             {
                 var entry = new FileEntry(fullPath, previousBytes, previousMode);

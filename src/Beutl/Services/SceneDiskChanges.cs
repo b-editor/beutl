@@ -6,7 +6,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
-// What each loaded copy of a scene last read of its files: the scene's own file and the element files a load of it reads.
+// What each loaded copy of a scene last read of its files: the scene's own file, the element files a load of it reads and
+// those of its elements.
 // A file that differs from the later of what the copy read and what this process wrote was changed by another writer, such
 // as an agent's own tools, git or a sync tool. The editor checks for that before it shows the copy again and before it saves
 // over the files, and Save All leaves such a scene's files as they are.
@@ -15,19 +16,21 @@ internal static class SceneDiskChanges
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(SceneDiskChanges));
     private static readonly ConditionalWeakTable<Scene, Record> s_records = [];
 
-    // The files as this copy has just read them.
-    internal static void Remember(Scene scene)
+    // The files as this copy has just read them. A file written since readSince, and not by this process, may hold something
+    // else than what the read got, and counts as changed at the next check.
+    internal static void Remember(Scene scene, DateTime? readSince = null)
     {
-        if (Record.Capture(scene) is { } record)
+        if (Record.Capture(scene, readSince) is { } record)
             s_records.AddOrUpdate(scene, record);
     }
 
     // Whether another writer changed, added or deleted a file of the scene since this copy read it or this process wrote it,
-    // the files of the copy's own elements included. A copy without a record gets one now and counts as unchanged.
+    // the files of the copy's own elements included. A copy without a record gets one now and counts as unchanged; files that
+    // cannot be listed count as changed, as nothing can tell they are not.
     internal static bool HasChanged(Scene scene)
     {
         if (Record.Capture(scene) is not { } now)
-            return false;
+            return s_records.TryGetValue(scene, out _);
 
         if (!s_records.TryGetValue(scene, out Record? record))
         {
@@ -35,10 +38,7 @@ internal static class SceneDiskChanges
             return false;
         }
 
-        IEnumerable<string> children = scene.Children.ToArray()
-            .Select(element => element.Uri).OfType<Uri>().Where(uri => uri.IsFile)
-            .Select(uri => Path.GetFullPath(uri.LocalPath));
-        return record.Paths.Union(now.Paths).Union(children).Any(path => record.ChangedTo(path, now.StampOf(path)));
+        return record.Paths.Union(now.Paths).Any(path => record.ChangedTo(path, now.StampOf(path)));
     }
 
     // Whether another writer changed any of paths, which a save is about to replace, since this copy read it or this process
@@ -62,12 +62,15 @@ internal static class SceneDiskChanges
 
     private sealed class Record(long sequence, Dictionary<string, FileStamp> files)
     {
+        // No file is ever like this, so the next check finds such a file changed.
+        private static readonly FileStamp s_unconfirmed = new(-1, DateTime.MinValue);
+
         private readonly long _sequence = sequence;
         private readonly Dictionary<string, FileStamp> _files = files;
 
         internal IEnumerable<string> Paths => _files.Keys;
 
-        internal static Record? Capture(Scene scene)
+        internal static Record? Capture(Scene scene, DateTime? readSince = null)
         {
             if (scene.Uri is not { IsFile: true } uri)
                 return null;
@@ -80,6 +83,25 @@ internal static class SceneDiskChanges
                 var files = new Dictionary<string, FileStamp>(StringComparer.Ordinal) { [sceneFile] = FileStamp.Of(sceneFile) };
                 foreach (string path in scene.FindElementFiles())
                     files[path] = FileStamp.Of(path);
+
+                // The files of the copy's own elements, which a read can bring in through patterns the copy's own miss.
+                foreach (Element element in scene.Children.ToArray())
+                {
+                    if (element.Uri is { IsFile: true } elementUri && Path.GetFullPath(elementUri.LocalPath) is var path
+                        && !files.ContainsKey(path))
+                    {
+                        files[path] = FileStamp.Of(path);
+                    }
+                }
+
+                if (readSince is { } since)
+                {
+                    foreach ((string path, FileStamp stamp) in files.ToArray())
+                    {
+                        if (stamp.LastWriteUtc >= since && OwnFileWrites.Last(path)?.Stamp != stamp)
+                            files[path] = s_unconfirmed;
+                    }
+                }
 
                 return new Record(sequence, files);
             }

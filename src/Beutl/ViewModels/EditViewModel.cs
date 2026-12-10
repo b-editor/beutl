@@ -647,11 +647,13 @@ public sealed partial class EditViewModel
         return Dispatcher.UIThread.Invoke(() =>
         {
             HashSet<Element> again = [.. unread];
-            foreach (Element element in scene.Children)
-            {
-                if (again.Contains(element) || _unsavedElements.Contains(element))
-                    CoreSerializer.StoreToUri(element, element.Uri!);
-            }
+            Element[] retried = [.. scene.Children.Where(element => again.Contains(element) || _unsavedElements.Contains(element))];
+            // An element edited meanwhile was not among the files checked before the save began.
+            if (!MaySaveOver(retried.Select(element => element.Uri?.LocalPath).OfType<string>()))
+                throw new IOException("Another writer changed the file of an element edited during the save.");
+
+            foreach (Element element in retried)
+                CoreSerializer.StoreToUri(element, element.Uri!);
 
             _unsavedElements.Clear();
             return _sceneChangeRevision;

@@ -56,6 +56,6 @@ internal interface ILiveMediaRepairBinding
 // An editor that tells the changes other writers make to its scene's files from its own reads of them.
 internal interface ILiveDiskReadBinding
 {
-    // The open copy has just read the scene's files again, so it holds what they hold.
-    void ReadFromDisk();
+    // The open copy has just read the scene's files again, in a read that began at readSince, so it holds what they held.
+    void ReadFromDisk(DateTime readSince);
 }

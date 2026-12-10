@@ -537,7 +537,8 @@ public sealed partial class ProjectService
                 // background.
                 if (target is null)
                 {
-                    target = LoadSession(CoreSerializer.RestoreFromUri<Project>(projectUri));
+                    DateTime readSince = DateTime.UtcNow;
+                    target = LoadSession(CoreSerializer.RestoreFromUri<Project>(projectUri), readSince);
                     _logger.LogInformation("Loaded project without activating it. File: {File}", file);
                     PublishTransitionCommitted(new ProjectTransitionCommit(ProjectSessionChange.Loaded, target));
                 }
@@ -568,10 +569,11 @@ public sealed partial class ProjectService
                     await DeactivateSessionCoreAsync(previous, transition);
                 }
 
+                DateTime readSince = DateTime.UtcNow;
                 Project project = CoreSerializer.RestoreFromUri<Project>(projectUri);
                 activity?.SetTag("appVersion", project.AppVersion);
                 activity?.SetTag("minVersion", project.MinAppVersion);
-                loaded = target = LoadSession(project);
+                loaded = target = LoadSession(project, readSince);
             }
             else if (previous is not null)
             {
@@ -1075,13 +1077,14 @@ public sealed partial class ProjectService
     }
 
     // Loads project into a new session without activating it.
-    private ProjectSession LoadSession(Project project)
+    // readSince is when the project began to be read from its files, or null for one this process has just written.
+    private ProjectSession LoadSession(Project project, DateTime? readSince = null)
     {
         Media.FontManager projectFonts = Fonts.Fork();
         projectFonts.LoadProjectFonts(project);
         // The scene files as this copy has read them, to find what other writers save while it is loaded.
         foreach (Scene scene in project.Items.OfType<Scene>())
-            SceneDiskChanges.Remember(scene);
+            SceneDiskChanges.Remember(scene, readSince);
         return Sessions.Add(project, projectFonts);
     }
 

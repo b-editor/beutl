@@ -57,7 +57,7 @@ public sealed class AutoSaveService : IDisposable
                         writes.Add(() =>
                         {
                             File.Delete(path);
-                            OwnFileWrites.Record(path);
+                            OwnFileWrites.RecordDeleted(path);
                             deletedFiles.Add(path);
                         });
                         pendingFiles.Add(path);
@@ -199,7 +199,7 @@ public sealed class AutoSaveService : IDisposable
             if (File.Exists(path))
             {
                 File.Delete(path);
-                OwnFileWrites.Record(path);
+                OwnFileWrites.RecordDeleted(path);
             }
         }
     }

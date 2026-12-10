@@ -29,12 +29,12 @@ public sealed class SceneDiskChangesTests
         EditViewModel.IsAutoSaveSuppressedForTesting = true;
     }
 
+    // Each test resets the shell when it starts, on the UI thread, as tests/README.md asks.
     [TearDown]
-    public async Task RestoreBackgroundSaves()
+    public void RestoreBackgroundSaves()
     {
-        await TestReset.ResetShellAsync();
-        TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value = _oldAutoCommitOnClose;
         EditViewModel.IsAutoSaveSuppressedForTesting = _oldAutoSaveSuppressed;
+        TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value = _oldAutoCommitOnClose;
     }
 
     // A copy without unsaved edits reads the files again, as one edit that undo takes back.
@@ -249,6 +249,98 @@ public sealed class SceneDiskChangesTests
         }
     }
 
+    // A change to a locked element waits for the user: an automatic read keeps locks as agents must, the user's Read again
+    // does not.
+    [AvaloniaTest]
+    public async Task Read_again_brings_in_a_change_to_a_locked_element()
+    {
+        (string file, Scene scene, EditViewModel editor) = await OpenProjectAsync("disk-locked");
+        Element element = AddElement(scene);
+        element.IsLocked.Value = true;
+        Assert.That(await editor.SaveAsync(), Is.True);
+        await ShowAnotherProjectAsync("disk-locked-other");
+        WriteOutside(element.Uri!.LocalPath, "written outside");
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+
+        await TestShell.Project.OpenProject(file);
+        HeadlessTestHelpers.Settle();
+        Notification asked = notifications.All.Single(notification => notification.Title == Strings.ChangedOnDisk);
+        string? shown = element.Name.Value;
+        asked.Actions![0].Callback();
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown, Is.Not.EqualTo("written outside"));
+            Assert.That(element.Name.Value, Is.EqualTo("written outside"));
+        });
+    }
+
+    // A file another writer saves while the copy reads the scene may hold something else than what the read got, so it
+    // counts as changed afterwards.
+    [AvaloniaTest]
+    public async Task A_file_written_while_the_copy_was_read_counts_as_changed()
+    {
+        (_, Scene scene, _) = await OpenProjectAsync("disk-during-read");
+        DateTime readSince = DateTime.UtcNow;
+        WriteOutside(scene, "written during the read");
+        SceneDiskChanges.Remember(scene, readSince);
+
+        Assert.That(SceneDiskChanges.HasChanged(scene), Is.True);
+    }
+
+    // A read can bring in an element whose file the copy's own patterns do not match, such as one another writer added to the
+    // scene's list. That file is the copy's own afterwards, and a save writes it without asking.
+    [AvaloniaTest]
+    public async Task A_save_after_a_read_writes_the_file_of_an_element_the_read_brought_in()
+    {
+        await TestReset.ResetShellAsync();
+        string file = TwoMainWindows.WriteProject("disk-include");
+        string sceneFile = Path.Combine(Path.GetDirectoryName(file)!, "disk-include", "disk-include.scene");
+        string folder = Path.GetDirectoryName(sceneFile)!;
+        WriteElementOutside(Path.Combine(folder, "a.belm"), start: 0);
+        SetIncludes(sceneFile, "a.belm");
+        await TestShell.Project.OpenProject(file);
+        Scene scene = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
+        TestShell.Editor.ActivateTabItem(scene);
+        HeadlessTestHelpers.Settle();
+        var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+        await ShowAnotherProjectAsync("disk-include-other");
+        WriteElementOutside(Path.Combine(folder, "b.belm"), start: 10);
+        SetIncludes(sceneFile, "a.belm", "b.belm");
+
+        await TestShell.Project.OpenProject(file);
+        HeadlessTestHelpers.Settle();
+        int children = scene.Children.Count;
+        editor.HistoryManager.ExecuteInTransaction(() => scene.Duration.Value += MediaTime.FromSeconds(1), "Edit");
+        bool saved = await editor.SaveAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(children, Is.EqualTo(2));
+            Assert.That(saved, Is.True);
+        });
+    }
+
+    // A scene whose files cannot be listed counts as changed, so no save writes over what nothing could check.
+    [AvaloniaTest]
+    public async Task A_scene_whose_files_cannot_be_listed_counts_as_changed()
+    {
+        Assume.That(OperatingSystem.IsWindows(), Is.False, "Unix file modes make the folder unreadable.");
+        (_, Scene scene, _) = await OpenProjectAsync("disk-unlisted");
+        string folder = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "unreadable");
+        Directory.CreateDirectory(folder);
+        File.SetUnixFileMode(folder, UnixFileMode.None);
+        try
+        {
+            Assert.That(SceneDiskChanges.HasChanged(scene), Is.True);
+        }
+        finally
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     private static async Task<(string File, Scene Scene, EditViewModel Editor)> OpenProjectAsync(string name)
     {
         await TestReset.ResetShellAsync();
@@ -281,6 +373,31 @@ public sealed class SceneDiskChangesTests
     }
 
     private static void WriteOutside(Scene scene, string name) => WriteOutside(scene.Uri!.LocalPath, name);
+
+    // An element file as another program writes it: copied into place, without Beutl's own writer.
+    private static void WriteElementOutside(string path, int start)
+    {
+        string written = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.belm");
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(start) },
+            Length = { Value = MediaTime.FromSeconds(5) },
+        };
+        CoreSerializer.StoreToUri(element, new Uri(written));
+        File.Copy(written, path, overwrite: true);
+        File.Delete(written);
+    }
+
+    private static void SetIncludes(string sceneFile, params string[] includes)
+    {
+        var patterns = new JsonArray();
+        foreach (string include in includes)
+            patterns.Add(include);
+        JsonObject json = JsonNode.Parse(File.ReadAllText(sceneFile))!.AsObject();
+        json["Elements"] = new JsonObject { ["Include"] = patterns };
+        Thread.Sleep(20);
+        File.WriteAllText(sceneFile, json.ToJsonString());
+    }
 
     // As another program does: the file read, changed and written back, without Beutl's own writer.
     private static void WriteOutside(string file, string name)

@@ -226,10 +226,19 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
     }
 
     // What reload_from_disk read is no change of another writer's that a later save or show would have to ask about.
-    void ILiveDiskReadBinding.ReadFromDisk()
+    void ILiveDiskReadBinding.ReadFromDisk(DateTime readSince)
     {
-        if (editViewModel.Scene is { } scene)
-            SceneDiskChanges.Remember(scene);
+        // On the thread that edits, since the scene's elements are listed with its files.
+        if (Dispatcher.UIThread.CheckAccess())
+            Remember();
+        else
+            Dispatcher.UIThread.Invoke(Remember);
+
+        void Remember()
+        {
+            if (editViewModel.Scene is { } scene)
+                SceneDiskChanges.Remember(scene, readSince);
+        }
     }
 
     MissingMediaService ILiveMediaRepairBinding.MissingMediaDetector => ((IMediaRepairHost)editViewModel).MissingMediaDetector;
