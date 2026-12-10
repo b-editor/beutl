@@ -468,7 +468,7 @@ public sealed class ExplicitSaveTests
     public async Task The_first_save_writes_every_element()
     {
         (Scene scene, EditViewModel editor, Clip edited, Element untouched) = await OpenAsync();
-        File.WriteAllText(untouched.Uri!.LocalPath, "{}");
+        ChangeFile(untouched, path => File.WriteAllText(path, "{}"));
 
         await SaveAsync(editor);
 
@@ -480,7 +480,7 @@ public sealed class ExplicitSaveTests
     {
         (Scene scene, EditViewModel editor, Clip edited, Element untouched) = await OpenAsync();
         await SaveAsync(editor);
-        File.Delete(untouched.Uri!.LocalPath);
+        ChangeFile(untouched, File.Delete);
 
         await SaveAsync(editor);
 
@@ -555,7 +555,16 @@ public sealed class ExplicitSaveTests
     }
 
     // Whitespace reads the same but any write removes it, so it stays only in a file the save left alone.
-    private static void MarkFile(Element element) => File.AppendAllText(element.Uri!.LocalPath, Mark);
+    private static void MarkFile(Element element) => ChangeFile(element, path => File.AppendAllText(path, Mark));
+
+    // These tests change files to see what a save writes. Beutl takes such a change for one of its own writes, and not for
+    // another writer's, which a save asks about before it writes over it (#5491).
+    private static void ChangeFile(Element element, Action<string> change)
+    {
+        string path = element.Uri!.LocalPath;
+        change(path);
+        OwnFileWrites.Record(path);
+    }
 
     private static JsonObject Serialized(Element element) => CoreSerializer.SerializeToJsonObject(element, new CoreSerializerOptions
     {

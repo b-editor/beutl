@@ -206,6 +206,21 @@
   <data name="SceneFile" xml:space="preserve">
     <value>场景文件</value>
   </data>
+  <data name="ChangedOnDisk" xml:space="preserve">
+    <value>磁盘上已更改</value>
+  </data>
+  <data name="SceneChangedOnDiskFormat" xml:space="preserve">
+    <value>{0} 在此编辑器读取后被 Beutl 之外的程序更改。</value>
+  </data>
+  <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
+    <value>已从磁盘重新读取 {0}。</value>
+  </data>
+  <data name="ReadAgainFromDisk" xml:space="preserve">
+    <value>重新读取</value>
+  </data>
+  <data name="OverwriteOnDisk" xml:space="preserve">
+    <value>覆盖</value>
+  </data>
   <data name="Info" xml:space="preserve">
     <value>信息</value>
   </data>

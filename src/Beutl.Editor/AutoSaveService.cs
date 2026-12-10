@@ -57,6 +57,7 @@ public sealed class AutoSaveService : IDisposable
                         writes.Add(() =>
                         {
                             File.Delete(path);
+                            OwnFileWrites.Record(path);
                             deletedFiles.Add(path);
                         });
                         pendingFiles.Add(path);
@@ -116,6 +117,14 @@ public sealed class AutoSaveService : IDisposable
                 _saveProgress.OnNext(new(batch, percentage, error));
             }
         }
+    }
+
+    // The files a save of operations writes or deletes, for the editor to check that no other writer changed them first.
+    internal static IReadOnlyList<string> FilesToWrite(IEnumerable<ChangeOperation> operations)
+    {
+        var (objects, detached) = CollectSaveObjects(operations);
+        return [.. objects.Concat(detached).Select(obj => obj.Uri).OfType<Uri>().Where(uri => uri.IsFile)
+            .Select(uri => uri.LocalPath).Distinct()];
     }
 
     private static (HashSet<CoreObject> Objects, HashSet<CoreObject> Detached) CollectSaveObjects(
@@ -190,6 +199,7 @@ public sealed class AutoSaveService : IDisposable
             if (File.Exists(path))
             {
                 File.Delete(path);
+                OwnFileWrites.Record(path);
             }
         }
     }

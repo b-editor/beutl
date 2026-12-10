@@ -119,6 +119,7 @@ internal sealed class StorageWriteTransaction : IDisposable
         else
         {
             File.Delete(path);
+            OwnFileWrites.Record(path);
         }
     }
 
@@ -281,6 +282,7 @@ internal sealed class StorageWriteTransaction : IDisposable
         }
 
         File.Move(temporaryPath, destinationPath, overwrite);
+        OwnFileWrites.Record(destinationPath);
         return previousMode;
     }
 
@@ -441,6 +443,7 @@ internal sealed class StorageWriteTransaction : IDisposable
                 WriteBytesAtomically(entry.FullPath, entry.PreviousBytes, entry.PreviousMode);
             }
 
+            OwnFileWrites.Record(entry.FullPath);
             return true;
         }
         catch (Exception ex)
@@ -529,6 +532,7 @@ internal sealed class StorageWriteTransaction : IDisposable
             byte[]? previousBytes = journal ? File.ReadAllBytes(fullPath) : null;
             UnixFileMode? previousMode = journal && !OperatingSystem.IsWindows() ? File.GetUnixFileMode(fullPath) : null;
             File.Delete(fullPath);
+            OwnFileWrites.Record(fullPath);
             if (journal)
             {
                 var entry = new FileEntry(fullPath, previousBytes, previousMode);

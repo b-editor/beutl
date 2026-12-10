@@ -206,6 +206,21 @@
   <data name="SceneFile" xml:space="preserve">
     <value>장면 파일</value>
   </data>
+  <data name="ChangedOnDisk" xml:space="preserve">
+    <value>디스크에서 변경됨</value>
+  </data>
+  <data name="SceneChangedOnDiskFormat" xml:space="preserve">
+    <value>{0}이(가) 이 편집기가 읽은 뒤 Beutl 밖에서 변경되었습니다.</value>
+  </data>
+  <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
+    <value>{0}을(를) 디스크에서 다시 읽었습니다.</value>
+  </data>
+  <data name="ReadAgainFromDisk" xml:space="preserve">
+    <value>다시 읽기</value>
+  </data>
+  <data name="OverwriteOnDisk" xml:space="preserve">
+    <value>덮어쓰기</value>
+  </data>
   <data name="Info" xml:space="preserve">
     <value>정보</value>
   </data>

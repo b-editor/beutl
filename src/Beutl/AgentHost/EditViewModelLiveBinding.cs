@@ -11,6 +11,7 @@ using Beutl.Language;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,7 +19,7 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.AgentHost;
 
 public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentEditFollower? follower = null)
-    : ILiveSessionBinding, ILiveElementBinding, ILiveMediaRepairBinding
+    : ILiveSessionBinding, ILiveElementBinding, ILiveMediaRepairBinding, ILiveDiskReadBinding
 {
     private static readonly ILogger s_logger = Log.CreateLogger<EditViewModelLiveBinding>();
 
@@ -222,6 +223,13 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         TResult result = default!;
         turn.TrackEdit(history, () => result = operation(), editViewModel.Scene.Name.Value);
         return result;
+    }
+
+    // What reload_from_disk read is no change of another writer's that a later save or show would have to ask about.
+    void ILiveDiskReadBinding.ReadFromDisk()
+    {
+        if (editViewModel.Scene is { } scene)
+            SceneDiskChanges.Remember(scene);
     }
 
     MissingMediaService ILiveMediaRepairBinding.MissingMediaDetector => ((IMediaRepairHost)editViewModel).MissingMediaDetector;

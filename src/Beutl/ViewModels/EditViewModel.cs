@@ -675,6 +675,12 @@ public sealed partial class EditViewModel
         Uri sceneUri = scene.Uri
             ?? throw new InvalidOperationException("An unsaved scene needs a destination before it can be saved.");
         UnsavedSceneStorage.SaveRelocation relocation = new(scene, sceneUri);
+        // Moving files makes a save write every element, so what it writes is known before the move.
+        Element[] elements = GetElementsToSave(scene, relocation);
+        // Another writer's change to the files this save replaces is not written over until the user chooses to.
+        if (!MaySaveOver(elements.Select(element => element.Uri?.LocalPath).OfType<string>().Prepend(sceneUri.LocalPath)))
+            return false;
+
         bool savedAll;
         long savedRevision;
         // A failure at any step restores the project, scene, element and resource files this
@@ -684,7 +690,6 @@ public sealed partial class EditViewModel
             try
             {
                 relocation.Apply();
-                Element[] elements = GetElementsToSave(scene, relocation);
                 savedAll = elements.Length == scene.Children.Count;
                 _unsavedElements.Clear();
                 long revision = 0;

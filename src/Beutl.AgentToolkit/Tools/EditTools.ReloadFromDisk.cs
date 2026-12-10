@@ -1,11 +1,9 @@
 ﻿using System.ComponentModel;
-using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.ProjectSystem;
-using Beutl.Serialization;
 using ModelContextProtocol.Server;
 
 namespace Beutl.AgentToolkit.Tools;
@@ -21,7 +19,6 @@ public sealed record ReloadFromDiskResponse(
 public sealed partial class EditTools
 {
     internal const string ReloadFromDiskToolName = "reload_from_disk";
-    private const string ReloadFromDiskHistoryName = "Reload from disk";
 
     // Agents may write a loaded project's files with any tool they like. This lets the copy Beutl holds catch up, as an
     // edit like any other: the scene read from its files becomes the desired document, so only what differs changes, and
@@ -44,17 +41,7 @@ public sealed partial class EditTools
                     null,
                     "Save the scene to a file first; reload_from_disk reads what is on disk.")));
 
-            // Read in the session's own dispatch, so an edit cannot land between reading the open copy and replacing it.
-            ReconcileResult result = ReconcilerFor(session).ApplyFromCurrent(session, () =>
-            {
-                JsonObject current = session.Documents.Read(session.Root);
-                JsonObject desired = session.Documents.Read(CoreSerializer.RestoreFromUri<Scene>(file));
-                // The files are what the scene becomes, so every object they hold that the open copy lacks is new: an
-                // element, and as well a brush or an effect saved in a property in place of another or of none.
-                HashSet<Guid> newIds = CollectionReconciler.CollectIds(desired);
-                newIds.ExceptWith(CollectionReconciler.CollectIds(current));
-                return (desired, newIds);
-            }, ReloadFromDiskHistoryName, cancellationToken, readFromFiles: true);
+            ReconcileResult result = SceneReload.FromDisk(session, file, cancellationToken);
 
             return new ReloadFromDiskResponse(
                 sceneId, file.LocalPath, result.Plan.ChangeCount, result.Plan.Operations, quiet ? null : result.Plan.Changes);

@@ -314,6 +314,11 @@ public partial class EditViewModel
                     return;
                 }
 
+                // Another writer's change to these files waits for the user; the edits stay unsaved meanwhile.
+                IReadOnlyList<string> files = AutoSaveService.FilesToWrite(list);
+                if (!MaySaveOver(files))
+                    return;
+
                 _autoSaveFailed = false;
                 var savedMediaUris = CollectMediaUris();
                 var savedFingerprints = new Dictionary<string, MediaFileFingerprint>(Scene.MediaFingerprints);

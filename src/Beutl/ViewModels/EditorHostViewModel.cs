@@ -168,9 +168,18 @@ public class EditorHostViewModel
                 if (_editorService.HasSceneWindows && project.Uri is { IsFile: true } projectUri)
                     _editorService.RestoreSceneWindows(project, selected, ProjectViewState.FindSceneWindows(projectUri.LocalPath));
 
+                CheckFilesOnDisk();
                 return Task.CompletedTask;
             });
         });
+    }
+
+    // The editors of a project shown again, or loaded in the background before, kept the copies they had read, and other
+    // writers may have saved the files since.
+    private void CheckFilesOnDisk()
+    {
+        foreach (EditViewModel editor in _editorService.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>())
+            editor.CheckFilesOnDisk();
     }
 
     // Saves which scenes of project have windows of their own, and where, for the next time it opens. The windows are read on
@@ -237,6 +246,7 @@ public class EditorHostViewModel
                 _editorService.ActivateTabItem(firstObject);
             }
 
+            CheckFilesOnDisk();
             await DisposeTabsAsync(stale);
         }
         catch (Exception ex)

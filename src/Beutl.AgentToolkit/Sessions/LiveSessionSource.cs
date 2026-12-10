@@ -50,6 +50,8 @@ public sealed class LiveEditingSession : IEditingSession
 
     internal ILiveMediaRepairBinding? MediaRepair => _binding as ILiveMediaRepairBinding;
 
+    internal ILiveDiskReadBinding? DiskRead => _binding as ILiveDiskReadBinding;
+
     // Run the liveness check on the editor's dispatcher (via the binding) instead of dereferencing
     // editor-owned Scene/History from the MCP request thread. LiveEditingSession.Invoke guards on
     // IsAlive and so cannot be used to probe liveness itself; reach the binding dispatcher directly.

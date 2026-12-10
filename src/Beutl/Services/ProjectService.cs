@@ -1079,6 +1079,9 @@ public sealed partial class ProjectService
     {
         Media.FontManager projectFonts = Fonts.Fork();
         projectFonts.LoadProjectFonts(project);
+        // The scene files as this copy has read them, to find what other writers save while it is loaded.
+        foreach (Scene scene in project.Items.OfType<Scene>())
+            SceneDiskChanges.Remember(scene);
         return Sessions.Add(project, projectFonts);
     }
 
