@@ -480,8 +480,15 @@ internal sealed partial class AgentTabViewModel
         if (ShowLiveStatus)
         {
             if (!IsLiveStatusShown)
+            {
                 _liveStatus.Clear();
-            _liveStatus.Update(Transcript);
+                _liveStatus.Update(Transcript, IsActivityShownByRow(display));
+            }
+            // What the status says follows whole entries: in the middle of one, it may say what the agent did a step ago.
+            else if (!Transcript.IsApplying)
+            {
+                _liveStatus.Update(Transcript, IsActivityShownByRow(display));
+            }
             display.Add(_liveStatus);
         }
         DisplayTimeline.SyncWith(display);
@@ -489,13 +496,21 @@ internal sealed partial class AgentTabViewModel
 
     private bool IsLiveStatusShown => DisplayTimeline.LastOrDefault() == _liveStatus;
 
+    // Whether the row that says what the agent does is in sight, in a turn under way.
+    private bool IsActivityShownByRow(IEnumerable<AgentTimelineItemViewModel> items)
+        => Transcript.ActivityRow is { } row
+            && items.Any(item => item is AgentTurnWorkItem { Header.IsRunning: true } section && section.Entries.Contains(row));
+
     // The status keeps what it said last as it goes.
     private void SyncLiveStatus()
     {
+        // An entry that is still being applied has its say once it is.
+        if (Transcript.IsApplying)
+            return;
         if (ShowLiveStatus != IsLiveStatusShown)
             SyncDisplayTimeline();
         else if (ShowLiveStatus)
-            _liveStatus.Update(Transcript);
+            _liveStatus.Update(Transcript, IsActivityShownByRow(DisplayTimeline));
     }
 
     private void OnControllerChanged(object? sender, PropertyChangedEventArgs e)
@@ -533,7 +548,8 @@ internal sealed partial class AgentTabViewModel
     {
         if (e.PropertyName == nameof(AgentThreadTimeline.ContextUsage))
             NotifyContextMeter();
-        else if (e.PropertyName is nameof(AgentThreadTimeline.LiveStatus) or nameof(AgentThreadTimeline.LiveStatusIcon))
+        else if (e.PropertyName is nameof(AgentThreadTimeline.LiveStatus) or nameof(AgentThreadTimeline.LiveStatusIcon)
+                 or nameof(AgentThreadTimeline.ActivityRow))
             SyncLiveStatus();
         else if (e.PropertyName is { } name)
         {

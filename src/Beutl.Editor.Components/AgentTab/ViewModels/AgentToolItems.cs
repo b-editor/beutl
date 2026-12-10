@@ -72,8 +72,17 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     public string ToolName
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            if (Set(ref field, value))
+                Notify(nameof(Heading));
+        }
     } = "";
+
+    // What the row of the call says: that the tool runs, while it does, as the live status said before it, and then its name.
+    public string Heading => IsInProgress
+        ? string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, ToolName)
+        : ToolName;
 
     public string? ServerName
     {
@@ -268,6 +277,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
             nameof(CanExpand),
             nameof(IsRunning),
             nameof(IsInProgress),
+            nameof(Heading),
             nameof(IsSuccessful),
             nameof(IsFailed),
             nameof(ToolIcon));

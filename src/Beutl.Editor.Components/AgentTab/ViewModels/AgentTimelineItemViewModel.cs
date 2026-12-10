@@ -137,9 +137,13 @@ internal sealed class AgentReasoningItem(Guid? turnId, DateTimeOffset startedAt)
 {
     internal AgentToolGroupItem? Group { get; set; }
     public string Summary { get; private set => Set(ref field, value); } = AgentStrings.Thinking;
-    public bool IsFinished { get; private set; }
+    public bool IsFinished { get; private set => Set(ref field, value); }
     public bool CanGroup => TurnId.HasValue && IsFinished;
     public bool IsExpanded { get; set => Set(ref field, value); }
+
+    // What the row of a thought in the timeline says: how long the agent has had it, as the live status said before it, and
+    // then how long it took.
+    public string Title => IsFinished ? Summary : ThinkingFor(DateTimeOffset.UtcNow - startedAt);
 
     public string Text
     {
@@ -147,13 +151,20 @@ internal sealed class AgentReasoningItem(Guid? turnId, DateTimeOffset startedAt)
         set => Set(ref field, value);
     } = "";
 
+    internal static string ThinkingFor(TimeSpan elapsed) => elapsed >= TimeSpan.FromSeconds(1)
+        ? string.Format(CultureInfo.CurrentCulture, AgentStrings.ThinkingForSeconds, Math.Floor(elapsed.TotalSeconds))
+        : AgentStrings.ThinkingInProgress;
+
+    public void RefreshElapsed() => Notify(nameof(Title));
+
     public void Finish(DateTimeOffset timestamp)
     {
         if (IsFinished)
             return;
-        IsFinished = true;
         Summary = string.Format(CultureInfo.CurrentCulture, AgentStrings.ThoughtForSeconds,
             Math.Max(0, (timestamp - startedAt).TotalSeconds));
+        IsFinished = true;
+        Notify(nameof(Title));
     }
 }
 
@@ -256,26 +267,38 @@ internal sealed class AgentTurnWorkItem(AgentTurnStatsItem header, bool expanded
     }
 }
 
-// Says at the end of the timeline what the agent is doing, from the moment a message is sent until its turn ends.
+// Says at the end of the timeline what the agent is doing, from the moment a message is sent until its turn ends. While a row
+// in sight says it already, it keeps its place and says nothing.
 internal sealed class AgentLiveStatusItem() : AgentTimelineItemViewModel(null)
 {
     public AgentLiveStatus? Status { get; private set => Set(ref field, value); }
 
-    // Another activity is another status. Time that goes by in the same one only changes what it says.
-    public void Update(AgentThreadTimeline transcript)
+    // Another activity is another status, and so is saying nothing. Time that goes by in the same one only changes what it says.
+    public void Update(AgentThreadTimeline transcript, bool shownByRow)
     {
-        if (Status is { } status && Equals(status.Activity, transcript.Activity))
+        if (shownByRow)
+        {
+            if (Status is not { IsSaid: false })
+                Status = new AgentLiveStatus(null, transcript.LiveStatusIcon, "");
+        }
+        else if (Status is { IsSaid: true } status && Equals(status.Activity, transcript.Activity))
+        {
             status.Text = transcript.LiveStatus;
+        }
         else
+        {
             Status = new AgentLiveStatus(transcript.Activity, transcript.LiveStatusIcon, transcript.LiveStatus);
+        }
     }
 
     public void Clear() => Status = null;
 }
 
-internal sealed class AgentLiveStatus(object activity, Icon icon, string text) : AgentBindable
+// What the live status says, or, without an activity, that it says nothing.
+internal sealed class AgentLiveStatus(object? activity, Icon icon, string text) : AgentBindable
 {
-    public object Activity { get; } = activity;
+    public object? Activity { get; } = activity;
+    public bool IsSaid => Activity is not null;
     public Icon Icon { get; } = icon;
     public string Text { get; set => Set(ref field, value); } = text;
 }

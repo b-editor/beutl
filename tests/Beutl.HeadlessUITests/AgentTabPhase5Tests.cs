@@ -68,16 +68,20 @@ public sealed class AgentTabPhase5Tests
         {
             model.Prompt = "ストーリーボードを確認して";
             _ = model.SendAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus") is { IsLive: true });
+            // The tool that runs says so in its own row, and the status says nothing below it meanwhile.
+            AgentShimmerTextBlock? Running() => view.GetVisualDescendants().OfType<AgentShimmerTextBlock>()
+                .FirstOrDefault(text => text.DataContext is AgentToolItem { ToolCallId: "tool1" } && text.IsEffectivelyVisible);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Running() is { IsLive: true }
+                && Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus") is null);
             HeadlessTestHelpers.Render(4);
 
-            // 1. Shimmer renders highlight text through a single control-wide opacity mask so Latin + Japanese runs share one sweep.
-            var liveStatus = Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")!;
-            Assert.That(liveStatus.Foreground, Is.Not.InstanceOf<LinearGradientBrush>());
-            Assert.That(liveStatus.ShimmerMaskBrush, Is.Not.Null);
-            Assert.That(liveStatus.ShimmerMaskBrush!.StartPoint.Unit, Is.EqualTo(RelativeUnit.Relative));
-            Assert.That(liveStatus.ShimmerMaskBrush!.EndPoint.Unit, Is.EqualTo(RelativeUnit.Relative));
-            Capture(view, "polish-shimmer-mixed");
+            // 1. Shimmer renders highlight text through a single control-wide opacity mask, so the runs of a text share one sweep.
+            var running = Running()!;
+            Assert.That(running.Foreground, Is.Not.InstanceOf<LinearGradientBrush>());
+            Assert.That(running.ShimmerMaskBrush, Is.Not.Null);
+            Assert.That(running.ShimmerMaskBrush!.StartPoint.Unit, Is.EqualTo(RelativeUnit.Relative));
+            Assert.That(running.ShimmerMaskBrush!.EndPoint.Unit, Is.EqualTo(RelativeUnit.Relative));
+            Capture(view, "polish-shimmer-running-tool");
 
             // 2. Collapsed tool details are lazily omitted from the visual tree; expanding constrains height and scrolls.
             Assert.That(view.GetVisualDescendants().OfType<ScrollViewer>().Any(sv => sv.Name == "ToolDetailsScroll" && sv.IsEffectivelyVisible), Is.False);

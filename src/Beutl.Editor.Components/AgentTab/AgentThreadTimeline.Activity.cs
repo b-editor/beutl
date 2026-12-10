@@ -16,6 +16,16 @@ internal sealed partial class AgentThreadTimeline
 
     // What LiveStatus is about, as against how long it has gone on.
     public object Activity => (_phase, _phaseTool);
+
+    // The row that already says what LiveStatus does: the thought the agent has, or the tool it runs.
+    public AgentTimelineItemViewModel? ActivityRow => _activityTurn is not { } turn ? null : _phase switch
+    {
+        AgentTurnPhase.Thinking => _reasoning.GetValueOrDefault((turn, null)),
+        AgentTurnPhase.RunningTool => _tools.Values.LastOrDefault(tool => tool.TurnId == turn && tool.Parent is null
+            && tool.IsInProgress && !tool.IsBackgroundWork && tool.ToolName == _phaseTool),
+        _ => null
+    };
+
     public Icon LiveStatusIcon => _phase switch
     {
         AgentTurnPhase.RunningTool => Icon.Wrench,
@@ -32,16 +42,18 @@ internal sealed partial class AgentThreadTimeline
             string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, _phaseTool),
         AgentTurnPhase.Compacting => AgentStrings.CompactingContext,
         AgentTurnPhase.Retrying => AgentStrings.RetryingTurn,
-        _ when _activityTurn.HasValue && DateTimeOffset.UtcNow - _phaseSince >= TimeSpan.FromSeconds(1) =>
-            string.Format(CultureInfo.CurrentCulture, AgentStrings.ThinkingForSeconds,
-                Math.Floor((DateTimeOffset.UtcNow - _phaseSince).TotalSeconds)),
+        _ when _activityTurn.HasValue => AgentReasoningItem.ThinkingFor(DateTimeOffset.UtcNow - _phaseSince),
         _ => AgentStrings.ThinkingInProgress
     };
 
     public void RefreshLiveStatus()
     {
         if (_phase == AgentTurnPhase.Thinking)
+        {
             Notify(nameof(LiveStatus));
+            if (_activityTurn is { } turn && _reasoning.TryGetValue((turn, null), out var thought))
+                thought.RefreshElapsed();
+        }
         if (_activityTurn is { } turnId && _turnHeaders.TryGetValue(turnId, out var header))
             header.RefreshElapsed();
     }
