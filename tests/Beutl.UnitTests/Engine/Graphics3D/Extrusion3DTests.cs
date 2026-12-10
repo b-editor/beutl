@@ -701,6 +701,21 @@ public class Extrusion3DTests
         }
     }
 
+    // The render covers the bounds in whole pixels rounded outward, which must stay within the trace's limit wherever the
+    // bounds start: a GPU that attaches 8192 pixels refuses 8193 (from review).
+    [TestCase(-9040f, 20_000f)]
+    [TestCase(-9040.3f, 20_000f)]
+    [TestCase(0.7f, 8192.6f)]
+    [TestCase(-123.45f, 30_000f)]
+    public void TheTracedRender_StaysWithinTheLimit_WhereverItsBoundsStart(float x, float width)
+    {
+        var bounds = new Rect(x, 0.3f, width, 400);
+
+        float scale = TracedArea.GetTraceScale(bounds);
+
+        Assert.That(PixelRect.FromRect(bounds, scale).Width, Is.LessThanOrEqualTo(TracedArea.MaxTraceSize));
+    }
+
     // A backdrop reads the whole target, which needs a domain: the drawables are then traced within the canvas, as before.
     [Test]
     public void TracingThePixels_WithABackdrop_TracesWithinTheCanvas()

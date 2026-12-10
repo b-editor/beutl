@@ -61,9 +61,7 @@ internal static class TracedArea
         if (bounds.IsInvalid || !(bounds.Width > 0) || !(bounds.Height > 0))
             return new PaintedPaths();
 
-        float scale = Math.Min(
-            Math.Min(1, MaxTraceSize / Math.Max(bounds.Width, bounds.Height)),
-            MathF.Sqrt(MaxTracePixels / (bounds.Width * bounds.Height)));
+        float scale = GetTraceScale(bounds);
         using RenderNodeRasterization raster = renderer.Rasterize(request with
         {
             RequestedRegion = bounds,
@@ -97,6 +95,19 @@ internal static class TracedArea
         }
 
         return new PaintedPaths([path]);
+    }
+
+    /// <summary>The scale <paramref name="bounds"/> are traced at, one pixel per unit unless that is too large.</summary>
+    /// <remarks>
+    /// The render covers the bounds in whole pixels, rounded outward on either side, which makes it up to two pixels
+    /// longer than the bounds at the scale; it is left room for them, so it stays within <see cref="MaxTraceSize"/>.
+    /// </remarks>
+    internal static float GetTraceScale(Rect bounds)
+    {
+        float longest = Math.Max(bounds.Width, bounds.Height);
+        return Math.Min(
+            Math.Min(1, (MaxTraceSize - 2) / longest),
+            MathF.Sqrt(MaxTracePixels / (bounds.Width * bounds.Height)));
     }
 
     // What the drawables draw past the canvas's edges is part of the solid too, as their outlines are, and a target
