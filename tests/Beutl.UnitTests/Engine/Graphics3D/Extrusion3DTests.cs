@@ -659,6 +659,90 @@ public class Extrusion3DTests
         }
     }
 
+    // Traced from the pixels, what is drawn past the canvas's edges is extruded too, as the outlines of shapes are: a rect
+    // past the right edge, and one wholly off the canvas.
+    [TestCase(900f)]
+    [TestCase(3000f)]
+    public void TracingThePixels_ExtrudesWhatLiesPastTheCanvas(float x)
+    {
+        using Extrusion3D.Resource resource = LayOut(CreateTracing(CreateRect(x, 0)), s_canvas);
+
+        Rect bounds = resource.Outline!.Bounds;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bounds.X, Is.EqualTo(960 - 200 + x).Within(0.2));
+            Assert.That(bounds.Y, Is.EqualTo(540 - 125).Within(0.2));
+            Assert.That(bounds.Width, Is.EqualTo(400).Within(0.2));
+            Assert.That(bounds.Height, Is.EqualTo(250).Within(0.2));
+        }
+    }
+
+    // A render longer than the GPU attaches is traced scaled down, whole, rather than refused.
+    [Test]
+    public void TracingThePixels_ScalesDownARenderPastItsLimit()
+    {
+        Object3DPartTests.RequireRenderer();
+        RectShape wide = CreateRect(0, 0);
+        wide.Width.Value = 20_000;
+        wide.Height.Value = 400;
+
+        Rect bounds = VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using Extrusion3D.Resource resource = LayOut(CreateTracing(wide), s_canvas);
+            return resource.Outline!.Bounds;
+        });
+
+        // At 8192 pixels for 20,000 units, a pixel is about 2.4 units.
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bounds.X, Is.EqualTo(960 - 10_000).Within(2.5));
+            Assert.That(bounds.Width, Is.EqualTo(20_000).Within(2.5));
+            Assert.That(bounds.Height, Is.EqualTo(400).Within(2.5));
+        }
+    }
+
+    // The render covers the bounds in whole pixels rounded outward, which must stay within the trace's limit wherever the
+    // bounds start: a GPU that attaches 8192 pixels refuses 8193 (from review).
+    [TestCase(-9040f, 20_000f)]
+    [TestCase(-9040.3f, 20_000f)]
+    [TestCase(0.7f, 8192.6f)]
+    [TestCase(-123.45f, 30_000f)]
+    public void TheTracedRender_StaysWithinTheLimit_WhereverItsBoundsStart(float x, float width)
+    {
+        var bounds = new Rect(x, 0.3f, width, 400);
+
+        float scale = TracedArea.GetTraceScale(bounds);
+
+        Assert.That(PixelRect.FromRect(bounds, scale).Width, Is.LessThanOrEqualTo(TracedArea.MaxTraceSize));
+    }
+
+    // A device that attaches less than the trace's limit, as Vulkan allows down to 4096, traces within its own (from
+    // review): bounds that fit 8192 pixels at one per unit are scaled down to fit 4096.
+    [TestCase(-123.45f, 6000f)]
+    [TestCase(0.3f, 4095.8f)]
+    public void TheTracedRender_StaysWithinASmallerDevicesLimit(float x, float width)
+    {
+        var bounds = new Rect(x, 0.3f, width, 400);
+
+        float scale = TracedArea.GetTraceScale(bounds, maxSize: 4096);
+
+        Assert.That(PixelRect.FromRect(bounds, scale).Width, Is.LessThanOrEqualTo(4096));
+    }
+
+    // A backdrop reads the whole target, which needs a domain: the drawables are then traced within the canvas, as before.
+    [Test]
+    public void TracingThePixels_WithABackdrop_TracesWithinTheCanvas()
+    {
+        using Extrusion3D.Resource resource = LayOut(CreateTracing(new SourceBackdrop(), CreateRect(900, 0)), s_canvas);
+
+        Rect bounds = resource.Outline!.Bounds;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bounds.X, Is.EqualTo(960 - 200 + 900).Within(0.2));
+            Assert.That(bounds.Right, Is.EqualTo(1920).Within(0.2));
+        }
+    }
+
     // An effect animated over time draws something else at another time, and the solid follows it: the shadow lies under
     // the rect at first and off it a second later.
     [Test]

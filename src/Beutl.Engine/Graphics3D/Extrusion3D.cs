@@ -61,8 +61,9 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
     /// curves, before filter effects; images, video, masks and clips add nothing.
     /// <see cref="ExtrusionOutlineSource.Pixels"/> traces the opaque part of a 2D render of the drawables at one pixel
     /// per canvas unit, so filter effects, masks, images and video shape the solid too, and its sides follow the edges
-    /// of the pixels. Only what lies on the canvas is traced, and specks smaller than four units by four are left out.
-    /// The render is read back from the GPU whenever the drawables change, which is slow for video and animated effects.
+    /// of the pixels, also past the canvas's edges. A render longer than 8192 pixels or larger than 4096 by 4096 is
+    /// traced scaled down to fit, and specks smaller than four units by four are left out. The render is read back from
+    /// the GPU whenever the drawables change, which is slow for video and animated effects.
     /// </remarks>
     [Display(Name = nameof(GraphicsStrings.Extrusion3D_OutlineSource), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<ExtrusionOutlineSource> OutlineSource { get; } = Property.CreateExpression(ExtrusionOutlineSource.Shapes);
