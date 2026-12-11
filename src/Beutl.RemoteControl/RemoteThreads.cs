@@ -72,7 +72,7 @@ public sealed record RemoteThreadSubscribed(
 public sealed record RemoteThreadEvents(
     [property: Description("The thread's ID.")] string ThreadId,
     [property: Description("The events.")] IReadOnlyList<RemoteTimelineEntry> Events,
-    [property: Description("The events are the latest turn so far, as stored when the subscription began: the phone replaces its copy of that turn with them. Only the first threads/event of a subscription sets it.")] bool Replace = false,
+    [property: Description("The events start the latest turn so far, as stored when the subscription began: the phone replaces its copy of that turn with them. Only the first threads/event of a subscription sets it; the rest of a turn too large for one message follows without it.")] bool Replace = false,
     [property: Description("With replace, the turn the events belong to; absent when the thread has no turn yet.")] string? TurnId = null);
 
 [Description("The parameters of threads/toolOutput.")]

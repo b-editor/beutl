@@ -38,13 +38,17 @@ public sealed partial class AgentRuntimeManager
         string projectPath, Guid threadId, Action<AgentTimelineEvent> observer, CancellationToken cancellationToken = default)
     {
         var result = new TaskCompletionSource<AgentThreadObservation>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancellation = cancellationToken.Register(() => result.TrySetCanceled(cancellationToken));
         Func<Task> action = async () =>
         {
             try
             {
                 var stored = await _store.ReadTimelineAsync(projectPath, threadId, cancellationToken).ConfigureAwait(false);
                 _observers.AddOrUpdate(threadId, _ => [observer], (_, list) => list.Add(observer));
-                result.TrySetResult(new AgentThreadObservation(stored, () => RemoveObserver(threadId, observer)));
+                var observation = new AgentThreadObservation(stored, () => RemoveObserver(threadId, observer));
+                // A caller that gave up gets nothing, so nothing must stay registered for it.
+                if (!result.TrySetResult(observation))
+                    observation.Dispose();
             }
             catch (Exception ex)
             {
@@ -53,7 +57,28 @@ public sealed partial class AgentRuntimeManager
         };
         if (!_timeline.Writer.TryWrite(new TimelineWork(null, null, Action: action)))
             throw new ObjectDisposedException(nameof(AgentRuntimeManager));
-        return await result.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return await result.Task.ConfigureAwait(false);
+    }
+
+    // Runs work in order with the events being stored and with observers beginning to watch, so an event that work
+    // stores and announces reaches each observer exactly once, either in its stored events or live.
+    private async Task<T> InTimelineAsync<T>(Func<Task<T>> work)
+    {
+        var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Func<Task> action = async () =>
+        {
+            try
+            {
+                result.TrySetResult(await work().ConfigureAwait(false));
+            }
+            catch (Exception ex)
+            {
+                result.TrySetException(ex);
+            }
+        };
+        if (!_timeline.Writer.TryWrite(new TimelineWork(null, null, Action: action)))
+            throw new ObjectDisposedException(nameof(AgentRuntimeManager));
+        return await result.Task.ConfigureAwait(false);
     }
 
     private void RemoveObserver(Guid threadId, Action<AgentTimelineEvent> observer)

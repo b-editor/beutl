@@ -116,6 +116,60 @@ public sealed class RemoteThreadStreamTests
     }
 
     [AvaloniaTest]
+    public async Task A_large_turn_arrives_whole_and_desktop_changes_follow()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        // Japanese text takes several bytes a character, and more once escaped in JSON.
+        string japanese = string.Concat(Enumerable.Repeat("日本語の出力です。", 12_000));
+        harness.Bridge.Script = (request, _) =>
+        {
+            for (int index = 0; index < 20; index++)
+            {
+                harness.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, $"call-{index}", "read"));
+                harness.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, $"call-{index}",
+                    AgentToolStatus.Completed, [new AgentToolOutput("text", japanese)]));
+            }
+            return Task.CompletedTask;
+        };
+        var callbacks = new AgentTurnCallbacks(_ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        await harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Read everything"), [], callbacks).WaitAsync(s_timeout);
+        int stored = (await harness.Runtime.LoadTimelineAsync(harness.ProjectFile, thread.Id)).Count;
+
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        var first = await harness.NextEventsAsync();
+        var snapshot = new List<RemoteTimelineEntry>(first.Events);
+        int messages = 1;
+        while (snapshot.Count < stored)
+        {
+            var next = await harness.NextEventsAsync();
+            Assert.That(next.Replace, Is.False, "only the first message replaces the turn");
+            snapshot.AddRange(next.Events);
+            messages++;
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Replace, Is.True);
+            Assert.That(messages, Is.GreaterThan(1), "the turn needs more than one message");
+            Assert.That(snapshot, Has.Count.EqualTo(stored), "the whole turn, from its start");
+            Assert.That(Type(snapshot[0]), Is.EqualTo("turnStarted"));
+        });
+
+        await harness.Runtime.SetModelAsync(harness.ProjectFile, thread.Id, "another-model", null);
+        var changed = await harness.NextEventsAsync();
+        Assert.That(Types(changed.Events), Is.EqualTo(new[] { "threadModelChanged" }), "a change saved on the desktop");
+
+        var output = await harness.RequestAsync<RemoteToolOutput>(RemoteThreadMethods.ToolOutput,
+            new RemoteToolOutputParams(harness.ProjectId, thread.Id.ToString("D"), "call-0"));
+        Assert.That(output.IsComplete, Is.False);
+        Assert.That(JsonSerializer.SerializeToUtf8Bytes(output, RemoteJson.Options).Length, Is.LessThanOrEqualTo(RemoteProtocol.MaxMessageBytes));
+    }
+
+    [AvaloniaTest]
     public async Task History_comes_a_page_of_turns_at_a_time_newest_first()
     {
         await using var harness = await Harness.StartAsync(_directory);

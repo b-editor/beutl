@@ -2883,7 +2883,7 @@
           }
         },
         "replace": {
-          "description": "The events are the latest turn so far, as stored when the subscription began: the phone replaces its copy of that turn with them. Only the first threads/event of a subscription sets it.",
+          "description": "The events start the latest turn so far, as stored when the subscription began: the phone replaces its copy of that turn with them. Only the first threads/event of a subscription sets it; the rest of a turn too large for one message follows without it.",
           "type": "boolean",
           "default": false
         },

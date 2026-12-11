@@ -32,7 +32,13 @@ public sealed partial class AgentRuntimeManager
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: false, async (_, ct) =>
         {
             await FlushTimelineAsync().ConfigureAwait(false);
-            return await _store.SetModelAsync(projectPath, threadId, model, effort, ct).ConfigureAwait(false);
+            return await InTimelineAsync(async () =>
+            {
+                var changed = await _store.SetModelAsync(projectPath, threadId, model, effort, ct).ConfigureAwait(false);
+                if (changed.Change is { } change)
+                    NotifyObservers(change);
+                return changed;
+            }).ConfigureAwait(false);
         }, cancellationToken);
 
     public Task<AgentThreadMetadata> RenameThreadAsync(
@@ -48,7 +54,13 @@ public sealed partial class AgentRuntimeManager
                 ?? throw new KeyNotFoundException($"Agent thread {threadId} does not exist.");
             if (current.ProviderId != providerId)
                 await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
-            return await _store.SetProviderAsync(projectPath, threadId, providerId, model, effort, ct).ConfigureAwait(false);
+            return await InTimelineAsync(async () =>
+            {
+                var changed = await _store.SetProviderAsync(projectPath, threadId, providerId, model, effort, ct).ConfigureAwait(false);
+                if (changed.Change is { } change)
+                    NotifyObservers(change);
+                return changed;
+            }).ConfigureAwait(false);
         }, cancellationToken);
 
     public Task<(AgentThreadMetadata Thread, AgentContextCleared Marker)> ClearContextAsync(
@@ -57,7 +69,12 @@ public sealed partial class AgentRuntimeManager
         {
             await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
             var marker = new AgentContextCleared(threadId, null, DateTimeOffset.UtcNow);
-            var thread = await _store.ResetContextAsync(projectPath, marker, false, ct).ConfigureAwait(false);
+            var thread = await InTimelineAsync(async () =>
+            {
+                var reset = await _store.ResetContextAsync(projectPath, marker, false, ct).ConfigureAwait(false);
+                NotifyObservers(marker);
+                return reset;
+            }).ConfigureAwait(false);
             return (thread, marker);
         }, cancellationToken);
 
@@ -99,11 +116,13 @@ public sealed partial class AgentRuntimeManager
     public Task RecordNoticeAsync(string projectPath, AgentErrorNotice notice, CancellationToken cancellationToken = default)
         => RecordAsync(projectPath, notice, cancellationToken);
 
-    private async Task RecordAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken)
-    {
-        await _store.AppendAsync(projectPath, entry, cancellationToken).ConfigureAwait(false);
-        NotifyObservers(entry);
-    }
+    private Task RecordAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken)
+        => InTimelineAsync(async () =>
+        {
+            await _store.AppendAsync(projectPath, entry, cancellationToken).ConfigureAwait(false);
+            NotifyObservers(entry);
+            return true;
+        });
 
     public Task<bool> DeleteThreadAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: false, async (session, ct) =>

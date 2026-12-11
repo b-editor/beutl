@@ -81,7 +81,8 @@ internal sealed class RemoteThreadStreams
         IReadOnlyList<AgentTimelineEvent> stored = observation.Stored;
         var groups = TurnGroups(stored);
         (int Start, int End) latest = groups.Count > 0 ? groups[^1] : (0, 0);
-        var (entries, _) = Page(stored, latest.End, 1);
+        // The whole turn, in as many messages as the cap needs.
+        var entries = stored.Skip(latest.Start).Take(latest.End - latest.Start).Select(Entry).ToList();
         string? turnId = stored.Skip(latest.Start).Take(latest.End - latest.Start)
             .Select(entry => entry.TurnId).OfType<Guid>().Select(id => id.ToString("D")).FirstOrDefault();
         bool running = _sources.GetActiveThreads().Any(thread => thread.ThreadId == threadId);
@@ -92,7 +93,7 @@ internal sealed class RemoteThreadStreams
             throw new RemoteSessionClosedException("The session ended.");
         }
         // The stored part goes first, then whatever arrived while it was read, in order.
-        subscription.Start(new RemoteThreadEvents(threadId.ToString("D"), entries, Replace: true, TurnId: turnId));
+        subscription.Start(entries, turnId);
         return new RemoteThreadSubscribed(running, turnId);
     }
 
@@ -123,19 +124,27 @@ internal sealed class RemoteThreadStreams
             .Select(output => new RemoteToolOutputPart(output.Type, output.Text, output.MimeType, output.Data, output.Uri))
             .ToList();
         JsonElement? input = started?.Input;
-        int size = Measure(parts) + (input is { } json ? Encoding.UTF8.GetByteCount(json.GetRawText()) : 0);
-        if (size <= MaxToolOutputBytes)
-            return new RemoteToolOutput(parts, true, input);
+        var whole = new RemoteToolOutput(parts, true, input);
+        if (WireSize(whole) <= MaxToolOutputBytes)
+            return whole;
 
-        // Binary data goes first, then the input if it is the larger part, then the texts share what is left.
+        // Binary data goes first, then the input if it is the larger part; then the texts are cut until the message,
+        // measured as it is written with its escapes, fits.
         parts = [.. parts.Select(part => part with { Data = null })];
         if (input is { } large && Encoding.UTF8.GetByteCount(large.GetRawText()) > MaxToolOutputBytes / 2)
             input = null;
-        int left = MaxToolOutputBytes - (input is { } kept ? Encoding.UTF8.GetByteCount(kept.GetRawText()) : 0);
         int texts = Math.Max(1, parts.Count(part => part.Text is not null));
-        parts = [.. parts.Select(part => part with { Text = part.Text is { } text ? Cut(text, left / texts / 3) : null })];
-        return new RemoteToolOutput(parts, false, input);
+        for (int budget = MaxToolOutputBytes / texts; ; budget /= 2)
+        {
+            var cut = new RemoteToolOutput([.. parts.Select(part => part with { Text = part.Text is { } text ? Cut(text, budget) : null })],
+                false, input);
+            if (WireSize(cut) <= MaxToolOutputBytes || budget < 64)
+                return cut;
+        }
     }
+
+    private static int WireSize(RemoteToolOutput output)
+        => JsonSerializer.SerializeToUtf8Bytes(output, RemoteJson.Options).Length;
 
     // Stored events before `before`, newest turns first until maxTurns or the page is full, returned oldest first.
     // A turn too large for the page is cut at its start; the page then starts inside it.
@@ -204,28 +213,31 @@ internal sealed class RemoteThreadStreams
         if (Size(element) <= MaxEntryBytes)
             return new RemoteTimelineEntry(element);
 
-        int budget = MaxEntryBytes / 2;
-        AgentTimelineEvent cut = entry switch
+        // Texts are cut shorter until the event fits as it is written, escapes included.
+        for (int budget = MaxEntryBytes / 2; budget >= 256; budget /= 2)
         {
-            AgentToolCallStarted started => started with { Input = null },
-            AgentToolCallCompleted completed => completed with
+            int share = budget;
+            AgentTimelineEvent cut = entry switch
             {
-                Outputs = completed.Outputs?
-                    .Select(output => output with { Data = null, Text = output.Text is { } text ? Cut(text, budget / Math.Max(1, completed.Outputs.Count)) : null })
-                    .ToArray()
-            },
-            AgentAssistantMessageCompleted message => message with { Text = Cut(message.Text, budget) },
-            AgentUserMessage message => message with { Text = Cut(message.Text, budget) },
-            AgentAssistantTextDelta delta => delta with { Text = Cut(delta.Text, budget) },
-            AgentReasoningDelta delta => delta with { Text = Cut(delta.Text, budget) },
-            _ => entry,
-        };
-        element = Serialize(cut);
-        if (Size(element) > MaxEntryBytes)
-        {
-            element = Serialize(new AgentErrorNotice(entry.ThreadId, entry.TurnId, entry.Timestamp,
-                "This event is too large to show on the phone."));
+                AgentToolCallStarted started => started with { Input = null },
+                AgentToolCallCompleted completed => completed with
+                {
+                    Outputs = completed.Outputs?
+                        .Select(output => output with { Data = null, Text = output.Text is { } text ? Cut(text, share / Math.Max(1, completed.Outputs.Count)) : null })
+                        .ToArray()
+                },
+                AgentAssistantMessageCompleted message => message with { Text = Cut(message.Text, share) },
+                AgentUserMessage message => message with { Text = Cut(message.Text, share) },
+                AgentAssistantTextDelta delta => delta with { Text = Cut(delta.Text, share) },
+                AgentReasoningDelta delta => delta with { Text = Cut(delta.Text, share) },
+                _ => entry,
+            };
+            element = Serialize(cut);
+            if (Size(element) <= MaxEntryBytes)
+                return new RemoteTimelineEntry(element, IsCut: true);
         }
+        element = Serialize(new AgentErrorNotice(entry.ThreadId, entry.TurnId, entry.Timestamp,
+            "This event is too large to show on the phone."));
         return new RemoteTimelineEntry(element, IsCut: true);
     }
 
@@ -236,9 +248,6 @@ internal sealed class RemoteThreadStreams
 
     // The entry's share of a message: the event and the members around it.
     private static int Size(RemoteTimelineEntry entry) => Size(entry.Event) + 32;
-
-    private static int Measure(IEnumerable<RemoteToolOutputPart> parts)
-        => parts.Sum(part => Encoding.UTF8.GetByteCount(part.Text ?? "") + (part.Data?.Length ?? 0) + 64);
 
     // The start of a text, at most `bytes` long in UTF-8, ending in an ellipsis.
     private static string Cut(string text, int bytes)
@@ -354,17 +363,45 @@ internal sealed class RemoteThreadStreams
                 Flush();
         }
 
-        // Sends the stored part, then what arrived while it was read.
-        public void Start(RemoteThreadEvents stored)
+        // Sends the stored part, then what arrived while it was read. The first message replaces the phone's copy of
+        // the turn; the rest of the turn follows in order.
+        public void Start(IReadOnlyList<RemoteTimelineEntry> stored, string? turnId)
         {
             lock (_gate)
             {
                 if (_disposed)
                     return;
-                Send(stored);
+                bool first = true;
+                foreach (var chunk in Chunks(stored))
+                {
+                    Send(new RemoteThreadEvents(threadId.ToString("D"), chunk, Replace: first, TurnId: first ? turnId : null));
+                    first = false;
+                }
+                if (first)
+                    Send(new RemoteThreadEvents(threadId.ToString("D"), [], Replace: true, TurnId: turnId));
                 _started = true;
             }
             Flush();
+        }
+
+        private static IEnumerable<List<RemoteTimelineEntry>> Chunks(IEnumerable<RemoteTimelineEntry> entries)
+        {
+            var chunk = new List<RemoteTimelineEntry>();
+            int size = 0;
+            foreach (RemoteTimelineEntry item in entries)
+            {
+                int itemSize = Size(item);
+                if (chunk.Count > 0 && size + itemSize > MaxPageBytes)
+                {
+                    yield return chunk;
+                    chunk = [];
+                    size = 0;
+                }
+                chunk.Add(item);
+                size += itemSize;
+            }
+            if (chunk.Count > 0)
+                yield return chunk;
         }
 
         private async Task FlushLaterAsync()
@@ -391,22 +428,8 @@ internal sealed class RemoteThreadStreams
                 _pending = [];
 
                 // As many messages as the cap needs, in order.
-                var chunk = new List<RemoteTimelineEntry>();
-                int size = 0;
-                foreach (AgentTimelineEvent entry in events)
-                {
-                    RemoteTimelineEntry item = Entry(entry);
-                    int itemSize = Size(item);
-                    if (chunk.Count > 0 && size + itemSize > MaxPageBytes)
-                    {
-                        Send(new RemoteThreadEvents(threadId.ToString("D"), chunk));
-                        chunk = [];
-                        size = 0;
-                    }
-                    chunk.Add(item);
-                    size += itemSize;
-                }
-                Send(new RemoteThreadEvents(threadId.ToString("D"), chunk));
+                foreach (var chunk in Chunks(events.Select(Entry)))
+                    Send(new RemoteThreadEvents(threadId.ToString("D"), chunk));
             }
         }
 
