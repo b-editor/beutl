@@ -57,6 +57,20 @@ connects again replaces its earlier socket (close code 4000); an account may hav
 after an hour (close code 4001) so that the device authenticates again; it reconnects and its sessions resume. The relay never
 reads the frames, and does not check that a socket holds its key's private key: the handshake does.
 
+#### Published devices
+
+Opening the relay socket also **publishes** the device: Beutl Web records its role, key, fingerprint and labels for
+the account, and updates them each time it connects. The record stays while the device is offline, so a phone can
+list desktops it cannot reach right now and knows their keys before it connects.
+
+| Request | Result |
+|---|---|
+| `GET /api/v3/remote/devices` | `{"devices":[{role,key,fingerprint,name,platform,version,createdAt,lastSeenAt}]}`, most recently seen first. |
+| `DELETE /api/v3/remote/devices/{fingerprint}` | Forgets a device (`204`, or `404` with `remoteDeviceNotFound`). It is published again the next time it connects. |
+
+An account keeps at most 32 published devices; publishing one more forgets the device seen longest ago. Online
+status comes from the relay's `peers`, not from this list.
+
 ### WebRTC DataChannel
 
 The preview's peer connection has a negotiated, reliable and ordered DataChannel with ID 1 and label `beutl-control`
@@ -69,7 +83,8 @@ Every device has one long-term **P-256** key pair. The private key never leaves 
 as the uncompressed SEC1 point (`0x04 || X || Y`, 65 bytes) in **unpadded base64url** (87 characters). Its
 **fingerprint** is the base64url SHA-256 of those 65 bytes; a person compares it when approving a device.
 
-Each device publishes its public key through Beutl Web. Beutl Web only distributes keys: the desktop trusts a phone's
+Each device publishes its public key through Beutl Web (see [Published devices](#published-devices)). Beutl Web only
+distributes keys: the desktop trusts a phone's
 key only after its user approves it on the desktop, so a compromised Beutl Web cannot add a device unnoticed. An
 approved device may perform every action; there are no per-action permissions. Revoking a device on the desktop ends
 its sessions at once.
