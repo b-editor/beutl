@@ -69,8 +69,19 @@ internal sealed class RemoteThreadStreams
         CancellationToken cancellationToken)
     {
         // Counted before anything is read, so an unsubscribe sent after this request wins however long the read takes.
-        long generation = NextGeneration(session, ParseThreadId(parameters.ThreadId));
-        var (file, threadId) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        Guid requested = ParseThreadId(parameters.ThreadId);
+        long generation = NextGeneration(session, requested);
+        string file;
+        Guid threadId;
+        try
+        {
+            (file, threadId) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            ForgetGeneration(session, requested, generation);
+            throw;
+        }
         var subscription = new Subscription(session, threadId, _batchDelay);
         AgentThreadObservation observation;
         try
@@ -80,6 +91,7 @@ internal sealed class RemoteThreadStreams
         catch
         {
             subscription.Dispose();
+            ForgetGeneration(session, threadId, generation);
             throw;
         }
         subscription.Observation = observation;
@@ -325,6 +337,28 @@ internal sealed class RemoteThreadStreams
                 DisposeAll(session);
         }
         return next;
+    }
+
+    // A failed subscribe's count goes, unless a later request or a kept subscription of the thread still needs it.
+    private void ForgetGeneration(RemoteSession session, Guid threadId, long generation)
+    {
+        lock (_gate)
+        {
+            if (_generations.GetValueOrDefault((session, threadId)) == generation
+                && !(_subscriptions.TryGetValue(session, out var held) && held.ContainsKey(threadId)))
+            {
+                _generations.Remove((session, threadId));
+            }
+        }
+    }
+
+    internal int HeldThreads
+    {
+        get
+        {
+            lock (_gate)
+                return _generations.Count;
+        }
     }
 
     // The sessions anything is kept for.

@@ -254,6 +254,19 @@ public sealed class RemoteThreadStreamTests
     }
 
     [AvaloniaTest]
+    public async Task A_subscribe_to_a_missing_thread_leaves_nothing_behind()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        for (int index = 0; index < 3; index++)
+        {
+            int code = await CodeOfAsync(harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe,
+                new RemoteThreadParams(harness.ProjectId, Guid.NewGuid().ToString("D"))));
+            Assert.That(code, Is.EqualTo(RemoteErrorCodes.ThreadNotFound));
+        }
+        Assert.That(harness.Streams.HeldThreads, Is.Zero);
+    }
+
+    [AvaloniaTest]
     public async Task A_tool_output_keeps_its_input_when_dropping_binary_data_is_enough()
     {
         await using var harness = await Harness.StartAsync(_directory);
