@@ -2813,6 +2813,63 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_RestoreToNewBranch" xml:space="preserve">
     <value>新しいブランチに復元…</value>
   </data>
+  <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
+    <value>ここより前をまとめる</value>
+  </data>
+  <data name="VersionControl_CombineHistoryConfirm" xml:space="preserve">
+    <value>まとめる</value>
+  </data>
+  <data name="VersionControl_CombineHistoryCalculating" xml:space="preserve">
+    <value>計算中…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryHeaderFormat" xml:space="preserve">
+    <value>{0} 件のスナップショットを 1 件にまとめます</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingFreed" xml:space="preserve">
+    <value>解放される容量はありません</value>
+  </data>
+  <data name="VersionControl_CombineHistoryFreedFormat" xml:space="preserve">
+    <value>約 {0} 解放されます</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
+    <value>削除されるタグ: {0}</value>
+  </data>
+  <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
+    <value>プロジェクトを閉じて再度開くため、現在の取り消し履歴は消去されます。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingToCombine" xml:space="preserve">
+    <value>このスナップショットより前に履歴がないため、まとめる対象がありません。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryResume" xml:space="preserve">
+    <value>履歴はまとめましたが、リモートへの送信が完了していません。「まとめる」を実行すると残りを送信します。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryEnclosingRepository" xml:space="preserve">
+    <value>このプロジェクトは他のファイルを含むリポジトリ内にあるため、履歴をまとめることはできません。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryOtherWorktreeFormat" xml:space="preserve">
+    <value>{0} は別のワークツリーでチェックアウトされているため、履歴をまとめることはできません。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryOriginMissing" xml:space="preserve">
+    <value>送信前にリモートが削除されました。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
+    <value>履歴をまとめている間にリモートの {0} が更新されました。</value>
+  </data>
+  <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
+    <value>{0} を送信しています…</value>
+  </data>
+  <data name="VersionControl_CombiningHistory" xml:space="preserve">
+    <value>履歴をまとめています…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneHosted" xml:space="preserve">
+    <value>履歴をまとめました。使用されなくなったメディアは、約 7 日後に Beutl Hosted Git から自動的に削除されます。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneRemote" xml:space="preserve">
+    <value>履歴をまとめました。容量が解放されるかどうかはホスティングサービスによって異なります。GitHub では、強制プッシュによって Git LFS の容量は解放されません。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
+    <value>ローカルの履歴をまとめました。</value>
+  </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>新しいブランチ…</value>
   </data>

@@ -25,6 +25,8 @@ internal partial class VersionControlTabViewModel
         _serviceBindingCancellation?.Dispose();
         _serviceBindingCancellation = new CancellationTokenSource();
         int revision = ++_serviceRevision;
+        // Another project's history is not the one framed.
+        LeaveCombineMode();
 
         DetachServiceEvents();
         _service = service;
@@ -453,6 +455,7 @@ internal partial class VersionControlTabViewModel
         _lastStatusSequence = Math.Max(_lastStatusSequence, status.NotificationSequence);
         _lastStatusHead = status.HeadCommit;
         _currentBranch = HostedGitRemoteLookup.WebRefOf(status);
+        LeaveCombineModeIfBranchChanged();
         IsTracked.Value = _service?.Repository is not null;
         IsConflicted.Value = status.HasConflicts;
         IsDetachedHead.Value = status.IsDetachedHead;

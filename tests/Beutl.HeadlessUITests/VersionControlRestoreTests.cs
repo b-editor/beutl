@@ -8042,6 +8042,21 @@ public class VersionControlRestoreTests
             return PullResult;
         }
 
+        public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
+            string sha,
+            bool fetch,
+            IProgress<string>? progress,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task CombineHistoryAsync(string sha, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<RemoteOpResult> PublishCombinedHistoryAsync(
+            IProgress<string>? progress,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
         public async Task<TResult> ExecuteExclusiveAsync<TResult>(
             Func<IProjectVersionControlTransaction, Task<TResult>> operation,
             CancellationToken cancellationToken)

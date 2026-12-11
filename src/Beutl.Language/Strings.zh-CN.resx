@@ -3077,6 +3077,63 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_RestoreToNewBranch" xml:space="preserve">
     <value>恢复到新分支…</value>
   </data>
+  <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
+    <value>合并到此处</value>
+  </data>
+  <data name="VersionControl_CombineHistoryConfirm" xml:space="preserve">
+    <value>合并</value>
+  </data>
+  <data name="VersionControl_CombineHistoryCalculating" xml:space="preserve">
+    <value>正在计算…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryHeaderFormat" xml:space="preserve">
+    <value>将 {0} 个快照合并为 1 个</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingFreed" xml:space="preserve">
+    <value>不会释放空间</value>
+  </data>
+  <data name="VersionControl_CombineHistoryFreedFormat" xml:space="preserve">
+    <value>将释放约 {0}</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
+    <value>将删除的标签：{0}</value>
+  </data>
+  <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
+    <value>项目将关闭并重新打开，当前的撤销历史将被清除。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingToCombine" xml:space="preserve">
+    <value>此快照之前没有历史记录，没有可合并的内容。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryResume" xml:space="preserve">
+    <value>历史已合并，但尚未完成向远程的发送。再次执行“合并”即可发送剩余部分。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryEnclosingRepository" xml:space="preserve">
+    <value>此项目位于包含其他文件的仓库中，因此无法合并历史。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryOtherWorktreeFormat" xml:space="preserve">
+    <value>{0} 已在另一个工作树中检出，因此无法合并历史。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryOriginMissing" xml:space="preserve">
+    <value>发送前远程已被删除。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
+    <value>合并历史期间远程的 {0} 已更新。</value>
+  </data>
+  <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
+    <value>正在发送 {0}…</value>
+  </data>
+  <data name="VersionControl_CombiningHistory" xml:space="preserve">
+    <value>正在合并历史…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneHosted" xml:space="preserve">
+    <value>历史已合并。不再使用的媒体将在大约 7 天后从 Beutl Hosted Git 中自动删除。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneRemote" xml:space="preserve">
+    <value>历史已合并。是否释放空间取决于托管服务。在 GitHub 上，强制推送不会释放 Git LFS 空间。</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
+    <value>已合并本地历史。</value>
+  </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>新建分支…</value>
   </data>

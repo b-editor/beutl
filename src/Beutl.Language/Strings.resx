@@ -2819,6 +2819,63 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_RestoreToNewBranch" xml:space="preserve">
     <value>Restore to New Branch…</value>
   </data>
+  <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
+    <value>Combine up to here</value>
+  </data>
+  <data name="VersionControl_CombineHistoryConfirm" xml:space="preserve">
+    <value>Combine</value>
+  </data>
+  <data name="VersionControl_CombineHistoryCalculating" xml:space="preserve">
+    <value>Calculating…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryHeaderFormat" xml:space="preserve">
+    <value>{0} snapshots will be combined into one</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingFreed" xml:space="preserve">
+    <value>No space will be freed</value>
+  </data>
+  <data name="VersionControl_CombineHistoryFreedFormat" xml:space="preserve">
+    <value>About {0} will be freed</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
+    <value>Tags to be deleted: {0}</value>
+  </data>
+  <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
+    <value>The project will close and reopen, and the current undo history will be cleared.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingToCombine" xml:space="preserve">
+    <value>There is no history before this snapshot to combine.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryResume" xml:space="preserve">
+    <value>The history was combined, but sending it to the remote did not finish. Run Combine again to send the rest.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryEnclosingRepository" xml:space="preserve">
+    <value>This project is inside a repository that also contains other files, so its history cannot be combined.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryOtherWorktreeFormat" xml:space="preserve">
+    <value>{0} is checked out in another worktree, so the history cannot be combined.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryOriginMissing" xml:space="preserve">
+    <value>The remote was removed before the history could be sent.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
+    <value>{0} was updated on the remote while the history was being combined.</value>
+  </data>
+  <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
+    <value>Sending {0}…</value>
+  </data>
+  <data name="VersionControl_CombiningHistory" xml:space="preserve">
+    <value>Combining history…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneHosted" xml:space="preserve">
+    <value>Combined the history. Media that is no longer used will be deleted from Beutl Hosted Git automatically after about 7 days.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneRemote" xml:space="preserve">
+    <value>Combined the history. Whether storage is freed depends on the hosting service. On GitHub, a force push does not free Git LFS storage.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
+    <value>Combined the local history.</value>
+  </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>New Branch…</value>
   </data>

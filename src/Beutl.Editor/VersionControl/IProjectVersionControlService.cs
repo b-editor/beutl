@@ -191,6 +191,39 @@ internal interface IProjectVersionControlTransaction
     Task<RemoteOpResult> PullFastForwardAsync(
         string upstreamCommit,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reports what combining the history up to <paramref name="sha"/> would do. Local branches, local
+    /// tags, the index and the worktree stay unchanged. With <paramref name="fetch"/>, origin is
+    /// fetched first with <c>--prune</c>: its branches refresh the <c>refs/remotes/origin/*</c>
+    /// tracking refs and its tags a private <c>refs/beutl/combine-remote/tags/*</c> namespace, so a
+    /// tracking ref origin no longer has is removed even when the combine is cancelled. Without it,
+    /// the refs an earlier fetch left are read. When an earlier combine has
+    /// not sent everything to origin yet, the preview says that instead.
+    /// </summary>
+    Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
+        string sha,
+        bool fetch,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Combines <paramref name="sha"/> and every snapshot before it into one parentless snapshot on
+    /// every local branch and tag, recreating the later snapshots on top. The old tips are kept as
+    /// backup refs until <see cref="PublishCombinedHistoryAsync"/> succeeds. Does not reach the
+    /// network.
+    /// </summary>
+    Task CombineHistoryAsync(
+        string sha,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Force-pushes each ref a combine rewrote to origin with a lease, resuming an earlier attempt,
+    /// then removes the backups and shrinks the local copy. Without an origin it only does the latter.
+    /// </summary>
+    Task<RemoteOpResult> PublishCombinedHistoryAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken);
 }
 
 internal enum LfsPrefetchScope

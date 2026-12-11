@@ -32,6 +32,12 @@ internal sealed class VersionControlCommitViewModel : IDisposable
             .WithSubscribe(() => _owner.RunCommandAsync(
                 () => _owner.RestoreToNewBranchAsync(Commit),
                 nameof(RestoreToNewBranchCommand)));
+        // The history list's combine mode starts here; its bar holds the confirmation.
+        CombineHistoryCommand = new ReactiveCommandSlim(owner.CanCombineHistory.AsObservable())
+            .WithSubscribe(() => _owner.EnterCombineMode(this));
+        ShowsCombineHeader = IsCombineBoundary
+            .CombineLatest(owner.CombineHeaderText, static (isBoundary, text) => isBoundary && text.Length > 0)
+            .ToReadOnlyReactivePropertySlim();
     }
 
     public CommitInfo Commit { get; }
@@ -56,11 +62,41 @@ internal sealed class VersionControlCommitViewModel : IDisposable
 
     public AsyncReactiveCommand RestoreToNewBranchCommand { get; }
 
+    public ReactiveCommandSlim CombineHistoryCommand { get; }
+
+    // In the combine mode: inside the frame, its top row, and the row the frame ends on.
+    public ReactivePropertySlim<bool> IsInCombineRange { get; } = new();
+
+    public ReactivePropertySlim<bool> IsCombineBoundary { get; } = new();
+
+    public ReactivePropertySlim<bool> IsCombineRangeEnd { get; } = new();
+
+    // The older rows the picked one absorbs are dimmed.
+    public ReactivePropertySlim<double> CombineContentOpacity { get; } = new(1);
+
+    public ReactivePropertySlim<string> CombineHeaderText => _owner.CombineHeaderText;
+
+    public ReadOnlyReactivePropertySlim<bool> ShowsCombineHeader { get; }
+
+    internal void SetCombineState(bool inRange, bool isBoundary, bool isLast)
+    {
+        IsInCombineRange.Value = inRange;
+        IsCombineBoundary.Value = isBoundary;
+        IsCombineRangeEnd.Value = inRange && isLast;
+        CombineContentOpacity.Value = inRange && !isBoundary ? 0.4 : 1;
+    }
+
     public void Dispose()
     {
         OpenOnWebCommand.Dispose();
         RestoreCommand.Dispose();
         RestoreToNewBranchCommand.Dispose();
+        CombineHistoryCommand.Dispose();
+        IsInCombineRange.Dispose();
+        IsCombineBoundary.Dispose();
+        IsCombineRangeEnd.Dispose();
+        CombineContentOpacity.Dispose();
+        ShowsCombineHeader.Dispose();
     }
 
     private static string GetKindText(SnapshotKind kind)

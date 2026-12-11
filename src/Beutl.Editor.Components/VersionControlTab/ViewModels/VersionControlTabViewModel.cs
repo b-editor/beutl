@@ -233,6 +233,38 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         PullCommand = new AsyncReactiveCommand(canRunRemoteOperation)
             .WithSubscribe(PullAsync)
             .DisposeWith(_disposables);
+        // Combining works without a remote too, and like the remote operations it waits for one to end.
+        CanCombineHistory = canMutate.CombineLatest(
+                IsRemoteOperationRunning,
+                static (canRun, isRunning) => canRun && !isRunning)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        ShowLoadMore = HasMoreHistory.CombineLatest(
+                IsCombining,
+                static (hasMore, combining) => hasMore && !combining)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        ConfirmCombineCommand = new AsyncReactiveCommand(CanConfirmCombine.AsObservable())
+            .WithSubscribe(() => RunCommandAsync(ConfirmCombineAsync, nameof(ConfirmCombineCommand)))
+            .DisposeWith(_disposables);
+        // A running combine cannot be left: its bar shows the progress until it finishes.
+        CancelCombineCommand = new ReactiveCommandSlim(
+                IsCombining.CombineLatest(IsCombineRunning, static (combining, running) => combining && !running))
+            .WithSubscribe(CancelCombine)
+            .DisposeWith(_disposables);
+        // Another version-control operation starting leaves the mode; the combine's own does not.
+        IsRemoteOperationRunning
+            .Where(running => running && !IsCombineRunning.Value)
+            .Subscribe(_ => LeaveCombineMode())
+            .DisposeWith(_disposables);
+        IsCombining.DisposeWith(_disposables);
+        CombineBoundary.DisposeWith(_disposables);
+        IsCombinePreviewLoading.DisposeWith(_disposables);
+        IsCombineRunning.DisposeWith(_disposables);
+        CombineHeaderText.DisposeWith(_disposables);
+        CombineSummaryText.DisposeWith(_disposables);
+        CombineTagsText.DisposeWith(_disposables);
+        CanConfirmCombine.DisposeWith(_disposables);
         CancelRemoteOperationCommand = new ReactiveCommandSlim(
                 IsRemoteOperationRunning)
             .WithSubscribe(CancelRemoteOperation)
@@ -421,6 +453,15 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
     public ReadOnlyReactivePropertySlim<bool> IsHostedGitRemote { get; }
 
+    public ReadOnlyReactivePropertySlim<bool> CanCombineHistory { get; }
+
+    // Load more is hidden while the combine bar takes its place.
+    public ReadOnlyReactivePropertySlim<bool> ShowLoadMore { get; }
+
+    public AsyncReactiveCommand ConfirmCombineCommand { get; }
+
+    public ReactiveCommandSlim CancelCombineCommand { get; }
+
     public AsyncReactiveCommand OpenOnWebCommand { get; }
 
     public ReactivePropertySlim<VersionControlRemoteProgress> RemoteProgress { get; }
@@ -509,6 +550,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         _serviceBindingCancellation?.Cancel();
         _serviceBindingCancellation?.Dispose();
 
+        // Stops a preview still fetching, which would otherwise hold the coordinator's operation gate.
+        LeaveCombineMode();
         CancelWorkingChanges();
         CancelCommitChanges();
         TryCancel(Volatile.Read(ref _remoteOperationCancellation));

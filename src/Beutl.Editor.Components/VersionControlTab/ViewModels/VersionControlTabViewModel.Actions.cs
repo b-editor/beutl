@@ -170,6 +170,9 @@ internal partial class VersionControlTabViewModel
             return false;
         }
 
+        // A restore is another version-control operation, so the combine mode ends.
+        LeaveCombineMode();
+
         try
         {
             return await operation();

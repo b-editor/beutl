@@ -28,6 +28,9 @@ internal enum ProjectLifecycleActivity
     SwitchingBranch,
     ApplyingPull,
 
+    /// <summary>The history up to a snapshot is being combined into one, with the project closed.</summary>
+    CombiningHistory,
+
     /// <summary>A project is closing to rename its folder or file on disk and reopening at the new path.</summary>
     RenamingProject,
 

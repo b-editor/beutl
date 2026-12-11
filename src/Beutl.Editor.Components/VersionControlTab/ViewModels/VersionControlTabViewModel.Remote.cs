@@ -197,6 +197,17 @@ internal partial class VersionControlTabViewModel
             Strings.VersionControl_Pulling);
     }
 
+    // The coordinator reports a finished combine: this tab is closed with the project on the way.
+    internal Task CombineHistoryAsync(CommitInfo commit)
+    {
+        return RunRemoteOperationAsync(
+            (progress, cancellationToken) => _versionControlCoordinator!.CombineHistoryAsync(
+                commit.Sha,
+                progress,
+                cancellationToken),
+            Strings.VersionControl_CombiningHistory);
+    }
+
     private async Task RefreshRemotesAsync(
         IProjectVersionControlService service,
         CancellationToken cancellationToken,

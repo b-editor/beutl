@@ -131,6 +131,18 @@ internal sealed class VersionControlCoordinators :
     public Task<RemoteOpResult> PullAsync(IProgress<string>? progress, CancellationToken cancellationToken)
         => Current.PullAsync(progress, cancellationToken);
 
+    public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
+        string sha,
+        bool fetch,
+        CancellationToken cancellationToken)
+        => Current.PreviewCombineHistoryAsync(sha, fetch, cancellationToken);
+
+    public Task<RemoteOpResult> CombineHistoryAsync(
+        string sha,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+        => Current.CombineHistoryAsync(sha, progress, cancellationToken);
+
     public Task<GitAvailability> GetAvailabilityAsync(CancellationToken cancellationToken = default)
         => Current.GetAvailabilityAsync(cancellationToken);
 
