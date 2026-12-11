@@ -9,9 +9,13 @@ internal partial class VersionControlCoordinator
     private const string PullProjectChangedMessage =
         "The open project changed while the pull was being prepared.";
 
+    // With pushAdoption, the cycle only takes over a history another copy combined, as a push that
+    // met it needs; any other preflight result comes back as Diverged without a transition. The push
+    // reports the take-over itself once it has sent the snapshots, so the cycle leaves that out.
     private async Task<RemoteOpResult> RunPullCycleAsync(
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        PushAdoption? pushAdoption = null)
     {
         CancellationTokenSource? confirmationCancellation = null;
         try
@@ -19,7 +23,7 @@ internal partial class VersionControlCoordinator
             confirmationCancellation =
                 CreateProjectServiceEpochCancellation(cancellationToken);
             RemoteOpResult? preliminaryResult =
-                await RunPullPreflightCycleAsync(progress, confirmationCancellation.Token);
+                await RunPullPreflightCycleAsync(progress, pushAdoption is not null, confirmationCancellation.Token);
             if (preliminaryResult is not null)
             {
                 return preliminaryResult;
@@ -64,7 +68,7 @@ internal partial class VersionControlCoordinator
         try
         {
             progress?.Report(Strings.VersionControl_Pulling);
-            return await RunPullMutationCycleAsync(progress, cancellationToken);
+            return await RunPullMutationCycleAsync(progress, pushAdoption, cancellationToken);
         }
         catch (ObjectDisposedException ex)
         {
@@ -94,6 +98,7 @@ internal partial class VersionControlCoordinator
     // operation gate.
     private async Task<RemoteOpResult?> RunPullPreflightCycleAsync(
         IProgress<string>? progress,
+        bool adoptOnly,
         CancellationToken cancellationToken)
     {
         using OperationLease operation = await BeginOperationAsync(
@@ -117,6 +122,11 @@ internal partial class VersionControlCoordinator
                     originalHead,
                     cancellationToken,
                     progress);
+                if (adoptOnly && preflight.Adoption is null)
+                {
+                    return NotAdoptable(preflight);
+                }
+
                 return preflight.Result is RemoteOpResult.Success
                        && preflight.RequiresTransition
                     ? null
@@ -129,6 +139,7 @@ internal partial class VersionControlCoordinator
     // gate.
     private async Task<RemoteOpResult> RunPullMutationCycleAsync(
         IProgress<string>? progress,
+        PushAdoption? pushAdoption,
         CancellationToken cancellationToken)
     {
         ThrowIfOperationUnavailable(lifecycle: true);
@@ -165,6 +176,7 @@ internal partial class VersionControlCoordinator
                     projectFile,
                     transition,
                     progress,
+                    pushAdoption,
                     cancellationToken),
                 cancellationToken);
         }
@@ -180,6 +192,7 @@ internal partial class VersionControlCoordinator
         string projectFile,
         ProjectService.ProjectTransitionScope transition,
         IProgress<string>? progress,
+        PushAdoption? pushAdoption,
         CancellationToken cancellationToken)
     {
         if (Workspace.FindOverlappingLoadedProject() is not null)
@@ -208,6 +221,23 @@ internal partial class VersionControlCoordinator
             originalHead,
             cancellationToken,
             progress);
+        if (preflight.Adoption is { } adoption)
+        {
+            return await AdoptCombinedHistoryWithinTransactionAsync(
+                service,
+                adoption,
+                projectFile,
+                transition,
+                progress,
+                pushAdoption,
+                cancellationToken);
+        }
+
+        if (pushAdoption is not null)
+        {
+            return NotAdoptable(preflight);
+        }
+
         if (preflight.Result is not RemoteOpResult.Success
             || !preflight.RequiresTransition
             || preflight.UpstreamCommit is not { } upstreamCommit)

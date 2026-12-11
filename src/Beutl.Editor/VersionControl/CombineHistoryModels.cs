@@ -31,3 +31,26 @@ internal sealed record CombineHistoryPreview(
     IReadOnlyList<string> RemovedTags,
     bool HasChanges,
     bool ResumesPendingPush);
+
+/// <summary>
+/// How the checked-out branch takes over a history another copy of the repository combined and sent
+/// to origin: its snapshots map onto origin's, and the ones origin does not have yet are recreated on
+/// top of origin's tip.
+/// </summary>
+/// <param name="BranchRef">The checked-out branch.</param>
+/// <param name="LocalTip">The branch's tip when the adoption was planned.</param>
+/// <param name="RemoteTip">Origin's tip of the branch, a descendant of the combined root.</param>
+/// <param name="UnpushedSnapshots">
+/// The branch's snapshots origin has no counterpart for, oldest first. They are recreated on top of
+/// <paramref name="RemoteTip"/> with the same trees, messages, authors and committers.
+/// </param>
+/// <param name="ChangesFiles">
+/// True when the branch ends on a different tree afterwards, because origin has snapshots this copy
+/// has not seen and nothing here is waiting to be sent.
+/// </param>
+internal sealed record CombinedHistoryAdoption(
+    string BranchRef,
+    string LocalTip,
+    string RemoteTip,
+    IReadOnlyList<string> UnpushedSnapshots,
+    bool ChangesFiles);

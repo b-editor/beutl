@@ -120,7 +120,10 @@ internal sealed record PullPreflightResult(
     bool RequiresTransition,
     // The fetched upstream commit a transition would fast-forward to. Null whenever no transition
     // is required, because then nothing was verified to fast-forward to.
-    string? UpstreamCommit);
+    string? UpstreamCommit,
+    // Set when origin's branch is a history another copy combined: the transition takes it over
+    // instead of fast-forwarding.
+    CombinedHistoryAdoption? Adoption = null);
 
 internal sealed record CommitInfo(
     string Sha,

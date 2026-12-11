@@ -1415,6 +1415,12 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
                 return new GitCommandResult(0, reportedPushUrl.Length == 0 ? "" : reportedPushUrl + "\n", "");
             }
 
+            // The fetch before a push would reach the hosted origin, which tests cannot.
+            if (GetGitSubcommand(arguments) == "fetch")
+            {
+                return new GitCommandResult(0, "", "");
+            }
+
             if (GetGitSubcommand(arguments) != "push")
             {
                 return await base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);

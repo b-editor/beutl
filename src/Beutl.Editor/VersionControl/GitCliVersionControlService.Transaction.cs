@@ -83,6 +83,11 @@ internal sealed partial class GitCliVersionControlService
             CancellationToken cancellationToken)
             => _service.PullFastForwardCoreAsync(upstreamCommit, cancellationToken);
 
+        public Task<RemoteOpResult> AdoptCombinedHistoryAsync(
+            CombinedHistoryAdoption adoption,
+            CancellationToken cancellationToken)
+            => _service.AdoptCombinedHistoryCoreAsync(adoption, cancellationToken);
+
         public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
             string sha,
             bool fetch,

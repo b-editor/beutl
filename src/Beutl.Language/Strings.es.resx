@@ -3134,6 +3134,18 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
     <value>Se combinó el historial local.</value>
   </data>
+  <data name="VersionControl_CombinedHistoryAdopted" xml:space="preserve">
+    <value>Se ajustó el historial al que se combinó en otra copia.</value>
+  </data>
+  <data name="VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat" xml:space="preserve">
+    <value>Se ajustó el historial al que se combinó en otra copia y se conservaron {0} instantáneas sin enviar.</value>
+  </data>
+  <data name="VersionControl_CombinedHistoryAdoptedPushFailed" xml:space="preserve">
+    <value>Se ajustó el historial al que se combinó en otra copia, pero no se pudieron enviar las instantáneas. Ejecute Enviar de nuevo para enviarlas.</value>
+  </data>
+  <data name="VersionControl_PushRefusedCombinedHistory" xml:space="preserve">
+    <value>El historial del remoto se combinó en otra copia y este envío devolvería el historial anterior a la combinación. Se detuvo el envío.</value>
+  </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>Nueva rama…</value>
   </data>
