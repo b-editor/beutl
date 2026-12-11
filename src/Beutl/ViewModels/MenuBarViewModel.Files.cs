@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.JsonConverters;
@@ -73,7 +74,17 @@ public partial class MenuBarViewModel
             item => RecentProjectItems.Remove(item),
             RecentProjectItems.Clear));
 
-        OpenRecentFile.Subscribe(OpenFileCore);
+        OpenRecentFile.Subscribe(async file =>
+        {
+            try
+            {
+                await OpenRecentFileCoreAsync(file);
+            }
+            catch (Exception ex)
+            {
+                await ex.Handle(Notifications);
+            }
+        });
 
         OpenRecentProject.Subscribe(async file =>
         {
@@ -302,6 +313,20 @@ public partial class MenuBarViewModel
             type?.FullName ?? type?.Name ?? "(unknown)",
             item.FileName.Value);
     }
+
+    // The recent files hold the projects that were opened too, as ProjectService adds a project to both lists. A project
+    // is not a ProjectItem, so reading it as one fails; it opens as it does from the recent projects.
+    internal async Task OpenRecentFileCoreAsync(string file)
+    {
+        // Not through OpenRecentProject: as an async command it skips a call while an earlier open is running.
+        if (IsProjectFile(file))
+            await _projectService.OpenProject(file);
+        else
+            OpenFileCore(file);
+    }
+
+    private static bool IsProjectFile(string file)
+        => string.Equals(Path.GetExtension(file), $".{EditorConstants.ProjectFileExtension}", StringComparison.OrdinalIgnoreCase);
 
     internal void OpenFileCore(string file)
     {
