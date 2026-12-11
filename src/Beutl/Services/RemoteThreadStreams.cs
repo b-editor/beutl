@@ -35,6 +35,9 @@ internal sealed class RemoteThreadStreams
     private readonly TimeSpan _batchDelay;
     private readonly object _gate = new();
     private readonly Dictionary<RemoteSession, Dictionary<Guid, Subscription>> _subscriptions = [];
+    // Bumped by each subscribe and unsubscribe of a thread, so a subscription still reading the thread is dropped once a
+    // later request for that thread has been answered.
+    private readonly Dictionary<(RemoteSession Session, Guid ThreadId), long> _generations = [];
 
     public RemoteThreadStreams(IRemoteThreadSource threads, IRemoteProjectSources sources, RemoteProjectCatalog catalog,
         TimeSpan? batchDelay = null)
@@ -65,6 +68,7 @@ internal sealed class RemoteThreadStreams
         CancellationToken cancellationToken)
     {
         var (file, threadId) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        long generation = NextGeneration(session, threadId);
         var subscription = new Subscription(session, threadId, _batchDelay);
         AgentThreadObservation observation;
         try
@@ -87,10 +91,14 @@ internal sealed class RemoteThreadStreams
             .Select(entry => entry.TurnId).OfType<Guid>().Select(id => id.ToString("D")).FirstOrDefault();
         bool running = _sources.GetActiveThreads().Any(thread => thread.ThreadId == threadId);
 
-        if (!Keep(session, threadId, subscription))
+        bool? kept = Keep(session, threadId, subscription, generation);
+        if (kept != true)
         {
             subscription.Dispose();
-            throw new RemoteSessionClosedException("The session ended.");
+            if (kept is null)
+                throw new RemoteSessionClosedException("The session ended.");
+            // Unsubscribed, or subscribed again, while the thread was read: the later request wins.
+            return new RemoteThreadSubscribed(running, turnId);
         }
         // The stored part goes first, then whatever arrived while it was read, in order.
         subscription.Start(entries, turnId);
@@ -106,6 +114,7 @@ internal sealed class RemoteThreadStreams
         {
             if (_subscriptions.TryGetValue(session, out var held))
                 held.Remove(threadId, out subscription);
+            _generations[(session, threadId)] = _generations.GetValueOrDefault((session, threadId)) + 1;
         }
         subscription?.Dispose();
         return Task.FromResult<object?>(null);
@@ -275,14 +284,27 @@ internal sealed class RemoteThreadStreams
         return (file, id);
     }
 
-    // Keeps one subscription per thread and session; a new one replaces the one before. False once the session ended.
-    private bool Keep(RemoteSession session, Guid threadId, Subscription subscription)
+    private long NextGeneration(RemoteSession session, Guid threadId)
+    {
+        lock (_gate)
+        {
+            long next = _generations.GetValueOrDefault((session, threadId)) + 1;
+            _generations[(session, threadId)] = next;
+            return next;
+        }
+    }
+
+    // Keeps one subscription per thread and session; a new one replaces the one before. Null once the session ended, false
+    // when a later subscribe or unsubscribe of the thread came first.
+    private bool? Keep(RemoteSession session, Guid threadId, Subscription subscription, long generation)
     {
         Subscription? replaced = null;
         bool first = false;
         lock (_gate)
         {
             if (session.IsClosed)
+                return null;
+            if (_generations.GetValueOrDefault((session, threadId)) != generation)
                 return false;
             if (!_subscriptions.TryGetValue(session, out var held))
             {
@@ -306,7 +328,12 @@ internal sealed class RemoteThreadStreams
     private void DisposeAll(RemoteSession session)
     {
         Dictionary<Guid, Subscription>? held;
-        lock (_gate) _subscriptions.Remove(session, out held);
+        lock (_gate)
+        {
+            _subscriptions.Remove(session, out held);
+            foreach (var key in _generations.Keys.Where(key => key.Session == session).ToList())
+                _generations.Remove(key);
+        }
         foreach (Subscription subscription in held?.Values ?? Enumerable.Empty<Subscription>())
             subscription.Dispose();
     }

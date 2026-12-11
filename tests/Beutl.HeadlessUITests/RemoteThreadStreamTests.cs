@@ -116,6 +116,31 @@ public sealed class RemoteThreadStreamTests
     }
 
     [AvaloniaTest]
+    public async Task An_unsubscribe_while_the_thread_is_read_stops_its_events()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Sources.BeforeObserve = () =>
+        {
+            reading.TrySetResult();
+            return release.Task;
+        };
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+
+        Task<RemoteThreadSubscribed> subscribe = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        await reading.Task.WaitAsync(s_timeout);
+        await harness.RequestAsync<object>(RemoteThreadMethods.Unsubscribe, reference);
+        release.SetResult();
+        await subscribe;
+
+        await harness.Runtime.SetModelAsync(harness.ProjectFile, thread.Id, "another-model", null);
+        await Task.Delay(500);
+        Assert.That(harness.PendingEvents, Is.Zero, "the phone unsubscribed before the subscribe finished");
+    }
+
+    [AvaloniaTest]
     public async Task A_large_turn_arrives_whole_and_desktop_changes_follow()
     {
         await using var harness = await Harness.StartAsync(_directory);
@@ -270,6 +295,8 @@ public sealed class RemoteThreadStreamTests
 
         public int PendingEvents => _events.Reader.Count;
 
+        public RuntimeSources Sources { get; private set; } = null!;
+
         public static async Task<Harness> StartAsync(string directory)
         {
             var harness = new Harness();
@@ -283,8 +310,9 @@ public sealed class RemoteThreadStreamTests
             harness._owned.Add(harness.Runtime);
             var api = RemoteTestPhone.CreateApi();
             harness._owned.Add(api);
+            harness.Sources = new RuntimeSources(harness.Runtime, harness.ProjectFile);
             harness._service = new RemoteControlService(api, new NotificationService(), Path.Combine(directory, "remote"),
-                new RuntimeSources(harness.Runtime, harness.ProjectFile));
+                harness.Sources);
             harness._owned.Insert(0, harness._service);
             harness._phone = RemoteIdentity.Create();
             await RemoteTestPhone.StartAsync(harness._service, harness._phone);
@@ -331,6 +359,9 @@ public sealed class RemoteThreadStreamTests
     // One project on a real agent runtime.
     private sealed class RuntimeSources(AgentRuntimeManager runtime, string projectFile) : IRemoteProjectSources, IRemoteThreadSource
     {
+        // Held before a thread is observed, so a test can act while a subscribe is still reading the thread.
+        public Func<Task>? BeforeObserve { get; set; }
+
         public event Action<string?>? Changed { add { } remove { } }
 
         public Task<IReadOnlyList<string>> GetRecentProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([projectFile]);
@@ -347,8 +378,12 @@ public sealed class RemoteThreadStreamTests
         public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string file, Guid threadId, CancellationToken cancellationToken)
             => runtime.LoadTimelineAsync(file, threadId, cancellationToken);
 
-        public Task<AgentThreadObservation> ObserveThreadAsync(string file, Guid threadId, Action<AgentTimelineEvent> observer,
+        public async Task<AgentThreadObservation> ObserveThreadAsync(string file, Guid threadId, Action<AgentTimelineEvent> observer,
             CancellationToken cancellationToken)
-            => runtime.ObserveThreadAsync(file, threadId, observer, cancellationToken);
+        {
+            if (BeforeObserve is { } before)
+                await before();
+            return await runtime.ObserveThreadAsync(file, threadId, observer, cancellationToken);
+        }
     }
 }
