@@ -83,7 +83,7 @@ internal sealed class RemoteTimelines : IAsyncDisposable
             ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
         RemoteTimelineWatch? existing;
         lock (_gate) _watches.TryGetValue((session, projectId), out existing);
-        string? scenePath = parameters.Scene ?? _playedScene(session, projectId) ?? existing?.ScenePath;
+        string? scenePath = parameters.Scene ?? _playedScene(session, projectId);
         var found = await _scenes.FindSceneAsync(file, scenePath, cancellationToken).ConfigureAwait(false);
         if (found is null)
         {
@@ -115,7 +115,23 @@ internal sealed class RemoteTimelines : IAsyncDisposable
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The phone closed the project meanwhile.");
             }
             Track(session);
-            existing = created;
+            try
+            {
+                return await created.CurrentAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                // The first overview failed (the phone cancelled, say): drop this watch unless another request has
+                // already replaced it, so no watch stays attached that never sends.
+                bool removed;
+                lock (_gate)
+                {
+                    removed = _watches.TryGetValue((session, projectId), out var current) && ReferenceEquals(current, created);
+                    if (removed) _watches.Remove((session, projectId));
+                }
+                if (removed) await created.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
         }
         return await existing.CurrentAsync(cancellationToken).ConfigureAwait(false);
     }
