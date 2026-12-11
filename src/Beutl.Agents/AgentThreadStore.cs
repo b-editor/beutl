@@ -12,14 +12,20 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
 
     internal string BeutlHome => Path.GetDirectoryName(_root)!;
 
+    // A project's thread index changed: a thread was added, removed, renamed, read or had new activity. Raised after
+    // the change is saved, with the project path the caller passed. Handlers run on the writer's thread and must not
+    // throw.
+    public event Action<string>? ThreadsChanged;
+
     public Task<IReadOnlyList<AgentThreadMetadata>> ListAsync(string projectPath, CancellationToken cancellationToken = default)
         => WithIndexLockAsync<IReadOnlyList<AgentThreadMetadata>>(projectPath, (_, threads) =>
             Task.FromResult<IReadOnlyList<AgentThreadMetadata>>(
                 threads.OrderByDescending(thread => thread.IsPinned).ThenByDescending(thread => thread.UpdatedAt).ToArray()),
-            cancellationToken);
+            cancellationToken, changes: false);
 
     public Task<AgentThreadMetadata?> GetAsync(string projectPath, Guid id, CancellationToken cancellationToken = default)
-        => WithIndexLockAsync(projectPath, (_, threads) => Task.FromResult(threads.Find(thread => thread.Id == id)), cancellationToken);
+        => WithIndexLockAsync(projectPath, (_, threads) => Task.FromResult(threads.Find(thread => thread.Id == id)),
+            cancellationToken, changes: false);
 
     public Task<AgentThreadMetadata> CreateAsync(
         string projectPath, string providerId, string title, AgentPermissionMode mode, string? model = null,
@@ -310,13 +316,21 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
         return await ReadTimelineFileAsync(TimelinePath(directory, id), cancellationToken).ConfigureAwait(false);
     }
 
+    // Every caller but the readers may change the index, so ThreadsChanged follows unless changes is false.
     private async Task<T> WithIndexLockAsync<T>(
-        string projectPath, Func<string, List<AgentThreadMetadata>, Task<T>> action, CancellationToken cancellationToken)
+        string projectPath, Func<string, List<AgentThreadMetadata>, Task<T>> action, CancellationToken cancellationToken,
+        bool changes = true)
     {
         string directory = await OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
-        await using var projectLock = await LockAsync(directory, cancellationToken).ConfigureAwait(false);
-        var threads = await ReadIndexAsync(directory, cancellationToken).ConfigureAwait(false);
-        return await action(directory, threads).ConfigureAwait(false);
+        T result;
+        await using (await LockAsync(directory, cancellationToken).ConfigureAwait(false))
+        {
+            var threads = await ReadIndexAsync(directory, cancellationToken).ConfigureAwait(false);
+            result = await action(directory, threads).ConfigureAwait(false);
+        }
+        if (changes)
+            ThreadsChanged?.Invoke(projectPath);
+        return result;
     }
 
     private Task WithIndexLockAsync(

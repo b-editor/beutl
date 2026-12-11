@@ -16,6 +16,7 @@ public sealed partial class AgentRuntimeManager
 
             var turn = new ActiveTurn(Guid.NewGuid(), thread.PermissionMode, linked, callbacks, thread.Model);
             session.Active = turn;
+            RaiseThreadActivityChanged(session.ProjectPath, threadId);
             var started = new AgentCompactionStarted(threadId, turn.Id, DateTimeOffset.UtcNow);
             await _store.AppendAsync(projectPath, started, linked.Token).ConfigureAwait(false);
             PublishTimeline(started, turn);
@@ -86,6 +87,7 @@ public sealed partial class AgentRuntimeManager
             var thread = await GetThreadForProviderAsync(projectPath, threadId, provider, linked.Token).ConfigureAwait(false);
             var turn = new ActiveTurn(request.TurnId, thread.PermissionMode, linked, callbacks, thread.Model);
             session.Active = turn;
+            RaiseThreadActivityChanged(session.ProjectPath, threadId);
             try
             {
                 var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
@@ -406,7 +408,8 @@ public sealed partial class AgentRuntimeManager
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);
         await FlushTimelineAsync().ConfigureAwait(false);
         turn.PresentedPermissions.TryAdd(request.RequestId, 0);
-        var decision = await turn.Callbacks.Permission(request, linked.Token).WaitAsync(linked.Token).ConfigureAwait(false);
+        var decision = await WaitForUserAsync(session, request.ThreadId, turn,
+            () => turn.Callbacks.Permission(request, linked.Token).WaitAsync(linked.Token)).ConfigureAwait(false);
         if (decision is AgentPermissionDecision.AllowAlways or AgentPermissionDecision.RejectAlways)
             session.RememberedDecisions[key] = decision;
         return decision;
@@ -420,6 +423,7 @@ public sealed partial class AgentRuntimeManager
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);
         await FlushTimelineAsync().ConfigureAwait(false);
-        return await turn.Callbacks.Question(request, linked.Token).WaitAsync(linked.Token).ConfigureAwait(false);
+        return await WaitForUserAsync(session, request.ThreadId, turn,
+            () => turn.Callbacks.Question(request, linked.Token).WaitAsync(linked.Token)).ConfigureAwait(false);
     }
 }

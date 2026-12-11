@@ -24,22 +24,37 @@ internal sealed class RemoteControlService : IAsyncDisposable
     // The account the host runs for, or null while it is stopped.
     private string? _runningFor;
     private bool _disposed;
+    private readonly IRemoteProjectSources? _projectSources;
 
-    public RemoteControlService(BeutlApiApplication api, INotificationService notifications)
-        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"))
+    public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects)
+        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"), projects)
     {
     }
 
-    internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory)
+    // Takes ownership of projects, which serves the project list to phones; without it phones get no methods.
+    internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory,
+        IRemoteProjectSources? projects = null)
     {
         _api = api;
         _notifications = notifications;
+        _projectSources = projects;
+        if (projects is not null)
+        {
+            Projects = new RemoteProjectCatalog(projects);
+            Methods.Add(RemoteProjectMethods.Capability, RemoteProjectMethods.List,
+                (_, cancellationToken) => Projects.ListAsync(cancellationToken));
+            Methods.Add<RemoteThumbnailParams, RemoteThumbnail>(RemoteProjectMethods.Capability, RemoteProjectMethods.Thumbnail,
+                (_, parameters, cancellationToken) => Projects.GetThumbnailAsync(parameters, cancellationToken));
+            Projects.Changed += change => Methods.Notify(RemoteProjectMethods.Capability, RemoteProjectMethods.Changed, change);
+        }
         Store = new RemoteDeviceStore(directory);
         Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
         {
             ConnectRelay = (key, cancellationToken) => _api.ConnectRemoteRelayAsync(
                 new RemoteRelayDevice("host", key.Value, DeviceName, Platform, BeutlApplication.Version), cancellationToken),
             Info = new RemotePeerInfo("Beutl", BeutlApplication.Version),
+            Capabilities = Methods.Capabilities,
+            SessionInitialized = Methods.Attach,
             OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
         });
         Host.ApprovalRequested += OnApprovalRequested;
@@ -48,6 +63,11 @@ internal sealed class RemoteControlService : IAsyncDisposable
     }
 
     public RemoteDeviceStore Store { get; }
+
+    // The methods phones may call, by capability.
+    internal RemoteMethods Methods { get; } = new();
+
+    internal RemoteProjectCatalog? Projects { get; }
 
     public RemoteDesktopHost Host { get; }
 
@@ -171,5 +191,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
         await Host.DisposeAsync().ConfigureAwait(false);
         DismissAllPrompts();
+        Projects?.Dispose();
+        (_projectSources as IDisposable)?.Dispose();
     }
 }

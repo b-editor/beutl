@@ -217,6 +217,20 @@ internal static class ProjectViewState
         return JsonNode.Parse(stream) as JsonObject;
     }
 
+    // The full path of the scene the project opens on, as saved, without loading the project; null when none was saved.
+    // Throws when the state cannot be read.
+    internal static string? ReadSelectedSceneFile(string projectFile)
+    {
+        if (Read(projectFile) is not { } state
+            || !state.TryGetPropertyValueAsJsonValue(SelectedSceneKey, out string? relativePath)
+            || string.IsNullOrWhiteSpace(relativePath))
+        {
+            return null;
+        }
+
+        return Path.GetFullPath(relativePath, Path.GetDirectoryName(projectFile)!);
+    }
+
     // The scene to open the project on, or null when none was saved or the project no longer holds it.
     internal static ProjectItem? FindSelectedScene(Project project)
     {

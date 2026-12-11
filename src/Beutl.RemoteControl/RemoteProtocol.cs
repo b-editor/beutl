@@ -41,4 +41,10 @@ public static class RemoteErrorCodes
     public const int CapabilityNotNegotiated = -32004;
     // The caller cancelled the request.
     public const int RequestCancelled = -32800;
+
+    // Errors of the methods on top of the channel start at -32010.
+    // The project ID is not one the host lists.
+    public const int ProjectNotFound = -32010;
+    // The project has no thumbnail.
+    public const int ThumbnailNotFound = -32011;
 }

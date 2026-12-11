@@ -1,0 +1,414 @@
+﻿using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Beutl.Agents;
+using Beutl.Logging;
+using Beutl.RemoteControl;
+using Microsoft.Extensions.Logging;
+using SkiaSharp;
+
+namespace Beutl.Services;
+
+// What the project list is made of. The app's implementation reads the recent list, the loaded projects, the agent
+// runtime and the thumbnails; tests give their own.
+internal interface IRemoteProjectSources
+{
+    // The recent project files, most recent first.
+    Task<IReadOnlyList<string>> GetRecentProjectsAsync();
+
+    // The project files loaded now, in any window, shown or in the background.
+    Task<IReadOnlyList<string>> GetOpenProjectsAsync();
+
+    IReadOnlyList<AgentThreadActivity> GetActiveThreads();
+
+    Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string projectFile, CancellationToken cancellationToken);
+
+    string GetThumbnailPath(string projectFile);
+
+    // Raised when any of the above may have changed; the argument names the project file when only one is affected.
+    event Action<string?>? Changed;
+}
+
+// The project list a phone opens on (#5525): the recent projects with what the list shows, without loading them, and
+// what changed since. One catalog serves every phone.
+internal sealed class RemoteProjectCatalog : IDisposable
+{
+    // As many as the start screen shows.
+    internal const int MaxProjects = 100;
+
+    // The largest picture projects/thumbnail sends, base64 included, with room for the rest of the message.
+    internal const int MaxThumbnailBase64Bytes = RemoteProtocol.MaxMessageBytes - 4 * 1024;
+
+    private static readonly ILogger s_logger = Log.CreateLogger<RemoteProjectCatalog>();
+    private readonly IRemoteProjectSources _sources;
+    private readonly TimeSpan _settle;
+    private readonly SemaphoreSlim _build = new(1, 1);
+    private readonly Dictionary<string, FileDetails> _files = new(PathComparer);
+    private readonly Dictionary<string, (int Threads, int Unread)> _threads = new(PathComparer);
+    private readonly object _gate = new();
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<RemoteProject>? _published;
+    private bool _refreshQueued;
+
+    public RemoteProjectCatalog(IRemoteProjectSources sources, TimeSpan? settle = null)
+    {
+        _sources = sources;
+        _settle = settle ?? TimeSpan.FromMilliseconds(200);
+        _sources.Changed += OnSourcesChanged;
+    }
+
+    private static StringComparer PathComparer => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    // What changed since the list was last sent, coalesced over a short wait so a burst of events sends one message.
+    public event Action<RemoteProjectsChanged>? Changed;
+
+    public async Task<RemoteProjectList> ListAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<RemoteProject> projects = await BuildAsync(cancellationToken).ConfigureAwait(false);
+        lock (_gate) _published = projects;
+        return new RemoteProjectList(projects);
+    }
+
+    public async Task<RemoteThumbnail> GetThumbnailAsync(RemoteThumbnailParams parameters, CancellationToken cancellationToken)
+    {
+        if (parameters.MaxSize <= 0)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "maxSize must be positive.");
+        string file = await FindAsync(parameters.Id, cancellationToken).ConfigureAwait(false)
+            ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+        string path = _sources.GetThumbnailPath(file);
+        if (ThumbnailVersion(path) is not { } version)
+            throw new RemoteRpcException(RemoteErrorCodes.ThumbnailNotFound, "The project has no thumbnail.");
+        if (parameters.Version == version)
+            return new RemoteThumbnail(version, 0, 0);
+
+        return await Task.Run(() => EncodeThumbnail(path, version, parameters.MaxSize), cancellationToken).ConfigureAwait(false)
+            ?? throw new RemoteRpcException(RemoteErrorCodes.ThumbnailNotFound, "The project's thumbnail cannot be read.");
+    }
+
+    private async Task<string?> FindAsync(string id, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync().ConfigureAwait(false);
+        foreach (string file in recent.Take(MaxProjects))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (ReadFile(Normalize(file)).Id == id)
+                return Normalize(file);
+        }
+        return null;
+    }
+
+    private void OnSourcesChanged(string? projectFile)
+    {
+        lock (_gate)
+        {
+            if (projectFile is not null)
+            {
+                _threads.Remove(Normalize(projectFile));
+            }
+            else
+            {
+                _threads.Clear();
+            }
+
+            // Nothing was sent yet, so there is nothing to tell a phone it changed.
+            if (_published is null || _refreshQueued)
+                return;
+            _refreshQueued = true;
+        }
+        _ = RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            await Task.Delay(_settle, _lifetime.Token).ConfigureAwait(false);
+            lock (_gate) _refreshQueued = false;
+            IReadOnlyList<RemoteProject> projects = await BuildAsync(_lifetime.Token).ConfigureAwait(false);
+            RemoteProjectsChanged? change;
+            lock (_gate)
+            {
+                change = Compare(_published ?? [], projects);
+                _published = projects;
+            }
+            if (change is not null)
+                Changed?.Invoke(change);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            // Disposed: no phone is told about it.
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogWarning(ex, "Could not refresh the remote project list.");
+        }
+    }
+
+    internal static RemoteProjectsChanged? Compare(IReadOnlyList<RemoteProject> before, IReadOnlyList<RemoteProject> after)
+    {
+        var old = before.ToDictionary(project => project.Id);
+        var changed = after.Where(project => !old.TryGetValue(project.Id, out var previous) || previous != project).ToArray();
+        var ids = after.Select(project => project.Id).ToHashSet();
+        var removed = before.Where(project => !ids.Contains(project.Id)).Select(project => project.Id).ToArray();
+        bool reordered = !before.Select(project => project.Id).SequenceEqual(after.Select(project => project.Id));
+        return changed.Length == 0 && removed.Length == 0 && !reordered
+            ? null
+            : new RemoteProjectsChanged(changed, removed, [.. after.Select(project => project.Id)]);
+    }
+
+    private async Task<IReadOnlyList<RemoteProject>> BuildAsync(CancellationToken cancellationToken)
+    {
+        await _build.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync().ConfigureAwait(false);
+            var open = (await _sources.GetOpenProjectsAsync().ConfigureAwait(false)).Select(Normalize).ToHashSet(PathComparer);
+            var activity = _sources.GetActiveThreads()
+                .GroupBy(thread => Normalize(thread.ProjectPath), PathComparer)
+                .ToDictionary(group => group.Key,
+                    group => group.Any(thread => thread.IsWaitingForUser) ? RemoteAgentState.NeedsApproval : RemoteAgentState.Working,
+                    PathComparer);
+
+            var projects = new List<RemoteProject>();
+            var seen = new HashSet<string>(PathComparer);
+            foreach (string entry in recent)
+            {
+                if (projects.Count >= MaxProjects)
+                    break;
+                string file = Normalize(entry);
+                if (!seen.Add(file))
+                    continue;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                FileDetails details = await Task.Run(() => ReadFile(file), cancellationToken).ConfigureAwait(false);
+                (int threads, int unread) = details.IsMissing ? (0, 0) : await CountThreadsAsync(file, cancellationToken).ConfigureAwait(false);
+                string thumbnail = _sources.GetThumbnailPath(file);
+                string? version = details.IsMissing ? null : ThumbnailVersion(thumbnail);
+                projects.Add(new RemoteProject(
+                    details.Id,
+                    Path.GetFileNameWithoutExtension(file),
+                    file,
+                    details.IsMissing,
+                    threads,
+                    unread,
+                    activity.GetValueOrDefault(file, RemoteAgentState.Idle),
+                    open.Contains(file),
+                    details.IsMissing ? null : LastEdited(file, thumbnail),
+                    details.Scene,
+                    version));
+            }
+            return projects;
+        }
+        finally
+        {
+            _build.Release();
+        }
+    }
+
+    private async Task<(int Threads, int Unread)> CountThreadsAsync(string file, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (_threads.TryGetValue(file, out var counts))
+                return counts;
+        }
+
+        (int, int) result;
+        try
+        {
+            var threads = await _sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
+            var shown = threads.Where(thread => !thread.IsArchived).ToArray();
+            result = (shown.Length, shown.Count(thread => thread.IsUnread));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // A thread index that cannot be read lists the project without threads; the Agent tab reports the error.
+            s_logger.LogDebug(ex, "Could not list the agent threads of {Project}.", file);
+            return (0, 0);
+        }
+
+        lock (_gate) _threads[file] = result;
+        return result;
+    }
+
+    // As the start screen: saving a scene leaves the project file alone, while closing the project renews the picture.
+    private static DateTimeOffset LastEdited(string file, string thumbnail)
+    {
+        DateTime edited = File.GetLastWriteTimeUtc(file);
+        if (File.Exists(thumbnail))
+        {
+            DateTime pictured = File.GetLastWriteTimeUtc(thumbnail);
+            if (pictured > edited)
+                edited = pictured;
+        }
+        return new DateTimeOffset(edited, TimeSpan.Zero);
+    }
+
+    private static string? ThumbnailVersion(string thumbnail)
+    {
+        var info = new FileInfo(thumbnail);
+        return info.Exists ? $"{info.LastWriteTimeUtc.Ticks:x}-{info.Length:x}" : null;
+    }
+
+    // The thumbnail resized on the desktop as a JPEG, small enough for one message.
+    internal static RemoteThumbnail? EncodeThumbnail(string path, string version, int maxSize)
+    {
+        using SKBitmap? source = SKBitmap.Decode(path);
+        if (source is null || source.Width <= 0 || source.Height <= 0)
+            return null;
+
+        double scale = Math.Min(1, (double)maxSize / Math.Max(source.Width, source.Height));
+        int width = Math.Max(1, (int)Math.Round(source.Width * scale));
+        int height = Math.Max(1, (int)Math.Round(source.Height * scale));
+        using SKBitmap? resized = width == source.Width && height == source.Height
+            ? null
+            : source.Resize(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul),
+                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        using SKImage image = SKImage.FromBitmap(resized ?? source);
+
+        // The thumbnail is at most 480 x 270, which fits at any of these qualities; the loop only guards a larger file.
+        foreach (int quality in (ReadOnlySpan<int>)[85, 70, 50, 30])
+        {
+            using SKData? data = image.Encode(SKEncodedImageFormat.Jpeg, quality);
+            if (data is null)
+                return null;
+            string base64 = Convert.ToBase64String(data.AsSpan());
+            if (base64.Length <= MaxThumbnailBase64Bytes)
+                return new RemoteThumbnail(version, width, height, base64);
+        }
+        return null;
+    }
+
+    private FileDetails ReadFile(string file)
+    {
+        var project = new FileInfo(file);
+        if (!project.Exists)
+            return new FileDetails(PathId(file), true, null, default);
+
+        string? sceneFile = null;
+        DateTime viewState = File.GetLastWriteTimeUtc(ProjectViewState.GetPath(file));
+        lock (_gate)
+        {
+            if (_files.TryGetValue(file, out var cached)
+                && cached.ProjectStamp == (project.LastWriteTimeUtc, project.Length, viewState)
+                && cached.SceneStamp == SceneStamp(cached.SceneFile))
+            {
+                return cached;
+            }
+        }
+
+        string id = PathId(file);
+        RemoteSceneSummary? scene = null;
+        try
+        {
+            using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                if (JsonNode.Parse(stream) is JsonObject root)
+                {
+                    if (root["Id"] is JsonValue idValue && idValue.TryGetValue(out string? text) && Guid.TryParse(text, out Guid guid))
+                        id = guid.ToString("D");
+                    sceneFile = SelectScene(file, root);
+                }
+            }
+            if (sceneFile is not null)
+                scene = ReadScene(sceneFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException
+                                       or InvalidOperationException)
+        {
+            // A project that cannot be read is still listed, as on the start screen, without a scene.
+            s_logger.LogDebug(ex, "Could not read the summary of {Project}.", file);
+        }
+
+        var details = new FileDetails(id, false, scene, (project.LastWriteTimeUtc, project.Length, viewState))
+        {
+            SceneFile = sceneFile,
+            SceneStamp = SceneStamp(sceneFile),
+        };
+        lock (_gate) _files[file] = details;
+        return details;
+    }
+
+    private static (DateTime, long) SceneStamp(string? sceneFile)
+    {
+        if (sceneFile is null)
+            return default;
+        var info = new FileInfo(sceneFile);
+        return info.Exists ? (info.LastWriteTimeUtc, info.Length) : default;
+    }
+
+    // The scene saved as the one to open on, or else the project's first scene, as the editor does.
+    private static string? SelectScene(string file, JsonObject root)
+    {
+        string directory = Path.GetDirectoryName(file)!;
+        var scenes = (root["items"] as JsonArray ?? [])
+            .Select(item => item is JsonValue value && value.TryGetValue(out string? relative) ? relative : null)
+            .OfType<string>()
+            .Select(relative => Path.GetFullPath(relative, directory))
+            .ToArray();
+        try
+        {
+            if (ProjectViewState.ReadSelectedSceneFile(file) is { } selected
+                && scenes.FirstOrDefault(scene => PathComparer.Equals(scene, selected)) is { } match)
+            {
+                return match;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // As when the editor opens it: a state that cannot be read leaves the project on its first scene.
+            s_logger.LogDebug(ex, "Could not read the selected scene of {Project}.", file);
+        }
+        return scenes.FirstOrDefault();
+    }
+
+    // Reads the size, rate and length from the scene file alone; its elements are not read.
+    internal static RemoteSceneSummary? ReadScene(string sceneFile)
+    {
+        if (!File.Exists(sceneFile))
+            return null;
+        using var stream = new FileStream(sceneFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (JsonNode.Parse(stream) is not JsonObject root)
+            return null;
+
+        int width = root["Width"]?.GetValue<int>() ?? 0;
+        int height = root["Height"]?.GetValue<int>() ?? 0;
+        Rational rate = root["FrameRate"] is JsonValue rateValue && rateValue.TryGetValue(out string? rateText)
+                        && Rational.TryParse(rateText, out Rational parsed) && parsed > Rational.Zero
+            ? parsed
+            // A scene without a rate of its own runs at the default rate, 30 frames per second.
+            : new Rational(30);
+        double duration = root["Duration"] switch
+        {
+            JsonValue value when value.TryGetValue(out long flicks) => new MediaTime(flicks).ToSeconds(),
+            JsonValue value when value.TryGetValue(out string? text) && TimeSpan.TryParse(text, out TimeSpan span) => span.TotalSeconds,
+            _ => 0,
+        };
+        return new RemoteSceneSummary(width, height, $"{rate.Numerator}/{rate.Denominator}", duration);
+    }
+
+    private static string Normalize(string file) => Path.GetFullPath(file);
+
+    // For a project whose file cannot be read: stable for its path.
+    private static string PathId(string file)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(OperatingSystem.IsWindows() ? file.ToUpperInvariant() : file));
+        return new Guid(hash.AsSpan(0, 16)).ToString("D");
+    }
+
+    public void Dispose()
+    {
+        _sources.Changed -= OnSourcesChanged;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+
+    private sealed record FileDetails(
+        string Id, bool IsMissing, RemoteSceneSummary? Scene, (DateTime Write, long Length, DateTime ViewState) ProjectStamp)
+    {
+        public string? SceneFile { get; init; }
+
+        public (DateTime, long) SceneStamp { get; init; }
+    }
+}

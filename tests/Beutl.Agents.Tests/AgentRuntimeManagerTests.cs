@@ -175,6 +175,65 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task OthersSeeWhichThreadsRunAndWhichWaitForTheUser()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-activity-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var listed = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            manager.ThreadsChanged += listed.Enqueue;
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            Assert.That(listed, Is.Not.Empty, "a new thread changes the project's list");
+
+            var changes = new System.Collections.Concurrent.ConcurrentQueue<(string Project, Guid Thread, bool Running, bool Waiting)>();
+            manager.ThreadActivityChanged += (path, id) =>
+            {
+                var active = manager.GetActiveThreads().SingleOrDefault(activity => activity.ThreadId == id);
+                changes.Enqueue((path, id, active is not null, active?.IsWaitingForUser ?? false));
+            };
+            var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var answer = new TaskCompletionSource<AgentPermissionDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var callbacks = s_callbacks with
+            {
+                Permission = (_, _) =>
+                {
+                    asked.TrySetResult();
+                    return answer.Task;
+                }
+            };
+
+            Task<AgentTurnSummary> turn = RunTurnAsync(manager, project, thread.Id, descriptor, "Edit", [], callbacks);
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var waiting = manager.GetActiveThreads().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(waiting.ThreadId, Is.EqualTo(thread.Id));
+                Assert.That(waiting.IsWaitingForUser, Is.True);
+                Assert.That(waiting.ProjectPath, Is.EqualTo(Path.GetFullPath(project)));
+            });
+
+            answer.SetResult(AgentPermissionDecision.AllowOnce);
+            await turn.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(manager.GetActiveThreads(), Is.Empty);
+            var seen = changes.ToArray();
+            Assert.Multiple(() =>
+            {
+                Assert.That(seen[0], Is.EqualTo((Path.GetFullPath(project), thread.Id, true, false)), "the turn starts");
+                Assert.That(seen[1], Is.EqualTo((Path.GetFullPath(project), thread.Id, true, true)), "it asks the user");
+                Assert.That(seen[^1], Is.EqualTo((Path.GetFullPath(project), thread.Id, false, false)), "it ends");
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task AnIdleThreadMovesToAnotherPathOfItsProjectButNotDuringATurn()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-moved-");
