@@ -72,6 +72,10 @@ internal sealed partial class MobilePreviewServer : IAsyncDisposable
             // A stopped encoder cannot recover by renegotiating a peer. End this sharing
             // session through the same lifetime path as a lost publisher connection.
             _relay?.Socket.Abort();
+            // A viewer that signals directly has no such connection; it is told, and closes the stream.
+            if (_directSignals is not null)
+                foreach (var client in _relayClients)
+                    SendToViewer(client.Id, new { type = "error", message = "encoding-failed" });
         }
     }
 

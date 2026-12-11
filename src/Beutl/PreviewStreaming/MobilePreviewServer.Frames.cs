@@ -40,18 +40,43 @@ internal sealed partial class MobilePreviewServer
             || (_congestion.TryGetValue(peer.Key, out var backoff) && backoff.IsCongested(now)));
     }
 
+    // Called with _gate held. A viewer that shows the picture only as a blurred backdrop lowers the stream only while
+    // every viewer does, so it never lowers what another viewer gets.
+    private StreamSettings CurrentSettings()
+        => new(UsesRelayedSettings(), _peers.Count != 0 && _peers.Keys.All(_backgroundViewers.Contains));
+
     // Called with _gate held; null removes the viewer.
     private void SetViewer(string id, Viewer? viewer)
     {
-        bool relayed = UsesRelayedSettings();
+        var before = CurrentSettings();
         if (viewer is { } value) _peers[id] = value;
         else
         {
             _peers.Remove(id);
             _congestion.Remove(id);
         }
-        // A paused frame is sent again at the direct quality once the last relayed viewer has gone.
-        if (relayed && !UsesRelayedSettings()) _updates.Writer.TryWrite(true);
+        // A paused frame is sent again at the better settings once the last viewer that held the stream back has gone.
+        if (before != CurrentSettings()) _updates.Writer.TryWrite(true);
+    }
+
+    // Whether the viewer shows the picture only as a blurred backdrop. It may be set before the viewer's first offer,
+    // and holds until the viewer leaves. A change starts the stream again from a key frame at the new settings.
+    internal void SetBackground(string id, bool background)
+    {
+        lock (_gate)
+        {
+            if (_stop.IsCancellationRequested) return;
+            var before = CurrentSettings();
+            if (background) _backgroundViewers.Add(id);
+            else _backgroundViewers.Remove(id);
+            if (before != CurrentSettings()) RequestKeyFrame();
+        }
+    }
+
+    // The settings the shared encoders use now, for tests.
+    internal StreamSettings Settings
+    {
+        get { lock (_gate) return CurrentSettings(); }
     }
 
     internal void Publish(Ref<Bitmap>? image, UIToneMappingOperator toneMapping, float exposure, bool playing, double time = 0, long playbackId = 0)
@@ -75,13 +100,13 @@ internal sealed partial class MobilePreviewServer
     {
         var encoders = new Dictionary<bool, (FrameConverter Converter, PreviewEncoder Encoder)>();
         var still = new StillRefinement();
-        bool relayed = true;
+        var settings = new StreamSettings(Relayed: true, Background: false);
         var cadence = Stopwatch.StartNew();
         try
         {
             while (await _updates.Reader.WaitToReadAsync(_stop.Token))
             {
-                var remaining = TimeSpan.FromSeconds(1d / PreviewEncodingFormat.FrameRate(relayed)) - cadence.Elapsed;
+                var remaining = TimeSpan.FromSeconds(1d / settings.FrameRate) - cadence.Elapsed;
                 if (remaining > TimeSpan.Zero) await Task.Delay(remaining, _stop.Token);
                 PendingFrame? frame;
                 long published;
@@ -92,7 +117,7 @@ internal sealed partial class MobilePreviewServer
                     frame = _latest?.Snapshot();
                     published = _published;
                     profiles = _peers.Values.Select(viewer => viewer.Hdr).Distinct().Where(hdr => !hdr || !_hdrUnavailable).ToArray();
-                    relayed = UsesRelayedSettings();
+                    settings = CurrentSettings();
                 }
                 if (frame is null) continue;
                 // Pace from the start of each frame, so the time spent converting and encoding it does not lower the rate.
@@ -103,12 +128,13 @@ internal sealed partial class MobilePreviewServer
                     uint timestamp = (uint)(_mediaClock.Elapsed.TotalSeconds * 90000);
                     bool keyFrame = Interlocked.Exchange(ref _keyFrame, 0) != 0;
                     bool keyFrameCoded = false;
-                    var (width, height) = FrameSize(frame.Image.Value, relayed);
+                    var (width, height) = FrameSize(frame.Image.Value, settings.Relayed, settings.Background);
                     foreach (bool hdr in profiles)
                     {
                         try
                         {
-                            bool reset = !encoders.TryGetValue(hdr, out var entry) || entry.Encoder.Relayed != relayed
+                            bool reset = !encoders.TryGetValue(hdr, out var entry) || entry.Encoder.Relayed != settings.Relayed
+                                || entry.Encoder.Background != settings.Background
                                 || entry.Converter.Width != width || entry.Converter.Height != height;
                             if (reset)
                             {
@@ -117,7 +143,8 @@ internal sealed partial class MobilePreviewServer
                                 var converter = new FrameConverter(width, height, hdr);
                                 try
                                 {
-                                    entry = (converter, new PreviewEncoder(width, height, hdr, relayed: relayed));
+                                    entry = (converter, new PreviewEncoder(width, height, hdr, relayed: settings.Relayed,
+                                        background: settings.Background));
                                 }
                                 catch
                                 {
@@ -170,9 +197,9 @@ internal sealed partial class MobilePreviewServer
         }
     }
 
-    internal static (int Width, int Height) FrameSize(Bitmap bitmap, bool relayed)
+    internal static (int Width, int Height) FrameSize(Bitmap bitmap, bool relayed, bool background = false)
     {
-        float scale = Math.Min(1f, (float)PreviewEncodingFormat.MaxDimension(relayed) / Math.Max(bitmap.Width, bitmap.Height));
+        float scale = Math.Min(1f, (float)PreviewEncodingFormat.MaxDimension(relayed, background) / Math.Max(bitmap.Width, bitmap.Height));
         return (Math.Max(2, (int)(bitmap.Width * scale) / 2 * 2), Math.Max(2, (int)(bitmap.Height * scale) / 2 * 2));
     }
 
@@ -287,6 +314,15 @@ internal sealed partial class MobilePreviewServer
             _sinceKeyFrame = keyFrame ? 1 : _sinceKeyFrame + 1;
             return _refining = _sinceKeyFrame < Count && _coded < Count * 3;
         }
+    }
+
+    // What the shared encoders code: the relayed settings for a TURN viewer, and a background stream while every
+    // viewer shows the picture only as a blurred backdrop.
+    internal readonly record struct StreamSettings(bool Relayed, bool Background)
+    {
+        internal int FrameRate => PreviewEncodingFormat.FrameRate(Relayed, Background);
+
+        internal int VideoBitRate(bool hdr) => PreviewEncodingFormat.VideoBitRate(hdr, Relayed, Background);
     }
 
     internal sealed record PendingFrame(Ref<Bitmap> Image, UIToneMappingOperator ToneMapping, float Exposure,

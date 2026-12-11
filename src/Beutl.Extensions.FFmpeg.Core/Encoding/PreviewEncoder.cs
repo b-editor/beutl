@@ -11,14 +11,16 @@ public sealed class PreviewEncoder : IDisposable
     private readonly PreviewEncoderStart _settings;
     private bool _started;
 
-    public PreviewEncoder(int width, int height, bool hdr, bool audio = false, bool relayed = true)
+    public PreviewEncoder(int width, int height, bool hdr, bool audio = false, bool relayed = true, bool background = false)
     {
         int capacity = PreviewEncodingFormat.BufferBytes(width, height, hdr, audio);
         _buffer = SharedMemoryBuffer.Create($"beutl-preview-{Guid.NewGuid():N}", capacity);
-        _settings = new(_buffer.Name, capacity, width, height, hdr, audio, relayed);
+        _settings = new(_buffer.Name, capacity, width, height, hdr, audio, relayed, background);
     }
 
     public bool Relayed => _settings.Relayed;
+
+    public bool Background => _settings.Background;
 
     // Serialized by the caller; the worker consumes the buffer before acknowledging each request.
     public async Task<byte[]> EncodeAsync(ReadOnlyMemory<byte> pixels, bool keyFrame, CancellationToken ct)

@@ -69,6 +69,20 @@ public static class RemoteProtocolSchema
         typeof(RemoteThreadSent),
         typeof(RemotePermissionResponseParams),
         typeof(RemoteQuestionAnswerParams),
+        typeof(RemotePlaybackResolution),
+        typeof(RemotePreviewQuality),
+        typeof(RemotePreviewSignalType),
+        typeof(RemotePlaybackParams),
+        typeof(RemotePlaybackSeekParams),
+        typeof(RemotePlaybackStepParams),
+        typeof(RemotePlaybackResolutionParams),
+        typeof(RemotePlaybackResolutionChoice),
+        typeof(RemotePlaybackState),
+        typeof(RemoteIceServer),
+        typeof(RemotePreviewOfferParams),
+        typeof(RemotePreviewCandidateParams),
+        typeof(RemotePreviewQualityParams),
+        typeof(RemotePreviewSignal),
     ];
 
     public static string Generate()

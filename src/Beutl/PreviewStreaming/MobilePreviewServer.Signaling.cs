@@ -8,6 +8,10 @@ internal sealed partial class MobilePreviewServer
     private PreviewTransport? _transport;
     private readonly SemaphoreSlim _transportGate = new(1);
     private readonly Dictionary<string, Viewer> _peers = [];
+    // Viewers that show the picture only as a blurred backdrop (SetBackground).
+    private readonly HashSet<string> _backgroundViewers = [];
+    // Set for a server whose one viewer signals over the remote control channel instead of a Beutl Web room.
+    private Action<string, JsonElement>? _directSignals;
 
     // Relayed: the viewer's current connection attempt allows only a TURN relay.
     internal readonly record struct Viewer(bool Hdr, bool Relayed);
@@ -51,7 +55,13 @@ internal sealed partial class MobilePreviewServer
     }
 
     private void SendToViewer(string id, object signal)
-        => SendRelayControl(new { type = "signal", id, signal });
+    {
+        if (_directSignals is { } direct) direct(id, JsonSerializer.SerializeToElement(signal));
+        else SendRelayControl(new { type = "signal", id, signal });
+    }
+
+    // An offer or a candidate from a viewer, in the form Beutl Web forwards them.
+    internal Task SignalAsync(string id, JsonElement signal, CancellationToken ct) => HandleSignalAsync(id, signal, ct);
 
     private async Task HandleSignalAsync(string id, JsonElement signal, CancellationToken ct)
     {
@@ -115,6 +125,7 @@ internal sealed partial class MobilePreviewServer
             lock (_gate)
             {
                 SetViewer(id, null);
+                _backgroundViewers.Remove(id);
             }
             EndControl(id);
             if (_transport is not null && !_stop.IsCancellationRequested)
