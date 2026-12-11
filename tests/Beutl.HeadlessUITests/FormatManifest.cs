@@ -64,6 +64,9 @@ internal static partial class FormatManifest
         ["Beutl.Analyzers"] = "a Roslyn analyzer, which runs in the compiler rather than in the app",
         ["Beutl.BundledFonts"] = "font files as embedded resources, with no code",
         ["Beutl.Engine.SourceGenerators"] = "a Roslyn analyzer, which runs in the compiler rather than in the app",
+        ["Beutl.RemoteControl"] =
+            "the mobile remote control protocol, whose JSON names are checked against docs/remote-control/protocol.schema.json "
+            + "by RemoteProtocolSchemaTests; it writes no type names",
         ["Beutl.FFmpegWorker"] =
             "the GPL worker process, which MIT test projects must not reference; it declares no serializable types",
     };

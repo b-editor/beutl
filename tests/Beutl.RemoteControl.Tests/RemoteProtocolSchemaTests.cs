@@ -1,0 +1,57 @@
+﻿using System.Text.Json.Nodes;
+using Beutl.RemoteControl;
+
+namespace Beutl.RemoteControl.Tests;
+
+// The mobile apps generate their types from docs/remote-control/protocol.schema.json, so it must match the C# types.
+public sealed class RemoteProtocolSchemaTests
+{
+    private const string UpdateVariable = "BEUTL_UPDATE_REMOTE_SCHEMA";
+
+    [Test]
+    public void TheCommittedSchemaMatchesTheMessageTypes()
+    {
+        string path = Path.Combine(FindRepositoryRoot(), "docs", "remote-control", RemoteProtocolSchema.FileName);
+        string actual = RemoteProtocolSchema.Generate();
+
+        if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
+        {
+            File.WriteAllText(path, actual);
+            Assert.Pass($"Wrote {path}. Review the diff and commit it with the change.");
+        }
+
+        string expected = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
+        Assert.That(actual, Is.EqualTo(expected), $"""
+            The remote control message types changed, so {path} is out of date. The mobile apps generate their types
+            from it. Regenerate it and commit it with the change:
+
+              {UpdateVariable}=1 dotnet test tests/Beutl.RemoteControl.Tests --filter "FullyQualifiedName~RemoteProtocolSchemaTests"
+            """);
+    }
+
+    [Test]
+    public void EveryFrameAndMessageIsANamedDefinition()
+    {
+        var definitions = JsonNode.Parse(RemoteProtocolSchema.Generate())!["$defs"]!.AsObject();
+
+        Assert.That(definitions.Select(pair => pair.Key), Is.SupersetOf(new[]
+        {
+            "RemoteFrame", "RemoteHelloFrame", "RemoteWelcomeFrame", "RemoteRejectFrame", "RemoteSealedFrame",
+            "RemoteSessionMessage", "RemoteOpenMessage", "RemoteOpenedMessage", "RemoteDataMessage", "RemoteAckMessage",
+            "RemoteCloseMessage", "RemoteInitializeParams", "RemoteInitializeResult", "RemotePeerInfo", "RemoteRejectReason",
+        }));
+        Assert.That(definitions["RemoteHelloFrame"]!["properties"]!["type"]!["const"]!.GetValue<string>(), Is.EqualTo("hello"));
+        Assert.That(definitions["RemoteOpenMessage"]!["properties"]!["resume"]!["$ref"]!.GetValue<string>(),
+            Is.EqualTo("#/$defs/RemoteResume"));
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Beutl.slnx")))
+                return directory.FullName;
+        }
+        throw new DirectoryNotFoundException("Beutl.slnx was not found above the test output.");
+    }
+}

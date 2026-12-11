@@ -1,0 +1,40 @@
+﻿namespace Beutl.RemoteControl;
+
+// Versions and limits shared by both ends. docs/remote-control/README.md is the specification; keep the two in step.
+public static class RemoteProtocol
+{
+    // The framing and key exchange. A peer that sees another wire version in a hello rejects it, because the two
+    // could not derive the same keys.
+    public const int WireVersion = 1;
+
+    // The methods and messages carried over the secure channel. Peers agree on the highest version both support
+    // during initialize, so an older app keeps working with a newer desktop and the other way round.
+    public const int ProtocolVersion = 1;
+    public const int MinimumProtocolVersion = 1;
+
+    // Mixed into the transcript and the key derivation so these keys can never match another protocol's.
+    internal const string KeyLabel = "beutl-remote/1";
+
+    // The method a client calls first on a new session, and the notification that cancels a request.
+    public const string InitializeMethod = "initialize";
+    public const string CancelRequestMethod = "$/cancelRequest";
+}
+
+// JSON-RPC 2.0 error codes. The range -32000 to -32099 is reserved by the specification for implementations.
+public static class RemoteErrorCodes
+{
+    public const int ParseError = -32700;
+    public const int InvalidRequest = -32600;
+    public const int MethodNotFound = -32601;
+    public const int InvalidParams = -32602;
+    public const int InternalError = -32603;
+
+    // A method other than initialize arrived before the session was initialized.
+    public const int NotInitialized = -32002;
+    // The peers have no protocol version in common.
+    public const int UnsupportedProtocolVersion = -32003;
+    // The method needs a capability that was not negotiated.
+    public const int CapabilityNotNegotiated = -32004;
+    // The caller cancelled the request.
+    public const int RequestCancelled = -32800;
+}
