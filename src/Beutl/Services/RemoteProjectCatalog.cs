@@ -49,8 +49,12 @@ internal sealed class RemoteProjectCatalog : IDisposable
     private readonly Dictionary<string, (int Threads, int Unread)> _threads = new(PathComparer);
     private readonly object _gate = new();
     private readonly CancellationTokenSource _lifetime = new();
+    // Which project file holds each project-file ID, so a copy's ID does not move to the other when the order changes.
+    private readonly Dictionary<string, string> _owners = new(StringComparer.Ordinal);
     private IReadOnlyList<RemoteProject>? _published;
     private bool _refreshQueued;
+    // Counts the changes, so a list or a count read across one is not taken as current.
+    private long _changes;
 
     public RemoteProjectCatalog(IRemoteProjectSources sources, TimeSpan? settle = null)
     {
@@ -66,10 +70,24 @@ internal sealed class RemoteProjectCatalog : IDisposable
 
     public async Task<RemoteProjectList> ListAsync(CancellationToken cancellationToken)
     {
+        long changes;
+        lock (_gate) changes = _changes;
         IReadOnlyList<RemoteProject> projects = await BuildAsync(cancellationToken).ConfigureAwait(false);
         // Only the first list sets the baseline: later changes are measured from what every phone has been told, so a
         // second phone listing in the middle of a change cannot hide it from the first.
-        lock (_gate) _published ??= projects;
+        bool refresh = false;
+        lock (_gate)
+        {
+            if (_published is null)
+            {
+                _published = projects;
+                // A change while the first list was read is sent once it is the baseline.
+                refresh = _changes != changes && !_refreshQueued;
+                _refreshQueued |= refresh;
+            }
+        }
+        if (refresh)
+            _ = RefreshAsync();
         return new RemoteProjectList(projects);
     }
 
@@ -98,9 +116,20 @@ internal sealed class RemoteProjectCatalog : IDisposable
     {
         lock (_gate)
         {
+            _changes++;
             if (projectFile is not null)
             {
-                _threads.Remove(Normalize(projectFile));
+                string file = Normalize(projectFile);
+                _threads.Remove(file);
+                // Copies with the same project-file ID share their threads.
+                if (_files.TryGetValue(file, out FileDetails? changed))
+                {
+                    foreach (var (other, details) in _files)
+                    {
+                        if (details.Id == changed.Id)
+                            _threads.Remove(other);
+                    }
+                }
             }
             else
             {
@@ -161,19 +190,19 @@ internal sealed class RemoteProjectCatalog : IDisposable
             IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync().ConfigureAwait(false);
             var (open, activity) = await GetStatesAsync().ConfigureAwait(false);
             var projects = new List<RemoteProject>();
-            var seen = new HashSet<string>(PathComparer);
+            string[] files = [.. recent.Select(Normalize).Distinct(PathComparer).Take(MaxProjects)];
+            var listed = files.ToHashSet(PathComparer);
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string entry in recent)
+            foreach (string file in files)
             {
-                if (projects.Count >= MaxProjects)
-                    break;
-                string file = Normalize(entry);
-                if (!seen.Add(file))
-                    continue;
                 cancellationToken.ThrowIfCancellationRequested();
                 RemoteProject described = await DescribeAsync(file, open, activity, cancellationToken).ConfigureAwait(false);
-                // A copy of a project keeps its ID; the later one in the list is told apart by its path.
-                string id = ids.Add(described.Id) ? described.Id : PathId(file);
+                // A copy of a project keeps its ID; the one that did not have it first is told apart by its path.
+                bool taken = _owners.TryGetValue(described.Id, out string? owner) && !PathComparer.Equals(owner, file)
+                             && listed.Contains(owner);
+                string id = !taken && ids.Add(described.Id) ? described.Id : PathId(file);
+                if (id == described.Id)
+                    _owners[id] = file;
                 ids.Add(id);
                 projects.Add(described with { Id = id });
             }
@@ -256,6 +285,8 @@ internal sealed class RemoteProjectCatalog : IDisposable
                 return counts;
         }
 
+        long changes;
+        lock (_gate) changes = _changes;
         (int, int) result;
         try
         {
@@ -270,7 +301,12 @@ internal sealed class RemoteProjectCatalog : IDisposable
             return (0, 0);
         }
 
-        lock (_gate) _threads[file] = result;
+        lock (_gate)
+        {
+            // A count read across a change may be stale; the refresh that change queued reads it again.
+            if (_changes == changes)
+                _threads[file] = result;
+        }
         return result;
     }
 

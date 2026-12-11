@@ -255,7 +255,8 @@ Internal errors carry no exception text, which could name local paths.
 ## Methods
 
 Each group of methods sits behind a capability that the client lists in `initialize`. A host that does not support
-it leaves it out of its answer, and answers the group's methods with `-32004`. The parameter and result types are in
+it leaves it out of its answer, and answers the group's methods with `-32601`. A host that supports it answers them
+with `-32004` when the client did not list it. The parameter and result types are in
 the schema by the names below.
 
 ### Projects (`projects`)
@@ -271,7 +272,8 @@ The project list the app opens on: the host's recent projects, most recent first
 | `projects/open` | client → host | `RemoteProjectOpenParams` | `RemoteProjectOpened` |
 | `projects/close` | client → host | `RemoteProjectCloseParams` | none |
 
-- A `RemoteProject` carries the project's ID (the ID in its project file), name, path, last edited time, the size,
+- A `RemoteProject` carries the project's ID (the ID in its project file, or one derived from its path when the file
+  cannot be read or a copy listed with it has that ID; use the listed ID in other requests), name, path, last edited time, the size,
   frame rate and length of the scene it opens with, its agent threads (not archived) and unread threads, its agent
   state (`idle`, `working`, or `needsApproval` while a turn waits for a permission or an answer), whether it is
   loaded on the host now, and a thumbnail version. A project whose file is gone stays listed with `isMissing` and
