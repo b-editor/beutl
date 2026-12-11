@@ -9,7 +9,15 @@ namespace Beutl.Agents;
 public sealed record AgentTurnCallbacks(
     Action<AgentTimelineEvent> Timeline,
     Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>> Permission,
-    Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>> Question);
+    Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>> Question)
+{
+    // Told when another party, such as a phone, answered a permission request first (RespondToPermission), just before
+    // the token given to Permission is cancelled, so the prompt can show that answer. Called on the answering thread.
+    public Action<AgentPermissionRequest, AgentPermissionDecision>? PermissionAnsweredElsewhere { get; init; }
+
+    // Told when another party answered a question first (AnswerQuestion), as PermissionAnsweredElsewhere.
+    public Action<AgentUserQuestionRequest, IReadOnlyDictionary<string, string[]>>? QuestionAnsweredElsewhere { get; init; }
+}
 
 public sealed partial class AgentRuntimeManager : IAsyncDisposable
 {
@@ -246,6 +254,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public long? CachedInputTokens { get; set; }
         public AgentContextUsage? ContextUsage { get; set; }
         public ConcurrentDictionary<string, byte> PresentedPermissions { get; } = new(StringComparer.Ordinal);
+        // Permission requests and questions waiting for an answer, by request ID.
+        public ConcurrentDictionary<string, PendingAnswer> PendingAnswers { get; } = new(StringComparer.Ordinal);
         public ConcurrentQueue<AgentTurnRequest> AcceptedSteers { get; } = new();
         public string? Model { get; set; } = model;
         public bool TerminalEventReceived { get; set; }

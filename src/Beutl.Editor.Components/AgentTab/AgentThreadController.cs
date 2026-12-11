@@ -186,7 +186,11 @@ internal sealed partial class AgentThreadController : AgentBindable
                     CultureInfo.CurrentUICulture = previousUiCulture;
                 }
             }, DispatcherPriority.Normal),
-            ShowPermissionAsync, ShowQuestionAsync);
+            ShowPermissionAsync, ShowQuestionAsync)
+        {
+            PermissionAnsweredElsewhere = ShowPermissionAnswer,
+            QuestionAnsweredElsewhere = ShowQuestionAnswer
+        };
         try
         {
             return await _host.CompactContextAsync(_project.ProjectPath, ThreadId, provider, callbacks, cancellationToken);
@@ -389,7 +393,11 @@ internal sealed partial class AgentThreadController : AgentBindable
             {
                 var callbacks = new AgentTurnCallbacks(
                     entry => EnqueueTimeline(turn, entry),
-                    ShowPermissionAsync, ShowQuestionAsync);
+                    ShowPermissionAsync, ShowQuestionAsync)
+                {
+                    PermissionAnsweredElsewhere = ShowPermissionAnswer,
+                    QuestionAnsweredElsewhere = ShowQuestionAnswer
+                };
                 outcome = await _host.RunTurnAsync(message.Editor, _project.ProjectPath, message.Provider,
                     request, callbacks, cancellation.Token);
             }

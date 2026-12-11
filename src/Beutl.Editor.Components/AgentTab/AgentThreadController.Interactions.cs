@@ -41,6 +41,15 @@ internal sealed partial class AgentThreadController
         return AwaitInteractionAsync(request.ThreadId, request.RequestId, _questions, card, card.Answer, ct);
     }
 
+    // Another party, such as a phone, answered first: the card shows that answer before the runtime closes it.
+    private void ShowPermissionAnswer(AgentPermissionRequest request, AgentPermissionDecision decision)
+        => Dispatcher.UIThread.Post(() =>
+            _permissions.FirstOrDefault(card => card.RequestId == request.RequestId)?.Respond(decision), DispatcherPriority.Normal);
+
+    private void ShowQuestionAnswer(AgentUserQuestionRequest request, IReadOnlyDictionary<string, string[]> answers)
+        => Dispatcher.UIThread.Post(() =>
+            _questions.FirstOrDefault(card => card.RequestId == request.RequestId)?.Complete(answers), DispatcherPriority.Normal);
+
     private async Task<T> AwaitInteractionAsync<T, TCard>(
         Guid threadId, string requestId, ObservableCollection<TCard> queue, TCard card, Task<T> answer, CancellationToken ct)
         where TCard : AgentInteractionItem

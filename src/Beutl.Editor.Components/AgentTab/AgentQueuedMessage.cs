@@ -3,13 +3,15 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.AgentTab;
 
+// editor is null for a message sent where no editor of the project is open, such as from a phone to a project loaded in
+// the background; its turn then sees no scene.
 internal sealed class AgentQueuedMessage(
-    IEditorContext editor, AgentProviderDescriptor provider, string text, bool includeSceneContext,
+    IEditorContext? editor, AgentProviderDescriptor provider, string text, bool includeSceneContext,
     IReadOnlyList<AgentUserAttachment> attachments, string[] providerSkills, IReadOnlyList<AgentContextMention>? mentions)
 {
     // The project's thread sessions move it to an open tab's editor when its own tab closes.
-    public IEditorContext Editor { get; set; } = editor;
-    public object? Scene { get; } = SceneOf(editor);
+    public IEditorContext? Editor { get; set; } = editor;
+    public object? Scene { get; } = editor is null ? null : SceneOf(editor);
     private string[] _providerSkills = providerSkills;
     public AgentProviderDescriptor Provider { get; private set; } = provider;
     public string Text { get; } = text;

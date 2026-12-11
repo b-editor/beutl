@@ -169,7 +169,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab.
-    public IEditorContext ResolveEditor(AgentQueuedMessage message)
+    public IEditorContext? ResolveEditor(AgentQueuedMessage message)
     {
         if (_editors.Exists(entry => ReferenceEquals(entry.Editor, message.Editor)))
             return message.Editor;
@@ -225,7 +225,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         TrackMetadataWork(controller.ShutdownAsync());
     }
 
-    public void NotifyActivity(IAgentWorkspaceHost host, IEditorContext editor, Guid threadId, string title,
+    public void NotifyActivity(IAgentWorkspaceHost host, IEditorContext? editor, Guid threadId, string title,
         DateTimeOffset timestamp, AgentThreadNotificationKind kind)
     {
         bool viewed = _viewers.ContainsKey(threadId);
@@ -242,7 +242,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
         try
         {
-            if (editor.GetService<INotificationService>() is { } notifications)
+            if (editor?.GetService<INotificationService>() is { } notifications)
             {
                 switch (kind)
                 {

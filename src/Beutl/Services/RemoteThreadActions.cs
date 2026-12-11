@@ -1,0 +1,152 @@
+﻿using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab;
+using Beutl.RemoteControl;
+
+namespace Beutl.Services;
+
+// The desktop's Agent tab hosts as the thread write methods reach them.
+internal interface IRemoteAgentHosts
+{
+    // Runs action on the UI thread with the Agent tab host of the window that has the project loaded, and an open editor of
+    // the project if it has one. Without a project, or with one no window has loaded while requireLoaded is false, it runs
+    // with the current window's host and no editor. Throws ProjectNotOpen when requireLoaded and no window has the project.
+    Task<T> RunWithAgentHostAsync<T>(string? projectFile, bool requireLoaded,
+        Func<IAgentWorkspaceHost, IEditorContext?, Task<T>> action, CancellationToken cancellationToken);
+}
+
+// The thread write methods (#5540): providers, new threads, messages, answers to an agent's permission requests and
+// questions, and stopping turns. A turn a phone starts goes through the project's Agent tab sessions, so it runs as one sent
+// from a tab; an answer goes to the runtime, where the first answer wins, whether a phone or the desktop gives it.
+internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjectSources sources, RemoteProjectCatalog catalog)
+{
+    public Task<RemoteAgentProviders> ProvidersAsync(CancellationToken cancellationToken)
+        => hosts.RunWithAgentHostAsync(null, false, async (host, _) =>
+        {
+            var providers = await Task.WhenAll(host.GetProviders().Select(async provider =>
+            {
+                var probe = await host.Runtime.ProbeProviderAsync(provider, cancellationToken);
+                var models = await host.Runtime.GetKnownModelsAsync(provider, cancellationToken);
+                return new RemoteAgentProvider(provider.Id, provider.DisplayName, probe.ExecutablePath is not null,
+                    [.. models.Select(model => new RemoteAgentModel(model.Id, model.DisplayName, model.ReasoningEfforts,
+                        model.DefaultReasoningEffort, model.IsProviderDefault))]);
+            }));
+            return new RemoteAgentProviders(providers,
+                string.IsNullOrEmpty(host.DefaultProviderId) ? null : host.DefaultProviderId, ToRemote(host.DefaultPermissionMode));
+        }, cancellationToken);
+
+    public async Task<RemoteThreadCreated> CreateAsync(RemoteThreadCreateParams parameters, CancellationToken cancellationToken)
+    {
+        string file = await FindProjectAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
+        var thread = await hosts.RunWithAgentHostAsync(file, false, (host, _) =>
+            AgentThreadRemoteControl.CreateThreadAsync(host, file, FindProvider(host, parameters.ProviderId), parameters.Model,
+                parameters.ReasoningEffort, parameters.PermissionMode is { } mode ? ToAgent(mode) : null, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        return new RemoteThreadCreated(thread.Id.ToString("D"));
+    }
+
+    public async Task<RemoteThreadSent> SendAsync(RemoteThreadSendParams parameters, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(parameters.Text))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "text is empty.");
+        var (file, thread) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        Guid? turnId = await hosts.RunWithAgentHostAsync(file, true, async (host, editor) =>
+        {
+            try
+            {
+                return await AgentThreadRemoteControl.SendAsync(host, file, thread, FindProvider(host, thread.ProviderId),
+                    parameters.Text, editor, cancellationToken);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new RemoteRpcException(RemoteErrorCodes.ThreadBusy, ex.Message);
+            }
+        }, cancellationToken).ConfigureAwait(false);
+        return new RemoteThreadSent(turnId?.ToString("D"), IsQueued: turnId is null);
+    }
+
+    public async Task<object?> RespondPermissionAsync(RemotePermissionResponseParams parameters, CancellationToken cancellationToken)
+    {
+        var (file, thread) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        AgentAnswerResult result = await hosts.RunWithAgentHostAsync(file, false, (host, _) =>
+            Task.FromResult(host.Runtime.RespondToPermission(thread.Id, parameters.RequestId, ToAgent(parameters.Decision))),
+            cancellationToken).ConfigureAwait(false);
+        Check(result);
+        return null;
+    }
+
+    public async Task<object?> AnswerQuestionAsync(RemoteQuestionAnswerParams parameters, CancellationToken cancellationToken)
+    {
+        var (file, thread) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        AgentAnswerResult result = await hosts.RunWithAgentHostAsync(file, false, (host, _) =>
+            Task.FromResult(host.Runtime.AnswerQuestion(thread.Id, parameters.RequestId, parameters.Answers)),
+            cancellationToken).ConfigureAwait(false);
+        Check(result);
+        return null;
+    }
+
+    public async Task<object?> CancelTurnAsync(RemoteThreadParams parameters, CancellationToken cancellationToken)
+    {
+        var (file, thread) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        await hosts.RunWithAgentHostAsync<object?>(file, false, async (host, _) =>
+        {
+            await AgentThreadRemoteControl.CancelTurnAsync(host, file, thread.Id, cancellationToken);
+            return null;
+        }, cancellationToken).ConfigureAwait(false);
+        return null;
+    }
+
+    private static void Check(AgentAnswerResult result)
+    {
+        switch (result)
+        {
+            case AgentAnswerResult.NotPending:
+                throw new RemoteRpcException(RemoteErrorCodes.RequestNotPending,
+                    "The request waits for no answer: it was answered already, or its turn ended.");
+            case AgentAnswerResult.NotOffered:
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The request does not offer that decision.");
+        }
+    }
+
+    private static AgentProviderDescriptor FindProvider(IAgentWorkspaceHost host, string providerId)
+        => host.GetProviders().FirstOrDefault(provider => provider.Id == providerId)
+           ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The provider is not set up on the host.");
+
+    private async Task<string> FindProjectAsync(string projectId, CancellationToken cancellationToken)
+        => await catalog.FindAsync(projectId, cancellationToken).ConfigureAwait(false)
+           ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+
+    private async Task<(string File, AgentThreadMetadata Thread)> FindThreadAsync(string projectId, string threadId,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(threadId, out Guid id))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
+        string file = await FindProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<AgentThreadMetadata> threads = await sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
+        return (file, threads.FirstOrDefault(thread => thread.Id == id)
+            ?? throw new RemoteRpcException(RemoteErrorCodes.ThreadNotFound, "The thread is not in the project."));
+    }
+
+    internal static AgentPermissionMode ToAgent(RemotePermissionMode mode) => mode switch
+    {
+        RemotePermissionMode.Supervised => AgentPermissionMode.Supervised,
+        RemotePermissionMode.AutoAcceptEdits => AgentPermissionMode.AutoAcceptEdits,
+        RemotePermissionMode.FullAccess => AgentPermissionMode.FullAccess,
+        _ => AgentPermissionMode.Auto,
+    };
+
+    internal static RemotePermissionMode ToRemote(AgentPermissionMode mode) => mode switch
+    {
+        AgentPermissionMode.Supervised => RemotePermissionMode.Supervised,
+        AgentPermissionMode.AutoAcceptEdits => RemotePermissionMode.AutoAcceptEdits,
+        AgentPermissionMode.FullAccess => RemotePermissionMode.FullAccess,
+        _ => RemotePermissionMode.Auto,
+    };
+
+    internal static AgentPermissionDecision ToAgent(RemotePermissionDecision decision) => decision switch
+    {
+        RemotePermissionDecision.AllowOnce => AgentPermissionDecision.AllowOnce,
+        RemotePermissionDecision.AllowAlways => AgentPermissionDecision.AllowAlways,
+        RemotePermissionDecision.RejectOnce => AgentPermissionDecision.RejectOnce,
+        _ => AgentPermissionDecision.RejectAlways,
+    };
+}

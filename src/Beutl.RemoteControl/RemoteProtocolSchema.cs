@@ -58,6 +58,17 @@ public static class RemoteProtocolSchema
         typeof(RemoteToolOutputParams),
         typeof(RemoteToolOutput),
         typeof(RemoteToolOutputPart),
+        typeof(RemotePermissionDecision),
+        typeof(RemotePermissionMode),
+        typeof(RemoteAgentProviders),
+        typeof(RemoteAgentProvider),
+        typeof(RemoteAgentModel),
+        typeof(RemoteThreadCreateParams),
+        typeof(RemoteThreadCreated),
+        typeof(RemoteThreadSendParams),
+        typeof(RemoteThreadSent),
+        typeof(RemotePermissionResponseParams),
+        typeof(RemoteQuestionAnswerParams),
     ];
 
     public static string Generate()

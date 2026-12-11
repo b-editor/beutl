@@ -68,6 +68,23 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     (session, parameters, _) => Threads.UnsubscribeAsync(session, parameters));
                 Methods.Add<RemoteToolOutputParams, RemoteToolOutput>(capability, RemoteThreadMethods.ToolOutput,
                     (_, parameters, cancellationToken) => Threads.ToolOutputAsync(parameters, cancellationToken));
+                if (projects is IRemoteAgentHosts hosts)
+                {
+                    ThreadActions = new RemoteThreadActions(hosts, projects, Projects);
+                    const string write = RemoteThreadWriteMethods.Capability;
+                    Methods.Add(write, RemoteThreadWriteMethods.Providers,
+                        (_, cancellationToken) => ThreadActions.ProvidersAsync(cancellationToken));
+                    Methods.Add<RemoteThreadCreateParams, RemoteThreadCreated>(write, RemoteThreadWriteMethods.Create,
+                        (_, parameters, cancellationToken) => ThreadActions.CreateAsync(parameters, cancellationToken));
+                    Methods.Add<RemoteThreadSendParams, RemoteThreadSent>(write, RemoteThreadWriteMethods.Send,
+                        (_, parameters, cancellationToken) => ThreadActions.SendAsync(parameters, cancellationToken));
+                    Methods.Add<RemotePermissionResponseParams, object?>(write, RemoteThreadWriteMethods.RespondPermission,
+                        (_, parameters, cancellationToken) => ThreadActions.RespondPermissionAsync(parameters, cancellationToken));
+                    Methods.Add<RemoteQuestionAnswerParams, object?>(write, RemoteThreadWriteMethods.AnswerQuestion,
+                        (_, parameters, cancellationToken) => ThreadActions.AnswerQuestionAsync(parameters, cancellationToken));
+                    Methods.Add<RemoteThreadParams, object?>(write, RemoteThreadWriteMethods.CancelTurn,
+                        (_, parameters, cancellationToken) => ThreadActions.CancelTurnAsync(parameters, cancellationToken));
+                }
             }
         }
         Store = new RemoteDeviceStore(directory);
@@ -95,6 +112,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemoteProjectOpener? Opener { get; }
 
     internal RemoteThreadStreams? Threads { get; }
+
+    internal RemoteThreadActions? ThreadActions { get; }
 
     public RemoteDesktopHost Host { get; }
 
