@@ -10,6 +10,12 @@ namespace Beutl.Services;
 // old history never goes back.
 internal partial class VersionControlCoordinator
 {
+    // Filled in when a push's take-over succeeds, so the push can report it after sending.
+    private sealed class PushAdoption
+    {
+        public CombinedHistoryAdoption? Adopted { get; set; }
+    }
+
     private static RemoteOpResult NotAdoptable(PullPreflightResult preflight)
         => preflight.Result is RemoteOpResult.Success ? new RemoteOpResult.Diverged(string.Empty) : preflight.Result;
 
@@ -21,6 +27,7 @@ internal partial class VersionControlCoordinator
         string projectFile,
         ProjectService.ProjectTransitionScope transition,
         IProgress<string>? progress,
+        PushAdoption? pushAdoption,
         CancellationToken cancellationToken)
     {
         // The move runs uncancellable with the project closed, so the new tip's LFS objects come first.
@@ -74,6 +81,20 @@ internal partial class VersionControlCoordinator
             return new RemoteOpResult.Failed(string.Empty);
         }
 
+        if (pushAdoption is not null)
+        {
+            pushAdoption.Adopted = adoption;
+        }
+        else
+        {
+            PublishCombinedHistoryAdoptedNotice(adoption);
+        }
+
+        return result;
+    }
+
+    private void PublishCombinedHistoryAdoptedNotice(CombinedHistoryAdoption adoption)
+    {
         string message = adoption.UnpushedSnapshots.Count == 0
             ? Strings.VersionControl_CombinedHistoryAdopted
             : string.Format(
@@ -81,7 +102,6 @@ internal partial class VersionControlCoordinator
                 Strings.VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat,
                 adoption.UnpushedSnapshots.Count);
         PublishNotification(() => _notifications.ShowSuccess(Strings.VersionControl, message));
-        return result;
     }
 
     private void PublishRemoteFailureAfterReopen(RemoteOpResult result)
@@ -108,8 +128,9 @@ internal partial class VersionControlCoordinator
             return result;
         }
 
-        RemoteOpResult adopted = await RunPullCycleAsync(progress, cancellationToken, adoptOnly: true);
-        if (adopted is not RemoteOpResult.Success)
+        var pushAdoption = new PushAdoption();
+        RemoteOpResult adopted = await RunPullCycleAsync(progress, cancellationToken, pushAdoption);
+        if (adopted is not RemoteOpResult.Success || pushAdoption.Adopted is not { } adoption)
         {
             // Not a combined history: the push's own Diverged says what happened.
             return adopted is RemoteOpResult.Diverged ? result : adopted;
@@ -136,10 +157,18 @@ internal partial class VersionControlCoordinator
 
         if (result is RemoteOpResult.Success)
         {
+            PublishCombinedHistoryAdoptedNotice(adoption);
             return result;
         }
 
-        PublishRemoteFailureAfterReopen(result);
+        // The history was switched here but the snapshots did not reach origin: one error, which says
+        // both and how to send them.
+        string reason = VersionControlTabViewModel.GetRemoteResultMessage(result);
+        string message = string.IsNullOrWhiteSpace(reason)
+            ? Strings.VersionControl_CombinedHistoryAdoptedPushFailed
+            : $"{Strings.VersionControl_CombinedHistoryAdoptedPushFailed}\n{reason.Trim()}";
+        _logger.LogWarning("Sending the snapshots after taking over the combined history failed: {Reason}", reason);
+        PublishNotification(() => _notifications.ShowError(Strings.VersionControl_ErrorTitle, message));
         return new RemoteOpResult.Failed(string.Empty);
     }
 

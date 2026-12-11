@@ -3140,6 +3140,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat" xml:space="preserve">
     <value>已与在其他副本中合并的历史保持一致，并保留了 {0} 个尚未发送的快照。</value>
   </data>
+  <data name="VersionControl_CombinedHistoryAdoptedPushFailed" xml:space="preserve">
+    <value>已与在其他副本中合并的历史保持一致，但未能发送快照。请再次推送。</value>
+  </data>
   <data name="VersionControl_PushRefusedCombinedHistory" xml:space="preserve">
     <value>远程的历史已在其他副本中合并。此推送会将合并前的历史发送回去，因此已停止。</value>
   </data>

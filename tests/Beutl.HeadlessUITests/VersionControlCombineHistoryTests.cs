@@ -304,6 +304,46 @@ public class VersionControlCombineHistoryTests
         });
     }
 
+    // The take-over succeeds but origin then refuses the snapshots. The user sees one error that says
+    // the history was switched and the snapshots were not sent, and no success before it.
+    [AvaloniaTest]
+    public async Task A_push_that_fails_after_the_take_over_reports_one_error_and_no_success()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        (string projectRoot, string remoteRoot, _) = await PrepareCombinedRemoteAsync(git, "version-control-adopt-push-fails");
+        await File.WriteAllTextAsync(Path.Combine(projectRoot, "notes.txt"), "note 2\n");
+        await RunGitAsync(git.GitPath, projectRoot, "add", "notes.txt");
+        await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", "note 2");
+        // Origin refuses every push from here on; the fetches still work.
+        await File.WriteAllTextAsync(
+            Path.Combine(remoteRoot, "hooks", "pre-receive"),
+            "#!/bin/sh\necho refused by the test >&2\nexit 1\n");
+        TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
+        string remoteBefore = (await RunGitAsync(git.GitPath, remoteRoot, "rev-parse", "main")).Trim();
+
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        RemoteOpResult result = await TestShell.VersionControl.PushAsync(progress: null, CancellationToken.None);
+        HeadlessTestHelpers.Settle();
+
+        string localParent = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD~1")).Trim();
+        string remoteAfter = (await RunGitAsync(git.GitPath, remoteRoot, "rev-parse", "main")).Trim();
+        Notification[] all = notifications.All.ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(new RemoteOpResult.Failed(string.Empty)));
+            // The history was switched locally: the carried-over snapshot sits on origin's tip.
+            Assert.That(localParent, Is.EqualTo(remoteBefore));
+            Assert.That(remoteAfter, Is.EqualTo(remoteBefore));
+            Assert.That(all, Has.Length.EqualTo(1));
+            Assert.That(all.Single().Title, Is.EqualTo(Strings.VersionControl_ErrorTitle));
+            Assert.That(all.Single().Message, Does.StartWith(Strings.VersionControl_CombinedHistoryAdoptedPushFailed));
+            Assert.That(all.Single().Message, Does.Contain("refused by the test"));
+        });
+    }
+
     // The take-over fails after the project closed (an ignored file is in the way). The tab that
     // started the pull is gone by then, so the coordinator reports it, once (#5545).
     [AvaloniaTest]

@@ -2882,6 +2882,9 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat" xml:space="preserve">
     <value>Switched to the history that was combined on another copy and carried over {0} unsent snapshots.</value>
   </data>
+  <data name="VersionControl_CombinedHistoryAdoptedPushFailed" xml:space="preserve">
+    <value>Switched to the history that was combined on another copy, but the snapshots could not be sent. Push again to send them.</value>
+  </data>
   <data name="VersionControl_PushRefusedCombinedHistory" xml:space="preserve">
     <value>The remote history was combined on another copy. The push was stopped because it would send back the history from before the combine.</value>
   </data>
