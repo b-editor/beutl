@@ -52,7 +52,18 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 Methods.Add<RemoteProjectOpenParams, RemoteProjectOpened>(RemoteProjectMethods.Capability, RemoteProjectMethods.Open,
                     (session, parameters, cancellationToken) => Opener.OpenAsync(session, parameters, cancellationToken));
                 Methods.Add<RemoteProjectCloseParams, object?>(RemoteProjectMethods.Capability, RemoteProjectMethods.Close,
-                    (session, parameters, _) => Opener.CloseAsync(session, parameters));
+                    async (session, parameters, _) =>
+                    {
+                        // Leaving the project ends the phone's playback of it.
+                        if (Playbacks is not null)
+                            await Playbacks.CloseProjectAsync(session, parameters.Id).ConfigureAwait(false);
+                        return await Opener.CloseAsync(session, parameters).ConfigureAwait(false);
+                    });
+                if (projects is IRemoteSceneSource scenes)
+                {
+                    Playbacks = new RemotePlaybacks(scenes, Projects, AcceptDataChannel);
+                    Playbacks.Register(Methods);
+                }
             }
             if (projects is IRemoteThreadSource threads)
             {
@@ -115,6 +126,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
 
     internal RemoteThreadActions? ThreadActions { get; }
 
+    internal RemotePlaybacks? Playbacks { get; }
+
     public RemoteDesktopHost Host { get; }
 
     public bool IsSignedIn => _api.AuthenticatedUser.Value is not null;
@@ -136,7 +149,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
 
     public void SetAllowControl(bool value) => Store.SetAllowControl(value);
 
-    // The preview's DataChannel, when a phone moves its session there.
+    // The preview's DataChannel, when a phone moves its session there: the Mobile Preview tab's, or a phone's own stream.
     public void AcceptDataChannel(IRemoteTransport transport) => _ = Host.AcceptAsync(transport);
 
     public void Approve(RemotePublicKey key)
@@ -238,6 +251,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         try { await update.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
         await Host.DisposeAsync().ConfigureAwait(false);
+        if (Playbacks is not null) await Playbacks.DisposeAsync().ConfigureAwait(false);
         DismissAllPrompts();
         Projects?.Dispose();
         (_projectSources as IDisposable)?.Dispose();

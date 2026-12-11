@@ -3,7 +3,9 @@
 // Dedicated, bounded real-time encoder. Raw pixels/samples use shared memory; only compressed
 // packets cross the control pipe. This keeps native FFmpeg in the existing worker process.
 // Relayed: whether the video reaches a viewer through a TURN relay (see PreviewEncodingFormat).
-public sealed record PreviewEncoderStart(string SharedMemoryName, int Capacity, int Width, int Height, bool Hdr, bool Audio, bool Relayed);
+// Background: every viewer shows the picture only as a blurred backdrop, which needs few frames and bits.
+public sealed record PreviewEncoderStart(string SharedMemoryName, int Capacity, int Width, int Height, bool Hdr, bool Audio, bool Relayed,
+    bool Background = false);
 public sealed record PreviewEncoderFrame(bool KeyFrame);
 public sealed record PreviewEncodedPacket(byte[] Data);
 
@@ -17,9 +19,20 @@ public static class PreviewEncodingFormat
 
     // A TURN relay is paid for by the byte, so video that any viewer receives through one keeps to a
     // small picture and rate. A direct LAN or STUN path costs nothing to relay and gets more of both.
-    public static int FrameRate(bool relayed) => relayed ? 15 : 30;
+    // A background stream only has to keep a blurred backdrop moving, wherever it goes.
+    public static int FrameRate(bool relayed, bool background = false) => background ? 4 : relayed ? 15 : 30;
 
-    public static int MaxDimension(bool relayed) => relayed ? 1280 : 1920;
+    public static int MaxDimension(bool relayed, bool background = false) => background ? 640 : relayed ? 1280 : 1920;
+
+    public static int VideoBitRate(bool hdr, bool relayed, bool background = false) => (hdr, relayed, background) switch
+    {
+        (false, _, true) => 250_000,
+        (true, _, true) => 400_000,
+        (false, true, false) => 2_000_000,
+        (true, true, false) => 4_000_000,
+        (false, false, false) => 8_000_000,
+        (true, false, false) => 12_000_000
+    };
 
     public static int BytesPerPixel(bool hdr) => hdr ? 8 : 4;
 

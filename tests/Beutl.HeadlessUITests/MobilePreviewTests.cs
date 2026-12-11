@@ -260,6 +260,60 @@ public sealed class MobilePreviewTests
     }
 
     [Test]
+    public async Task A_background_viewer_never_lowers_what_another_viewer_gets()
+    {
+        await using var host = await RelayHost.StartAsync();
+        await using var server = await MobilePreviewServer.StartAsync(host.Session);
+        var relay = await host.AcceptAsync();
+        await Roster(relay, ["one", "two"]);
+        await WaitUntil(() => server.GetClients().Length == 2);
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var peers = (Dictionary<string, MobilePreviewServer.Viewer>)typeof(MobilePreviewServer).GetField("_peers", flags)!.GetValue(server)!;
+        var keyFrame = typeof(MobilePreviewServer).GetField("_keyFrame", flags)!;
+        foreach (string id in new[] { "one", "two" })
+            await SendMessage(relay, new
+            {
+                type = "signal",
+                id,
+                signal = new { type = "offer", connectionId = id, sdp = PreviewTransportTests.Offer }
+            });
+        await WaitUntil(() => peers.Count == 2);
+        var direct = new MobilePreviewServer.StreamSettings(Relayed: false, Background: false);
+        Assert.That(server.Settings, Is.EqualTo(direct));
+
+        // With nothing published, a key frame request stays pending, so it shows when a switch asks for one.
+        keyFrame.SetValue(server, 0);
+        server.SetBackground("one", true);
+        Assert.That(server.Settings, Is.EqualTo(direct), "the other viewer still shows the preview");
+        Assert.That((int)keyFrame.GetValue(server)!, Is.Zero, "nothing the viewers get changed");
+
+        server.SetBackground("two", true);
+        Assert.That(server.Settings, Is.EqualTo(direct with { Background = true }));
+        Assert.That((int)keyFrame.GetValue(server)!, Is.EqualTo(1), "the lower settings start from a key frame");
+        Assert.Multiple(() =>
+        {
+            Assert.That(server.Settings.FrameRate, Is.EqualTo(4));
+            Assert.That(server.Settings.VideoBitRate(hdr: false), Is.EqualTo(250_000));
+            Assert.That(server.Settings.VideoBitRate(hdr: true), Is.EqualTo(400_000));
+            Assert.That(direct.FrameRate, Is.EqualTo(30));
+            Assert.That(direct.VideoBitRate(hdr: false), Is.EqualTo(8_000_000));
+        });
+
+        keyFrame.SetValue(server, 0);
+        server.SetBackground("one", false);
+        Assert.That(server.Settings, Is.EqualTo(direct), "one viewer back on the preview restores the full settings");
+        Assert.That((int)keyFrame.GetValue(server)!, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void A_background_stream_takes_a_small_picture()
+    {
+        using var bitmap = new Bitmap(2560, 1440);
+        Assert.That(MobilePreviewServer.FrameSize(bitmap, relayed: false, background: true), Is.EqualTo((640, 360)));
+        Assert.That(MobilePreviewServer.FrameSize(bitmap, relayed: true, background: true), Is.EqualTo((640, 360)));
+    }
+
+    [Test]
     public void Direct_viewers_get_a_larger_picture_than_relayed_ones()
     {
         using var bitmap = new Bitmap(2560, 1440);

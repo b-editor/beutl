@@ -12,6 +12,7 @@ using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Services.AI;
 using Beutl.Editor.Services.Captions;
 using Beutl.Logging;
+using Beutl.Media.Decoding;
 using Beutl.Services.AI;
 using Beutl.Views;
 using DynamicData;
@@ -91,7 +92,10 @@ internal sealed partial class AppRuntime
                 new SettingsSyncExtensionSettingsDocument(ApiApplication.GetResource<PackageManager>()),
             ]);
         RemoteControl = new RemoteControlService(ApiApplication, notifications,
-            new AppRemoteProjectSources(BeutlApplication.Current, Configuration.ViewConfig, AgentRuntimeManager, LoadedProjects));
+            new AppRemoteProjectSources(BeutlApplication.Current, Configuration.ViewConfig, AgentRuntimeManager, LoadedProjects,
+                new SceneRenderServices(appServices.GetRequiredService<Media.FontManager>(), appServices.GetRequiredService<DecoderRegistry>(),
+                    Configuration.EditorConfig, Configuration.ProxyStoreConfig),
+                Configuration.EditorConfig));
         AiJobCompletionNotifier = new AiJobCompletionNotifier(
             ApiApplication.GetResource<IAiJobMonitor>().Snapshot,
             ApiApplication.GetResource<IAiJobKindRegistry>(),

@@ -2313,6 +2313,38 @@
         "nonce"
       ]
     },
+    "RemoteIceServer": {
+      "description": "An ICE server for the host's peer connection, as WebRTC's RTCIceServer.",
+      "type": "object",
+      "properties": {
+        "urls": {
+          "description": "The server's URLs, such as \"stun:stun.cloudflare.com:3478\" or \"turn:...\".",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "username": {
+          "description": "The user name of a TURN server.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "credential": {
+          "description": "The credential of a TURN server.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "urls"
+      ]
+    },
     "RemoteInitializeParams": {
       "description": "The params of initialize, the first request a client sends on a new session.",
       "type": "object",
@@ -2475,6 +2507,400 @@
         "threadId",
         "requestId",
         "decision"
+      ]
+    },
+    "RemotePlaybackParams": {
+      "description": "The parameters of playback/state, playback/play, playback/pause and preview/close.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list. The project must be open (projects/open).",
+          "type": "string"
+        },
+        "scene": {
+          "description": "A scene's path from projects/open to play from now on, from its start; the scene played so far when absent, at first the one the project opens with.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId"
+      ]
+    },
+    "RemotePlaybackResolution": {
+      "enum": [
+        "full",
+        "half",
+        "quarter"
+      ]
+    },
+    "RemotePlaybackResolutionChoice": {
+      "description": "A size the phone may render the scene at.",
+      "type": "object",
+      "properties": {
+        "resolution": {
+          "description": "The choice, for playback/setResolution.",
+          "$ref": "#/$defs/RemotePlaybackResolution"
+        },
+        "width": {
+          "description": "Width in pixels.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Height in pixels.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "resolution",
+        "width",
+        "height"
+      ]
+    },
+    "RemotePlaybackResolutionParams": {
+      "description": "The parameters of playback/setResolution.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "resolution": {
+          "description": "The size to render the scene at.",
+          "$ref": "#/$defs/RemotePlaybackResolution"
+        }
+      },
+      "required": [
+        "projectId",
+        "resolution"
+      ]
+    },
+    "RemotePlaybackSeekParams": {
+      "description": "The parameters of playback/seek.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "time": {
+          "description": "Seconds from the scene's start; kept within the scene and moved to the frame at or before it.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "projectId",
+        "time"
+      ]
+    },
+    "RemotePlaybackState": {
+      "description": "The phone's playback of a project: the result of the playback methods, and the playback/changed notification.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "scene": {
+          "description": "The path of the scene played.",
+          "type": "string"
+        },
+        "isPlaying": {
+          "description": "The phone's playhead moves.",
+          "type": "boolean"
+        },
+        "position": {
+          "description": "The playhead, in seconds from the scene's start, when the host sent this; while playing it moves on in real time.",
+          "type": "number"
+        },
+        "duration": {
+          "description": "The scene's length in seconds.",
+          "type": "number"
+        },
+        "frameRate": {
+          "description": "Frames per second, as a fraction such as \"30000/1001\".",
+          "type": "string"
+        },
+        "resolution": {
+          "description": "The size the scene is rendered at.",
+          "$ref": "#/$defs/RemotePlaybackResolution"
+        },
+        "resolutions": {
+          "description": "The sizes it may be rendered at.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "resolution": {
+                "description": "The choice, for playback/setResolution.",
+                "$ref": "#/$defs/RemotePlaybackResolution"
+              },
+              "width": {
+                "description": "Width in pixels.",
+                "type": "integer"
+              },
+              "height": {
+                "description": "Height in pixels.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "resolution",
+              "width",
+              "height"
+            ]
+          }
+        },
+        "quality": {
+          "description": "The stream's quality.",
+          "$ref": "#/$defs/RemotePreviewQuality"
+        },
+        "isStreaming": {
+          "description": "A stream is open (preview/offer).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "projectId",
+        "scene",
+        "isPlaying",
+        "position",
+        "duration",
+        "frameRate",
+        "resolution",
+        "resolutions",
+        "quality",
+        "isStreaming"
+      ]
+    },
+    "RemotePlaybackStepParams": {
+      "description": "The parameters of playback/step.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "frames": {
+          "description": "Frames to move: forward when positive, back when negative. Playback pauses first.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "projectId",
+        "frames"
+      ]
+    },
+    "RemotePreviewCandidateParams": {
+      "description": "The parameters of preview/candidate: one of the phone's ICE candidates.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "connectionId": {
+          "description": "The attempt's ID from preview/offer.",
+          "type": "string"
+        },
+        "candidate": {
+          "description": "The candidate line, as RTCIceCandidate.candidate.",
+          "type": "string"
+        },
+        "sdpMid": {
+          "description": "The media stream ID it belongs to; \"0\" when absent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "connectionId",
+        "candidate"
+      ]
+    },
+    "RemotePreviewOfferParams": {
+      "description": "The parameters of preview/offer: the phone's offer for a project's stream. A new offer replaces the project's peer connection.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list. The project must be open (projects/open).",
+          "type": "string"
+        },
+        "connectionId": {
+          "description": "Names this attempt; 1 to 64 characters. Signals for it carry it, and signals for an older attempt are dropped.",
+          "type": "string"
+        },
+        "sdp": {
+          "description": "The SDP offer, with a recvonly video and audio, a negotiated DataChannel \"beutl-playback\" (ID 0) and \"beutl-control\" (ID 1).",
+          "type": "string"
+        },
+        "iceServers": {
+          "description": "The ICE servers the host uses; none when absent, which reaches only hosts on the same network.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "urls": {
+                "description": "The server's URLs, such as \"stun:stun.cloudflare.com:3478\" or \"turn:...\".",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "username": {
+                "description": "The user name of a TURN server.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "credential": {
+                "description": "The credential of a TURN server.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "urls"
+            ]
+          },
+          "default": null
+        },
+        "relayOnly": {
+          "description": "Only a TURN relay may carry the stream: the host keeps to the relayed settings.",
+          "type": "boolean",
+          "default": false
+        },
+        "hdr": {
+          "description": "Asks for 10-bit VP9 HDR video instead of VP8.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "projectId",
+        "connectionId",
+        "sdp"
+      ]
+    },
+    "RemotePreviewQuality": {
+      "enum": [
+        "full",
+        "background"
+      ]
+    },
+    "RemotePreviewQualityParams": {
+      "description": "The parameters of preview/setQuality.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "mode": {
+          "description": "background while the picture is only a blurred backdrop, full while the preview is shown.",
+          "$ref": "#/$defs/RemotePreviewQuality"
+        }
+      },
+      "required": [
+        "projectId",
+        "mode"
+      ]
+    },
+    "RemotePreviewSignal": {
+      "description": "A signal from the host for a project's stream: the preview/signal notification.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "type": {
+          "description": "What the signal carries.",
+          "$ref": "#/$defs/RemotePreviewSignalType"
+        },
+        "connectionId": {
+          "description": "The attempt it belongs to; absent for an error about the whole stream.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "sdp": {
+          "description": "The SDP answer, for answer.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "hdr": {
+          "description": "The answer uses VP9 HDR video, for answer.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "candidate": {
+          "description": "The candidate line, for candidate.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "sdpMid": {
+          "description": "The candidate's media stream ID, for candidate.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "state": {
+          "description": "The peer connection's new state, such as \"connected\" or \"failed\", for state.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "message": {
+          "description": "Why, for error: \"negotiation-failed\", \"hdr-unavailable\" or \"encoding-failed\".",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "type"
+      ]
+    },
+    "RemotePreviewSignalType": {
+      "enum": [
+        "answer",
+        "candidate",
+        "state",
+        "error"
       ]
     },
     "RemoteProject": {

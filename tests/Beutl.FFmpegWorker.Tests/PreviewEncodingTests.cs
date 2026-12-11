@@ -70,6 +70,38 @@ public sealed unsafe class PreviewEncodingTests
         Assert.That(Encode(pixels, width, height, false, false, relayed: false), Is.Not.Empty);
     }
 
+    [Test]
+    public void BackgroundVideoTakesASmallPictureAndFarFewerBits()
+    {
+        const int width = 640, height = 360, frames = 20;
+        byte[] large = new byte[1280 * 720 * 4];
+        Assert.That(() => Encode(large, 1280, 720, false, false, relayed: false, background: true),
+            Throws.ArgumentException.With.Message.EqualTo("Invalid preview encoder dimensions."));
+
+        // The same moving picture, coded as the preview and as a blurred backdrop.
+        long Bytes(bool background)
+        {
+            var random = new Random(1);
+            using var buffer = SharedMemoryBuffer.Create($"preview-test-{Guid.NewGuid():N}", width * height * 4);
+            using var handler = new PreviewEncodingHandler();
+            handler.Start(IpcMessage.Create(1, MessageType.StartPreviewEncoder,
+                new PreviewEncoderStart(buffer.Name, width * height * 4, width, height, false, false, false, background)));
+            byte[] pixels = new byte[width * height * 4];
+            long total = 0;
+            for (int i = 0; i < frames; i++)
+            {
+                random.NextBytes(pixels);
+                buffer.Write(pixels);
+                total += handler.Encode(IpcMessage.Create(2 + i, MessageType.EncodePreviewFrame, new PreviewEncoderFrame(i == 0)))
+                    .RequirePayload<PreviewEncodedPacket>(MessageType.EncodePreviewFrameResult).Data.Length;
+            }
+            return total;
+        }
+        long full = Bytes(background: false), backdrop = Bytes(background: true);
+        TestContext.Out.WriteLine($"{frames} frames: full {full} bytes, background {backdrop} bytes");
+        Assert.That(backdrop, Is.LessThan(full / 2), "a background stream must spend far fewer bits a frame");
+    }
+
     [TestCase(true, 640, 360)]
     [TestCase(false, 1280, 720)]
     public void CodingAPausedFrameAgainAddsDetailBeforeAnotherKeyFrame(bool relayed, int width, int height)
@@ -160,11 +192,11 @@ public sealed unsafe class PreviewEncodingTests
         Assert.That(packet.Length, Is.InRange(2, 1200));
     }
 
-    private static byte[] Encode(byte[] pixels, int width, int height, bool hdr, bool audio, bool relayed = true)
+    private static byte[] Encode(byte[] pixels, int width, int height, bool hdr, bool audio, bool relayed = true, bool background = false)
     {
         using var buffer = SharedMemoryBuffer.Create($"preview-test-{Guid.NewGuid():N}", pixels.Length);
         using var handler = new PreviewEncodingHandler();
-        var settings = new PreviewEncoderStart(buffer.Name, pixels.Length, width, height, hdr, audio, relayed);
+        var settings = new PreviewEncoderStart(buffer.Name, pixels.Length, width, height, hdr, audio, relayed, background);
         handler.Start(IpcMessage.Create(1, MessageType.StartPreviewEncoder, settings));
         buffer.Write(pixels);
         var result = handler.Encode(IpcMessage.Create(2, MessageType.EncodePreviewFrame, new PreviewEncoderFrame(true)));

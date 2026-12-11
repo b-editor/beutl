@@ -77,6 +77,11 @@ The preview's peer connection has a negotiated, reliable and ordered DataChannel
 (beside `beutl-playback`, ID 0). Each text message is one frame; the phone sends the `hello`. A new offer for the same
 viewer replaces the peer, and with it the channel, which ends that transport.
 
+The phone opens that peer connection for a project with `preview/offer` (see [Playback](#playback-playback)): the
+offer, the answer and the ICE candidates travel on the phone's remote-control session, over whichever transport it
+uses: the relay, or a DataChannel that is already open. So no pairing code or Beutl Web preview room is involved. The
+Mobile Preview tab's stream, which a browser joins with a pairing code, has the same channel.
+
 ## Keys
 
 Every device has one long-term **P-256** key pair. The private key never leaves the device. The public key is written
@@ -374,6 +379,53 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
   to a question are keyed by question ID; a question left out is skipped.
 - **Stopping:** `threads/cancelTurn` stops the running turn as the Agent tab's Stop button does; messages queued
   behind it stay queued. It does nothing when no turn runs.
+
+### Playback (`playback`)
+
+The phone's own playback of a project it opened (`projects/open`), and the WebRTC stream that shows it. The phone's
+playhead is independent of the desktop's: playing, seeking and stepping on the phone never move the desktop's playhead
+or start its audio, and the desktop's playback leaves the phone's alone. Every method takes the project's ID; a
+project that is not loaded is refused with `-32017`.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `playback/state` | client → host | `RemotePlaybackParams` | `RemotePlaybackState` |
+| `playback/play` | client → host | `RemotePlaybackParams` | `RemotePlaybackState` |
+| `playback/pause` | client → host | `RemotePlaybackParams` | `RemotePlaybackState` |
+| `playback/seek` | client → host | `RemotePlaybackSeekParams` | `RemotePlaybackState` |
+| `playback/step` | client → host | `RemotePlaybackStepParams` | `RemotePlaybackState` |
+| `playback/setResolution` | client → host | `RemotePlaybackResolutionParams` | `RemotePlaybackState` |
+| `playback/changed` | host → client notification | `RemotePlaybackState` | |
+| `preview/offer` | client → host | `RemotePreviewOfferParams` | none |
+| `preview/candidate` | client → host | `RemotePreviewCandidateParams` | none |
+| `preview/signal` | host → client notification | `RemotePreviewSignal` | |
+| `preview/setQuality` | client → host | `RemotePreviewQualityParams` | none |
+| `preview/close` | client → host | `RemotePlaybackParams` | none |
+
+- **Playhead:** positions are seconds from the scene's start. A playback starts paused at the start of the scene the
+  project opens with; `scene` in `RemotePlaybackParams` switches to another scene of `projects/open` and starts it
+  from the beginning. Seeking and stepping land on frames; playing past the last frame pauses there, and playing from
+  the last frame starts again from the first. `playback/changed` follows every change, with the position when the host
+  sent it: while `isPlaying`, the phone moves it on by itself.
+- **Resolution:** `full`, `half` or `quarter` of the scene's size (`resolutions` lists the sizes). The stream scales
+  the picture down further when its quality needs it.
+- **Stream:** `preview/offer` starts the project's stream, or replaces its peer connection. The phone creates the
+  offer as the Beutl Web viewer does: receive-only VP8 video (VP9 profile 2 with `hdr`), Opus audio, and the
+  negotiated DataChannels `beutl-playback` (ID 0) and `beutl-control` (ID 1). The answer, the host's candidates and
+  its connection states arrive as `preview/signal`, tagged with the offer's `connectionId`; send the phone's
+  candidates with `preview/candidate`. The host uses the ICE servers the offer lists: on the same network none are
+  needed, and STUN finds most other paths (TURN credentials for the phone are b-editor/beutl-web#403). With `relayOnly` the host keeps to the relayed settings, as it does for a
+  TURN viewer of the Mobile Preview tab. Frames are rendered only while a stream is open; the phone's stream carries
+  no audio yet (#5546). `preview/close` ends the stream and keeps the playhead.
+- **Quality:** `preview/setQuality` with `background` while the picture is only a blurred backdrop, such as behind
+  the agent screen: 4 frames a second, at most 640 pixels on the longer side, 250 kbps (VP8) or 400 kbps (VP9 HDR).
+  `full` while the preview is shown: 30 frames a second up to 1920 pixels at 8 or 12 Mbps on a direct path, and 15
+  frames up to 1280 pixels at 2 or 4 Mbps through a TURN relay. A switch takes effect at the next frame, from a key
+  frame. Each phone's stream has its own encoder, and where viewers share one (the Mobile Preview tab), the
+  background settings apply only while every viewer asks for them, so a viewer in the background never lowers what
+  another viewer gets.
+- **Lifetime:** a playback ends when the phone closes the project (`projects/close`), when its session ends, or
+  when the project is no longer loaded on the host.
 
 ## Changing the protocol
 

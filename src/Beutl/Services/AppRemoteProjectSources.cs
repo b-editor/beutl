@@ -4,6 +4,7 @@ using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.PreviewStreaming;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 
@@ -13,27 +14,36 @@ namespace Beutl.Services;
 // agent runtime's turns and threads, and the thumbnails; the projects phones open, loaded in the background of the
 // current window; and the Agent tab hosts of the windows, which run what phones do to threads.
 internal sealed class AppRemoteProjectSources
-    : IRemoteProjectSources, IRemoteProjectLoader, IRemoteThreadSource, IRemoteAgentHosts, IDisposable
+    : IRemoteProjectSources, IRemoteProjectLoader, IRemoteThreadSource, IRemoteAgentHosts, IRemoteSceneSource, IDisposable
 {
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
     private readonly AgentRuntimeManager _agents;
     private readonly LoadedProjects _ledger;
+    private readonly SceneRenderServices _renderServices;
+    private readonly EditorConfig _editorConfig;
 
-    public AppRemoteProjectSources(BeutlApplication app, ViewConfig view, AgentRuntimeManager agents, LoadedProjects ledger)
+    // renderServices: what phones' scenes are rendered with, as the preview renders: the app's fonts and decoders, and
+    // its editor and proxy settings.
+    public AppRemoteProjectSources(BeutlApplication app, ViewConfig view, AgentRuntimeManager agents, LoadedProjects ledger,
+        SceneRenderServices renderServices, EditorConfig editorConfig)
     {
+        _renderServices = renderServices;
+        _editorConfig = editorConfig;
         _app = app;
         _ledger = ledger;
         _view = view;
         _agents = agents;
         _view.RecentProjects.CollectionChanged += OnListChanged;
-        _app.Projects.CollectionChanged += OnListChanged;
+        _app.Projects.CollectionChanged += OnProjectsChanged;
         _agents.ThreadActivityChanged += OnThreadActivityChanged;
         _agents.ThreadsChanged += OnProjectChanged;
         ProjectThumbnailService.Saved += OnProjectChanged;
     }
 
     public event Action<string?>? Changed;
+
+    public event Action<Project>? ProjectUnloaded;
 
     public Task<IReadOnlyList<string>> GetRecentProjectsAsync()
         => OnUIThreadAsync<IReadOnlyList<string>>(() => [.. _view.RecentProjects]);
@@ -93,6 +103,27 @@ internal sealed class AppRemoteProjectSources
             return new RemoteLoadedProject(joined, scenes, preview, lease);
         });
 
+    // A project any window has loaded, which a phone plays (#5544).
+    public Task<RemotePlaybackScene?> FindSceneAsync(string projectFile, string? scenePath, CancellationToken cancellationToken)
+        => Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var windows = _ledger.Current is { } current ? current.Services.Concat(_ledger.GetServicesOfOthers(current)) : [];
+            foreach (var (projects, _) in windows)
+            {
+                if (projects.Sessions.Find(projectFile) is not { } session) continue;
+                Project project = session.Project;
+                Scene? scene = scenePath is null
+                    ? ProjectViewState.FindSelectedScene(project) as Scene ?? project.Items.OfType<Scene>().FirstOrDefault()
+                    : project.Items.OfType<Scene>().FirstOrDefault(item => item.Uri?.LocalPath == scenePath);
+                if (scene is null)
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                        scenePath is null ? "The project has no scene." : "The project has no such scene.");
+                return new RemotePlaybackScene(scene, scene.Uri?.LocalPath ?? "", _renderServices, _editorConfig.ToneMappingMode.Value);
+            }
+            return (RemotePlaybackScene?)null;
+        }).GetTask();
+
     public Task<T> RunWithAgentHostAsync<T>(string? projectFile, bool requireLoaded,
         Func<IAgentWorkspaceHost, IEditorContext?, Task<T>> action, CancellationToken cancellationToken)
         => Dispatcher.UIThread.InvokeAsync(async () =>
@@ -136,6 +167,14 @@ internal sealed class AppRemoteProjectSources
 
     private void OnListChanged(object? sender, NotifyCollectionChangedEventArgs e) => Changed?.Invoke(null);
 
+    private void OnProjectsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        // A window removes a project from the list before it disposes it.
+        foreach (Project project in e.OldItems?.OfType<Project>() ?? [])
+            ProjectUnloaded?.Invoke(project);
+        Changed?.Invoke(null);
+    }
+
     private void OnThreadActivityChanged(string projectFile, Guid threadId) => Changed?.Invoke(projectFile);
 
     private void OnProjectChanged(string projectFile) => Changed?.Invoke(projectFile);
@@ -143,7 +182,7 @@ internal sealed class AppRemoteProjectSources
     public void Dispose()
     {
         _view.RecentProjects.CollectionChanged -= OnListChanged;
-        _app.Projects.CollectionChanged -= OnListChanged;
+        _app.Projects.CollectionChanged -= OnProjectsChanged;
         _agents.ThreadActivityChanged -= OnThreadActivityChanged;
         _agents.ThreadsChanged -= OnProjectChanged;
         ProjectThumbnailService.Saved -= OnProjectChanged;
