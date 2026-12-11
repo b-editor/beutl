@@ -439,6 +439,20 @@
           "type": "string"
         },
         "diagnosticKind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "cliMissing",
+            "authRequired",
+            "outdatedCli",
+            "rateLimited",
+            "mcpUnavailable",
+            "sessionUnavailable",
+            "generic",
+            null
+          ],
           "default": null
         },
         "threadId": {
@@ -3046,7 +3060,7 @@
       ]
     },
     "RemoteThreadSubscribed": {
-      "description": "The result of threads/subscribe. The first threads/event after it carries the latest turn so far, with replace set; live events follow.",
+      "description": "The result of threads/subscribe. The subscription's first threads/event carries the latest turn so far, with replace set, and can arrive before this result; live events follow. Handle the thread's events from the moment the request is sent.",
       "type": "object",
       "properties": {
         "isRunning": {

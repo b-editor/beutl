@@ -68,8 +68,9 @@ internal sealed class RemoteThreadStreams
     public async Task<RemoteThreadSubscribed> SubscribeAsync(RemoteSession session, RemoteThreadParams parameters,
         CancellationToken cancellationToken)
     {
+        // Counted before anything is read, so an unsubscribe sent after this request wins however long the read takes.
+        long generation = NextGeneration(session, ParseThreadId(parameters.ThreadId));
         var (file, threadId) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
-        long generation = NextGeneration(session, threadId);
         var subscription = new Subscription(session, threadId, _batchDelay);
         AgentThreadObservation observation;
         try
@@ -92,6 +93,12 @@ internal sealed class RemoteThreadStreams
             .Select(entry => entry.TurnId).OfType<Guid>().Select(id => id.ToString("D")).FirstOrDefault();
         bool running = _sources.GetActiveThreads().Any(thread => thread.ThreadId == threadId);
 
+        // A cancelled request leaves the subscription it would replace as it was.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            subscription.Dispose();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
         bool? kept = Keep(session, threadId, subscription, generation);
         if (kept != true)
         {
@@ -108,8 +115,7 @@ internal sealed class RemoteThreadStreams
 
     public Task<object?> UnsubscribeAsync(RemoteSession session, RemoteThreadParams parameters)
     {
-        if (!Guid.TryParse(parameters.ThreadId, out Guid threadId))
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
+        Guid threadId = ParseThreadId(parameters.ThreadId);
         Subscription? subscription = null;
         lock (_gate)
         {
@@ -143,6 +149,9 @@ internal sealed class RemoteThreadStreams
         // Binary data goes first, then the input if it is the larger part; then the texts are cut until the message,
         // measured as it is written with its escapes, fits.
         parts = [.. parts.Select(part => part with { Data = null })];
+        var withoutData = new RemoteToolOutput(parts, false, input);
+        if (WireSize(withoutData) <= MaxToolOutputBytes)
+            return withoutData;
         if (input is { } large && Encoding.UTF8.GetByteCount(large.GetRawText()) > MaxToolOutputBytes / 2)
             input = null;
         int texts = Math.Max(1, parts.Count(part => part.Text is not null));
@@ -248,6 +257,13 @@ internal sealed class RemoteThreadStreams
             if (Size(element) <= MaxEntryBytes)
                 return new RemoteTimelineEntry(element, IsCut: true);
         }
+        // A tool call still completes on the phone, its outputs left to threads/toolOutput.
+        if (entry is AgentToolCallCompleted { Outputs: not null } whole)
+        {
+            element = Serialize(whole with { Outputs = null });
+            if (Size(element) <= MaxEntryBytes)
+                return new RemoteTimelineEntry(element, IsCut: true);
+        }
         element = Serialize(new AgentErrorNotice(entry.ThreadId, entry.TurnId, entry.Timestamp,
             "This event is too large to show on the phone."));
         return new RemoteTimelineEntry(element, IsCut: true);
@@ -276,10 +292,13 @@ internal sealed class RemoteThreadStreams
         => await _catalog.FindAsync(projectId, cancellationToken).ConfigureAwait(false)
            ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
 
+    private static Guid ParseThreadId(string threadId)
+        => Guid.TryParse(threadId, out Guid id) ? id
+            : throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
+
     private async Task<(string File, Guid ThreadId)> FindThreadAsync(string projectId, string threadId, CancellationToken cancellationToken)
     {
-        if (!Guid.TryParse(threadId, out Guid id))
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
+        Guid id = ParseThreadId(threadId);
         string file = await FindProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<AgentThreadMetadata> threads = await _sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
         if (threads.All(thread => thread.Id != id))
@@ -287,37 +306,17 @@ internal sealed class RemoteThreadStreams
         return (file, id);
     }
 
+    // The session's state is dropped when it ends, from its first subscribe on, whether or not that subscribe finishes.
     private long NextGeneration(RemoteSession session, Guid threadId)
     {
+        bool first;
+        long next;
         lock (_gate)
         {
-            long next = _generations.GetValueOrDefault((session, threadId)) + 1;
+            first = _subscriptions.TryAdd(session, []);
+            next = _generations.GetValueOrDefault((session, threadId)) + 1;
             _generations[(session, threadId)] = next;
-            return next;
         }
-    }
-
-    // Keeps one subscription per thread and session; a new one replaces the one before. Null once the session ended, false
-    // when a later subscribe or unsubscribe of the thread came first.
-    private bool? Keep(RemoteSession session, Guid threadId, Subscription subscription, long generation)
-    {
-        Subscription? replaced = null;
-        bool first = false;
-        lock (_gate)
-        {
-            if (session.IsClosed)
-                return null;
-            if (_generations.GetValueOrDefault((session, threadId)) != generation)
-                return false;
-            if (!_subscriptions.TryGetValue(session, out var held))
-            {
-                _subscriptions[session] = held = [];
-                first = true;
-            }
-            held.Remove(threadId, out replaced);
-            held[threadId] = subscription;
-        }
-        replaced?.Dispose();
         if (first)
         {
             session.Closed += (_, _) => DisposeAll(session);
@@ -325,6 +324,35 @@ internal sealed class RemoteThreadStreams
             if (session.IsClosed)
                 DisposeAll(session);
         }
+        return next;
+    }
+
+    // The sessions anything is kept for.
+    internal int HeldSessions
+    {
+        get
+        {
+            lock (_gate)
+                return _subscriptions.Keys.Concat(_generations.Keys.Select(key => key.Session)).Distinct().Count();
+        }
+    }
+
+    // Keeps one subscription per thread and session; a new one replaces the one before. Null once the session ended, false
+    // when a later subscribe or unsubscribe of the thread came first.
+    private bool? Keep(RemoteSession session, Guid threadId, Subscription subscription, long generation)
+    {
+        Subscription? replaced;
+        lock (_gate)
+        {
+            // Its state is gone once it ended.
+            if (session.IsClosed || !_subscriptions.TryGetValue(session, out var held))
+                return null;
+            if (_generations.GetValueOrDefault((session, threadId)) != generation)
+                return false;
+            held.Remove(threadId, out replaced);
+            held[threadId] = subscription;
+        }
+        replaced?.Dispose();
         return true;
     }
 

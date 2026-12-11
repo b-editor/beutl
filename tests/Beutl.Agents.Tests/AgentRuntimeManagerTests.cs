@@ -286,6 +286,46 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task AnObserverStartingAsACompactionIsSavedGetsItsEndOnce()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-compaction-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var manager = new AgentRuntimeManager(bridge, store);
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Earlier turn", []);
+
+            var live = new System.Collections.Concurrent.ConcurrentQueue<AgentTimelineEvent>();
+            Task<AgentThreadObservation>? observing = null;
+            // Begins watching just after the compaction's end is saved, before it is announced.
+            store.ThreadsChanged += _ =>
+            {
+                if (observing is not null)
+                    return;
+                var saved = store.ReadTimelineAsync(project, thread.Id).GetAwaiter().GetResult();
+                if (!saved.OfType<AgentCompactionCompleted>().Any())
+                    return;
+                observing = manager.ObserveThreadAsync(project, thread.Id, live.Enqueue);
+                // Waits for it when nothing holds it back; held behind the save, it begins after it.
+                ((Task)observing).Wait(TimeSpan.FromSeconds(2));
+            };
+
+            await manager.CompactContextAsync(project, thread.Id, descriptor, [], s_callbacks);
+            Assert.That(observing, Is.Not.Null);
+            using var observation = await observing!.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(observation.Stored.Concat(live).OfType<AgentCompactionCompleted>().Count(), Is.EqualTo(1));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task AnIdleThreadMovesToAnotherPathOfItsProjectButNotDuringATurn()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-moved-");

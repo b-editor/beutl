@@ -149,14 +149,25 @@ public static class RemoteProtocolSchema
                 {
                     Type valueType = Nullable.GetUnderlyingType(context.TypeInfo.Type) ?? context.TypeInfo.Type;
                     if (valueType.IsEnum && node is not JsonObject { Count: > 0 })
+                        node = EnumSchema(valueType, nullable: valueType != context.TypeInfo.Type);
+
+                    // A nullable enum member gets no call of its own, only its default: name its values here.
+                    if (node is JsonObject { } holder && holder["properties"] is JsonObject members)
                     {
-                        var names = new JsonArray([.. Enum.GetNames(valueType).Select(name => (JsonNode?)JsonNamingPolicy.CamelCase.ConvertName(name))]);
-                        if (valueType != context.TypeInfo.Type) names.Add(null);
-                        node = new JsonObject
+                        foreach (JsonPropertyInfo member in context.TypeInfo.Properties)
                         {
-                            ["type"] = valueType != context.TypeInfo.Type ? new JsonArray("string", "null") : "string",
-                            ["enum"] = names,
-                        };
+                            if (Nullable.GetUnderlyingType(member.PropertyType) is { IsEnum: true } enumType
+                                && members[member.Name] is JsonObject unnamed && !unnamed.ContainsKey("type") && !unnamed.ContainsKey("enum"))
+                            {
+                                JsonObject constrained = EnumSchema(enumType, nullable: true);
+                                foreach (var (key, value) in unnamed.ToArray())
+                                {
+                                    unnamed.Remove(key);
+                                    constrained[key] = value;
+                                }
+                                members[member.Name] = constrained;
+                            }
+                        }
                     }
                 }
 
@@ -178,6 +189,18 @@ public static class RemoteProtocolSchema
             options.MakeReadOnly();
         }
         return options.GetJsonSchemaAsNode(type, exporter);
+    }
+
+    // Enums written through a converter as camelCase names.
+    private static JsonObject EnumSchema(Type enumType, bool nullable)
+    {
+        var names = new JsonArray([.. Enum.GetNames(enumType).Select(name => (JsonNode?)JsonNamingPolicy.CamelCase.ConvertName(name))]);
+        if (nullable) names.Add(null);
+        return new JsonObject
+        {
+            ["type"] = nullable ? new JsonArray("string", "null") : "string",
+            ["enum"] = names,
+        };
     }
 
     private static void OmitNullsFromRequired(JsonObject schema)

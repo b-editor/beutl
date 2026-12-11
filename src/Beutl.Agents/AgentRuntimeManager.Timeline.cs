@@ -151,6 +151,22 @@ public sealed partial class AgentRuntimeManager
         }
     }
 
+    // Stores an event outside the stream of runtime events and publishes it in order with observers beginning to watch,
+    // so an observer gets it once: in its stored events or live.
+    private Task<T> StoreAndPublishAsync<T>(Func<Task<T>> store, AgentTimelineEvent entry, ActiveTurn turn)
+        => InTimelineAsync(async () =>
+        {
+            T result = await store().ConfigureAwait(false);
+            PublishTimeline(entry, turn);
+            return result;
+        });
+
+    private static async Task<bool> StoreAsync(Task store)
+    {
+        await store.ConfigureAwait(false);
+        return true;
+    }
+
     private void PublishTimeline(AgentTimelineEvent entry, ActiveTurn? turn)
     {
         NotifyObservers(entry);

@@ -63,7 +63,7 @@ public sealed record RemoteThreadHistory(
     [property: Description("The position of the first event; pass it as before for the page before this one.")] int Start,
     [property: Description("Older events exist.")] bool HasMore);
 
-[Description("The result of threads/subscribe. The first threads/event after it carries the latest turn so far, with replace set; live events follow.")]
+[Description("The result of threads/subscribe. The subscription's first threads/event carries the latest turn so far, with replace set, and can arrive before this result; live events follow. Handle the thread's events from the moment the request is sent.")]
 public sealed record RemoteThreadSubscribed(
     [property: Description("A turn runs in the thread now.")] bool IsRunning,
     [property: Description("The latest turn's ID, absent when the thread has no turn yet.")] string? TurnId = null);

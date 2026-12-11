@@ -331,7 +331,10 @@ the form the desktop stores them (`src/Beutl.Agents/AgentTimeline.cs`), each wra
   cannot hold them (`isComplete: false`).
 - **Reconnects:** a session that resumes gets every event it missed from the session layer. After `resumed: false`,
   call `threads/subscribe` again (and `threads/history` for the newest page) and replace the turns it returns by
-  their turn ID. Events carry no sequence numbers: a turn is the unit a phone replaces, since the desktop compacts a
+  their turn ID. More turns than a page holds may have ended meanwhile: while `hasMore` is set and the page does not
+  reach a turn you already have, ask for the page before it (`before: start`). A page that begins inside a turn holds
+  only its end; collect the rest of that turn from the page before before you replace your copy. Events carry no
+  sequence numbers: a turn is the unit a phone replaces, since the desktop compacts a
   turn's deltas into its messages once the turn ends.
 - A session's subscriptions end with the session, or with `threads/unsubscribe`.
 
