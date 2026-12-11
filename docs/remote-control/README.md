@@ -291,10 +291,12 @@ The project list the app opens on: the host's recent projects, most recent first
 agent's `open_project` does while the window shows another project, and in the background too when the window shows
 none. The window's project, tabs and last opened project stay as they are. If the project is loaded already, shown
 or opened by another phone, the phone joins it as it is (`joined: true`). The result carries the project's entry, its
-scenes, the scene to preview (the one it opens on) and its agent threads.
+scenes, the scene to preview (the one it opens on) and its agent threads that are not archived, at most 100
+(`moreThreads` says there are more).
 
 The project stays loaded while a phone has it open, an agent turn runs in it, or the window shows it. A phone leaves
-it with `projects/close`, or when its session ends (the resume window has passed). Once none of those holds, the host
+it with `projects/close`, or when its session ends (the resume window has passed); a close sent while the open is
+still loading counts too, and an open that fails or is cancelled holds nothing. Once none of those holds, the host
 saves and unloads it after its idle timeout (Settings, "Unload idle projects"), so a phone that reconnects within
 that time finds it still loaded.
 
