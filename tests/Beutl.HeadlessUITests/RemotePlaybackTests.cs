@@ -303,6 +303,9 @@ public sealed class RemotePlaybackTests
             var change = await harness.WaitForChangeAsync(state => state.Duration == 2.0);
             Assert.That(change.Position, Is.EqualTo(last.ToSeconds()).Within(1e-9));
             await WaitForFrameAsync(frames, frame => frame.Time == last);
+            var stepped = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Step, new RemotePlaybackStepParams(id, -1));
+            Assert.That(stepped.Position, Is.EqualTo(MediaTime.FromFrames(58, new Rational(30)).ToSeconds()).Within(1e-9),
+                "stepping starts from the frame the phone shows");
         }
         finally
         {

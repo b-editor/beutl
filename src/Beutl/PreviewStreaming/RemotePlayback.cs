@@ -320,7 +320,15 @@ internal sealed class RemotePlayback : IAsyncDisposable
     private void OnFrameSizeChanged(object? sender, PropertyValueChangedEventArgs<PixelSize> e) => Changed();
 
     // A shorter scene can end before the paused playhead, which then shows its new last frame.
-    private void OnDurationChanged(object? sender, PropertyValueChangedEventArgs<MediaTime> e) => Changed();
+    private void OnDurationChanged(object? sender, PropertyValueChangedEventArgs<MediaTime> e)
+    {
+        // Kept there, so stepping starts from it and a longer scene later does not move it back.
+        lock (_gate)
+        {
+            if (!_playing) _anchor = PositionLocked();
+        }
+        Changed();
+    }
 
     private void Wake()
     {
