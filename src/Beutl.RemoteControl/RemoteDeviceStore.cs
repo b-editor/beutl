@@ -124,19 +124,22 @@ public sealed class RemoteDeviceStore
         Directory.CreateDirectory(_directory);
         // A name of its own, so two processes writing at once do not write into one file.
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        using (var stream = new FileStream(temporary, new FileStreamOptions
+        try
         {
-            Mode = FileMode.Create,
-            Access = FileAccess.Write,
-            UnixCreateMode = secret && !OperatingSystem.IsWindows() ? UnixFileMode.UserRead | UnixFileMode.UserWrite : null,
-        }))
-        {
-            stream.Write(contents);
+            using (var stream = new FileStream(temporary, new FileStreamOptions
+            {
+                Mode = FileMode.Create,
+                Access = FileAccess.Write,
+                UnixCreateMode = secret && !OperatingSystem.IsWindows() ? UnixFileMode.UserRead | UnixFileMode.UserWrite : null,
+            }))
+            {
+                stream.Write(contents);
+            }
+            File.Move(temporary, path, overwrite: true);
         }
-        try { File.Move(temporary, path, overwrite: true); }
         catch
         {
-            // A failed write is retried; leave no temporary file behind for each attempt.
+            // A failed write is retried, as on a full disk; leave no temporary file behind for each attempt.
             File.Delete(temporary);
             throw;
         }

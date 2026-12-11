@@ -203,6 +203,7 @@ public sealed class RemoteDesktopHostTests
         Assert.That(desktop.PublicKey, Is.Null);
         Assert.That(desktop.Status, Is.Not.EqualTo(RemoteRelayStatus.Online));
         Assert.That(relay.Connections, Is.Zero);
+        Assert.That(Directory.GetFiles(_directory, "*.tmp"), Is.Empty, "failed attempts leave no temporary files");
 
         // Once the key can be written, the next attempt connects.
         Directory.Delete(Path.Combine(_directory, "identity.key"));
