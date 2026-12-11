@@ -83,9 +83,9 @@ public static class RemoteProtocolSchema
         typeof(RemotePreviewCandidateParams),
         typeof(RemotePreviewQualityParams),
         typeof(RemotePreviewSignal),
-        typeof(RemoteTimelineClipKind),
+        typeof(RemoteTimelineElementKind),
         typeof(RemoteTimelineParams),
-        typeof(RemoteTimelineClip),
+        typeof(RemoteTimelineElement),
         typeof(RemoteTimelineTrack),
         typeof(RemoteTimelineOverview),
     ];

@@ -29,7 +29,7 @@ public sealed class RemoteTimelineTests
     }
 
     [AvaloniaTest]
-    public async Task A_phone_gets_the_tracks_and_clips_of_the_scene_and_each_change_follows()
+    public async Task A_phone_gets_the_tracks_and_elements_of_the_scene_and_each_change_follows()
     {
         var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-timeline", 160, 90, duration: MediaTime.FromSeconds(10));
         try
@@ -55,30 +55,30 @@ public sealed class RemoteTimelineTests
                 Assert.That(overview.Scene, Is.EqualTo(scene.Uri!.LocalPath));
                 Assert.That(overview.Duration, Is.EqualTo(10.0).Within(1e-9));
                 Assert.That(overview.FrameRate, Is.EqualTo("30/1"));
-                Assert.That(overview.ClipCount, Is.EqualTo(3));
+                Assert.That(overview.ElementCount, Is.EqualTo(3));
                 Assert.That(overview.IsTruncated, Is.False);
                 Assert.That(overview.Tracks.Select(track => (track.Index, track.Name)), Is.EqualTo(new[] { (0, ""), (2, "Shapes") }));
-                Assert.That(overview.Tracks[0].Clips.Single(), Is.EqualTo(new RemoteTimelineClip(
-                    title.Id.Value.ToString(), "Title", 1.0, 2.0, RemoteTimelineClipKind.Text, "#123456", true)));
-                Assert.That(overview.Tracks[1].Clips.Select(clip => (clip.Id, clip.Start, clip.Kind, clip.IsEnabled)), Is.EqualTo(new[]
+                Assert.That(overview.Tracks[0].Elements.Single(), Is.EqualTo(new RemoteTimelineElement(
+                    title.Id.Value.ToString(), "Title", 1.0, 2.0, RemoteTimelineElementKind.Text, "#123456", true)));
+                Assert.That(overview.Tracks[1].Elements.Select(element => (element.Id, element.Start, element.Kind, element.IsEnabled)), Is.EqualTo(new[]
                 {
-                    (box.Id.Value.ToString(), 0.0, RemoteTimelineClipKind.Shape, true),
-                    (music.Id.Value.ToString(), 6.0, RemoteTimelineClipKind.Audio, false),
+                    (box.Id.Value.ToString(), 0.0, RemoteTimelineElementKind.Shape, true),
+                    (music.Id.Value.ToString(), 6.0, RemoteTimelineElementKind.Audio, false),
                 }));
             });
 
             // A name is the editor's alone and raises no Edited, yet the phone hears of it.
             title.Name.Value = "Opening";
-            await harness.WaitForChangeAsync(change => Clip(change, title)?.Name == "Opening");
+            await harness.WaitForChangeAsync(change => SentElement(change, title)?.Name == "Opening");
 
             box.Start.Value = MediaTime.FromSeconds(3);
-            await harness.WaitForChangeAsync(change => Clip(change, box)?.Start == 3.0);
+            await harness.WaitForChangeAsync(change => SentElement(change, box)?.Start == 3.0);
 
             scene.Layers.Single(layer => layer.ZIndex.Value == 2).Name.Value = "Boxes";
             await harness.WaitForChangeAsync(change => change.Tracks.Any(track => track.Name == "Boxes"));
 
             scene.Children.Remove(title);
-            var removed = await harness.WaitForChangeAsync(change => change.ClipCount == 2);
+            var removed = await harness.WaitForChangeAsync(change => change.ElementCount == 2);
             Assert.That(removed.Tracks.Select(track => track.Index), Is.EqualTo(new[] { 2 }));
         }
         finally
@@ -106,13 +106,13 @@ public sealed class RemoteTimelineTests
             for (int frame = 1; frame <= 200; frame++)
                 box.Start.Value = MediaTime.FromFrames(frame, new Rational(30));
 
-            var change = await harness.WaitForChangeAsync(overview => Clip(overview, box)?.Start == MediaTime.FromFrames(200, new Rational(30)).ToSeconds());
+            var change = await harness.WaitForChangeAsync(overview => SentElement(overview, box)?.Start == MediaTime.FromFrames(200, new Rational(30)).ToSeconds());
             await Task.Delay(800);
             Assert.Multiple(() =>
             {
                 Assert.That(harness.Changes, Has.Count.EqualTo(1), "one change for the burst");
                 Assert.That(watch.Builds - builds, Is.LessThanOrEqualTo(2), "the scene is read once per burst, not per edit");
-                Assert.That(change.ClipCount, Is.EqualTo(1));
+                Assert.That(change.ElementCount, Is.EqualTo(1));
             });
         }
         finally
@@ -152,7 +152,7 @@ public sealed class RemoteTimelineTests
     }
 
     [AvaloniaTest]
-    public async Task A_huge_scene_is_cut_to_the_clips_that_start_first_and_fits_one_message()
+    public async Task A_huge_scene_is_cut_to_the_elements_that_start_first_and_fits_one_message()
     {
         var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-timeline-huge", 160, 90, duration: MediaTime.FromSeconds(3000));
         try
@@ -167,15 +167,15 @@ public sealed class RemoteTimelineTests
 
             var overview = await harness.SubscribeAsync(id);
 
-            var clips = overview.Tracks.SelectMany(track => track.Clips).OrderBy(clip => clip.Start).ToArray();
+            var elements = overview.Tracks.SelectMany(track => track.Elements).OrderBy(element => element.Start).ToArray();
             Assert.Multiple(() =>
             {
-                Assert.That(overview.ClipCount, Is.EqualTo(count));
+                Assert.That(overview.ElementCount, Is.EqualTo(count));
                 Assert.That(overview.IsTruncated, Is.True);
-                Assert.That(clips, Is.Not.Empty);
-                Assert.That(clips.Select(clip => clip.Start), Is.EqualTo(Enumerable.Range(0, clips.Length).Select(index => (double)index)),
-                    "the clips that start first");
-                Assert.That(clips.All(clip => clip.Name.Length == RemoteTimelineWatch.MaxNameLength && clip.Kind == RemoteTimelineClipKind.Other));
+                Assert.That(elements, Is.Not.Empty);
+                Assert.That(elements.Select(element => element.Start), Is.EqualTo(Enumerable.Range(0, elements.Length).Select(index => (double)index)),
+                    "the elements that start first");
+                Assert.That(elements.All(element => element.Name.Length == RemoteTimelineWatch.MaxNameLength && element.Kind == RemoteTimelineElementKind.Other));
                 Assert.That(JsonSerializer.SerializeToUtf8Bytes(overview, RemoteJson.Options).Length,
                     Is.LessThanOrEqualTo(RemoteTimelineWatch.MaxOverviewBytes));
             });
@@ -190,12 +190,12 @@ public sealed class RemoteTimelineTests
     public void Names_outside_ASCII_are_measured_as_sent()
     {
         // The protocol's options escape them, so a character can take six bytes.
-        var clips = Enumerable.Range(0, 20_000)
-            .Select(index => new RemoteTimelineClipSnapshot(Guid.NewGuid(), new string('字', RemoteTimelineWatch.MaxNameLength),
-                MediaTime.FromSeconds(index), MediaTime.FromSeconds(1), index % 50, RemoteTimelineClipKind.Text, Colors.Teal, true))
+        var elements = Enumerable.Range(0, 20_000)
+            .Select(index => new RemoteTimelineElementSnapshot(Guid.NewGuid(), new string('字', RemoteTimelineWatch.MaxNameLength),
+                MediaTime.FromSeconds(index), MediaTime.FromSeconds(1), index % 50, RemoteTimelineElementKind.Text, Colors.Teal, true))
             .ToArray();
         var scene = new RemoteTimelineSnapshot("/scene.scene", MediaTime.Zero, MediaTime.FromSeconds(20_000), new Rational(30),
-            clips, new Dictionary<int, string> { [3] = new('層', RemoteTimelineWatch.MaxNameLength) });
+            elements, new Dictionary<int, string> { [3] = new('層', RemoteTimelineWatch.MaxNameLength) });
 
         var (overview, bytes) = RemoteTimelineWatch.Compose("p", scene, RemoteTimelineWatch.MaxOverviewBytes);
 
@@ -203,8 +203,8 @@ public sealed class RemoteTimelineTests
         {
             Assert.That(bytes, Has.Length.LessThanOrEqualTo(RemoteTimelineWatch.MaxOverviewBytes));
             Assert.That(overview.IsTruncated, Is.True);
-            Assert.That(overview.ClipCount, Is.EqualTo(20_000));
-            Assert.That(overview.Tracks.Sum(track => track.Clips.Count), Is.GreaterThan(0));
+            Assert.That(overview.ElementCount, Is.EqualTo(20_000));
+            Assert.That(overview.Tracks.Sum(track => track.Elements.Count), Is.GreaterThan(0));
         });
     }
 
@@ -240,8 +240,8 @@ public sealed class RemoteTimelineTests
         }
     }
 
-    private static RemoteTimelineClip? Clip(RemoteTimelineOverview overview, Element element)
-        => overview.Tracks.SelectMany(track => track.Clips).FirstOrDefault(clip => clip.Id == element.Id.Value.ToString());
+    private static RemoteTimelineElement? SentElement(RemoteTimelineOverview overview, Element element)
+        => overview.Tracks.SelectMany(track => track.Elements).FirstOrDefault(sent => sent.Id == element.Id.Value.ToString());
 
     private static Element CreateElement(Beutl.Engine.EngineObject? obj, string name, int track, double start, double length)
     {

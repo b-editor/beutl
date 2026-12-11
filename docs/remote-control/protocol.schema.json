@@ -4002,36 +4002,36 @@
         "maxSize"
       ]
     },
-    "RemoteTimelineClip": {
-      "description": "A clip on a track.",
+    "RemoteTimelineElement": {
+      "description": "An element on a track.",
       "type": "object",
       "properties": {
         "id": {
-          "description": "The clip's ID, a GUID.",
+          "description": "The element's ID, a GUID.",
           "type": "string"
         },
         "name": {
-          "description": "The clip's name; empty when the user gave it none. At most 200 characters.",
+          "description": "The element's name; empty when the user gave it none. At most 200 characters.",
           "type": "string"
         },
         "start": {
-          "description": "Where the clip starts, in seconds from the scene's start; negative when it starts before it.",
+          "description": "Where the element starts, in seconds from the scene's start; negative when it starts before it.",
           "type": "number"
         },
         "length": {
-          "description": "The clip's length in seconds.",
+          "description": "The element's length in seconds.",
           "type": "number"
         },
         "kind": {
-          "description": "What the clip shows or plays.",
-          "$ref": "#/$defs/RemoteTimelineClipKind"
+          "description": "What the element shows or plays.",
+          "$ref": "#/$defs/RemoteTimelineElementKind"
         },
         "color": {
-          "description": "The clip's color on the desktop's timeline, as \"#RRGGBB\".",
+          "description": "The element's color on the desktop's timeline, as \"#RRGGBB\".",
           "type": "string"
         },
         "isEnabled": {
-          "description": "False when the clip is turned off: it neither draws nor plays.",
+          "description": "False when the element is turned off: it neither draws nor plays.",
           "type": "boolean"
         }
       },
@@ -4045,7 +4045,7 @@
         "isEnabled"
       ]
     },
-    "RemoteTimelineClipKind": {
+    "RemoteTimelineElementKind": {
       "enum": [
         "video",
         "audio",
@@ -4096,7 +4096,7 @@
           "type": "string"
         },
         "tracks": {
-          "description": "The tracks that have clips, by index.",
+          "description": "The tracks that have elements, by index.",
           "type": "array",
           "items": {
             "type": "object",
@@ -4109,38 +4109,38 @@
                 "description": "The layer's name; empty when the user gave it none.",
                 "type": "string"
               },
-              "clips": {
-                "description": "The layer's clips, by start time.",
+              "elements": {
+                "description": "The layer's elements, by start time.",
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
                     "id": {
-                      "description": "The clip's ID, a GUID.",
+                      "description": "The element's ID, a GUID.",
                       "type": "string"
                     },
                     "name": {
-                      "description": "The clip's name; empty when the user gave it none. At most 200 characters.",
+                      "description": "The element's name; empty when the user gave it none. At most 200 characters.",
                       "type": "string"
                     },
                     "start": {
-                      "description": "Where the clip starts, in seconds from the scene's start; negative when it starts before it.",
+                      "description": "Where the element starts, in seconds from the scene's start; negative when it starts before it.",
                       "type": "number"
                     },
                     "length": {
-                      "description": "The clip's length in seconds.",
+                      "description": "The element's length in seconds.",
                       "type": "number"
                     },
                     "kind": {
-                      "description": "What the clip shows or plays.",
-                      "$ref": "#/$defs/RemoteTimelineClipKind"
+                      "description": "What the element shows or plays.",
+                      "$ref": "#/$defs/RemoteTimelineElementKind"
                     },
                     "color": {
-                      "description": "The clip's color on the desktop's timeline, as \"#RRGGBB\".",
+                      "description": "The element's color on the desktop's timeline, as \"#RRGGBB\".",
                       "type": "string"
                     },
                     "isEnabled": {
-                      "description": "False when the clip is turned off: it neither draws nor plays.",
+                      "description": "False when the element is turned off: it neither draws nor plays.",
                       "type": "boolean"
                     }
                   },
@@ -4159,16 +4159,16 @@
             "required": [
               "index",
               "name",
-              "clips"
+              "elements"
             ]
           }
         },
-        "clipCount": {
-          "description": "How many clips the scene has, including any left out.",
+        "elementCount": {
+          "description": "How many elements the scene has, including any left out.",
           "type": "integer"
         },
         "isTruncated": {
-          "description": "Clips were left out to fit one message: tracks carry the clips that start first.",
+          "description": "Elements were left out to fit one message: tracks carry the elements that start first.",
           "type": "boolean"
         }
       },
@@ -4178,7 +4178,7 @@
         "duration",
         "frameRate",
         "tracks",
-        "clipCount",
+        "elementCount",
         "isTruncated"
       ]
     },
@@ -4204,7 +4204,7 @@
       ]
     },
     "RemoteTimelineTrack": {
-      "description": "A track (a layer) of the timeline and its clips.",
+      "description": "A track (a layer) of the timeline and its elements.",
       "type": "object",
       "properties": {
         "index": {
@@ -4215,38 +4215,38 @@
           "description": "The layer's name; empty when the user gave it none.",
           "type": "string"
         },
-        "clips": {
-          "description": "The layer's clips, by start time.",
+        "elements": {
+          "description": "The layer's elements, by start time.",
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "id": {
-                "description": "The clip's ID, a GUID.",
+                "description": "The element's ID, a GUID.",
                 "type": "string"
               },
               "name": {
-                "description": "The clip's name; empty when the user gave it none. At most 200 characters.",
+                "description": "The element's name; empty when the user gave it none. At most 200 characters.",
                 "type": "string"
               },
               "start": {
-                "description": "Where the clip starts, in seconds from the scene's start; negative when it starts before it.",
+                "description": "Where the element starts, in seconds from the scene's start; negative when it starts before it.",
                 "type": "number"
               },
               "length": {
-                "description": "The clip's length in seconds.",
+                "description": "The element's length in seconds.",
                 "type": "number"
               },
               "kind": {
-                "description": "What the clip shows or plays.",
-                "$ref": "#/$defs/RemoteTimelineClipKind"
+                "description": "What the element shows or plays.",
+                "$ref": "#/$defs/RemoteTimelineElementKind"
               },
               "color": {
-                "description": "The clip's color on the desktop's timeline, as \"#RRGGBB\".",
+                "description": "The element's color on the desktop's timeline, as \"#RRGGBB\".",
                 "type": "string"
               },
               "isEnabled": {
-                "description": "False when the clip is turned off: it neither draws nor plays.",
+                "description": "False when the element is turned off: it neither draws nor plays.",
                 "type": "boolean"
               }
             },
@@ -4265,7 +4265,7 @@
       "required": [
         "index",
         "name",
-        "clips"
+        "elements"
       ]
     },
     "RemoteToolOutput": {
