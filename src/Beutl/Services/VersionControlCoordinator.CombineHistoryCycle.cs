@@ -10,14 +10,24 @@ internal partial class VersionControlCoordinator
     private const string CombineProjectChangedMessage =
         "The open project changed while combining the history was being prepared.";
 
-    // Asks with the preview still being computed: the confirmation shows it once it is ready, and
-    // only then can it be accepted.
-    internal Func<Task<CombineHistoryPreview>, CancellationToken, Task<bool>> ConfirmCombineHistoryAsync
+    // What combining the history up to sha would do. Only the first preview of a combine fetches;
+    // moving the picked snapshot afterwards reads the refs that fetch left.
+    public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
+        string sha,
+        bool fetch,
+        CancellationToken cancellationToken = default)
     {
-        get;
-        set;
+        GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
+        return RunOnUiThreadAsync(async () =>
+        {
+            using OperationLease operation = await BeginOperationAsync(cancellationToken);
+            return await GetTrackedBackend().ExecuteExclusiveAsync(
+                service => service.PreviewCombineHistoryAsync(sha, fetch, null, operation.CancellationToken),
+                operation.CancellationToken);
+        });
     }
 
+    // The history list's combine mode is the confirmation, so this combines at once.
     public Task<RemoteOpResult> CombineHistoryAsync(
         string sha,
         IProgress<string>? progress,
@@ -27,62 +37,29 @@ internal partial class VersionControlCoordinator
         return RunOnUiThreadAsync(() => RunCombineHistoryCycleAsync(sha, progress, cancellationToken));
     }
 
-    // The preview fetches and the confirmation waits with the project open. The local rewrite runs
-    // with the project closed and nothing that can stall; the pushes run after it has reopened.
+    // The local rewrite runs with the project closed and nothing that can stall; the pushes run after
+    // it has reopened, and they fetch first.
     private async Task<RemoteOpResult> RunCombineHistoryCycleAsync(
         string sha,
         IProgress<string>? progress,
         CancellationToken cancellationToken)
     {
-        CombineHistoryPreview preview;
-        CancellationTokenSource? confirmationCancellation = null;
         try
         {
-            confirmationCancellation = CreateProjectServiceEpochCancellation(cancellationToken);
-            CombineHistoryPreview? confirmed = await ConfirmCombineHistoryWithPreviewAsync(
-                sha,
-                progress,
-                confirmationCancellation.Token);
-            if (confirmed is null)
+            // Without a fetch, this only tells whether an earlier combine still has pushes to finish.
+            CombineHistoryPreview preview;
+            using (OperationLease operation = await BeginOperationAsync(cancellationToken, lifecycle: true))
             {
-                return new RemoteOpResult.Failed(string.Empty);
+                preview = await GetTrackedBackend().ExecuteExclusiveAsync(
+                    service => service.PreviewCombineHistoryAsync(sha, false, null, operation.CancellationToken),
+                    operation.CancellationToken);
             }
 
-            preview = confirmed;
-        }
-        catch (GitOperationException ex)
-        {
-            _logger.LogWarning(ex, "Fetching before combining the history failed.");
-            return GitCliVersionControlService.MapRemoteFailure(ex);
-        }
-        catch (OperationCanceledException)
-            when (confirmationCancellation?.IsCancellationRequested == true
-                  && !cancellationToken.IsCancellationRequested)
-        {
-            return new RemoteOpResult.Failed(CombineProjectChangedMessage);
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException or VersionControlLifecycleUnavailableException)
-        {
-            _logger.LogInformation(ex, "Skipped combining the history because the project changed before confirmation.");
-            return new RemoteOpResult.Failed(CombineProjectChangedMessage);
-        }
-        catch (InvalidOperationException ex) when (ex is not VersionControlConflictedException)
-        {
-            _logger.LogWarning(ex, "Combining the history failed before confirmation.");
-            return new RemoteOpResult.Failed(ex.Message);
-        }
-        finally
-        {
-            confirmationCancellation?.Dispose();
-        }
+            if (!preview.HasChanges)
+            {
+                return new RemoteOpResult.Failed(Strings.VersionControl_CombineHistoryNothingToCombine);
+            }
 
-        if (!preview.HasChanges)
-        {
-            return new RemoteOpResult.Failed(Strings.VersionControl_CombineHistoryNothingToCombine);
-        }
-
-        try
-        {
             if (!preview.ResumesPendingPush)
             {
                 progress?.Report(Strings.VersionControl_CombiningHistory);
@@ -92,10 +69,10 @@ internal partial class VersionControlCoordinator
                 }
             }
 
-            using OperationLease operation = await BeginOperationAsync(cancellationToken);
+            using OperationLease publish = await BeginOperationAsync(cancellationToken);
             return await GetTrackedBackend().ExecuteExclusiveAsync(
-                service => service.PublishCombinedHistoryAsync(progress, operation.CancellationToken),
-                operation.CancellationToken);
+                service => service.PublishCombinedHistoryAsync(progress, publish.CancellationToken),
+                publish.CancellationToken);
         }
         catch (Exception ex) when (ex is ObjectDisposedException or VersionControlLifecycleUnavailableException)
         {
@@ -107,67 +84,6 @@ internal partial class VersionControlCoordinator
             _logger.LogWarning(ex, "Combining the history failed.");
             return new RemoteOpResult.Failed(ex.Message);
         }
-    }
-
-    // Returns the preview the user accepted, or null when they declined. A preview that failed ends
-    // the confirmation and is reported by throwing.
-    private async Task<CombineHistoryPreview?> ConfirmCombineHistoryWithPreviewAsync(
-        string sha,
-        IProgress<string>? progress,
-        CancellationToken cancellationToken)
-    {
-        using var previewCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Task<CombineHistoryPreview> preview = PreviewCombineHistoryAsync(sha, progress, previewCancellation.Token);
-        bool confirmed;
-        try
-        {
-            confirmed = await ConfirmCombineHistoryAsync(preview, cancellationToken);
-        }
-        catch
-        {
-            await previewCancellation.CancelAsync();
-            await ObserveAsync(preview);
-            throw;
-        }
-
-        if (confirmed)
-        {
-            return await preview;
-        }
-
-        if (!preview.IsCompleted)
-        {
-            await previewCancellation.CancelAsync();
-            await ObserveAsync(preview);
-            return null;
-        }
-
-        // The confirmation closes when the preview fails, and the failure is the reason.
-        await preview;
-        return null;
-
-        static async Task ObserveAsync(Task task)
-        {
-            try
-            {
-                await task;
-            }
-            catch
-            {
-            }
-        }
-    }
-
-    private async Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
-        string sha,
-        IProgress<string>? progress,
-        CancellationToken cancellationToken)
-    {
-        using OperationLease operation = await BeginOperationAsync(cancellationToken, lifecycle: true);
-        IProjectVersionControlBackend ownedService = GetTrackedBackend();
-        return await ownedService.ExecuteExclusiveAsync(
-            service => service.PreviewCombineHistoryAsync(sha, progress, cancellationToken),
-            cancellationToken);
     }
 
     // Returns null once the local history is combined and the project is open again.

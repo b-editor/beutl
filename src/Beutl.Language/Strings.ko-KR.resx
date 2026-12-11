@@ -3080,26 +3080,26 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
     <value>여기까지 합치기</value>
   </data>
-  <data name="VersionControl_CombineHistory" xml:space="preserve">
-    <value>기록 합치기</value>
-  </data>
   <data name="VersionControl_CombineHistoryConfirm" xml:space="preserve">
     <value>합치기</value>
   </data>
   <data name="VersionControl_CombineHistoryCalculating" xml:space="preserve">
-    <value>스냅샷과 확보할 수 있는 미디어를 계산하는 중…</value>
+    <value>계산 중…</value>
   </data>
-  <data name="VersionControl_CombineHistoryConfirmationFormat" xml:space="preserve">
-    <value>{1}까지의 스냅샷 {0}개가 하나로 합쳐집니다.</value>
+  <data name="VersionControl_CombineHistoryHeaderFormat" xml:space="preserve">
+    <value>이 스냅샷 {0}개가 하나로 합쳐집니다</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingFreed" xml:space="preserve">
+    <value>확보되는 미디어 저장 공간이 없습니다</value>
   </data>
   <data name="VersionControl_CombineHistoryFreedFormat" xml:space="preserve">
-    <value>약 {0}을(를) 확보할 수 있습니다.</value>
+    <value>약 {0}을(를) 확보할 수 있습니다</value>
   </data>
   <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
     <value>없어지는 태그: {0}</value>
   </data>
   <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
-    <value>프로젝트를 닫았다가 다시 열며 실행 취소 기록이 지워집니다.</value>
+    <value>프로젝트를 닫았다가 다시 엽니다. 실행 취소 기록이 지워집니다.</value>
   </data>
   <data name="VersionControl_CombineHistoryNothingToCombine" xml:space="preserve">
     <value>이 스냅샷 이전에는 아무것도 없어 합칠 것이 없습니다.</value>

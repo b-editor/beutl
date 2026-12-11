@@ -85,9 +85,10 @@ internal sealed partial class GitCliVersionControlService
 
         public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
             string sha,
+            bool fetch,
             IProgress<string>? progress,
             CancellationToken cancellationToken)
-            => _service.PreviewCombineHistoryCoreAsync(sha, progress, cancellationToken);
+            => _service.PreviewCombineHistoryCoreAsync(sha, fetch, progress, cancellationToken);
 
         public Task CombineHistoryAsync(string sha, CancellationToken cancellationToken)
             => _service.CombineHistoryCoreAsync(sha, cancellationToken);

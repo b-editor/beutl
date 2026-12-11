@@ -27,6 +27,17 @@ internal sealed partial class VersionControlHistoryView : UserControl
             return;
         }
 
+        // In the combine mode a click picks where the combined snapshots end instead.
+        if (viewModel.IsCombining.Value)
+        {
+            if (listBox.SelectedItem is VersionControlCommitViewModel picked)
+            {
+                viewModel.MoveCombineBoundary(picked);
+            }
+
+            return;
+        }
+
         if (listBox.SelectedItem is VersionControlCommitViewModel commit)
         {
             if (DrillDownOnSelection)
@@ -78,6 +89,7 @@ internal sealed partial class VersionControlHistoryView : UserControl
             || !IsEffectivelyVisible
             || DataContext is not VersionControlTabViewModel viewModel
             || viewModel.ShowingDetail.Value
+            || viewModel.IsCombining.Value
             || e.Source is not Visual source
             || source.FindAncestorOfType<ListBoxItem>(includeSelf: true)
                 is not { DataContext: VersionControlCommitViewModel commit }

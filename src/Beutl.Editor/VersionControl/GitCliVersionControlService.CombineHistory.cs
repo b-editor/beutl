@@ -41,6 +41,7 @@ internal sealed partial class GitCliVersionControlService
 
     private async Task<CombineHistoryPreview> PreviewCombineHistoryCoreAsync(
         string sha,
+        bool fetch,
         IProgress<string>? progress,
         CancellationToken cancellationToken)
     {
@@ -67,7 +68,7 @@ internal sealed partial class GitCliVersionControlService
         }
 
         bool hasOrigin = await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false) is not null;
-        if (hasOrigin)
+        if (hasOrigin && fetch)
         {
             await FetchForCombineAsync(repository, runner, progress, cancellationToken).ConfigureAwait(false);
         }

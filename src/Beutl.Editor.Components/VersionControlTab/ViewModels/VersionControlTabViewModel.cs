@@ -239,6 +239,30 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
                 static (canRun, isRunning) => canRun && !isRunning)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
+        ShowLoadMore = HasMoreHistory.CombineLatest(
+                IsCombining,
+                static (hasMore, combining) => hasMore && !combining)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        ConfirmCombineCommand = new AsyncReactiveCommand(CanConfirmCombine.AsObservable())
+            .WithSubscribe(() => RunCommandAsync(ConfirmCombineAsync, nameof(ConfirmCombineCommand)))
+            .DisposeWith(_disposables);
+        CancelCombineCommand = new ReactiveCommandSlim(IsCombining)
+            .WithSubscribe(LeaveCombineMode)
+            .DisposeWith(_disposables);
+        // Another version-control operation starting leaves the mode; the combine's own does not.
+        IsRemoteOperationRunning
+            .Where(running => running && !IsCombineRunning.Value)
+            .Subscribe(_ => LeaveCombineMode())
+            .DisposeWith(_disposables);
+        IsCombining.DisposeWith(_disposables);
+        CombineBoundary.DisposeWith(_disposables);
+        IsCombinePreviewLoading.DisposeWith(_disposables);
+        IsCombineRunning.DisposeWith(_disposables);
+        CombineHeaderText.DisposeWith(_disposables);
+        CombineSummaryText.DisposeWith(_disposables);
+        CombineTagsText.DisposeWith(_disposables);
+        CanConfirmCombine.DisposeWith(_disposables);
         CancelRemoteOperationCommand = new ReactiveCommandSlim(
                 IsRemoteOperationRunning)
             .WithSubscribe(CancelRemoteOperation)
@@ -428,6 +452,13 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
     public ReadOnlyReactivePropertySlim<bool> IsHostedGitRemote { get; }
 
     public ReadOnlyReactivePropertySlim<bool> CanCombineHistory { get; }
+
+    // Load more is hidden while the combine bar takes its place.
+    public ReadOnlyReactivePropertySlim<bool> ShowLoadMore { get; }
+
+    public AsyncReactiveCommand ConfirmCombineCommand { get; }
+
+    public ReactiveCommandSlim CancelCombineCommand { get; }
 
     public AsyncReactiveCommand OpenOnWebCommand { get; }
 

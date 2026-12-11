@@ -379,7 +379,7 @@ public sealed class CombineHistoryTests : RealGitTestRepository
 
     private static Task<CombineHistoryPreview> PreviewAsync(GitCliVersionControlService service, string sha)
         => service.ExecuteExclusiveAsync(
-            transaction => transaction.PreviewCombineHistoryAsync(sha, null, CancellationToken.None),
+            transaction => transaction.PreviewCombineHistoryAsync(sha, true, null, CancellationToken.None),
             CancellationToken.None);
 
     private static Task CombineAsync(GitCliVersionControlService service, string sha)

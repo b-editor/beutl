@@ -115,7 +115,6 @@ internal sealed partial class VersionControlCoordinator :
         ConfirmRestoreAsync = _prompts.ShowRestoreConfirmationAsync;
         ConfirmSwitchBranchAsync = ShowSwitchBranchConfirmationAsync;
         ConfirmPullAsync = _prompts.ShowPullConfirmationAsync;
-        ConfirmCombineHistoryAsync = _prompts.ShowCombineHistoryConfirmationAsync;
         ConfirmUseEnclosingRepositoryAsync = _prompts.ShowEnclosingRepositoryConfirmationAsync;
         ConfirmAdoptExistingRepositoryAsync = ShowAdoptExistingRepositoryConfirmationAsync;
         ConfirmUntrackReservedPathsAsync = _prompts.ShowUntrackReservedPathsConfirmationAsync;

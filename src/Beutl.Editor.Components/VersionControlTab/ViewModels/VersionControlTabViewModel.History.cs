@@ -198,6 +198,7 @@ internal partial class VersionControlTabViewModel
             _historyIdentity = new HistoryIdentity(
                 branch,
                 page.FirstOrDefault()?.Sha);
+            RebindCombineBoundary();
 
             if (selectedSha is not null)
             {
@@ -261,6 +262,7 @@ internal partial class VersionControlTabViewModel
             _hasMoreHistory = page.Count == HistoryPageSize;
             HasMoreHistory.Value = _hasMoreHistory;
             UpdateHistoryStatusMessage();
+            UpdateCombineRows();
         }
         finally
         {

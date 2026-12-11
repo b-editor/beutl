@@ -2816,26 +2816,26 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
     <value>ここより前をまとめる</value>
   </data>
-  <data name="VersionControl_CombineHistory" xml:space="preserve">
-    <value>履歴をまとめる</value>
-  </data>
   <data name="VersionControl_CombineHistoryConfirm" xml:space="preserve">
     <value>まとめる</value>
   </data>
   <data name="VersionControl_CombineHistoryCalculating" xml:space="preserve">
-    <value>スナップショットと解放できるメディアを計算中…</value>
+    <value>計算中…</value>
   </data>
-  <data name="VersionControl_CombineHistoryConfirmationFormat" xml:space="preserve">
-    <value>{1} までの {0} 件のスナップショットを 1 件にまとめます。</value>
+  <data name="VersionControl_CombineHistoryHeaderFormat" xml:space="preserve">
+    <value>この {0} 件が 1 件にまとまります</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingFreed" xml:space="preserve">
+    <value>空く容量はありません</value>
   </data>
   <data name="VersionControl_CombineHistoryFreedFormat" xml:space="preserve">
-    <value>約 {0} を解放できます。</value>
+    <value>約 {0} 空きます</value>
   </data>
   <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
     <value>なくなるタグ: {0}</value>
   </data>
   <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
-    <value>プロジェクトを閉じて再度開くため、取り消し履歴は消去されます。</value>
+    <value>プロジェクトを閉じて開き直します（元に戻す履歴は消えます）</value>
   </data>
   <data name="VersionControl_CombineHistoryNothingToCombine" xml:space="preserve">
     <value>このスナップショットより前には何もないため、まとめるものはありません。</value>

@@ -8044,6 +8044,7 @@ public class VersionControlRestoreTests
 
         public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
             string sha,
+            bool fetch,
             IProgress<string>? progress,
             CancellationToken cancellationToken)
             => throw new NotSupportedException();

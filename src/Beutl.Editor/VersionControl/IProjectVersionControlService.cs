@@ -193,12 +193,14 @@ internal interface IProjectVersionControlTransaction
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Fetches every branch and tag of origin and reports what combining the history up to
-    /// <paramref name="sha"/> would do, without changing anything local. When an earlier combine has
+    /// Reports what combining the history up to <paramref name="sha"/> would do, without changing
+    /// anything local. With <paramref name="fetch"/>, every branch and tag of origin is fetched first;
+    /// without it, the refs an earlier fetch left are read. When an earlier combine has
     /// not sent everything to origin yet, the preview says that instead.
     /// </summary>
     Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
         string sha,
+        bool fetch,
         IProgress<string>? progress,
         CancellationToken cancellationToken);
 

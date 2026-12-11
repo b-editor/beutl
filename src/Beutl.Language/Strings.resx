@@ -2822,26 +2822,26 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
     <value>Combine up to here</value>
   </data>
-  <data name="VersionControl_CombineHistory" xml:space="preserve">
-    <value>Combine History</value>
-  </data>
   <data name="VersionControl_CombineHistoryConfirm" xml:space="preserve">
     <value>Combine</value>
   </data>
   <data name="VersionControl_CombineHistoryCalculating" xml:space="preserve">
-    <value>Counting the snapshots and the media that can be freed…</value>
+    <value>Calculating…</value>
   </data>
-  <data name="VersionControl_CombineHistoryConfirmationFormat" xml:space="preserve">
-    <value>The {0} snapshots up to {1} become one snapshot.</value>
+  <data name="VersionControl_CombineHistoryHeaderFormat" xml:space="preserve">
+    <value>These {0} snapshots become one</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingFreed" xml:space="preserve">
+    <value>No media storage is freed</value>
   </data>
   <data name="VersionControl_CombineHistoryFreedFormat" xml:space="preserve">
-    <value>About {0} can be freed.</value>
+    <value>About {0} can be freed</value>
   </data>
   <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
     <value>Tags that go: {0}</value>
   </data>
   <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
-    <value>The project closes and reopens, and the undo history is cleared.</value>
+    <value>The project closes and reopens; undo history is cleared.</value>
   </data>
   <data name="VersionControl_CombineHistoryNothingToCombine" xml:space="preserve">
     <value>Nothing comes before this snapshot, so there is nothing to combine.</value>

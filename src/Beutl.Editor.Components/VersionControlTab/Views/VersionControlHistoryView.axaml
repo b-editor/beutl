@@ -6,15 +6,21 @@
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
+             xmlns:views="using:Beutl.Editor.Components.VersionControlTab.Views"
              xmlns:vm="using:Beutl.Editor.Components.VersionControlTab.ViewModels"
              d:DesignHeight="480"
              d:DesignWidth="320"
              x:CompileBindings="True"
              x:DataType="vm:VersionControlTabViewModel"
              mc:Ignorable="d">
+    <UserControl.KeyBindings>
+        <KeyBinding Command="{Binding CancelCombineCommand}" Gesture="Escape" />
+    </UserControl.KeyBindings>
     <UserControl.Styles>
         <Style Selector="ListBox#CommitList ListBoxItem">
             <Setter Property="Padding" Value="0" />
+            <!--  The combine frame runs through consecutive rows, so they touch.  -->
+            <Setter Property="Margin" Value="0" />
         </Style>
         <Style Selector="ListBox#WorkingChangesList ListBoxItem">
             <Setter Property="Padding" Value="0" />
@@ -73,8 +79,9 @@
                          Tapped="OnCommitListTapped">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:VersionControlCommitViewModel">
-                            <Border Padding="12,10">
-                                <Border.ContextFlyout>
+                            <!--  In the combine mode the picked row and every older one sit in one dashed frame.  -->
+                            <Grid Background="Transparent">
+                                <Grid.ContextFlyout>
                                     <ui:FAMenuFlyout>
                                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="VersionControl.RestoreCommand"
                                                              Command="{Binding RestoreCommand}"
@@ -89,39 +96,62 @@
                                                              Text="{x:Static lang:Strings.HostedGit_OpenCommitOnWeb}"
                                                              IsVisible="{Binding IsHostedGitRemote.Value}" />
                                     </ui:FAMenuFlyout>
-                                </Border.ContextFlyout>
-                                <Grid ColumnDefinitions="*,Auto"
-                                      RowDefinitions="Auto,Auto"
-                                      RowSpacing="6"
-                                      ColumnSpacing="8">
-                                    <TextBlock x:Name="HistoryMessageText"
-                                               Grid.ColumnSpan="2"
-                                               FontSize="14"
-                                               FontWeight="Normal"
-                                               MaxLines="1"
-                                               Text="{Binding DisplayMessage}"
-                                               TextTrimming="CharacterEllipsis">
-                                        <ToolTip.Tip>
-                                            <StackPanel MaxWidth="400" Spacing="4">
-                                                <TextBlock MaxLines="0" Text="{Binding DisplayMessage}" TextWrapping="Wrap" />
-                                                <TextBlock Text="{Binding Commit.ShortSha}" FontFamily="Consolas, Menlo, monospace" />
-                                            </StackPanel>
-                                        </ToolTip.Tip>
-                                    </TextBlock>
-                                    <TextBlock Grid.Row="1"
-                                               Classes="secondary"
+                                </Grid.ContextFlyout>
+                                <views:CombineRangeFrame x:Name="CombineFrame"
+                                                         Margin="2,0"
+                                                         Bleed="2"
+                                                         IsBottom="{Binding IsCombineRangeEnd.Value}"
+                                                         IsTop="{Binding IsCombineBoundary.Value}"
+                                                         IsVisible="{Binding IsInCombineRange.Value}"
+                                                         Stroke="{DynamicResource AccentFillColorDefaultBrush}">
+                                    <views:CombineRangeFrame.Fill>
+                                        <SolidColorBrush Opacity="0.08" Color="{DynamicResource SystemAccentColor}" />
+                                    </views:CombineRangeFrame.Fill>
+                                </views:CombineRangeFrame>
+                                <StackPanel>
+                                    <TextBlock x:Name="CombineHeaderText"
+                                               Margin="12,10,12,0"
                                                FontSize="12"
-                                               Text="{Binding AuthorAndRelativeDate}"
-                                               ToolTip.Tip="{Binding AbsoluteLocalDate}" />
-                                    <Border Grid.Row="1"
-                                            Grid.Column="1"
-                                            Classes="kindBadge"
-                                            Classes.restore="{Binding IsRestore}"
-                                            Classes.safety="{Binding IsSafety}">
-                                        <TextBlock FontSize="12" Text="{Binding KindText}" />
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                               IsVisible="{Binding ShowsCombineHeader.Value}"
+                                               Text="{Binding CombineHeaderText.Value}"
+                                               TextWrapping="Wrap" />
+                                    <Border Padding="12,10" Opacity="{Binding CombineContentOpacity.Value}">
+                                        <Grid ColumnDefinitions="*,Auto"
+                                              RowDefinitions="Auto,Auto"
+                                              RowSpacing="6"
+                                              ColumnSpacing="8">
+                                            <TextBlock x:Name="HistoryMessageText"
+                                                       Grid.ColumnSpan="2"
+                                                       FontSize="14"
+                                                       FontWeight="Normal"
+                                                       MaxLines="1"
+                                                       Text="{Binding DisplayMessage}"
+                                                       TextTrimming="CharacterEllipsis">
+                                                <ToolTip.Tip>
+                                                    <StackPanel MaxWidth="400" Spacing="4">
+                                                        <TextBlock MaxLines="0" Text="{Binding DisplayMessage}" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding Commit.ShortSha}" FontFamily="Consolas, Menlo, monospace" />
+                                                    </StackPanel>
+                                                </ToolTip.Tip>
+                                            </TextBlock>
+                                            <TextBlock Grid.Row="1"
+                                                       Classes="secondary"
+                                                       FontSize="12"
+                                                       Text="{Binding AuthorAndRelativeDate}"
+                                                       ToolTip.Tip="{Binding AbsoluteLocalDate}" />
+                                            <Border Grid.Row="1"
+                                                    Grid.Column="1"
+                                                    Classes="kindBadge"
+                                                    Classes.restore="{Binding IsRestore}"
+                                                    Classes.safety="{Binding IsSafety}">
+                                                <TextBlock FontSize="12" Text="{Binding KindText}" />
+                                            </Border>
+                                        </Grid>
                                     </Border>
-                                </Grid>
-                            </Border>
+                                </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -143,6 +173,57 @@
                 Command="{Binding LoadMoreCommand}"
                 Content="{x:Static lang:Strings.VersionControl_LoadMore}"
                 IsEnabled="{Binding !IsLoading.Value}"
-                IsVisible="{Binding HasMoreHistory.Value}" />
+                IsVisible="{Binding ShowLoadMore.Value}" />
+        <!--  Takes Load more's place while the combine mode is on.  -->
+        <Border x:Name="CombineBar"
+                Grid.Row="2"
+                Margin="8,0,8,8"
+                Padding="12,10"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                IsVisible="{Binding IsCombining.Value}">
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="CombineSummaryText"
+                           FontWeight="SemiBold"
+                           IsVisible="{Binding CombineSummaryText.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Text="{Binding CombineSummaryText.Value}"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="CombineTagsText"
+                           IsVisible="{Binding CombineTagsText.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Text="{Binding CombineTagsText.Value}"
+                           TextWrapping="Wrap" />
+                <TextBlock Classes="secondary"
+                           FontSize="12"
+                           Text="{x:Static lang:Strings.VersionControl_CombineHistoryReopenNotice}"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="CombineCalculatingText"
+                           Classes="secondary"
+                           FontSize="12"
+                           IsVisible="{Binding IsCombinePreviewLoading.Value}"
+                           Text="{x:Static lang:Strings.VersionControl_CombineHistoryCalculating}" />
+                <TextBlock x:Name="CombineProgressText"
+                           Classes="secondary"
+                           FontSize="12"
+                           IsVisible="{Binding IsCombineRunning.Value}"
+                           Text="{Binding RemoteProgress.Value.Text}"
+                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Margin="0,6,0,0"
+                            HorizontalAlignment="Right"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                    <Button x:Name="ConfirmCombineButton"
+                            usage:UsageTracking.Feature="VersionControl.ConfirmCombineCommand"
+                            Classes="accent"
+                            Command="{Binding ConfirmCombineCommand}"
+                            Content="{x:Static lang:Strings.VersionControl_CombineHistoryConfirm}" />
+                    <Button x:Name="CancelCombineButton"
+                            Command="{Binding CancelCombineCommand}"
+                            Content="{x:Static lang:Strings.Cancel}"
+                            IsEnabled="{Binding !IsCombineRunning.Value}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>
