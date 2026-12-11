@@ -91,7 +91,7 @@ internal sealed partial class AppRuntime
                 new SettingsSyncExtensionSettingsDocument(ApiApplication.GetResource<PackageManager>()),
             ]);
         RemoteControl = new RemoteControlService(ApiApplication, notifications,
-            new AppRemoteProjectSources(BeutlApplication.Current, Configuration.ViewConfig, AgentRuntimeManager));
+            new AppRemoteProjectSources(BeutlApplication.Current, Configuration.ViewConfig, AgentRuntimeManager, LoadedProjects));
         AiJobCompletionNotifier = new AiJobCompletionNotifier(
             ApiApplication.GetResource<IAiJobMonitor>().Snapshot,
             ApiApplication.GetResource<IAiJobKindRegistry>(),

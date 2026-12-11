@@ -30,6 +30,8 @@ internal enum SessionActivityKind
     ToolWork,
     // The idle unloader saving and closing the session, which keeps a second unload from starting meanwhile.
     IdleUnload,
+    // A phone that opened the project over remote control and has not left it (#5526).
+    RemoteClient,
 }
 
 // The work running for one session, as leases. Each source of work takes a lease when it starts and disposes it on

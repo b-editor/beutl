@@ -46,6 +46,14 @@ internal sealed class RemoteControlService : IAsyncDisposable
             Methods.Add<RemoteThumbnailParams, RemoteThumbnail>(RemoteProjectMethods.Capability, RemoteProjectMethods.Thumbnail,
                 (_, parameters, cancellationToken) => Projects.GetThumbnailAsync(parameters, cancellationToken));
             Projects.Changed += change => Methods.Notify(RemoteProjectMethods.Capability, RemoteProjectMethods.Changed, change);
+            if (projects is IRemoteProjectLoader loader)
+            {
+                Opener = new RemoteProjectOpener(loader, Projects);
+                Methods.Add<RemoteProjectOpenParams, RemoteProjectOpened>(RemoteProjectMethods.Capability, RemoteProjectMethods.Open,
+                    (session, parameters, cancellationToken) => Opener.OpenAsync(session, parameters, cancellationToken));
+                Methods.Add<RemoteProjectCloseParams, object?>(RemoteProjectMethods.Capability, RemoteProjectMethods.Close,
+                    (session, parameters, _) => Opener.CloseAsync(session, parameters));
+            }
         }
         Store = new RemoteDeviceStore(directory);
         Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
@@ -68,6 +76,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemoteMethods Methods { get; } = new();
 
     internal RemoteProjectCatalog? Projects { get; }
+
+    internal RemoteProjectOpener? Opener { get; }
 
     public RemoteDesktopHost Host { get; }
 

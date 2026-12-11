@@ -329,6 +329,19 @@
         "isOpen"
       ]
     },
+    "RemoteProjectCloseParams": {
+      "description": "The parameters of projects/close.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The project's ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
     "RemoteProjectList": {
       "description": "The result of projects/list: the host's recent projects, most recent first.",
       "type": "object",
@@ -408,6 +421,157 @@
       },
       "required": [
         "projects"
+      ]
+    },
+    "RemoteProjectOpenParams": {
+      "description": "The parameters of projects/open.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteProjectOpened": {
+      "description": "The result of projects/open: what the agent screen needs.",
+      "type": "object",
+      "properties": {
+        "project": {
+          "description": "The project, as projects/list lists it now.",
+          "$ref": "#/$defs/RemoteProject"
+        },
+        "joined": {
+          "description": "The project was loaded already, shown on the host or opened by another phone, and the phone joined it as it is.",
+          "type": "boolean"
+        },
+        "scenes": {
+          "description": "The project's scenes, in the project's order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "The scene file's full path on the host; identifies the scene.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The scene's name.",
+                "type": "string"
+              },
+              "width": {
+                "description": "Width in pixels.",
+                "type": "integer"
+              },
+              "height": {
+                "description": "Height in pixels.",
+                "type": "integer"
+              },
+              "frameRate": {
+                "description": "Frames per second, as a fraction such as \"30000/1001\".",
+                "type": "string"
+              },
+              "duration": {
+                "description": "Length in seconds.",
+                "type": "number"
+              }
+            },
+            "required": [
+              "path",
+              "name",
+              "width",
+              "height",
+              "frameRate",
+              "duration"
+            ]
+          }
+        },
+        "threads": {
+          "description": "The agent threads, pinned first, then the most recently changed.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The thread's ID.",
+                "type": "string"
+              },
+              "title": {
+                "description": "The thread's title.",
+                "type": "string"
+              },
+              "provider": {
+                "description": "The agent provider, such as \"codex\" or \"claude-code\".",
+                "type": "string"
+              },
+              "isPinned": {
+                "description": "The thread is pinned to the top of the list.",
+                "type": "boolean"
+              },
+              "isArchived": {
+                "description": "The thread is archived.",
+                "type": "boolean"
+              },
+              "isUnread": {
+                "description": "The thread has activity the user has not seen.",
+                "type": "boolean"
+              },
+              "state": {
+                "description": "What the thread's agent is doing.",
+                "$ref": "#/$defs/RemoteAgentState"
+              },
+              "updatedAt": {
+                "description": "When the thread last changed.",
+                "type": "string",
+                "format": "date-time"
+              },
+              "model": {
+                "description": "The model, when one was chosen.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "lastActivityAt": {
+                "description": "When the agent last finished a turn or asked the user something.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "default": null
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "provider",
+              "isPinned",
+              "isArchived",
+              "isUnread",
+              "state",
+              "updatedAt"
+            ]
+          }
+        },
+        "previewScene": {
+          "description": "The path of the scene to preview: the one the project opens on.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "project",
+        "joined",
+        "scenes",
+        "threads"
       ]
     },
     "RemoteProjectsChanged": {
@@ -572,6 +736,44 @@
         "message"
       ]
     },
+    "RemoteSceneInfo": {
+      "description": "A scene of a project the phone opened.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The scene file's full path on the host; identifies the scene.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The scene's name.",
+          "type": "string"
+        },
+        "width": {
+          "description": "Width in pixels.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Height in pixels.",
+          "type": "integer"
+        },
+        "frameRate": {
+          "description": "Frames per second, as a fraction such as \"30000/1001\".",
+          "type": "string"
+        },
+        "duration": {
+          "description": "Length in seconds.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "width",
+        "height",
+        "frameRate",
+        "duration"
+      ]
+    },
     "RemoteSceneSummary": {
       "description": "The scene a project opens with.",
       "type": "object",
@@ -641,6 +843,72 @@
         {
           "$ref": "#/$defs/RemoteCloseMessage"
         }
+      ]
+    },
+    "RemoteThreadSummary": {
+      "description": "An agent thread of a project.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The thread's ID.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The thread's title.",
+          "type": "string"
+        },
+        "provider": {
+          "description": "The agent provider, such as \"codex\" or \"claude-code\".",
+          "type": "string"
+        },
+        "isPinned": {
+          "description": "The thread is pinned to the top of the list.",
+          "type": "boolean"
+        },
+        "isArchived": {
+          "description": "The thread is archived.",
+          "type": "boolean"
+        },
+        "isUnread": {
+          "description": "The thread has activity the user has not seen.",
+          "type": "boolean"
+        },
+        "state": {
+          "description": "What the thread's agent is doing.",
+          "$ref": "#/$defs/RemoteAgentState"
+        },
+        "updatedAt": {
+          "description": "When the thread last changed.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "model": {
+          "description": "The model, when one was chosen.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "lastActivityAt": {
+          "description": "When the agent last finished a turn or asked the user something.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "provider",
+        "isPinned",
+        "isArchived",
+        "isUnread",
+        "state",
+        "updatedAt"
       ]
     },
     "RemoteThumbnail": {

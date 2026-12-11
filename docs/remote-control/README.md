@@ -245,6 +245,10 @@ with `-32800`, or with its result if it had already finished.
 | -32800 | The request was cancelled. |
 | -32010 | The project ID is not in the host's list. |
 | -32011 | The project has no thumbnail. |
+| -32012 | The project file no longer exists. |
+| -32013 | Another window on the host has the project, or is opening it. |
+| -32014 | The host could not read the project; its window shows why. |
+| -32015 | The host has no window to load the project in. |
 
 Internal errors carry no exception text, which could name local paths.
 
@@ -264,6 +268,8 @@ The project list the app opens on: the host's recent projects, most recent first
 | `projects/list` | client → host | none | `RemoteProjectList` |
 | `projects/thumbnail` | client → host | `RemoteThumbnailParams` | `RemoteThumbnail` |
 | `projects/changed` | host → client notification | `RemoteProjectsChanged` | |
+| `projects/open` | client → host | `RemoteProjectOpenParams` | `RemoteProjectOpened` |
+| `projects/close` | client → host | `RemoteProjectCloseParams` | none |
 
 - A `RemoteProject` carries the project's ID (the ID in its project file), name, path, last edited time, the size,
   frame rate and length of the scene it opens with, its agent threads (not archived) and unread threads, its agent
@@ -278,6 +284,19 @@ The project list the app opens on: the host's recent projects, most recent first
   removed or reordered, a turn starting, waiting or ending, a thread added or read, a project loaded or unloaded, or a
   new thumbnail. It carries the changed entries, the removed IDs and the whole order, so the client never polls.
   A burst of changes is sent as one notification.
+
+#### Opening a project
+
+`projects/open` loads the project on the host without changing what its window shows: in the background, as an
+agent's `open_project` does while the window shows another project, and in the background too when the window shows
+none. The window's project, tabs and last opened project stay as they are. If the project is loaded already, shown
+or opened by another phone, the phone joins it as it is (`joined: true`). The result carries the project's entry, its
+scenes, the scene to preview (the one it opens on) and its agent threads.
+
+The project stays loaded while a phone has it open, an agent turn runs in it, or the window shows it. A phone leaves
+it with `projects/close`, or when its session ends (the resume window has passed). Once none of those holds, the host
+saves and unloads it after its idle timeout (Settings, "Unload idle projects"), so a phone that reconnects within
+that time finds it still loaded.
 
 ## Changing the protocol
 

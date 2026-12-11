@@ -86,7 +86,8 @@ internal sealed class RemoteProjectCatalog : IDisposable
             ?? throw new RemoteRpcException(RemoteErrorCodes.ThumbnailNotFound, "The project's thumbnail cannot be read.");
     }
 
-    private async Task<string?> FindAsync(string id, CancellationToken cancellationToken)
+    // The project file of a listed project, or null when the ID is not in the list.
+    internal async Task<string?> FindAsync(string id, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync().ConfigureAwait(false);
         foreach (string file in recent.Take(MaxProjects))
@@ -163,13 +164,7 @@ internal sealed class RemoteProjectCatalog : IDisposable
         try
         {
             IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync().ConfigureAwait(false);
-            var open = (await _sources.GetOpenProjectsAsync().ConfigureAwait(false)).Select(Normalize).ToHashSet(PathComparer);
-            var activity = _sources.GetActiveThreads()
-                .GroupBy(thread => Normalize(thread.ProjectPath), PathComparer)
-                .ToDictionary(group => group.Key,
-                    group => group.Any(thread => thread.IsWaitingForUser) ? RemoteAgentState.NeedsApproval : RemoteAgentState.Working,
-                    PathComparer);
-
+            var (open, activity) = await GetStatesAsync().ConfigureAwait(false);
             var projects = new List<RemoteProject>();
             var seen = new HashSet<string>(PathComparer);
             foreach (string entry in recent)
@@ -180,23 +175,7 @@ internal sealed class RemoteProjectCatalog : IDisposable
                 if (!seen.Add(file))
                     continue;
                 cancellationToken.ThrowIfCancellationRequested();
-
-                FileDetails details = await Task.Run(() => ReadFile(file), cancellationToken).ConfigureAwait(false);
-                (int threads, int unread) = details.IsMissing ? (0, 0) : await CountThreadsAsync(file, cancellationToken).ConfigureAwait(false);
-                string thumbnail = _sources.GetThumbnailPath(file);
-                string? version = details.IsMissing ? null : ThumbnailVersion(thumbnail);
-                projects.Add(new RemoteProject(
-                    details.Id,
-                    Path.GetFileNameWithoutExtension(file),
-                    file,
-                    details.IsMissing,
-                    threads,
-                    unread,
-                    activity.GetValueOrDefault(file, RemoteAgentState.Idle),
-                    open.Contains(file),
-                    details.IsMissing ? null : LastEdited(file, thumbnail),
-                    details.Scene,
-                    version));
+                projects.Add(await DescribeAsync(file, open, activity, cancellationToken).ConfigureAwait(false));
             }
             return projects;
         }
@@ -204,6 +183,66 @@ internal sealed class RemoteProjectCatalog : IDisposable
         {
             _build.Release();
         }
+    }
+
+    // The entry of one project as the list would show it now.
+    internal async Task<RemoteProject> DescribeAsync(string file, CancellationToken cancellationToken)
+    {
+        var (open, activity) = await GetStatesAsync().ConfigureAwait(false);
+        return await DescribeAsync(Normalize(file), open, activity, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<(HashSet<string> Open, Dictionary<string, RemoteAgentState> Activity)> GetStatesAsync()
+    {
+        var open = (await _sources.GetOpenProjectsAsync().ConfigureAwait(false)).Select(Normalize).ToHashSet(PathComparer);
+        var activity = _sources.GetActiveThreads()
+            .GroupBy(thread => Normalize(thread.ProjectPath), PathComparer)
+            .ToDictionary(group => group.Key, group => StateOf(group), PathComparer);
+        return (open, activity);
+    }
+
+    private static RemoteAgentState StateOf(IEnumerable<AgentThreadActivity> threads)
+        => threads.Any(thread => thread.IsWaitingForUser) ? RemoteAgentState.NeedsApproval : RemoteAgentState.Working;
+
+    private async Task<RemoteProject> DescribeAsync(string file, HashSet<string> open,
+        Dictionary<string, RemoteAgentState> activity, CancellationToken cancellationToken)
+    {
+        FileDetails details = await Task.Run(() => ReadFile(file), cancellationToken).ConfigureAwait(false);
+        (int threads, int unread) = details.IsMissing ? (0, 0) : await CountThreadsAsync(file, cancellationToken).ConfigureAwait(false);
+        string thumbnail = _sources.GetThumbnailPath(file);
+        string? version = details.IsMissing ? null : ThumbnailVersion(thumbnail);
+        return new RemoteProject(
+            details.Id,
+            Path.GetFileNameWithoutExtension(file),
+            file,
+            details.IsMissing,
+            threads,
+            unread,
+            activity.GetValueOrDefault(file, RemoteAgentState.Idle),
+            open.Contains(file),
+            details.IsMissing ? null : LastEdited(file, thumbnail),
+            details.Scene,
+            version);
+    }
+
+    // A project's agent threads, pinned first, then the most recently changed, with what each one's agent does now.
+    internal async Task<IReadOnlyList<RemoteThreadSummary>> ListThreadsAsync(string file, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AgentThreadMetadata> threads = await _sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
+        var active = _sources.GetActiveThreads()
+            .GroupBy(thread => thread.ThreadId)
+            .ToDictionary(group => group.Key, group => StateOf(group));
+        return [.. threads.Select(thread => new RemoteThreadSummary(
+            thread.Id.ToString("D"),
+            thread.Title,
+            thread.ProviderId,
+            thread.IsPinned,
+            thread.IsArchived,
+            thread.IsUnread,
+            active.GetValueOrDefault(thread.Id, RemoteAgentState.Idle),
+            thread.UpdatedAt,
+            thread.Model,
+            thread.LastActivityAt))];
     }
 
     private async Task<(int Threads, int Unread)> CountThreadsAsync(string file, CancellationToken cancellationToken)

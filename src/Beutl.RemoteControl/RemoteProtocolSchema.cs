@@ -34,6 +34,11 @@ public static class RemoteProtocolSchema
         typeof(RemoteThumbnailParams),
         typeof(RemoteThumbnail),
         typeof(RemoteProjectsChanged),
+        typeof(RemoteSceneInfo),
+        typeof(RemoteThreadSummary),
+        typeof(RemoteProjectOpenParams),
+        typeof(RemoteProjectOpened),
+        typeof(RemoteProjectCloseParams),
     ];
 
     public static string Generate()
