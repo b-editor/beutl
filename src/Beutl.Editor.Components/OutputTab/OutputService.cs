@@ -26,6 +26,8 @@ public sealed class OutputService : IDisposable
     private readonly ReactivePropertySlim<OutputBatchRun?> _checkedRun = new();
     private bool _isRestored;
     private bool _disposed;
+    // Dismisses the notice that the file could not be read, once the file is read or reset, or the editor closes.
+    private CancellationTokenSource? _unreadableNotice;
 
     public OutputService(IEditorContext editorContext)
     {
@@ -167,9 +169,12 @@ public sealed class OutputService : IDisposable
 
     private readonly List<(OutputProfileItem? Item, JsonNode? Unavailable)> _restoredProfileOrder = [];
 
-    public void SaveItems()
+    public void SaveItems() => TrySaveItems();
+
+    // False when nothing was written: saving is stopped, or the profiles of other scenes in the file could not be read.
+    private bool TrySaveItems()
     {
-        if (!_isRestored) return;
+        if (!_isRestored) return false;
 
         var array = new JsonArray();
         var current = _items.ToHashSet();
@@ -177,7 +182,7 @@ public sealed class OutputService : IDisposable
         var pending = new List<JsonNode>();
         if (!TryReadSiblingSceneEntries(out List<JsonNode>? diskSiblingEntries))
         {
-            return;
+            return false;
         }
         foreach (var slot in _restoredProfileOrder)
         {
@@ -216,6 +221,7 @@ public sealed class OutputService : IDisposable
 
         array.JsonSave(_filePath);
         _logger.LogInformation("Saved {Count} OutputProfileItems to file: {FilePath}", _items.Count, _filePath);
+        return true;
     }
 
     private bool TryReadSiblingSceneEntries(out List<JsonNode>? siblings)
@@ -263,6 +269,7 @@ public sealed class OutputService : IDisposable
         // 再試行時に前回の成功状態が残ると、IO/JSON 失敗後も SaveItems が有効になり
         // 空または不整合な _items が書き込まれてユーザーのプロファイルを消す恐れがある。
         _isRestored = false;
+        DismissUnreadableNotice();
         try
         {
             if (!File.Exists(_filePath))
@@ -277,6 +284,7 @@ public sealed class OutputService : IDisposable
             if (jsonNode is not JsonArray jsonArray)
             {
                 _logger.LogWarning("Invalid JSON format in output profile file: {FilePath}", _filePath);
+                ShowUnreadableNotice();
                 return;
             }
 
@@ -316,6 +324,123 @@ public sealed class OutputService : IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "An exception has occurred while restoring output profile file: {FilePath}", _filePath);
+            ShowUnreadableNotice();
+        }
+    }
+
+    // Saving stays stopped while the file cannot be read, so that the profiles it holds are not overwritten (#1806).
+    // The user is told so, as the tab shows a default profile and every edit made in it would otherwise be lost
+    // without a word. Reset moves the file aside and saves the profiles the tab shows.
+    private void ShowUnreadableNotice()
+    {
+        if (_disposed || _editorContext.GetService<INotificationService>() is not { } notifications)
+            return;
+
+        DismissUnreadableNotice();
+        var notice = new CancellationTokenSource();
+        _unreadableNotice = notice;
+        notifications.Show(new Beutl.Services.Notification(
+            Strings.Output,
+            string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesUnreadable, _filePath),
+            NotificationType.Warning,
+            Expiration: Timeout.InfiniteTimeSpan,
+            // The notice stays when the reset fails, so that it can be tried again; a reset that works dismisses it.
+            Actions: [new NotificationAction(Strings.Reset, ResetUnreadableFile, DismissOnInvoke: false)])
+        {
+            CancellationToken = notice.Token,
+        });
+    }
+
+    // Readable as the save reads it: an array whose profiles of other scenes can be told apart.
+    private bool IsReadableFile()
+        => TryReadSiblingSceneEntries(out List<JsonNode>? siblings) && siblings is not null;
+
+    private void DismissUnreadableNotice()
+    {
+        if (_unreadableNotice is not { } notice)
+            return;
+
+        _unreadableNotice = null;
+        notice.Cancel();
+        notice.Dispose();
+    }
+
+    // Keeps the unreadable file next to it under a new name, then saves the profiles the tab shows in its place.
+    internal void ResetUnreadableFile()
+    {
+        if (_disposed || _isRestored)
+            return;
+
+        INotificationService? notifications = _editorContext.GetService<INotificationService>();
+        string kept = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{_filePath}.corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..8]}");
+        bool moved;
+        try
+        {
+            // Another scene in the folder may have reset the file since this one could not read it. That file is
+            // kept, and the save below merges the profiles shown here into it.
+            if (IsReadableFile())
+            {
+                moved = false;
+            }
+            else
+            {
+                File.Move(_filePath, kept);
+                moved = true;
+            }
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Another scene in the folder has reset the file already, or it was removed; nothing is left to keep.
+            moved = false;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not move the unreadable output profile file aside: {FilePath}", _filePath);
+            notifications?.ShowError(
+                Strings.Output,
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message));
+            return;
+        }
+
+        _restoredProfileOrder.Clear();
+        _isRestored = true;
+        bool saved;
+        try
+        {
+            saved = TrySaveItems();
+        }
+        catch (Exception ex)
+        {
+            // Saving stays stopped, and the notice stays with its Reset, which saves again.
+            _isRestored = false;
+            _logger.LogError(ex, "Could not save the output profiles after resetting {FilePath}", _filePath);
+            if (moved)
+                _logger.LogInformation("The unreadable output profile file was kept as {Kept}", kept);
+            notifications?.ShowError(
+                Strings.Output,
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message));
+            return;
+        }
+
+        if (!saved)
+        {
+            // The file changed again and cannot be read; saving stays stopped and the notice keeps its Reset.
+            _isRestored = false;
+            _logger.LogError("Could not save the output profiles after resetting {FilePath}", _filePath);
+            if (moved)
+                _logger.LogInformation("The unreadable output profile file was kept as {Kept}", kept);
+            return;
+        }
+
+        DismissUnreadableNotice();
+        if (moved)
+        {
+            _logger.LogInformation("Reset the unreadable output profile file: {FilePath}, kept as {Kept}", _filePath, kept);
+            notifications?.ShowSuccess(
+                Strings.Output,
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesReset, kept));
         }
     }
 
@@ -326,6 +451,7 @@ public sealed class OutputService : IDisposable
 
         _logger.LogInformation("Disposing OutputService.");
         _disposed = true;
+        DismissUnreadableNotice();
 
         // Asked before the profiles are disposed. The profile exporting now keeps running, as an export does when its
         // tab closes, and the run ends after it, releasing its lease then.

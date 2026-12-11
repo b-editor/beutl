@@ -4990,4 +4990,13 @@ cuando el registro del historial está activado.</value>
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>Cambiar nombre de la escena…</value>
   </data>
+  <data name="Output_ProfilesUnreadable" xml:space="preserve">
+    <value>No se pudieron leer los perfiles de exportación de &quot;{0}&quot;. Los cambios en los perfiles no se guardan hasta que se repare el archivo y se vuelva a abrir la escena, o hasta que lo restablezcas. Restablecer conserva una copia del archivo.</value>
+  </data>
+  <data name="Output_ProfilesReset" xml:space="preserve">
+    <value>Se restablecieron los perfiles de exportación. El archivo que no se pudo leer se conserva como &quot;{0}&quot;.</value>
+  </data>
+  <data name="Output_ProfilesResetFailed" xml:space="preserve">
+    <value>No se pudo restablecer &quot;{0}&quot;: {1}</value>
+  </data>
 </root>

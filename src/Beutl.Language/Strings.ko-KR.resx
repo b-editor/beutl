@@ -4990,4 +4990,13 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>장면 이름 변경…</value>
   </data>
+  <data name="Output_ProfilesUnreadable" xml:space="preserve">
+    <value>&quot;{0}&quot;의 내보내기 프로필을 읽을 수 없습니다. 파일을 고친 뒤 장면을 다시 열거나 초기화할 때까지 프로필 변경 내용은 저장되지 않습니다. 초기화해도 원래 파일은 사본으로 남습니다.</value>
+  </data>
+  <data name="Output_ProfilesReset" xml:space="preserve">
+    <value>내보내기 프로필을 초기화했습니다. 읽을 수 없던 파일은 &quot;{0}&quot;(으)로 남겨 두었습니다.</value>
+  </data>
+  <data name="Output_ProfilesResetFailed" xml:space="preserve">
+    <value>&quot;{0}&quot;을(를) 초기화할 수 없습니다: {1}</value>
+  </data>
 </root>

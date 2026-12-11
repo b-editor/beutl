@@ -4985,4 +4985,13 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>シーン名を変更…</value>
   </data>
+  <data name="Output_ProfilesUnreadable" xml:space="preserve">
+    <value>&quot;{0}&quot; の出力プロファイルを読み込めませんでした。ファイルを直してシーンを開き直すか、リセットするまで、プロファイルの変更は保存されません。リセットしても元のファイルはコピーとして残ります。</value>
+  </data>
+  <data name="Output_ProfilesReset" xml:space="preserve">
+    <value>出力プロファイルをリセットしました。読み込めなかったファイルは &quot;{0}&quot; として残しています。</value>
+  </data>
+  <data name="Output_ProfilesResetFailed" xml:space="preserve">
+    <value>&quot;{0}&quot; をリセットできませんでした: {1}</value>
+  </data>
 </root>
