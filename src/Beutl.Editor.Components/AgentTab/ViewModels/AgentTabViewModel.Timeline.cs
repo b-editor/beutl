@@ -20,6 +20,8 @@ internal sealed partial class AgentTabViewModel
     private readonly Dictionary<AgentTurnStatsItem, AgentTurnWorkItem> _workSections = [];
     private readonly HashSet<(Guid ThreadId, Guid TurnId, int Segment)> _expandedWork = [];
     private readonly AgentLiveStatusItem _liveStatus = new();
+    // Whether a row in sight said what the agent does once the transcript had applied its last entry.
+    private bool _activityShownByRow;
     public ObservableCollection<AgentTimelineItemViewModel> DisplayTimeline { get; } = [];
     private AgentThreadTimeline Transcript => _controller?.Transcript ?? s_emptyTranscript;
 
@@ -477,11 +479,21 @@ internal sealed partial class AgentTabViewModel
         foreach (var (section, entries) in work)
             section.Entries.SyncWith(entries);
         display.RemoveAll(item => item is AgentTurnWorkItem { Header.IsRunning: false, Entries.Count: 0 });
-        if (ShowLiveStatus)
+        // Whether the status shows and what it says follow whole entries: in the middle of one, it may say what the agent did a
+        // step ago, or give way to a row that the same entry folds away again.
+        if (!Transcript.IsApplying)
+            _activityShownByRow = IsActivityShownByRow(display);
+        if (ShowLiveStatus && !_activityShownByRow)
         {
             if (!IsLiveStatusShown)
+            {
                 _liveStatus.Clear();
-            _liveStatus.Update(Transcript);
+                _liveStatus.Update(Transcript);
+            }
+            else if (!Transcript.IsApplying)
+            {
+                _liveStatus.Update(Transcript);
+            }
             display.Add(_liveStatus);
         }
         DisplayTimeline.SyncWith(display);
@@ -489,12 +501,22 @@ internal sealed partial class AgentTabViewModel
 
     private bool IsLiveStatusShown => DisplayTimeline.LastOrDefault() == _liveStatus;
 
+    // Whether the row that says what the agent does is in sight, in a turn under way. The status then leaves the timeline.
+    private bool IsActivityShownByRow(IEnumerable<AgentTimelineItemViewModel> items)
+        => Transcript.ActivityRow is { } row
+            && items.Any(item => item is AgentTurnWorkItem { Header.IsRunning: true } section && section.Entries.Contains(row));
+
     // The status keeps what it said last as it goes.
     private void SyncLiveStatus()
     {
-        if (ShowLiveStatus != IsLiveStatusShown)
+        // An entry that is still being applied has its say once it is.
+        if (Transcript.IsApplying)
+            return;
+        _activityShownByRow = IsActivityShownByRow(DisplayTimeline);
+        bool show = ShowLiveStatus && !_activityShownByRow;
+        if (show != IsLiveStatusShown)
             SyncDisplayTimeline();
-        else if (ShowLiveStatus)
+        else if (show)
             _liveStatus.Update(Transcript);
     }
 
@@ -533,7 +555,8 @@ internal sealed partial class AgentTabViewModel
     {
         if (e.PropertyName == nameof(AgentThreadTimeline.ContextUsage))
             NotifyContextMeter();
-        else if (e.PropertyName is nameof(AgentThreadTimeline.LiveStatus) or nameof(AgentThreadTimeline.LiveStatusIcon))
+        else if (e.PropertyName is nameof(AgentThreadTimeline.LiveStatus) or nameof(AgentThreadTimeline.LiveStatusIcon)
+                 or nameof(AgentThreadTimeline.ActivityRow))
             SyncLiveStatus();
         else if (e.PropertyName is { } name)
         {

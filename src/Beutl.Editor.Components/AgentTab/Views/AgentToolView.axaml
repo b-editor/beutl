@@ -8,6 +8,20 @@
              xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
              xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
              x:DataType="vm:AgentToolItem">
+    <UserControl.Styles>
+        <!-- A call that runs says so in words, as the live status did before it came, and then shows the tool's name. The
+             words take the room of the name and of the server's badge, which shows only with the name. -->
+        <Style Selector="views|AgentShimmerTextBlock.agent-tool-heading">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MaxWidth" Value="223" />
+        </Style>
+        <Style Selector="views|AgentShimmerTextBlock.agent-tool-heading:not(.running)">
+            <Setter Property="FontFamily" Value="monospace" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="MaxWidth" Value="145" />
+        </Style>
+    </UserControl.Styles>
     <UserControl.Resources>
         <DataTemplate x:Key="ToolStatus" x:DataType="vm:AgentToolItem">
             <icons:FluentIcon Icon="{Binding ToolIcon}" Classes="agent-status agent-disclosure-glyph" VerticalAlignment="Center" />
@@ -48,11 +62,11 @@
                       AutomationProperties.Name="{Binding ToolName}" AutomationProperties.HelpText="{Binding Status}" ToolTip.Tip="{Binding Status}">
             <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" ColumnSpacing="6">
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolStatus}" />
-                <views:AgentShimmerTextBlock Grid.Column="1" IsLive="{Binding IsInProgress}" VerticalAlignment="Center" Text="{Binding ToolName}"
-                                             MaxWidth="145" MaxLines="1" TextTrimming="CharacterEllipsis" FontFamily="monospace"
-                                             FontSize="12.5" FontWeight="Medium" />
+                <views:AgentShimmerTextBlock x:Name="ToolHeading" Grid.Column="1" Classes="agent-tool-heading" Classes.running="{Binding IsInProgress}"
+                                             IsLive="{Binding IsInProgress}" VerticalAlignment="Center" Text="{Binding Heading}"
+                                             MaxLines="1" TextTrimming="CharacterEllipsis" />
                 <Border Grid.Column="2" CornerRadius="4" Padding="5,1" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                        VerticalAlignment="Center" IsVisible="{Binding ServerName, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}">
+                        VerticalAlignment="Center" IsVisible="{Binding ShowsServerName}">
                     <TextBlock Text="{Binding ServerName}" Classes="agent-caption agent-disclosure-label" MaxWidth="68" TextTrimming="CharacterEllipsis" />
                 </Border>
                 <TextBlock Grid.Column="3" Classes="agent-caption agent-disclosure-label" VerticalAlignment="Center" Text="{Binding ActivitySummary}"

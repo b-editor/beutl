@@ -23,6 +23,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     private readonly string? _projectDirectory;
     private Guid? _stopWorkTurn;
     private AgentUserItem? _sending;
+    private int _applying;
 
     public AgentThreadTimeline(Func<AgentToolItem, Task>? stopWork = null, string? projectDirectory = null)
     {
@@ -204,7 +205,27 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _timeline.Clear();
     }
 
+    // Whether an entry is being applied. It changes the rows and the activity in steps, which agree on what the agent does
+    // only once all are taken, and ActivityRow is then told to have changed.
+    internal bool IsApplying => _applying > 0;
+
     public void ApplyEntry(AgentTimelineEvent entry)
+    {
+        _applying++;
+        try
+        {
+            Apply(entry);
+        }
+        finally
+        {
+            _applying--;
+        }
+
+        if (_applying == 0)
+            Notify(nameof(ActivityRow));
+    }
+
+    private void Apply(AgentTimelineEvent entry)
     {
         // Approval and question cards come from runtime callbacks. The persisted stream also includes automatically decided requests.
         switch (entry)
