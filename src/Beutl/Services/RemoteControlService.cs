@@ -159,6 +159,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private void OnApprovalRequested(object? sender, RemoteApprovalRequest request)
     {
         var dismiss = new CancellationTokenSource();
+        // Read before the source is published: an answer elsewhere disposes it.
+        CancellationToken dismissed = dismiss.Token;
         lock (_gate)
         {
             if (_disposed || _prompts.ContainsKey(request.Key)) return;
@@ -177,7 +179,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 new NotificationAction(SettingsStrings.RemoteControl_Deny, () => Deny(request.Key)),
             ])
         {
-            CancellationToken = dismiss.Token
+            CancellationToken = dismissed
         });
     }
 

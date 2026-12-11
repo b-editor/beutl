@@ -137,9 +137,13 @@ internal sealed class AgentReasoningItem(Guid? turnId, DateTimeOffset startedAt)
 {
     internal AgentToolGroupItem? Group { get; set; }
     public string Summary { get; private set => Set(ref field, value); } = AgentStrings.Thinking;
-    public bool IsFinished { get; private set; }
+    public bool IsFinished { get; private set => Set(ref field, value); }
     public bool CanGroup => TurnId.HasValue && IsFinished;
     public bool IsExpanded { get; set => Set(ref field, value); }
+
+    // What the row of a thought in the timeline says: how long the agent has had it, as the live status said before it, and
+    // then how long it took.
+    public string Title => IsFinished ? Summary : ThinkingFor(DateTimeOffset.UtcNow - startedAt);
 
     public string Text
     {
@@ -147,13 +151,20 @@ internal sealed class AgentReasoningItem(Guid? turnId, DateTimeOffset startedAt)
         set => Set(ref field, value);
     } = "";
 
+    internal static string ThinkingFor(TimeSpan elapsed) => elapsed >= TimeSpan.FromSeconds(1)
+        ? string.Format(CultureInfo.CurrentCulture, AgentStrings.ThinkingForSeconds, Math.Floor(elapsed.TotalSeconds))
+        : AgentStrings.ThinkingInProgress;
+
+    public void RefreshElapsed() => Notify(nameof(Title));
+
     public void Finish(DateTimeOffset timestamp)
     {
         if (IsFinished)
             return;
-        IsFinished = true;
         Summary = string.Format(CultureInfo.CurrentCulture, AgentStrings.ThoughtForSeconds,
             Math.Max(0, (timestamp - startedAt).TotalSeconds));
+        IsFinished = true;
+        Notify(nameof(Title));
     }
 }
 
@@ -256,7 +267,8 @@ internal sealed class AgentTurnWorkItem(AgentTurnStatsItem header, bool expanded
     }
 }
 
-// Says at the end of the timeline what the agent is doing, from the moment a message is sent until its turn ends.
+// Says at the end of the timeline what the agent is doing, from the moment a message is sent until its turn ends, unless a row
+// in sight says it already.
 internal sealed class AgentLiveStatusItem() : AgentTimelineItemViewModel(null)
 {
     public AgentLiveStatus? Status { get; private set => Set(ref field, value); }

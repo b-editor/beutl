@@ -59,7 +59,9 @@ internal sealed partial class MobilePreviewServer
         }
         if (peers is null || !peers.SendControl(transport.ViewerId, transport.ConnectionId, frame))
         {
-            EndControl(transport.ViewerId);
+            // A new offer may have replaced the channel meanwhile; end only this transport, never its successor.
+            ForgetControl(transport);
+            transport.Complete();
             throw new IOException("The control channel is closed.");
         }
     }

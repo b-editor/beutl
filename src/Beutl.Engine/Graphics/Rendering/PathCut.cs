@@ -11,7 +11,8 @@ namespace Beutl.Graphics.Rendering;
 /// <remarks>
 /// As in <see cref="PathUnion"/>, the curves are flattened first and the points put on a grid of whole numbers, on which
 /// Clipper2 decides exactly what crosses what. Skia's path operations decide that on floats, and cutting the band a pen
-/// draws along the letters of a line of text goes wrong for a few texts without saying so (#5316).
+/// draws along the letters of a line of text, or along the outline traced from it, goes wrong for a few lines without
+/// saying so (#5316, #5511).
 /// </remarks>
 internal static class PathCut
 {

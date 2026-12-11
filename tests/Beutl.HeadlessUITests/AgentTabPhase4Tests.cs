@@ -395,16 +395,16 @@ public sealed class AgentTabPhase4Tests
             model.Prompt = "冒頭のシーンを点検して、タイトルの位置とフェードを整えて";
             Task running = model.SendAsync();
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.ShimmerMaskBrush is not null
+            await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "ThinkingTitle")?.ShimmerMaskBrush is not null
                 && Visible<ToggleButton>(view, "ToolGroupToggle") is not null
                 && Visible<Button>(view, "ToolImageThumbnail") is not null);
             var header = Find<TextBlock>(view, "TurnWorkTime");
             var section = model.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
-            Assert.That(model.DisplayTimeline.SkipLast(1), Is.EqualTo(new AgentTimelineItemViewModel[] { model.Timeline.OfType<AgentUserItem>().Single(), section }));
-            Assert.That(model.DisplayTimeline.Last(), Is.InstanceOf<AgentLiveStatusItem>());
-            // The status of the phase before rolls out for a moment.
+            // The thought that goes on says so itself, and the status leaves the timeline meanwhile. It fades out for a moment.
+            Assert.That(model.DisplayTimeline, Is.EqualTo(new AgentTimelineItemViewModel[] { model.Timeline.OfType<AgentUserItem>().Single(), section }));
             FrameClock.SkipMotion(window);
-            var live = Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")!;
+            Assert.That(Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus"), Is.Null);
+            var live = Visible<AgentShimmerTextBlock>(view, "ThinkingTitle")!;
             var gradient = live.ShimmerMaskBrush!;
             double previous = gradient.StartPoint.Point.X;
             await HeadlessTestHelpers.WaitUntilAsync(() => gradient.StartPoint.Point.X != previous);
