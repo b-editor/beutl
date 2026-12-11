@@ -133,7 +133,13 @@ public sealed class RemoteDeviceStore
         {
             stream.Write(contents);
         }
-        File.Move(temporary, path, overwrite: true);
+        try { File.Move(temporary, path, overwrite: true); }
+        catch
+        {
+            // A failed write is retried; leave no temporary file behind for each attempt.
+            File.Delete(temporary);
+            throw;
+        }
     }
 
     private sealed record State

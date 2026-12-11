@@ -41,8 +41,10 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     private readonly object _gate = new();
     private readonly RemoteDeviceStore _store;
     private readonly RemoteDesktopHostOptions _options;
-    private readonly RemoteIdentity _identity;
-    private readonly RemoteHost _host;
+    // Made when control is first turned on, so that a desktop that never uses it keeps no key, and a key file that
+    // cannot be read or written only keeps the relay from connecting.
+    private RemoteIdentity? _identity;
+    private RemoteHost? _host;
     private readonly Dictionary<RemotePublicKey, RemoteApprovalRequest> _pending = [];
     private readonly HashSet<RemotePublicKey> _denied = [];
     private CancellationTokenSource? _run;
@@ -54,19 +56,10 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     {
         _store = store;
         _options = options;
-        _identity = store.LoadOrCreateIdentity();
-        _host = new RemoteHost(_identity, new RemoteHostOptions
-        {
-            Trust = Trust,
-            Info = options.Info,
-            Capabilities = options.Capabilities,
-            SessionInitialized = options.SessionInitialized,
-        });
     }
 
-    public RemotePublicKey PublicKey => _identity.PublicKey;
-
-    public RemoteHost Host => _host;
+    // This desktop's key, or null until control has been turned on.
+    public RemotePublicKey? PublicKey { get { lock (_gate) return _identity?.PublicKey; } }
 
     public RemoteRelayStatus Status { get { lock (_gate) return _status; } }
 
@@ -81,6 +74,9 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
 
     public event EventHandler? PeersChanged;
 
+    // The pending approvals changed: a phone asked, or one was approved or denied.
+    public event EventHandler? PendingChanged;
+
     // Starts keeping the relay socket open. Does nothing while it already runs.
     public void Start()
     {
@@ -88,7 +84,30 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         {
             if (_run is not null) return;
             _run = new CancellationTokenSource();
+            try { EnsureHost(); }
+            catch (Exception)
+            {
+                // The run loop tries again before each connection, and reports the error there.
+            }
             _runTask = RunAsync(_run.Token);
+        }
+    }
+
+    // Loads or creates the key on first use. Throws when the key file cannot be read or written.
+    private RemoteHost EnsureHost()
+    {
+        lock (_gate)
+        {
+            if (_host is not null) return _host;
+            _identity = _store.LoadOrCreateIdentity();
+            _host = new RemoteHost(_identity, new RemoteHostOptions
+            {
+                Trust = Trust,
+                Info = _options.Info,
+                Capabilities = _options.Capabilities,
+                SessionInitialized = _options.SessionInitialized,
+            });
+            return _host;
         }
     }
 
@@ -104,8 +123,11 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             task = _runTask;
         }
         if (run is null) return;
+        RemoteHost? host;
+        lock (_gate) host = _host;
         // Tell the phones first, while the relay socket can still carry the close.
-        await Task.WhenAll(_host.Sessions.Select(session => session.CloseAsync("Control from a phone was turned off.")))
+        if (host is not null)
+            await Task.WhenAll(host.Sessions.Select(session => session.CloseAsync("Control from a phone was turned off.")))
             .ConfigureAwait(false);
         RemoteRelayClient? relay;
         lock (_gate) relay = _relay;
@@ -115,13 +137,21 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         await task.ConfigureAwait(false);
         run.Dispose();
         lock (_gate) _pending.Clear();
+        PendingChanged?.Invoke(this, EventArgs.Empty);
         SetStatus(RemoteRelayStatus.Stopped);
     }
 
     // A transport that carries a phone's frames outside the relay, such as the preview's DataChannel.
     public async Task AcceptAsync(IRemoteTransport transport)
     {
-        try { await _host.AcceptAsync(transport).ConfigureAwait(false); }
+        RemoteHost? host;
+        lock (_gate) host = _host;
+        try
+        {
+            // Control has never been on, so no phone can be trusted.
+            if (host is null) await transport.DisposeAsync().ConfigureAwait(false);
+            else await host.AcceptAsync(transport).ConfigureAwait(false);
+        }
         catch (Exception ex) { _options.OnError?.Invoke(ex); }
     }
 
@@ -134,6 +164,7 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             _denied.Remove(key);
         }
         _store.Trust(new RemoteTrustedDevice(key.Value, request?.Name ?? "", request?.Platform ?? "", DateTimeOffset.UtcNow));
+        PendingChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Refuses the phone until Beutl restarts; it may ask again then.
@@ -144,13 +175,16 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             _pending.Remove(key);
             _denied.Add(key);
         }
+        PendingChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Forgets an approved phone and ends its sessions at once.
     public async Task RevokeAsync(RemotePublicKey key)
     {
         _store.Remove(key.Value);
-        await _host.RevokeAsync(key).ConfigureAwait(false);
+        RemoteHost? host;
+        lock (_gate) host = _host;
+        if (host is not null) await host.RevokeAsync(key).ConfigureAwait(false);
     }
 
     private RemoteTrust Trust(RemotePublicKey key)
@@ -170,7 +204,11 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
                 _pending[key] = request;
             }
         }
-        if (request is not null) ApprovalRequested?.Invoke(this, request);
+        if (request is not null)
+        {
+            ApprovalRequested?.Invoke(this, request);
+            PendingChanged?.Invoke(this, EventArgs.Empty);
+        }
         return RemoteTrust.ApprovalRequired;
     }
 
@@ -184,7 +222,10 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             DateTimeOffset connectedAt = default;
             try
             {
-                WebSocket socket = await _options.ConnectRelay(_identity.PublicKey, cancellationToken).ConfigureAwait(false);
+                EnsureHost();
+                RemotePublicKey key;
+                lock (_gate) key = _identity!.PublicKey;
+                WebSocket socket = await _options.ConnectRelay(key, cancellationToken).ConfigureAwait(false);
                 await using var relay = new RemoteRelayClient(socket);
                 relay.TransportOpened += transport => _ = AcceptAsync(transport);
                 relay.PeersChanged += () => PeersChanged?.Invoke(this, EventArgs.Empty);
@@ -230,7 +271,14 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await StopAsync().ConfigureAwait(false);
-        await _host.DisposeAsync().ConfigureAwait(false);
-        _identity.Dispose();
+        RemoteHost? host;
+        RemoteIdentity? identity;
+        lock (_gate)
+        {
+            host = _host;
+            identity = _identity;
+        }
+        if (host is not null) await host.DisposeAsync().ConfigureAwait(false);
+        identity?.Dispose();
     }
 }

@@ -21,8 +21,6 @@ public sealed class RemoteControlSectionViewModel : IDisposable
         CanToggle = signedIn.ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         if (service is null) return;
 
-        ThisComputerKey = string.Format(SettingsStrings.RemoteControl_ThisComputer,
-            RemoteControlService.ShortFingerprint(service.Host.PublicKey));
         // Skip the value the property holds when subscribed: it is not the saved setting, and writing it would turn
         // control off whenever the page opens.
         AllowControl.Skip(1).Subscribe(value =>
@@ -31,15 +29,14 @@ public sealed class RemoteControlSectionViewModel : IDisposable
         }).DisposeWith(_disposables);
 
         EventHandler refresh = (_, _) => Dispatcher.UIThread.Post(Refresh);
-        EventHandler<RemoteApprovalRequest> requested = (_, _) => Dispatcher.UIThread.Post(Refresh);
         service.Store.Changed += refresh;
         service.Host.StatusChanged += refresh;
-        service.Host.ApprovalRequested += requested;
+        service.Host.PendingChanged += refresh;
         Disposable.Create(() =>
         {
             service.Store.Changed -= refresh;
             service.Host.StatusChanged -= refresh;
-            service.Host.ApprovalRequested -= requested;
+            service.Host.PendingChanged -= refresh;
         }).DisposeWith(_disposables);
         signedIn.Subscribe(_ => Dispatcher.UIThread.Post(Refresh)).DisposeWith(_disposables);
         Refresh();
@@ -53,7 +50,8 @@ public sealed class RemoteControlSectionViewModel : IDisposable
 
     public ReactivePropertySlim<string> StatusText { get; } = new("");
 
-    public string ThisComputerKey { get; } = "";
+    // Empty until control has been turned on and this desktop has a key.
+    public ReactivePropertySlim<string> ThisComputerKey { get; } = new("");
 
     public ObservableCollection<RemotePendingDeviceViewModel> Pending { get; } = [];
 
@@ -79,9 +77,13 @@ public sealed class RemoteControlSectionViewModel : IDisposable
                 _ => SettingsStrings.RemoteControl_Status_Connecting,
             };
 
+        ThisComputerKey.Value = service.Host.PublicKey is { } own
+            ? string.Format(SettingsStrings.RemoteControl_ThisComputer, RemoteControlService.ShortFingerprint(own))
+            : "";
+
         Pending.Clear();
         foreach (var request in service.Host.PendingApprovals)
-            Pending.Add(new RemotePendingDeviceViewModel(this, service, request));
+            Pending.Add(new RemotePendingDeviceViewModel(service, request));
         HasPending.Value = Pending.Count > 0;
 
         Devices.Clear();
@@ -98,14 +100,11 @@ public sealed class RemoteControlSectionViewModel : IDisposable
 
 public sealed class RemotePendingDeviceViewModel
 {
-    private readonly RemoteControlSectionViewModel _owner;
     private readonly RemoteControlService _service;
     private readonly RemotePublicKey _key;
 
-    internal RemotePendingDeviceViewModel(RemoteControlSectionViewModel owner, RemoteControlService service,
-        RemoteApprovalRequest request)
+    internal RemotePendingDeviceViewModel(RemoteControlService service, RemoteApprovalRequest request)
     {
-        _owner = owner;
         _service = service;
         _key = request.Key;
         Name = string.IsNullOrWhiteSpace(request.Name) ? SettingsStrings.RemoteControl_UnknownDevice : request.Name;
@@ -118,12 +117,7 @@ public sealed class RemotePendingDeviceViewModel
 
     public void Approve() => _service.Approve(_key);
 
-    public void Deny()
-    {
-        _service.Deny(_key);
-        // Denying changes nothing that is saved, so nothing else refreshes the list.
-        _owner.Refresh();
-    }
+    public void Deny() => _service.Deny(_key);
 
     internal static string Describe(string platform, RemotePublicKey key)
     {

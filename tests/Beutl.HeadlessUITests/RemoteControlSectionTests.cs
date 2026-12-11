@@ -99,7 +99,7 @@ public sealed class RemoteControlSectionTests
             using var phone = RemoteIdentity.Create();
             var (phoneEnd, hostEnd) = TransportPair.Create();
             Task accept = service.Host.AcceptAsync(hostEnd);
-            var client = new RemoteClient(phone, service.Host.PublicKey, new RemoteClientOptions { Info = new("Beutl for iOS", "1.0") });
+            var client = new RemoteClient(phone, service.Host.PublicKey!, new RemoteClientOptions { Info = new("Beutl for iOS", "1.0") });
             var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => client.ConnectAsync(phoneEnd));
             Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired));
             await accept;

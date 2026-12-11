@@ -50,7 +50,9 @@
 
         <ctrls:OptionsDisplayItem.Content>
             <StackPanel Margin="32,4,0,4" Spacing="8">
-                <TextBlock Classes="remote-secondary" Text="{Binding ThisComputerKey}" />
+                <TextBlock Classes="remote-secondary"
+                           IsVisible="{Binding ThisComputerKey.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Text="{Binding ThisComputerKey.Value}" />
 
                 <TextBlock IsVisible="{Binding HasPending.Value}"
                            Text="{x:Static lang:SettingsStrings.RemoteControl_Pending}"
