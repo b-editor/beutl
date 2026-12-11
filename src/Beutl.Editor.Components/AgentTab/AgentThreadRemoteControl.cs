@@ -40,7 +40,7 @@ internal static class AgentThreadRemoteControl
                 throw new InvalidOperationException(AgentStrings.ThreadBusy);
 
             bool queued = controller.IsRunning;
-            var message = new AgentQueuedMessage(editor, provider, text, includeSceneContext: true, [], [], null);
+            var message = new AgentQueuedMessage(project.NewestEditor ?? editor, provider, text, includeSceneContext: true, [], [], null);
             // Starts the run at once; the task ends with the run, which reports its own failures in the thread.
             _ = controller.SubmitAsync(message);
             return queued ? null : controller.ActiveTurnId;

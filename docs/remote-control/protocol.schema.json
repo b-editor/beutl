@@ -3131,7 +3131,14 @@
         },
         "permissionMode": {
           "description": "The permission mode; the host's default when absent.",
-          "$ref": "#/$defs/RemotePermissionMode"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemotePermissionMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

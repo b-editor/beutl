@@ -76,6 +76,9 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjec
 
     public async Task<object?> AnswerQuestionAsync(RemoteQuestionAnswerParams parameters, CancellationToken cancellationToken)
     {
+        // The protocol's options do not check the nullability of collection elements.
+        if (parameters.Answers is null || parameters.Answers.Values.Any(answer => answer is null || answer.Any(value => value is null)))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "Each answer must be an array of strings.");
         var (file, thread) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
         AgentAnswerResult result = await hosts.RunWithAgentHostAsync(file, false, (host, _) =>
             Task.FromResult(host.Runtime.AnswerQuestion(thread.Id, parameters.RequestId, parameters.Answers)),
@@ -131,7 +134,9 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjec
         RemotePermissionMode.Supervised => AgentPermissionMode.Supervised,
         RemotePermissionMode.AutoAcceptEdits => AgentPermissionMode.AutoAcceptEdits,
         RemotePermissionMode.FullAccess => AgentPermissionMode.FullAccess,
-        _ => AgentPermissionMode.Auto,
+        RemotePermissionMode.Auto => AgentPermissionMode.Auto,
+        // A number the enum does not name, which the string enum converter lets through.
+        _ => throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "permissionMode is not a permission mode."),
     };
 
     internal static RemotePermissionMode ToRemote(AgentPermissionMode mode) => mode switch
@@ -147,6 +152,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjec
         RemotePermissionDecision.AllowOnce => AgentPermissionDecision.AllowOnce,
         RemotePermissionDecision.AllowAlways => AgentPermissionDecision.AllowAlways,
         RemotePermissionDecision.RejectOnce => AgentPermissionDecision.RejectOnce,
-        _ => AgentPermissionDecision.RejectAlways,
+        RemotePermissionDecision.RejectAlways => AgentPermissionDecision.RejectAlways,
+        _ => throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "decision is not a permission decision."),
     };
 }

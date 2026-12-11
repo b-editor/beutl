@@ -11,6 +11,7 @@ using Beutl.Language;
 using Beutl.RemoteControl;
 using Beutl.Services;
 using Beutl.Testing.Headless;
+using Moq;
 
 namespace Beutl.HeadlessUITests;
 
@@ -136,6 +137,14 @@ public sealed class RemoteThreadActionTests
         string threadId = tab.SelectedThread!.Id.ToString("D");
         string requestId = await harness.SubscribeAndFindRequestAsync(threadId, "permissionRequested");
 
+        // A number the decision enum does not name is refused, not read as a decision the session remembers.
+        int unnamed = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.RespondPermission,
+            new JsonObject { ["projectId"] = harness.ProjectId, ["threadId"] = threadId, ["requestId"] = requestId, ["decision"] = 99 }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(unnamed, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+            Assert.That(tab.ActivePermission!.IsPending, Is.True, "the refused answer leaves the request pending");
+        });
         tab.ActivePermission!.Respond(AgentPermissionDecision.RejectOnce);
         var resolved = await harness.NextEventAsync("permissionResolved");
         Assert.That(resolved.GetProperty("decision").GetString(), Is.EqualTo("rejectOnce"), "the phone sees the desktop's answer");
@@ -177,6 +186,21 @@ public sealed class RemoteThreadActionTests
         });
 
         string requestId = await harness.SubscribeAndFindRequestAsync(created.ThreadId, "userQuestionRequested");
+        // The protocol's options let a null answer through; it is refused before it reaches the card and the agent.
+        foreach (JsonNode? answer in new JsonNode?[] { null, new JsonArray((JsonNode?)null) })
+        {
+            int refused = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.AnswerQuestion,
+                new JsonObject
+                {
+                    ["projectId"] = harness.ProjectId, ["threadId"] = created.ThreadId, ["requestId"] = requestId,
+                    ["answers"] = new JsonObject { ["color"] = answer }
+                }));
+            Assert.Multiple(() =>
+            {
+                Assert.That(refused, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+                Assert.That(card.IsPending, Is.True);
+            });
+        }
         await harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.AnswerQuestion,
             new RemoteQuestionAnswerParams(harness.ProjectId, created.ThreadId, requestId,
                 new Dictionary<string, string[]> { ["color"] = ["Red"] }));
@@ -191,6 +215,26 @@ public sealed class RemoteThreadActionTests
         int again = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.AnswerQuestion,
             new RemoteQuestionAnswerParams(harness.ProjectId, created.ThreadId, requestId, new Dictionary<string, string[]>())));
         Assert.That(again, Is.EqualTo(RemoteErrorCodes.RequestNotPending));
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_message_works_in_the_newest_agent_tab_not_the_windows_first_editor()
+    {
+        await using var harness = await Harness.StartAsync();
+        IEditorContext older = Mock.Of<IEditorContext>();
+        harness.Sources.Editor = older;
+        var created = await harness.RequestAsync<RemoteThreadCreated>(RemoteThreadWriteMethods.Create,
+            new RemoteThreadCreateParams(harness.ProjectId, "codex"));
+        using var olderTab = harness.Workspace.CreateWorkspace(older);
+        await olderTab.InitializeAsync();
+        using var newerTab = harness.Workspace.CreateWorkspace(harness.Workspace.Editor);
+        await newerTab.InitializeAsync();
+
+        await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Hello"));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Submissions.Count == 1);
+        Assert.That(harness.Workspace.Submissions.Single().Editor, Is.SameAs(harness.Workspace.Editor),
+            "the turn works in the newest Agent tab's editor, as a message with no tab of its own does");
     }
 
     [AvaloniaTest]
@@ -311,6 +355,9 @@ public sealed class RemoteThreadActionTests
     {
         public bool IsLoaded { get; set; } = true;
 
+        // The editor the window hands the thread write methods: its first open editor of the project.
+        public IEditorContext? Editor { get; set; }
+
         public event Action<string?>? Changed { add { } remove { } }
 
         public Task<IReadOnlyList<string>> GetRecentProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([workspace.ProjectPath]);
@@ -336,7 +383,7 @@ public sealed class RemoteThreadActionTests
         {
             if (requireLoaded && !IsLoaded)
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The project is not loaded.");
-            return Dispatcher.UIThread.InvokeAsync(() => action(workspace, null));
+            return Dispatcher.UIThread.InvokeAsync(() => action(workspace, Editor));
         }
     }
 }

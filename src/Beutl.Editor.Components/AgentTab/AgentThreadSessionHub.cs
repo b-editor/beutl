@@ -168,6 +168,9 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         ResolveQueuedEditors();
     }
 
+    // The editor of the newest open Agent tab of the project, if any.
+    public IEditorContext? NewestEditor => _editors.Count > 0 ? _editors[^1].Editor : null;
+
     // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab.
     public IEditorContext? ResolveEditor(AgentQueuedMessage message)
     {

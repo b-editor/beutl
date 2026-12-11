@@ -75,6 +75,16 @@ public sealed class RemoteProtocolSchemaTests
         });
     }
 
+    [Test]
+    public void AnOptionalReferenceToANamedEnumTakesNull()
+    {
+        var definitions = JsonNode.Parse(RemoteProtocolSchema.Generate())!["$defs"]!.AsObject();
+
+        // threads/create's permissionMode is nullable, as is any optional named value.
+        var mode = definitions["RemoteThreadCreateParams"]!["properties"]!["permissionMode"]!.AsObject();
+        Assert.That(mode["anyOf"]?.ToJsonString(), Is.EqualTo("""[{"$ref":"#/$defs/RemotePermissionMode"},{"type":"null"}]"""));
+    }
+
     private static string FindRepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
