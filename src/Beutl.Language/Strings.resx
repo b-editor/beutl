@@ -4990,4 +4990,13 @@ when history recording is enabled.</value>
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>Rename Scene…</value>
   </data>
+  <data name="Output_ProfilesUnreadable" xml:space="preserve">
+    <value>Could not read the export profiles in &quot;{0}&quot;. Changes to the profiles are not saved until the file is fixed and the scene is opened again, or until you reset it. Reset keeps a copy of the file.</value>
+  </data>
+  <data name="Output_ProfilesReset" xml:space="preserve">
+    <value>Reset the export profiles. The file that could not be read is kept as &quot;{0}&quot;.</value>
+  </data>
+  <data name="Output_ProfilesResetFailed" xml:space="preserve">
+    <value>Could not reset &quot;{0}&quot;: {1}</value>
+  </data>
 </root>

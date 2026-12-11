@@ -4990,4 +4990,13 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="RenameSceneMenu" xml:space="preserve">
     <value>重命名场景…</value>
   </data>
+  <data name="Output_ProfilesUnreadable" xml:space="preserve">
+    <value>无法读取“{0}”中的导出配置文件。在修复该文件并重新打开场景，或重置之前，对配置文件的更改不会被保存。重置会保留该文件的副本。</value>
+  </data>
+  <data name="Output_ProfilesReset" xml:space="preserve">
+    <value>已重置导出配置文件。无法读取的文件已保留为“{0}”。</value>
+  </data>
+  <data name="Output_ProfilesResetFailed" xml:space="preserve">
+    <value>无法重置“{0}”：{1}</value>
+  </data>
 </root>

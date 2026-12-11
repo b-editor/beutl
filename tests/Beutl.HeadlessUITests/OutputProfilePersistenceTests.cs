@@ -6,9 +6,11 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Components.OutputTab.ViewModels;
 using Beutl.Editor.Components.OutputTab.Views;
 using Beutl.Extensibility;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -191,6 +193,66 @@ public sealed class OutputProfilePersistenceTests
         JsonNode saved = JsonNode.Parse(File.ReadAllText(ProfilePath(ownerEditor)))![0]!;
         Assert.That(saved["ObjectId"]!.GetValue<Guid>(), Is.EqualTo(sceneId));
         Assert.That(saved.AsObject().ContainsKey("File"), Is.False);
+    }
+
+    // A file that cannot be read keeps saving stopped, so that the profiles it holds are not overwritten (#1806). The
+    // user is told so, as the tab shows a default profile meanwhile. Reset keeps the file under another name and saves
+    // what the tab shows.
+    [AvaloniaTest]
+    public async Task UnreadableFile_IsReportedAndResetKeepsACopy()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-unreadable", 320, 180);
+        string path = ProfilePath(editor);
+        string folder = Path.GetDirectoryName(path)!;
+        const string Broken = "{ not json";
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(path, Broken);
+
+            using (var tab = new OutputTabViewModel(editor))
+            {
+                HeadlessTestHelpers.Settle();
+                Notification[] notices = notifications.All.Where(n => n.Message.Contains(path)).ToArray();
+                Assert.That(notices, Has.Length.EqualTo(1));
+                Notification notice = notices[0];
+                Assert.Multiple(() =>
+                {
+                    Assert.That(notice.Type, Is.EqualTo(NotificationType.Warning));
+                    Assert.That(notice.Expiration, Is.EqualTo(Timeout.InfiniteTimeSpan));
+                    Assert.That(notice.Actions!.Select(action => action.Text), Is.EqualTo(new[] { Strings.Reset }));
+                    Assert.That(notice.CancellationToken.IsCancellationRequested, Is.False);
+                });
+
+                // The tab shows a default profile, and saving still leaves the file alone.
+                Assert.That(tab.Items, Has.Count.EqualTo(1));
+                tab.Items[0].Context.Name.Value = "Edited";
+                tab.Save();
+                Assert.That(File.ReadAllText(path), Is.EqualTo(Broken));
+
+                notice.Actions![0].Callback();
+                HeadlessTestHelpers.Settle();
+
+                string[] kept = Directory.GetFiles(folder, "output-profile.json.corrupt-*");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(kept, Has.Length.EqualTo(1));
+                    Assert.That(File.ReadAllText(kept[0]), Is.EqualTo(Broken));
+                    Assert.That(notice.CancellationToken.IsCancellationRequested, Is.True, "The reset dismisses the notice.");
+                    Assert.That(notifications.All.Count(n => n.Type == NotificationType.Success && n.Message.Contains(kept[0])),
+                        Is.EqualTo(1));
+                });
+            }
+
+            using var service = new OutputService(editor);
+            service.RestoreItems();
+            Assert.That(service.Items.Select(item => item.Context.Name.Value), Is.EqualTo(new[] { "Edited" }));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
     }
 
     private static string ProfilePath(EditViewModel editor)
