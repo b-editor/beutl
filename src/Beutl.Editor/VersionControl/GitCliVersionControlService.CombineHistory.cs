@@ -546,6 +546,7 @@ internal sealed partial class GitCliVersionControlService
 
         // The reflogs still reach the old commits. The stash keeps its entries in its reflog, so it
         // is left alone.
+        string[] names = [];
         try
         {
             GitCommandResult refs = await runner.RunAsync(
@@ -554,21 +555,43 @@ internal sealed partial class GitCliVersionControlService
                     GitCommandOptions.Local,
                     CancellationToken.None)
                 .ConfigureAwait(false);
-            string[] names = refs.Stdout
+            names = refs.Stdout
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Where(static name => !string.Equals(name, "refs/stash", StringComparison.Ordinal))
                 .Prepend("HEAD")
                 .ToArray();
-            await runner.RunAsync(
-                    repository,
-                    ["reflog", "expire", "--expire=now", "--expire-unreachable=now", .. names],
-                    s_unbounded,
-                    CancellationToken.None)
-                .ConfigureAwait(false);
         }
         catch (GitOperationException ex)
         {
-            LogWarningBestEffort(ex, "Failed to expire the reflogs after combining the history.");
+            LogWarningBestEffort(ex, "Failed to list the refs after combining the history.");
+        }
+
+        await ShrinkLocalCopyAsync(repository, runner, names, "combining the history").ConfigureAwait(false);
+    }
+
+    // Expires the given reflogs and prunes Git LFS objects no snapshot needs any more, so the local
+    // copy shrinks after a rewrite. Best effort: a failure only leaves the copy larger.
+    private async Task ShrinkLocalCopyAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<string> reflogs,
+        string operation)
+    {
+        try
+        {
+            if (reflogs.Count > 0)
+            {
+                await runner.RunAsync(
+                        repository,
+                        ["reflog", "expire", "--expire=now", "--expire-unreachable=now", .. reflogs],
+                        s_unbounded,
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (GitOperationException ex)
+        {
+            LogWarningBestEffort(ex, $"Failed to expire the reflogs after {operation}.");
         }
 
         try
@@ -589,7 +612,7 @@ internal sealed partial class GitCliVersionControlService
         }
         catch (GitOperationException ex)
         {
-            LogWarningBestEffort(ex, "Failed to prune Git LFS objects after combining the history.");
+            LogWarningBestEffort(ex, $"Failed to prune Git LFS objects after {operation}.");
         }
     }
 

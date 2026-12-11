@@ -8042,6 +8042,11 @@ public class VersionControlRestoreTests
             return PullResult;
         }
 
+        public Task<RemoteOpResult> AdoptCombinedHistoryAsync(
+            CombinedHistoryAdoption adoption,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
         public Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
             string sha,
             bool fetch,

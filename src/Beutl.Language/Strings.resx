@@ -2876,6 +2876,15 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
     <value>Combined the local history.</value>
   </data>
+  <data name="VersionControl_CombinedHistoryAdopted" xml:space="preserve">
+    <value>Matched the history that was combined on another copy.</value>
+  </data>
+  <data name="VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat" xml:space="preserve">
+    <value>Matched the history that was combined on another copy and carried over {0} snapshots that had not been sent.</value>
+  </data>
+  <data name="VersionControl_PushRefusedCombinedHistory" xml:space="preserve">
+    <value>The history on the remote was combined on another copy, and this push would send the history from before that back. The push was stopped.</value>
+  </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>New Branch…</value>
   </data>

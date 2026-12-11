@@ -193,6 +193,17 @@ internal interface IProjectVersionControlTransaction
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Moves the checked-out branch onto the combined history <see cref="PreflightPullAsync"/> found
+    /// on origin, recreating the snapshots origin does not have yet on top of its tip. The old tip
+    /// stays in <c>refs/beutl/adopt-backup/&lt;branch&gt;</c> until the branch has moved; afterwards the
+    /// branch's reflogs expire and Git LFS objects nothing needs are pruned. Does not reach the
+    /// network.
+    /// </summary>
+    Task<RemoteOpResult> AdoptCombinedHistoryAsync(
+        CombinedHistoryAdoption adoption,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Reports what combining the history up to <paramref name="sha"/> would do. Local branches, local
     /// tags, the index and the worktree stay unchanged. With <paramref name="fetch"/>, origin is
     /// fetched first with <c>--prune</c>: its branches refresh the <c>refs/remotes/origin/*</c>

@@ -173,6 +173,18 @@ internal sealed partial class GitCliVersionControlService
                 : $"refs/heads/{branchName}";
             // A config write interrupted between the remote and merge keys leaves a non-null
             // upstream that the next push would otherwise accept. Repair that half too.
+            if (await CheckPushAgainstCombinedHistoryAsync(
+                        repository,
+                        runner,
+                        currentTip,
+                        remoteRef,
+                        progress,
+                        cancellationToken)
+                    .ConfigureAwait(false) is { } refusal)
+            {
+                return refusal;
+            }
+
             bool needsUpstream = upstream is null
                 || upstream.RemoteName.Length == 0
                 || (string.Equals(upstream.RemoteName, "origin", StringComparison.Ordinal)
@@ -443,7 +455,17 @@ internal sealed partial class GitCliVersionControlService
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (relation == PullRelation.LocalBehind
+        // Histories that only look diverged because another copy combined them are taken over.
+        CombinedHistoryAdoption? adoption = relation == PullRelation.Diverged
+            ? await TryPlanCombinedHistoryAdoptionAsync(
+                    repository,
+                    runner,
+                    expectedCurrent,
+                    upstreamCommit,
+                    cancellationToken)
+                .ConfigureAwait(false)
+            : null;
+        if ((relation == PullRelation.LocalBehind || adoption is { ChangesFiles: true })
             && repository.Pathspec != "."
             && !await IsOutsideProjectCleanAsync(repository, runner, cancellationToken)
                 .ConfigureAwait(false))
@@ -454,6 +476,15 @@ internal sealed partial class GitCliVersionControlService
                 new RemoteOpResult.RepositoryDirty(),
                 RequiresTransition: false,
                 UpstreamCommit: null);
+        }
+
+        if (adoption is not null)
+        {
+            return new PullPreflightResult(
+                new RemoteOpResult.Success(),
+                RequiresTransition: true,
+                upstreamCommit,
+                adoption);
         }
 
         return relation switch

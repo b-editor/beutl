@@ -3134,6 +3134,15 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
     <value>로컬 기록을 합쳤습니다.</value>
   </data>
+  <data name="VersionControl_CombinedHistoryAdopted" xml:space="preserve">
+    <value>다른 복사본에서 합친 기록에 맞췄습니다.</value>
+  </data>
+  <data name="VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat" xml:space="preserve">
+    <value>다른 복사본에서 합친 기록에 맞추고, 보내지 않은 스냅샷 {0}개를 이어받았습니다.</value>
+  </data>
+  <data name="VersionControl_PushRefusedCombinedHistory" xml:space="preserve">
+    <value>원격의 기록은 다른 복사본에서 합쳐졌습니다. 이 푸시는 합치기 전의 기록을 다시 보내게 되므로 중지했습니다.</value>
+  </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>새 브랜치…</value>
   </data>

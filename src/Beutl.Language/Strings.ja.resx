@@ -2870,6 +2870,15 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
     <value>ローカルの履歴をまとめました。</value>
   </data>
+  <data name="VersionControl_CombinedHistoryAdopted" xml:space="preserve">
+    <value>別のコピーでまとめられた履歴に合わせました。</value>
+  </data>
+  <data name="VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat" xml:space="preserve">
+    <value>別のコピーでまとめられた履歴に合わせ、{0} 件の未送信のスナップショットを引き継ぎました。</value>
+  </data>
+  <data name="VersionControl_PushRefusedCombinedHistory" xml:space="preserve">
+    <value>リモートの履歴は別のコピーでまとめられています。このプッシュはまとめる前の履歴を送り返すため、中止しました。</value>
+  </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>新しいブランチ…</value>
   </data>
