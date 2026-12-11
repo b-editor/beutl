@@ -222,6 +222,7 @@ public sealed class OutputProfilePersistenceTests
                     Assert.That(notice.Type, Is.EqualTo(NotificationType.Warning));
                     Assert.That(notice.Expiration, Is.EqualTo(Timeout.InfiniteTimeSpan));
                     Assert.That(notice.Actions!.Select(action => action.Text), Is.EqualTo(new[] { Strings.Reset }));
+                    Assert.That(notice.Actions![0].DismissOnInvoke, Is.False, "A reset that fails leaves the notice to try again.");
                     Assert.That(notice.CancellationToken.IsCancellationRequested, Is.False);
                 });
 
@@ -242,6 +243,48 @@ public sealed class OutputProfilePersistenceTests
                     Assert.That(notice.CancellationToken.IsCancellationRequested, Is.True, "The reset dismisses the notice.");
                     Assert.That(notifications.All.Count(n => n.Type == NotificationType.Success && n.Message.Contains(kept[0])),
                         Is.EqualTo(1));
+                });
+            }
+
+            using var service = new OutputService(editor);
+            service.RestoreItems();
+            Assert.That(service.Items.Select(item => item.Context.Name.Value), Is.EqualTo(new[] { "Edited" }));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // Another scene in the folder reset the file after this one could not read it: Reset keeps that file and merges
+    // the profiles shown here into it, instead of moving the repaired file aside.
+    [AvaloniaTest]
+    public async Task Reset_KeepsAFileThatWasRepairedMeanwhile()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-repaired", 320, 180);
+        string path = ProfilePath(editor);
+        string folder = Path.GetDirectoryName(path)!;
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(path, "{ not json");
+
+            using (var tab = new OutputTabViewModel(editor))
+            {
+                HeadlessTestHelpers.Settle();
+                Notification notice = notifications.All.Single(n => n.Message.Contains(path));
+                tab.Items[0].Context.Name.Value = "Edited";
+
+                File.WriteAllText(path, "[]");
+                notice.Actions![0].Callback();
+                HeadlessTestHelpers.Settle();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(Directory.GetFiles(folder, "output-profile.json.corrupt-*"), Is.Empty);
+                    Assert.That(notice.CancellationToken.IsCancellationRequested, Is.True);
+                    Assert.That(notifications.All.Where(n => n.Type == NotificationType.Error), Is.Empty);
                 });
             }
 

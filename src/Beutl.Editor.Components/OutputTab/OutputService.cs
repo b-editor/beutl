@@ -335,15 +335,29 @@ public sealed class OutputService : IDisposable
         DismissUnreadableNotice();
         var notice = new CancellationTokenSource();
         _unreadableNotice = notice;
-        notifications.Show(new Notification(
+        notifications.Show(new Beutl.Services.Notification(
             Strings.Output,
             string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesUnreadable, _filePath),
             NotificationType.Warning,
             Expiration: Timeout.InfiniteTimeSpan,
-            Actions: [new NotificationAction(Strings.Reset, ResetUnreadableFile)])
+            // The notice stays when the reset fails, so that it can be tried again; a reset that works dismisses it.
+            Actions: [new NotificationAction(Strings.Reset, ResetUnreadableFile, DismissOnInvoke: false)])
         {
             CancellationToken = notice.Token,
         });
+    }
+
+    private bool IsReadableFile()
+    {
+        try
+        {
+            using FileStream stream = File.OpenRead(_filePath);
+            return JsonNode.Parse(stream) is JsonArray;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return false;
+        }
     }
 
     private void DismissUnreadableNotice()
@@ -369,8 +383,17 @@ public sealed class OutputService : IDisposable
         bool moved;
         try
         {
-            File.Move(_filePath, kept);
-            moved = true;
+            // Another scene in the folder may have reset the file since this one could not read it. That file is
+            // kept, and the save below merges the profiles shown here into it.
+            if (IsReadableFile())
+            {
+                moved = false;
+            }
+            else
+            {
+                File.Move(_filePath, kept);
+                moved = true;
+            }
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -386,10 +409,26 @@ public sealed class OutputService : IDisposable
             return;
         }
 
-        DismissUnreadableNotice();
         _restoredProfileOrder.Clear();
         _isRestored = true;
-        SaveItems();
+        try
+        {
+            SaveItems();
+        }
+        catch (Exception ex)
+        {
+            // Saving stays stopped, and the notice stays with its Reset, which saves again.
+            _isRestored = false;
+            _logger.LogError(ex, "Could not save the output profiles after resetting {FilePath}", _filePath);
+            if (moved)
+                _logger.LogInformation("The unreadable output profile file was kept as {Kept}", kept);
+            notifications?.ShowError(
+                Strings.Output,
+                string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message));
+            return;
+        }
+
+        DismissUnreadableNotice();
         if (moved)
         {
             _logger.LogInformation("Reset the unreadable output profile file: {FilePath}, kept as {Kept}", _filePath, kept);
