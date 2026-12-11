@@ -223,6 +223,75 @@ public class VersionControlCombineHistoryTests
             => (text.Length - text.Replace(part, string.Empty, StringComparison.Ordinal).Length) / part.Length;
     }
 
+    // The rewrite fails after the project closed (a hook refuses the ref update). The tab that started
+    // the combine is gone by then, so the coordinator reports it, once, without the resume guidance,
+    // since nothing waits to be pushed (#5545).
+    [AvaloniaTest]
+    public async Task A_rewrite_that_fails_after_the_close_is_reported_once()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        Project project = await git.CreateProjectAsync("version-control-combine-rewrite-fails", "Combine");
+        string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
+        for (int index = 0; index < 2; index++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(projectRoot, "notes.txt"), $"note {index}\n");
+            await RunGitAsync(git.GitPath, projectRoot, "add", "notes.txt");
+            await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", $"note {index}");
+        }
+
+        string picked = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD~1")).Trim();
+        string head = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
+        await TestShell.VersionControl.PreviewCombineHistoryAsync(picked, fetch: false);
+        // Every ref transaction is refused from here on; the first one is the combine's own.
+        string hooks = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "--git-path", "hooks")).Trim();
+        hooks = Path.IsPathRooted(hooks) ? hooks : Path.Combine(projectRoot, hooks);
+        Directory.CreateDirectory(hooks);
+        string refusingHook = Path.Combine(hooks, "reference-transaction");
+        await File.WriteAllTextAsync(
+            refusingHook,
+            "#!/bin/sh\nif [ \"$1\" = prepared ]; then echo refused by the test >&2; exit 1; fi\nexit 0\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            // Git runs only executable hooks outside Windows.
+            File.SetUnixFileMode(refusingHook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        using var tabCancellation = new CancellationTokenSource();
+        using IDisposable closing = TestShell.Project.CurrentProject.Subscribe(current =>
+        {
+            if (current is null)
+            {
+                tabCancellation.Cancel();
+            }
+        });
+        Project beforeCombine = TestShell.Project.CurrentProject.Value!;
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        RemoteOpResult result = await TestShell.VersionControl.CombineHistoryAsync(
+            picked,
+            progress: null,
+            tabCancellation.Token);
+        HeadlessTestHelpers.Settle();
+        File.Delete(refusingHook);
+
+        Notification[] errors = notifications.All
+            .Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
+            .ToArray();
+        string localMain = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tabCancellation.IsCancellationRequested, Is.True, "The combine did not close the project.");
+            Assert.That(result, Is.EqualTo(new RemoteOpResult.Failed(string.Empty)));
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null.And.Not.SameAs(beforeCombine));
+            Assert.That(errors, Has.Length.EqualTo(1));
+            Assert.That(notifications.All, Has.Count.EqualTo(1));
+            Assert.That(errors.Single().Message, Does.Not.Contain(Strings.VersionControl_CombineHistoryResume));
+            Assert.That(localMain, Is.EqualTo(head));
+        });
+    }
+
     // Another copy combined the whole history into one snapshot and sent it. Pull takes it over in
     // the pull's own close/reopen cycle, and the coordinator says so once.
     [AvaloniaTest]

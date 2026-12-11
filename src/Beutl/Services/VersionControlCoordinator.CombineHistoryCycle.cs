@@ -254,7 +254,7 @@ internal partial class VersionControlCoordinator
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to reopen the project after combining its history.");
-            return new RemoteOpResult.Failed(
+            result = new RemoteOpResult.Failed(
                 result is null
                     ? GetErrorText(ex)
                     : string.Format(
@@ -263,6 +263,15 @@ internal partial class VersionControlCoordinator
                         GetErrorText(ex)));
         }
 
-        return result;
+        if (result is null)
+        {
+            return null;
+        }
+
+        // The close cancelled the operation of the tab that started the combine, so that tab drops
+        // what is returned. The failure is shown from here, once; nothing waits to be pushed, so it
+        // carries no resume guidance.
+        PublishRemoteFailureAfterReopen(result);
+        return new RemoteOpResult.Failed(string.Empty);
     }
 }
