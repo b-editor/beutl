@@ -116,6 +116,41 @@ public sealed class RemoteThreadStreamTests
     }
 
     [AvaloniaTest]
+    public async Task Joined_Japanese_deltas_arrive_whole()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var subscribed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Bridge.Script = async (request, cancellationToken) =>
+        {
+            await subscribed.Task.WaitAsync(cancellationToken);
+            // Small deltas in quick succession join; each Japanese character takes six bytes once escaped.
+            for (int index = 0; index < 200; index++)
+                harness.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
+                    "日本語の文章を少しずつ書いています。", "m1"));
+        };
+        var callbacks = new AgentTurnCallbacks(_ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        Task<AgentTurnSummary> turn = harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Write"), [], callbacks);
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        subscribed.SetResult();
+        await turn.WaitAsync(s_timeout);
+
+        var live = new List<RemoteTimelineEntry>();
+        while (!live.Any(entry => Type(entry) == "turnCompleted"))
+            live.AddRange((await harness.NextEventsAsync()).Events);
+        var deltas = live.Where(entry => Type(entry) == "assistantTextDelta").ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(deltas, Is.Not.Empty);
+            Assert.That(deltas.Where(entry => entry.IsCut), Is.Empty, "a joined delta fits in one entry");
+        });
+    }
+
+    [AvaloniaTest]
     public async Task An_unsubscribe_while_the_thread_is_read_stops_its_events()
     {
         await using var harness = await Harness.StartAsync(_directory);

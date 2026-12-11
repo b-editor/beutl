@@ -23,8 +23,9 @@ internal sealed class RemoteThreadStreams
     // One event, with its large parts cut, fits in this; a page of them in MaxPageBytes, under the message cap.
     internal const int MaxEntryBytes = 16 * 1024;
     internal const int MaxPageBytes = 96 * 1024;
-    // Text deltas are joined up to this length, so a joined one still fits in an entry.
-    private const int MaxJoinedTextLength = 4 * 1024;
+    // Text deltas are joined up to this length, so a joined one still fits in an entry even when every UTF-16 unit is
+    // written as a six-byte \uXXXX escape (Japanese text is), with room left for the rest of the event.
+    private const int MaxJoinedTextLength = (MaxEntryBytes - 1024) / 6;
     // A tool call's input and outputs on request.
     private const int MaxToolOutputBytes = 112 * 1024;
 
