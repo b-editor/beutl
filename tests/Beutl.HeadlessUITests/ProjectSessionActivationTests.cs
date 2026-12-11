@@ -1263,6 +1263,34 @@ public class ProjectSessionActivationTests
     }
 
     // Writes a project to disk and leaves no session loaded for it.
+    // A project that was opened is in the recent files as well as the recent projects. Picked from the recent files, it
+    // opens as a project; read as a scene, it failed with an error and opened nothing.
+    [AvaloniaTest]
+    public async Task A_project_picked_from_the_recent_files_opens_as_a_project()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string file = await CreateClosedProjectAsync("recent-file");
+            Assert.That(TestShell.Configuration.ViewConfig.RecentFiles, Does.Contain(file));
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
+
+            await TestShell.MainViewModel.MenuBar.OpenRecentFileCoreAsync(file);
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(file));
+                Assert.That(Registry.ActiveSession.Value?.Project, Is.SameAs(TestShell.Project.CurrentProject.Value));
+                Assert.That(TestShell.Configuration.ViewConfig.RecentProjects[0], Is.EqualTo(file));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     private static async Task<string> CreateClosedProjectAsync(string name, bool extraScene = false)
     {
         Project project = (await TestShell.Project.CreateProject(
