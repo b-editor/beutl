@@ -107,8 +107,9 @@ public sealed record RemoteProjectOpened(
     [property: Description("The project, as projects/list lists it now.")] RemoteProject Project,
     [property: Description("The project was loaded already, shown on the host or opened by another phone, and the phone joined it as it is.")] bool Joined,
     [property: Description("The project's scenes, in the project's order.")] IReadOnlyList<RemoteSceneInfo> Scenes,
-    [property: Description("The agent threads, pinned first, then the most recently changed.")] IReadOnlyList<RemoteThreadSummary> Threads,
-    [property: Description("The path of the scene to preview: the one the project opens on.")] string? PreviewScene = null);
+    [property: Description("The agent threads that are not archived, pinned first, then the most recently changed; at most 100.")] IReadOnlyList<RemoteThreadSummary> Threads,
+    [property: Description("The path of the scene to preview: the one the project opens on.")] string? PreviewScene = null,
+    [property: Description("More threads than these exist; the phone lists them on request.")] bool MoreThreads = false);
 
 [Description("The parameters of projects/close.")]
 public sealed record RemoteProjectCloseParams(

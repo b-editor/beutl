@@ -2493,7 +2493,7 @@
           }
         },
         "threads": {
-          "description": "The agent threads, pinned first, then the most recently changed.",
+          "description": "The agent threads that are not archived, pinned first, then the most recently changed; at most 100.",
           "type": "array",
           "items": {
             "type": "object",
@@ -2568,6 +2568,11 @@
             "null"
           ],
           "default": null
+        },
+        "moreThreads": {
+          "description": "More threads than these exist; the phone lists them on request.",
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [
