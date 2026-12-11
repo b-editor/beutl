@@ -114,7 +114,9 @@ internal sealed class RemoteThreadStreams
         {
             if (_subscriptions.TryGetValue(session, out var held))
                 held.Remove(threadId, out subscription);
-            _generations[(session, threadId)] = _generations.GetValueOrDefault((session, threadId)) + 1;
+            // Only a thread this session subscribed to has a count; an unsubscribe alone adds nothing to keep.
+            if (_generations.TryGetValue((session, threadId), out long generation))
+                _generations[(session, threadId)] = generation + 1;
         }
         subscription?.Dispose();
         return Task.FromResult<object?>(null);
