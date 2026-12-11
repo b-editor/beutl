@@ -169,9 +169,12 @@ public sealed class OutputService : IDisposable
 
     private readonly List<(OutputProfileItem? Item, JsonNode? Unavailable)> _restoredProfileOrder = [];
 
-    public void SaveItems()
+    public void SaveItems() => TrySaveItems();
+
+    // False when nothing was written: saving is stopped, or the profiles of other scenes in the file could not be read.
+    private bool TrySaveItems()
     {
-        if (!_isRestored) return;
+        if (!_isRestored) return false;
 
         var array = new JsonArray();
         var current = _items.ToHashSet();
@@ -179,7 +182,7 @@ public sealed class OutputService : IDisposable
         var pending = new List<JsonNode>();
         if (!TryReadSiblingSceneEntries(out List<JsonNode>? diskSiblingEntries))
         {
-            return;
+            return false;
         }
         foreach (var slot in _restoredProfileOrder)
         {
@@ -218,6 +221,7 @@ public sealed class OutputService : IDisposable
 
         array.JsonSave(_filePath);
         _logger.LogInformation("Saved {Count} OutputProfileItems to file: {FilePath}", _items.Count, _filePath);
+        return true;
     }
 
     private bool TryReadSiblingSceneEntries(out List<JsonNode>? siblings)
@@ -347,18 +351,9 @@ public sealed class OutputService : IDisposable
         });
     }
 
+    // Readable as the save reads it: an array whose profiles of other scenes can be told apart.
     private bool IsReadableFile()
-    {
-        try
-        {
-            using FileStream stream = File.OpenRead(_filePath);
-            return JsonNode.Parse(stream) is JsonArray;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return false;
-        }
-    }
+        => TryReadSiblingSceneEntries(out List<JsonNode>? siblings) && siblings is not null;
 
     private void DismissUnreadableNotice()
     {
@@ -411,9 +406,10 @@ public sealed class OutputService : IDisposable
 
         _restoredProfileOrder.Clear();
         _isRestored = true;
+        bool saved;
         try
         {
-            SaveItems();
+            saved = TrySaveItems();
         }
         catch (Exception ex)
         {
@@ -425,6 +421,16 @@ public sealed class OutputService : IDisposable
             notifications?.ShowError(
                 Strings.Output,
                 string.Format(CultureInfo.CurrentCulture, Strings.Output_ProfilesResetFailed, _filePath, ex.Message));
+            return;
+        }
+
+        if (!saved)
+        {
+            // The file changed again and cannot be read; saving stays stopped and the notice keeps its Reset.
+            _isRestored = false;
+            _logger.LogError("Could not save the output profiles after resetting {FilePath}", _filePath);
+            if (moved)
+                _logger.LogInformation("The unreadable output profile file was kept as {Kept}", kept);
             return;
         }
 
