@@ -267,6 +267,45 @@ public sealed class RemoteThreadStreamTests
     }
 
     [AvaloniaTest]
+    public async Task A_subscribe_overlapping_failed_ones_still_gets_its_events()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var firstReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lastReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseLast = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int calls = 0;
+        // The first subscribe reads the thread until released, then fails; the last one is still reading meanwhile.
+        harness.Sources.BeforeObserve = async () =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                firstReading.TrySetResult();
+                await releaseFirst.Task;
+                throw new IOException("The thread could not be read.");
+            }
+            lastReading.TrySetResult();
+            await releaseLast.Task;
+        };
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+
+        Task<RemoteThreadSubscribed> first = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        await firstReading.Task.WaitAsync(s_timeout);
+        // One more fails before it reads anything.
+        await CodeOfAsync(harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe,
+            reference with { ProjectId = Guid.NewGuid().ToString("D") }));
+        Task<RemoteThreadSubscribed> last = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        await lastReading.Task.WaitAsync(s_timeout);
+        releaseFirst.SetResult();
+        Assert.CatchAsync<Exception>(() => first);
+        releaseLast.SetResult();
+        await last;
+
+        Assert.That((await harness.NextEventsAsync()).Replace, Is.True, "the last subscribe is kept");
+    }
+
+    [AvaloniaTest]
     public async Task A_tool_output_keeps_its_input_when_dropping_binary_data_is_enough()
     {
         await using var harness = await Harness.StartAsync(_directory);

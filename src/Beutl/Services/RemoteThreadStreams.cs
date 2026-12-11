@@ -36,9 +36,11 @@ internal sealed class RemoteThreadStreams
     private readonly TimeSpan _batchDelay;
     private readonly object _gate = new();
     private readonly Dictionary<RemoteSession, Dictionary<Guid, Subscription>> _subscriptions = [];
-    // Bumped by each subscribe and unsubscribe of a thread, so a subscription still reading the thread is dropped once a
-    // later request for that thread has been answered.
+    // The number of the latest subscribe or unsubscribe of a thread, so a subscription still reading the thread is dropped
+    // once a later request for that thread has been answered. Numbers come from one counter per session, kept while the
+    // session lives, so none is given twice.
     private readonly Dictionary<(RemoteSession Session, Guid ThreadId), long> _generations = [];
+    private readonly Dictionary<RemoteSession, long> _counters = [];
 
     public RemoteThreadStreams(IRemoteThreadSource threads, IRemoteProjectSources sources, RemoteProjectCatalog catalog,
         TimeSpan? batchDelay = null)
@@ -134,8 +136,8 @@ internal sealed class RemoteThreadStreams
             if (_subscriptions.TryGetValue(session, out var held))
                 held.Remove(threadId, out subscription);
             // Only a thread this session subscribed to has a count; an unsubscribe alone adds nothing to keep.
-            if (_generations.TryGetValue((session, threadId), out long generation))
-                _generations[(session, threadId)] = generation + 1;
+            if (_generations.ContainsKey((session, threadId)))
+                _generations[(session, threadId)] = NextNumber(session);
         }
         subscription?.Dispose();
         return Task.FromResult<object?>(null);
@@ -326,7 +328,7 @@ internal sealed class RemoteThreadStreams
         lock (_gate)
         {
             first = _subscriptions.TryAdd(session, []);
-            next = _generations.GetValueOrDefault((session, threadId)) + 1;
+            next = NextNumber(session);
             _generations[(session, threadId)] = next;
         }
         if (first)
@@ -338,6 +340,10 @@ internal sealed class RemoteThreadStreams
         }
         return next;
     }
+
+    // Under _gate.
+    private long NextNumber(RemoteSession session)
+        => _counters[session] = _counters.GetValueOrDefault(session) + 1;
 
     // A failed subscribe's count goes, unless a later request or a kept subscription of the thread still needs it.
     private void ForgetGeneration(RemoteSession session, Guid threadId, long generation)
@@ -367,7 +373,7 @@ internal sealed class RemoteThreadStreams
         get
         {
             lock (_gate)
-                return _subscriptions.Keys.Concat(_generations.Keys.Select(key => key.Session)).Distinct().Count();
+                return _subscriptions.Keys.Concat(_counters.Keys).Concat(_generations.Keys.Select(key => key.Session)).Distinct().Count();
         }
     }
 
@@ -396,6 +402,7 @@ internal sealed class RemoteThreadStreams
         lock (_gate)
         {
             _subscriptions.Remove(session, out held);
+            _counters.Remove(session);
             foreach (var key in _generations.Keys.Where(key => key.Session == session).ToList())
                 _generations.Remove(key);
         }
