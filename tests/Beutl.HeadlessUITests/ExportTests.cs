@@ -424,7 +424,9 @@ public class ExportTests
         {
             Action? edit = EditBeforeEncoding;
             EditBeforeEncoding = null;
-            edit?.Invoke();
+            // The export creates its controller on a worker; the edit stands for the user's, made on the UI thread.
+            if (edit != null)
+                Dispatcher.UIThread.Invoke(edit);
             return new Controller(file, this);
         }
 
