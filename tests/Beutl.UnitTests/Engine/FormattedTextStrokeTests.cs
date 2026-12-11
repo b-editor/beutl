@@ -60,7 +60,7 @@ public class FormattedTextStrokeTests
         // The letters as they are at that density.
         using FormattedText letters = CreateText("永遠B8", FontSize * density, null);
         SKPath fill = letters.GetFillPath();
-        using SKPath expected = PenHelper.CreateTextStrokePath(fill, pen, fill.TightBounds.ToGraphicsRect(), density);
+        using SKPath expected = PenHelper.CreateStrokePathCutByClipper(fill, pen, fill.TightBounds.ToGraphicsRect(), density);
 
         SKPath stroke = text.GetStrokePath(density)!;
 
