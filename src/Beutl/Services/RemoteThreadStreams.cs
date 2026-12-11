@@ -111,6 +111,7 @@ internal sealed class RemoteThreadStreams
         if (cancellationToken.IsCancellationRequested)
         {
             subscription.Dispose();
+            ForgetGeneration(session, threadId, generation);
             cancellationToken.ThrowIfCancellationRequested();
         }
         bool? kept = Keep(session, threadId, subscription, generation);

@@ -206,12 +206,13 @@ public sealed class RemoteThreadStreamTests
         await using var harness = await Harness.StartAsync(_directory);
         var thread = await harness.CreateThreadAsync();
         var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelledOnHost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         harness.Sources.AfterObserve = async cancellationToken =>
         {
             observed.TrySetResult();
             // Returns the observation once the phone cancelled, as a read finishing just then would.
             try { await Task.Delay(Timeout.Infinite, cancellationToken); }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) { cancelledOnHost.TrySetResult(); }
         };
         var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
 
@@ -220,11 +221,16 @@ public sealed class RemoteThreadStreamTests
         await observed.Task.WaitAsync(s_timeout);
         cancel.Cancel();
         Assert.CatchAsync<OperationCanceledException>(() => subscribe);
+        await cancelledOnHost.Task.WaitAsync(s_timeout);
 
         await Task.Delay(500);
         await harness.Runtime.SetModelAsync(harness.ProjectFile, thread.Id, "another-model", null);
         await Task.Delay(500);
-        Assert.That(harness.PendingEvents, Is.Zero, "a cancelled subscribe keeps nothing");
+        Assert.Multiple(() =>
+        {
+            Assert.That(harness.PendingEvents, Is.Zero, "a cancelled subscribe keeps nothing");
+            Assert.That(harness.Streams.HeldThreads, Is.Zero);
+        });
     }
 
     [AvaloniaTest]
