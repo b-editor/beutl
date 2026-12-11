@@ -82,6 +82,9 @@
                                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="VersionControl.RestoreToNewBranchCommand"
                                                              Command="{Binding RestoreToNewBranchCommand}"
                                                              Text="{x:Static lang:Strings.VersionControl_RestoreToNewBranch}" />
+                                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="VersionControl.CombineHistoryCommand"
+                                                             Command="{Binding CombineHistoryCommand}"
+                                                             Text="{x:Static lang:Strings.VersionControl_CombineHistoryMenu}" />
                                     <ui:FAMenuFlyoutItem Command="{Binding OpenOnWebCommand}"
                                                              Text="{x:Static lang:Strings.HostedGit_OpenCommitOnWeb}"
                                                              IsVisible="{Binding IsHostedGitRemote.Value}" />

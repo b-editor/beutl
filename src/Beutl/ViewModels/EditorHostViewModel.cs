@@ -72,6 +72,8 @@ public class EditorHostViewModel
                 Strings.VersionControl, Strings.VersionControl_SwitchingBranch),
             ProjectLifecycleActivity.ApplyingPull => new ProjectLifecycleProgress(
                 Strings.VersionControl, Strings.VersionControl_ApplyingPull),
+            ProjectLifecycleActivity.CombiningHistory => new ProjectLifecycleProgress(
+                Strings.VersionControl, Strings.VersionControl_CombiningHistory),
             ProjectLifecycleActivity.RenamingProject => new ProjectLifecycleProgress(
                 MessageStrings.RenamingProject,
                 MessageStrings.PleaseWaitAMoment),

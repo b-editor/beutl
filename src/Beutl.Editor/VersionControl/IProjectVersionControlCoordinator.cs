@@ -32,4 +32,13 @@ internal interface IProjectVersionControlCoordinator
     Task<RemoteOpResult> PullAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Combines <paramref name="sha"/> and every snapshot before it into one snapshot, after a
+    /// confirmation that shows what goes, and sends the result to origin.
+    /// </summary>
+    Task<RemoteOpResult> CombineHistoryAsync(
+        string sha,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken);
 }

@@ -233,6 +233,12 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         PullCommand = new AsyncReactiveCommand(canRunRemoteOperation)
             .WithSubscribe(PullAsync)
             .DisposeWith(_disposables);
+        // Combining works without a remote too, and like the remote operations it waits for one to end.
+        CanCombineHistory = canMutate.CombineLatest(
+                IsRemoteOperationRunning,
+                static (canRun, isRunning) => canRun && !isRunning)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         CancelRemoteOperationCommand = new ReactiveCommandSlim(
                 IsRemoteOperationRunning)
             .WithSubscribe(CancelRemoteOperation)
@@ -420,6 +426,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
     public ReactivePropertySlim<string?> HostedRepositoryId { get; }
 
     public ReadOnlyReactivePropertySlim<bool> IsHostedGitRemote { get; }
+
+    public ReadOnlyReactivePropertySlim<bool> CanCombineHistory { get; }
 
     public AsyncReactiveCommand OpenOnWebCommand { get; }
 

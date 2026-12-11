@@ -32,6 +32,10 @@ internal sealed class VersionControlCommitViewModel : IDisposable
             .WithSubscribe(() => _owner.RunCommandAsync(
                 () => _owner.RestoreToNewBranchAsync(Commit),
                 nameof(RestoreToNewBranchCommand)));
+        CombineHistoryCommand = new AsyncReactiveCommand(owner.CanCombineHistory.AsObservable())
+            .WithSubscribe(() => _owner.RunCommandAsync(
+                () => _owner.CombineHistoryAsync(Commit),
+                nameof(CombineHistoryCommand)));
     }
 
     public CommitInfo Commit { get; }
@@ -56,11 +60,14 @@ internal sealed class VersionControlCommitViewModel : IDisposable
 
     public AsyncReactiveCommand RestoreToNewBranchCommand { get; }
 
+    public AsyncReactiveCommand CombineHistoryCommand { get; }
+
     public void Dispose()
     {
         OpenOnWebCommand.Dispose();
         RestoreCommand.Dispose();
         RestoreToNewBranchCommand.Dispose();
+        CombineHistoryCommand.Dispose();
     }
 
     private static string GetKindText(SnapshotKind kind)
