@@ -121,6 +121,30 @@ public sealed class CombinedHistoryAdoptionTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task An_ignored_file_the_combined_history_adds_is_not_overwritten()
+    {
+        RepositoryInfo peer = await CombineOnAnotherCopyAsync(_shared[1]);
+        await CommitInAsync(peer, "ignored.dat", "from peer", "peer adds a file");
+        await RunAsync(peer, "push");
+        await File.AppendAllTextAsync(Path.Combine(Root, ".git", "info", "exclude"), "ignored.dat\n");
+        await File.WriteAllTextAsync(Path.Combine(Root, "ignored.dat"), "local only");
+        string head = await RevParseAsync("main");
+        using GitCliVersionControlService service = CreateService();
+
+        PullPreflightResult preflight = await PreflightAsync(service);
+        RemoteOpResult result = await AdoptAsync(service, preflight.Adoption!);
+
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That(result, Is.Not.TypeOf<RemoteOpResult.Success>());
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(Root, "ignored.dat")), Is.EqualTo("local only"));
+            Assert.That(await RevParseAsync("main"), Is.EqualTo(head));
+            // The old tip stays recorded until a take-over succeeds.
+            Assert.That(await RevParseAsync("refs/beutl/adopt-backup/main"), Is.EqualTo(head));
+        });
+    }
+
+    [Test]
     public async Task Origin_moving_on_while_this_copy_has_unsent_snapshots_is_a_real_divergence()
     {
         RepositoryInfo peer = await CombineOnAnotherCopyAsync(_shared[1]);

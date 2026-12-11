@@ -109,7 +109,7 @@ internal sealed partial class GitCliVersionControlService
 
         if (adoption.ChangesFiles)
         {
-            RemoteOpResult moved = await ResetKeepingProjectChangesAsync(repository, runner, target, cancellationToken)
+            RemoteOpResult moved = await MoveBranchKeepingProjectChangesAsync(repository, runner, adoption.BranchRef, target, cancellationToken)
                 .ConfigureAwait(false);
             if (moved is not RemoteOpResult.Success)
             {
@@ -189,10 +189,12 @@ internal sealed partial class GitCliVersionControlService
         return target;
     }
 
-    // Like the pull, the project's local changes wait in a stash entry while the files change.
-    private async Task<RemoteOpResult> ResetKeepingProjectChangesAsync(
+    // Like the pull, the project's local changes wait in a stash entry while the files change, and an
+    // ignored file the new tip adds is not overwritten.
+    private async Task<RemoteOpResult> MoveBranchKeepingProjectChangesAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
+        string branchRef,
         string target,
         CancellationToken cancellationToken)
     {
@@ -201,19 +203,27 @@ internal sealed partial class GitCliVersionControlService
         {
             await runner.RunAsync(
                     repository,
-                    [.. s_lfsPathFilterOverrides, "reset", "--keep", target],
+                    [
+                        .. s_lfsPathFilterOverrides,
+                        "checkout",
+                        "--quiet",
+                        "--no-overwrite-ignore",
+                        "-B",
+                        GetBranchShortName(branchRef),
+                        target,
+                    ],
                     new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (GitOperationException resetFailure)
+        catch (GitOperationException moveFailure)
         {
-            CaptureRecoverableLock(resetFailure);
+            CaptureRecoverableLock(moveFailure);
             string? failedPop = stashed ? await TryPopStashAsync(repository, runner).ConfigureAwait(false) : null;
             return failedPop is null
-                ? MapRemoteFailure(resetFailure)
+                ? MapRemoteFailure(moveFailure)
                 : new RemoteOpResult.Failed(JoinMessages(
-                    resetFailure.Stderr,
+                    moveFailure.Stderr,
                     string.Format(
                         CultureInfo.CurrentCulture,
                         Strings.VersionControl_PullFailedChangesKeptInStashFormat,

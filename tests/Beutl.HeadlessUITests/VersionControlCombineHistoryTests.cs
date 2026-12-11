@@ -304,6 +304,48 @@ public class VersionControlCombineHistoryTests
         });
     }
 
+    // The take-over fails after the project closed (an ignored file is in the way). The tab that
+    // started the pull is gone by then, so the coordinator reports it, once (#5545).
+    [AvaloniaTest]
+    public async Task A_take_over_that_fails_after_the_close_is_reported_once()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        const string name = "version-control-adopt-fails";
+        (string projectRoot, _, _) = await PrepareCombinedRemoteAsync(git, name);
+        string peerRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, name + "-peer");
+        await File.WriteAllTextAsync(Path.Combine(peerRoot, "ignored.dat"), "from peer");
+        await RunGitAsync(git.GitPath, peerRoot, "add", "--", "ignored.dat");
+        await RunGitAsync(git.GitPath, peerRoot, "-c", "user.name=Peer", "-c", "user.email=peer@example.invalid", "commit", "-m", "peer adds a file");
+        await RunGitAsync(git.GitPath, peerRoot, "push", "origin", "HEAD:refs/heads/main");
+        string exclude = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "--git-path", "info/exclude")).Trim();
+        await File.AppendAllTextAsync(Path.IsPathRooted(exclude) ? exclude : Path.Combine(projectRoot, exclude), "ignored.dat\n");
+        await File.WriteAllTextAsync(Path.Combine(projectRoot, "ignored.dat"), "local only");
+        string head = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
+        TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
+        Project beforePull = TestShell.Project.CurrentProject.Value!;
+
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        RemoteOpResult result = await TestShell.VersionControl.PullAsync(progress: null, CancellationToken.None);
+        HeadlessTestHelpers.Settle();
+
+        Notification[] errors = notifications.All
+            .Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
+            .ToArray();
+        string localMain = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(new RemoteOpResult.Failed(string.Empty)));
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null.And.Not.SameAs(beforePull));
+            Assert.That(errors, Has.Length.EqualTo(1));
+            Assert.That(notifications.All, Has.Count.EqualTo(1));
+            Assert.That(localMain, Is.EqualTo(head));
+            Assert.That(File.ReadAllText(Path.Combine(projectRoot, "ignored.dat")), Is.EqualTo("local only"));
+        });
+    }
+
     // Pushes the project's two notes to a bare remote, then has another clone combine that whole
     // history into one root and force-push it. Returns the project's first snapshot, which the
     // combined history no longer has.
@@ -344,6 +386,7 @@ public class VersionControlCombineHistoryTests
             "-m",
             $"{GitCliVersionControlService.CombinedHistoryTrailerKey}: {combinedFrom}")).Trim();
         await RunGitAsync(git.GitPath, peerRoot, "push", "--force", "origin", $"{root}:refs/heads/main");
+        await RunGitAsync(git.GitPath, peerRoot, "reset", "--quiet", "--hard", root);
         return (projectRoot, remoteRoot, first);
     }
 
