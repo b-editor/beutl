@@ -234,6 +234,98 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task AnObserverSeesATurnItDidNotStartWithoutGapsOrRepeats()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var manager = new AgentRuntimeManager(bridge, store);
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Earlier turn", []);
+
+            var early = new System.Collections.Concurrent.ConcurrentQueue<AgentTimelineEvent>();
+            using var before = await manager.ObserveThreadAsync(project, thread.Id, early.Enqueue);
+            var late = new System.Collections.Concurrent.ConcurrentQueue<AgentTimelineEvent>();
+            AgentThreadObservation? during = null;
+            var callbacks = s_callbacks with
+            {
+                // Begins watching in the middle of the turn, while it waits for the user.
+                Permission = async (_, _) =>
+                {
+                    during ??= await manager.ObserveThreadAsync(project, thread.Id, late.Enqueue);
+                    return AgentPermissionDecision.RejectOnce;
+                }
+            };
+
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Watched turn", [], callbacks);
+            var stored = await manager.LoadTimelineAsync(project, thread.Id);
+            using (during)
+            {
+                Assert.Multiple(() =>
+                {
+                    Assert.That(before.Stored.Concat(early), Is.EqualTo(stored), "from before the turn");
+                    Assert.That(during!.Stored.Concat(late), Is.EqualTo(stored), "from the middle of the turn");
+                    Assert.That(late, Is.Not.Empty);
+                    Assert.That(early.Last(), Is.TypeOf<AgentTurnCompleted>());
+                });
+            }
+
+            before.Dispose();
+            int seen = early.Count;
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Unwatched turn", []);
+            Assert.That(early, Has.Count.EqualTo(seen), "a disposed observation gets nothing more");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task AnObserverStartingAsACompactionIsSavedGetsItsEndOnce()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-compaction-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var manager = new AgentRuntimeManager(bridge, store);
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Earlier turn", []);
+
+            var live = new System.Collections.Concurrent.ConcurrentQueue<AgentTimelineEvent>();
+            Task<AgentThreadObservation>? observing = null;
+            // Begins watching just after the compaction's end is saved, before it is announced.
+            store.ThreadsChanged += _ =>
+            {
+                if (observing is not null)
+                    return;
+                var saved = store.ReadTimelineAsync(project, thread.Id).GetAwaiter().GetResult();
+                if (!saved.OfType<AgentCompactionCompleted>().Any())
+                    return;
+                observing = manager.ObserveThreadAsync(project, thread.Id, live.Enqueue);
+                // Waits for it when nothing holds it back; held behind the save, it begins after it.
+                ((Task)observing).Wait(TimeSpan.FromSeconds(2));
+            };
+
+            await manager.CompactContextAsync(project, thread.Id, descriptor, [], s_callbacks);
+            Assert.That(observing, Is.Not.Null);
+            using var observation = await observing!.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(observation.Stored.Concat(live).OfType<AgentCompactionCompleted>().Count(), Is.EqualTo(1));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task AnIdleThreadMovesToAnotherPathOfItsProjectButNotDuringATurn()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-moved-");

@@ -17,6 +17,18 @@ public sealed partial class AgentRuntimeManager
     {
         await foreach (var item in _timeline.Reader.ReadAllAsync().ConfigureAwait(false))
         {
+            if (item.Action is { } action)
+            {
+                try
+                {
+                    await action().ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "An agent timeline action failed.");
+                }
+                continue;
+            }
             if (item.Entry is AgentComposerSuggestionsChanged suggestions)
             {
                 try
@@ -139,8 +151,25 @@ public sealed partial class AgentRuntimeManager
         }
     }
 
+    // Stores an event outside the stream of runtime events and publishes it in order with observers beginning to watch,
+    // so an observer gets it once: in its stored events or live.
+    private Task<T> StoreAndPublishAsync<T>(Func<Task<T>> store, AgentTimelineEvent entry, ActiveTurn turn)
+        => InTimelineAsync(async () =>
+        {
+            T result = await store().ConfigureAwait(false);
+            PublishTimeline(entry, turn);
+            return result;
+        });
+
+    private static async Task<bool> StoreAsync(Task store)
+    {
+        await store.ConfigureAwait(false);
+        return true;
+    }
+
     private void PublishTimeline(AgentTimelineEvent entry, ActiveTurn? turn)
     {
+        NotifyObservers(entry);
         if (turn is null || (entry.TurnId is not null && turn.Id != entry.TurnId))
             return;
         try

@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using Beutl.Agents;
 
 namespace Beutl.RemoteControl;
 
@@ -13,8 +15,14 @@ public static class RemoteProtocolSchema
 {
     public const string FileName = "protocol.schema.json";
 
-    // Polymorphic bases: each derived type becomes its own definition, with its "type" constant.
-    private static readonly Type[] s_unions = [typeof(RemoteFrame), typeof(RemoteSessionMessage)];
+    // Polymorphic bases: each derived type becomes its own definition, with its "type" constant. Each is written with
+    // the options its messages are: agent events in the form threads store them.
+    private static readonly (Type Type, JsonSerializerOptions Options)[] s_unions =
+    [
+        (typeof(RemoteFrame), RemoteJson.Options),
+        (typeof(RemoteSessionMessage), RemoteJson.Options),
+        (typeof(AgentTimelineEvent), AgentTimelineJson.Options),
+    ];
 
     // Plain types, referenced by name wherever they appear.
     private static readonly Type[] s_types =
@@ -39,6 +47,17 @@ public static class RemoteProtocolSchema
         typeof(RemoteProjectOpenParams),
         typeof(RemoteProjectOpened),
         typeof(RemoteProjectCloseParams),
+        typeof(RemoteTimelineEntry),
+        typeof(RemoteThreadListParams),
+        typeof(RemoteThreadList),
+        typeof(RemoteThreadParams),
+        typeof(RemoteThreadHistoryParams),
+        typeof(RemoteThreadHistory),
+        typeof(RemoteThreadSubscribed),
+        typeof(RemoteThreadEvents),
+        typeof(RemoteToolOutputParams),
+        typeof(RemoteToolOutput),
+        typeof(RemoteToolOutputPart),
     ];
 
     public static string Generate()
@@ -47,9 +66,9 @@ public static class RemoteProtocolSchema
         foreach (Type type in s_types)
             definitions[type.Name] = Export(type);
 
-        foreach (Type union in s_unions)
+        foreach (var (union, options) in s_unions)
         {
-            var schema = (JsonObject)Export(union);
+            var schema = (JsonObject)Export(union, options);
             var members = new JsonArray();
             foreach (var (derived, discriminator) in DerivedTypes(union))
             {
@@ -58,6 +77,8 @@ public static class RemoteProtocolSchema
                     .Select(node => node!.AsObject())
                     .Single(node => node["properties"]?["type"]?["const"]?.GetValue<string>() == discriminator);
                 JsonObject definition = member.DeepClone().AsObject();
+                if (options.DefaultIgnoreCondition == JsonIgnoreCondition.WhenWritingNull)
+                    OmitNullsFromRequired(definition);
                 // Code generators need the discriminator to be a required string to tell the members apart.
                 definition["properties"]!["type"]!.AsObject().Insert(0, "type", "string");
                 var required = definition["required"]?.AsArray() ?? [];
@@ -92,13 +113,25 @@ public static class RemoteProtocolSchema
         return document.ToJsonString(output).ReplaceLineEndings("\n") + "\n";
     }
 
-    private static JsonNode Export(Type type)
+    private static JsonNode Export(Type type) => Export(type, RemoteJson.Options);
+
+    private static JsonNode Export(Type type, JsonSerializerOptions options)
     {
         var exporter = new JsonSchemaExporterOptions
         {
             TreatNullObliviousAsNonNullable = true,
             TransformSchemaNode = (context, node) =>
             {
+                // Content written with other options names its schema; a JsonElement says nothing by itself.
+                if (context.PropertyInfo?.AttributeProvider?.GetCustomAttributes(typeof(RemoteSchemaTypeAttribute), false)
+                        .OfType<RemoteSchemaTypeAttribute>().FirstOrDefault() is { } named)
+                {
+                    var reference = new JsonObject();
+                    if (Description(context.PropertyInfo.AttributeProvider) is { } namedText) reference["description"] = namedText;
+                    reference["$ref"] = $"#/$defs/{named.Type.Name}";
+                    return reference;
+                }
+
                 // Refer to named types instead of repeating them, except at the root of their own definition.
                 if (context.Path.Length > 0 && context.PropertyInfo is { } property
                     && Array.IndexOf(s_types, Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType) >= 0)
@@ -110,6 +143,38 @@ public static class RemoteProtocolSchema
                     return reference;
                 }
 
+                // Agent events write enums through a converter the exporter cannot see into: camelCase names. The
+                // protocol's own options have no converters; their enums name their members themselves.
+                if (options.Converters.Count > 0)
+                {
+                    Type valueType = Nullable.GetUnderlyingType(context.TypeInfo.Type) ?? context.TypeInfo.Type;
+                    if (valueType.IsEnum && node is not JsonObject { Count: > 0 })
+                        node = EnumSchema(valueType, nullable: valueType != context.TypeInfo.Type);
+
+                    // A nullable enum member gets no call of its own, only its default: name its values here.
+                    if (node is JsonObject { } holder && holder["properties"] is JsonObject members)
+                    {
+                        foreach (JsonPropertyInfo member in context.TypeInfo.Properties)
+                        {
+                            if (Nullable.GetUnderlyingType(member.PropertyType) is { IsEnum: true } enumType
+                                && members[member.Name] is JsonObject unnamed && !unnamed.ContainsKey("type") && !unnamed.ContainsKey("enum"))
+                            {
+                                JsonObject constrained = EnumSchema(enumType, nullable: true);
+                                foreach (var (key, value) in unnamed.ToArray())
+                                {
+                                    unnamed.Remove(key);
+                                    constrained[key] = value;
+                                }
+                                members[member.Name] = constrained;
+                            }
+                        }
+                    }
+                }
+
+                // A null these options leave unwritten is an absent member, so the member is not required.
+                if (options.DefaultIgnoreCondition == JsonIgnoreCondition.WhenWritingNull && node is JsonObject written)
+                    OmitNullsFromRequired(written);
+
                 string? text = context.PropertyInfo is { } info ? Description(info.AttributeProvider)
                     : context.Path.Length == 0 ? Description(context.TypeInfo.Type) : null;
                 if (text is not null && node is JsonObject obj && !obj.ContainsKey("description"))
@@ -117,8 +182,46 @@ public static class RemoteProtocolSchema
                 return node;
             }
         };
-        return RemoteJson.Options.GetJsonSchemaAsNode(type, exporter);
+        if (options.TypeInfoResolver is null)
+        {
+            // Options used for serializing only get their resolver on first use; the exporter needs one up front.
+            options = new JsonSerializerOptions(options) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+            options.MakeReadOnly();
+        }
+        return options.GetJsonSchemaAsNode(type, exporter);
     }
+
+    // Enums written through a converter as camelCase names.
+    private static JsonObject EnumSchema(Type enumType, bool nullable)
+    {
+        var names = new JsonArray([.. Enum.GetNames(enumType).Select(name => (JsonNode?)JsonNamingPolicy.CamelCase.ConvertName(name))]);
+        if (nullable) names.Add(null);
+        return new JsonObject
+        {
+            ["type"] = nullable ? new JsonArray("string", "null") : "string",
+            ["enum"] = names,
+        };
+    }
+
+    private static void OmitNullsFromRequired(JsonObject schema)
+    {
+        if (schema["required"] is not JsonArray required || schema["properties"] is not JsonObject properties)
+            return;
+        foreach (JsonNode? name in required.ToArray())
+        {
+            if (properties[name!.GetValue<string>()] is JsonObject property && AllowsNull(property))
+                required.Remove(name);
+        }
+    }
+
+    private static bool AllowsNull(JsonObject property)
+        => property["type"] switch
+        {
+            JsonArray types => types.Any(type => type?.GetValue<string>() == "null"),
+            JsonValue type => type.GetValue<string>() == "null",
+            _ => (property["anyOf"] ?? property["oneOf"]) is JsonArray members
+                 && members.Any(member => member is JsonObject choice && AllowsNull(choice)),
+        };
 
     private static IEnumerable<(Type Type, string Discriminator)> DerivedTypes(Type union)
         => union.GetCustomAttributes<JsonDerivedTypeAttribute>()

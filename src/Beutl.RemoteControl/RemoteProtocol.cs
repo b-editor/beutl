@@ -55,4 +55,6 @@ public static class RemoteErrorCodes
     public const int ProjectUnreadable = -32014;
     // The host has no window to load the project in.
     public const int ProjectHostUnavailable = -32015;
+    // The thread, or the tool call, is not in the project.
+    public const int ThreadNotFound = -32016;
 }

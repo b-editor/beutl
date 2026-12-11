@@ -139,7 +139,11 @@ public sealed class AgentBackgroundProjectTests
         await stopped.Task.WaitAsync(s_timeout);
         await turn.WaitAsync(s_timeout);
         HeadlessTestHelpers.Settle();
-        IReadOnlyList<AgentTimelineEvent> timeline = await runtime.LoadTimelineAsync(ownFile, tab.SelectedThread!.Id);
+        // The reason is stored in order with the runtime's events, after the stopped turn's own have been saved and
+        // compacted, so it is read in that order too.
+        IReadOnlyList<AgentTimelineEvent> timeline;
+        using (AgentThreadObservation saved = await runtime.ObserveThreadAsync(ownFile, tab.SelectedThread!.Id, _ => { }))
+            timeline = saved.Stored;
 
         Assert.Multiple(() =>
         {

@@ -18,8 +18,8 @@ public sealed partial class AgentRuntimeManager
             session.Active = turn;
             RaiseThreadActivityChanged(session.ProjectPath, threadId);
             var started = new AgentCompactionStarted(threadId, turn.Id, DateTimeOffset.UtcNow);
-            await _store.AppendAsync(projectPath, started, linked.Token).ConfigureAwait(false);
-            PublishTimeline(started, turn);
+            await StoreAndPublishAsync(() => StoreAsync(_store.AppendAsync(projectPath, started, linked.Token)), started, turn)
+                .ConfigureAwait(false);
             try
             {
                 var result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
@@ -58,13 +58,14 @@ public sealed partial class AgentRuntimeManager
                 if (useHandoff)
                 {
                     await CloseIdleSessionAsync(session, threadId, linked.Token).ConfigureAwait(false);
-                    thread = await _store.ResetContextAsync(projectPath, completed, true, linked.Token).ConfigureAwait(false);
+                    thread = await StoreAndPublishAsync(() => _store.ResetContextAsync(projectPath, completed, true, linked.Token),
+                        completed, turn).ConfigureAwait(false);
                 }
                 else
                 {
-                    await _store.AppendAsync(projectPath, completed, linked.Token).ConfigureAwait(false);
+                    await StoreAndPublishAsync(() => StoreAsync(_store.AppendAsync(projectPath, completed, linked.Token)), completed, turn)
+                        .ConfigureAwait(false);
                 }
-                PublishTimeline(completed, turn);
                 return thread;
             }
             catch
@@ -205,9 +206,9 @@ public sealed partial class AgentRuntimeManager
         await FlushTimelineAsync().ConfigureAwait(false);
         await CloseIdleSessionAsync(session, threadId, cancellationToken).ConfigureAwait(false);
         var notice = new AgentErrorNotice(threadId, turn.Id, DateTimeOffset.UtcNow, AgentStrings.SessionResetNotice);
-        var updated = await _store.ResetContextAsync(projectPath, notice, restorePreviousMessages: true, cancellationToken)
+        var updated = await StoreAndPublishAsync(
+            () => _store.ResetContextAsync(projectPath, notice, restorePreviousMessages: true, cancellationToken), notice, turn)
             .ConfigureAwait(false);
-        PublishTimeline(notice, turn);
         turn.SkipNextUserMessage = turn.UserMessageRecorded;
         return updated;
     }

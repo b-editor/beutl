@@ -1,0 +1,624 @@
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
+using Avalonia.Headless.NUnit;
+using Beutl.Agents;
+using Beutl.RemoteControl;
+using Beutl.Services;
+
+namespace Beutl.HeadlessUITests;
+
+// Agent threads streamed to the phone (#5527).
+[TestFixture]
+[NonParallelizable] // uses the shared test app configuration
+public sealed class RemoteThreadStreamTests
+{
+    private static readonly TimeSpan s_timeout = RemoteTestPhone.Timeout;
+    private string _directory = null!;
+
+    [SetUp]
+    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-threads", Guid.NewGuid().ToString("N"));
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_watches_a_turn_the_desktop_started()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var subscribed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string output = new('o', 40 * 1024);
+        harness.Bridge.Script = async (request, cancellationToken) =>
+        {
+            // The turn's start and message are on their way to the store, ahead of anything queued after this.
+            reached.TrySetResult();
+            await subscribed.Task.WaitAsync(cancellationToken);
+            for (int index = 0; index < 50; index++)
+                harness.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "x", "m1"));
+            harness.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "call-1", "read"));
+            harness.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "call-1",
+                AgentToolStatus.Completed, [new AgentToolOutput("text", output)]));
+            await harness.Bridge.AskPermissionAsync(request, "Beutl write", "beutl", cancellationToken);
+        };
+        var seenByDesktop = new List<AgentTimelineEvent>();
+        var callbacks = new AgentTurnCallbacks(seenByDesktop.Add,
+            (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        Task<AgentTurnSummary> turn = harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Edit the title"), [], callbacks);
+        await reached.Task.WaitAsync(s_timeout);
+
+        var listed = await harness.RequestAsync<RemoteThreadList>(RemoteThreadMethods.List, new RemoteThreadListParams(harness.ProjectId));
+        Assert.That(listed.Threads.Single().State, Is.EqualTo(RemoteAgentState.Working));
+
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        var started = await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        Assert.That(started.IsRunning, Is.True);
+        RemoteThreadEvents snapshot = await harness.NextEventsAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(snapshot.Replace, Is.True);
+            Assert.That(snapshot.TurnId, Is.EqualTo(started.TurnId));
+            Assert.That(Types(snapshot.Events), Is.EqualTo(new[] { "turnStarted", "userMessage" }), "the turn so far");
+        });
+
+        subscribed.SetResult();
+        var live = new List<RemoteTimelineEntry>();
+        while (!live.Any(entry => Type(entry) == "turnCompleted"))
+        {
+            RemoteThreadEvents events = await harness.NextEventsAsync();
+            Assert.That(events.Replace, Is.False);
+            live.AddRange(events.Events);
+        }
+        await turn.WaitAsync(s_timeout);
+
+        var deltas = live.Where(entry => Type(entry) == "assistantTextDelta").ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(deltas.Length, Is.LessThan(50), "deltas arriving together are joined");
+            Assert.That(string.Concat(deltas.Select(entry => entry.Event.GetProperty("text").GetString())), Is.EqualTo(new string('x', 50)));
+            Assert.That(Types(live).Where(type => type != "assistantTextDelta"),
+                Is.EqualTo(new[] { "toolCallStarted", "toolCallCompleted", "permissionRequested", "permissionResolved", "turnCompleted" }));
+            var completed = live.Single(entry => Type(entry) == "toolCallCompleted");
+            Assert.That(completed.IsCut, Is.True, "a large output is cut");
+            Assert.That(completed.Event.GetRawText().Length, Is.LessThanOrEqualTo(RemoteThreadStreams.MaxEntryBytes));
+            Assert.That(seenByDesktop.OfType<AgentToolCallCompleted>().Single().Outputs![0].Text, Is.EqualTo(output),
+                "the desktop's own callbacks get the whole event");
+        });
+
+        var whole = await harness.RequestAsync<RemoteToolOutput>(RemoteThreadMethods.ToolOutput,
+            new RemoteToolOutputParams(harness.ProjectId, thread.Id.ToString("D"), "call-1"));
+        Assert.That(whole.IsComplete, Is.True);
+        Assert.That(whole.Outputs.Single().Text, Is.EqualTo(output));
+
+        // A phone that comes back without its session asks again, and gets the finished turn to replace its copy.
+        await harness.ReconnectAsync();
+        var again = await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        RemoteThreadEvents resync = await harness.NextEventsAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(again.IsRunning, Is.False);
+            Assert.That(resync.Replace, Is.True);
+            Assert.That(resync.TurnId, Is.EqualTo(started.TurnId));
+            Assert.That(Type(resync.Events[^1]), Is.EqualTo("turnCompleted"));
+        });
+
+        await harness.RequestAsync<JsonElement>(RemoteThreadMethods.Unsubscribe, reference);
+        await harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Unwatched"), [], callbacks).WaitAsync(s_timeout);
+        await Task.Delay(300);
+        Assert.That(harness.PendingEvents, Is.Zero, "an unsubscribed thread sends nothing");
+    }
+
+    [AvaloniaTest]
+    public async Task Joined_Japanese_deltas_arrive_whole()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var subscribed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Bridge.Script = async (request, cancellationToken) =>
+        {
+            await subscribed.Task.WaitAsync(cancellationToken);
+            // Small deltas in quick succession join; each Japanese character takes six bytes once escaped.
+            for (int index = 0; index < 200; index++)
+                harness.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
+                    "日本語の文章を少しずつ書いています。", "m1"));
+        };
+        var callbacks = new AgentTurnCallbacks(_ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        Task<AgentTurnSummary> turn = harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Write"), [], callbacks);
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        subscribed.SetResult();
+        await turn.WaitAsync(s_timeout);
+
+        var live = new List<RemoteTimelineEntry>();
+        while (!live.Any(entry => Type(entry) == "turnCompleted"))
+            live.AddRange((await harness.NextEventsAsync()).Events);
+        var deltas = live.Where(entry => Type(entry) == "assistantTextDelta").ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(deltas, Is.Not.Empty);
+            Assert.That(deltas.Where(entry => entry.IsCut), Is.Empty, "a joined delta fits in one entry");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task An_unsubscribe_while_the_thread_is_read_stops_its_events()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Sources.BeforeObserve = () =>
+        {
+            reading.TrySetResult();
+            return release.Task;
+        };
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+
+        Task<RemoteThreadSubscribed> subscribe = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        await reading.Task.WaitAsync(s_timeout);
+        await harness.RequestAsync<object>(RemoteThreadMethods.Unsubscribe, reference);
+        release.SetResult();
+        await subscribe;
+
+        await harness.Runtime.SetModelAsync(harness.ProjectFile, thread.Id, "another-model", null);
+        await Task.Delay(500);
+        Assert.That(harness.PendingEvents, Is.Zero, "the phone unsubscribed before the subscribe finished");
+    }
+
+    [AvaloniaTest]
+    public async Task An_unsubscribe_while_the_project_is_looked_up_stops_its_events()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var looking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Sources.BeforeList = () =>
+        {
+            looking.TrySetResult();
+            return release.Task;
+        };
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+
+        Task<RemoteThreadSubscribed> subscribe = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        await looking.Task.WaitAsync(s_timeout);
+        await harness.RequestAsync<object>(RemoteThreadMethods.Unsubscribe, reference);
+        release.SetResult();
+        await subscribe;
+
+        await harness.Runtime.SetModelAsync(harness.ProjectFile, thread.Id, "another-model", null);
+        await Task.Delay(500);
+        Assert.That(harness.PendingEvents, Is.Zero, "the phone unsubscribed before its subscribe found the thread");
+    }
+
+    [AvaloniaTest]
+    public async Task A_subscribe_cancelled_before_it_is_kept_sends_nothing()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelledOnHost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Sources.AfterObserve = async cancellationToken =>
+        {
+            observed.TrySetResult();
+            // Returns the observation once the phone cancelled, as a read finishing just then would.
+            try { await Task.Delay(Timeout.Infinite, cancellationToken); }
+            catch (OperationCanceledException) { cancelledOnHost.TrySetResult(); }
+        };
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+
+        using var cancel = new CancellationTokenSource();
+        Task<RemoteThreadSubscribed> subscribe = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference, cancel.Token);
+        await observed.Task.WaitAsync(s_timeout);
+        cancel.Cancel();
+        Assert.CatchAsync<OperationCanceledException>(() => subscribe);
+        await cancelledOnHost.Task.WaitAsync(s_timeout);
+
+        await Task.Delay(500);
+        await harness.Runtime.SetModelAsync(harness.ProjectFile, thread.Id, "another-model", null);
+        await Task.Delay(500);
+        Assert.Multiple(() =>
+        {
+            Assert.That(harness.PendingEvents, Is.Zero, "a cancelled subscribe keeps nothing");
+            Assert.That(harness.Streams.HeldThreads, Is.Zero);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_session_that_ends_during_its_first_subscribe_leaves_nothing_behind()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Sources.BeforeObserve = () =>
+        {
+            reading.TrySetResult();
+            return release.Task;
+        };
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+
+        Task<RemoteThreadSubscribed> subscribe = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        await reading.Task.WaitAsync(s_timeout);
+        await harness.ReconnectAsync();
+        release.SetResult();
+        Assert.CatchAsync<Exception>(() => subscribe);
+
+        var deadline = DateTime.UtcNow + s_timeout;
+        while (harness.Streams.HeldSessions > 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(50);
+        Assert.That(harness.Streams.HeldSessions, Is.Zero, "the ended session is dropped");
+    }
+
+    [AvaloniaTest]
+    public async Task A_subscribe_to_a_missing_thread_leaves_nothing_behind()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        for (int index = 0; index < 3; index++)
+        {
+            int code = await CodeOfAsync(harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe,
+                new RemoteThreadParams(harness.ProjectId, Guid.NewGuid().ToString("D"))));
+            Assert.That(code, Is.EqualTo(RemoteErrorCodes.ThreadNotFound));
+        }
+        Assert.That(harness.Streams.HeldThreads, Is.Zero);
+    }
+
+    [AvaloniaTest]
+    public async Task A_subscribe_overlapping_failed_ones_still_gets_its_events()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var firstReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lastReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseLast = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int calls = 0;
+        // The first subscribe reads the thread until released, then fails; the last one is still reading meanwhile.
+        harness.Sources.BeforeObserve = async () =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                firstReading.TrySetResult();
+                await releaseFirst.Task;
+                throw new IOException("The thread could not be read.");
+            }
+            lastReading.TrySetResult();
+            await releaseLast.Task;
+        };
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+
+        Task<RemoteThreadSubscribed> first = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        await firstReading.Task.WaitAsync(s_timeout);
+        // One more fails before it reads anything.
+        await CodeOfAsync(harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe,
+            reference with { ProjectId = Guid.NewGuid().ToString("D") }));
+        Task<RemoteThreadSubscribed> last = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        await lastReading.Task.WaitAsync(s_timeout);
+        releaseFirst.SetResult();
+        Assert.CatchAsync<Exception>(() => first);
+        releaseLast.SetResult();
+        await last;
+
+        Assert.That((await harness.NextEventsAsync()).Replace, Is.True, "the last subscribe is kept");
+    }
+
+    [AvaloniaTest]
+    public async Task A_tool_output_keeps_its_input_when_dropping_binary_data_is_enough()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var input = JsonSerializer.SerializeToElement(new { text = new string('i', 60 * 1024) });
+        string data = Convert.ToBase64String(new byte[75 * 1024]);
+        harness.Bridge.Script = (request, _) =>
+        {
+            harness.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "call-1", "render",
+                Input: input));
+            harness.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "call-1",
+                AgentToolStatus.Completed, [new AgentToolOutput("image", MimeType: "image/png", Data: data)]));
+            return Task.CompletedTask;
+        };
+        var callbacks = new AgentTurnCallbacks(_ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        await harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Render"), [], callbacks).WaitAsync(s_timeout);
+
+        var output = await harness.RequestAsync<RemoteToolOutput>(RemoteThreadMethods.ToolOutput,
+            new RemoteToolOutputParams(harness.ProjectId, thread.Id.ToString("D"), "call-1"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(output.IsComplete, Is.False);
+            Assert.That(output.Outputs.Single().Data, Is.Null);
+            Assert.That(output.Input?.GetRawText(), Is.EqualTo(input.GetRawText()), "the input fits once the data is gone");
+        });
+    }
+
+    [Test]
+    public void A_completed_call_too_large_to_cut_still_completes_on_the_phone()
+    {
+        var completed = new AgentToolCallCompleted(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "call-1", AgentToolStatus.Completed,
+            [new AgentToolOutput("resource_link", Uri: "data:text/plain," + new string('u', 20 * 1024))]);
+
+        RemoteTimelineEntry entry = RemoteThreadStreams.Entry(completed);
+        Assert.Multiple(() =>
+        {
+            Assert.That(entry.IsCut, Is.True);
+            Assert.That(Type(entry), Is.EqualTo("toolCallCompleted"));
+            Assert.That(entry.Event.GetProperty("toolCallId").GetString(), Is.EqualTo("call-1"));
+            Assert.That(entry.Event.GetProperty("status").GetString(), Is.EqualTo("completed"));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_large_turn_arrives_whole_and_desktop_changes_follow()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        // Japanese text takes several bytes a character, and more once escaped in JSON.
+        string japanese = string.Concat(Enumerable.Repeat("日本語の出力です。", 12_000));
+        harness.Bridge.Script = (request, _) =>
+        {
+            for (int index = 0; index < 20; index++)
+            {
+                harness.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, $"call-{index}", "read"));
+                harness.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, $"call-{index}",
+                    AgentToolStatus.Completed, [new AgentToolOutput("text", japanese)]));
+            }
+            return Task.CompletedTask;
+        };
+        var callbacks = new AgentTurnCallbacks(_ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        await harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Read everything"), [], callbacks).WaitAsync(s_timeout);
+        int stored = (await harness.Runtime.LoadTimelineAsync(harness.ProjectFile, thread.Id)).Count;
+
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        var first = await harness.NextEventsAsync();
+        var snapshot = new List<RemoteTimelineEntry>(first.Events);
+        int messages = 1;
+        while (snapshot.Count < stored)
+        {
+            var next = await harness.NextEventsAsync();
+            Assert.That(next.Replace, Is.False, "only the first message replaces the turn");
+            snapshot.AddRange(next.Events);
+            messages++;
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Replace, Is.True);
+            Assert.That(messages, Is.GreaterThan(1), "the turn needs more than one message");
+            Assert.That(snapshot, Has.Count.EqualTo(stored), "the whole turn, from its start");
+            Assert.That(Type(snapshot[0]), Is.EqualTo("turnStarted"));
+        });
+
+        await harness.Runtime.SetModelAsync(harness.ProjectFile, thread.Id, "another-model", null);
+        var changed = await harness.NextEventsAsync();
+        Assert.That(Types(changed.Events), Is.EqualTo(new[] { "threadModelChanged" }), "a change saved on the desktop");
+
+        var output = await harness.RequestAsync<RemoteToolOutput>(RemoteThreadMethods.ToolOutput,
+            new RemoteToolOutputParams(harness.ProjectId, thread.Id.ToString("D"), "call-0"));
+        Assert.That(output.IsComplete, Is.False);
+        Assert.That(JsonSerializer.SerializeToUtf8Bytes(output, RemoteJson.Options).Length, Is.LessThanOrEqualTo(RemoteProtocol.MaxMessageBytes));
+    }
+
+    [AvaloniaTest]
+    public async Task History_comes_a_page_of_turns_at_a_time_newest_first()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var callbacks = new AgentTurnCallbacks(_ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        foreach (string text in new[] { "First", "Second", "Third" })
+        {
+            await harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+                new AgentTurnRequest(thread.Id, Guid.NewGuid(), text), [], callbacks).WaitAsync(s_timeout);
+        }
+
+        var newest = await harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History,
+            new RemoteThreadHistoryParams(harness.ProjectId, thread.Id.ToString("D"), MaxTurns: 2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Messages(newest.Events), Is.EqualTo(new[] { "Second", "Third" }), "oldest first within the page");
+            Assert.That(newest.HasMore, Is.True);
+            Assert.That(newest.Start, Is.GreaterThan(0));
+        });
+
+        var older = await harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History,
+            new RemoteThreadHistoryParams(harness.ProjectId, thread.Id.ToString("D"), Before: newest.Start, MaxTurns: 2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Messages(older.Events), Is.EqualTo(new[] { "First" }));
+            Assert.That(older.HasMore, Is.False);
+            Assert.That(older.Start, Is.Zero);
+        });
+
+        int code = await CodeOfAsync(harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History,
+            new RemoteThreadHistoryParams(harness.ProjectId, Guid.NewGuid().ToString("D"))));
+        Assert.That(code, Is.EqualTo(RemoteErrorCodes.ThreadNotFound));
+    }
+
+    [Test]
+    public void A_page_stays_under_the_message_cap_however_large_its_turn()
+    {
+        Guid thread = Guid.NewGuid(), turn = Guid.NewGuid();
+        var events = new List<AgentTimelineEvent> { new AgentTurnStarted(thread, turn, DateTimeOffset.UtcNow) };
+        for (int index = 0; index < 40; index++)
+        {
+            events.Add(new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, $"call-{index}", AgentToolStatus.Completed,
+                [new AgentToolOutput("text", new string('o', 10 * 1024))]));
+        }
+
+        var (entries, start) = RemoteThreadStreams.Page(events, events.Count, 10);
+        int size = entries.Sum(entry => entry.Event.GetRawText().Length + 32);
+        Assert.Multiple(() =>
+        {
+            Assert.That(size, Is.LessThanOrEqualTo(RemoteThreadStreams.MaxPageBytes));
+            Assert.That(start, Is.GreaterThan(0), "the rest of the turn is on the next page");
+            Assert.That(start + entries.Count, Is.EqualTo(events.Count));
+        });
+    }
+
+    private static string? Type(RemoteTimelineEntry entry) => entry.Event.GetProperty("type").GetString();
+
+    private static IEnumerable<string?> Types(IEnumerable<RemoteTimelineEntry> entries) => entries.Select(Type);
+
+    private static IEnumerable<string?> Messages(IEnumerable<RemoteTimelineEntry> entries)
+        => entries.Where(entry => Type(entry) == "userMessage").Select(entry => entry.Event.GetProperty("text").GetString());
+
+    private static async Task<int> CodeOfAsync(Task task)
+    {
+        try
+        {
+            await task;
+        }
+        catch (RemoteRpcException ex)
+        {
+            return ex.Code;
+        }
+        Assert.Fail("The request succeeded.");
+        return 0;
+    }
+
+    // A project with an agent runtime on the test bridge, served by a RemoteControlService to a phone with the
+    // threads capability.
+    private sealed class Harness : IAsyncDisposable
+    {
+        private readonly List<IAsyncDisposable> _owned = [];
+        private readonly Channel<RemoteThreadEvents> _events = Channel.CreateUnbounded<RemoteThreadEvents>();
+        private RemoteControlService _service = null!;
+        private RemoteIdentity _phone = null!;
+        private RemoteConnection _connection;
+
+        public AgentTabTestBridge Bridge { get; } = new();
+
+        public AgentRuntimeManager Runtime { get; private set; } = null!;
+
+        public AgentProviderDescriptor Provider { get; } = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+
+        public string ProjectFile { get; private set; } = null!;
+
+        public string ProjectId { get; private set; } = null!;
+
+        public int PendingEvents => _events.Reader.Count;
+
+        public RuntimeSources Sources { get; private set; } = null!;
+
+        public RemoteThreadStreams Streams => _service.Threads!;
+
+        public static async Task<Harness> StartAsync(string directory)
+        {
+            var harness = new Harness();
+            Directory.CreateDirectory(directory);
+            Guid id = Guid.NewGuid();
+            harness.ProjectFile = Path.Combine(directory, "Opening.bep");
+            File.WriteAllText(harness.ProjectFile, new JsonObject { ["Id"] = id.ToString(), ["items"] = new JsonArray() }.ToJsonString());
+            harness.ProjectId = id.ToString("D");
+            harness.Runtime = new AgentRuntimeManager(harness.Bridge, new AgentThreadStore(Path.Combine(directory, "home")),
+                new AgentBinaryLocator(probeVersions: false));
+            harness._owned.Add(harness.Runtime);
+            var api = RemoteTestPhone.CreateApi();
+            harness._owned.Add(api);
+            harness.Sources = new RuntimeSources(harness.Runtime, harness.ProjectFile);
+            harness._service = new RemoteControlService(api, new NotificationService(), Path.Combine(directory, "remote"),
+                harness.Sources);
+            harness._owned.Insert(0, harness._service);
+            harness._phone = RemoteIdentity.Create();
+            await RemoteTestPhone.StartAsync(harness._service, harness._phone);
+            await harness.ReconnectAsync();
+            return harness;
+        }
+
+        public Task<AgentThreadMetadata> CreateThreadAsync()
+            => Runtime.CreateThreadAsync(ProjectFile, Provider, "Thread", AgentPermissionMode.Supervised);
+
+        // A new client, and with it a new session, as after a reconnect that could not resume. The old session ends,
+        // and its subscriptions with it.
+        public async Task ReconnectAsync()
+        {
+            if (_connection.Session is { } previous)
+                await previous.CloseAsync();
+            var client = RemoteTestPhone.CreateClient(_service, _phone, [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability],
+                (_, method, parameters) =>
+                {
+                    if (method == RemoteThreadMethods.Event)
+                        _events.Writer.TryWrite(parameters!.Value.Deserialize<RemoteThreadEvents>(RemoteJson.Options)!);
+                });
+            _owned.Insert(0, client);
+            _connection = await RemoteTestPhone.ConnectAsync(_service, client);
+            await RequestAsync<RemoteProjectList>(RemoteProjectMethods.List, null);
+        }
+
+        public async Task<RemoteThreadEvents> NextEventsAsync() => await _events.Reader.ReadAsync().AsTask().WaitAsync(s_timeout);
+
+        public async Task<T> RequestAsync<T>(string method, object? parameters, CancellationToken cancellationToken = default)
+        {
+            JsonElement? element = parameters is null ? null : JsonSerializer.SerializeToElement(parameters, RemoteJson.Options);
+            JsonElement result = await _connection.Session.RequestAsync(method, element, cancellationToken).WaitAsync(s_timeout);
+            return result.ValueKind == JsonValueKind.Null ? default! : result.Deserialize<T>(RemoteJson.Options)!;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (IAsyncDisposable owned in _owned)
+                await owned.DisposeAsync();
+        }
+    }
+
+    // One project on a real agent runtime.
+    private sealed class RuntimeSources(AgentRuntimeManager runtime, string projectFile) : IRemoteProjectSources, IRemoteThreadSource
+    {
+        // Held before a thread is observed, so a test can act while a subscribe is still reading the thread.
+        public Func<Task>? BeforeObserve { get; set; }
+
+        // Held once, before the next lookup of the project's threads.
+        public Func<Task>? BeforeList { set => _beforeList = value; }
+
+        // Held after a thread is observed, with the request's cancellation.
+        public Func<CancellationToken, Task>? AfterObserve { get; set; }
+
+        public event Action<string?>? Changed { add { } remove { } }
+
+        public Task<IReadOnlyList<string>> GetRecentProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([projectFile]);
+
+        public Task<IReadOnlyList<string>> GetOpenProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([]);
+
+        public IReadOnlyList<AgentThreadActivity> GetActiveThreads() => runtime.GetActiveThreads();
+
+        public async Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string file, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Exchange(ref _beforeList, null) is { } before)
+                await before();
+            return await runtime.ListThreadsAsync(file, cancellationToken);
+        }
+
+        private Func<Task>? _beforeList;
+
+        public string GetThumbnailPath(string file) => file + ".png";
+
+        public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string file, Guid threadId, CancellationToken cancellationToken)
+            => runtime.LoadTimelineAsync(file, threadId, cancellationToken);
+
+        public async Task<AgentThreadObservation> ObserveThreadAsync(string file, Guid threadId, Action<AgentTimelineEvent> observer,
+            CancellationToken cancellationToken)
+        {
+            if (BeforeObserve is { } before)
+                await before();
+            var observation = await runtime.ObserveThreadAsync(file, threadId, observer, cancellationToken);
+            if (AfterObserve is { } after)
+                await after(cancellationToken);
+            return observation;
+        }
+    }
+}
