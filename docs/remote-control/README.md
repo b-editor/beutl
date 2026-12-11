@@ -427,6 +427,32 @@ project that is not loaded is refused with `-32017`.
 - **Lifetime:** a playback ends when the phone closes the project (`projects/close`), when its session ends, or
   when the project is no longer loaded on the host.
 
+### Timeline (`timeline`)
+
+A read-only overview of a scene's timeline for the phone's preview screen: its tracks (layers) and their clips. The
+playhead is not part of it; `playback/changed` carries the phone's own.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `timeline/subscribe` | client → host | `RemoteTimelineParams` | `RemoteTimelineOverview` |
+| `timeline/unsubscribe` | client → host | `RemoteTimelineParams` | none |
+| `timeline/changed` | host → client notification | `RemoteTimelineOverview` | |
+
+- **Scene:** `scene` names a scene of `projects/open`. Without it the host takes the scene the phone plays
+  (`playback/*`), or else the one the project opens with. A phone watches one scene of a project at a time:
+  subscribing again with another scene switches to it. A project that is not loaded is refused with `-32017`.
+- **Content:** the scene's length and frame rate, how many clips it has, and the tracks that have clips, by index
+  (0 is the desktop's top row), each with its name and its clips by start time. A clip has its ID, name, start and
+  length in seconds from the scene's start, kind (`video`, `audio`, `image`, `text`, `shape`, `group`, `scene` or
+  `other`), color and whether it is enabled.
+- **Size:** an overview fits in one message. On a scene too large for that, the host keeps the clips that start first,
+  and sets `isTruncated`; `clipCount` still counts them all. Names are cut at 200 characters.
+- **Changes:** after `timeline/subscribe`, `timeline/changed` carries the whole overview whenever it changes, by the
+  desktop's user or by an agent, so the phone never polls. Edits are not counted one by one: the host reads the
+  scene again at most every 250 ms while edits go on, and sends only when the overview differs from the last one.
+- **Lifetime:** a subscription ends with `timeline/unsubscribe`, when the phone closes the project
+  (`projects/close`), when its session ends, or when the project is no longer loaded on the host.
+
 ## Changing the protocol
 
 - **A new method, notification or optional member:** add it behind a new capability. No version change.

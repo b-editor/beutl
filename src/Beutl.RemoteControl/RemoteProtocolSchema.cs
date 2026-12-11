@@ -83,6 +83,11 @@ public static class RemoteProtocolSchema
         typeof(RemotePreviewCandidateParams),
         typeof(RemotePreviewQualityParams),
         typeof(RemotePreviewSignal),
+        typeof(RemoteTimelineClipKind),
+        typeof(RemoteTimelineParams),
+        typeof(RemoteTimelineClip),
+        typeof(RemoteTimelineTrack),
+        typeof(RemoteTimelineOverview),
     ];
 
     public static string Generate()

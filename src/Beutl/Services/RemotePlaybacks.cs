@@ -98,6 +98,14 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
             });
     }
 
+    // The path of the scene the session plays in the project, or null when it plays none.
+    internal string? ScenePathOf(RemoteSession session, string projectId)
+    {
+        RemotePlayback? playback;
+        lock (_gate) _playbacks.TryGetValue((session, projectId), out playback);
+        return playback?.ScenePath;
+    }
+
     // The phone left the project (projects/close).
     public Task CloseProjectAsync(RemoteSession session, string projectId)
     {
