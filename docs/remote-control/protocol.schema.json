@@ -4002,6 +4002,61 @@
         "maxSize"
       ]
     },
+    "RemoteTimelineElement": {
+      "description": "An element on a track.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The element's ID, a GUID.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The element's name; empty when the user gave it none. At most 200 characters.",
+          "type": "string"
+        },
+        "start": {
+          "description": "Where the element starts, in seconds from the scene's start; negative when it starts before it.",
+          "type": "number"
+        },
+        "length": {
+          "description": "The element's length in seconds.",
+          "type": "number"
+        },
+        "kind": {
+          "description": "What the element shows or plays.",
+          "$ref": "#/$defs/RemoteTimelineElementKind"
+        },
+        "color": {
+          "description": "The element's color on the desktop's timeline, as \"#RRGGBB\".",
+          "type": "string"
+        },
+        "isEnabled": {
+          "description": "False when the element is turned off: it neither draws nor plays.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "start",
+        "length",
+        "kind",
+        "color",
+        "isEnabled"
+      ]
+    },
+    "RemoteTimelineElementKind": {
+      "enum": [
+        "video",
+        "audio",
+        "image",
+        "text",
+        "shape",
+        "group",
+        "scene",
+        "other"
+      ]
+    },
     "RemoteTimelineEntry": {
       "description": "An agent thread event as the desktop stores it, and whether parts of it were cut to fit a message.",
       "type": "object",
@@ -4018,6 +4073,199 @@
       },
       "required": [
         "event"
+      ]
+    },
+    "RemoteTimelineOverview": {
+      "description": "A scene's timeline: the result of timeline/subscribe, and the timeline/changed notification.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "scene": {
+          "description": "The scene's path.",
+          "type": "string"
+        },
+        "duration": {
+          "description": "The scene's length in seconds.",
+          "type": "number"
+        },
+        "frameRate": {
+          "description": "Frames per second, as a fraction such as \"30000/1001\".",
+          "type": "string"
+        },
+        "tracks": {
+          "description": "The tracks that have elements, by index.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "description": "The layer's number; 0 is the top row of the desktop's timeline.",
+                "type": "integer"
+              },
+              "name": {
+                "description": "The layer's name; empty when the user gave it none.",
+                "type": "string"
+              },
+              "elements": {
+                "description": "The layer's elements, by start time.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "description": "The element's ID, a GUID.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The element's name; empty when the user gave it none. At most 200 characters.",
+                      "type": "string"
+                    },
+                    "start": {
+                      "description": "Where the element starts, in seconds from the scene's start; negative when it starts before it.",
+                      "type": "number"
+                    },
+                    "length": {
+                      "description": "The element's length in seconds.",
+                      "type": "number"
+                    },
+                    "kind": {
+                      "description": "What the element shows or plays.",
+                      "$ref": "#/$defs/RemoteTimelineElementKind"
+                    },
+                    "color": {
+                      "description": "The element's color on the desktop's timeline, as \"#RRGGBB\".",
+                      "type": "string"
+                    },
+                    "isEnabled": {
+                      "description": "False when the element is turned off: it neither draws nor plays.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "start",
+                    "length",
+                    "kind",
+                    "color",
+                    "isEnabled"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "index",
+              "name",
+              "elements"
+            ]
+          }
+        },
+        "elementCount": {
+          "description": "How many elements the scene has, including any left out.",
+          "type": "integer"
+        },
+        "isTruncated": {
+          "description": "Elements were left out to fit one message: tracks carry the elements that start first.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "projectId",
+        "scene",
+        "duration",
+        "frameRate",
+        "tracks",
+        "elementCount",
+        "isTruncated"
+      ]
+    },
+    "RemoteTimelineParams": {
+      "description": "The parameters of timeline/subscribe and timeline/unsubscribe.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list. The project must be open (projects/open).",
+          "type": "string"
+        },
+        "scene": {
+          "description": "A scene's path from projects/open. When absent: the scene the phone plays (playback/*), or else the one the project opens with. Ignored by timeline/unsubscribe.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId"
+      ]
+    },
+    "RemoteTimelineTrack": {
+      "description": "A track (a layer) of the timeline and its elements.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "description": "The layer's number; 0 is the top row of the desktop's timeline.",
+          "type": "integer"
+        },
+        "name": {
+          "description": "The layer's name; empty when the user gave it none.",
+          "type": "string"
+        },
+        "elements": {
+          "description": "The layer's elements, by start time.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The element's ID, a GUID.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The element's name; empty when the user gave it none. At most 200 characters.",
+                "type": "string"
+              },
+              "start": {
+                "description": "Where the element starts, in seconds from the scene's start; negative when it starts before it.",
+                "type": "number"
+              },
+              "length": {
+                "description": "The element's length in seconds.",
+                "type": "number"
+              },
+              "kind": {
+                "description": "What the element shows or plays.",
+                "$ref": "#/$defs/RemoteTimelineElementKind"
+              },
+              "color": {
+                "description": "The element's color on the desktop's timeline, as \"#RRGGBB\".",
+                "type": "string"
+              },
+              "isEnabled": {
+                "description": "False when the element is turned off: it neither draws nor plays.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "start",
+              "length",
+              "kind",
+              "color",
+              "isEnabled"
+            ]
+          }
+        }
+      },
+      "required": [
+        "index",
+        "name",
+        "elements"
       ]
     },
     "RemoteToolOutput": {

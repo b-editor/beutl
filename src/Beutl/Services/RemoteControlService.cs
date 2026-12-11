@@ -57,12 +57,16 @@ internal sealed class RemoteControlService : IAsyncDisposable
                         // Leaving the project ends the phone's playback of it.
                         if (Playbacks is not null)
                             await Playbacks.CloseProjectAsync(session, parameters.Id).ConfigureAwait(false);
+                        if (Timelines is not null)
+                            await Timelines.CloseProjectAsync(session, parameters.Id).ConfigureAwait(false);
                         return await Opener.CloseAsync(session, parameters).ConfigureAwait(false);
                     });
                 if (projects is IRemoteSceneSource scenes)
                 {
                     Playbacks = new RemotePlaybacks(scenes, Projects, AcceptDataChannel);
                     Playbacks.Register(Methods);
+                    Timelines = new RemoteTimelines(scenes, Projects, Playbacks.ScenePathOf);
+                    Timelines.Register(Methods);
                 }
             }
             if (projects is IRemoteThreadSource threads)
@@ -127,6 +131,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemoteThreadActions? ThreadActions { get; }
 
     internal RemotePlaybacks? Playbacks { get; }
+
+    internal RemoteTimelines? Timelines { get; }
 
     public RemoteDesktopHost Host { get; }
 
@@ -252,6 +258,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
         await Host.DisposeAsync().ConfigureAwait(false);
         if (Playbacks is not null) await Playbacks.DisposeAsync().ConfigureAwait(false);
+        if (Timelines is not null) await Timelines.DisposeAsync().ConfigureAwait(false);
         DismissAllPrompts();
         Projects?.Dispose();
         (_projectSources as IDisposable)?.Dispose();
