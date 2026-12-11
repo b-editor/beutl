@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Beutl.Api.Services;
 using Beutl.Audio;
 using Beutl.Editor;
@@ -294,6 +295,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         bool audioEnabled = settingsController.IsAudioEnabled;
         JsonObject? videoSettingsJson = EncoderSettingsJson.Serialize(settingsController.VideoSettings);
         JsonObject? audioSettingsJson = EncoderSettingsJson.Serialize(settingsController.AudioSettings);
+        Rational frameRate = settingsController.VideoSettings.FrameRate.Value;
+        int sampleRate = settingsController.AudioSettings.SampleRate.Value;
 
         // The export renders this copy, taken on the UI thread, so edits made while it runs do not reach it.
         Scene scene = SceneSnapshot.Create(Model);
@@ -323,41 +326,47 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         string? publishedPath = null;
         try
         {
-            using var output = new StagedOutputFile(destinationFile) { KeepsUnpublishedOutput = true };
-            EncodingController controller = selectedEncoder.CreateController(output.TemporaryPath);
-            if (videoSettingsJson != null)
-                EncoderSettingsJson.Populate(controller.VideoSettings, videoSettingsJson);
-            if (audioSettingsJson != null)
-                EncoderSettingsJson.Populate(controller.AudioSettings, audioSettingsJson);
-            VideoEncoderSettings videoSettings = controller.VideoSettings;
-            AudioEncoderSettings audioSettings = controller.AudioSettings;
-
             _logger.LogInformation("Starting encoding process.");
             LogEncodingSettings();
             BeginProgress();
             stopwatch.Start();
 
-            await Task.Run(() => EncodeOnWorkerAsync(
+            var job = new ExportJob(
                 scene,
-                supersampleFactor,
-                videoEnabled,
-                audioEnabled,
-                controller,
-                videoSettings,
-                audioSettings,
-                output,
-                stopwatch,
-                cancellationToken));
-
-            _progress.Publish();
-            // On a worker: a long image sequence takes many file operations, and Cancel has to stay clickable.
-            (IReadOnlyList<string> published, long publishedBytes) = await Task.Run(() =>
+                _editViewModel.GetRequiredService<Beutl.Media.FontManager>(),
+                _editViewModel.GetRequiredService<DecoderRegistry>())
             {
-                IReadOnlyList<string> files = output.Commit(controller.OutputFiles, cancellationToken);
-                return (files, files.Sum(GetFileSize));
+                FrameRate = frameRate,
+                SampleRate = sampleRate,
+                RenderScale = Math.Max(1, supersampleFactor),
+                PrepareAsync = (controller, _) =>
+                {
+                    if (videoSettingsJson != null)
+                        EncoderSettingsJson.Populate(controller.VideoSettings, videoSettingsJson);
+                    if (audioSettingsJson != null)
+                        EncoderSettingsJson.Populate(controller.AudioSettings, audioSettingsJson);
+                    controller.VideoSettings.SourceSize.Value = scene.FrameSize.Value;
+                    _logger.LogInformation("Using encoding controller: {Controller}", controller);
+                    if (controller.IsVideoEnabled)
+                        ClearEditViewModelCaches();
+                    return ValueTask.CompletedTask;
+                },
+                ObserveProgress = (providers, controller) => WatchProgress(scene, providers, controller, stopwatch),
+                // Publishing a long image sequence takes many file operations, so the stage shows while it runs. On the
+                // UI thread, as before: a view that stops the run when it sees the stage stops it before anything is
+                // published.
+                AfterEncode = (_, _) => Dispatcher.UIThread.Invoke(() => _progress.Publish()),
+            };
+
+            // On a worker, publishing included: Cancel has to stay clickable.
+            (ExportJobResult result, long publishedBytes) = await Task.Run(async () =>
+            {
+                ExportJobResult done = await job.RunAsync(selectedEncoder, destinationFile, cancellationToken)
+                    .ConfigureAwait(false);
+                return (done, done.PublishedFiles.Sum(GetFileSize));
             });
             // An encoder that writes several files may not write the file the user named.
-            publishedPath = published.Count > 0 ? published[0] : output.DestinationPath;
+            publishedPath = result.PublishedFiles.Count > 0 ? result.PublishedFiles[0] : Path.GetFullPath(destinationFile);
             ShowCompletedProgress(publishedBytes);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -434,21 +443,16 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         FrameProgressText.Value = "0 / 0";
     }
 
-    // Runs on a worker thread, from Task.Run, for the whole length of the encode.
-    private async Task EncodeOnWorkerAsync(
+    // Runs on the export's worker once the providers exist; the result is disposed when encoding ends.
+    private IDisposable WatchProgress(
         Scene scene,
-        int supersampleFactor,
-        bool videoEnabled,
-        bool audioEnabled,
+        ExportMediaProviders providers,
         EncodingController controller,
-        VideoEncoderSettings videoSettings,
-        AudioEncoderSettings audioSettings,
-        StagedOutputFile output,
-        Stopwatch stopwatch,
-        CancellationToken cancellationToken)
+        Stopwatch stopwatch)
     {
-        videoSettings.SourceSize.Value = scene.FrameSize.Value;
-
+        bool videoEnabled = controller.IsVideoEnabled;
+        bool audioEnabled = controller.IsAudioEnabled;
+        VideoEncoderSettings videoSettings = controller.VideoSettings;
         ProgressMax.Value = scene.Duration.Value.ToSeconds() * ((videoEnabled ? 1 : 0) + (audioEnabled ? 1 : 0));
 
         double frameRate = videoSettings.FrameRate.Value.ToDouble();
@@ -457,22 +461,6 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         _totalFrames = totalFrames;
         FrameProgressText.Value = $"0 / {totalFrames}";
 
-        _logger.LogInformation("Using encoding controller: {Controller}", controller);
-
-        if (videoEnabled)
-            ClearEditViewModelCaches();
-
-        float renderScale = Math.Max(1, supersampleFactor);
-        using var providers = ExportMediaProviders.Create(
-            scene, _editViewModel.GetRequiredService<Beutl.Media.FontManager>(),
-            videoEnabled,
-            audioEnabled,
-            renderScale,
-            videoSettings.FrameRate.Value,
-            audioSettings.SampleRate.Value,
-            audioSettings.GetChannelLayout(),
-            decoders: _editViewModel.GetRequiredService<DecoderRegistry>(),
-            sdrOutputColorSpace: controller.PreferredSdrFrameColorSpace);
         IObservable<MediaTime> frameProgress = providers.FrameProgress;
         IObservable<MediaTime> sampleProgress = providers.SampleProgress;
 
@@ -481,26 +469,22 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             : videoEnabled ? frameProgress : sampleProgress;
 
         // The folder is the export's own, and an encoder writes each of its files there (EncodingController.OutputFiles).
-        string stagingDirectory = Path.GetDirectoryName(output.TemporaryPath)!;
+        string stagingDirectory = Path.GetDirectoryName(controller.OutputFile)!;
 
-        using (frameProgress
-                   .Subscribe(t =>
-                   {
-                       long frame = (long)Math.Round(t.ToSeconds() * frameRate);
-                       FrameProgressText.Value = totalFrames > 0
-                           ? $"{frame} / {totalFrames}"
-                           : $"{frame}";
-                   }))
-        using (progress
-                   .Subscribe(t =>
-                   {
-                       double value = t.ToSeconds();
-                       ProgressValue.Value = value;
-                       UpdateProgressIndicators(stopwatch.Elapsed, value, ProgressMax.Value, stagingDirectory);
-                   }))
-        {
-            await controller.Encode(providers.FrameProvider, providers.SampleProvider, cancellationToken);
-        }
+        return new CompositeDisposable(
+            frameProgress.Subscribe(t =>
+            {
+                long frame = (long)Math.Round(t.ToSeconds() * frameRate);
+                FrameProgressText.Value = totalFrames > 0
+                    ? $"{frame} / {totalFrames}"
+                    : $"{frame}";
+            }),
+            progress.Subscribe(t =>
+            {
+                double value = t.ToSeconds();
+                ProgressValue.Value = value;
+                UpdateProgressIndicators(stopwatch.Elapsed, value, ProgressMax.Value, stagingDirectory);
+            }));
     }
 
     // publishedBytes is the size of every file the export published, read once they were in place: an encoder goes on
