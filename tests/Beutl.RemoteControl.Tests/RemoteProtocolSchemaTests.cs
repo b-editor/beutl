@@ -45,6 +45,19 @@ public sealed class RemoteProtocolSchemaTests
             Is.EqualTo("#/$defs/RemoteResume"));
     }
 
+    [Test]
+    public void MembersWrittenOnlyWhenSetAreNotRequired()
+    {
+        var definitions = JsonNode.Parse(RemoteProtocolSchema.Generate())!["$defs"]!.AsObject();
+
+        // An error notice outside a turn is stored without a turnId.
+        var required = definitions["AgentErrorNotice"]!["required"]!.AsArray().Select(node => node!.GetValue<string>());
+        Assert.That(required, Does.Not.Contain("turnId"));
+        Assert.That(required, Does.Contain("threadId"));
+        var surface = definitions["AgentUiSurfaceStateChanged"]!["required"]!.AsArray().Select(node => node!.GetValue<string>());
+        Assert.That(surface, Does.Not.Contain("selectedOptionId"));
+    }
+
     private static string FindRepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

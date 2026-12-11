@@ -77,6 +77,8 @@ public static class RemoteProtocolSchema
                     .Select(node => node!.AsObject())
                     .Single(node => node["properties"]?["type"]?["const"]?.GetValue<string>() == discriminator);
                 JsonObject definition = member.DeepClone().AsObject();
+                if (options.DefaultIgnoreCondition == JsonIgnoreCondition.WhenWritingNull)
+                    OmitNullsFromRequired(definition);
                 // Code generators need the discriminator to be a required string to tell the members apart.
                 definition["properties"]!["type"]!.AsObject().Insert(0, "type", "string");
                 var required = definition["required"]?.AsArray() ?? [];
@@ -158,6 +160,10 @@ public static class RemoteProtocolSchema
                     }
                 }
 
+                // A null these options leave unwritten is an absent member, so the member is not required.
+                if (options.DefaultIgnoreCondition == JsonIgnoreCondition.WhenWritingNull && node is JsonObject written)
+                    OmitNullsFromRequired(written);
+
                 string? text = context.PropertyInfo is { } info ? Description(info.AttributeProvider)
                     : context.Path.Length == 0 ? Description(context.TypeInfo.Type) : null;
                 if (text is not null && node is JsonObject obj && !obj.ContainsKey("description"))
@@ -173,6 +179,26 @@ public static class RemoteProtocolSchema
         }
         return options.GetJsonSchemaAsNode(type, exporter);
     }
+
+    private static void OmitNullsFromRequired(JsonObject schema)
+    {
+        if (schema["required"] is not JsonArray required || schema["properties"] is not JsonObject properties)
+            return;
+        foreach (JsonNode? name in required.ToArray())
+        {
+            if (properties[name!.GetValue<string>()] is JsonObject property && AllowsNull(property))
+                required.Remove(name);
+        }
+    }
+
+    private static bool AllowsNull(JsonObject property)
+        => property["type"] switch
+        {
+            JsonArray types => types.Any(type => type?.GetValue<string>() == "null"),
+            JsonValue type => type.GetValue<string>() == "null",
+            _ => (property["anyOf"] ?? property["oneOf"]) is JsonArray members
+                 && members.Any(member => member is JsonObject choice && AllowsNull(choice)),
+        };
 
     private static IEnumerable<(Type Type, string Discriminator)> DerivedTypes(Type union)
         => union.GetCustomAttributes<JsonDerivedTypeAttribute>()

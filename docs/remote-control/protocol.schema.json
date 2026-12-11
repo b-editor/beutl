@@ -48,7 +48,6 @@
         "type",
         "text",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -96,7 +95,6 @@
         "type",
         "text",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -188,7 +186,6 @@
       "required": [
         "type",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -218,7 +215,6 @@
       "required": [
         "type",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -267,7 +263,6 @@
             },
             "required": [
               "name",
-              "description",
               "kind"
             ]
           }
@@ -292,7 +287,6 @@
         "type",
         "suggestions",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -322,7 +316,6 @@
       "required": [
         "type",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -352,7 +345,6 @@
       "required": [
         "type",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -433,7 +425,6 @@
         "type",
         "usage",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -470,7 +461,6 @@
         "type",
         "message",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -572,7 +562,6 @@
         "type",
         "request",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -623,7 +612,6 @@
         "requestId",
         "decision",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -684,7 +672,6 @@
         "type",
         "steps",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -725,7 +712,6 @@
         "type",
         "text",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -770,7 +756,6 @@
         "type",
         "state",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -827,12 +812,7 @@
       "required": [
         "type",
         "providerId",
-        "previousModel",
-        "model",
-        "previousEffort",
-        "effort",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -870,7 +850,6 @@
         "previousProviderId",
         "providerId",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1062,7 +1041,6 @@
         "toolCallId",
         "status",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1151,7 +1129,6 @@
         "toolCallId",
         "toolName",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1210,7 +1187,6 @@
         "toolCallId",
         "status",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1240,7 +1216,6 @@
       "required": [
         "type",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1367,7 +1342,6 @@
       "required": [
         "type",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1401,7 +1375,6 @@
         "type",
         "error",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1475,7 +1448,6 @@
         "type",
         "transactionCount",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1523,7 +1495,6 @@
         "type",
         "phase",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1553,7 +1524,6 @@
       "required": [
         "type",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1617,7 +1587,6 @@
       "required": [
         "type",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1669,12 +1638,9 @@
       },
       "required": [
         "type",
-        "surfaceTurnId",
         "toolCallId",
         "surfaceId",
-        "selectedOptionId",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1721,8 +1687,6 @@
             "required": [
               "path",
               "label",
-              "mediaType",
-              "detail",
               "isImage"
             ]
           },
@@ -1850,7 +1814,6 @@
         "type",
         "text",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -1965,7 +1928,6 @@
         "type",
         "request",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },
@@ -2003,7 +1965,6 @@
         "requestId",
         "answered",
         "threadId",
-        "turnId",
         "timestamp"
       ]
     },

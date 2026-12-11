@@ -319,8 +319,9 @@ the form the desktop stores them (`src/Beutl.Agents/AgentTimeline.cs`), each wra
   turns (10 by default), and fewer when they would not fit a message, in which case the page starts inside a turn.
   `start` is the position of its first event; pass it as `before` for the page before it.
 - **Live events:** after `threads/subscribe`, the first `threads/event` has `replace: true` and starts the latest
-  turn as stored so far; replace your copy of that turn (`turnId`) with it. A turn too large for one message goes on
-  in the next ones, without `replace`. Every later event of the thread follows,
+  turn as stored so far; replace your copy of that turn (`turnId`) with it. It can arrive before the response to
+  `threads/subscribe`, so handle the thread's events from the moment you send the request. A turn too large for one
+  message goes on in the next ones, without `replace`. Every later event of the thread follows,
   in order, none twice. Text and reasoning deltas that arrive within about 100 ms are joined into one. The desktop's
   own Agent tab is unaffected.
 - **Size:** an event over 16 KiB has its large parts cut, such as a tool's input or outputs or a long text, and is
