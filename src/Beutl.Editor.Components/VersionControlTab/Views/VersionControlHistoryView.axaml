@@ -22,6 +22,11 @@
             <!--  The combine frame runs through consecutive rows, so they touch.  -->
             <Setter Property="Margin" Value="0" />
         </Style>
+        <!--  The footer's status text matches the other tool tabs' footers: 12 px, wrapped.  -->
+        <Style Selector="Border#CombineBar TextBlock.secondary">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextTrimming" Value="None" />
+        </Style>
         <Style Selector="ListBox#WorkingChangesList ListBoxItem">
             <Setter Property="Padding" Value="0" />
         </Style>
@@ -174,42 +179,60 @@
                 Content="{x:Static lang:Strings.VersionControl_LoadMore}"
                 IsEnabled="{Binding !IsLoading.Value}"
                 IsVisible="{Binding ShowLoadMore.Value}" />
-        <!--  Takes Load more's place while the combine mode is on.  -->
+        <!--  Takes Load more's place while the combine mode is on, laid out like the other tool tabs' footers.  -->
         <Border x:Name="CombineBar"
                 Grid.Row="2"
-                Margin="8,0,8,8"
-                Padding="12,10"
-                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="6"
+                Padding="12"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0"
                 IsVisible="{Binding IsCombining.Value}">
-            <StackPanel Spacing="4">
-                <TextBlock x:Name="CombineSummaryText"
-                           FontWeight="SemiBold"
-                           IsVisible="{Binding CombineSummaryText.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                           Text="{Binding CombineSummaryText.Value}"
-                           TextWrapping="Wrap" />
-                <TextBlock x:Name="CombineTagsText"
-                           IsVisible="{Binding CombineTagsText.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                           Text="{Binding CombineTagsText.Value}"
-                           TextWrapping="Wrap" />
-                <TextBlock Classes="secondary"
-                           FontSize="12"
-                           Text="{x:Static lang:Strings.VersionControl_CombineHistoryReopenNotice}"
-                           TextWrapping="Wrap" />
-                <TextBlock x:Name="CombineCalculatingText"
-                           Classes="secondary"
-                           FontSize="12"
-                           IsVisible="{Binding IsCombinePreviewLoading.Value}"
-                           Text="{x:Static lang:Strings.VersionControl_CombineHistoryCalculating}" />
-                <TextBlock x:Name="CombineProgressText"
-                           Classes="secondary"
-                           FontSize="12"
-                           IsVisible="{Binding IsCombineRunning.Value}"
-                           Text="{Binding RemoteProgress.Value.Text}"
-                           TextTrimming="CharacterEllipsis" />
-                <Grid Margin="0,6,0,0"
+            <Grid x:Name="CombineFooterLayout"
+                  ColumnDefinitions="*"
+                  ColumnSpacing="16"
+                  RowDefinitions="Auto,Auto"
+                  RowSpacing="8">
+                <StackPanel VerticalAlignment="Center" Spacing="4">
+                    <TextBlock x:Name="CombineSummaryText"
+                               IsVisible="{Binding CombineSummaryText.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Text="{Binding CombineSummaryText.Value}"
+                               TextWrapping="Wrap" />
+                    <TextBlock x:Name="CombineTagsText"
+                               Classes="secondary"
+                               IsVisible="{Binding CombineTagsText.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Text="{Binding CombineTagsText.Value}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Classes="secondary"
+                               Text="{x:Static lang:Strings.VersionControl_CombineHistoryReopenNotice}"
+                               TextWrapping="Wrap" />
+                    <TextBlock x:Name="CombineCalculatingText"
+                               Classes="secondary"
+                               IsVisible="{Binding IsCombinePreviewLoading.Value}"
+                               Text="{x:Static lang:Strings.VersionControl_CombineHistoryCalculating}" />
+                    <TextBlock x:Name="CombineProgressText"
+                               Classes="secondary"
+                               IsVisible="{Binding IsCombineRunning.Value}"
+                               Text="{Binding RemoteProgress.Value.Text}"
+                               TextTrimming="CharacterEllipsis" />
+                    <ProgressBar x:Name="CombineProgress"
+                                 Height="4"
+                                 Maximum="100"
+                                 Value="{Binding RemoteProgress.Value.ProgressBarValue}">
+                        <ProgressBar.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                <Binding Path="IsCombinePreviewLoading.Value" />
+                                <Binding Path="IsCombineRunning.Value" />
+                            </MultiBinding>
+                        </ProgressBar.IsVisible>
+                        <ProgressBar.IsIndeterminate>
+                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                <Binding Path="IsCombinePreviewLoading.Value" />
+                                <Binding Path="RemoteProgress.Value.IsIndeterminate" />
+                            </MultiBinding>
+                        </ProgressBar.IsIndeterminate>
+                    </ProgressBar>
+                </StackPanel>
+                <Grid x:Name="CombineButtons"
+                      Grid.Row="1"
                       ColumnDefinitions="*,*"
                       ColumnSpacing="8">
                     <Button x:Name="ConfirmCombineButton"
@@ -227,7 +250,7 @@
                             Content="{x:Static lang:Strings.Cancel}"
                             IsEnabled="{Binding !IsCombineRunning.Value}" />
                 </Grid>
-            </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

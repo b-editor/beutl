@@ -16,6 +16,27 @@ internal sealed partial class VersionControlHistoryView : UserControl
 
     internal bool DrillDownOnSelection { get; set; }
 
+    private bool _wideFooter;
+
+    // Like the other tool tabs' footers: the buttons go beside the text once the pane is wide.
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        bool wide = e.NewSize.Width >= 800;
+        if (_wideFooter == wide)
+        {
+            return;
+        }
+
+        _wideFooter = wide;
+        CombineFooterLayout.ColumnDefinitions = new(wide ? "*,Auto" : "*");
+        CombineFooterLayout.RowDefinitions = new(wide ? "Auto" : "Auto,Auto");
+        Grid.SetColumn(CombineButtons, wide ? 1 : 0);
+        Grid.SetRow(CombineButtons, wide ? 0 : 1);
+        CombineButtons.MinWidth = wide ? (128 * 2) + CombineButtons.ColumnSpacing : 0;
+        CombineButtons.VerticalAlignment = wide ? Avalonia.Layout.VerticalAlignment.Center : Avalonia.Layout.VerticalAlignment.Stretch;
+    }
+
     private async void OnCommitSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (!IsEffectivelyVisible
