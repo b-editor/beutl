@@ -65,8 +65,23 @@ public sealed partial class FontManager
         DefaultTypeface = parent.DefaultTypeface;
     }
 
-    // Changes whenever the fonts this manager resolves do: its own counter only grows, and so does its parent's.
-    internal long Revision => Volatile.Read(ref _revision) + (_parent?.Revision ?? 0);
+    /// <summary>
+    /// Gets a number that changes whenever the fonts this manager resolves may have changed, so that a cache of text
+    /// layout or measurements can tell when to build it again.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Fonts can be added, replaced or removed while Beutl runs: font files change on disk, a project's fonts are loaded
+    /// or cleared, or the fallback order changes. A change to the manager this one was forked from counts too. The number
+    /// can also change when nothing visible did.
+    /// </para>
+    /// <para>
+    /// The number never decreases for one manager, but it means nothing across managers: keep the manager along with
+    /// the number and compare both. Read it before resolving fonts, so that a change made meanwhile is seen next time.
+    /// It can be read from any thread.
+    /// </para>
+    /// </remarks>
+    public long Revision => Volatile.Read(ref _revision) + (_parent?.Revision ?? 0);
 
     /// <summary>
     /// Creates a manager that resolves the fonts loaded into it ahead of this one's, and the rest through this one.
