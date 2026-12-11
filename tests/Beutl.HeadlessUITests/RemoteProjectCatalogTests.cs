@@ -4,8 +4,6 @@ using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Avalonia.Headless.NUnit;
 using Beutl.Agents;
-using Beutl.Api;
-using Beutl.Api.Services;
 using Beutl.RemoteControl;
 using Beutl.Services;
 using Beutl.Testing.Headless;
@@ -308,21 +306,16 @@ public sealed class RemoteProjectCatalogTests
         var sources = new FakeSources();
         string project = WriteProject("Opening", Guid.NewGuid());
         sources.Recent.Add(project);
-        await using var api = new BeutlApiApplication(new HttpClient(), new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
-            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        await using var api = RemoteTestPhone.CreateApi();
         await using var service = new RemoteControlService(api, new NotificationService(), Path.Combine(_directory, "remote"), sources);
         using var phone = RemoteIdentity.Create();
-        service.Store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "iPhone", "iOS 26.2", DateTimeOffset.UtcNow));
-        // Signed out, the service keeps the host stopped, and a change to the store stops it again; start it by hand
-        // once it has settled.
-        await service.UpdateCompletion;
-        service.Host.Start();
+        await RemoteTestPhone.StartAsync(service, phone);
         var notifications = Channel.CreateUnbounded<(string Method, JsonElement? Parameters)>();
 
-        await using (var client = CreateClient(service, phone, ["projects"],
+        await using (var client = RemoteTestPhone.CreateClient(service, phone, ["projects"],
                          (_, method, parameters) => notifications.Writer.TryWrite((method, parameters))))
         {
-            var connection = await ConnectAsync(service, client);
+            var connection = await RemoteTestPhone.ConnectAsync(service, client);
             JsonElement result = await connection.Session.RequestAsync(RemoteProjectMethods.List, null).WaitAsync(s_timeout);
             var list = result.Deserialize<RemoteProjectList>(RemoteJson.Options)!;
             Assert.That(list.Projects.Select(p => p.Name), Is.EqualTo(new[] { "Opening" }));
@@ -336,28 +329,12 @@ public sealed class RemoteProjectCatalogTests
             Assert.That(parameters.Value.GetProperty("changed")[0].GetProperty("agentState").GetString(), Is.EqualTo("needsApproval"));
         }
 
-        await using (var client = CreateClient(service, phone, [], null))
+        await using (var client = RemoteTestPhone.CreateClient(service, phone, [], null))
         {
-            var without = await ConnectAsync(service, client);
+            var without = await RemoteTestPhone.ConnectAsync(service, client);
             var refused = await Assert.ThrowsAsync<RemoteRpcException>(() => without.Session.RequestAsync(RemoteProjectMethods.List, null));
             Assert.That(refused!.Code, Is.EqualTo(RemoteErrorCodes.CapabilityNotNegotiated));
         }
-    }
-
-    private static RemoteClient CreateClient(RemoteControlService service, RemoteIdentity phone,
-        IReadOnlyList<string> capabilities, RemoteNotificationHandler? notifications)
-        => new(phone, service.Host.PublicKey!, new RemoteClientOptions
-        {
-            Info = new("Beutl for iOS", "1.0"),
-            Capabilities = capabilities,
-            NotificationHandler = notifications,
-        });
-
-    private static async Task<RemoteConnection> ConnectAsync(RemoteControlService service, RemoteClient client)
-    {
-        var (phoneEnd, hostEnd) = MemoryTransport.Create();
-        _ = service.Host.AcceptAsync(hostEnd);
-        return await client.ConnectAsync(phoneEnd).WaitAsync(s_timeout);
     }
 
     private static AgentThreadMetadata Thread(bool unread)
@@ -445,34 +422,5 @@ public sealed class RemoteProjectCatalogTests
         }
 
         public string GetThumbnailPath(string projectFile) => projectFile + ".png";
-    }
-
-    private sealed class MemoryTransport(Channel<string> incoming, Channel<string> outgoing) : IRemoteTransport
-    {
-        public static (MemoryTransport, MemoryTransport) Create()
-        {
-            var a = Channel.CreateUnbounded<string>();
-            var b = Channel.CreateUnbounded<string>();
-            return (new MemoryTransport(a, b), new MemoryTransport(b, a));
-        }
-
-        public async ValueTask SendAsync(string frame, CancellationToken cancellationToken)
-        {
-            try { await outgoing.Writer.WriteAsync(frame, cancellationToken); }
-            catch (ChannelClosedException ex) { throw new IOException("Closed.", ex); }
-        }
-
-        public async ValueTask<string?> ReceiveAsync(CancellationToken cancellationToken)
-        {
-            try { return await incoming.Reader.ReadAsync(cancellationToken); }
-            catch (ChannelClosedException) { return null; }
-        }
-
-        public ValueTask DisposeAsync()
-        {
-            incoming.Writer.TryComplete();
-            outgoing.Writer.TryComplete();
-            return ValueTask.CompletedTask;
-        }
     }
 }

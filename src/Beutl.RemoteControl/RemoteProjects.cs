@@ -14,6 +14,11 @@ public static class RemoteProjectMethods
     public const string Thumbnail = "projects/thumbnail";
     // Notification from the host: RemoteProjectsChanged.
     public const string Changed = "projects/changed";
+    // Request: RemoteProjectOpenParams; result: RemoteProjectOpened. Loads the project on the host without showing it
+    // (#5526).
+    public const string Open = "projects/open";
+    // Request: RemoteProjectCloseParams; no result. The phone left the project.
+    public const string Close = "projects/close";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<RemoteAgentState>))]
@@ -70,3 +75,42 @@ public sealed record RemoteProjectsChanged(
     [property: Description("Projects that were added or whose details changed.")] IReadOnlyList<RemoteProject> Changed,
     [property: Description("IDs of projects that left the list.")] IReadOnlyList<string> Removed,
     [property: Description("The IDs of the whole list in its new order.")] IReadOnlyList<string> Order);
+
+[Description("A scene of a project the phone opened.")]
+public sealed record RemoteSceneInfo(
+    [property: Description("The scene file's full path on the host; identifies the scene.")] string Path,
+    [property: Description("The scene's name.")] string Name,
+    [property: Description("Width in pixels.")] int Width,
+    [property: Description("Height in pixels.")] int Height,
+    [property: Description("Frames per second, as a fraction such as \"30000/1001\".")] string FrameRate,
+    [property: Description("Length in seconds.")] double Duration);
+
+[Description("An agent thread of a project.")]
+public sealed record RemoteThreadSummary(
+    [property: Description("The thread's ID.")] string Id,
+    [property: Description("The thread's title.")] string Title,
+    [property: Description("The agent provider, such as \"codex\" or \"claude-code\".")] string Provider,
+    [property: Description("The thread is pinned to the top of the list.")] bool IsPinned,
+    [property: Description("The thread is archived.")] bool IsArchived,
+    [property: Description("The thread has activity the user has not seen.")] bool IsUnread,
+    [property: Description("What the thread's agent is doing.")] RemoteAgentState State,
+    [property: Description("When the thread last changed.")] DateTimeOffset UpdatedAt,
+    [property: Description("The model, when one was chosen.")] string? Model = null,
+    [property: Description("When the agent last finished a turn or asked the user something.")] DateTimeOffset? LastActivityAt = null);
+
+[Description("The parameters of projects/open.")]
+public sealed record RemoteProjectOpenParams(
+    [property: Description("The project's ID from projects/list.")] string Id);
+
+[Description("The result of projects/open: what the agent screen needs.")]
+public sealed record RemoteProjectOpened(
+    [property: Description("The project, as projects/list lists it now.")] RemoteProject Project,
+    [property: Description("The project was loaded already, shown on the host or opened by another phone, and the phone joined it as it is.")] bool Joined,
+    [property: Description("The project's scenes, in the project's order.")] IReadOnlyList<RemoteSceneInfo> Scenes,
+    [property: Description("The agent threads that are not archived, pinned first, then the most recently changed; at most 100.")] IReadOnlyList<RemoteThreadSummary> Threads,
+    [property: Description("The path of the scene to preview: the one the project opens on.")] string? PreviewScene = null,
+    [property: Description("More threads than these exist; the phone lists them on request.")] bool MoreThreads = false);
+
+[Description("The parameters of projects/close.")]
+public sealed record RemoteProjectCloseParams(
+    [property: Description("The project's ID.")] string Id);

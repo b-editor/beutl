@@ -2,20 +2,25 @@
 using Avalonia.Threading;
 using Beutl.Agents;
 using Beutl.Configuration;
+using Beutl.ProjectSystem;
+using Beutl.RemoteControl;
 
 namespace Beutl.Services;
 
 // The app's project list for phones: the recent projects of the start screen, the projects loaded in any window, the
-// agent runtime's turns and threads, and the thumbnails.
-internal sealed class AppRemoteProjectSources : IRemoteProjectSources, IDisposable
+// agent runtime's turns and threads, and the thumbnails; and the projects phones open, loaded in the background of the
+// current window.
+internal sealed class AppRemoteProjectSources : IRemoteProjectSources, IRemoteProjectLoader, IDisposable
 {
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
     private readonly AgentRuntimeManager _agents;
+    private readonly LoadedProjects _ledger;
 
-    public AppRemoteProjectSources(BeutlApplication app, ViewConfig view, AgentRuntimeManager agents)
+    public AppRemoteProjectSources(BeutlApplication app, ViewConfig view, AgentRuntimeManager agents, LoadedProjects ledger)
     {
         _app = app;
+        _ledger = ledger;
         _view = view;
         _agents = agents;
         _view.RecentProjects.CollectionChanged += OnListChanged;
@@ -40,6 +45,58 @@ internal sealed class AppRemoteProjectSources : IRemoteProjectSources, IDisposab
         => _agents.ListThreadsAsync(projectFile, cancellationToken);
 
     public string GetThumbnailPath(string projectFile) => ProjectThumbnailService.GetPath(projectFile);
+
+    // Loads the project as an agent's open_project does while the window shows another one: in the background, so the
+    // window, its tabs and the last opened project stay as they are. A project the window shows nothing of is loaded in
+    // the background too; showing it is the desktop user's choice.
+    public Task<RemoteLoadedProject> LoadAsync(string projectFile, CancellationToken cancellationToken)
+        => Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            if (!File.Exists(projectFile))
+                throw new RemoteRpcException(RemoteErrorCodes.ProjectFileMissing, "The project file no longer exists.");
+            if (_ledger.Current is not { } window || !window.Services.Any())
+                throw new RemoteRpcException(RemoteErrorCodes.ProjectHostUnavailable, "Beutl has no window to open the project in.");
+            var (projects, editors) = window.Services.First();
+
+            ProjectSession? session = projects.Sessions.Find(projectFile);
+            bool joined = session is not null;
+            if (session is null)
+            {
+                if (projects.Sessions.FindElsewhere(projectFile) is not null)
+                    throw OpenElsewhere();
+                session = await projects.LoadSessionInBackgroundAsync(projectFile, cancellationToken);
+                if (session is null)
+                {
+                    // Another window can have taken it while this one waited for its turn.
+                    throw projects.Sessions.FindElsewhere(projectFile) is not null
+                        ? OpenElsewhere()
+                        : new RemoteRpcException(RemoteErrorCodes.ProjectUnreadable,
+                            "Beutl could not open the project. Its window shows why.");
+                }
+            }
+
+            IDisposable lease = editors.ActivityOfFile(projectFile).Begin(SessionActivityKind.RemoteClient);
+            Project project = session.Project;
+            var scenes = project.Items.OfType<Scene>().Select(Describe).ToArray();
+            string? preview = (ProjectViewState.FindSelectedScene(project) ?? project.Items.OfType<Scene>().FirstOrDefault())
+                ?.Uri?.LocalPath;
+            return new RemoteLoadedProject(joined, scenes, preview, lease);
+        });
+
+    private static RemoteRpcException OpenElsewhere()
+        => new(RemoteErrorCodes.ProjectOpenElsewhere, "Another Beutl window has the project. Close it there first.");
+
+    private static RemoteSceneInfo Describe(Scene scene)
+    {
+        Rational rate = scene.FrameRate.Value;
+        return new RemoteSceneInfo(
+            scene.Uri?.LocalPath ?? "",
+            scene.Name.Value,
+            scene.FrameSize.Value.Width,
+            scene.FrameSize.Value.Height,
+            $"{rate.Numerator}/{rate.Denominator}",
+            scene.Duration.Value.ToSeconds());
+    }
 
     // The recent list and the loaded projects belong to the UI thread.
     private static Task<T> OnUIThreadAsync<T>(Func<T> read)

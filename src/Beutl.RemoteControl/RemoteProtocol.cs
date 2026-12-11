@@ -47,4 +47,12 @@ public static class RemoteErrorCodes
     public const int ProjectNotFound = -32010;
     // The project has no thumbnail.
     public const int ThumbnailNotFound = -32011;
+    // The project file no longer exists.
+    public const int ProjectFileMissing = -32012;
+    // Another window on the host has the project, or is opening it.
+    public const int ProjectOpenElsewhere = -32013;
+    // The host could not read the project; its window shows why.
+    public const int ProjectUnreadable = -32014;
+    // The host has no window to load the project in.
+    public const int ProjectHostUnavailable = -32015;
 }
