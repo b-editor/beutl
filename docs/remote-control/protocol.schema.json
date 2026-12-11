@@ -22,6 +22,13 @@
         "ack"
       ]
     },
+    "RemoteAgentState": {
+      "enum": [
+        "idle",
+        "working",
+        "needsApproval"
+      ]
+    },
     "RemoteCancelParams": {
       "description": "The params of $/cancelRequest.",
       "type": "object",
@@ -253,6 +260,253 @@
         "version"
       ]
     },
+    "RemoteProject": {
+      "description": "A project in the host's recent list.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read or when another listed project (a copy) has that ID. Use the ID the list gives in other requests.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The project's name.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The project file's full path on the host.",
+          "type": "string"
+        },
+        "isMissing": {
+          "description": "The project file no longer exists. The phone lists it as the host does, without details.",
+          "type": "boolean"
+        },
+        "threadCount": {
+          "description": "Agent threads that are not archived.",
+          "type": "integer"
+        },
+        "unreadThreadCount": {
+          "description": "Threads among them with activity the user has not seen.",
+          "type": "integer"
+        },
+        "agentState": {
+          "description": "What the project's agents are doing.",
+          "$ref": "#/$defs/RemoteAgentState"
+        },
+        "isOpen": {
+          "description": "The project is loaded on the host now, shown in a window or in the background.",
+          "type": "boolean"
+        },
+        "lastEditedAt": {
+          "description": "When the project was last edited: the later of the project file's and its thumbnail's modification times. Absent for a missing project.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "default": null
+        },
+        "scene": {
+          "description": "The scene the project opens with; absent when it cannot be read.",
+          "$ref": "#/$defs/RemoteSceneSummary"
+        },
+        "thumbnailVersion": {
+          "description": "Changes whenever the thumbnail does, so a phone can cache it; absent when there is none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "path",
+        "isMissing",
+        "threadCount",
+        "unreadThreadCount",
+        "agentState",
+        "isOpen"
+      ]
+    },
+    "RemoteProjectList": {
+      "description": "The result of projects/list: the host's recent projects, most recent first.",
+      "type": "object",
+      "properties": {
+        "projects": {
+          "description": "The projects.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read or when another listed project (a copy) has that ID. Use the ID the list gives in other requests.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The project's name.",
+                "type": "string"
+              },
+              "path": {
+                "description": "The project file's full path on the host.",
+                "type": "string"
+              },
+              "isMissing": {
+                "description": "The project file no longer exists. The phone lists it as the host does, without details.",
+                "type": "boolean"
+              },
+              "threadCount": {
+                "description": "Agent threads that are not archived.",
+                "type": "integer"
+              },
+              "unreadThreadCount": {
+                "description": "Threads among them with activity the user has not seen.",
+                "type": "integer"
+              },
+              "agentState": {
+                "description": "What the project's agents are doing.",
+                "$ref": "#/$defs/RemoteAgentState"
+              },
+              "isOpen": {
+                "description": "The project is loaded on the host now, shown in a window or in the background.",
+                "type": "boolean"
+              },
+              "lastEditedAt": {
+                "description": "When the project was last edited: the later of the project file's and its thumbnail's modification times. Absent for a missing project.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "default": null
+              },
+              "scene": {
+                "description": "The scene the project opens with; absent when it cannot be read.",
+                "$ref": "#/$defs/RemoteSceneSummary"
+              },
+              "thumbnailVersion": {
+                "description": "Changes whenever the thumbnail does, so a phone can cache it; absent when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "path",
+              "isMissing",
+              "threadCount",
+              "unreadThreadCount",
+              "agentState",
+              "isOpen"
+            ]
+          }
+        }
+      },
+      "required": [
+        "projects"
+      ]
+    },
+    "RemoteProjectsChanged": {
+      "description": "The parameters of projects/changed: what changed in the list since the last list or notification.",
+      "type": "object",
+      "properties": {
+        "changed": {
+          "description": "Projects that were added or whose details changed.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read or when another listed project (a copy) has that ID. Use the ID the list gives in other requests.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The project's name.",
+                "type": "string"
+              },
+              "path": {
+                "description": "The project file's full path on the host.",
+                "type": "string"
+              },
+              "isMissing": {
+                "description": "The project file no longer exists. The phone lists it as the host does, without details.",
+                "type": "boolean"
+              },
+              "threadCount": {
+                "description": "Agent threads that are not archived.",
+                "type": "integer"
+              },
+              "unreadThreadCount": {
+                "description": "Threads among them with activity the user has not seen.",
+                "type": "integer"
+              },
+              "agentState": {
+                "description": "What the project's agents are doing.",
+                "$ref": "#/$defs/RemoteAgentState"
+              },
+              "isOpen": {
+                "description": "The project is loaded on the host now, shown in a window or in the background.",
+                "type": "boolean"
+              },
+              "lastEditedAt": {
+                "description": "When the project was last edited: the later of the project file's and its thumbnail's modification times. Absent for a missing project.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "default": null
+              },
+              "scene": {
+                "description": "The scene the project opens with; absent when it cannot be read.",
+                "$ref": "#/$defs/RemoteSceneSummary"
+              },
+              "thumbnailVersion": {
+                "description": "Changes whenever the thumbnail does, so a phone can cache it; absent when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "path",
+              "isMissing",
+              "threadCount",
+              "unreadThreadCount",
+              "agentState",
+              "isOpen"
+            ]
+          }
+        },
+        "removed": {
+          "description": "IDs of projects that left the list.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "order": {
+          "description": "The IDs of the whole list in its new order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "changed",
+        "removed",
+        "order"
+      ]
+    },
     "RemoteRejectFrame": {
       "description": "The host's answer to a hello it refuses. The host closes the transport after sending it.",
       "type": "object",
@@ -318,6 +572,34 @@
         "message"
       ]
     },
+    "RemoteSceneSummary": {
+      "description": "The scene a project opens with.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "description": "Width in pixels.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Height in pixels.",
+          "type": "integer"
+        },
+        "frameRate": {
+          "description": "Frames per second, as a fraction such as \"30000/1001\".",
+          "type": "string"
+        },
+        "duration": {
+          "description": "Length in seconds.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "frameRate",
+        "duration"
+      ]
+    },
     "RemoteSealedFrame": {
       "description": "A session message encrypted with AES-256-GCM.",
       "type": "object",
@@ -359,6 +641,63 @@
         {
           "$ref": "#/$defs/RemoteCloseMessage"
         }
+      ]
+    },
+    "RemoteThumbnail": {
+      "description": "The result of projects/thumbnail.",
+      "type": "object",
+      "properties": {
+        "version": {
+          "description": "The thumbnail's version.",
+          "type": "string"
+        },
+        "width": {
+          "description": "The picture's width in pixels, or 0 when no picture is sent.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "The picture's height in pixels, or 0 when no picture is sent.",
+          "type": "integer"
+        },
+        "jpeg": {
+          "description": "The picture as a JPEG in base64; absent when the phone already has this version.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "version",
+        "width",
+        "height"
+      ]
+    },
+    "RemoteThumbnailParams": {
+      "description": "The parameters of projects/thumbnail.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The project's ID.",
+          "type": "string"
+        },
+        "maxSize": {
+          "description": "The longest side of the picture, in pixels. The host sends at most its own thumbnail's size.",
+          "type": "integer"
+        },
+        "version": {
+          "description": "The version the phone already has, if any. When it is still current, the host sends no picture.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "maxSize"
       ]
     },
     "RemoteVersionRange": {

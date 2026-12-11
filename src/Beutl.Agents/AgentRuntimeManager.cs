@@ -166,6 +166,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
             session.Active = null;
             session.Gate.Release();
             finished?.Completed.TrySetResult();
+            if (finished is not null)
+                RaiseThreadActivityChanged(session.ProjectPath, threadId);
         }
     }
 
@@ -237,6 +239,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public long StartTimestamp { get; } = Stopwatch.GetTimestamp();
+        // Permission requests and questions that wait for the user's answer now.
+        public int WaitingForUser;
         public long? InputTokens { get; set; }
         public long? OutputTokens { get; set; }
         public long? CachedInputTokens { get; set; }

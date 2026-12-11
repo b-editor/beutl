@@ -90,7 +90,8 @@ internal sealed partial class AppRuntime
                     objectTemplates.DirectoryPath, Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates.Default.Directory),
                 new SettingsSyncExtensionSettingsDocument(ApiApplication.GetResource<PackageManager>()),
             ]);
-        RemoteControl = new RemoteControlService(ApiApplication, notifications);
+        RemoteControl = new RemoteControlService(ApiApplication, notifications,
+            new AppRemoteProjectSources(BeutlApplication.Current, Configuration.ViewConfig, AgentRuntimeManager));
         AiJobCompletionNotifier = new AiJobCompletionNotifier(
             ApiApplication.GetResource<IAiJobMonitor>().Snapshot,
             ApiApplication.GetResource<IAiJobKindRegistry>(),

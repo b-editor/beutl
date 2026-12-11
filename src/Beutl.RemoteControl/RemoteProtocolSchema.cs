@@ -27,6 +27,13 @@ public static class RemoteProtocolSchema
         typeof(RemoteVersionRange),
         typeof(RemoteCancelParams),
         typeof(RemoteRpcError),
+        typeof(RemoteAgentState),
+        typeof(RemoteSceneSummary),
+        typeof(RemoteProject),
+        typeof(RemoteProjectList),
+        typeof(RemoteThumbnailParams),
+        typeof(RemoteThumbnail),
+        typeof(RemoteProjectsChanged),
     ];
 
     public static string Generate()

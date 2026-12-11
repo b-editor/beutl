@@ -243,8 +243,43 @@ with `-32800`, or with its result if it had already finished.
 | -32003 | No protocol version in common. |
 | -32004 | The method needs a capability that was not negotiated. |
 | -32800 | The request was cancelled. |
+| -32010 | The project ID is not in the host's list. |
+| -32011 | The project has no thumbnail. |
 
 Internal errors carry no exception text, which could name local paths.
+
+## Methods
+
+Each group of methods sits behind a capability that the client lists in `initialize`. A host that does not support
+it leaves it out of its answer, and answers the group's methods with `-32601`. A host that supports it answers them
+with `-32004` when the client did not list it. The parameter and result types are in
+the schema by the names below.
+
+### Projects (`projects`)
+
+The project list the app opens on: the host's recent projects, most recent first, as its start screen lists them
+(at most 100). Hosted repositories that are not cloned on the host are not listed.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `projects/list` | client → host | none | `RemoteProjectList` |
+| `projects/thumbnail` | client → host | `RemoteThumbnailParams` | `RemoteThumbnail` |
+| `projects/changed` | host → client notification | `RemoteProjectsChanged` | |
+
+- A `RemoteProject` carries the project's ID (the ID in its project file, or one derived from its path when the file
+  cannot be read or a copy listed with it has that ID; use the listed ID in other requests), name, path, last edited time, the size,
+  frame rate and length of the scene it opens with, its agent threads (not archived) and unread threads, its agent
+  state (`idle`, `working`, or `needsApproval` while a turn waits for a permission or an answer), whether it is
+  loaded on the host now, and a thumbnail version. A project whose file is gone stays listed with `isMissing` and
+  no details.
+- The host reads these from the files and caches them; it does not load the projects to list them.
+- `projects/thumbnail` sends the thumbnail as a JPEG in base64, its longest side at most `maxSize` and never larger
+  than the host's own (480 x 270). Pass the `version` you have: while it is current the host answers without a
+  picture.
+- After the client's first `projects/list`, the host sends `projects/changed` when the list changes: a project added,
+  removed or reordered, a turn starting, waiting or ending, a thread added or read, a project loaded or unloaded, or a
+  new thumbnail. It carries the changed entries, the removed IDs and the whole order, so the client never polls.
+  A burst of changes is sent as one notification.
 
 ## Changing the protocol
 
