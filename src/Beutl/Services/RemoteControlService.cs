@@ -54,6 +54,21 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 Methods.Add<RemoteProjectCloseParams, object?>(RemoteProjectMethods.Capability, RemoteProjectMethods.Close,
                     (session, parameters, _) => Opener.CloseAsync(session, parameters));
             }
+            if (projects is IRemoteThreadSource threads)
+            {
+                Threads = new RemoteThreadStreams(threads, projects, Projects);
+                const string capability = RemoteThreadMethods.Capability;
+                Methods.Add<RemoteThreadListParams, RemoteThreadList>(capability, RemoteThreadMethods.List,
+                    (_, parameters, cancellationToken) => Threads.ListAsync(parameters, cancellationToken));
+                Methods.Add<RemoteThreadHistoryParams, RemoteThreadHistory>(capability, RemoteThreadMethods.History,
+                    (_, parameters, cancellationToken) => Threads.HistoryAsync(parameters, cancellationToken));
+                Methods.Add<RemoteThreadParams, RemoteThreadSubscribed>(capability, RemoteThreadMethods.Subscribe,
+                    (session, parameters, cancellationToken) => Threads.SubscribeAsync(session, parameters, cancellationToken));
+                Methods.Add<RemoteThreadParams, object?>(capability, RemoteThreadMethods.Unsubscribe,
+                    (session, parameters, _) => Threads.UnsubscribeAsync(session, parameters));
+                Methods.Add<RemoteToolOutputParams, RemoteToolOutput>(capability, RemoteThreadMethods.ToolOutput,
+                    (_, parameters, cancellationToken) => Threads.ToolOutputAsync(parameters, cancellationToken));
+            }
         }
         Store = new RemoteDeviceStore(directory);
         Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
@@ -78,6 +93,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemoteProjectCatalog? Projects { get; }
 
     internal RemoteProjectOpener? Opener { get; }
+
+    internal RemoteThreadStreams? Threads { get; }
 
     public RemoteDesktopHost Host { get; }
 

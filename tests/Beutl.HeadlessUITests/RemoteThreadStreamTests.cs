@@ -1,0 +1,300 @@
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
+using Avalonia.Headless.NUnit;
+using Beutl.Agents;
+using Beutl.RemoteControl;
+using Beutl.Services;
+
+namespace Beutl.HeadlessUITests;
+
+// Agent threads streamed to the phone (#5527).
+[TestFixture]
+[NonParallelizable] // uses the shared test app configuration
+public sealed class RemoteThreadStreamTests
+{
+    private static readonly TimeSpan s_timeout = RemoteTestPhone.Timeout;
+    private string _directory = null!;
+
+    [SetUp]
+    public void SetUp() => _directory = Path.Combine(Path.GetTempPath(), "beutl-remote-threads", Guid.NewGuid().ToString("N"));
+
+    [TearDown]
+    public void TearDown()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_watches_a_turn_the_desktop_started()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var subscribed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string output = new('o', 40 * 1024);
+        harness.Bridge.Script = async (request, cancellationToken) =>
+        {
+            // The turn's start and message are on their way to the store, ahead of anything queued after this.
+            reached.TrySetResult();
+            await subscribed.Task.WaitAsync(cancellationToken);
+            for (int index = 0; index < 50; index++)
+                harness.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "x", "m1"));
+            harness.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "call-1", "read"));
+            harness.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "call-1",
+                AgentToolStatus.Completed, [new AgentToolOutput("text", output)]));
+            await harness.Bridge.AskPermissionAsync(request, "Beutl write", "beutl", cancellationToken);
+        };
+        var seenByDesktop = new List<AgentTimelineEvent>();
+        var callbacks = new AgentTurnCallbacks(seenByDesktop.Add,
+            (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        Task<AgentTurnSummary> turn = harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Edit the title"), [], callbacks);
+        await reached.Task.WaitAsync(s_timeout);
+
+        var listed = await harness.RequestAsync<RemoteThreadList>(RemoteThreadMethods.List, new RemoteThreadListParams(harness.ProjectId));
+        Assert.That(listed.Threads.Single().State, Is.EqualTo(RemoteAgentState.Working));
+
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        var started = await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        Assert.That(started.IsRunning, Is.True);
+        RemoteThreadEvents snapshot = await harness.NextEventsAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(snapshot.Replace, Is.True);
+            Assert.That(snapshot.TurnId, Is.EqualTo(started.TurnId));
+            Assert.That(Types(snapshot.Events), Is.EqualTo(new[] { "turnStarted", "userMessage" }), "the turn so far");
+        });
+
+        subscribed.SetResult();
+        var live = new List<RemoteTimelineEntry>();
+        while (!live.Any(entry => Type(entry) == "turnCompleted"))
+        {
+            RemoteThreadEvents events = await harness.NextEventsAsync();
+            Assert.That(events.Replace, Is.False);
+            live.AddRange(events.Events);
+        }
+        await turn.WaitAsync(s_timeout);
+
+        var deltas = live.Where(entry => Type(entry) == "assistantTextDelta").ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(deltas.Length, Is.LessThan(50), "deltas arriving together are joined");
+            Assert.That(string.Concat(deltas.Select(entry => entry.Event.GetProperty("text").GetString())), Is.EqualTo(new string('x', 50)));
+            Assert.That(Types(live).Where(type => type != "assistantTextDelta"),
+                Is.EqualTo(new[] { "toolCallStarted", "toolCallCompleted", "permissionRequested", "permissionResolved", "turnCompleted" }));
+            var completed = live.Single(entry => Type(entry) == "toolCallCompleted");
+            Assert.That(completed.IsCut, Is.True, "a large output is cut");
+            Assert.That(completed.Event.GetRawText().Length, Is.LessThanOrEqualTo(RemoteThreadStreams.MaxEntryBytes));
+            Assert.That(seenByDesktop.OfType<AgentToolCallCompleted>().Single().Outputs![0].Text, Is.EqualTo(output),
+                "the desktop's own callbacks get the whole event");
+        });
+
+        var whole = await harness.RequestAsync<RemoteToolOutput>(RemoteThreadMethods.ToolOutput,
+            new RemoteToolOutputParams(harness.ProjectId, thread.Id.ToString("D"), "call-1"));
+        Assert.That(whole.IsComplete, Is.True);
+        Assert.That(whole.Outputs.Single().Text, Is.EqualTo(output));
+
+        // A phone that comes back without its session asks again, and gets the finished turn to replace its copy.
+        await harness.ReconnectAsync();
+        var again = await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        RemoteThreadEvents resync = await harness.NextEventsAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(again.IsRunning, Is.False);
+            Assert.That(resync.Replace, Is.True);
+            Assert.That(resync.TurnId, Is.EqualTo(started.TurnId));
+            Assert.That(Type(resync.Events[^1]), Is.EqualTo("turnCompleted"));
+        });
+
+        await harness.RequestAsync<JsonElement>(RemoteThreadMethods.Unsubscribe, reference);
+        await harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Unwatched"), [], callbacks).WaitAsync(s_timeout);
+        await Task.Delay(300);
+        Assert.That(harness.PendingEvents, Is.Zero, "an unsubscribed thread sends nothing");
+    }
+
+    [AvaloniaTest]
+    public async Task History_comes_a_page_of_turns_at_a_time_newest_first()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var callbacks = new AgentTurnCallbacks(_ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        foreach (string text in new[] { "First", "Second", "Third" })
+        {
+            await harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+                new AgentTurnRequest(thread.Id, Guid.NewGuid(), text), [], callbacks).WaitAsync(s_timeout);
+        }
+
+        var newest = await harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History,
+            new RemoteThreadHistoryParams(harness.ProjectId, thread.Id.ToString("D"), MaxTurns: 2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Messages(newest.Events), Is.EqualTo(new[] { "Second", "Third" }), "oldest first within the page");
+            Assert.That(newest.HasMore, Is.True);
+            Assert.That(newest.Start, Is.GreaterThan(0));
+        });
+
+        var older = await harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History,
+            new RemoteThreadHistoryParams(harness.ProjectId, thread.Id.ToString("D"), Before: newest.Start, MaxTurns: 2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Messages(older.Events), Is.EqualTo(new[] { "First" }));
+            Assert.That(older.HasMore, Is.False);
+            Assert.That(older.Start, Is.Zero);
+        });
+
+        int code = await CodeOfAsync(harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History,
+            new RemoteThreadHistoryParams(harness.ProjectId, Guid.NewGuid().ToString("D"))));
+        Assert.That(code, Is.EqualTo(RemoteErrorCodes.ThreadNotFound));
+    }
+
+    [Test]
+    public void A_page_stays_under_the_message_cap_however_large_its_turn()
+    {
+        Guid thread = Guid.NewGuid(), turn = Guid.NewGuid();
+        var events = new List<AgentTimelineEvent> { new AgentTurnStarted(thread, turn, DateTimeOffset.UtcNow) };
+        for (int index = 0; index < 40; index++)
+        {
+            events.Add(new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, $"call-{index}", AgentToolStatus.Completed,
+                [new AgentToolOutput("text", new string('o', 10 * 1024))]));
+        }
+
+        var (entries, start) = RemoteThreadStreams.Page(events, events.Count, 10);
+        int size = entries.Sum(entry => entry.Event.GetRawText().Length + 32);
+        Assert.Multiple(() =>
+        {
+            Assert.That(size, Is.LessThanOrEqualTo(RemoteThreadStreams.MaxPageBytes));
+            Assert.That(start, Is.GreaterThan(0), "the rest of the turn is on the next page");
+            Assert.That(start + entries.Count, Is.EqualTo(events.Count));
+        });
+    }
+
+    private static string? Type(RemoteTimelineEntry entry) => entry.Event.GetProperty("type").GetString();
+
+    private static IEnumerable<string?> Types(IEnumerable<RemoteTimelineEntry> entries) => entries.Select(Type);
+
+    private static IEnumerable<string?> Messages(IEnumerable<RemoteTimelineEntry> entries)
+        => entries.Where(entry => Type(entry) == "userMessage").Select(entry => entry.Event.GetProperty("text").GetString());
+
+    private static async Task<int> CodeOfAsync(Task task)
+    {
+        try
+        {
+            await task;
+        }
+        catch (RemoteRpcException ex)
+        {
+            return ex.Code;
+        }
+        Assert.Fail("The request succeeded.");
+        return 0;
+    }
+
+    // A project with an agent runtime on the test bridge, served by a RemoteControlService to a phone with the
+    // threads capability.
+    private sealed class Harness : IAsyncDisposable
+    {
+        private readonly List<IAsyncDisposable> _owned = [];
+        private readonly Channel<RemoteThreadEvents> _events = Channel.CreateUnbounded<RemoteThreadEvents>();
+        private RemoteControlService _service = null!;
+        private RemoteIdentity _phone = null!;
+        private RemoteConnection _connection;
+
+        public AgentTabTestBridge Bridge { get; } = new();
+
+        public AgentRuntimeManager Runtime { get; private set; } = null!;
+
+        public AgentProviderDescriptor Provider { get; } = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+
+        public string ProjectFile { get; private set; } = null!;
+
+        public string ProjectId { get; private set; } = null!;
+
+        public int PendingEvents => _events.Reader.Count;
+
+        public static async Task<Harness> StartAsync(string directory)
+        {
+            var harness = new Harness();
+            Directory.CreateDirectory(directory);
+            Guid id = Guid.NewGuid();
+            harness.ProjectFile = Path.Combine(directory, "Opening.bep");
+            File.WriteAllText(harness.ProjectFile, new JsonObject { ["Id"] = id.ToString(), ["items"] = new JsonArray() }.ToJsonString());
+            harness.ProjectId = id.ToString("D");
+            harness.Runtime = new AgentRuntimeManager(harness.Bridge, new AgentThreadStore(Path.Combine(directory, "home")),
+                new AgentBinaryLocator(probeVersions: false));
+            harness._owned.Add(harness.Runtime);
+            var api = RemoteTestPhone.CreateApi();
+            harness._owned.Add(api);
+            harness._service = new RemoteControlService(api, new NotificationService(), Path.Combine(directory, "remote"),
+                new RuntimeSources(harness.Runtime, harness.ProjectFile));
+            harness._owned.Insert(0, harness._service);
+            harness._phone = RemoteIdentity.Create();
+            await RemoteTestPhone.StartAsync(harness._service, harness._phone);
+            await harness.ReconnectAsync();
+            return harness;
+        }
+
+        public Task<AgentThreadMetadata> CreateThreadAsync()
+            => Runtime.CreateThreadAsync(ProjectFile, Provider, "Thread", AgentPermissionMode.Supervised);
+
+        // A new client, and with it a new session, as after a reconnect that could not resume. The old session ends,
+        // and its subscriptions with it.
+        public async Task ReconnectAsync()
+        {
+            if (_connection.Session is { } previous)
+                await previous.CloseAsync();
+            var client = RemoteTestPhone.CreateClient(_service, _phone, [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability],
+                (_, method, parameters) =>
+                {
+                    if (method == RemoteThreadMethods.Event)
+                        _events.Writer.TryWrite(parameters!.Value.Deserialize<RemoteThreadEvents>(RemoteJson.Options)!);
+                });
+            _owned.Insert(0, client);
+            _connection = await RemoteTestPhone.ConnectAsync(_service, client);
+            await RequestAsync<RemoteProjectList>(RemoteProjectMethods.List, null);
+        }
+
+        public async Task<RemoteThreadEvents> NextEventsAsync() => await _events.Reader.ReadAsync().AsTask().WaitAsync(s_timeout);
+
+        public async Task<T> RequestAsync<T>(string method, object? parameters)
+        {
+            JsonElement? element = parameters is null ? null : JsonSerializer.SerializeToElement(parameters, RemoteJson.Options);
+            JsonElement result = await _connection.Session.RequestAsync(method, element).WaitAsync(s_timeout);
+            return result.ValueKind == JsonValueKind.Null ? default! : result.Deserialize<T>(RemoteJson.Options)!;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (IAsyncDisposable owned in _owned)
+                await owned.DisposeAsync();
+        }
+    }
+
+    // One project on a real agent runtime.
+    private sealed class RuntimeSources(AgentRuntimeManager runtime, string projectFile) : IRemoteProjectSources, IRemoteThreadSource
+    {
+        public event Action<string?>? Changed { add { } remove { } }
+
+        public Task<IReadOnlyList<string>> GetRecentProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([projectFile]);
+
+        public Task<IReadOnlyList<string>> GetOpenProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([]);
+
+        public IReadOnlyList<AgentThreadActivity> GetActiveThreads() => runtime.GetActiveThreads();
+
+        public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string file, CancellationToken cancellationToken)
+            => runtime.ListThreadsAsync(file, cancellationToken);
+
+        public string GetThumbnailPath(string file) => file + ".png";
+
+        public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string file, Guid threadId, CancellationToken cancellationToken)
+            => runtime.LoadTimelineAsync(file, threadId, cancellationToken);
+
+        public Task<AgentThreadObservation> ObserveThreadAsync(string file, Guid threadId, Action<AgentTimelineEvent> observer,
+            CancellationToken cancellationToken)
+            => runtime.ObserveThreadAsync(file, threadId, observer, cancellationToken);
+    }
+}

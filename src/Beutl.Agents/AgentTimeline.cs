@@ -51,6 +51,12 @@ public sealed record AgentSubagent(string? Role = null, string? Description = nu
 
 public sealed record AgentUserAttachment(string Path, string Label, string? MediaType, string? Detail, bool IsImage);
 
+// How thread events are written in transcripts, and to other readers such as the remote control's phones.
+public static class AgentTimelineJson
+{
+    public static JsonSerializerOptions Options => AgentJson.StoredOptions;
+}
+
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(AgentUserMessage), "userMessage")]
 [JsonDerivedType(typeof(AgentAssistantTextDelta), "assistantTextDelta")]

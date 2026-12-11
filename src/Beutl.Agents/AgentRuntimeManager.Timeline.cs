@@ -17,6 +17,18 @@ public sealed partial class AgentRuntimeManager
     {
         await foreach (var item in _timeline.Reader.ReadAllAsync().ConfigureAwait(false))
         {
+            if (item.Action is { } action)
+            {
+                try
+                {
+                    await action().ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "An agent timeline action failed.");
+                }
+                continue;
+            }
             if (item.Entry is AgentComposerSuggestionsChanged suggestions)
             {
                 try
@@ -141,6 +153,7 @@ public sealed partial class AgentRuntimeManager
 
     private void PublishTimeline(AgentTimelineEvent entry, ActiveTurn? turn)
     {
+        NotifyObservers(entry);
         if (turn is null || (entry.TurnId is not null && turn.Id != entry.TurnId))
             return;
         try

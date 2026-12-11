@@ -234,6 +234,58 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task AnObserverSeesATurnItDidNotStartWithoutGapsOrRepeats()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var manager = new AgentRuntimeManager(bridge, store);
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Earlier turn", []);
+
+            var early = new System.Collections.Concurrent.ConcurrentQueue<AgentTimelineEvent>();
+            using var before = await manager.ObserveThreadAsync(project, thread.Id, early.Enqueue);
+            var late = new System.Collections.Concurrent.ConcurrentQueue<AgentTimelineEvent>();
+            AgentThreadObservation? during = null;
+            var callbacks = s_callbacks with
+            {
+                // Begins watching in the middle of the turn, while it waits for the user.
+                Permission = async (_, _) =>
+                {
+                    during ??= await manager.ObserveThreadAsync(project, thread.Id, late.Enqueue);
+                    return AgentPermissionDecision.RejectOnce;
+                }
+            };
+
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Watched turn", [], callbacks);
+            var stored = await manager.LoadTimelineAsync(project, thread.Id);
+            using (during)
+            {
+                Assert.Multiple(() =>
+                {
+                    Assert.That(before.Stored.Concat(early), Is.EqualTo(stored), "from before the turn");
+                    Assert.That(during!.Stored.Concat(late), Is.EqualTo(stored), "from the middle of the turn");
+                    Assert.That(late, Is.Not.Empty);
+                    Assert.That(early.Last(), Is.TypeOf<AgentTurnCompleted>());
+                });
+            }
+
+            before.Dispose();
+            int seen = early.Count;
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "Unwatched turn", []);
+            Assert.That(early, Has.Count.EqualTo(seen), "a disposed observation gets nothing more");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task AnIdleThreadMovesToAnotherPathOfItsProjectButNotDuringATurn()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-moved-");

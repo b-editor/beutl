@@ -249,6 +249,7 @@ with `-32800`, or with its result if it had already finished.
 | -32013 | Another window on the host has the project, or is opening it. |
 | -32014 | The host could not read the project; its window shows why. |
 | -32015 | The host has no window to load the project in. |
+| -32016 | The thread, or the tool call, is not in the project. |
 
 Internal errors carry no exception text, which could name local paths.
 
@@ -297,6 +298,36 @@ The project stays loaded while a phone has it open, an agent turn runs in it, or
 it with `projects/close`, or when its session ends (the resume window has passed). Once none of those holds, the host
 saves and unloads it after its idle timeout (Settings, "Unload idle projects"), so a phone that reconnects within
 that time finds it still loaded.
+
+### Threads (`threads`)
+
+An agent thread as the desktop's Agent tab sees it, whoever started its turns. Events are `AgentTimelineEvent`s in
+the form the desktop stores them (`src/Beutl.Agents/AgentTimeline.cs`), each wrapped in a `RemoteTimelineEntry`.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `threads/list` | client → host | `RemoteThreadListParams` | `RemoteThreadList` |
+| `threads/history` | client → host | `RemoteThreadHistoryParams` | `RemoteThreadHistory` |
+| `threads/subscribe` | client → host | `RemoteThreadParams` | `RemoteThreadSubscribed` |
+| `threads/unsubscribe` | client → host | `RemoteThreadParams` | none |
+| `threads/event` | host → client notification | `RemoteThreadEvents` | |
+| `threads/toolOutput` | client → host | `RemoteToolOutputParams` | `RemoteToolOutput` |
+
+- **History:** `threads/history` returns stored events oldest first, the newest turns first: at most `maxTurns`
+  turns (10 by default), and fewer when they would not fit a message, in which case the page starts inside a turn.
+  `start` is the position of its first event; pass it as `before` for the page before it.
+- **Live events:** after `threads/subscribe`, the first `threads/event` has `replace: true` and carries the latest
+  turn as stored so far; replace your copy of that turn (`turnId`) with it. Every later event of the thread follows,
+  in order, none twice. Text and reasoning deltas that arrive within about 100 ms are joined into one. The desktop's
+  own Agent tab is unaffected.
+- **Size:** an event over 16 KiB has its large parts cut, such as a tool's input or outputs or a long text, and is
+  marked `isCut`. `threads/toolOutput` returns a tool call's whole input and outputs, cut only where one message
+  cannot hold them (`isComplete: false`).
+- **Reconnects:** a session that resumes gets every event it missed from the session layer. After `resumed: false`,
+  call `threads/subscribe` again (and `threads/history` for the newest page) and replace the turns it returns by
+  their turn ID. Events carry no sequence numbers: a turn is the unit a phone replaces, since the desktop compacts a
+  turn's deltas into its messages once the turn ends.
+- A session's subscriptions end with the session, or with `threads/unsubscribe`.
 
 ## Changing the protocol
 

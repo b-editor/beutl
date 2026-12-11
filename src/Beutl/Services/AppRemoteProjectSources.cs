@@ -10,7 +10,7 @@ namespace Beutl.Services;
 // The app's project list for phones: the recent projects of the start screen, the projects loaded in any window, the
 // agent runtime's turns and threads, and the thumbnails; and the projects phones open, loaded in the background of the
 // current window.
-internal sealed class AppRemoteProjectSources : IRemoteProjectSources, IRemoteProjectLoader, IDisposable
+internal sealed class AppRemoteProjectSources : IRemoteProjectSources, IRemoteProjectLoader, IRemoteThreadSource, IDisposable
 {
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
@@ -45,6 +45,13 @@ internal sealed class AppRemoteProjectSources : IRemoteProjectSources, IRemotePr
         => _agents.ListThreadsAsync(projectFile, cancellationToken);
 
     public string GetThumbnailPath(string projectFile) => ProjectThumbnailService.GetPath(projectFile);
+
+    public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string projectFile, Guid threadId, CancellationToken cancellationToken)
+        => _agents.LoadTimelineAsync(projectFile, threadId, cancellationToken);
+
+    public Task<AgentThreadObservation> ObserveThreadAsync(string projectFile, Guid threadId, Action<AgentTimelineEvent> observer,
+        CancellationToken cancellationToken)
+        => _agents.ObserveThreadAsync(projectFile, threadId, observer, cancellationToken);
 
     // Loads the project as an agent's open_project does while the window shows another one: in the background, so the
     // window, its tabs and the last opened project stay as they are. A project the window shows nothing of is loaded in

@@ -5,4 +5,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Beutl.RemoteControl.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Agent thread events travel to the phone in their stored form (#5527). -->
+    <ProjectReference Include="..\Beutl.Agents\Beutl.Agents.csproj" />
+  </ItemGroup>
 </Project>

@@ -262,5 +262,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
             => SuppressMissingSessionFailure && !HasAssistantActivity && AgentDiagnosticClassifier.IsMissingProviderSession(error);
     }
 
-    private sealed record TimelineWork(AgentTimelineEvent? Entry, TaskCompletionSource? Completion, long ReceivedTimestamp = 0);
+    // Entry is an event to store and publish; Action runs in its place, in order with the events.
+    private sealed record TimelineWork(AgentTimelineEvent? Entry, TaskCompletionSource? Completion, long ReceivedTimestamp = 0,
+        Func<Task>? Action = null);
 }

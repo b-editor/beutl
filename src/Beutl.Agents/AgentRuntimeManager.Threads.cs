@@ -90,14 +90,20 @@ public sealed partial class AgentRuntimeManager
         }, cancellationToken);
 
     public Task RecordTurnHistoryAsync(string projectPath, AgentTurnHistoryRecorded entry, CancellationToken cancellationToken = default)
-        => _store.AppendAsync(projectPath, entry, cancellationToken);
+        => RecordAsync(projectPath, entry, cancellationToken);
 
     public Task RecordUiSurfaceStateAsync(string projectPath, AgentUiSurfaceStateChanged entry, CancellationToken cancellationToken = default)
-        => _store.AppendAsync(projectPath, entry, cancellationToken);
+        => RecordAsync(projectPath, entry, cancellationToken);
 
     // A notice Beutl leaves in a thread itself, outside what the agent's runtime writes, such as why a turn stopped.
     public Task RecordNoticeAsync(string projectPath, AgentErrorNotice notice, CancellationToken cancellationToken = default)
-        => _store.AppendAsync(projectPath, notice, cancellationToken);
+        => RecordAsync(projectPath, notice, cancellationToken);
+
+    private async Task RecordAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken)
+    {
+        await _store.AppendAsync(projectPath, entry, cancellationToken).ConfigureAwait(false);
+        NotifyObservers(entry);
+    }
 
     public Task<bool> DeleteThreadAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: false, async (session, ct) =>
