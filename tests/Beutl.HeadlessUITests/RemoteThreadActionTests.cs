@@ -192,7 +192,9 @@ public sealed class RemoteThreadActionTests
             int refused = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.AnswerQuestion,
                 new JsonObject
                 {
-                    ["projectId"] = harness.ProjectId, ["threadId"] = created.ThreadId, ["requestId"] = requestId,
+                    ["projectId"] = harness.ProjectId,
+                    ["threadId"] = created.ThreadId,
+                    ["requestId"] = requestId,
                     ["answers"] = new JsonObject { ["color"] = answer }
                 }));
             Assert.Multiple(() =>
