@@ -397,9 +397,7 @@ public class ExportTests
         output.SelectedEncoder.Value = encoder;
         HeadlessTestHelpers.Settle();
         Rational validated = output.Controller.Value!.VideoSettings.FrameRate.Value;
-        // The export creates its controller on a worker; the edit is the user's, so it happens on the UI thread.
-        encoder.EditBeforeEncoding = () => Dispatcher.UIThread.Invoke(
-            () => output.Controller.Value!.VideoSettings.FrameRate.Value = new Rational(60, 1));
+        encoder.EditBeforeEncoding = () => output.Controller.Value!.VideoSettings.FrameRate.Value = new Rational(60, 1);
 
         await output.RunAsync(CancellationToken.None);
 
@@ -426,7 +424,9 @@ public class ExportTests
         {
             Action? edit = EditBeforeEncoding;
             EditBeforeEncoding = null;
-            edit?.Invoke();
+            // The export creates its controller on a worker; the edit stands for the user's, made on the UI thread.
+            if (edit != null)
+                Dispatcher.UIThread.Invoke(edit);
             return new Controller(file, this);
         }
 
