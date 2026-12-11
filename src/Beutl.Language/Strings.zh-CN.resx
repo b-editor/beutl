@@ -3078,7 +3078,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>恢复到新分支…</value>
   </data>
   <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
-    <value>合并到此处…</value>
+    <value>合并到此处</value>
   </data>
   <data name="VersionControl_CombineHistory" xml:space="preserve">
     <value>合并历史</value>
@@ -3096,7 +3096,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>约可释放 {0}。</value>
   </data>
   <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
-    <value>将移除的标签：{0}</value>
+    <value>随之消失的标签：{0}</value>
   </data>
   <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
     <value>项目将关闭并重新打开，撤销历史将被清除。</value>

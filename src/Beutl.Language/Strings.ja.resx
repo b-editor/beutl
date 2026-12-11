@@ -2814,7 +2814,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>新しいブランチに復元…</value>
   </data>
   <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
-    <value>ここより前をまとめる…</value>
+    <value>ここより前をまとめる</value>
   </data>
   <data name="VersionControl_CombineHistory" xml:space="preserve">
     <value>履歴をまとめる</value>

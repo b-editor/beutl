@@ -2820,7 +2820,7 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Restore to New Branch…</value>
   </data>
   <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
-    <value>Combine Up to Here…</value>
+    <value>Combine up to here</value>
   </data>
   <data name="VersionControl_CombineHistory" xml:space="preserve">
     <value>Combine History</value>

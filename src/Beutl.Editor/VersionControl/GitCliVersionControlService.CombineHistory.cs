@@ -53,7 +53,8 @@ internal sealed partial class GitCliVersionControlService
 
         string journalPath = await GetGitPathAsync(repository, runner, CombineJournalGitPath, cancellationToken)
             .ConfigureAwait(false);
-        if (await CombineHistoryJournal.LoadAsync(journalPath, cancellationToken).ConfigureAwait(false) is { } journal)
+        if (await LoadAppliedJournalAsync(repository, runner, journalPath, cancellationToken).ConfigureAwait(false)
+            is { } journal)
         {
             return new CombineHistoryPreview(
                 journal.BaseCommit,
@@ -100,7 +101,8 @@ internal sealed partial class GitCliVersionControlService
         await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         string journalPath = await GetGitPathAsync(repository, runner, CombineJournalGitPath, cancellationToken)
             .ConfigureAwait(false);
-        if (File.Exists(journalPath))
+        if (await LoadAppliedJournalAsync(repository, runner, journalPath, cancellationToken).ConfigureAwait(false)
+            is not null)
         {
             throw new InvalidOperationException(Strings.VersionControl_CombineHistoryResume);
         }
@@ -202,14 +204,24 @@ internal sealed partial class GitCliVersionControlService
             }
         }
 
-        // The journal is written first: a rerun that finds the refs unmoved discards it.
+        // The journal is written first, so a crash after the refs moved still leaves it. The
+        // transaction is atomic: when it fails, no ref moved and the journal goes.
         await journal.SaveAsync(journalPath).ConfigureAwait(false);
-        await runner.RunAsync(
-                repository,
-                ["update-ref", "--stdin"],
-                GitCommandOptions.Local with { StandardInput = transaction.ToString() },
-                CancellationToken.None)
-            .ConfigureAwait(false);
+        try
+        {
+            await runner.RunAsync(
+                    repository,
+                    ["update-ref", "--stdin"],
+                    GitCommandOptions.Local with { StandardInput = transaction.ToString() },
+                    CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            File.Delete(journalPath);
+            throw;
+        }
+
         journal.LocalRefsUpdated = true;
         await journal.SaveAsync(journalPath).ConfigureAwait(false);
 
@@ -243,26 +255,15 @@ internal sealed partial class GitCliVersionControlService
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
         string journalPath = await GetGitPathAsync(repository, runner, CombineJournalGitPath, cancellationToken)
             .ConfigureAwait(false);
-        CombineHistoryJournal? journal = await CombineHistoryJournal.LoadAsync(journalPath, cancellationToken)
+        CombineHistoryJournal? journal = await LoadAppliedJournalAsync(
+                repository,
+                runner,
+                journalPath,
+                cancellationToken)
             .ConfigureAwait(false);
         if (journal is null)
         {
             return new RemoteOpResult.Success();
-        }
-
-        if (!journal.LocalRefsUpdated)
-        {
-            string? value = await TryResolveRefAsync(repository, runner, journal.CheckedOutRef, cancellationToken)
-                .ConfigureAwait(false);
-            if (!string.Equals(value, journal.CheckedOutNew, StringComparison.Ordinal))
-            {
-                // The rewrite stopped before the refs moved; nothing was changed.
-                File.Delete(journalPath);
-                return new RemoteOpResult.Success();
-            }
-
-            journal.LocalRefsUpdated = true;
-            await journal.SaveAsync(journalPath).ConfigureAwait(false);
         }
 
         if (journal.Pushes.Any(static push => !push.Done))
@@ -285,6 +286,34 @@ internal sealed partial class GitCliVersionControlService
         await CleanUpCombinedHistoryAsync(repository, runner, journal, journalPath).ConfigureAwait(false);
         await TryQueueStatusChangedCoreAsync(CancellationToken.None).ConfigureAwait(false);
         return new RemoteOpResult.Success();
+    }
+
+    // The journal of a combine whose refs moved. One whose refs never moved, because the process
+    // stopped between writing it and moving them, changed nothing and is discarded.
+    private static async Task<CombineHistoryJournal?> LoadAppliedJournalAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string journalPath,
+        CancellationToken cancellationToken)
+    {
+        CombineHistoryJournal? journal = await CombineHistoryJournal.LoadAsync(journalPath, cancellationToken)
+            .ConfigureAwait(false);
+        if (journal is null || journal.LocalRefsUpdated)
+        {
+            return journal;
+        }
+
+        string? value = await TryResolveRefAsync(repository, runner, journal.CheckedOutRef, cancellationToken)
+            .ConfigureAwait(false);
+        if (!string.Equals(value, journal.CheckedOutNew, StringComparison.Ordinal))
+        {
+            File.Delete(journalPath);
+            return null;
+        }
+
+        journal.LocalRefsUpdated = true;
+        await journal.SaveAsync(journalPath).ConfigureAwait(false);
+        return journal;
     }
 
     private async Task<RemoteOpResult?> PushCombinedRefsAsync(

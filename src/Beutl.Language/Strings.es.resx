@@ -3078,7 +3078,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Restaurar en una nueva rama…</value>
   </data>
   <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
-    <value>Combinar hasta aquí…</value>
+    <value>Combinar hasta aquí</value>
   </data>
   <data name="VersionControl_CombineHistory" xml:space="preserve">
     <value>Combinar historial</value>
@@ -3096,7 +3096,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Se pueden liberar unos {0}.</value>
   </data>
   <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
-    <value>Etiquetas que se eliminan: {0}</value>
+    <value>Etiquetas que desaparecen: {0}</value>
   </data>
   <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
     <value>El proyecto se cerrará y volverá a abrirse, y se borrará el historial de deshacer.</value>

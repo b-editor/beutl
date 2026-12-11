@@ -3078,7 +3078,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>새 브랜치로 복원…</value>
   </data>
   <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
-    <value>여기까지 합치기…</value>
+    <value>여기까지 합치기</value>
   </data>
   <data name="VersionControl_CombineHistory" xml:space="preserve">
     <value>기록 합치기</value>

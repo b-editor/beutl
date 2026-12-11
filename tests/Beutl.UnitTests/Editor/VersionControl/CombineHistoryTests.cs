@@ -213,6 +213,9 @@ public sealed class CombineHistoryTests : RealGitTestRepository
         await GitAsync("branch", "-D", "remote-only");
         // A tag origin does not have must survive the fetch.
         await GitAsync("tag", "local-only", commits[3]);
+        // Every clone has origin/HEAD, a symbolic ref that must not be pushed as a branch.
+        await GitAsync("fetch", "origin");
+        await GitAsync("remote", "set-head", "origin", "main");
         using GitCliVersionControlService service = CreateService();
 
         CombineHistoryPreview preview = await PreviewAsync(service, commits[1]);
@@ -229,6 +232,8 @@ public sealed class CombineHistoryTests : RealGitTestRepository
             Assert.That(remoteRefs, Does.Contain($"refs/heads/remote-only {await RevParseAsync("main")}"));
             Assert.That(remoteRefs, Does.Contain($"refs/tags/later {await RevParseAsync("refs/tags/later")}"));
             Assert.That(remoteRefs, Does.Not.Contain("refs/tags/old"));
+            Assert.That(remoteRefs, Does.Not.Contain("refs/heads/HEAD"));
+            Assert.That(await GitAsync("symbolic-ref", "refs/remotes/origin/HEAD"), Is.EqualTo("refs/remotes/origin/main"));
             Assert.That(await RevParseAsync("origin/main"), Is.EqualTo(await RevParseAsync("main")));
             Assert.That(await RevParseAsync("local-only^{commit}"), Is.EqualTo(await RevParseAsync("main")));
             Assert.That(await GitAsync("for-each-ref", "refs/beutl/"), Is.Empty);
@@ -280,6 +285,65 @@ public sealed class CombineHistoryTests : RealGitTestRepository
             Assert.That(remoteObjects, Does.Not.Contain(commits[0]));
             Assert.That(await RevParseAsync("origin/main"), Is.EqualTo(remoteMain));
             Assert.That(await GitAsync("for-each-ref", "refs/beutl/"), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task A_rewrite_whose_refs_did_not_move_is_not_reported_as_pending()
+    {
+        string[] commits = await CommitSeriesAsync(3);
+        string head = await RevParseAsync("main");
+        using GitCliVersionControlService service = CreateService(new FailingUpdateRefRunner(Runner));
+
+        await PreviewAsync(service, commits[1]);
+        await Assert.ThrowsAsync<GitOperationException>(() => CombineAsync(service, commits[1]));
+        CombineHistoryPreview next = await PreviewAsync(service, commits[1]);
+
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That(await RevParseAsync("main"), Is.EqualTo(head));
+            Assert.That(await GitAsync("for-each-ref", "refs/beutl/"), Is.Empty);
+            Assert.That(next.ResumesPendingPush, Is.False);
+            Assert.That(next.CombinedSnapshotCount, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task Thousands_of_snapshots_are_combined_in_one_pass()
+    {
+        const int Count = 3000;
+        var stream = new System.Text.StringBuilder();
+        for (int index = 1; index <= Count; index++)
+        {
+            long time = s_start.ToUnixTimeSeconds() + (index * 60);
+            string message = $"snapshot {index}";
+            string contents = $"{index}\n";
+            stream.Append(System.Globalization.CultureInfo.InvariantCulture, $"commit refs/heads/main\nmark :{index}\n");
+            stream.Append(System.Globalization.CultureInfo.InvariantCulture, $"author A <a@example.invalid> {time} +0900\n");
+            stream.Append(System.Globalization.CultureInfo.InvariantCulture, $"committer A <a@example.invalid> {time} +0900\n");
+            stream.Append(System.Globalization.CultureInfo.InvariantCulture, $"data {message.Length}\n{message}\n");
+            stream.Append(System.Globalization.CultureInfo.InvariantCulture, $"M 644 inline file.txt\ndata {contents.Length}\n{contents}\n");
+        }
+
+        var unbounded = new GitCommandOptions(GitCommandExecutionKind.LocalUnbounded);
+        await Runner.RunAsync(Repository, ["fast-import", "--quiet"], unbounded with { StandardInput = stream.ToString() }, CancellationToken.None);
+        await Runner.RunAsync(Repository, ["reset", "--hard", "-q"], unbounded, CancellationToken.None);
+        string picked = await RevParseAsync($"main~{Count / 2}");
+        using GitCliVersionControlService service = CreateService();
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        CombineHistoryPreview preview = await PreviewAsync(service, picked);
+        TimeSpan previewTime = stopwatch.Elapsed;
+        RemoteOpResult result = await CombineAndPublishAsync(service, picked);
+        TestContext.Out.WriteLine(
+            $"Preview {previewTime.TotalMilliseconds:F0} ms, combine and clean-up {(stopwatch.Elapsed - previewTime).TotalMilliseconds:F0} ms for {Count} commits.");
+
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+            Assert.That(preview.CombinedSnapshotCount, Is.EqualTo(Count / 2));
+            Assert.That(await GitAsync("rev-list", "--count", "main"), Is.EqualTo(((Count / 2) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            Assert.That(await GitAsync("show", "main:file.txt"), Is.EqualTo(Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         });
     }
 
@@ -437,6 +501,22 @@ public sealed class CombineHistoryTests : RealGitTestRepository
         await Runner.RunAsync(repository, ["add", "--", relativePath], GitCommandOptions.Local, CancellationToken.None);
         await Runner.RunAsync(repository, ["commit", "-m", message], GitCommandOptions.Local, CancellationToken.None);
         await Runner.RunAsync(repository, ["push"], GitCommandOptions.Local, CancellationToken.None);
+    }
+
+    // Fails the transaction that moves the refs, as a ref lock held by another process would.
+    private sealed class FailingUpdateRefRunner(IGitCliRunner inner) : DelegatingGitCliRunner(inner)
+    {
+        public override Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null)
+        {
+            return arguments is ["update-ref", "--stdin"]
+                ? throw new GitOperationException(128, "fatal: cannot lock ref 'refs/heads/main'")
+                : base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+        }
     }
 
     // Lets another clone push just before the first push of the combine, as a teammate could.
