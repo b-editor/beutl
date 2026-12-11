@@ -1,16 +1,19 @@
 ﻿using System.Collections.Specialized;
 using Avalonia.Threading;
+using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Configuration;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 
 namespace Beutl.Services;
 
 // The app's project list for phones: the recent projects of the start screen, the projects loaded in any window, the
-// agent runtime's turns and threads, and the thumbnails; and the projects phones open, loaded in the background of the
-// current window.
-internal sealed class AppRemoteProjectSources : IRemoteProjectSources, IRemoteProjectLoader, IRemoteThreadSource, IDisposable
+// agent runtime's turns and threads, and the thumbnails; the projects phones open, loaded in the background of the
+// current window; and the Agent tab hosts of the windows, which run what phones do to threads.
+internal sealed class AppRemoteProjectSources
+    : IRemoteProjectSources, IRemoteProjectLoader, IRemoteThreadSource, IRemoteAgentHosts, IDisposable
 {
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
@@ -88,6 +91,28 @@ internal sealed class AppRemoteProjectSources : IRemoteProjectSources, IRemotePr
             string? preview = (ProjectViewState.FindSelectedScene(project) ?? project.Items.OfType<Scene>().FirstOrDefault())
                 ?.Uri?.LocalPath;
             return new RemoteLoadedProject(joined, scenes, preview, lease);
+        });
+
+    public Task<T> RunWithAgentHostAsync<T>(string? projectFile, bool requireLoaded,
+        Func<IAgentWorkspaceHost, IEditorContext?, Task<T>> action, CancellationToken cancellationToken)
+        => Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // The current window first, then the others.
+            var windows = _ledger.Current is { } current ? current.Services.Concat(_ledger.GetServicesOfOthers(current)) : [];
+            foreach (var (projects, editors) in windows)
+            {
+                if (projectFile is null || editors.AgentWorkspaceHost is not { } host
+                    || projects.Sessions.Find(projectFile) is not { } session)
+                    continue;
+                IEditorContext? editor = AgentRequestEditor.EditorsOf(editors, session.Project).FirstOrDefault();
+                return await action(host, editor);
+            }
+            if (requireLoaded && projectFile is not null)
+                throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The project is not loaded. Open it with projects/open first.");
+            if (windows.Select(window => window.Editors.AgentWorkspaceHost).FirstOrDefault(host => host is not null) is not { } any)
+                throw new RemoteRpcException(RemoteErrorCodes.ProjectHostUnavailable, "Beutl has no window to run agents in.");
+            return await action(any, null);
         });
 
     private static RemoteRpcException OpenElsewhere()

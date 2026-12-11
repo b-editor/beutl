@@ -250,6 +250,9 @@ with `-32800`, or with its result if it had already finished.
 | -32014 | The host could not read the project; its window shows why. |
 | -32015 | The host has no window to load the project in. |
 | -32016 | The thread, or the tool call, is not in the project. |
+| -32017 | The project is not loaded on the host; open it with `projects/open` first. |
+| -32018 | The request waits for no answer: it was answered already, on the host or by another phone, or its turn ended. |
+| -32019 | The thread is busy with something a message cannot wait for, such as a change of its settings. |
 
 Internal errors carry no exception text, which could name local paths.
 
@@ -337,6 +340,40 @@ the form the desktop stores them (`src/Beutl.Agents/AgentTimeline.cs`), each wra
   sequence numbers: a turn is the unit a phone replaces, since the desktop compacts a
   turn's deltas into its messages once the turn ends.
 - A session's subscriptions end with the session, or with `threads/unsubscribe`.
+
+### Acting on threads (`threads.write`)
+
+Starting threads and turns, answering an agent's permission requests and questions, and stopping turns. What the
+phone does here goes through the same thread sessions as the desktop's Agent tab, so the results reach the phone as
+`threads/event`s of the threads it subscribed to (the `threads` capability).
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `agents/providers` | client → host | none | `RemoteAgentProviders` |
+| `threads/create` | client → host | `RemoteThreadCreateParams` | `RemoteThreadCreated` |
+| `threads/send` | client → host | `RemoteThreadSendParams` | `RemoteThreadSent` |
+| `threads/respondPermission` | client → host | `RemotePermissionResponseParams` | none |
+| `threads/answerQuestion` | client → host | `RemoteQuestionAnswerParams` | none |
+| `threads/cancelTurn` | client → host | `RemoteThreadParams` | none |
+
+- **Providers:** `agents/providers` lists the providers set up on the host as its Agent tab offers them, whether each
+  one's CLI was found, and their models as the provider last reported them (the built-in ones before that), with the
+  host's default provider and permission mode.
+- **New threads:** `threads/create` makes a thread with a placeholder title, which the first message replaces, as in
+  the Agent tab. The model, reasoning effort and permission mode default to the provider's model, the model's effort
+  and the host's mode. The project need not be loaded.
+- **Messages:** `threads/send` runs a turn exactly as one sent from the Agent tab: the same tools and project session,
+  in the editor of the project's newest open Agent tab, or with no scene when no editor of the project is open. The
+  project must be loaded (`-32017` otherwise; `projects/open` loads it). While a turn runs, the message waits in the
+  thread's queue, as the desktop queues it (`isQueued`), and starts when that turn ends. An Agent tab that shows the
+  thread shows the turn live, with its permission requests and questions.
+- **Answers:** a permission request (`permissionRequested`) or a question (`userQuestionRequested`) can be answered on
+  the desktop or by any phone; the first answer wins, and every side sees it resolved through its
+  `permissionResolved` or `userQuestionResolved` event. The desktop's card shows the answer a phone gave. A later
+  answer is refused with `-32018`. A decision the request's `options` do not list is refused with `-32602`. Answers
+  to a question are keyed by question ID; a question left out is skipped.
+- **Stopping:** `threads/cancelTurn` stops the running turn as the Agent tab's Stop button does; messages queued
+  behind it stay queued. It does nothing when no turn runs.
 
 ## Changing the protocol
 

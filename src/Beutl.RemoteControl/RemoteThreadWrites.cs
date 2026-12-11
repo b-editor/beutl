@@ -1,0 +1,104 @@
+﻿using System.ComponentModel;
+using System.Text.Json.Serialization;
+
+namespace Beutl.RemoteControl;
+
+// Acting on agent threads from the phone (#5540): starting threads and turns, answering an agent's permission requests
+// and questions, and stopping turns. A phone that negotiated the "threads.write" capability may call these.
+public static class RemoteThreadWriteMethods
+{
+    public const string Capability = "threads.write";
+
+    // Request: none; result: RemoteAgentProviders.
+    public const string Providers = "agents/providers";
+    // Request: RemoteThreadCreateParams; result: RemoteThreadCreated.
+    public const string Create = "threads/create";
+    // Request: RemoteThreadSendParams; result: RemoteThreadSent.
+    public const string Send = "threads/send";
+    // Request: RemotePermissionResponseParams; no result.
+    public const string RespondPermission = "threads/respondPermission";
+    // Request: RemoteQuestionAnswerParams; no result.
+    public const string AnswerQuestion = "threads/answerQuestion";
+    // Request: RemoteThreadParams; no result.
+    public const string CancelTurn = "threads/cancelTurn";
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<RemotePermissionDecision>))]
+public enum RemotePermissionDecision
+{
+    [JsonStringEnumMemberName("allowOnce")] AllowOnce,
+    [JsonStringEnumMemberName("allowAlways")] AllowAlways,
+    [JsonStringEnumMemberName("rejectOnce")] RejectOnce,
+    [JsonStringEnumMemberName("rejectAlways")] RejectAlways,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<RemotePermissionMode>))]
+public enum RemotePermissionMode
+{
+    // Asks before each tool that changes something.
+    [JsonStringEnumMemberName("supervised")] Supervised,
+    // Edits without asking; asks before anything else that changes something.
+    [JsonStringEnumMemberName("autoAcceptEdits")] AutoAcceptEdits,
+    // The provider decides what to ask about.
+    [JsonStringEnumMemberName("auto")] Auto,
+    // Asks about nothing.
+    [JsonStringEnumMemberName("fullAccess")] FullAccess,
+}
+
+[Description("The result of agents/providers: the agent providers set up on the host, as its Agent tab offers them.")]
+public sealed record RemoteAgentProviders(
+    [property: Description("The providers, in the order the Agent tab lists them.")] IReadOnlyList<RemoteAgentProvider> Providers,
+    [property: Description("The provider a new thread uses unless another is chosen; absent when none is set.")] string? DefaultProviderId = null,
+    [property: Description("The permission mode a new thread uses unless another is chosen.")] RemotePermissionMode DefaultPermissionMode = RemotePermissionMode.Auto);
+
+[Description("An agent provider, such as Claude Code or Codex.")]
+public sealed record RemoteAgentProvider(
+    [property: Description("The provider's ID, for threads/create.")] string Id,
+    [property: Description("The provider's name.")] string Name,
+    [property: Description("The provider's CLI was found on the host. A turn of a provider that is not fails and says why.")] bool IsAvailable,
+    [property: Description("Its models as it last reported them, or the built-in ones before that.")] IReadOnlyList<RemoteAgentModel> Models);
+
+[Description("A model of an agent provider.")]
+public sealed record RemoteAgentModel(
+    [property: Description("The model's ID, for threads/create.")] string Id,
+    [property: Description("The model's name.")] string Name,
+    [property: Description("The reasoning efforts it takes, for threads/create; empty when it takes none.")] IReadOnlyList<string> ReasoningEfforts,
+    [property: Description("Its default reasoning effort.")] string? DefaultReasoningEffort = null,
+    [property: Description("The provider uses this model when none is chosen.")] bool IsDefault = false);
+
+[Description("The parameters of threads/create.")]
+public sealed record RemoteThreadCreateParams(
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The provider's ID from agents/providers.")] string ProviderId,
+    [property: Description("The model's ID; the provider's default when absent.")] string? Model = null,
+    [property: Description("The reasoning effort; the model's default when absent.")] string? ReasoningEffort = null,
+    [property: Description("The permission mode; the host's default when absent.")] RemotePermissionMode? PermissionMode = null);
+
+[Description("The result of threads/create.")]
+public sealed record RemoteThreadCreated(
+    [property: Description("The new thread's ID. Its title is a placeholder until the first message names it.")] string ThreadId);
+
+[Description("The parameters of threads/send.")]
+public sealed record RemoteThreadSendParams(
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The thread's ID.")] string ThreadId,
+    [property: Description("The user's message.")] string Text);
+
+[Description("The result of threads/send.")]
+public sealed record RemoteThreadSent(
+    [property: Description("The turn the message started; absent when it was queued behind the running turn, as the desktop queues it.")] string? TurnId = null,
+    [property: Description("The message waits in the thread's queue and starts once the running turn ends.")] bool IsQueued = false);
+
+[Description("The parameters of threads/respondPermission.")]
+public sealed record RemotePermissionResponseParams(
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The thread's ID.")] string ThreadId,
+    [property: Description("The request's ID, from its permissionRequested event.")] string RequestId,
+    [property: Description("The decision; one of the request's options when it lists them.")] RemotePermissionDecision Decision);
+
+[Description("The parameters of threads/answerQuestion.")]
+public sealed record RemoteQuestionAnswerParams(
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The thread's ID.")] string ThreadId,
+    [property: Description("The request's ID, from its userQuestionRequested event.")] string RequestId,
+    [property: Description("The answers by question ID: the chosen options' labels, or the text typed. A question left out is skipped; an empty object skips them all.")] IReadOnlyDictionary<string, string[]> Answers);

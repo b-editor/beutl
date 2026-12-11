@@ -879,7 +879,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public IReadOnlyList<string> UnrevertedScenes { get; set; } = [];
     public bool IncludedScene { get; private set; }
     public IReadOnlyList<AgentAttachedFile> SentAttachments { get; private set; } = [];
-    public List<(string Prompt, IEditorContext Editor, bool IncludeScene, IReadOnlyList<AgentAttachedFile> Attachments)> Submissions { get; } = [];
+    public List<(string Prompt, IEditorContext? Editor, bool IncludeScene, IReadOnlyList<AgentAttachedFile> Attachments)> Submissions { get; } = [];
 
     public ReactivePropertySlim<ImmutableArray<IRunningOutput>> RunningOutputs { get; } = new([]);
     IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> IAgentWorkspaceHost.RunningOutputs => RunningOutputs;
@@ -903,7 +903,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
         Task.FromResult<IReadOnlyList<AgentMentionCandidate>>([]);
 
     public async Task<AgentTurnSummary> RunTurnAsync(
-        IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
+        IEditorContext? editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
         AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
     {
         IncludedScene = request.IncludeSceneContext ?? true;
@@ -922,7 +922,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
         return result;
     }
 
-    public Task<bool> SteerTurnAsync(IEditorContext editor, string projectPath, AgentTurnRequest request,
+    public Task<bool> SteerTurnAsync(IEditorContext? editor, string projectPath, AgentTurnRequest request,
         CancellationToken cancellationToken)
     {
         Submissions.Add((request.Text, editor, request.IncludeSceneContext ?? true, AttachedFiles(request)));

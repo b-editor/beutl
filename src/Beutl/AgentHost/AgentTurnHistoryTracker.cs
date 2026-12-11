@@ -35,9 +35,10 @@ internal sealed class AgentTurnHistoryTracker
         }
     }
 
-    // projectFile is the project of the Agent tab the thread belongs to, and editor the editor of that tab.
+    // projectFile is the project of the Agent tab the thread belongs to, and editor the editor of that tab; history and
+    // editor are null for a turn without an open editor, such as a phone's.
     internal Turn? TryBegin(
-        Guid threadId, Guid turnId, HistoryManager history, string? projectFile = null, IEditorContext? editor = null)
+        Guid threadId, Guid turnId, HistoryManager? history, string? projectFile = null, IEditorContext? editor = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         var turn = new Turn(threadId, turnId, history, projectFile, editor);
@@ -110,7 +111,7 @@ internal sealed class AgentTurnHistoryTracker
     }
 
     internal sealed class Turn(
-        Guid threadId, Guid id, HistoryManager history, string? projectFile = null, IEditorContext? editor = null)
+        Guid threadId, Guid id, HistoryManager? history, string? projectFile = null, IEditorContext? editor = null)
     {
         private const int ChangeLimit = 50;
         private readonly Dictionary<(HistoryManager, long), string> _labels = [];
@@ -120,7 +121,7 @@ internal sealed class AgentTurnHistoryTracker
 
         internal Guid ThreadId { get; } = threadId;
         internal Guid Id { get; } = id;
-        internal HistoryManager History { get; } = history;
+        internal HistoryManager? History { get; } = history;
         // The project the thread belongs to. Live calls of the turn resolve a scene ID that several loaded projects share
         // to this project's scene.
         internal string? ProjectFile { get; } = projectFile;

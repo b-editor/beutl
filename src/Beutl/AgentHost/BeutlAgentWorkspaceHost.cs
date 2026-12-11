@@ -125,10 +125,11 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     }
 
     public async Task<AgentTurnSummary> RunTurnAsync(
-        IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
+        IEditorContext? editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
         AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
     {
-        var edit = (EditViewModel)editor;
+        // Null when no editor of the project is open, as for a phone's turn in a project loaded in the background.
+        var edit = (EditViewModel?)editor;
         var prepared = await PrepareRequestAsync(edit, projectPath, request, cancellationToken);
         IReadOnlyList<McpServerSpec> servers = await GetMcpServersAsync(request.ThreadId,
             message => callbacks.Timeline(new AgentErrorNotice(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, message,
@@ -136,8 +137,9 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             cancellationToken);
         var turn = await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            EnsureEditorAvailable(edit);
-            return endpoint.TurnHistory.TryBegin(request.ThreadId, request.TurnId, edit.HistoryManager, projectPath, edit);
+            if (edit is not null)
+                EnsureEditorAvailable(edit);
+            return endpoint.TurnHistory.TryBegin(request.ThreadId, request.TurnId, edit?.HistoryManager, projectPath, edit);
         }, DispatcherPriority.Normal, cancellationToken) ?? throw new InvalidOperationException(AgentStrings.ThreadBusy);
 
         try
@@ -168,14 +170,14 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     }
 
     public async Task<bool> SteerTurnAsync(
-        IEditorContext editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
+        IEditorContext? editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
     {
-        var prepared = await PrepareRequestAsync((EditViewModel)editor, projectPath, request, cancellationToken);
+        var prepared = await PrepareRequestAsync((EditViewModel?)editor, projectPath, request, cancellationToken);
         return await runtime.SteerTurnAsync(prepared, cancellationToken);
     }
 
     private async Task<AgentTurnRequest> PrepareRequestAsync(
-        EditViewModel edit, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
+        EditViewModel? edit, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
     {
         IReadOnlyList<AgentAttachedFile> attachments =
             request.Attachments?.Select(attachment => new AgentAttachedFile(attachment.Path, attachment.MediaType)).ToArray() ?? [];
@@ -300,9 +302,15 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         return [new StdioMcpServerSpec("beutl", server.Command, arguments, environment)];
     }
 
-    private AgentContextSnapshot CaptureContext(EditViewModel editor, Guid threadId, string projectPath, bool includeScene,
+    private AgentContextSnapshot CaptureContext(EditViewModel? editor, Guid threadId, string projectPath, bool includeScene,
         IReadOnlyList<AgentAttachedFile> attachments, IReadOnlyList<AgentContextMention>? mentions)
     {
+        // Without an editor the turn sees the project, and no scene.
+        if (editor is null)
+        {
+            return new(endpoint.InstanceId, projectPath, Path.GetFileNameWithoutExtension(projectPath), null, null, null, null,
+                null, null, null, [], attachments, mentions);
+        }
         EnsureEditorAvailable(editor);
         Scene scene = editor.Scene;
         Project? project = scene.FindHierarchicalParent<Project>();

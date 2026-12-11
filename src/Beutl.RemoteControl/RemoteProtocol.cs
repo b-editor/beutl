@@ -57,4 +57,10 @@ public static class RemoteErrorCodes
     public const int ProjectHostUnavailable = -32015;
     // The thread, or the tool call, is not in the project.
     public const int ThreadNotFound = -32016;
+    // The project is not loaded on the host; open it with projects/open first.
+    public const int ProjectNotOpen = -32017;
+    // The request waits for no answer: it was answered already, on the host or by another phone, or its turn ended.
+    public const int RequestNotPending = -32018;
+    // The thread is busy with something that cannot wait for a message, such as a change of its settings.
+    public const int ThreadBusy = -32019;
 }

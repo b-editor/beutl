@@ -3,8 +3,11 @@ using FluentIcons.Common;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
-internal abstract class AgentInteractionItem(Guid turnId) : AgentTimelineItemViewModel(turnId)
+internal abstract class AgentInteractionItem(Guid turnId, string? requestId = null) : AgentTimelineItemViewModel(turnId)
 {
+    // The runtime's ID of the request, absent for a card restored from a stored thread.
+    public string? RequestId { get; } = requestId;
+
     public bool IsPending
     {
         get;
@@ -32,7 +35,7 @@ internal sealed class AgentPermissionItem : AgentInteractionItem
 {
     private readonly TaskCompletionSource<AgentPermissionDecision> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public AgentPermissionItem(AgentPermissionRequest request) : base(request.TurnId)
+    public AgentPermissionItem(AgentPermissionRequest request) : base(request.TurnId, request.RequestId)
     {
         ToolName = request.ToolName;
         Description = request.Description;
@@ -93,7 +96,7 @@ internal sealed class AgentQuestionItem : AgentInteractionItem
     private TaskCompletionSource<IReadOnlyDictionary<string, string[]>>? _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _step;
 
-    public AgentQuestionItem(AgentUserQuestionRequest request) : base(request.TurnId)
+    public AgentQuestionItem(AgentUserQuestionRequest request) : base(request.TurnId, request.RequestId)
     {
         Questions = request.Questions.Select(question => new AgentQuestionAnswer(question)).ToArray();
         foreach (var question in Questions)
@@ -172,7 +175,13 @@ internal sealed class AgentQuestionItem : AgentInteractionItem
             if (!question.IsSkipped && question.HasAnswer)
                 answers[question.Id] = question.GetAnswers();
         }
-        if (_answer?.TrySetResult(answers) == true)
+        Complete(answers);
+    }
+
+    // Answers the card, from its own form or with the answers given elsewhere, such as on a phone.
+    internal void Complete(IReadOnlyDictionary<string, string[]> answers)
+    {
+        if (IsPending && _answer?.TrySetResult(answers) == true)
         {
             if (answers.Count == 0)
             {

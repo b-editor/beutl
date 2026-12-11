@@ -1,0 +1,62 @@
+﻿using Avalonia.Threading;
+using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab.ViewModels;
+
+namespace Beutl.Editor.Components.AgentTab;
+
+// What a phone does to a project's agent threads (#5540), through the project's thread sessions as its Agent tabs do, so
+// a turn a phone starts runs as one sent from a tab and shows live in the tabs that show its thread. Runs on the UI thread.
+internal static class AgentThreadRemoteControl
+{
+    // A thread with a placeholder title, which the first message names as it does in a tab.
+    public static async Task<AgentThreadMetadata> CreateThreadAsync(IAgentWorkspaceHost host, string projectPath,
+        AgentProviderDescriptor provider, string? model, string? reasoningEffort, AgentPermissionMode? mode,
+        CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        var thread = await host.Runtime.CreateThreadAsync(projectPath, provider, AgentStrings.NewThread,
+            mode ?? host.DefaultPermissionMode, model, cancellationToken, reasoningEffort, hasPlaceholderTitle: true);
+        host.ThreadSessions.ForProject(projectPath).PublishMetadata(thread);
+        return thread;
+    }
+
+    // Sends text as a tab's composer does: it starts a turn, or waits in the thread's queue while one runs. The turn works
+    // in the newest open Agent tab of the project, else in editor, else with no editor. Returns the started turn's ID,
+    // null when the message was queued.
+    public static async Task<Guid?> SendAsync(IAgentWorkspaceHost host, string projectPath, AgentThreadMetadata thread,
+        AgentProviderDescriptor provider, string text, IEditorContext? editor, CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        AgentProjectThreadSessions project = host.ThreadSessions.ForProject(projectPath);
+        AgentThreadController controller = project.GetOrCreate(host, thread.Id);
+        try
+        {
+            await controller.LoadAsync(thread, cancellationToken);
+            if (thread.HasPlaceholderTitle && AgentThreadTitleGenerator.MakeTitle(text) is { } title)
+                project.PublishMetadata(await host.Runtime.RenameThreadAsync(projectPath, thread.Id, title, cancellationToken));
+            // A turn the runtime runs for someone other than the tabs, such as a compaction, cannot take a queued message.
+            if (!controller.CanSubmit
+                || (!controller.IsRunning && host.Runtime.GetActiveThreads().Any(active => active.ThreadId == thread.Id)))
+                throw new InvalidOperationException(AgentStrings.ThreadBusy);
+
+            bool queued = controller.IsRunning;
+            var message = new AgentQueuedMessage(project.NewestEditor ?? editor, provider, text, includeSceneContext: true, [], [], null);
+            // Starts the run at once; the task ends with the run, which reports its own failures in the thread.
+            _ = controller.SubmitAsync(message);
+            return queued ? null : controller.ActiveTurnId;
+        }
+        finally
+        {
+            project.ReleaseIfIdle(thread.Id);
+        }
+    }
+
+    // Stops the thread's running turn as the tab's Stop button does, or the runtime's turn when no tab session runs it.
+    public static Task CancelTurnAsync(IAgentWorkspaceHost host, string projectPath, Guid threadId, CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        return host.ThreadSessions.ForProject(projectPath).Find(threadId) is { IsRunning: true } controller
+            ? controller.StopAsync()
+            : host.Runtime.CancelTurnAsync(threadId, cancellationToken);
+    }
+}

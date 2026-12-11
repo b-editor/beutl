@@ -2000,6 +2000,201 @@
         "ack"
       ]
     },
+    "RemoteAgentModel": {
+      "description": "A model of an agent provider.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The model's ID, for threads/create.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The model's name.",
+          "type": "string"
+        },
+        "reasoningEfforts": {
+          "description": "The reasoning efforts it takes, for threads/create; empty when it takes none.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "defaultReasoningEffort": {
+          "description": "Its default reasoning effort.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "isDefault": {
+          "description": "The provider uses this model when none is chosen.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "reasoningEfforts"
+      ]
+    },
+    "RemoteAgentProvider": {
+      "description": "An agent provider, such as Claude Code or Codex.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The provider's ID, for threads/create.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The provider's name.",
+          "type": "string"
+        },
+        "isAvailable": {
+          "description": "The provider's CLI was found on the host. A turn of a provider that is not fails and says why.",
+          "type": "boolean"
+        },
+        "models": {
+          "description": "Its models as it last reported them, or the built-in ones before that.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The model's ID, for threads/create.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The model's name.",
+                "type": "string"
+              },
+              "reasoningEfforts": {
+                "description": "The reasoning efforts it takes, for threads/create; empty when it takes none.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "defaultReasoningEffort": {
+                "description": "Its default reasoning effort.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "isDefault": {
+                "description": "The provider uses this model when none is chosen.",
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "reasoningEfforts"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "isAvailable",
+        "models"
+      ]
+    },
+    "RemoteAgentProviders": {
+      "description": "The result of agents/providers: the agent providers set up on the host, as its Agent tab offers them.",
+      "type": "object",
+      "properties": {
+        "providers": {
+          "description": "The providers, in the order the Agent tab lists them.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The provider's ID, for threads/create.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The provider's name.",
+                "type": "string"
+              },
+              "isAvailable": {
+                "description": "The provider's CLI was found on the host. A turn of a provider that is not fails and says why.",
+                "type": "boolean"
+              },
+              "models": {
+                "description": "Its models as it last reported them, or the built-in ones before that.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "description": "The model's ID, for threads/create.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The model's name.",
+                      "type": "string"
+                    },
+                    "reasoningEfforts": {
+                      "description": "The reasoning efforts it takes, for threads/create; empty when it takes none.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "defaultReasoningEffort": {
+                      "description": "Its default reasoning effort.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "isDefault": {
+                      "description": "The provider uses this model when none is chosen.",
+                      "type": "boolean",
+                      "default": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "reasoningEfforts"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "isAvailable",
+              "models"
+            ]
+          }
+        },
+        "defaultProviderId": {
+          "description": "The provider a new thread uses unless another is chosen; absent when none is set.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "defaultPermissionMode": {
+          "description": "The permission mode a new thread uses unless another is chosen.",
+          "$ref": "#/$defs/RemotePermissionMode"
+        }
+      },
+      "required": [
+        "providers"
+      ]
+    },
     "RemoteAgentState": {
       "enum": [
         "idle",
@@ -2236,6 +2431,50 @@
       "required": [
         "name",
         "version"
+      ]
+    },
+    "RemotePermissionDecision": {
+      "enum": [
+        "allowOnce",
+        "allowAlways",
+        "rejectOnce",
+        "rejectAlways"
+      ]
+    },
+    "RemotePermissionMode": {
+      "enum": [
+        "supervised",
+        "autoAcceptEdits",
+        "auto",
+        "fullAccess"
+      ]
+    },
+    "RemotePermissionResponseParams": {
+      "description": "The parameters of threads/respondPermission.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "threadId": {
+          "description": "The thread's ID.",
+          "type": "string"
+        },
+        "requestId": {
+          "description": "The request's ID, from its permissionRequested event.",
+          "type": "string"
+        },
+        "decision": {
+          "description": "The decision; one of the request's options when it lists them.",
+          "$ref": "#/$defs/RemotePermissionDecision"
+        }
+      },
+      "required": [
+        "projectId",
+        "threadId",
+        "requestId",
+        "decision"
       ]
     },
     "RemoteProject": {
@@ -2654,6 +2893,40 @@
         "order"
       ]
     },
+    "RemoteQuestionAnswerParams": {
+      "description": "The parameters of threads/answerQuestion.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "threadId": {
+          "description": "The thread's ID.",
+          "type": "string"
+        },
+        "requestId": {
+          "description": "The request's ID, from its userQuestionRequested event.",
+          "type": "string"
+        },
+        "answers": {
+          "description": "The answers by question ID: the chosen options' labels, or the text typed. A question left out is skipped; an empty object skips them all.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": [
+        "projectId",
+        "threadId",
+        "requestId",
+        "answers"
+      ]
+    },
     "RemoteRejectFrame": {
       "description": "The host's answer to a hello it refuses. The host closes the transport after sending it.",
       "type": "object",
@@ -2826,6 +3099,64 @@
         {
           "$ref": "#/$defs/RemoteCloseMessage"
         }
+      ]
+    },
+    "RemoteThreadCreateParams": {
+      "description": "The parameters of threads/create.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "providerId": {
+          "description": "The provider's ID from agents/providers.",
+          "type": "string"
+        },
+        "model": {
+          "description": "The model's ID; the provider's default when absent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "reasoningEffort": {
+          "description": "The reasoning effort; the model's default when absent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "permissionMode": {
+          "description": "The permission mode; the host's default when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemotePermissionMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "projectId",
+        "providerId"
+      ]
+    },
+    "RemoteThreadCreated": {
+      "description": "The result of threads/create.",
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "description": "The new thread's ID. Its title is a placeholder until the first message names it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "threadId"
       ]
     },
     "RemoteThreadEvents": {
@@ -3058,6 +3389,48 @@
         "projectId",
         "threadId"
       ]
+    },
+    "RemoteThreadSendParams": {
+      "description": "The parameters of threads/send.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "threadId": {
+          "description": "The thread's ID.",
+          "type": "string"
+        },
+        "text": {
+          "description": "The user's message.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "threadId",
+        "text"
+      ]
+    },
+    "RemoteThreadSent": {
+      "description": "The result of threads/send.",
+      "type": "object",
+      "properties": {
+        "turnId": {
+          "description": "The turn the message started; absent when it was queued behind the running turn, as the desktop queues it.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "isQueued": {
+          "description": "The message waits in the thread's queue and starts once the running turn ends.",
+          "type": "boolean",
+          "default": false
+        }
+      }
     },
     "RemoteThreadSubscribed": {
       "description": "The result of threads/subscribe. The subscription's first threads/event carries the latest turn so far, with replace set, and can arrive before this result; live events follow. Handle the thread's events from the moment the request is sent.",

@@ -34,11 +34,13 @@ internal interface IAgentWorkspaceHost
     Task<IReadOnlyList<AgentMentionCandidate>> GetMentionCandidatesAsync(
         IEditorContext editor, string projectPath, CancellationToken cancellationToken);
 
+    // editor is null for a turn without an open editor of the project, such as one a phone sent to a project loaded in
+    // the background.
     Task<AgentTurnSummary> RunTurnAsync(
-        IEditorContext editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
+        IEditorContext? editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
         AgentTurnCallbacks callbacks, CancellationToken cancellationToken);
 
-    Task<bool> SteerTurnAsync(IEditorContext editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken);
+    Task<bool> SteerTurnAsync(IEditorContext? editor, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken);
 
     Task<AgentThreadMetadata> CompactContextAsync(
         string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken);

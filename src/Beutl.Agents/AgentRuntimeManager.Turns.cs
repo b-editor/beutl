@@ -407,13 +407,25 @@ public sealed partial class AgentRuntimeManager
             return remembered;
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);
-        await FlushTimelineAsync().ConfigureAwait(false);
-        turn.PresentedPermissions.TryAdd(request.RequestId, 0);
-        var decision = await WaitForUserAsync(session, request.ThreadId, turn,
-            () => turn.Callbacks.Permission(request, linked.Token).WaitAsync(linked.Token)).ConfigureAwait(false);
-        if (decision is AgentPermissionDecision.AllowAlways or AgentPermissionDecision.RejectAlways)
-            session.RememberedDecisions[key] = decision;
-        return decision;
+        // Registered before anything is awaited, so a phone that has seen the request can answer it.
+        var pending = new PendingAnswer(request,
+            answer => turn.Callbacks.PermissionAnsweredElsewhere?.Invoke(request, (AgentPermissionDecision)answer));
+        turn.PendingAnswers[request.RequestId] = pending;
+        try
+        {
+            await FlushTimelineAsync().ConfigureAwait(false);
+            turn.PresentedPermissions.TryAdd(request.RequestId, 0);
+            var decision = await WaitForUserAsync(session, request.ThreadId, turn,
+                () => WaitForFirstAnswerAsync(pending, token => turn.Callbacks.Permission(request, token), linked.Token))
+                .ConfigureAwait(false);
+            if (decision is AgentPermissionDecision.AllowAlways or AgentPermissionDecision.RejectAlways)
+                session.RememberedDecisions[key] = decision;
+            return decision;
+        }
+        finally
+        {
+            turn.PendingAnswers.TryRemove(new KeyValuePair<string, PendingAnswer>(request.RequestId, pending));
+        }
     }
 
     private async Task<IReadOnlyDictionary<string, string[]>> AnswerQuestionAsync(
@@ -423,8 +435,19 @@ public sealed partial class AgentRuntimeManager
             return new Dictionary<string, string[]>();
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);
-        await FlushTimelineAsync().ConfigureAwait(false);
-        return await WaitForUserAsync(session, request.ThreadId, turn,
-            () => turn.Callbacks.Question(request, linked.Token).WaitAsync(linked.Token)).ConfigureAwait(false);
+        var pending = new PendingAnswer(request,
+            answer => turn.Callbacks.QuestionAnsweredElsewhere?.Invoke(request, (IReadOnlyDictionary<string, string[]>)answer));
+        turn.PendingAnswers[request.RequestId] = pending;
+        try
+        {
+            await FlushTimelineAsync().ConfigureAwait(false);
+            return await WaitForUserAsync(session, request.ThreadId, turn,
+                () => WaitForFirstAnswerAsync(pending, token => turn.Callbacks.Question(request, token), linked.Token))
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            turn.PendingAnswers.TryRemove(new KeyValuePair<string, PendingAnswer>(request.RequestId, pending));
+        }
     }
 }

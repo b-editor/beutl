@@ -1,0 +1,391 @@
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
+using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
+using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Extensibility;
+using Beutl.Language;
+using Beutl.RemoteControl;
+using Beutl.Services;
+using Beutl.Testing.Headless;
+using Moq;
+
+namespace Beutl.HeadlessUITests;
+
+// Acting on agent threads from the phone (#5540): new threads, messages, answers and stops, through the same thread
+// sessions as the desktop's Agent tab.
+[TestFixture]
+[NonParallelizable] // uses the shared test app configuration
+public sealed class RemoteThreadActionTests
+{
+    private static readonly TimeSpan s_timeout = RemoteTestPhone.Timeout;
+
+    [AvaloniaTest]
+    public async Task A_phone_creates_a_thread_sends_messages_and_stops_the_turn()
+    {
+        await using var harness = await Harness.StartAsync();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Workspace.Bridge.Script = async (_, cancellationToken) =>
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        };
+
+        var providers = await harness.RequestAsync<RemoteAgentProviders>(RemoteThreadWriteMethods.Providers, null);
+        RemoteAgentProvider codex = providers.Providers.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(codex.Id, Is.EqualTo("codex"));
+            Assert.That(codex.IsAvailable, Is.True);
+            Assert.That(codex.Models, Is.Not.Empty, "the built-in models before the provider reported any");
+            Assert.That(providers.DefaultPermissionMode, Is.EqualTo(RemotePermissionMode.Supervised));
+        });
+
+        var created = await harness.RequestAsync<RemoteThreadCreated>(RemoteThreadWriteMethods.Create,
+            new RemoteThreadCreateParams(harness.ProjectId, codex.Id, PermissionMode: RemotePermissionMode.FullAccess));
+        Guid threadId = Guid.Parse(created.ThreadId);
+        AgentThreadMetadata thread = (await harness.Workspace.Runtime.ListThreadsAsync(harness.ProjectFile)).Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(thread.Id, Is.EqualTo(threadId));
+            Assert.That(thread.PermissionMode, Is.EqualTo(AgentPermissionMode.FullAccess));
+            Assert.That(thread.HasPlaceholderTitle, Is.True);
+        });
+
+        var reference = new RemoteThreadParams(harness.ProjectId, created.ThreadId);
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        var sent = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Make the title bigger"));
+        Assert.That(sent.IsQueued, Is.False);
+        Assert.That(sent.TurnId, Is.Not.Null);
+        await started.Task.WaitAsync(s_timeout);
+        var message = await harness.NextEventAsync("userMessage");
+        Assert.Multiple(() =>
+        {
+            Assert.That(message.GetProperty("turnId").GetString(), Is.EqualTo(sent.TurnId));
+            Assert.That(message.GetProperty("text").GetString(), Is.EqualTo("Make the title bigger"));
+            Assert.That(harness.Workspace.Submissions.Single().Editor, Is.Null, "no editor of the project is open");
+        });
+        thread = (await harness.Workspace.Runtime.ListThreadsAsync(harness.ProjectFile)).Single();
+        Assert.That(thread.HasPlaceholderTitle, Is.False, "the first message names the thread");
+
+        var queued = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Then make it red"));
+        Assert.That(queued, Is.EqualTo(new RemoteThreadSent(null, IsQueued: true)), "queued behind the running turn, as the tab does");
+
+        await harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.CancelTurn, reference);
+        var cancelled = await harness.NextEventAsync("turnCancelled");
+        Assert.That(cancelled.GetProperty("turnId").GetString(), Is.EqualTo(sent.TurnId));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Runtime.GetActiveThreads().Count == 0);
+        Assert.That(harness.Workspace.Submissions, Has.Count.EqualTo(1), "a stopped turn leaves the queue waiting, as in the tab");
+    }
+
+    [AvaloniaTest]
+    public async Task A_permission_the_desktop_shows_is_answered_from_the_phone()
+    {
+        await using var harness = await Harness.StartAsync();
+        using var tab = harness.Workspace.CreateWorkspace(harness.Workspace.Editor);
+        await tab.InitializeAsync();
+        AgentPermissionDecision? decided = null;
+        harness.Workspace.Bridge.Script = async (request, cancellationToken)
+            => decided = await harness.Workspace.Bridge.AskPermissionAsync(request, "Write a file", null, cancellationToken,
+                options: [new(AgentPermissionDecision.AllowOnce, "Allow"), new(AgentPermissionDecision.RejectOnce, "Reject")]);
+
+        tab.Prompt = "Prepare a title card";
+        Task sending = tab.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.HasActivePermission);
+        AgentPermissionItem card = tab.ActivePermission!;
+        string threadId = tab.SelectedThread!.Id.ToString("D");
+        string requestId = await harness.SubscribeAndFindRequestAsync(threadId, "permissionRequested");
+
+        int notOffered = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.RespondPermission,
+            new RemotePermissionResponseParams(harness.ProjectId, threadId, requestId, RemotePermissionDecision.AllowAlways)));
+        Assert.That(notOffered, Is.EqualTo(RemoteErrorCodes.InvalidParams), "the request does not offer it");
+        await harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.RespondPermission,
+            new RemotePermissionResponseParams(harness.ProjectId, threadId, requestId, RemotePermissionDecision.AllowOnce));
+        await sending.WaitAsync(s_timeout);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(decided, Is.EqualTo(AgentPermissionDecision.AllowOnce));
+            Assert.That(tab.HasActivePermission, Is.False);
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.AllowOnce} · Write a file"), "the card shows the phone's answer");
+            Assert.That(tab.Timeline.OfType<AgentPermissionItem>().Single(), Is.SameAs(card));
+        });
+        int again = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.RespondPermission,
+            new RemotePermissionResponseParams(harness.ProjectId, threadId, requestId, RemotePermissionDecision.RejectOnce)));
+        Assert.That(again, Is.EqualTo(RemoteErrorCodes.RequestNotPending), "a second answer is refused");
+    }
+
+    [AvaloniaTest]
+    public async Task A_permission_answered_on_the_desktop_is_refused_on_the_phone()
+    {
+        await using var harness = await Harness.StartAsync();
+        using var tab = harness.Workspace.CreateWorkspace(harness.Workspace.Editor);
+        await tab.InitializeAsync();
+        AgentPermissionDecision? decided = null;
+        harness.Workspace.Bridge.Script = async (request, cancellationToken)
+            => decided = await harness.Workspace.Bridge.AskPermissionAsync(request, "Write a file", null, cancellationToken);
+
+        tab.Prompt = "Prepare a title card";
+        Task sending = tab.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.HasActivePermission);
+        string threadId = tab.SelectedThread!.Id.ToString("D");
+        string requestId = await harness.SubscribeAndFindRequestAsync(threadId, "permissionRequested");
+
+        // A number the decision enum does not name is refused, not read as a decision the session remembers.
+        int unnamed = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.RespondPermission,
+            new JsonObject { ["projectId"] = harness.ProjectId, ["threadId"] = threadId, ["requestId"] = requestId, ["decision"] = 99 }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(unnamed, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+            Assert.That(tab.ActivePermission!.IsPending, Is.True, "the refused answer leaves the request pending");
+        });
+        tab.ActivePermission!.Respond(AgentPermissionDecision.RejectOnce);
+        var resolved = await harness.NextEventAsync("permissionResolved");
+        Assert.That(resolved.GetProperty("decision").GetString(), Is.EqualTo("rejectOnce"), "the phone sees the desktop's answer");
+        int code = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.RespondPermission,
+            new RemotePermissionResponseParams(harness.ProjectId, threadId, requestId, RemotePermissionDecision.AllowOnce)));
+        await sending.WaitAsync(s_timeout);
+        Assert.Multiple(() =>
+        {
+            Assert.That(code, Is.EqualTo(RemoteErrorCodes.RequestNotPending));
+            Assert.That(decided, Is.EqualTo(AgentPermissionDecision.RejectOnce));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_turn_shows_in_the_open_agent_tab_and_its_question_is_answered_from_the_phone()
+    {
+        await using var harness = await Harness.StartAsync();
+        IReadOnlyDictionary<string, string[]>? answered = null;
+        harness.Workspace.Bridge.Script = async (request, cancellationToken)
+            => answered = await harness.Workspace.Bridge.AskQuestionAsync(request,
+                [new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]), new AgentQuestion("label", "Name?")],
+                cancellationToken);
+        var created = await harness.RequestAsync<RemoteThreadCreated>(RemoteThreadWriteMethods.Create,
+            new RemoteThreadCreateParams(harness.ProjectId, "codex"));
+        using var tab = harness.Workspace.CreateWorkspace(harness.Workspace.Editor);
+        await tab.InitializeAsync();
+        await tab.SelectThreadAsync((await harness.Workspace.Runtime.ListThreadsAsync(harness.ProjectFile)).Single());
+
+        await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Pick a color"));
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.HasActiveQuestion);
+        AgentQuestionItem card = tab.ActiveQuestion!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(tab.IsRunning, Is.True, "the tab shows the phone's turn live");
+            Assert.That(tab.Timeline.OfType<AgentUserItem>().Select(item => item.Text), Is.EqualTo(new[] { "Pick a color" }));
+            Assert.That(harness.Workspace.Submissions.Single().Editor, Is.SameAs(harness.Workspace.Editor),
+                "the turn works in the open tab's editor");
+        });
+
+        string requestId = await harness.SubscribeAndFindRequestAsync(created.ThreadId, "userQuestionRequested");
+        // The protocol's options let a null answer through; it is refused before it reaches the card and the agent.
+        foreach (JsonNode? answer in new JsonNode?[] { null, new JsonArray((JsonNode?)null) })
+        {
+            int refused = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.AnswerQuestion,
+                new JsonObject
+                {
+                    ["projectId"] = harness.ProjectId,
+                    ["threadId"] = created.ThreadId,
+                    ["requestId"] = requestId,
+                    ["answers"] = new JsonObject { ["color"] = answer }
+                }));
+            Assert.Multiple(() =>
+            {
+                Assert.That(refused, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+                Assert.That(card.IsPending, Is.True);
+            });
+        }
+        await harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.AnswerQuestion,
+            new RemoteQuestionAnswerParams(harness.ProjectId, created.ThreadId, requestId,
+                new Dictionary<string, string[]> { ["color"] = ["Red"] }));
+        await HeadlessTestHelpers.WaitUntilAsync(() => !tab.IsRunning);
+        Assert.Multiple(() =>
+        {
+            Assert.That(answered!["color"], Is.EqualTo(new[] { "Red" }));
+            Assert.That(answered.ContainsKey("label"), Is.False, "a question left out is skipped");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"), "the card shows the phone's answer");
+        });
+        int again = await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.AnswerQuestion,
+            new RemoteQuestionAnswerParams(harness.ProjectId, created.ThreadId, requestId, new Dictionary<string, string[]>())));
+        Assert.That(again, Is.EqualTo(RemoteErrorCodes.RequestNotPending));
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_message_works_in_the_newest_agent_tab_not_the_windows_first_editor()
+    {
+        await using var harness = await Harness.StartAsync();
+        IEditorContext older = Mock.Of<IEditorContext>();
+        harness.Sources.Editor = older;
+        var created = await harness.RequestAsync<RemoteThreadCreated>(RemoteThreadWriteMethods.Create,
+            new RemoteThreadCreateParams(harness.ProjectId, "codex"));
+        using var olderTab = harness.Workspace.CreateWorkspace(older);
+        await olderTab.InitializeAsync();
+        using var newerTab = harness.Workspace.CreateWorkspace(harness.Workspace.Editor);
+        await newerTab.InitializeAsync();
+
+        await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Hello"));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Submissions.Count == 1);
+        Assert.That(harness.Workspace.Submissions.Single().Editor, Is.SameAs(harness.Workspace.Editor),
+            "the turn works in the newest Agent tab's editor, as a message with no tab of its own does");
+    }
+
+    [AvaloniaTest]
+    public async Task A_message_to_a_project_no_window_has_loaded_is_refused()
+    {
+        await using var harness = await Harness.StartAsync();
+        var created = await harness.RequestAsync<RemoteThreadCreated>(RemoteThreadWriteMethods.Create,
+            new RemoteThreadCreateParams(harness.ProjectId, "codex"));
+        harness.Sources.IsLoaded = false;
+
+        int code = await CodeOfAsync(harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Hello")));
+        Assert.Multiple(() =>
+        {
+            Assert.That(code, Is.EqualTo(RemoteErrorCodes.ProjectNotOpen));
+            Assert.That(harness.Workspace.Submissions, Is.Empty);
+        });
+    }
+
+    private static async Task<int> CodeOfAsync(Task task)
+    {
+        try
+        {
+            await task;
+        }
+        catch (RemoteRpcException ex)
+        {
+            return ex.Code;
+        }
+        Assert.Fail("The request succeeded.");
+        return 0;
+    }
+
+    // An Agent tab host on the test bridge, served by a RemoteControlService to a phone that may read and act on threads.
+    private sealed class Harness : IAsyncDisposable
+    {
+        private readonly List<IAsyncDisposable> _owned = [];
+        private readonly Channel<JsonElement> _events = Channel.CreateUnbounded<JsonElement>();
+        private readonly HashSet<string> _subscribed = [];
+        private RemoteControlService _service = null!;
+        private RemoteConnection _connection;
+
+        public AgentTabTestWorkspace Workspace { get; } = new() { DefaultPermissionMode = AgentPermissionMode.Supervised };
+
+        public HostSources Sources { get; private set; } = null!;
+
+        public string ProjectFile => Workspace.ProjectPath;
+
+        public string ProjectId { get; private set; } = null!;
+
+        public static async Task<Harness> StartAsync()
+        {
+            var harness = new Harness();
+            harness._owned.Add(harness.Workspace);
+            Guid id = Guid.NewGuid();
+            harness.ProjectId = id.ToString("D");
+            File.WriteAllText(harness.ProjectFile, new JsonObject { ["Id"] = id.ToString(), ["items"] = new JsonArray() }.ToJsonString());
+            var api = RemoteTestPhone.CreateApi();
+            harness._owned.Add(api);
+            harness.Sources = new HostSources(harness.Workspace);
+            harness._service = new RemoteControlService(api, new NotificationService(),
+                Path.Combine(harness.Workspace.Root, "remote"), harness.Sources);
+            harness._owned.Insert(0, harness._service);
+            var phone = RemoteIdentity.Create();
+            await RemoteTestPhone.StartAsync(harness._service, phone);
+            var client = RemoteTestPhone.CreateClient(harness._service, phone,
+                [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability, RemoteThreadWriteMethods.Capability],
+                (_, method, parameters) =>
+                {
+                    if (method != RemoteThreadMethods.Event)
+                        return;
+                    var events = parameters!.Value.Deserialize<RemoteThreadEvents>(RemoteJson.Options)!;
+                    foreach (RemoteTimelineEntry entry in events.Events)
+                        harness._events.Writer.TryWrite(entry.Event);
+                });
+            harness._owned.Insert(0, client);
+            harness._connection = await RemoteTestPhone.ConnectAsync(harness._service, client);
+            await harness.RequestAsync<RemoteProjectList>(RemoteProjectMethods.List, null);
+            return harness;
+        }
+
+        public async Task<T> RequestAsync<T>(string method, object? parameters)
+        {
+            JsonElement? element = parameters is null ? null : JsonSerializer.SerializeToElement(parameters, RemoteJson.Options);
+            JsonElement result = await _connection.Session.RequestAsync(method, element).WaitAsync(s_timeout);
+            return result.ValueKind == JsonValueKind.Null ? default! : result.Deserialize<T>(RemoteJson.Options)!;
+        }
+
+        // The next event of the subscribed threads of the type, skipping the others.
+        public async Task<JsonElement> NextEventAsync(string type)
+        {
+            while (true)
+            {
+                JsonElement entry = await _events.Reader.ReadAsync().AsTask().WaitAsync(s_timeout);
+                if (entry.GetProperty("type").GetString() == type)
+                    return entry;
+            }
+        }
+
+        // Subscribes to the thread, as a phone does to show it, and reads the request's ID from its event.
+        public async Task<string> SubscribeAndFindRequestAsync(string threadId, string type)
+        {
+            if (_subscribed.Add(threadId))
+                await RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, new RemoteThreadParams(ProjectId, threadId));
+            JsonElement requested = await NextEventAsync(type);
+            return requested.GetProperty("request").GetProperty("requestId").GetString()!;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (IAsyncDisposable owned in _owned)
+                await owned.DisposeAsync();
+        }
+    }
+
+    // One project on the test workspace's runtime, loaded in a window with the workspace as its Agent tab host.
+    private sealed class HostSources(AgentTabTestWorkspace workspace) : IRemoteProjectSources, IRemoteThreadSource, IRemoteAgentHosts
+    {
+        public bool IsLoaded { get; set; } = true;
+
+        // The editor the window hands the thread write methods: its first open editor of the project.
+        public IEditorContext? Editor { get; set; }
+
+        public event Action<string?>? Changed { add { } remove { } }
+
+        public Task<IReadOnlyList<string>> GetRecentProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([workspace.ProjectPath]);
+
+        public Task<IReadOnlyList<string>> GetOpenProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([]);
+
+        public IReadOnlyList<AgentThreadActivity> GetActiveThreads() => workspace.Runtime.GetActiveThreads();
+
+        public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string file, CancellationToken cancellationToken)
+            => workspace.Runtime.ListThreadsAsync(file, cancellationToken);
+
+        public string GetThumbnailPath(string file) => file + ".png";
+
+        public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string file, Guid threadId, CancellationToken cancellationToken)
+            => workspace.Runtime.LoadTimelineAsync(file, threadId, cancellationToken);
+
+        public Task<AgentThreadObservation> ObserveThreadAsync(string file, Guid threadId, Action<AgentTimelineEvent> observer,
+            CancellationToken cancellationToken)
+            => workspace.Runtime.ObserveThreadAsync(file, threadId, observer, cancellationToken);
+
+        public Task<T> RunWithAgentHostAsync<T>(string? projectFile, bool requireLoaded,
+            Func<IAgentWorkspaceHost, IEditorContext?, Task<T>> action, CancellationToken cancellationToken)
+        {
+            if (requireLoaded && !IsLoaded)
+                throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The project is not loaded.");
+            return Dispatcher.UIThread.InvokeAsync(() => action(workspace, Editor));
+        }
+    }
+}

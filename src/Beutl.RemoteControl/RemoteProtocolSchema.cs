@@ -58,6 +58,17 @@ public static class RemoteProtocolSchema
         typeof(RemoteToolOutputParams),
         typeof(RemoteToolOutput),
         typeof(RemoteToolOutputPart),
+        typeof(RemotePermissionDecision),
+        typeof(RemotePermissionMode),
+        typeof(RemoteAgentProviders),
+        typeof(RemoteAgentProvider),
+        typeof(RemoteAgentModel),
+        typeof(RemoteThreadCreateParams),
+        typeof(RemoteThreadCreated),
+        typeof(RemoteThreadSendParams),
+        typeof(RemoteThreadSent),
+        typeof(RemotePermissionResponseParams),
+        typeof(RemoteQuestionAnswerParams),
     ];
 
     public static string Generate()
@@ -139,7 +150,12 @@ public static class RemoteProtocolSchema
                     Type target = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
                     var reference = new JsonObject();
                     if (Description(property.AttributeProvider) is { } propertyText) reference["description"] = propertyText;
-                    reference["$ref"] = $"#/$defs/{target.Name}";
+                    // A nullable value, such as an optional enum, also takes null.
+                    if (target != property.PropertyType)
+                        reference["anyOf"] = new JsonArray(new JsonObject { ["$ref"] = $"#/$defs/{target.Name}" },
+                            new JsonObject { ["type"] = "null" });
+                    else
+                        reference["$ref"] = $"#/$defs/{target.Name}";
                     return reference;
                 }
 
