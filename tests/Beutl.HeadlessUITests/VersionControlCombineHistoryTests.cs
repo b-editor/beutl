@@ -318,9 +318,13 @@ public class VersionControlCombineHistoryTests
         await RunGitAsync(git.GitPath, projectRoot, "add", "notes.txt");
         await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", "note 2");
         // Origin refuses every push from here on; the fetches still work.
-        await File.WriteAllTextAsync(
-            Path.Combine(remoteRoot, "hooks", "pre-receive"),
-            "#!/bin/sh\necho refused by the test >&2\nexit 1\n");
+        string refusingHook = Path.Combine(remoteRoot, "hooks", "pre-receive");
+        await File.WriteAllTextAsync(refusingHook, "#!/bin/sh\necho refused by the test >&2\nexit 1\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            // Git runs only executable hooks outside Windows.
+            File.SetUnixFileMode(refusingHook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
         TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
         string remoteBefore = (await RunGitAsync(git.GitPath, remoteRoot, "rev-parse", "main")).Trim();
 
