@@ -154,6 +154,33 @@ public class FontManagerRefreshTests
         });
     }
 
+    // A new face of a family that is already registered leaves IsRegistered as it was, so only Revision tells.
+    [Test]
+    public void AFaceAddedToARegisteredFamilyChangesTheRevision()
+    {
+        Install("Roboto-Regular.ttf");
+        FontManager fonts = TestFontFiles.CreateManager(_installed);
+        FontManager fork = fonts.Fork();
+        long revision = fonts.Revision;
+        long forkRevision = fork.Revision;
+
+        using (Stream stream = TestFontFiles.Open("Roboto-Medium.ttf"))
+            fork.AddFont(stream);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fonts.Revision, Is.GreaterThan(revision));
+            Assert.That(fork.Revision, Is.GreaterThan(forkRevision));
+            Assert.That(fonts.GetTypefaces(TestFontFiles.Roboto), Has.Length.EqualTo(2));
+        });
+
+        // The same face again changes nothing.
+        revision = fonts.Revision;
+        using (Stream stream = TestFontFiles.Open("Roboto-Medium.ttf"))
+            fonts.AddFont(stream);
+        Assert.That(fonts.Revision, Is.EqualTo(revision));
+    }
+
     [Test]
     public void FontsThatCameFromNoFileStay()
     {
