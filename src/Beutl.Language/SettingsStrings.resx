@@ -893,6 +893,60 @@
     <value>Loading AI plan…</value>
     <comment/>
   </data>
+  <data name="RemoteControl" xml:space="preserve">
+    <value>Control from a phone</value>
+  </data>
+  <data name="RemoteControl_Description" xml:space="preserve">
+    <value>Let the Beutl app on a phone signed in to this account control Beutl on this computer. Each phone needs your approval here first.</value>
+  </data>
+  <data name="RemoteControl_SignInRequired" xml:space="preserve">
+    <value>Sign in to use this.</value>
+  </data>
+  <data name="RemoteControl_Status_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="RemoteControl_Status_Connecting" xml:space="preserve">
+    <value>Connecting to Beutl Web…</value>
+  </data>
+  <data name="RemoteControl_Status_Online" xml:space="preserve">
+    <value>Ready for your phones</value>
+  </data>
+  <data name="RemoteControl_Status_Retrying" xml:space="preserve">
+    <value>Cannot reach Beutl Web. Trying again…</value>
+  </data>
+  <data name="RemoteControl_ThisComputer" xml:space="preserve">
+    <value>This computer's key: {0}</value>
+  </data>
+  <data name="RemoteControl_Pending" xml:space="preserve">
+    <value>Waiting for your approval</value>
+  </data>
+  <data name="RemoteControl_Devices" xml:space="preserve">
+    <value>Approved phones</value>
+  </data>
+  <data name="RemoteControl_NoDevices" xml:space="preserve">
+    <value>No phone is approved yet.</value>
+  </data>
+  <data name="RemoteControl_DeviceKey" xml:space="preserve">
+    <value>Key: {0}</value>
+  </data>
+  <data name="RemoteControl_UnknownDevice" xml:space="preserve">
+    <value>A phone</value>
+  </data>
+  <data name="RemoteControl_ApprovalTitle" xml:space="preserve">
+    <value>Allow control from {0}?</value>
+  </data>
+  <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
+    <value>{0} asks to control Beutl on this computer. Allow it only if it is your phone and its key matches: {1}</value>
+  </data>
+  <data name="RemoteControl_Allow" xml:space="preserve">
+    <value>Allow</value>
+  </data>
+  <data name="RemoteControl_Deny" xml:space="preserve">
+    <value>Deny</value>
+  </data>
+  <data name="RemoteControl_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Settings sync</value>
   </data>

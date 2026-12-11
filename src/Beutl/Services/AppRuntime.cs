@@ -90,6 +90,7 @@ internal sealed partial class AppRuntime
                     objectTemplates.DirectoryPath, Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates.Default.Directory),
                 new SettingsSyncExtensionSettingsDocument(ApiApplication.GetResource<PackageManager>()),
             ]);
+        RemoteControl = new RemoteControlService(ApiApplication, notifications);
         AiJobCompletionNotifier = new AiJobCompletionNotifier(
             ApiApplication.GetResource<IAiJobMonitor>().Snapshot,
             ApiApplication.GetResource<IAiJobKindRegistry>(),
@@ -155,6 +156,8 @@ internal sealed partial class AppRuntime
     // Settings sync of the signed-in account, which the app's services also hand out. Null when the home's sync files
     // cannot be used.
     public SettingsSyncService? SettingsSync { get; }
+
+    public RemoteControlService RemoteControl { get; }
 
     public CaptionCatalog CaptionCatalog { get; }
 

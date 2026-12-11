@@ -19,6 +19,10 @@ public sealed class RemoteRpcException(int code, string message, JsonElement? da
     public JsonElement? ErrorData { get; } = data;
 }
 
+// A message would exceed RemoteProtocol.MaxMessageBytes. Nothing was sent.
+public sealed class RemoteMessageTooLargeException(int size)
+    : Exception($"The message is {size} bytes; the limit is {RemoteProtocol.MaxMessageBytes}.");
+
 // The session ended before a response arrived. Its requests may or may not have run on the peer.
 public sealed class RemoteSessionClosedException(string message) : Exception(message);
 
@@ -252,6 +256,8 @@ public sealed class RemoteSession
 
     private void Send(JsonElement body)
     {
+        int size = System.Text.Encoding.UTF8.GetByteCount(body.GetRawText());
+        if (size > RemoteProtocol.MaxMessageBytes) throw new RemoteMessageTooLargeException(size);
         bool overflow;
         lock (_gate)
         {
@@ -570,6 +576,9 @@ public sealed class RemoteSession
             lock (_gate)
                 if (_incoming.TryGetValue(key, out var current) && current == cancellation) _incoming.Remove(key);
         }
+        // A result, or an error's message and data, can be too large to send; the caller then gets a small error.
+        if (System.Text.Encoding.UTF8.GetByteCount(response.GetRawText()) > RemoteProtocol.MaxMessageBytes)
+            response = JsonRpc.Error(id, RemoteErrorCodes.InternalError, "The response is too large.");
         Send(response);
     }
 

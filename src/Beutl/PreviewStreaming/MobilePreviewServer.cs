@@ -86,6 +86,7 @@ internal sealed partial class MobilePreviewServer : IAsyncDisposable
         _stop.Cancel();
         _latest?.Dispose();
         _latest = null;
+        EndAllControls();
         await Task.WhenAll(_encoderTask, _audioTask, _relayTask).ConfigureAwait(false);
         await _transportGate.WaitAsync().ConfigureAwait(false);
         try { if (_transport is not null) await _transport.DisposeAsync().ConfigureAwait(false); }

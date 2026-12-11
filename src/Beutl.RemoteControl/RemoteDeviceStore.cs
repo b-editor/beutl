@@ -1,0 +1,156 @@
+﻿using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Beutl.RemoteControl;
+
+// A phone this desktop's user approved.
+public sealed record RemoteTrustedDevice(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("platform")] string Platform,
+    [property: JsonPropertyName("approvedAt")] DateTimeOffset ApprovedAt);
+
+// What remote control keeps on this desktop, in one folder of the Beutl home: the desktop's key pair (identity.key,
+// PKCS#8) and state.json (whether control from a phone is allowed, and the approved phones). Nothing here is synced
+// between machines: each desktop has its own key and approves its own phones.
+public sealed class RemoteDeviceStore
+{
+    private const string IdentityFile = "identity.key";
+    private const string StateFile = "state.json";
+    private static readonly JsonSerializerOptions s_options = new() { WriteIndented = true };
+
+    private readonly object _gate = new();
+    private readonly string _directory;
+    private State _state;
+
+    public RemoteDeviceStore(string directory)
+    {
+        _directory = directory;
+        _state = Read();
+    }
+
+    public event EventHandler? Changed;
+
+    public bool AllowControl { get { lock (_gate) return _state.AllowControl; } }
+
+    public IReadOnlyList<RemoteTrustedDevice> Devices { get { lock (_gate) return _state.Devices; } }
+
+    public bool IsTrusted(RemotePublicKey key)
+    {
+        lock (_gate) return _state.Devices.Any(device => device.Key == key.Value);
+    }
+
+    // Creates the key pair on first use. Only this user may read the file.
+    public RemoteIdentity LoadOrCreateIdentity()
+    {
+        lock (_gate)
+        {
+            string path = Path.Combine(_directory, IdentityFile);
+            if (File.Exists(path))
+            {
+                try { return RemoteIdentity.ImportPkcs8(File.ReadAllBytes(path)); }
+                catch (System.Security.Cryptography.CryptographicException)
+                {
+                    // A damaged key cannot be repaired. A new one makes every phone approve this desktop again,
+                    // because the phones know it by its key.
+                }
+            }
+            var identity = RemoteIdentity.Create();
+            WriteFile(path, identity.ExportPkcs8(), secret: true);
+            return identity;
+        }
+    }
+
+    public void SetAllowControl(bool value)
+    {
+        lock (_gate)
+        {
+            Reload();
+            if (_state.AllowControl == value) return;
+            Save(_state with { AllowControl = value });
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Trust(RemoteTrustedDevice device)
+    {
+        lock (_gate)
+        {
+            Reload();
+            Save(_state with { Devices = [.. _state.Devices.Where(d => d.Key != device.Key), device] });
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public bool Remove(string key)
+    {
+        lock (_gate)
+        {
+            Reload();
+            if (_state.Devices.All(device => device.Key != key)) return false;
+            Save(_state with { Devices = [.. _state.Devices.Where(device => device.Key != key)] });
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    // Another Beutl process with the same home may have changed the file since; build each change on what it holds.
+    private void Reload() => _state = Read();
+
+    private State Read()
+    {
+        try
+        {
+            string path = Path.Combine(_directory, StateFile);
+            if (File.Exists(path))
+                return JsonSerializer.Deserialize<State>(File.ReadAllBytes(path), s_options) ?? new State();
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // An unreadable file approves nobody and keeps control off until the user turns it on again.
+        }
+        return new State();
+    }
+
+    private void Save(State state)
+    {
+        WriteFile(Path.Combine(_directory, StateFile), JsonSerializer.SerializeToUtf8Bytes(state, s_options), secret: false);
+        _state = state;
+    }
+
+    // Writes beside the target, then replaces it, so a crash leaves the old file or the new one.
+    private void WriteFile(string path, byte[] contents, bool secret)
+    {
+        Directory.CreateDirectory(_directory);
+        // A name of its own, so two processes writing at once do not write into one file.
+        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var stream = new FileStream(temporary, new FileStreamOptions
+            {
+                Mode = FileMode.Create,
+                Access = FileAccess.Write,
+                UnixCreateMode = secret && !OperatingSystem.IsWindows() ? UnixFileMode.UserRead | UnixFileMode.UserWrite : null,
+            }))
+            {
+                stream.Write(contents);
+            }
+            File.Move(temporary, path, overwrite: true);
+        }
+        catch
+        {
+            // A failed write is retried, as on a full disk; leave no temporary file behind for each attempt.
+            File.Delete(temporary);
+            throw;
+        }
+    }
+
+    private sealed record State
+    {
+        [JsonPropertyName("allowControl")]
+        public bool AllowControl { get; init; }
+
+        [JsonPropertyName("devices")]
+        public IReadOnlyList<RemoteTrustedDevice> Devices { get; init; } = [];
+    }
+}

@@ -49,7 +49,8 @@ public sealed class SettingsDialogViewModel : IDisposable
         ArgumentNullException.ThrowIfNull(aiPlanCoordinator);
         // The pages without synced settings always act on this PC.
         _account = new(() => new AccountSettingsPageViewModel(
-            _notifications, clients, aiPlanCoordinator, services.GetService<SettingsSyncService>()));
+            _notifications, clients, aiPlanCoordinator, services.GetService<SettingsSyncService>(),
+            services.GetService<RemoteControlService>()));
         _privacy = new(() => new PrivacySettingsPageViewModel(configuration.TelemetryConfig));
         _font = new(() => new FontSettingsPageViewModel(configuration.FontConfig));
         _keyMap = new(() => new KeyMapSettingsPageViewModel(clients.GetResource<ContextCommandManager>(), extensionProvider));

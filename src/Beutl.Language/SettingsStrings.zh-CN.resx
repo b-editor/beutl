@@ -877,6 +877,60 @@
   <data name="AiPlan_Loading" xml:space="preserve">
     <value>正在加载 AI 套餐…</value>
   </data>
+  <data name="RemoteControl" xml:space="preserve">
+    <value>从手机控制</value>
+  </data>
+  <data name="RemoteControl_Description" xml:space="preserve">
+    <value>允许已登录此帐户的手机上的 Beutl 应用控制这台电脑上的 Beutl。每部手机都需要先在这里获得你的批准。</value>
+  </data>
+  <data name="RemoteControl_SignInRequired" xml:space="preserve">
+    <value>登录后即可使用。</value>
+  </data>
+  <data name="RemoteControl_Status_Off" xml:space="preserve">
+    <value>已关闭</value>
+  </data>
+  <data name="RemoteControl_Status_Connecting" xml:space="preserve">
+    <value>正在连接 Beutl Web…</value>
+  </data>
+  <data name="RemoteControl_Status_Online" xml:space="preserve">
+    <value>正在等待手机连接</value>
+  </data>
+  <data name="RemoteControl_Status_Retrying" xml:space="preserve">
+    <value>无法连接 Beutl Web，正在重试…</value>
+  </data>
+  <data name="RemoteControl_ThisComputer" xml:space="preserve">
+    <value>这台电脑的密钥：{0}</value>
+  </data>
+  <data name="RemoteControl_Pending" xml:space="preserve">
+    <value>等待你的批准</value>
+  </data>
+  <data name="RemoteControl_Devices" xml:space="preserve">
+    <value>已批准的手机</value>
+  </data>
+  <data name="RemoteControl_NoDevices" xml:space="preserve">
+    <value>尚未批准任何手机。</value>
+  </data>
+  <data name="RemoteControl_DeviceKey" xml:space="preserve">
+    <value>密钥：{0}</value>
+  </data>
+  <data name="RemoteControl_UnknownDevice" xml:space="preserve">
+    <value>一部手机</value>
+  </data>
+  <data name="RemoteControl_ApprovalTitle" xml:space="preserve">
+    <value>允许 {0} 控制吗？</value>
+  </data>
+  <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
+    <value>{0} 请求控制这台电脑上的 Beutl。仅当它是你的手机且密钥一致时才允许：{1}</value>
+  </data>
+  <data name="RemoteControl_Allow" xml:space="preserve">
+    <value>允许</value>
+  </data>
+  <data name="RemoteControl_Deny" xml:space="preserve">
+    <value>拒绝</value>
+  </data>
+  <data name="RemoteControl_Remove" xml:space="preserve">
+    <value>移除</value>
+  </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>设置同步</value>
   </data>

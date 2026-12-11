@@ -294,6 +294,17 @@ public partial class MainViewModel
         {
             _logger.LogError(ex, "Failed to stop the agent host during shutdown.");
         }
+        if (isLast)
+        {
+            try
+            {
+                await _app.DisposeRemoteControlAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to stop remote control during shutdown.");
+            }
+        }
         try
         {
             if (isLast)

@@ -9,6 +9,9 @@ internal sealed class NativeProofHandler(HttpClient transport, Func<AuthResponse
     internal static readonly HttpRequestOptionsKey<bool> TokenRequest = new("Beutl.OAuth.TokenRequest");
     private static readonly AsyncLocal<AuthResponse?> s_requestAuthentication = new();
 
+    // The authentication SendAuthenticatedAsync is running with, for requests that do not go through this handler.
+    internal static AuthResponse? CurrentAuthentication => s_requestAuthentication.Value;
+
     internal static IDisposable EnterAuthenticationScope(AuthResponse authentication)
     {
         AuthResponse? previous = s_requestAuthentication.Value;

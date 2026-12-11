@@ -7,6 +7,8 @@ upstream. libdatachannel owns ICE, DTLS/SRTP, RTP headers, RTCP reports, NACK an
 Mbed TLS and the upstream submodules are linked statically into one native library.
 Playhead updates use the negotiated `beutl-playback` DataChannel (ID 0) so ongoing
 playback does not send periodic messages through the signaling Durable Object.
+Remote control frames (`docs/remote-control/README.md`) use the negotiated
+`beutl-control` DataChannel (ID 1). They are end-to-end encrypted above this layer.
 
 `source.json` pins source commits; `runtimes` contains prebuilt libraries, source
 pins and SHA-256 manifests. `THIRD-PARTY-NOTICES.txt` contains the bundled licenses.

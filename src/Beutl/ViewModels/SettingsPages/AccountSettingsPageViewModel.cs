@@ -43,7 +43,8 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
     internal AccountSettingsPageViewModel(INotificationService notifications,
         BeutlApiApplication clients,
         IAiPlanCoordinator aiPlanCoordinator,
-        SettingsSyncService? settingsSync)
+        SettingsSyncService? settingsSync,
+        RemoteControlService? remoteControl = null)
     {
         _notifications = notifications;
         _clients = clients ?? throw new ArgumentNullException(nameof(clients));
@@ -78,6 +79,7 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
             .DisposeWith(_disposables);
 
         SettingsSync = new SettingsSyncSectionViewModel(settingsSync, SignedIn).DisposeWith(_disposables);
+        RemoteControl = new RemoteControlSectionViewModel(remoteControl, SignedIn).DisposeWith(_disposables);
 
         // Switch follows only the signed-in user's profile, so a previous account's updates stop reaching the page.
         ProfileImage = _clients.AuthenticatedUser
@@ -224,6 +226,8 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
     internal AiUsageViewModel Usage { get; }
 
     internal SettingsSyncSectionViewModel SettingsSync { get; }
+
+    public RemoteControlSectionViewModel RemoteControl { get; }
 
     public ReadOnlyReactivePropertySlim<string> AiPlanActionText { get; }
 

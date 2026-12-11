@@ -18,12 +18,13 @@ struct IceServer { const char *url; const char *username; const char *password; 
 struct Peer {
     std::shared_ptr<rtc::PeerConnection> pc;
     std::shared_ptr<rtc::Track> video, audio;
-    std::shared_ptr<rtc::DataChannel> playback;
+    std::shared_ptr<rtc::DataChannel> playback, control;
     std::shared_ptr<rtc::RtpPacketizationConfig> videoConfig, audioConfig;
     ~Peer() {
         if (video) video->resetCallbacks();
         if (audio) audio->resetCallbacks();
         if (playback) playback->resetCallbacks();
+        if (control) control->resetCallbacks();
         if (pc) { pc->resetCallbacks(); pc->close(); }
     }
 };
@@ -112,6 +113,16 @@ API Peer *beutl_rtc_create(const char *sdp, int hdr, int relayOnly, const IceSer
         peer->playback->onOpen([=]() { callback(token, 5, "", ""); });
         // This channel only publishes state; controls use the authenticated signaling path.
         peer->playback->onMessage([](rtc::message_variant) {});
+        // Remote control frames (docs/remote-control/README.md). They are end-to-end encrypted above
+        // this layer, and the phone always speaks first, so a viewer without this channel is unaffected.
+        rtc::DataChannelInit controlInit;
+        controlInit.negotiated = true;
+        controlInit.id = 1;
+        peer->control = peer->pc->createDataChannel("beutl-control", controlInit);
+        peer->control->onMessage([=](rtc::message_variant message) {
+            if (const auto text = std::get_if<std::string>(&message)) callback(token, 6, text->c_str(), "");
+        });
+        peer->control->onClosed([=]() { callback(token, 7, "", ""); });
         peer->pc->setRemoteDescription(offer);
         peer->pc->setLocalDescription(rtc::Description::Type::Answer);
         return peer.release();
@@ -132,6 +143,14 @@ API int beutl_rtc_send(Peer *peer, int video, const uint8_t *data, int size, uin
     } catch (const std::exception &e) { lastError = e.what(); return -1; }
 }
 API void beutl_rtc_delete(Peer *peer) { delete peer; }
+API int beutl_rtc_control(Peer *peer, const char *frame) {
+    try {
+        if (!peer->control->isOpen()) { lastError = "control-closed"; return -1; }
+        // send() returns false when the frame was queued behind earlier ones; both are success.
+        peer->control->send(std::string(frame));
+        return 0;
+    } catch (const std::exception &e) { lastError = e.what(); return -1; }
+}
 API int beutl_rtc_playback(Peer *peer, const char *state) {
     try {
         if (peer->playback->isOpen()) peer->playback->send(std::string(state));
