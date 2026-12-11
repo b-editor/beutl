@@ -3077,6 +3077,60 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_RestoreToNewBranch" xml:space="preserve">
     <value>새 브랜치로 복원…</value>
   </data>
+  <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
+    <value>여기까지 합치기…</value>
+  </data>
+  <data name="VersionControl_CombineHistory" xml:space="preserve">
+    <value>기록 합치기</value>
+  </data>
+  <data name="VersionControl_CombineHistoryConfirm" xml:space="preserve">
+    <value>합치기</value>
+  </data>
+  <data name="VersionControl_CombineHistoryCalculating" xml:space="preserve">
+    <value>스냅샷과 확보할 수 있는 미디어를 계산하는 중…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryConfirmationFormat" xml:space="preserve">
+    <value>{1}까지의 스냅샷 {0}개가 하나로 합쳐집니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryFreedFormat" xml:space="preserve">
+    <value>약 {0}을(를) 확보할 수 있습니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
+    <value>없어지는 태그: {0}</value>
+  </data>
+  <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
+    <value>프로젝트를 닫았다가 다시 열며 실행 취소 기록이 지워집니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingToCombine" xml:space="preserve">
+    <value>이 스냅샷 이전에는 아무것도 없어 합칠 것이 없습니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryResume" xml:space="preserve">
+    <value>기록은 이미 합쳤지만 원격에 모두 보내지 못했습니다. 합치기를 누르면 나머지를 보냅니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryEnclosingRepository" xml:space="preserve">
+    <value>이 프로젝트는 다른 파일도 담긴 저장소 안에 있어 기록을 합칠 수 없습니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryOriginMissing" xml:space="preserve">
+    <value>합친 기록을 보내기 전에 원격이 제거되었습니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
+    <value>기록을 합치는 동안 원격의 {0}이(가) 바뀌었습니다. 다시 합치면 나머지를 보냅니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
+    <value>{0} 보내는 중…</value>
+  </data>
+  <data name="VersionControl_CombiningHistory" xml:space="preserve">
+    <value>기록을 합치는 중…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneHosted" xml:space="preserve">
+    <value>기록을 합쳤습니다. 더 이상 쓰지 않는 미디어는 약 7일 후 Beutl Hosted Git에서 자동으로 삭제됩니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneRemote" xml:space="preserve">
+    <value>기록을 합쳤습니다. 저장 공간이 확보되는지는 호스트에 따라 다릅니다. 예를 들어 GitHub는 강제 푸시로 Git LFS 저장 공간을 확보하지 않습니다.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
+    <value>이 복사본의 기록을 합쳤습니다.</value>
+  </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>새 브랜치…</value>
   </data>

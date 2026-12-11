@@ -191,6 +191,34 @@ internal interface IProjectVersionControlTransaction
     Task<RemoteOpResult> PullFastForwardAsync(
         string upstreamCommit,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Fetches every branch and tag of origin and reports what combining the history up to
+    /// <paramref name="sha"/> would do, without changing anything local. When an earlier combine has
+    /// not sent everything to origin yet, the preview says that instead.
+    /// </summary>
+    Task<CombineHistoryPreview> PreviewCombineHistoryAsync(
+        string sha,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Combines <paramref name="sha"/> and every snapshot before it into one parentless snapshot on
+    /// every local branch and tag, recreating the later snapshots on top. The old tips are kept as
+    /// backup refs until <see cref="PublishCombinedHistoryAsync"/> succeeds. Does not reach the
+    /// network.
+    /// </summary>
+    Task CombineHistoryAsync(
+        string sha,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Force-pushes each ref a combine rewrote to origin with a lease, resuming an earlier attempt,
+    /// then removes the backups and shrinks the local copy. Without an origin it only does the latter.
+    /// </summary>
+    Task<RemoteOpResult> PublishCombinedHistoryAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken);
 }
 
 internal enum LfsPrefetchScope

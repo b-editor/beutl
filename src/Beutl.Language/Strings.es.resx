@@ -3077,6 +3077,60 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_RestoreToNewBranch" xml:space="preserve">
     <value>Restaurar en una nueva rama…</value>
   </data>
+  <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
+    <value>Combinar hasta aquí…</value>
+  </data>
+  <data name="VersionControl_CombineHistory" xml:space="preserve">
+    <value>Combinar historial</value>
+  </data>
+  <data name="VersionControl_CombineHistoryConfirm" xml:space="preserve">
+    <value>Combinar</value>
+  </data>
+  <data name="VersionControl_CombineHistoryCalculating" xml:space="preserve">
+    <value>Calculando las instantáneas y los medios que se pueden liberar…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryConfirmationFormat" xml:space="preserve">
+    <value>Las {0} instantáneas hasta el {1} se convierten en una sola instantánea.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryFreedFormat" xml:space="preserve">
+    <value>Se pueden liberar unos {0}.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemovedTagsFormat" xml:space="preserve">
+    <value>Etiquetas que se eliminan: {0}</value>
+  </data>
+  <data name="VersionControl_CombineHistoryReopenNotice" xml:space="preserve">
+    <value>El proyecto se cerrará y volverá a abrirse, y se borrará el historial de deshacer.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryNothingToCombine" xml:space="preserve">
+    <value>No hay nada antes de esta instantánea, así que no hay nada que combinar.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryResume" xml:space="preserve">
+    <value>El historial ya se combinó, pero no todo llegó al remoto. Combinar envía el resto.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryEnclosingRepository" xml:space="preserve">
+    <value>Este proyecto está dentro de un repositorio que también contiene otros archivos, por lo que su historial no se puede combinar.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryOriginMissing" xml:space="preserve">
+    <value>El remoto se eliminó antes de poder enviarle el historial combinado.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
+    <value>{0} cambió en el remoto mientras se combinaba el historial. Vuelve a combinar para enviar el resto.</value>
+  </data>
+  <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
+    <value>Enviando {0}…</value>
+  </data>
+  <data name="VersionControl_CombiningHistory" xml:space="preserve">
+    <value>Combinando el historial…</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneHosted" xml:space="preserve">
+    <value>El historial se combinó. Los medios que ya no se usan se eliminan automáticamente de Beutl Hosted Git en unos 7 días.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneRemote" xml:space="preserve">
+    <value>El historial se combinó. Que se libere espacio depende del host; GitHub, por ejemplo, no libera el almacenamiento de Git LFS tras un push forzado.</value>
+  </data>
+  <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
+    <value>El historial se combinó en esta copia del proyecto.</value>
+  </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>Nueva rama…</value>
   </data>
