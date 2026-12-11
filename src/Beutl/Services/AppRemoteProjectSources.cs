@@ -35,13 +35,15 @@ internal sealed class AppRemoteProjectSources
         _view = view;
         _agents = agents;
         _view.RecentProjects.CollectionChanged += OnListChanged;
-        _app.Projects.CollectionChanged += OnListChanged;
+        _app.Projects.CollectionChanged += OnProjectsChanged;
         _agents.ThreadActivityChanged += OnThreadActivityChanged;
         _agents.ThreadsChanged += OnProjectChanged;
         ProjectThumbnailService.Saved += OnProjectChanged;
     }
 
     public event Action<string?>? Changed;
+
+    public event Action<Project>? ProjectUnloaded;
 
     public Task<IReadOnlyList<string>> GetRecentProjectsAsync()
         => OnUIThreadAsync<IReadOnlyList<string>>(() => [.. _view.RecentProjects]);
@@ -165,6 +167,14 @@ internal sealed class AppRemoteProjectSources
 
     private void OnListChanged(object? sender, NotifyCollectionChangedEventArgs e) => Changed?.Invoke(null);
 
+    private void OnProjectsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        // A window removes a project from the list before it disposes it.
+        foreach (Project project in e.OldItems?.OfType<Project>() ?? [])
+            ProjectUnloaded?.Invoke(project);
+        Changed?.Invoke(null);
+    }
+
     private void OnThreadActivityChanged(string projectFile, Guid threadId) => Changed?.Invoke(projectFile);
 
     private void OnProjectChanged(string projectFile) => Changed?.Invoke(projectFile);
@@ -172,7 +182,7 @@ internal sealed class AppRemoteProjectSources
     public void Dispose()
     {
         _view.RecentProjects.CollectionChanged -= OnListChanged;
-        _app.Projects.CollectionChanged -= OnListChanged;
+        _app.Projects.CollectionChanged -= OnProjectsChanged;
         _agents.ThreadActivityChanged -= OnThreadActivityChanged;
         _agents.ThreadsChanged -= OnProjectChanged;
         ProjectThumbnailService.Saved -= OnProjectChanged;

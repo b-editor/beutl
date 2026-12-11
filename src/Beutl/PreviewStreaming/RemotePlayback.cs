@@ -46,7 +46,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
     private bool _disposed;
     // Used on the render thread only.
     private SceneRenderer? _renderer;
-    private (Scene Scene, float Scale) _rendererKey;
+    private (Scene Scene, PixelSize Size, float Scale) _rendererKey;
 
     internal RemotePlayback(string projectId, RemotePlaybackScene scene, Action<RemotePlaybackState> changed,
         Action<RemotePreviewSignal> signal, Action<IRemoteTransport>? acceptDataChannel = null)
@@ -57,10 +57,13 @@ internal sealed class RemotePlayback : IAsyncDisposable
         _signal = signal;
         _acceptDataChannel = acceptDataChannel;
         scene.Scene.Edited += OnSceneEdited;
+        scene.Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
         _loop = Task.Run(RunAsync);
     }
 
     internal string ProjectId { get; }
+
+    internal Scene Scene { get { lock (_gate) return _scene.Scene; } }
 
     // A frame was rendered and published at this time from the scene's start, at this size; for tests.
     internal event Action<MediaTime, int, int>? FrameRendered;
@@ -82,7 +85,9 @@ internal sealed class RemotePlayback : IAsyncDisposable
             if (!ReferenceEquals(scene.Scene, _scene.Scene))
             {
                 _scene.Scene.Edited -= OnSceneEdited;
+                _scene.Scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
                 scene.Scene.Edited += OnSceneEdited;
+                scene.Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
                 _playing = false;
                 _anchor = MediaTime.Zero;
                 _playbackId++;
@@ -295,6 +300,9 @@ internal sealed class RemotePlayback : IAsyncDisposable
         Wake();
     }
 
+    // The resolutions the phone chooses from changed, and a paused stream shows the resized picture.
+    private void OnFrameSizeChanged(object? sender, PropertyValueChangedEventArgs<PixelSize> e) => Changed();
+
     private void Wake()
     {
         try
@@ -446,14 +454,17 @@ internal sealed class RemotePlayback : IAsyncDisposable
     {
         Bitmap bitmap = await RenderThread.Dispatcher.InvokeAsync(() =>
         {
-            if (_renderer is null || !ReferenceEquals(_rendererKey.Scene, scene.Scene) || _rendererKey.Scale != scale)
+            // A renderer has the size the scene had when it was made.
+            var key = (scene.Scene, scene.Scene.FrameSize.Value, scale);
+            if (_renderer is null || _rendererKey != key)
             {
-                _renderer?.Dispose();
-                _renderer = null;
+                DisposeRenderer();
                 // Its own resources, so the desktop's preview keeps its own.
                 _renderer = new SceneRenderer(scene.Scene, scene.Services, RenderIntent.Preview, scale,
                     disableResourceShare: true, maxWorkingScale: WorkingScaleCeiling.Preview(scale));
-                _rendererKey = (scene.Scene, scale);
+                // An edit inside a scene this one shows does not raise Scene.Edited.
+                _renderer.Compositor.NestedSceneEdited += OnSceneEdited;
+                _rendererKey = key;
             }
             _renderer.Render(_renderer.Compositor.EvaluateGraphics(scene.Scene.Start.Value + time));
             return _renderer.Snapshot();
@@ -462,6 +473,15 @@ internal sealed class RemotePlayback : IAsyncDisposable
         using (var image = Ref<Bitmap>.Create(bitmap))
             server.Publish(image, scene.ToneMapping, 0, playing, time.ToSeconds(), playbackId);
         FrameRendered?.Invoke(time, width, height);
+    }
+
+    // On the render thread.
+    private void DisposeRenderer()
+    {
+        if (_renderer is null) return;
+        _renderer.Compositor.NestedSceneEdited -= OnSceneEdited;
+        _renderer.Dispose();
+        _renderer = null;
     }
 
     public async ValueTask DisposeAsync()
@@ -477,6 +497,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
             scene = _scene.Scene;
         }
         scene.Edited -= OnSceneEdited;
+        scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
         _stop.Cancel();
         try { await _loop.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "A phone's playback did not stop cleanly."); }
@@ -487,11 +508,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
             if (server is not null) await server.DisposeAsync().ConfigureAwait(false);
         }
         finally { _streamGate.Release(); }
-        await RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            _renderer?.Dispose();
-            _renderer = null;
-        }).ConfigureAwait(false);
+        await RenderThread.Dispatcher.InvokeAsync(DisposeRenderer).ConfigureAwait(false);
         _stop.Dispose();
     }
 }
