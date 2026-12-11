@@ -280,6 +280,28 @@ public sealed class RemoteProjectCatalogTests
             Is.EquivalentTo(new[] { ("Original", 2), ("Copy", 2) }));
     }
 
+    [Test]
+    public async Task A_moved_project_keeps_its_ID_at_its_new_path()
+    {
+        var sources = new FakeSources();
+        Guid id = Guid.NewGuid();
+        string original = WriteProject("Original", id);
+        sources.Recent.Add(original);
+        using var catalog = new RemoteProjectCatalog(sources, TimeSpan.FromMilliseconds(20));
+        string listedId = (await catalog.ListAsync(CancellationToken.None)).Projects.Single().Id;
+
+        // The project is moved and opened from its new place; the old path stays in the recent list as missing.
+        string moved = WriteProject("Moved", id);
+        File.Delete(original);
+        sources.Recent.Insert(0, moved);
+        var projects = (await catalog.ListAsync(CancellationToken.None)).Projects;
+        Assert.Multiple(() =>
+        {
+            Assert.That(projects.Single(project => project.Path == moved).Id, Is.EqualTo(listedId));
+            Assert.That(projects.Single(project => project.Path == original).IsMissing, Is.True);
+        });
+    }
+
     [AvaloniaTest]
     public async Task A_phone_gets_the_list_only_with_the_projects_capability()
     {

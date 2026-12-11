@@ -207,9 +207,10 @@ internal sealed class RemoteProjectCatalog : IDisposable
                 (int threads, int unread) = details.IsMissing ? (0, 0) : await CountThreadsAsync(file, cancellationToken).ConfigureAwait(false);
                 string thumbnail = _sources.GetThumbnailPath(file);
                 string? version = details.IsMissing ? null : ThumbnailVersion(thumbnail);
-                // A copy of a project keeps its ID; the one that did not have it first is told apart by its path.
+                // A copy of a project keeps its ID; the one that did not have it first is told apart by its path. An
+                // owner whose file is gone (the project was moved) no longer holds the ID.
                 bool taken = _owners.TryGetValue(details.Id, out string? owner) && !PathComparer.Equals(owner, file)
-                             && listed.Contains(owner);
+                             && listed.Contains(owner) && File.Exists(owner);
                 string id = !taken && ids.Add(details.Id) ? details.Id : PathId(file);
                 if (id == details.Id)
                     _owners[id] = file;
