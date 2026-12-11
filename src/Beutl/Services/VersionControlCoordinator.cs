@@ -343,21 +343,7 @@ internal sealed partial class VersionControlCoordinator :
         IProgress<string>? progress,
         CancellationToken cancellationToken = default)
     {
-        return RunOnUiThreadAsync(async () =>
-        {
-            RemoteOpResult result;
-            using (OperationLease operation = await BeginOperationAsync(cancellationToken))
-            {
-                result = await GetTrackedBackend().PushAsync(progress, operation.CancellationToken);
-            }
-
-            if (result is RemoteOpResult.Success { PushUrls: { Count: > 0 } pushUrls })
-            {
-                PushSucceeded?.Invoke(this, new PushSucceededEventArgs(pushUrls));
-            }
-
-            return result;
-        });
+        return RunOnUiThreadAsync(() => RunPushCycleAsync(progress, cancellationToken));
     }
 
     public Task<RemoteOpResult> PullAsync(

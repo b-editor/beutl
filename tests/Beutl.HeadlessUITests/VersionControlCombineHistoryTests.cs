@@ -223,6 +223,130 @@ public class VersionControlCombineHistoryTests
             => (text.Length - text.Replace(part, string.Empty, StringComparison.Ordinal).Length) / part.Length;
     }
 
+    // Another copy combined the whole history into one snapshot and sent it. Pull takes it over in
+    // the pull's own close/reopen cycle, and the coordinator says so once.
+    [AvaloniaTest]
+    public async Task Pulling_a_history_another_copy_combined_reopens_the_project_and_notifies_once()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        (string projectRoot, string remoteRoot, string first) = await PrepareCombinedRemoteAsync(git, "version-control-adopt-pull");
+        TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
+        Project beforePull = TestShell.Project.CurrentProject.Value!;
+
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        RemoteOpResult result = await TestShell.VersionControl.PullAsync(progress: null, CancellationToken.None);
+        HeadlessTestHelpers.Settle();
+
+        string localMain = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
+        string remoteMain = (await RunGitAsync(git.GitPath, remoteRoot, "rev-parse", "main")).Trim();
+        string[] messages = notifications.All.Select(static notification => notification.Message).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result,
+                Is.TypeOf<RemoteOpResult.Success>(),
+                () => result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString());
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.Not.Null.And.Not.SameAs(beforePull));
+            Assert.That(localMain, Is.EqualTo(remoteMain));
+            Assert.That(messages, Is.EqualTo(new[] { Strings.VersionControl_CombinedHistoryAdopted }));
+            Assert.That(File.ReadAllText(Path.Combine(projectRoot, "notes.txt")), Is.EqualTo("note 1\n"));
+        });
+        string history = await RunGitAsync(git.GitPath, projectRoot, "rev-list", "HEAD");
+        Assert.That(history, Does.Not.Contain(first));
+    }
+
+    // A push that meets a combined history takes it over first and then sends the snapshot this copy
+    // still had, all in the one push.
+    [AvaloniaTest]
+    public async Task Pushing_onto_a_history_another_copy_combined_takes_it_over_and_sends_the_rest()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        (string projectRoot, string remoteRoot, string first) = await PrepareCombinedRemoteAsync(git, "version-control-adopt-push");
+        await File.WriteAllTextAsync(Path.Combine(projectRoot, "notes.txt"), "note 2\n");
+        await RunGitAsync(git.GitPath, projectRoot, "add", "notes.txt");
+        await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", "note 2");
+        TestShell.VersionControl.ConfirmPullAsync = _ => Task.FromResult(true);
+
+        using var tabCancellation = new CancellationTokenSource();
+        using IDisposable closing = TestShell.Project.CurrentProject.Subscribe(current =>
+        {
+            if (current is null)
+            {
+                tabCancellation.Cancel();
+            }
+        });
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        RemoteOpResult result = await TestShell.VersionControl.PushAsync(progress: null, tabCancellation.Token);
+        HeadlessTestHelpers.Settle();
+
+        string localMain = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
+        string remoteMain = (await RunGitAsync(git.GitPath, remoteRoot, "rev-parse", "main")).Trim();
+        string remoteHistory = await RunGitAsync(git.GitPath, remoteRoot, "rev-list", "--all");
+        string[] messages = notifications.All.Select(static notification => notification.Message).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tabCancellation.IsCancellationRequested, Is.True, "The close did not cancel the tab's token.");
+            Assert.That(
+                result,
+                Is.TypeOf<RemoteOpResult.Success>(),
+                () => result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString());
+            Assert.That(remoteMain, Is.EqualTo(localMain));
+            Assert.That(remoteHistory, Does.Not.Contain(first));
+            Assert.That(
+                messages,
+                Is.EqualTo(new[] { string.Format(Strings.VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat, 1) }));
+        });
+    }
+
+    // Pushes the project's two notes to a bare remote, then has another clone combine that whole
+    // history into one root and force-push it. Returns the project's first snapshot, which the
+    // combined history no longer has.
+    private static async Task<(string ProjectRoot, string RemoteRoot, string First)> PrepareCombinedRemoteAsync(
+        RealGitScope git,
+        string name)
+    {
+        Project project = await git.CreateProjectAsync(name, "Adopt");
+        string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
+        string first = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
+        for (int index = 0; index < 2; index++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(projectRoot, "notes.txt"), $"note {index}\n");
+            await RunGitAsync(git.GitPath, projectRoot, "add", "notes.txt");
+            await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", $"note {index}");
+        }
+
+        string remoteRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, name + "-remote.git");
+        await RunGitAsync(git.GitPath, projectRoot, "init", "--bare", "-b", "main", remoteRoot);
+        await TestShell.VersionControl.SetRemoteAsync(GitRemoteUrl.Parse(remoteRoot), null, CancellationToken.None);
+        Assert.That(await TestShell.VersionControl.PushAsync(progress: null), Is.TypeOf<RemoteOpResult.Success>());
+
+        string peerRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, name + "-peer");
+        await RunGitAsync(git.GitPath, projectRoot, "clone", remoteRoot, peerRoot);
+        string combinedFrom = (await RunGitAsync(git.GitPath, peerRoot, "rev-parse", "HEAD")).Trim();
+        string tree = (await RunGitAsync(git.GitPath, peerRoot, "rev-parse", "HEAD^{tree}")).Trim();
+        string root = (await RunGitAsync(
+            git.GitPath,
+            peerRoot,
+            "-c",
+            "user.name=Peer",
+            "-c",
+            "user.email=peer@example.invalid",
+            "commit-tree",
+            tree,
+            "-m",
+            "Combined history up to 2026-12-11",
+            "-m",
+            $"{GitCliVersionControlService.CombinedHistoryTrailerKey}: {combinedFrom}")).Trim();
+        await RunGitAsync(git.GitPath, peerRoot, "push", "--force", "origin", $"{root}:refs/heads/main");
+        return (projectRoot, remoteRoot, first);
+    }
+
     [AvaloniaTest]
     public async Task The_history_list_frames_the_combined_rows_and_a_click_moves_the_boundary()
     {

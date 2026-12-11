@@ -9,9 +9,12 @@ internal partial class VersionControlCoordinator
     private const string PullProjectChangedMessage =
         "The open project changed while the pull was being prepared.";
 
+    // With adoptOnly, the cycle only takes over a history another copy combined, as a push that met
+    // it needs; any other preflight result comes back as Diverged without a transition.
     private async Task<RemoteOpResult> RunPullCycleAsync(
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool adoptOnly = false)
     {
         CancellationTokenSource? confirmationCancellation = null;
         try
@@ -19,7 +22,7 @@ internal partial class VersionControlCoordinator
             confirmationCancellation =
                 CreateProjectServiceEpochCancellation(cancellationToken);
             RemoteOpResult? preliminaryResult =
-                await RunPullPreflightCycleAsync(progress, confirmationCancellation.Token);
+                await RunPullPreflightCycleAsync(progress, adoptOnly, confirmationCancellation.Token);
             if (preliminaryResult is not null)
             {
                 return preliminaryResult;
@@ -64,7 +67,7 @@ internal partial class VersionControlCoordinator
         try
         {
             progress?.Report(Strings.VersionControl_Pulling);
-            return await RunPullMutationCycleAsync(progress, cancellationToken);
+            return await RunPullMutationCycleAsync(progress, adoptOnly, cancellationToken);
         }
         catch (ObjectDisposedException ex)
         {
@@ -94,6 +97,7 @@ internal partial class VersionControlCoordinator
     // operation gate.
     private async Task<RemoteOpResult?> RunPullPreflightCycleAsync(
         IProgress<string>? progress,
+        bool adoptOnly,
         CancellationToken cancellationToken)
     {
         using OperationLease operation = await BeginOperationAsync(
@@ -117,6 +121,11 @@ internal partial class VersionControlCoordinator
                     originalHead,
                     cancellationToken,
                     progress);
+                if (adoptOnly && preflight.Adoption is null)
+                {
+                    return NotAdoptable(preflight);
+                }
+
                 return preflight.Result is RemoteOpResult.Success
                        && preflight.RequiresTransition
                     ? null
@@ -129,6 +138,7 @@ internal partial class VersionControlCoordinator
     // gate.
     private async Task<RemoteOpResult> RunPullMutationCycleAsync(
         IProgress<string>? progress,
+        bool adoptOnly,
         CancellationToken cancellationToken)
     {
         ThrowIfOperationUnavailable(lifecycle: true);
@@ -165,6 +175,7 @@ internal partial class VersionControlCoordinator
                     projectFile,
                     transition,
                     progress,
+                    adoptOnly,
                     cancellationToken),
                 cancellationToken);
         }
@@ -180,6 +191,7 @@ internal partial class VersionControlCoordinator
         string projectFile,
         ProjectService.ProjectTransitionScope transition,
         IProgress<string>? progress,
+        bool adoptOnly,
         CancellationToken cancellationToken)
     {
         if (Workspace.FindOverlappingLoadedProject() is not null)
@@ -208,6 +220,22 @@ internal partial class VersionControlCoordinator
             originalHead,
             cancellationToken,
             progress);
+        if (preflight.Adoption is { } adoption)
+        {
+            return await AdoptCombinedHistoryWithinTransactionAsync(
+                service,
+                adoption,
+                projectFile,
+                transition,
+                progress,
+                cancellationToken);
+        }
+
+        if (adoptOnly)
+        {
+            return NotAdoptable(preflight);
+        }
+
         if (preflight.Result is not RemoteOpResult.Success
             || !preflight.RequiresTransition
             || preflight.UpstreamCommit is not { } upstreamCommit)
