@@ -78,8 +78,8 @@ The preview's peer connection has a negotiated, reliable and ordered DataChannel
 viewer replaces the peer, and with it the channel, which ends that transport.
 
 The phone opens that peer connection for a project with `preview/offer` (see [Playback](#playback-playback)): the
-offer, the answer and the ICE candidates travel on this channel, so no pairing code or Beutl Web preview room is
-involved. The Mobile Preview tab's stream, which a browser joins with a pairing code, has the same channel.
+offer, the answer and the ICE candidates travel on the phone's remote-control session, over the relay until this
+channel is open, so no pairing code or Beutl Web preview room is involved. The Mobile Preview tab's stream, which a browser joins with a pairing code, has the same channel.
 
 ## Keys
 

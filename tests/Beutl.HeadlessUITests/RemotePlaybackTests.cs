@@ -252,6 +252,63 @@ public sealed class RemotePlaybackTests
     }
 
     [AvaloniaTest]
+    public async Task A_request_that_was_still_finding_the_scene_when_the_phone_left_does_not_play_the_ended_playback()
+    {
+        var (project, _, _) = await TestShell.OpenNewSceneAsync("remote-leave-play", 160, 90, duration: MediaTime.FromSeconds(5));
+        try
+        {
+            await using var harness = await Harness.StartAsync(_directory, gated: true);
+            string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
+            await harness.OpenAsync(id);
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.State, new RemotePlaybackParams(id));
+            var gate = harness.Gate!;
+            gate.Hold();
+            var play = harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
+            await gate.Entered.Task.WaitAsync(RemoteTestPhone.Timeout);
+
+            await harness.CloseAsync(id);
+            gate.Release();
+
+            Assert.That(await CodeOfAsync(play), Is.EqualTo(RemoteErrorCodes.ProjectNotOpen));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Shortening_the_scene_moves_the_paused_playhead_to_its_new_last_frame()
+    {
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-shorten", 160, 90, duration: MediaTime.FromSeconds(5));
+        try
+        {
+            await using var harness = await Harness.StartAsync(_directory);
+            string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
+            await harness.OpenAsync(id);
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
+            var playback = harness.Service.Playbacks!.Active.Single();
+            var frames = new ConcurrentQueue<(MediaTime Time, int Width, int Height)>();
+            playback.FrameRendered += (time, width, height) => frames.Enqueue((time, width, height));
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 4.0));
+            await WaitForFrameAsync(frames, frame => frame.Time == MediaTime.FromSeconds(4));
+
+            scene.Duration.Value = MediaTime.FromSeconds(2);
+
+            var last = MediaTime.FromFrames(59, new Rational(30));
+            var change = await harness.WaitForChangeAsync(state => state.Duration == 2.0);
+            Assert.That(change.Position, Is.EqualTo(last.ToSeconds()).Within(1e-9));
+            await WaitForFrameAsync(frames, frame => frame.Time == last);
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Resizing_the_scene_streams_the_paused_picture_at_the_new_size()
     {
         var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-resize", 160, 90, duration: MediaTime.FromSeconds(5));

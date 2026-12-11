@@ -139,6 +139,11 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
         }
         if (existing is not null)
         {
+            // The phone may have left the project, or the desktop closed it, while the scene was looked up.
+            bool current;
+            lock (_gate) current = _playbacks.TryGetValue((session, projectId), out var now) && now == existing;
+            if (!current)
+                throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The playback ended meanwhile.");
             if (existing.ScenePath != scene.Path || scenePath is not null) existing.SetScene(scene);
             return existing;
         }

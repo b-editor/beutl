@@ -58,6 +58,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
         _acceptDataChannel = acceptDataChannel;
         scene.Scene.Edited += OnSceneEdited;
         scene.Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
+        scene.Scene.Duration.ValueChanged += OnDurationChanged;
         _loop = Task.Run(RunAsync);
     }
 
@@ -86,8 +87,10 @@ internal sealed class RemotePlayback : IAsyncDisposable
             {
                 _scene.Scene.Edited -= OnSceneEdited;
                 _scene.Scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
+                _scene.Scene.Duration.ValueChanged -= OnDurationChanged;
                 scene.Scene.Edited += OnSceneEdited;
                 scene.Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
+                scene.Scene.Duration.ValueChanged += OnDurationChanged;
                 _playing = false;
                 _anchor = MediaTime.Zero;
                 _playbackId++;
@@ -303,6 +306,9 @@ internal sealed class RemotePlayback : IAsyncDisposable
     // The resolutions the phone chooses from changed, and a paused stream shows the resized picture.
     private void OnFrameSizeChanged(object? sender, PropertyValueChangedEventArgs<PixelSize> e) => Changed();
 
+    // A shorter scene can end before the paused playhead, which then shows its new last frame.
+    private void OnDurationChanged(object? sender, PropertyValueChangedEventArgs<MediaTime> e) => Changed();
+
     private void Wake()
     {
         try
@@ -350,7 +356,11 @@ internal sealed class RemotePlayback : IAsyncDisposable
 
     private MediaTime PositionLocked()
     {
-        if (!_playing) return _anchor;
+        if (!_playing)
+        {
+            var last = LastFrameLocked();
+            return _anchor > last ? last : _anchor;
+        }
         var position = _anchor + MediaTime.FromSeconds((_clock.Elapsed - _anchorClock).TotalSeconds);
         var end = LastFrameLocked();
         return position > end ? end : position;
@@ -498,6 +508,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
         }
         scene.Edited -= OnSceneEdited;
         scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
+        scene.Duration.ValueChanged -= OnDurationChanged;
         _stop.Cancel();
         try { await _loop.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "A phone's playback did not stop cleanly."); }
