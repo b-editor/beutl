@@ -71,37 +71,36 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
 
         async Task<ExportVideoResponse> EncodeWithAsync(ControllableEncodingExtension encoder)
         {
-            using var output = new StagedOutputFile(outputPath) { KeepsUnpublishedOutput = true };
-            EncodingController controller = encoder.CreateController(output.TemporaryPath);
-            List<string> warnings = ConfigureController(controller, scene, frameRate, normalizedSampleRate, crf, bitrate);
-            // Like the editor's output panel, write only what the format holds: an audio-only file (.mp3, .wav)
-            // neither renders frames nor needs the video sources.
-            bool videoEnabled = controller.IsVideoEnabled;
-            bool audioEnabled = controller.IsAudioEnabled;
-            if (videoEnabled)
-            {
-                // Scene3DRenderNode silently renders nothing without a 3D-capable context, so exporting
-                // would succeed with the 3D layers missing; fail up front like render_still does.
-                await StillRenderer.ThrowIfGpuContextUnavailableAsync(scene, null, cancellationToken).ConfigureAwait(false);
-            }
-
-            await ThrowIfExportSourcesMissingAsync(scene, frameRate, videoEnabled, audioEnabled, cancellationToken).ConfigureAwait(false);
-
+            List<string> warnings = [];
+            int requestedAudioBitrate = 0;
+            long totalProgress = 0;
             var graphWarnings = new List<string>();
             var seenGraphWarnings = new HashSet<string>(StringComparer.Ordinal);
             var graphWarningsLock = new object();
             // The snapshot is not edited while it exports, so it is walked for its graphs once.
             IReadOnlyList<(EngineObject Owner, GraphModel Root)>? graphRoots = null;
-            using var providers = ExportMediaProviders.Create(
-                scene, fonts,
-                videoEnabled,
-                audioEnabled,
-                normalizedScale,
-                frameRate,
-                normalizedSampleRate,
-                controller.AudioSettings.GetChannelLayout(),
-                decoders: decoders,
-                onFrameRendered: renderedScene =>
+            var job = new ExportJob(scene, fonts, decoders)
+            {
+                FrameRate = frameRate,
+                SampleRate = normalizedSampleRate,
+                RenderScale = normalizedScale,
+                PrepareAsync = async (controller, token) =>
+                {
+                    warnings = ConfigureController(controller, scene, frameRate, normalizedSampleRate, crf, bitrate);
+                    requestedAudioBitrate = controller.AudioSettings.Bitrate.Value;
+                    // Like the editor's output panel, write only what the format holds: an audio-only file
+                    // (.mp3, .wav) neither renders frames nor needs the video sources.
+                    if (controller.IsVideoEnabled)
+                    {
+                        // Scene3DRenderNode silently renders nothing without a 3D-capable context, so exporting
+                        // would succeed with the 3D layers missing; fail up front like render_still does.
+                        await StillRenderer.ThrowIfGpuContextUnavailableAsync(scene, null, token).ConfigureAwait(false);
+                    }
+
+                    await ThrowIfExportSourcesMissingAsync(
+                        scene, frameRate, controller.IsVideoEnabled, controller.IsAudioEnabled, token).ConfigureAwait(false);
+                },
+                OnFrameRendered = renderedScene =>
                 {
                     graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(renderedScene);
                     IReadOnlyList<string> failures = NodeGraphDiagnostics.CollectRenderFailures(graphRoots);
@@ -116,54 +115,60 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                         }
                     }
                 },
-                sdrOutputColorSpace: controller.PreferredSdrFrameColorSpace);
-            IFrameProvider frameProvider = providers.FrameProvider;
-            ISampleProvider sampleProvider = providers.SampleProvider;
-            long totalProgress = videoEnabled ? frameProvider.FrameCount : ToMilliseconds(scene.Duration.Value);
-            // Both signals come before the encoder gets what they name, so not even the last one is the end.
-            IObservable<long> progress = videoEnabled
-                ? providers.FrameProgress.Select(time => time.ToFrame(frameRate, MidpointRounding.AwayFromZero))
-                : providers.SampleProgress.Select(ToMilliseconds);
-            using IDisposable progressSubscription = onProgress is null
-                ? Disposable.Empty
-                : progress.Subscribe(done => onProgress(Math.Max(0, Math.Min(done, totalProgress - 1)), totalProgress));
+                ObserveProgress = (providers, controller) =>
+                {
+                    bool videoEnabled = controller.IsVideoEnabled;
+                    totalProgress = videoEnabled ? providers.FrameProvider.FrameCount : ToMilliseconds(scene.Duration.Value);
+                    if (onProgress is null)
+                    {
+                        return Disposable.Empty;
+                    }
 
-            int requestedAudioBitrate = controller.AudioSettings.Bitrate.Value;
-            await controller.Encode(frameProvider, sampleProvider, cancellationToken).ConfigureAwait(false);
-            if (controller.AudioSettings.Bitrate.Value > requestedAudioBitrate && requestedAudioBitrate > 0)
-                warnings.Add($"The audio encoder raised the bitrate from {requestedAudioBitrate} to {controller.AudioSettings.Bitrate.Value} bit/s for {controller.AudioSettings.Channels.Value} channels.");
-            if (encoder is AVFEncodingExtension
-                && bitrate is int requestedBitrate
-                && CreateAvFoundationBitrateWarning(
-                    output.TemporaryPath,
-                    scene.Duration.Value,
-                    requestedBitrate,
-                    controller.AudioSettings.Bitrate.Value > 0
-                        ? controller.AudioSettings.Bitrate.Value
-                        : null) is { } bitrateWarning)
-            {
-                warnings.Add(bitrateWarning);
-            }
+                    long total = totalProgress;
+                    // Both signals come before the encoder gets what they name, so not even the last one is the end.
+                    IObservable<long> progress = videoEnabled
+                        ? providers.FrameProgress.Select(time => time.ToFrame(frameRate, MidpointRounding.AwayFromZero))
+                        : providers.SampleProgress.Select(ToMilliseconds);
+                    return progress.Subscribe(done => onProgress(Math.Max(0, Math.Min(done, total - 1)), total));
+                },
+                AfterEncode = (controller, stagedPath) =>
+                {
+                    if (controller.AudioSettings.Bitrate.Value > requestedAudioBitrate && requestedAudioBitrate > 0)
+                        warnings.Add($"The audio encoder raised the bitrate from {requestedAudioBitrate} to {controller.AudioSettings.Bitrate.Value} bit/s for {controller.AudioSettings.Channels.Value} channels.");
+                    if (encoder is AVFEncodingExtension
+                        && bitrate is int requestedBitrate
+                        && CreateAvFoundationBitrateWarning(
+                            stagedPath,
+                            scene.Duration.Value,
+                            requestedBitrate,
+                            controller.AudioSettings.Bitrate.Value > 0
+                                ? controller.AudioSettings.Bitrate.Value
+                                : null) is { } bitrateWarning)
+                    {
+                        warnings.Add(bitrateWarning);
+                    }
 
-            lock (graphWarningsLock)
-            {
-                warnings.AddRange(graphWarnings);
-            }
+                    lock (graphWarningsLock)
+                    {
+                        warnings.AddRange(graphWarnings);
+                    }
+                },
+            };
 
-            output.Commit(controller.OutputFiles, cancellationToken);
+            ExportJobResult result = await job.RunAsync(encoder, outputPath, cancellationToken).ConfigureAwait(false);
             onProgress?.Invoke(totalProgress, totalProgress);
-            AudioLoudnessReadings? audio = audioEnabled && sampleProvider.SampleCount > 0
+            AudioLoudnessReadings? audio = result.AudioEnabled && result.SampleCount > 0
                 ? MeasureExportedAudio(outputPath, warnings, cancellationToken)
                 : null;
             return new ExportVideoResponse(
                 outputPath,
-                frameProvider.FrameCount,
-                sampleProvider.SampleCount,
+                result.FrameCount,
+                result.SampleCount,
                 scene.Duration.Value.ToTimeSpan().ToString("c"),
                 GetEncoderName(encoder),
                 warnings)
             {
-                AudioChannels = controller.AudioSettings.Channels.Value,
+                AudioChannels = result.Controller.AudioSettings.Channels.Value,
                 AudioIntegratedLufs = audio?.IntegratedLufs,
                 AudioTruePeakDbtp = audio?.TruePeakDbtp,
             };
