@@ -318,8 +318,9 @@ public partial class MenuBarViewModel
     // is not a ProjectItem, so reading it as one fails; it opens as it does from the recent projects.
     internal async Task OpenRecentFileCoreAsync(string file)
     {
+        // Not through OpenRecentProject: as an async command it skips a call while an earlier open is running.
         if (IsProjectFile(file))
-            await OpenRecentProject.ExecuteAsync(file);
+            await _projectService.OpenProject(file);
         else
             OpenFileCore(file);
     }
