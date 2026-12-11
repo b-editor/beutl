@@ -69,12 +69,24 @@ public partial class GraphEditorView
         AsyncCommand("undo", Strings.Undo, WithCommand(Key.Z, optional: WithoutShift),
             (_, model, _) => ((IUndoRedoEditorContext)model.EditorContext).UndoAsync().AsTask(),
             canExecute: model => model.EditorContext is IUndoRedoEditorContext),
-        AsyncCommand("redo", Strings.Redo, WithCommand(Key.Z, Shift, AllModifiers),
+        AsyncCommand("redo", Strings.Redo, RedoGestures(),
             (_, model, _) => ((IUndoRedoEditorContext)model.EditorContext).RedoAsync().AsTask(),
             canExecute: model => model.EditorContext is IUndoRedoEditorContext)
     ];
 
     private bool IsGraphGestureActive => _interactionPointer != null || ControlPointMoveState != null;
+
+    // Windows and Linux redo with Ctrl+Y too, so the main window's key does the graph's redo here.
+    private static ContextCommandKeyGesture[] RedoGestures()
+    {
+        string ctrlY = new KeyGesture(Key.Y, KeyModifiers.Control).ToString();
+        return
+        [
+            .. WithCommand(Key.Z, Shift, AllModifiers),
+            new ContextCommandKeyGesture(ctrlY, OSPlatform.Windows),
+            new ContextCommandKeyGesture(ctrlY, OSPlatform.Linux)
+        ];
+    }
 
     private static ContextCommandKeyGesture[] FitAllGestures()
     {
