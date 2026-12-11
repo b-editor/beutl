@@ -15,6 +15,7 @@ internal sealed partial class GitCliVersionControlService
     internal const string CombinedHistoryTrailerKey = "Beutl-History-Combined";
     internal const string CombineBackupRefPrefix = "refs/beutl/combine-backup/";
     internal const string CombineRemoteTagRefPrefix = "refs/beutl/combine-remote/tags/";
+    internal const string CombinePendingRefPrefix = "refs/beutl/combine-pending/";
     private const string CombineJournalGitPath = "beutl/combine-history.json";
     private const string CombineObjectsGitPath = "beutl/combine-objects";
 
@@ -79,9 +80,10 @@ internal sealed partial class GitCliVersionControlService
         long freed = plan.HasChanges
             ? await EstimateFreedLfsBytesAsync(context, cancellationToken).ConfigureAwait(false)
             : 0;
+        // The plan holds the full id an abbreviated one resolved to.
         return new CombineHistoryPreview(
-            sha,
-            DateTimeOffset.FromUnixTimeSeconds(context.Graph[sha].CommitterTime),
+            plan.BaseCommit,
+            DateTimeOffset.FromUnixTimeSeconds(context.Graph[plan.BaseCommit].CommitterTime),
             plan.CombinedSnapshotCount,
             freed,
             plan.RemovedTagNames,
@@ -126,17 +128,24 @@ internal sealed partial class GitCliVersionControlService
                 plan.Roots.Concat(plan.Rewritten),
                 cancellationToken)
             .ConfigureAwait(false);
+        var rootIds = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string root in plan.Roots)
         {
             byte[] content = CreateCombinedRootCommit(raw[root], root);
             string id = HashGitObject("commit", content, sha256);
             commitObjects.Add((id, content));
-            rewrites[root] = id;
+            rootIds[root] = id;
         }
 
         foreach ((string commit, string root) in plan.CombinedInto)
         {
-            rewrites[commit] = rewrites[root];
+            rewrites[commit] = rootIds[root];
+        }
+
+        // A root of its own wins over the range that took its commit, so its ref keeps its files.
+        foreach ((string root, string id) in rootIds)
+        {
+            rewrites[root] = id;
         }
 
         RewriteCommits(plan.Rewritten, context.Graph, raw, rewrites, commitObjects, sha256);
@@ -170,7 +179,7 @@ internal sealed partial class GitCliVersionControlService
             string.Equals(reference.Name, context.Head.RefName, StringComparison.Ordinal));
         var journal = new CombineHistoryJournal
         {
-            BaseCommit = sha,
+            BaseCommit = plan.BaseCommit,
             CheckedOutRef = current.Name,
             CheckedOutOld = current.Value,
             CheckedOutNew = NewValue(current)!,
@@ -205,8 +214,14 @@ internal sealed partial class GitCliVersionControlService
             }
         }
 
-        // The journal is written first, so a crash after the refs moved still leaves it. The
-        // transaction is atomic: when it fails, no ref moved and the journal goes.
+        // No local ref reaches a rewritten tip only origin has, so a pending ref keeps it from
+        // being collected until its push succeeds.
+        foreach (CombineHistoryPush push in journal.Pushes.Where(static push => push.New is not null))
+        {
+            transaction.Append(CultureInfo.InvariantCulture, $"update {CombinePendingRefPrefix}{push.TrackingRef} {push.New}\n");
+        }
+
+        // The journal is written first, so a crash after the refs moved still leaves it.
         await journal.SaveAsync(journalPath).ConfigureAwait(false);
         try
         {
@@ -219,7 +234,15 @@ internal sealed partial class GitCliVersionControlService
         }
         catch
         {
-            File.Delete(journalPath);
+            // A failure can come after the transaction committed, such as a timeout while a hook
+            // runs. The journal goes only when the checked-out branch shows it did not.
+            string? value = await TryResolveRefAsync(repository, runner, current.Name, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (string.Equals(value, current.Value, StringComparison.Ordinal))
+            {
+                File.Delete(journalPath);
+            }
+
             throw;
         }
 
@@ -366,9 +389,25 @@ internal sealed partial class GitCliVersionControlService
                         push.RemoteRef));
                 }
 
+                // Only commits added on top are carried over. A branch reset to something else is the
+                // user's to look at, so the journal stays and the combine reports it.
+                if (!await IsAncestorAsync(repository, runner, push.Old, current, cancellationToken).ConfigureAwait(false))
+                {
+                    return new RemoteOpResult.Failed(string.Format(
+                        CultureInfo.CurrentCulture,
+                        Strings.VersionControl_CombineHistoryRemoteChangedFormat,
+                        push.RemoteRef));
+                }
+
                 push.New = await RewriteMovedBranchAsync(repository, runner, journal, current, cancellationToken)
                     .ConfigureAwait(false);
                 push.Old = current;
+                await runner.RunAsync(
+                        repository,
+                        ["update-ref", CombinePendingRefPrefix + push.TrackingRef, push.New],
+                        GitCommandOptions.Local,
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -388,6 +427,8 @@ internal sealed partial class GitCliVersionControlService
                 .. s_lfsUploadAgentOverrides,
                 "push",
                 "--progress",
+                // Only the journaled ref goes, whatever push.followTags says.
+                "--no-follow-tags",
                 $"--force-with-lease={push.RemoteRef}:{push.Old}",
                 "origin",
                 push.New is null ? $":{push.RemoteRef}" : $"{push.New}:{push.RemoteRef}",
@@ -424,12 +465,16 @@ internal sealed partial class GitCliVersionControlService
                 return MapRemoteFailure(ex);
             }
 
+            string pending = CombinePendingRefPrefix + push.TrackingRef;
             await runner.RunAsync(
                     repository,
-                    push.New is null
-                        ? ["update-ref", "-d", push.TrackingRef]
-                        : ["update-ref", push.TrackingRef, push.New],
-                    GitCommandOptions.Local,
+                    ["update-ref", "--stdin"],
+                    GitCommandOptions.Local with
+                    {
+                        StandardInput = push.New is null
+                            ? $"delete {push.TrackingRef}\n"
+                            : $"update {push.TrackingRef} {push.New}\ndelete {pending}\n",
+                    },
                     CancellationToken.None)
                 .ConfigureAwait(false);
             push.Done = true;
@@ -478,7 +523,7 @@ internal sealed partial class GitCliVersionControlService
     {
         GitCommandResult privateRefs = await runner.RunAsync(
                 repository,
-                ["for-each-ref", "--format=%(refname)", CombineBackupRefPrefix, CombineRemoteTagRefPrefix],
+                ["for-each-ref", "--format=%(refname)", CombineBackupRefPrefix, CombineRemoteTagRefPrefix, CombinePendingRefPrefix],
                 GitCommandOptions.Local,
                 CancellationToken.None)
             .ConfigureAwait(false);
@@ -528,8 +573,11 @@ internal sealed partial class GitCliVersionControlService
 
         try
         {
+            // A store set with lfs.storage can be shared with other repositories, whose media a
+            // prune here would delete; only the repository's own store is pruned.
             if (await IsLfsInstalledForRepositoryAsync(repository, runner, CancellationToken.None)
-                    .ConfigureAwait(false))
+                    .ConfigureAwait(false)
+                && !await HasSharedLfsStorageAsync(repository, runner).ConfigureAwait(false))
             {
                 await runner.RunAsync(
                         repository,
@@ -611,6 +659,8 @@ internal sealed partial class GitCliVersionControlService
                     cancellationToken)
                 .ConfigureAwait(false)).Stdout.Trim();
         CombineHistoryPlan plan = CombineHistoryPlan.Create(graph, refs, head.RefName, resolved);
+        await EnsureNoMovedBranchInOtherWorktreeAsync(repository, runner, plan, head, cancellationToken)
+            .ConfigureAwait(false);
         return new CombineContext(repository, runner, hasOrigin, head, refs, graph, plan);
     }
 
@@ -633,22 +683,32 @@ internal sealed partial class GitCliVersionControlService
                 GitCommandOptions.Local,
                 cancellationToken)
             .ConfigureAwait(false);
-        var refs = new List<CombineRef>();
-        foreach (string line in result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-        {
-            string[] fields = line.TrimEnd('\r').Split('\0');
-            if (fields.Length != 6 || fields[5].Length > 0)
-            {
-                // origin/HEAD and other symbolic refs follow the ref they name.
-                continue;
-            }
+        // origin/HEAD and other symbolic refs follow the ref they name, so they are left out.
+        string[][] records = result.Stdout
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(static line => line.TrimEnd('\r').Split('\0'))
+            .Where(static fields => fields.Length == 6 && fields[5].Length == 0)
+            .ToArray();
 
+        // %(*objecttype) peels a tag of a tag down to its commit too, so whether a tag points at a
+        // commit itself is read from the tag object's own type header.
+        IReadOnlyDictionary<string, byte[]> tagObjects = await ReadRawObjectsAsync(
+                repository,
+                runner,
+                records.Where(static fields => fields[2] == "tag").Select(static fields => fields[1]),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        var refs = new List<CombineRef>();
+        foreach (string[] fields in records)
+        {
             string name = fields[0];
             string value = fields[1];
             string? commit = fields[2] switch
             {
                 "commit" => value,
-                "tag" when fields[4] == "commit" => fields[3],
+                "tag" when tagObjects.TryGetValue(value, out byte[]? tag) && GetTagTargetType(tag) == "commit"
+                    => PeelTagObject(tag),
                 _ => null,
             };
             if (commit is null)
@@ -1051,6 +1111,55 @@ internal sealed partial class GitCliVersionControlService
         }
     }
 
+    // Moving a branch another worktree has checked out would leave that worktree's index and files
+    // on the old commit, so its status would show changes nobody made.
+    private static async Task EnsureNoMovedBranchInOtherWorktreeAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        CombineHistoryPlan plan,
+        CheckedOutBranchTip head,
+        CancellationToken cancellationToken)
+    {
+        GitCommandResult result = await runner.RunAsync(
+                repository,
+                ["worktree", "list", "--porcelain"],
+                GitCommandOptions.Local,
+                cancellationToken)
+            .ConfigureAwait(false);
+        HashSet<string> checkedOut = result.Stdout
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(static line => line.StartsWith("branch ", StringComparison.Ordinal))
+            .Select(static line => line["branch ".Length..])
+            .Where(name => !string.Equals(name, head.RefName, StringComparison.Ordinal))
+            .ToHashSet(StringComparer.Ordinal);
+        if (plan.TouchedRefs.FirstOrDefault(reference =>
+                reference.Kind == CombineRefKind.LocalBranch && checkedOut.Contains(reference.Name)) is { } busy)
+        {
+            throw new InvalidOperationException(string.Format(
+                CultureInfo.CurrentCulture,
+                Strings.VersionControl_CombineHistoryOtherWorktreeFormat,
+                GetBranchShortName(busy.Name)));
+        }
+    }
+
+    private static async Task<bool> HasSharedLfsStorageAsync(RepositoryInfo repository, IGitCliRunner runner)
+    {
+        try
+        {
+            GitCommandResult result = await runner.RunAsync(
+                    repository,
+                    ["config", "--get", "lfs.storage"],
+                    GitCommandOptions.Local,
+                    CancellationToken.None)
+                .ConfigureAwait(false);
+            return result.Stdout.Trim().Length > 0;
+        }
+        catch (GitOperationException ex) when (ex.ExitCode == 1)
+        {
+            return false;
+        }
+    }
+
     internal static string HashGitObject(string type, byte[] content, bool sha256)
     {
         byte[] header = Encoding.ASCII.GetBytes($"{type} {content.Length.ToString(CultureInfo.InvariantCulture)}\0");
@@ -1108,6 +1217,20 @@ internal sealed partial class GitCliVersionControlService
         ReadOnlySpan<byte> message = tag.AsSpan(messageStart);
         output.AddRange(message[..FindTagSignature(message)]);
         return [.. output];
+    }
+
+    private static string? GetTagTargetType(byte[] tag)
+    {
+        (List<Range> headers, _) = SplitObject(tag);
+        foreach (Range line in headers)
+        {
+            if (StartsWith(tag, line, "type "))
+            {
+                return Encoding.ASCII.GetString(tag.AsSpan(line)["type ".Length..]);
+            }
+        }
+
+        return null;
     }
 
     private static string PeelTagObject(byte[] tag)

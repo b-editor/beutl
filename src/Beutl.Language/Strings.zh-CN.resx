@@ -3110,6 +3110,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_CombineHistoryEnclosingRepository" xml:space="preserve">
     <value>此项目位于包含其他文件的仓库中，因此无法合并历史。</value>
   </data>
+  <data name="VersionControl_CombineHistoryOtherWorktreeFormat" xml:space="preserve">
+    <value>{0} 已在另一个工作树中检出，因此无法合并历史。</value>
+  </data>
   <data name="VersionControl_CombineHistoryOriginMissing" xml:space="preserve">
     <value>发送前远程已被删除。</value>
   </data>

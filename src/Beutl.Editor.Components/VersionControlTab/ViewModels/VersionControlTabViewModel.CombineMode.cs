@@ -42,6 +42,13 @@ internal partial class VersionControlTabViewModel
             return;
         }
 
+        // Already in the mode, the menu item only moves the boundary, and on the same row keeps the preview.
+        if (IsCombining.Value)
+        {
+            MoveCombineBoundary(row);
+            return;
+        }
+
         _combineFetched = false;
         _combinePreview = null;
         _combineBranch = _currentBranch;
@@ -87,6 +94,17 @@ internal partial class VersionControlTabViewModel
         CombineTagsText.Value = string.Empty;
         UpdateCombineRows();
         UpdateCanConfirmCombine();
+    }
+
+    // Esc or Cancel. The rows clicked in the mode moved the selection without loading its changes,
+    // so the change list follows the selection again.
+    private void CancelCombine()
+    {
+        LeaveCombineMode();
+        if (SelectedCommit.Value is { } selected)
+        {
+            SelectCommitChanges(selected);
+        }
     }
 
     private async Task ConfirmCombineAsync()
@@ -137,7 +155,9 @@ internal partial class VersionControlTabViewModel
         }
         catch (OperationCanceledException)
         {
-            return;
+            // A newer pick or leaving the mode cancelled it, which the generation check below ignores.
+            // Otherwise, such as when the coordinator stopped it, the preview is gone and Combine
+            // stays disabled until another pick.
         }
         catch (Exception ex)
         {

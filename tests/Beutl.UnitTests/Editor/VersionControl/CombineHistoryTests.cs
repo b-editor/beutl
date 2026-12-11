@@ -16,7 +16,7 @@ public sealed class CombineHistoryTests : RealGitTestRepository
         string oldTipTree = await RevParseAsync("HEAD^{tree}");
         using GitCliVersionControlService service = CreateService();
 
-        CombineHistoryPreview preview = await PreviewAsync(service, commits[2]);
+        CombineHistoryPreview preview = await PreviewAsync(service, commits[2][..10]);
         Assert.That(await CombineAndPublishAsync(service, commits[2]), Is.TypeOf<RemoteOpResult.Success>());
 
         string root = await RevParseAsync("HEAD~2");
@@ -24,6 +24,8 @@ public sealed class CombineHistoryTests : RealGitTestRepository
         {
             Assert.That(preview.CombinedSnapshotCount, Is.EqualTo(3));
             Assert.That(preview.HasChanges, Is.True);
+            // An abbreviated id resolves to the full one.
+            Assert.That(preview.BaseCommit, Is.EqualTo(commits[2]));
             Assert.That(await GitAsync("rev-list", "--count", "HEAD"), Is.EqualTo("3"));
             Assert.That(await GitAsync("rev-list", "--parents", "-n", "1", root), Is.EqualTo(root));
             Assert.That(await RevParseAsync(root + "^{tree}"), Is.EqualTo(await RevParseAsync(commits[2] + "^{tree}")));
@@ -152,6 +154,7 @@ public sealed class CombineHistoryTests : RealGitTestRepository
     {
         string[] commits = await CommitSeriesAsync(5);
         await GitAsync("tag", "old", commits[1]);
+        await GitAsync("tag", "releases/tags/v1", commits[1]);
         await GitAsync("tag", "-a", "later", "-m", "Later release", commits[3]);
         using GitCliVersionControlService service = CreateService();
 
@@ -160,7 +163,8 @@ public sealed class CombineHistoryTests : RealGitTestRepository
 
         await Assert.MultipleAsync(async () =>
         {
-            Assert.That(preview.RemovedTags, Is.EqualTo(new[] { "old" }));
+            // Only the namespace goes from a tag's name.
+            Assert.That(preview.RemovedTags, Is.EqualTo(new[] { "old", "releases/tags/v1" }));
             Assert.That(await GitAsync("tag", "--list"), Is.EqualTo("later"));
             Assert.That(await GitAsync("cat-file", "-t", "refs/tags/later"), Is.EqualTo("tag"));
             Assert.That(await RevParseAsync("later^{commit}"), Is.EqualTo(await RevParseAsync("main~1")));
@@ -213,13 +217,19 @@ public sealed class CombineHistoryTests : RealGitTestRepository
         await GitAsync("branch", "-D", "remote-only");
         // A tag origin does not have must survive the fetch.
         await GitAsync("tag", "local-only", commits[3]);
+        // With push.followTags, a plain push would send this annotated tag along; the combine must not.
+        await GitAsync("tag", "-a", "local-annotated", "-m", "Local", commits[3]);
+        await GitAsync("config", "push.followTags", "true");
         // Every clone has origin/HEAD, a symbolic ref that must not be pushed as a branch.
         await GitAsync("fetch", "origin");
         await GitAsync("remote", "set-head", "origin", "main");
         using GitCliVersionControlService service = CreateService();
 
         CombineHistoryPreview preview = await PreviewAsync(service, commits[1]);
-        Assert.That(await CombineAndPublishAsync(service, commits[1]), Is.TypeOf<RemoteOpResult.Success>());
+        await CombineAsync(service, commits[1]);
+        // No local ref reaches the rewritten tips only origin has, so pending refs keep them until pushed.
+        string pending = await GitAsync("for-each-ref", "--format=%(refname)", "refs/beutl/combine-pending/");
+        Assert.That(await PublishAsync(service), Is.TypeOf<RemoteOpResult.Success>());
 
         var bare = new RepositoryInfo(remote, remote);
         string remoteObjects = (await Runner.RunAsync(bare, ["rev-list", "--all"], GitCommandOptions.Local, CancellationToken.None)).Stdout;
@@ -233,6 +243,8 @@ public sealed class CombineHistoryTests : RealGitTestRepository
             Assert.That(remoteRefs, Does.Contain($"refs/tags/later {await RevParseAsync("refs/tags/later")}"));
             Assert.That(remoteRefs, Does.Not.Contain("refs/tags/old"));
             Assert.That(remoteRefs, Does.Not.Contain("refs/heads/HEAD"));
+            Assert.That(remoteRefs, Does.Not.Contain("refs/tags/local-annotated"));
+            Assert.That(pending, Does.Contain("refs/beutl/combine-pending/refs/remotes/origin/remote-only"));
             Assert.That(await GitAsync("symbolic-ref", "refs/remotes/origin/HEAD"), Is.EqualTo("refs/remotes/origin/main"));
             Assert.That(await RevParseAsync("origin/main"), Is.EqualTo(await RevParseAsync("main")));
             Assert.That(await RevParseAsync("local-only^{commit}"), Is.EqualTo(await RevParseAsync("main")));
@@ -347,6 +359,124 @@ public sealed class CombineHistoryTests : RealGitTestRepository
         });
     }
 
+    // A -> B -> C with "old" still at B, combined through C: "old" keeps B's files on a root of its
+    // own instead of taking C's.
+    [Test]
+    public async Task A_branch_inside_the_combined_range_keeps_its_own_files()
+    {
+        string[] commits = await CommitSeriesAsync(4);
+        await GitAsync("branch", "old", commits[1]);
+        using GitCliVersionControlService service = CreateService();
+
+        Assert.That(await CombineAndPublishAsync(service, commits[2]), Is.TypeOf<RemoteOpResult.Success>());
+
+        string trailer = $"--format=%(trailers:key={GitCliVersionControlService.CombinedHistoryTrailerKey},valueonly)";
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That(await GitAsync("rev-list", "--count", "old"), Is.EqualTo("1"));
+            Assert.That(await RevParseAsync("old^{tree}"), Is.EqualTo(await RevParseAsync(commits[1] + "^{tree}")));
+            Assert.That(await GitAsync("log", "-1", trailer, "old"), Is.EqualTo(commits[1]));
+            Assert.That(await GitAsync("log", "-1", trailer, "main~1"), Is.EqualTo(commits[2]));
+            Assert.That(await RevParseAsync("main^{tree}"), Is.EqualTo(await RevParseAsync(commits[3] + "^{tree}")));
+            Assert.That(await GitAsync("rev-list", "--all"), Does.Not.Contain(commits[0]));
+        });
+    }
+
+    [Test]
+    public async Task A_rewrite_whose_refs_moved_before_the_failure_stays_pending()
+    {
+        string[] commits = await CommitSeriesAsync(3);
+        using GitCliVersionControlService service = CreateService(new FailingAfterUpdateRefRunner(Runner));
+
+        await Assert.ThrowsAsync<GitOperationException>(() => CombineAsync(service, commits[1]));
+        CombineHistoryPreview next = await PreviewAsync(service, commits[1]);
+
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That(await GitAsync("rev-list", "--count", "main"), Is.EqualTo("2"));
+            Assert.That(File.Exists(Path.Combine(Root, ".git", "beutl", "combine-history.json")), Is.True);
+            Assert.That(next.ResumesPendingPush, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task A_remote_branch_reset_behind_the_recorded_tip_is_reported_not_overwritten()
+    {
+        string[] commits = await CommitSeriesAsync(4);
+        string remote = await CreateBareRemoteAsync();
+        await GitAsync("remote", "add", "origin", remote);
+        await GitAsync("push", "-u", "origin", "main");
+        using GitCliVersionControlService service = CreateService();
+        await PreviewAsync(service, commits[2]);
+        await CombineAsync(service, commits[2]);
+        // Someone rewinds origin's main to an older snapshot.
+        await GitAsync("push", "--force", "origin", $"{commits[0]}:refs/heads/main");
+
+        RemoteOpResult result = await PublishAsync(service);
+
+        var bare = new RepositoryInfo(remote, remote);
+        string remoteMain = (await Runner.RunAsync(bare, ["rev-parse", "main"], GitCommandOptions.Local, CancellationToken.None)).Stdout.Trim();
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result,
+                Is.EqualTo(new RemoteOpResult.Failed(string.Format(Strings.VersionControl_CombineHistoryRemoteChangedFormat, "refs/heads/main"))));
+            Assert.That(remoteMain, Is.EqualTo(commits[0]));
+            Assert.That(File.Exists(Path.Combine(Root, ".git", "beutl", "combine-history.json")), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task A_tag_of_a_tag_is_left_alone()
+    {
+        string[] commits = await CommitSeriesAsync(4);
+        await GitAsync("tag", "-a", "inner", "-m", "Inner", commits[3]);
+        await GitAsync("tag", "-a", "outer", "-m", "Outer", "inner");
+        await GitAsync("tag", "-d", "inner");
+        string outer = await RevParseAsync("refs/tags/outer");
+        using GitCliVersionControlService service = CreateService();
+
+        Assert.That(await CombineAndPublishAsync(service, commits[1]), Is.TypeOf<RemoteOpResult.Success>());
+
+        Assert.That(await RevParseAsync("refs/tags/outer"), Is.EqualTo(outer));
+    }
+
+    [Test]
+    public async Task A_shared_LFS_store_is_not_pruned()
+    {
+        string[] commits = await CommitSeriesAsync(3);
+        await MarkLfsInstalledAsync();
+        await GitAsync("config", "lfs.storage", CreateTemporaryDirectory());
+        var runner = new CommandRecordingRunner(Runner);
+        using GitCliVersionControlService service = CreateService(runner);
+
+        Assert.That(await CombineAndPublishAsync(service, commits[1]), Is.TypeOf<RemoteOpResult.Success>());
+        Assert.That(runner.Commands, Does.Not.Contain("lfs prune"));
+
+        // The repository's own store is pruned as before.
+        await GitAsync("config", "--unset", "lfs.storage");
+        string[] more = await CommitSeriesAsync(2);
+        Assert.That(await CombineAndPublishAsync(service, more[0]), Is.TypeOf<RemoteOpResult.Success>());
+        Assert.That(runner.Commands, Does.Contain("lfs prune"));
+    }
+
+    [Test]
+    public async Task A_branch_another_worktree_has_checked_out_is_not_moved()
+    {
+        string[] commits = await CommitSeriesAsync(3);
+        string worktree = Path.Combine(CreateTemporaryDirectory(), "side");
+        await GitAsync("worktree", "add", "-b", "side", worktree, commits[0]);
+        using GitCliVersionControlService service = CreateService();
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => PreviewAsync(service, commits[1]));
+
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That(failure!.Message, Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryOtherWorktreeFormat, "side")));
+            Assert.That(await RevParseAsync("side"), Is.EqualTo(commits[0]));
+        });
+    }
+
     [Test]
     public void A_tag_signature_is_dropped_and_its_message_kept()
     {
@@ -372,6 +502,26 @@ public sealed class CombineHistoryTests : RealGitTestRepository
             rewritten,
             Is.EqualTo(System.Text.Encoding.Latin1.GetBytes(
                 "tree 3333333333333333333333333333333333333333\nparent 2222222222222222222222222222222222222222\nauthor Jö <a@b> 1 +0000\ncommitter Jö <a@b> 1 +0000\nencoding ISO-8859-1\n\nMéssage\n")));
+    }
+
+    // What makes Git LFS count as installed for the repository: its three filters and its four hooks.
+    // No path is tracked with LFS and the hooks only name the commands, so nothing runs Git LFS.
+    private async Task MarkLfsInstalledAsync()
+    {
+        await GitAsync("config", "filter.lfs.clean", "git-lfs clean -- %f");
+        await GitAsync("config", "filter.lfs.smudge", "git-lfs smudge -- %f");
+        await GitAsync("config", "filter.lfs.process", "git-lfs filter-process");
+        string hooks = Path.Combine(Root, ".git", "hooks");
+        Directory.CreateDirectory(hooks);
+        foreach (string hook in new[] { "pre-push", "post-checkout", "post-commit", "post-merge" })
+        {
+            string path = Path.Combine(hooks, hook);
+            await File.WriteAllTextAsync(path, $"#!/bin/sh\ntrue || git lfs {hook}\n");
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
     }
 
     private GitCliVersionControlService CreateService(IGitCliRunner? runner = null)
@@ -516,6 +666,47 @@ public sealed class CombineHistoryTests : RealGitTestRepository
             return arguments is ["update-ref", "--stdin"]
                 ? throw new GitOperationException(128, "fatal: cannot lock ref 'refs/heads/main'")
                 : base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+        }
+    }
+
+    // Moves the refs and then fails the first ref transaction, as a deadline that runs out while a
+    // reference-transaction hook runs would.
+    private sealed class FailingAfterUpdateRefRunner(IGitCliRunner inner) : DelegatingGitCliRunner(inner)
+    {
+        private bool _failed;
+
+        public override async Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null)
+        {
+            GitCommandResult result = await base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+            if (!_failed && arguments is ["update-ref", "--stdin"])
+            {
+                _failed = true;
+                throw new GitOperationException(-1, "The Git command timed out.");
+            }
+
+            return result;
+        }
+    }
+
+    // Records the commands, so a test can tell whether one ran.
+    private sealed class CommandRecordingRunner(IGitCliRunner inner) : DelegatingGitCliRunner(inner)
+    {
+        public List<string> Commands { get; } = [];
+
+        public override Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null)
+        {
+            Commands.Add(string.Join(' ', arguments));
+            return base.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
         }
     }
 

@@ -60,6 +60,7 @@ internal partial class VersionControlCoordinator
                 return new RemoteOpResult.Failed(Strings.VersionControl_CombineHistoryNothingToCombine);
             }
 
+            bool rewrote = false;
             if (!preview.ResumesPendingPush)
             {
                 progress?.Report(Strings.VersionControl_CombiningHistory);
@@ -67,12 +68,34 @@ internal partial class VersionControlCoordinator
                 {
                     return failure;
                 }
+
+                rewrote = true;
             }
 
-            using OperationLease publish = await BeginOperationAsync(cancellationToken);
-            return await GetTrackedBackend().ExecuteExclusiveAsync(
-                service => service.PublishCombinedHistoryAsync(progress, publish.CancellationToken),
-                publish.CancellationToken);
+            // Closing the project for the rewrite cancels the caller's token: the tab that started the
+            // combine is rebound or disposed. A token cancelled by now was cancelled by that, not by
+            // the user, and the pushes still have to run. A cancellation after this point stops them,
+            // and the next combine resumes them.
+            using CancellationTokenSource publishCancellation = rewrote && cancellationToken.IsCancellationRequested
+                ? new CancellationTokenSource()
+                : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            RemoteOpResult result;
+            string? origin;
+            using (OperationLease publish = await BeginOperationAsync(publishCancellation.Token))
+            {
+                IProjectVersionControlBackend backend = GetTrackedBackend();
+                origin = (await backend.GetRemotesAsync(publish.CancellationToken)).FirstOrDefault()?.Url;
+                result = await backend.ExecuteExclusiveAsync(
+                    service => service.PublishCombinedHistoryAsync(progress, publish.CancellationToken),
+                    publish.CancellationToken);
+            }
+
+            if (result is RemoteOpResult.Success)
+            {
+                PublishCombinedHistoryNotice(origin);
+            }
+
+            return result;
         }
         catch (Exception ex) when (ex is ObjectDisposedException or VersionControlLifecycleUnavailableException)
         {
@@ -84,6 +107,18 @@ internal partial class VersionControlCoordinator
             _logger.LogWarning(ex, "Combining the history failed.");
             return new RemoteOpResult.Failed(ex.Message);
         }
+    }
+
+    // The tab that started the combine does not outlive the project's close, so the coordinator says
+    // what became of the freed media, which depends on where the history went.
+    private void PublishCombinedHistoryNotice(string? origin)
+    {
+        string message = origin is null
+            ? Strings.VersionControl_CombineHistoryDoneLocal
+            : GitCliVersionControlService.IsHostedRemote(origin)
+                ? Strings.VersionControl_CombineHistoryDoneHosted
+                : Strings.VersionControl_CombineHistoryDoneRemote;
+        PublishNotification(() => _notifications.ShowSuccess(Strings.VersionControl, message));
     }
 
     // Returns null once the local history is combined and the project is open again.

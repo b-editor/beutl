@@ -193,9 +193,12 @@ internal interface IProjectVersionControlTransaction
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Reports what combining the history up to <paramref name="sha"/> would do, without changing
-    /// anything local. With <paramref name="fetch"/>, every branch and tag of origin is fetched first;
-    /// without it, the refs an earlier fetch left are read. When an earlier combine has
+    /// Reports what combining the history up to <paramref name="sha"/> would do. Local branches, local
+    /// tags, the index and the worktree stay unchanged. With <paramref name="fetch"/>, origin is
+    /// fetched first with <c>--prune</c>: its branches refresh the <c>refs/remotes/origin/*</c>
+    /// tracking refs and its tags a private <c>refs/beutl/combine-remote/tags/*</c> namespace, so a
+    /// tracking ref origin no longer has is removed even when the combine is cancelled. Without it,
+    /// the refs an earlier fetch left are read. When an earlier combine has
     /// not sent everything to origin yet, the preview says that instead.
     /// </summary>
     Task<CombineHistoryPreview> PreviewCombineHistoryAsync(

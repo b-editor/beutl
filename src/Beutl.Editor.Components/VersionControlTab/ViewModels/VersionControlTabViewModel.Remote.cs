@@ -197,28 +197,15 @@ internal partial class VersionControlTabViewModel
             Strings.VersionControl_Pulling);
     }
 
-    internal async Task CombineHistoryAsync(CommitInfo commit)
+    // The coordinator reports a finished combine: this tab is closed with the project on the way.
+    internal Task CombineHistoryAsync(CommitInfo commit)
     {
-        RemoteOpResult? result = null;
-        // What the host does with the freed media is decided by where the history goes now.
-        bool hosted = IsHostedGitRemote.Value;
-        bool hasRemote = HasRemote.Value;
-        await RunRemoteOperationAsync(
-            async (progress, cancellationToken) => result = await _versionControlCoordinator!.CombineHistoryAsync(
+        return RunRemoteOperationAsync(
+            (progress, cancellationToken) => _versionControlCoordinator!.CombineHistoryAsync(
                 commit.Sha,
                 progress,
                 cancellationToken),
             Strings.VersionControl_CombiningHistory);
-        if (result is RemoteOpResult.Success && !_disposed)
-        {
-            Notifications.ShowSuccess(
-                Strings.VersionControl,
-                hosted
-                    ? Strings.VersionControl_CombineHistoryDoneHosted
-                    : hasRemote
-                        ? Strings.VersionControl_CombineHistoryDoneRemote
-                        : Strings.VersionControl_CombineHistoryDoneLocal);
-        }
     }
 
     private async Task RefreshRemotesAsync(

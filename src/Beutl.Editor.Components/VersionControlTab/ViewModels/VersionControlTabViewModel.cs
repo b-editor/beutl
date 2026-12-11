@@ -247,8 +247,10 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         ConfirmCombineCommand = new AsyncReactiveCommand(CanConfirmCombine.AsObservable())
             .WithSubscribe(() => RunCommandAsync(ConfirmCombineAsync, nameof(ConfirmCombineCommand)))
             .DisposeWith(_disposables);
-        CancelCombineCommand = new ReactiveCommandSlim(IsCombining)
-            .WithSubscribe(LeaveCombineMode)
+        // A running combine cannot be left: its bar shows the progress until it finishes.
+        CancelCombineCommand = new ReactiveCommandSlim(
+                IsCombining.CombineLatest(IsCombineRunning, static (combining, running) => combining && !running))
+            .WithSubscribe(CancelCombine)
             .DisposeWith(_disposables);
         // Another version-control operation starting leaves the mode; the combine's own does not.
         IsRemoteOperationRunning
@@ -548,6 +550,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
         _serviceBindingCancellation?.Cancel();
         _serviceBindingCancellation?.Dispose();
 
+        // Stops a preview still fetching, which would otherwise hold the coordinator's operation gate.
+        LeaveCombineMode();
         CancelWorkingChanges();
         CancelCommitChanges();
         TryCancel(Volatile.Read(ref _remoteOperationCancellation));

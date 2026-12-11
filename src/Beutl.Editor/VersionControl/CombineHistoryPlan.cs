@@ -26,7 +26,10 @@ internal sealed record CombineRef(
 
     public bool IsRemote => Kind is CombineRefKind.RemoteBranch or CombineRefKind.RemoteTag;
 
-    public string ShortTagName => Name[(Name.LastIndexOf("tags/", StringComparison.Ordinal) + "tags/".Length)..];
+    // Only the namespace goes, so refs/tags/releases/tags/v1 stays releases/tags/v1.
+    public string ShortTagName => Kind == CombineRefKind.RemoteTag
+        ? Name[GitCliVersionControlService.CombineRemoteTagRefPrefix.Length..]
+        : Name["refs/tags/".Length..];
 }
 
 /// <param name="Order">The position in a parents-first topological order.</param>
@@ -60,7 +63,8 @@ internal sealed class CombineHistoryPlan
     // The commits that become a parentless combined commit, the picked one first.
     public IReadOnlyList<string> Roots { get; }
 
-    // Every commit a combined root replaces, mapped to the root's original commit.
+    // Every commit a combined root replaces, mapped to the root's original commit. A root of its
+    // own, which a ref inside another root's range gets, replaces only its own commit.
     public IReadOnlyDictionary<string, string> CombinedInto { get; }
 
     // The commits recreated on top of the roots, parents before children.
@@ -74,8 +78,7 @@ internal sealed class CombineHistoryPlan
     public bool HasChanges { get; private init; }
 
     public IEnumerable<string> RemovedCommits
-        => CombinedInto.Keys.Where(commit =>
-            !KeptByUntouchedRefs.Contains(commit) && !string.Equals(CombinedInto[commit], commit, StringComparison.Ordinal));
+        => CombinedInto.Keys.Where(commit => !KeptByUntouchedRefs.Contains(commit) && !Roots.Contains(commit));
 
     public int CombinedSnapshotCount
         => CombinedInto.Keys.Count(commit => !KeptByUntouchedRefs.Contains(commit));
@@ -108,6 +111,7 @@ internal sealed class CombineHistoryPlan
         }
 
         HashSet<string> descendants = CollectDescendants(graph, baseCommit);
+        HashSet<string> ancestors = Walk(graph, [baseCommit], static _ => false).ToHashSet(StringComparer.Ordinal);
         var bases = new Dictionary<CombineRef, string>();
         var untouched = new List<CombineRef>();
         foreach (CombineRef reference in refs)
@@ -126,6 +130,11 @@ internal sealed class CombineHistoryPlan
             else if (descendants.Contains(reference.Commit))
             {
                 refBase = baseCommit;
+            }
+            else if (ancestors.Contains(reference.Commit))
+            {
+                // A ref inside the combined range keeps its own files: it gets a root of its own.
+                refBase = reference.Commit;
             }
             else
             {
@@ -161,6 +170,16 @@ internal sealed class CombineHistoryPlan
             foreach (string commit in Walk(graph, [root], combinedInto.ContainsKey))
             {
                 combinedInto[commit] = root;
+            }
+        }
+
+        // A branch or a kept tag whose cut point an earlier root already took still needs a root
+        // with its own tree, or its files would change to that root's.
+        foreach ((CombineRef reference, string refBase) in bases)
+        {
+            if (!(reference.IsTag && combinedInto.ContainsKey(reference.Commit)) && !roots.Contains(refBase))
+            {
+                roots.Add(refBase);
             }
         }
 

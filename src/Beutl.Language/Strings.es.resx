@@ -3110,6 +3110,9 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_CombineHistoryEnclosingRepository" xml:space="preserve">
     <value>Este proyecto se encuentra en un repositorio que contiene otros archivos, por lo que no se puede combinar su historial.</value>
   </data>
+  <data name="VersionControl_CombineHistoryOtherWorktreeFormat" xml:space="preserve">
+    <value>{0} está activa en otro árbol de trabajo, por lo que no se puede combinar el historial.</value>
+  </data>
   <data name="VersionControl_CombineHistoryOriginMissing" xml:space="preserve">
     <value>El remoto se eliminó antes del envío.</value>
   </data>

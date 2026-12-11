@@ -80,6 +80,66 @@ public class VersionControlCombineHistoryTests
         });
     }
 
+    // The tab that starts a combine is closed with the project, which cancels its token. The pushes
+    // after the reopen still have to run, or the first combine only rewrites the local history.
+    [AvaloniaTest]
+    public async Task The_first_combine_reaches_the_remote_although_the_close_cancels_the_tab()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        Project project = await git.CreateProjectAsync("version-control-combine-push", "Combine");
+        string projectRoot = Path.GetDirectoryName(project.Uri!.LocalPath)!;
+        string first = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
+        for (int index = 0; index < 2; index++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(projectRoot, "notes.txt"), $"note {index}\n");
+            await RunGitAsync(git.GitPath, projectRoot, "add", "notes.txt");
+            await RunGitAsync(git.GitPath, projectRoot, "commit", "-m", $"note {index}");
+        }
+
+        string remoteRoot = Path.Combine(BeutlHomeIsolation.CurrentHome!, "version-control-combine-push-remote.git");
+        await RunGitAsync(git.GitPath, projectRoot, "init", "--bare", "-b", "main", remoteRoot);
+        await TestShell.VersionControl.SetRemoteAsync(GitRemoteUrl.Parse(remoteRoot), null, CancellationToken.None);
+        Assert.That(await TestShell.VersionControl.PushAsync(progress: null), Is.TypeOf<RemoteOpResult.Success>());
+        string picked = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD~1")).Trim();
+        await TestShell.VersionControl.PreviewCombineHistoryAsync(picked, fetch: true);
+
+        // As the tab's operation token does: the project's close cancels it.
+        using var tabCancellation = new CancellationTokenSource();
+        using IDisposable closing = TestShell.Project.CurrentProject.Subscribe(current =>
+        {
+            if (current is null)
+            {
+                tabCancellation.Cancel();
+            }
+        });
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        RemoteOpResult result = await TestShell.VersionControl.CombineHistoryAsync(
+            picked,
+            progress: null,
+            tabCancellation.Token);
+        HeadlessTestHelpers.Settle();
+
+        string remoteHistory = await RunGitAsync(git.GitPath, remoteRoot, "rev-list", "--all");
+        string remoteMain = (await RunGitAsync(git.GitPath, remoteRoot, "rev-parse", "main")).Trim();
+        string localMain = (await RunGitAsync(git.GitPath, projectRoot, "rev-parse", "HEAD")).Trim();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tabCancellation.IsCancellationRequested, Is.True, "The close did not cancel the tab's token.");
+            Assert.That(
+                result,
+                Is.TypeOf<RemoteOpResult.Success>(),
+                () => result is RemoteOpResult.Failed failed ? failed.Stderr : result.ToString());
+            Assert.That(remoteMain, Is.EqualTo(localMain));
+            Assert.That(remoteHistory, Does.Not.Contain(first));
+            Assert.That(
+                notifications.All.Select(static notification => notification.Message),
+                Does.Contain(Strings.VersionControl_CombineHistoryDoneRemote));
+        });
+    }
+
     [AvaloniaTest]
     public async Task The_history_list_frames_the_combined_rows_and_a_click_moves_the_boundary()
     {

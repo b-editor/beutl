@@ -14,6 +14,7 @@ public class VersionControlCombineModeTests
     private Mock<IProjectVersionControlCoordinator> _coordinator = null!;
     private ReactivePropertySlim<IProjectVersionControlService?> _source = null!;
     private VersionControlTabViewModel _viewModel = null!;
+    private CancellationToken _lastPreviewToken;
 
     [SetUp]
     public async Task SetUp()
@@ -32,7 +33,11 @@ public class VersionControlCombineModeTests
         service.Setup(x => x.GetRemotesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _coordinator = new Mock<IProjectVersionControlCoordinator>();
         _coordinator.Setup(x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .Returns((string sha, bool _, CancellationToken _) => NextPreview(sha).Task);
+            .Returns((string sha, bool _, CancellationToken token) =>
+            {
+                _lastPreviewToken = token;
+                return NextPreview(sha).Task;
+            });
         _source = new ReactivePropertySlim<IProjectVersionControlService?>(service.Object);
         _viewModel = new VersionControlTabViewModel(
             Mock.Of<ToolTabExtension>(),
@@ -127,6 +132,50 @@ public class VersionControlCombineModeTests
     }
 
     [Test]
+    public void The_menu_item_on_the_current_boundary_keeps_its_preview()
+    {
+        VersionControlCommitViewModel picked = _viewModel.Commits[2];
+        picked.CombineHistoryCommand.Execute();
+        Complete(picked, Preview(3, 2048));
+
+        picked.CombineHistoryCommand.Execute();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.CombineHeaderText.Value, Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryHeaderFormat, 3)));
+            Assert.That(_viewModel.ConfirmCombineCommand.CanExecute(), Is.True);
+        });
+        _coordinator.Verify(x => x.PreviewCombineHistoryAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public void A_preview_the_coordinator_cancels_stops_calculating()
+    {
+        VersionControlCommitViewModel picked = _viewModel.Commits[2];
+        picked.CombineHistoryCommand.Execute();
+
+        _previews[picked.Commit.Sha].Dequeue().SetCanceled();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsCombining.Value, Is.True);
+            Assert.That(_viewModel.IsCombinePreviewLoading.Value, Is.False);
+            Assert.That(_viewModel.ConfirmCombineCommand.CanExecute(), Is.False);
+        });
+    }
+
+    [Test]
+    public void Closing_the_tab_cancels_a_preview_still_fetching()
+    {
+        _viewModel.Commits[2].CombineHistoryCommand.Execute();
+        CancellationToken token = _lastPreviewToken;
+
+        _viewModel.Dispose();
+
+        Assert.That(token.IsCancellationRequested, Is.True);
+    }
+
+    [Test]
     public void Cancel_leaves_the_mode()
     {
         VersionControlCommitViewModel picked = _viewModel.Commits[2];
@@ -173,6 +222,8 @@ public class VersionControlCombineModeTests
             Assert.That(_viewModel.IsCombining.Value, Is.True);
             Assert.That(_viewModel.IsCombineRunning.Value, Is.True);
             Assert.That(_viewModel.ConfirmCombineCommand.CanExecute(), Is.False);
+            // Neither Cancel nor Esc can leave a combine that runs.
+            Assert.That(_viewModel.CancelCombineCommand.CanExecute(), Is.False);
         });
         cycle.SetResult(new RemoteOpResult.Success());
         await combine;

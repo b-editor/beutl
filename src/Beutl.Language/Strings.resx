@@ -2852,6 +2852,9 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_CombineHistoryEnclosingRepository" xml:space="preserve">
     <value>This project is inside a repository that also contains other files, so its history cannot be combined.</value>
   </data>
+  <data name="VersionControl_CombineHistoryOtherWorktreeFormat" xml:space="preserve">
+    <value>{0} is checked out in another worktree, so the history cannot be combined.</value>
+  </data>
   <data name="VersionControl_CombineHistoryOriginMissing" xml:space="preserve">
     <value>The remote was removed before the history could be sent.</value>
   </data>
