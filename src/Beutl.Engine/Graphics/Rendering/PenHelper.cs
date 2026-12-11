@@ -329,43 +329,44 @@ public static class PenHelper
         }
     }
 
-    // How far a text's cut stroke may stray from the curves of its band and its letters, in the pixels it is measured
-    // in.
-    private const float TextCutTolerance = 0.02f;
+    // How far a stroke cut by Clipper2 may stray from the curves of its band and of what it is cut to, in the units of
+    // the paths: the pixels a text is measured in, or the logical units of a traced outline.
+    private const float ClipperCutTolerance = 0.02f;
 
     /// <summary>
-    /// Cuts the band a pen draws along the letters of a text to what its alignment leaves, as
-    /// <see cref="CutStrokePath"/> does, but with <see cref="PathCut"/>: Skia's path operation goes wrong for a few
-    /// texts (#5316).
+    /// Cuts the band a pen draws along the edge of <paramref name="fillPath"/> to what its alignment leaves, as
+    /// <see cref="CutStrokePath"/> does, but with <see cref="PathCut"/>. Skia's path operation goes wrong for a few
+    /// lines of text and outlines traced from them, the paths of texts (#5316) and of <see cref="Effects.StrokeEffect"/>
+    /// (#5511); the shapes' simpler paths keep it.
     /// </summary>
     /// <returns>
     /// The cut stroke, which replaces <paramref name="band"/>; the band is returned as it is when nothing cuts it.
     /// </returns>
-    internal static SKPath CutTextStroke(SKPath band, SKPath letters, StrokeAlignment alignment)
+    internal static SKPath CutStrokeByClipper(SKPath band, SKPath fillPath, StrokeAlignment alignment)
     {
         if (alignment is not (StrokeAlignment.Inside or StrokeAlignment.Outside))
             return band;
 
-        if (PathCut.Cut(band, letters, alignment == StrokeAlignment.Inside, TextCutTolerance) is { } cut)
+        if (PathCut.Cut(band, fillPath, alignment == StrokeAlignment.Inside, ClipperCutTolerance) is { } cut)
         {
             band.Dispose();
             return cut;
         }
 
-        CutStrokePath(band, letters, alignment);
+        CutStrokePath(band, fillPath, alignment);
         return band;
     }
 
     /// <summary>
-    /// The stroke of a text, as <see cref="CreateStrokePath(SKPath, Pen.Resource, Rect, float)"/> makes it but cut by
-    /// <see cref="CutTextStroke"/>.
+    /// The stroke <see cref="CreateStrokePath(SKPath, Pen.Resource, Rect, float)"/> makes, but cut by
+    /// <see cref="CutStrokeByClipper"/>.
     /// </summary>
-    internal static SKPath CreateTextStrokePath(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale = 1f)
+    internal static SKPath CreateStrokePathCutByClipper(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale = 1f)
     {
         scale = float.IsFinite(scale) && scale > 0f ? scale : 1f;
         using SKPath? offsetFillPath = CreateOffsetPath(fillPath, pen, bounds, scale);
         SKPath strokedPath = offsetFillPath ?? fillPath;
-        return CutTextStroke(CreateBand(strokedPath, pen, bounds, scale), strokedPath, pen.StrokeAlignment);
+        return CutStrokeByClipper(CreateBand(strokedPath, pen, bounds, scale), strokedPath, pen.StrokeAlignment);
     }
 
     private static SKPath CreateBand(SKPath fillPath, Pen.Resource pen, Rect bounds, float scale)

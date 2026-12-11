@@ -1,7 +1,7 @@
-﻿using System.IO.Pipelines;
+﻿using System.Buffers.Text;
+using System.IO.Pipelines;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
-using System.Buffers.Text;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -106,7 +106,12 @@ internal sealed class FakeRelay : IAsyncDisposable
         {
             var peers = devices.Where(d => d != device).Select(d => new
             {
-                role = d.Role, key = d.Key, fingerprint = d.Fingerprint, name = d.Name, platform = d.Platform, version = "1.0"
+                role = d.Role,
+                key = d.Key,
+                fingerprint = d.Fingerprint,
+                name = d.Name,
+                platform = d.Platform,
+                version = "1.0"
             });
             await device.SendAsync(new { type = "peers", peers });
         }

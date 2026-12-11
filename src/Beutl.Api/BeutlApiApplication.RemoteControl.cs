@@ -16,8 +16,8 @@ public partial class BeutlApiApplication
         {
             (string Name, string Value)[] parameters =
             [
-                ("role", device.Role), ("key", device.Key), ("name", device.Name),
-                ("platform", device.Platform), ("version", device.Version),
+                ("role", device.Role), ("key", device.Key), ("name", Label(device.Name)),
+                ("platform", Label(device.Platform)), ("version", Label(device.Version)),
             ];
             string query = string.Join('&', parameters.Select(p => $"{p.Name}={Uri.EscapeDataString(p.Value)}"));
             // The proof names the https form of the URL, which is what the Worker sees for the upgrade request.
@@ -44,5 +44,16 @@ public partial class BeutlApiApplication
             }
         }, cancellationToken).ConfigureAwait(false);
         return result.Value;
+    }
+
+    // The relay takes labels of at most 100 characters; a long machine name or OS description is shortened, never
+    // refused on every retry.
+    private static string Label(string value)
+    {
+        value = value.Trim();
+        if (value.Length <= 100)
+            return value;
+        int length = char.IsHighSurrogate(value[99]) ? 99 : 100;
+        return value[..length];
     }
 }
