@@ -1,0 +1,127 @@
+﻿using Beutl.AgentToolkit.Tests.Helpers;
+using Beutl.Extensibility;
+using Beutl.Media;
+using Beutl.Media.Decoding;
+using Beutl.Models;
+using Beutl.ProjectSystem;
+
+namespace Beutl.AgentToolkit.Tests.Rendering;
+
+public class ExportJobTests
+{
+    private string _directory = null!;
+    private string _destination = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _directory = Directory.CreateTempSubdirectory("beutl-export-job-").FullName;
+        _destination = Path.Combine(_directory, "out.mp4");
+        File.WriteAllText(_destination, "previous");
+    }
+
+    [TearDown]
+    public void TearDown() => Directory.Delete(_directory, recursive: true);
+
+    [Test]
+    public async Task Runs_the_steps_in_order_and_publishes_after_encoding()
+    {
+        var steps = new List<string>();
+        var encoder = new DelegateEncoder(".mp4", (controller, frames, _, _) =>
+        {
+            steps.Add("encode");
+            Assert.That(controller.OutputFile, Is.Not.EqualTo(_destination));
+            Assert.That(frames.FrameCount, Is.EqualTo(6));
+            File.WriteAllText(controller.OutputFile, "new");
+            return Task.CompletedTask;
+        });
+        var job = new ExportJob(CreateScene(), TestFonts.Manager, new DecoderRegistry(new()))
+        {
+            FrameRate = new Rational(30, 1),
+            SampleRate = 44100,
+            PrepareAsync = (controller, _) =>
+            {
+                steps.Add("prepare");
+                return ValueTask.CompletedTask;
+            },
+            ObserveProgress = (providers, _) =>
+            {
+                steps.Add("observe");
+                Assert.That(providers.FrameProvider.FrameCount, Is.EqualTo(6));
+                return new Disposed(() => steps.Add("stop observing"));
+            },
+            AfterEncode = (_, stagedPath) =>
+            {
+                steps.Add("after encode");
+                Assert.That(File.ReadAllText(stagedPath), Is.EqualTo("new"));
+                Assert.That(File.ReadAllText(_destination), Is.EqualTo("previous"));
+            },
+        };
+
+        ExportJobResult result = await job.RunAsync(encoder, _destination, CancellationToken.None);
+
+        Assert.That(steps, Is.EqualTo(new[] { "prepare", "observe", "encode", "stop observing", "after encode" }));
+        Assert.That(File.ReadAllText(_destination), Is.EqualTo("new"));
+        Assert.That(result.PublishedFiles, Is.EqualTo(new[] { _destination }));
+        Assert.That(result.Controller, Is.SameAs(encoder.Controller));
+        Assert.That(result.VideoEnabled, Is.True);
+        Assert.That(result.FrameCount, Is.EqualTo(6));
+        Assert.That(Directory.GetDirectories(_directory), Is.Empty);
+    }
+
+    [Test]
+    public async Task An_audio_only_format_renders_no_frames()
+    {
+        var encoder = new DelegateEncoder(".mp4", (controller, frames, samples, _) =>
+        {
+            Assert.That(frames.FrameCount, Is.Zero);
+            Assert.That(samples.SampleCount, Is.GreaterThan(0));
+            File.WriteAllText(controller.OutputFile, "audio");
+            return Task.CompletedTask;
+        }, videoEnabled: false);
+
+        ExportJobResult result = await CreateJob().RunAsync(encoder, _destination, CancellationToken.None);
+
+        Assert.That(result.VideoEnabled, Is.False);
+        Assert.That(result.AudioEnabled, Is.True);
+        Assert.That(result.FrameCount, Is.Zero);
+        Assert.That(File.ReadAllText(_destination), Is.EqualTo("audio"));
+    }
+
+    [Test]
+    public void A_failed_preparation_leaves_the_destination_and_no_staging()
+    {
+        bool encoded = false;
+        var encoder = new DelegateEncoder(".mp4", (_, _, _, _) =>
+        {
+            encoded = true;
+            return Task.CompletedTask;
+        });
+        ExportJob job = new(CreateScene(), TestFonts.Manager, new DecoderRegistry(new()))
+        {
+            FrameRate = new Rational(30, 1),
+            SampleRate = 44100,
+            PrepareAsync = (_, _) => throw new InvalidOperationException("missing source"),
+        };
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await job.RunAsync(encoder, _destination, CancellationToken.None));
+
+        Assert.That(encoded, Is.False);
+        Assert.That(File.ReadAllText(_destination), Is.EqualTo("previous"));
+        Assert.That(Directory.GetDirectories(_directory), Is.Empty);
+    }
+
+    private static ExportJob CreateJob()
+        => new(CreateScene(), TestFonts.Manager, new DecoderRegistry(new()))
+        {
+            FrameRate = new Rational(30, 1),
+            SampleRate = 44100,
+        };
+
+    private static Scene CreateScene() => new(64, 64, "export") { Duration = { Value = MediaTime.FromSeconds(0.2) } };
+
+    private sealed class Disposed(Action onDispose) : IDisposable
+    {
+        public void Dispose() => onDispose();
+    }
+}
