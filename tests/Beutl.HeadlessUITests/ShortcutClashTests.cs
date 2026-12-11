@@ -205,10 +205,10 @@ public sealed class ShortcutClashTests
         new("editor.shuttleBackward", "graphEditor.previousKeyFrame", null),
         new("editor.shuttleBackwardFine", "graphEditor.previousKeyFrame", null),
         new("editor.shuttleStop", "graphEditor.nextKeyFrame", null),
-        // Both undo (redo) the same editor history; the graph's pauses playback first. Redo is a
-        // clash only on macOS, where both are Cmd+Shift+Z (Windows and Linux redo with Ctrl+Y).
+        // Both undo (redo) the same editor history; the graph's pauses playback first. Both redo with
+        // Ctrl+Y and Ctrl+Shift+Z on Windows and Linux, and with Cmd+Shift+Z on macOS.
         new("main.undo", "graphEditor.undo", null),
-        new("main.redo", "graphEditor.redo", OSPlatform.OSX),
+        new("main.redo", "graphEditor.redo", null),
         // On macOS Alt+arrow nudges the selected keyframes while the graph has focus and jumps between
         // markers elsewhere; the graph keeps precedence as it does for J/K.
         new("editor.previousMarker", "graphEditor.nudgeLeftFrame", OSPlatform.OSX),

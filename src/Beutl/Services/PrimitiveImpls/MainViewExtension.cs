@@ -87,8 +87,9 @@ public class MainViewExtension : ViewExtension
             menuBar => menuBar.OpenSceneInWindow),
         Menu("main.undo", Strings.Undo, Strings.Undo_Description,
             [new("Ctrl+Z"), new("Cmd+Z", OSPlatform.OSX)], menuBar => menuBar.Undo),
+        // Windows and Linux take Ctrl+Shift+Z as well as Ctrl+Y, as the graph editor does.
         Menu("main.redo", Strings.Redo, Strings.Redo_Description,
-            [new("Ctrl+Y"), new("Cmd+Shift+Z", OSPlatform.OSX)], menuBar => menuBar.Redo),
+            [new("Ctrl+Y"), new("Ctrl+Shift+Z"), new("Cmd+Shift+Z", OSPlatform.OSX)], menuBar => menuBar.Redo),
         Menu(ShowSettingsCommandId, Strings.Settings, "",
             [new("Ctrl+OemComma"), new("Cmd+OemComma", OSPlatform.OSX)], menuBar => menuBar.ShowSettings),
         Menu("main.showTutorials", Strings.Tutorials, "",
