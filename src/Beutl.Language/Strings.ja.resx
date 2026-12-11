@@ -2853,7 +2853,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>送信前にリモートが削除されました。</value>
   </data>
   <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
-    <value>履歴をまとめている間にリモートの {0} が更新されました。再度実行すると残りを送信します。</value>
+    <value>履歴をまとめている間にリモートの {0} が更新されました。</value>
   </data>
   <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
     <value>{0} を送信しています…</value>

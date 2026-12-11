@@ -192,10 +192,35 @@ public class VersionControlCombineHistoryTests
             Assert.That(result, Is.EqualTo(new RemoteOpResult.Failed(string.Empty)));
             Assert.That(errors, Has.Length.EqualTo(1));
             Assert.That(errors.Single().Message, Does.EndWith(Strings.VersionControl_CombineHistoryResume));
+            Assert.That(CountOf(errors.Single().Message, Strings.VersionControl_CombineHistoryResume), Is.EqualTo(1));
             Assert.That(
                 notifications.All.Select(static notification => notification.Message),
                 Does.Not.Contain(Strings.VersionControl_CombineHistoryDoneRemote));
         });
+
+        // Running Combine again resumes the pushes without closing the project; the tab that starts it
+        // stays open, and the failure still shows once, with the guidance once.
+        Project beforeResume = TestShell.Project.CurrentProject.Value!;
+        RemoteOpResult resumed = await TestShell.VersionControl.CombineHistoryAsync(
+            picked,
+            progress: null,
+            CancellationToken.None);
+        HeadlessTestHelpers.Settle();
+
+        Notification[] resumeErrors = notifications.All
+            .Where(static notification => notification.Title == Strings.VersionControl_ErrorTitle)
+            .Skip(1)
+            .ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(beforeResume));
+            Assert.That(resumed, Is.EqualTo(new RemoteOpResult.Failed(string.Empty)));
+            Assert.That(resumeErrors, Has.Length.EqualTo(1));
+            Assert.That(CountOf(resumeErrors.Single().Message, Strings.VersionControl_CombineHistoryResume), Is.EqualTo(1));
+        });
+
+        static int CountOf(string text, string part)
+            => (text.Length - text.Replace(part, string.Empty, StringComparison.Ordinal).Length) / part.Length;
     }
 
     [AvaloniaTest]

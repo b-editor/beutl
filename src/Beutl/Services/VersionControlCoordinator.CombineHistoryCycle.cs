@@ -94,10 +94,12 @@ internal partial class VersionControlCoordinator
             {
                 PublishCombinedHistoryNotice(origin);
             }
-            else if (rewrote)
+            else
             {
-                // The tab that started this combine closed with the project and drops the result, so
-                // the failure is reported here, and the tab gets one it shows nothing for.
+                // Every failed push is reported here, with how to send the rest, whether or not the
+                // project closed on the way. After a close, the tab that started this combine is gone
+                // and drops the result; a tab still open gets one it shows nothing for, so the failure
+                // shows once either way.
                 PublishCombinedHistoryFailure(result);
                 return new RemoteOpResult.Failed(string.Empty);
             }

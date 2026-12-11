@@ -3117,7 +3117,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>发送前远程已被删除。</value>
   </data>
   <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
-    <value>合并历史期间远程的 {0} 已更新。再次执行即可发送剩余部分。</value>
+    <value>合并历史期间远程的 {0} 已更新。</value>
   </data>
   <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
     <value>正在发送 {0}…</value>

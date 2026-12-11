@@ -2859,7 +2859,7 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>The remote was removed before the history could be sent.</value>
   </data>
   <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
-    <value>{0} was updated on the remote while the history was being combined. Run Combine again to send the rest.</value>
+    <value>{0} was updated on the remote while the history was being combined.</value>
   </data>
   <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
     <value>Sending {0}…</value>

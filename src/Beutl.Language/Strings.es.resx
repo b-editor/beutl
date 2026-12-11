@@ -3117,7 +3117,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>El remoto se eliminó antes del envío.</value>
   </data>
   <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
-    <value>{0} se actualizó en el remoto mientras se combinaba el historial. Ejecute Combinar de nuevo para enviar el resto.</value>
+    <value>{0} se actualizó en el remoto mientras se combinaba el historial.</value>
   </data>
   <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
     <value>Enviando {0}…</value>

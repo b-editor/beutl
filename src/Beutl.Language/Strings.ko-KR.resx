@@ -3117,7 +3117,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>전송 전에 원격이 삭제되었습니다.</value>
   </data>
   <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
-    <value>기록을 합치는 동안 원격의 {0}이(가) 업데이트되었습니다. 다시 실행하면 나머지를 전송합니다.</value>
+    <value>기록을 합치는 동안 원격의 {0}이(가) 업데이트되었습니다.</value>
   </data>
   <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
     <value>{0} 전송 중…</value>
