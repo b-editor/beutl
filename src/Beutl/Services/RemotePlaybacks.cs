@@ -217,7 +217,7 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
             ended = [.. keys.Select(key => _playbacks[key])];
             foreach (var key in keys) _playbacks.Remove(key);
         }
-        foreach (var playback in ended) _ = playback.DisposeAsync().AsTask();
+        foreach (var playback in ended) _ = playback.EndAsync();
     }
 
     public async ValueTask DisposeAsync()

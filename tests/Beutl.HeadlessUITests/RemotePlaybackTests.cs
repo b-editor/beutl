@@ -217,6 +217,8 @@ public sealed class RemotePlaybackTests
 
             await HeadlessTestHelpers.WaitUntilAsync(() => harness.Service.Playbacks.Active.Count == 0 && playback.Server is null,
                 message: "The phone kept streaming a project the desktop closed.");
+            // The phone is told, so it stops moving its playhead.
+            await harness.WaitForChangeAsync(state => !state.IsPlaying && !state.IsStreaming);
         }
         finally
         {

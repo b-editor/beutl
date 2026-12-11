@@ -250,6 +250,19 @@ internal sealed class RemotePlayback : IAsyncDisposable
         if (start) Wake();
     }
 
+    // The desktop closed the project: the phone's last state shows the playback stopped, then it ends.
+    internal Task EndAsync()
+    {
+        RemotePlaybackState state;
+        lock (_gate)
+        {
+            PauseLocked();
+            state = StateLocked() with { IsStreaming = false };
+        }
+        _changed(state);
+        return DisposeAsync().AsTask();
+    }
+
     // Ends the stream; the playhead stays where it is.
     internal async Task CloseStreamAsync()
     {
