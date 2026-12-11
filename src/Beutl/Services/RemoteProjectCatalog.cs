@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -66,7 +67,9 @@ internal sealed class RemoteProjectCatalog : IDisposable
     public async Task<RemoteProjectList> ListAsync(CancellationToken cancellationToken)
     {
         IReadOnlyList<RemoteProject> projects = await BuildAsync(cancellationToken).ConfigureAwait(false);
-        lock (_gate) _published = projects;
+        // Only the first list sets the baseline: later changes are measured from what every phone has been told, so a
+        // second phone listing in the middle of a change cannot hide it from the first.
+        lock (_gate) _published ??= projects;
         return new RemoteProjectList(projects);
     }
 
@@ -86,17 +89,10 @@ internal sealed class RemoteProjectCatalog : IDisposable
             ?? throw new RemoteRpcException(RemoteErrorCodes.ThumbnailNotFound, "The project's thumbnail cannot be read.");
     }
 
+    // The project file of a listed project, or null when the ID is not in the list. IDs are the list's, so a copy of a
+    // project finds its own file.
     private async Task<string?> FindAsync(string id, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync().ConfigureAwait(false);
-        foreach (string file in recent.Take(MaxProjects))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (ReadFile(Normalize(file)).Id == id)
-                return Normalize(file);
-        }
-        return null;
-    }
+        => (await BuildAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(project => project.Id == id)?.Path;
 
     private void OnSourcesChanged(string? projectFile)
     {
@@ -172,6 +168,7 @@ internal sealed class RemoteProjectCatalog : IDisposable
 
             var projects = new List<RemoteProject>();
             var seen = new HashSet<string>(PathComparer);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (string entry in recent)
             {
                 if (projects.Count >= MaxProjects)
@@ -185,8 +182,11 @@ internal sealed class RemoteProjectCatalog : IDisposable
                 (int threads, int unread) = details.IsMissing ? (0, 0) : await CountThreadsAsync(file, cancellationToken).ConfigureAwait(false);
                 string thumbnail = _sources.GetThumbnailPath(file);
                 string? version = details.IsMissing ? null : ThumbnailVersion(thumbnail);
+                // A copy of a project keeps its ID; the later one in the list is told apart by its path.
+                string id = ids.Add(details.Id) ? details.Id : PathId(file);
+                ids.Add(id);
                 projects.Add(new RemoteProject(
-                    details.Id,
+                    id,
                     Path.GetFileNameWithoutExtension(file),
                     file,
                     details.IsMissing,
@@ -300,6 +300,7 @@ internal sealed class RemoteProjectCatalog : IDisposable
 
         string id = PathId(file);
         RemoteSceneSummary? scene = null;
+        Rational? legacyRate = null;
         try
         {
             using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -309,10 +310,11 @@ internal sealed class RemoteProjectCatalog : IDisposable
                     if (root["Id"] is JsonValue idValue && idValue.TryGetValue(out string? text) && Guid.TryParse(text, out Guid guid))
                         id = guid.ToString("D");
                     sceneFile = SelectScene(file, root);
+                    legacyRate = LegacyFrameRate(root);
                 }
             }
             if (sceneFile is not null)
-                scene = ReadScene(sceneFile);
+                scene = ReadScene(sceneFile, legacyRate);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException
                                        or InvalidOperationException)
@@ -345,7 +347,10 @@ internal sealed class RemoteProjectCatalog : IDisposable
         var scenes = (root["items"] as JsonArray ?? [])
             .Select(item => item is JsonValue value && value.TryGetValue(out string? relative) ? relative : null)
             .OfType<string>()
-            .Select(relative => Path.GetFullPath(relative, directory))
+            // Absolute references are saved as file URIs.
+            .Select(reference => Uri.TryCreate(reference, UriKind.Absolute, out Uri? uri) && uri.IsFile
+                ? uri.LocalPath
+                : Path.GetFullPath(reference, directory))
             .ToArray();
         try
         {
@@ -364,7 +369,19 @@ internal sealed class RemoteProjectCatalog : IDisposable
     }
 
     // Reads the size, rate and length from the scene file alone; its elements are not read.
-    internal static RemoteSceneSummary? ReadScene(string sceneFile)
+    // Projects before 2.0.0-preview.17 kept the rate on the project, as a member or earlier as a variable; their
+    // scenes inherit it, as Scene.Deserialize does.
+    private static Rational? LegacyFrameRate(JsonObject root)
+    {
+        string? text = root["FrameRate"] is JsonValue member && member.TryGetValue(out string? value) ? value
+            : root["variables"]?["framerate"] is JsonValue variable && variable.TryGetValue(out string? legacy) ? legacy
+            : null;
+        return text is not null && Rational.TryParse(text, CultureInfo.InvariantCulture, out Rational rate) && rate > Rational.Zero
+            ? rate
+            : null;
+    }
+
+    internal static RemoteSceneSummary? ReadScene(string sceneFile, Rational? projectRate = null)
     {
         if (!File.Exists(sceneFile))
             return null;
@@ -377,8 +394,8 @@ internal sealed class RemoteProjectCatalog : IDisposable
         Rational rate = root["FrameRate"] is JsonValue rateValue && rateValue.TryGetValue(out string? rateText)
                         && Rational.TryParse(rateText, out Rational parsed) && parsed > Rational.Zero
             ? parsed
-            // A scene without a rate of its own runs at the default rate, 30 frames per second.
-            : new Rational(30);
+            // A scene without a rate of its own inherits its project's, or runs at the default, 30 frames per second.
+            : projectRate ?? new Rational(30);
         double duration = root["Duration"] switch
         {
             JsonValue value when value.TryGetValue(out long flicks) => new MediaTime(flicks).ToSeconds(),

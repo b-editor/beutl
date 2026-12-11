@@ -173,6 +173,48 @@ public sealed class RemoteProjectCatalogTests
         });
     }
 
+    [Test]
+    public async Task Copies_file_references_and_older_projects_are_listed_as_the_editor_reads_them()
+    {
+        var sources = new FakeSources();
+        Guid id = Guid.NewGuid();
+        string original = WriteProject("Original", id);
+        string copy = WriteProject("Copy", id);
+        // A scene referenced by a file URI, in a project that keeps its rate as an older version did.
+        string legacy = Path.Combine(_directory, "Legacy", "Legacy.bep");
+        string scene = Path.Combine(_directory, "Legacy", "Scenes", "Main.scene");
+        Directory.CreateDirectory(Path.GetDirectoryName(scene)!);
+        File.WriteAllText(scene, new JsonObject { ["Width"] = 1280, ["Height"] = 720, ["Duration"] = "00:00:02" }.ToJsonString());
+        File.WriteAllText(legacy, new JsonObject
+        {
+            ["Id"] = Guid.NewGuid().ToString(),
+            ["items"] = new JsonArray(new Uri(scene).AbsoluteUri),
+            ["variables"] = new JsonObject { ["framerate"] = "24" },
+        }.ToJsonString());
+        WriteThumbnail(sources.GetThumbnailPath(copy), 320, 180);
+        sources.Recent.AddRange([original, copy, legacy]);
+        using var catalog = new RemoteProjectCatalog(sources, TimeSpan.FromMilliseconds(20));
+        var changes = new ConcurrentQueue<RemoteProjectsChanged>();
+        catalog.Changed += changes.Enqueue;
+
+        var list = (await catalog.ListAsync(CancellationToken.None)).Projects;
+        Assert.Multiple(() =>
+        {
+            Assert.That(list.Select(project => project.Id).Distinct().Count(), Is.EqualTo(3), "a copy gets an ID of its own");
+            Assert.That(list[0].Id, Is.EqualTo(id.ToString("D")));
+            Assert.That(list[2].Scene, Is.EqualTo(new RemoteSceneSummary(1280, 720, "24/1", 2)));
+        });
+        RemoteThumbnail thumbnail = await catalog.GetThumbnailAsync(new RemoteThumbnailParams(list[1].Id, 160), CancellationToken.None);
+        Assert.That(thumbnail.Width, Is.EqualTo(160), "the copy's own thumbnail");
+
+        // A second phone listing while a change waits does not hide it from the first.
+        sources.Open.Add(copy);
+        sources.Raise(null);
+        await catalog.ListAsync(CancellationToken.None);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        Assert.That(changes.Single().Changed.Select(project => (project.Name, project.IsOpen)), Is.EqualTo(new[] { ("Copy", true) }));
+    }
+
     [AvaloniaTest]
     public async Task A_phone_gets_the_list_only_with_the_projects_capability()
     {
