@@ -94,6 +94,13 @@ internal partial class VersionControlCoordinator
             {
                 PublishCombinedHistoryNotice(origin);
             }
+            else if (rewrote)
+            {
+                // The tab that started this combine closed with the project and drops the result, so
+                // the failure is reported here, and the tab gets one it shows nothing for.
+                PublishCombinedHistoryFailure(result);
+                return new RemoteOpResult.Failed(string.Empty);
+            }
 
             return result;
         }
@@ -119,6 +126,18 @@ internal partial class VersionControlCoordinator
                 ? Strings.VersionControl_CombineHistoryDoneHosted
                 : Strings.VersionControl_CombineHistoryDoneRemote;
         PublishNotification(() => _notifications.ShowSuccess(Strings.VersionControl, message));
+    }
+
+    // The local history is combined but not all of it reached origin; running Combine again sends the
+    // rest, which the message says after what went wrong.
+    private void PublishCombinedHistoryFailure(RemoteOpResult result)
+    {
+        string reason = VersionControlTabViewModel.GetRemoteResultMessage(result);
+        string message = string.IsNullOrWhiteSpace(reason)
+            ? Strings.VersionControl_CombineHistoryResume
+            : $"{reason.Trim()}\n{Strings.VersionControl_CombineHistoryResume}";
+        _logger.LogWarning("Sending the combined history to origin failed: {Reason}", reason);
+        PublishNotification(() => _notifications.ShowError(Strings.VersionControl_ErrorTitle, message));
     }
 
     // Returns null once the local history is combined and the project is open again.
