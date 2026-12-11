@@ -2229,7 +2229,7 @@
       "type": "object",
       "properties": {
         "id": {
-          "description": "Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read.",
+          "description": "Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read or when another listed project (a copy) has that ID. Use the ID the list gives in other requests.",
           "type": "string"
         },
         "name": {
@@ -2317,7 +2317,7 @@
             "type": "object",
             "properties": {
               "id": {
-                "description": "Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read.",
+                "description": "Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read or when another listed project (a copy) has that ID. Use the ID the list gives in other requests.",
                 "type": "string"
               },
               "name": {
@@ -2554,7 +2554,7 @@
             "type": "object",
             "properties": {
               "id": {
-                "description": "Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read.",
+                "description": "Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read or when another listed project (a copy) has that ID. Use the ID the list gives in other requests.",
                 "type": "string"
               },
               "name": {

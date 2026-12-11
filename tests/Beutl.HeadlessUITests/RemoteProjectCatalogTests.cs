@@ -213,6 +213,71 @@ public sealed class RemoteProjectCatalogTests
         Assert.That(changes.Single().Changed.Select(project => (project.Name, project.IsOpen)), Is.EqualTo(new[] { ("Copy", true) }));
     }
 
+    [Test]
+    public async Task A_change_while_the_first_list_is_read_is_sent_once_it_is_listed()
+    {
+        var sources = new FakeSources();
+        string plain = WriteProject("Plain", Guid.NewGuid());
+        sources.Recent.Add(plain);
+        using var catalog = new RemoteProjectCatalog(sources, TimeSpan.FromMilliseconds(20));
+        var changes = new ConcurrentQueue<RemoteProjectsChanged>();
+        catalog.Changed += changes.Enqueue;
+        // A thread starts while the first list reads the thread index.
+        sources.OnListThreads = (file, read) =>
+        {
+            sources.OnListThreads = null;
+            sources.Threads[file] = [Thread(unread: true)];
+            sources.Raise(file);
+            return read;
+        };
+
+        var list = (await catalog.ListAsync(CancellationToken.None)).Projects;
+        Assert.That(list[0].ThreadCount, Is.Zero, "read before the thread started");
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty,
+            message: "The change made while the first list was read was not sent.");
+        Assert.That(changes.Single().Changed.Select(project => (project.ThreadCount, project.UnreadThreadCount)),
+            Is.EqualTo(new[] { (1, 1) }), "the count read across the change is not kept");
+    }
+
+    [Test]
+    public async Task Copies_keep_their_IDs_when_reordered_and_share_their_threads()
+    {
+        var sources = new FakeSources();
+        Guid id = Guid.NewGuid();
+        string original = WriteProject("Original", id);
+        string copy = WriteProject("Copy", id);
+        sources.Recent.AddRange([original, copy]);
+        AgentThreadMetadata[] shared = [Thread(unread: false)];
+        sources.Threads[original] = shared;
+        sources.Threads[copy] = shared;
+        using var catalog = new RemoteProjectCatalog(sources, TimeSpan.FromMilliseconds(20));
+        var changes = new ConcurrentQueue<RemoteProjectsChanged>();
+        catalog.Changed += changes.Enqueue;
+        var ids = (await catalog.ListAsync(CancellationToken.None)).Projects.ToDictionary(project => project.Path, project => project.Id);
+
+        // Opening the copy puts it first.
+        sources.Recent.Reverse();
+        sources.Raise(null);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        changes.TryDequeue(out var reordered);
+        var again = (await catalog.ListAsync(CancellationToken.None)).Projects;
+        Assert.Multiple(() =>
+        {
+            Assert.That(again.ToDictionary(project => project.Path, project => project.Id), Is.EqualTo(ids), "each keeps its ID");
+            Assert.That(reordered!.Changed, Is.Empty);
+        });
+
+        // Both copies read one thread store, so a thread made through either shows on both.
+        AgentThreadMetadata[] more = [.. shared, Thread(unread: true)];
+        sources.Threads[original] = more;
+        sources.Threads[copy] = more;
+        sources.Raise(original);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        changes.TryDequeue(out var added);
+        Assert.That(added!.Changed.Select(project => (project.Name, project.ThreadCount)),
+            Is.EquivalentTo(new[] { ("Original", 2), ("Copy", 2) }));
+    }
+
     [AvaloniaTest]
     public async Task A_phone_gets_the_list_only_with_the_projects_capability()
     {
@@ -323,8 +388,16 @@ public sealed class RemoteProjectCatalogTests
 
         public IReadOnlyList<AgentThreadActivity> GetActiveThreads() => [.. Active];
 
+        // Called with what a thread list read; returns what the read gives.
+        public Func<string, AgentThreadMetadata[], AgentThreadMetadata[]>? OnListThreads { get; set; }
+
         public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string projectFile, CancellationToken cancellationToken)
-            => Task.FromResult<IReadOnlyList<AgentThreadMetadata>>(Threads.GetValueOrDefault(projectFile) ?? []);
+        {
+            AgentThreadMetadata[] read = Threads.GetValueOrDefault(projectFile) ?? [];
+            if (OnListThreads is { } hook)
+                read = hook(projectFile, read);
+            return Task.FromResult<IReadOnlyList<AgentThreadMetadata>>(read);
+        }
 
         public string GetThumbnailPath(string projectFile) => projectFile + ".png";
     }

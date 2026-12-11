@@ -41,7 +41,7 @@ public sealed record RemoteSceneSummary(
 
 [Description("A project in the host's recent list.")]
 public sealed record RemoteProject(
-    [property: Description("Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read.")] string Id,
+    [property: Description("Identifies the project across renames and moves: the ID in its project file, or one derived from its path when the file cannot be read or when another listed project (a copy) has that ID. Use the ID the list gives in other requests.")] string Id,
     [property: Description("The project's name.")] string Name,
     [property: Description("The project file's full path on the host.")] string Path,
     [property: Description("The project file no longer exists. The phone lists it as the host does, without details.")] bool IsMissing,
