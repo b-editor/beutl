@@ -25,12 +25,13 @@ internal interface IProjectRevisionReader
         CancellationToken cancellationToken);
 
     // Project files that differ between the revision and the working tree, untracked files included.
-    // Added, Modified or Deleted; renames are not detected.
+    // Added, Modified or Deleted; renames are not detected. Non-document rows carry a file type when known.
     Task<IReadOnlyList<FileChange>> GetChangesAgainstWorkingTreeAsync(
         ProjectRevision revision,
         CancellationToken cancellationToken);
 
     // Project files that differ between two revisions; renames are not detected.
+    // Non-document rows carry a file type when known.
     // GetChangesBetweenAsync(ParentOf(root), Commit(root)) lists every file of the root commit as Added.
     Task<IReadOnlyList<FileChange>> GetChangesBetweenAsync(
         ProjectRevision from,

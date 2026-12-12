@@ -22,7 +22,7 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
 {
     private const string ClipPath = "scene/clip.belm";
     private const string OtherPath = "scene/other.belm";
-    private const string NotesPath = "notes.txt";
+    private const string NotesPath = "README.md";
 
     [Test]
     public async Task Changes_in_this_version_list_its_own_edits_and_nothing_from_the_version_before()
@@ -53,6 +53,7 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         });
 
         // An other file's line diff is the version's own.
+        Assert.That(notes.IsText, Is.True);
         notes.IsDiffExpanded.Value = true;
         await notes.DiffLoad;
         Assert.That(notes.DiffLines.Select(line => line.Text), Does.Contain("-first notes").And.Contain("+second notes"));
@@ -93,6 +94,7 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         // From the first version: the second version's color and the move on disk.
         await fixture.SelectAsync(versions.First);
         VersionChangeFileRowViewModel notes = viewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>().Single();
+        Assert.That(notes.IsText, Is.True);
         notes.IsDiffExpanded.Value = true;
         await notes.DiffLoad;
         Assert.Multiple(() =>
@@ -134,6 +136,73 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         viewModel.IsSelected.Value = true;
         await viewModel.CommitChangesComputation;
         Assert.That(ItemKinds(viewModel), Is.EqualTo(new[] { ProjectChangeKind.Trimmed }));
+    }
+
+    [Test]
+    public async Task The_pinned_list_expands_untracked_text_and_keeps_binary_files_closed()
+    {
+        TwoVersions versions = await CommitTwoVersionsAsync();
+        Write("captions.srt", "1\n00:00:00,000 --> 00:00:01,000\nHello\n"u8.ToArray());
+        Write("image.png", [137, 80, 78, 71, 0, 1]);
+        Write(".gitattributes", "*.mp4 filter=lfs diff=lfs merge=lfs -text\n"u8.ToArray());
+        // The LFS attribute, not the sample bytes, makes this row binary.
+        Write("clip.mp4", "looks like ordinary text\n"u8.ToArray());
+        await using Fixture fixture = await CreateFixtureAsync(versions.Clip, versions.Other);
+        VersionControlTabViewModel viewModel = fixture.ViewModel;
+        viewModel.IsSelected.Value = true;
+        await fixture.Service.RaiseWorktreeStatusAsync();
+        viewModel.OpenWorkingChangesDetail();
+        await viewModel.WorkingChangesComputation;
+
+        VersionChangeFileRowViewModel[] rows = [.. viewModel.WorkingChanges.Rows.OfType<VersionChangeFileRowViewModel>()];
+        VersionChangeFileRowViewModel captions = rows.Single(row => row.Path == "captions.srt");
+        Assert.Multiple(() =>
+        {
+            Assert.That(captions.IsText, Is.True);
+            Assert.That(rows.Single(row => row.Path == "image.png").IsText, Is.False);
+            Assert.That(rows.Single(row => row.Path == "clip.mp4").IsText, Is.False);
+        });
+        captions.IsDiffExpanded.Value = true;
+        await captions.DiffLoad;
+        Assert.That(captions.DiffLines.Select(line => line.Text), Does.Contain("+Hello"));
+
+        // A file can change type without changing its path or Added status.
+        Write("captions.srt", [0, 0, 1], DateTime.UtcNow.AddMinutes(1));
+        await fixture.Service.RaiseWorktreeStatusAsync();
+        await viewModel.WorkingChangesComputation;
+        Assert.Multiple(() =>
+        {
+            Assert.That(captions.IsText, Is.False);
+            Assert.That(captions.IsDiffExpanded.Value, Is.False);
+            Assert.That(captions.DiffLines, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task A_historical_lfs_pointer_stays_binary_after_its_attribute_is_removed()
+    {
+        TwoVersions versions = await CommitTwoVersionsAsync();
+        const string MediaPath = "asset-with-custom-extension.example";
+        const string ImagePath = "image.png";
+        await CommitAsync("add LFS pointer and binary image",
+            (".gitattributes", "*.example filter=lfs diff=lfs merge=lfs -text\n"u8.ToArray()),
+            (MediaPath, Encoding.UTF8.GetBytes(
+                $"version https://git-lfs.github.com/spec/v1\noid sha256:{new string('a', 64)}\nsize 104857600\n")),
+            (ImagePath, new byte[] { 137, 80, 78, 71, 0, 1 }));
+        string mediaVersion = await GetHeadCommitAsync();
+        await RunGitAsync("rm", "--", ".gitattributes");
+        await RunGitAsync("commit", "-m", "remove the attribute");
+        await using Fixture fixture = await CreateFixtureAsync(versions.Clip, versions.Other);
+
+        await fixture.SelectAsync(mediaVersion);
+
+        VersionChangeFileRowViewModel[] rows = [.. fixture.ViewModel.CommitChanges.Rows.OfType<VersionChangeFileRowViewModel>()];
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows.Single(row => row.Path == MediaPath).IsText, Is.False);
+            Assert.That(rows.Single(row => row.Path == ImagePath).IsText, Is.False);
+            Assert.That(rows.Single(row => row.Path == ".gitattributes").IsText, Is.True);
+        });
     }
 
     [Test]
@@ -316,7 +385,6 @@ public sealed class VersionControlCommitChangesTests : RealGitTestRepository
         var viewModel = new VersionControlTabViewModel(
             Mock.Of<ToolTabExtension>(), context.Object, source, versionControlCoordinator: null, action => action());
         await viewModel.Initialization;
-        Assert.That(viewModel.Commits, Has.Count.EqualTo(2));
         return new Fixture(service, source, viewModel, locator, scene);
     }
 
