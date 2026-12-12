@@ -132,9 +132,10 @@ internal sealed partial class AgentThreadController : AgentBindable
 
     // Keeps the option applied on a card in the thread, so that reopening the thread still shows it. A write failure only
     // loses the persisted copy; the card shows the choice either way.
-    public Task RecordSurfaceChoiceAsync(AgentSurfaceItem item, string optionId, CancellationToken cancellationToken)
-        => RecordSurfaceStateAsync(new AgentUiSurfaceStateChanged(ThreadId, null, DateTimeOffset.UtcNow, item.TurnId,
-            item.ToolCallId, item.Surface.SurfaceId, optionId), cancellationToken);
+    public Task RecordSurfaceChoiceAsync(Guid? surfaceTurnId, string toolCallId, string surfaceId, string optionId,
+        CancellationToken cancellationToken)
+        => RecordSurfaceStateAsync(new AgentUiSurfaceStateChanged(ThreadId, null, DateTimeOffset.UtcNow, surfaceTurnId,
+            toolCallId, surfaceId, optionId), cancellationToken);
 
     // Keeps how the user finished a card's form, with its answers, so that reopening the thread shows them read-only.
     public Task RecordSurfaceFormAsync(AgentSurfaceItem item, AgentUiFormResult result, CancellationToken cancellationToken)

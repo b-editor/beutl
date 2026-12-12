@@ -74,6 +74,9 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _stopWorkTurn = turnId;
     }
 
+    public bool ContainsTool(AgentToolItem tool)
+        => _tools.TryGetValue((tool.TurnId, tool.ToolCallId), out var current) && ReferenceEquals(current, tool);
+
     public void Restore(IReadOnlyList<AgentTimelineEvent> entries)
         => RestorePrepared(entries, MergeAdjacentDeltas(entries));
 
@@ -358,6 +361,12 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                         card.Choices.Choose(optionId);
                     if (state.IsFormCompletion)
                         card.Choices.CompleteForm(new AgentUiFormResult(state.FormSkipped, state.FormSkipped ? null : state.FormValues));
+                }
+                else if (state.SelectedOptionId is { } inlineOptionId
+                    && _tools.TryGetValue((state.SurfaceTurnId, state.ToolCallId), out var tool)
+                    && tool.RichSurface?.SurfaceId == state.SurfaceId)
+                {
+                    tool.SurfaceChoices.Choose(inlineOptionId);
                 }
                 break;
             case AgentTurnHistoryRecorded { TransactionCount: > 0 } history:

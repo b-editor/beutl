@@ -179,16 +179,28 @@ internal sealed partial class AgentTabViewModel
     internal Task ExecuteSurfaceActionAsync(AgentUiAction action) => ExecuteSurfaceActionAsync(action, accepted: null);
 
     // Applies an option of an optionGallery card: runs its action and, once the action is accepted, marks the option as
-    // chosen. A promoted card keeps the choice in the thread; a card inside a tool row keeps it while it is shown.
+    // chosen. Both promoted and inline cards keep the choice in the thread.
     // Returns once the option is marked or refused, not when a turn its prompt started ends.
     internal Task<bool> ApplySurfaceOptionAsync(
-        AgentSurfaceItem? item, AgentUiSurfaceChoices choices, AgentUiOption option, AgentUiAction action)
+        AgentTimelineItemViewModel? item, AgentUiSurfaceChoices choices, AgentUiOption option, AgentUiAction action)
         => RunMarkedSurfaceActionAsync(action, async () =>
         {
-            if (item is not null && _controller is { } controller && _timeline.Contains(item))
-                await controller.RecordSurfaceChoiceAsync(item, option.Id, _lifetime.Token);
-            else
-                choices.Choose(option.Id);
+            if (_controller is { } controller)
+            {
+                if (item is AgentSurfaceItem card && _timeline.Contains(card))
+                {
+                    await controller.RecordSurfaceChoiceAsync(card.TurnId, card.ToolCallId, card.Surface.SurfaceId,
+                        option.Id, _lifetime.Token);
+                    return;
+                }
+                if (item is AgentToolItem { RichSurface: { } surface } tool && controller.Transcript.ContainsTool(tool))
+                {
+                    await controller.RecordSurfaceChoiceAsync(tool.TurnId, tool.ToolCallId, surface.SurfaceId,
+                        option.Id, _lifetime.Token);
+                    return;
+                }
+            }
+            choices.Choose(option.Id);
         });
 
     // Submits or skips the form of a card: sends prompt as the user's next message, refused like any sendPrompt action
