@@ -69,6 +69,9 @@ internal sealed class AppUpdateController
 
     internal UpdateDialogViewModel? Current => _current.Value;
 
+    // Test seam: ends when the dialog shown last has ended.
+    internal Task LastDialog { get; private set; } = Task.CompletedTask;
+
     public async Task<bool> TryStartAutomaticallyAsync(AppUpdateResponse update)
     {
         // The startup task checks the preference and claims the download folders off the UI thread.
@@ -102,7 +105,7 @@ internal sealed class AppUpdateController
         }
 
         if (_current.Value is { } viewModel)
-            _ = ShowDialogAsync(viewModel);
+            LastDialog = ShowDialogAsync(viewModel);
     }
 
     public static async void ScheduleInstallOnQuit(UpdateDialogViewModel viewModel, INotificationService notifications)

@@ -111,7 +111,11 @@ public sealed class DialogsOfSeveralWindowsTests
         var update = new UpdateDialogViewModel(
             new AppUpdateResponse
             {
-                LatestVersion = "2.0.0", Url = null, DownloadUrl = null, IsLatest = false, MustLatest = false
+                LatestVersion = "2.0.0",
+                Url = null,
+                DownloadUrl = null,
+                IsLatest = false,
+                MustLatest = false
             },
             new UpdateConfig(), isFlatpak: false,
             loadMetadata: static () => Task.FromResult<Beutl.Api.AssetMetadataJson?>(null));
@@ -126,6 +130,7 @@ public sealed class DialogsOfSeveralWindowsTests
             controller.StartInBackground(update.Update);
             await update.UpdateTask!.WaitAsync(s_timeout);
             controller.ShowDialog();
+            Task firstEnded = controller.LastDialog;
             HeadlessTestHelpers.Render(2);
             Assert.That(UpdateDialogsIn(first), Is.EqualTo(1));
 
@@ -136,7 +141,7 @@ public sealed class DialogsOfSeveralWindowsTests
             Assert.That(UpdateDialogsIn(second), Is.EqualTo(1));
 
             // Once the first dialog has ended, asking again brings back the one that is open rather than a second.
-            await Task.Delay(200);
+            await firstEnded.WaitAsync(s_timeout);
             HeadlessTestHelpers.Settle();
             controller.ShowDialog();
             HeadlessTestHelpers.Render(2);
