@@ -70,7 +70,7 @@ internal sealed class AgentCompareCard : Border
             IsChecked = node.Mode == AgentUiCompareMode.SideBySide,
             Content = AgentCardChrome.IconLabel(Icon.LayoutColumnTwo, AgentStrings.SurfaceCompareSideBySide)
         };
-        AgentCardChrome.UseTransparentTheme(ModeToggle);
+        AgentCardChrome.UseQuietActionTheme(ModeToggle);
         AutomationProperties.SetName(ModeToggle, AgentStrings.SurfaceCompareSideBySide);
         ModeToggle.IsCheckedChanged += (_, _) => UpdateMode();
 
@@ -170,7 +170,7 @@ internal sealed class AgentCompareCard : Border
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = box
             };
-            AgentCardChrome.UseTransparentTheme(Button);
+            AgentCardChrome.UseQuietActionTheme(Button);
             AutomationProperties.SetName(Button, label);
             Root = new StackPanel
             {

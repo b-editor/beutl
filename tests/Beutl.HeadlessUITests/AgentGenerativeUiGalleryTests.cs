@@ -3,7 +3,10 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Agents;
@@ -110,6 +113,76 @@ public sealed class AgentGenerativeUiGalleryTests
         }
 
         Assert.That(problems, Is.Empty, string.Join(Environment.NewLine, problems));
+    }
+
+    [AvaloniaTest]
+    public void Quiet_actions_show_an_outline_selection_and_keyboard_focus_in_narrow_cards()
+    {
+        var surface = new AgentUiSurface("choices", "Title setup", new AgentUiFormNode(
+        [
+            new AgentUiChoiceField("looks", "Looks", [new("warm", "Warm"), new("cool", "Cool")]),
+            new AgentUiPaletteField("palette", "Palette", ["#112233"], 3)
+        ]));
+
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            using var dockTheme = AgentTabViewTests.UseDockTheme(theme);
+            var view = new AgentSurfaceView { Surface = surface };
+            var window = new Window { Width = 350, Height = 600, RequestedThemeVariant = theme, Content = view };
+            try
+            {
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                var form = view.GetVisualDescendants().OfType<AgentFormCard>().Single();
+                var choice = form.Editor<AgentFormChoiceEditor>("looks").OptionButtons[0];
+                var swatch = form.Editor<AgentFormPaletteEditor>("palette").SwatchButtons[0];
+                var remove = form.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PaletteRemove");
+                foreach (Button button in new[] { choice, swatch, remove })
+                {
+                    var presenter = button.GetVisualDescendants().OfType<ContentPresenter>()
+                        .Single(control => ReferenceEquals(control.TemplatedParent, button));
+                    var ring = button.GetVisualDescendants().OfType<Border>()
+                        .Single(control => control.Name == "KeyboardFocusRing" && ReferenceEquals(control.TemplatedParent, button));
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(presenter.BorderThickness, Is.EqualTo(new Thickness(1)), button.Name);
+                        Assert.That(presenter.BorderBrush is Avalonia.Media.ISolidColorBrush { Color.A: > 0 }, Is.True, button.Name);
+                        Assert.That(ring.IsVisible, Is.False, button.Name);
+                        Assert.That(BoundsIn(button, view).Right, Is.LessThanOrEqualTo(view.Bounds.Width + 0.5), button.Name);
+                    });
+                }
+
+                var choicePresenter = choice.GetVisualDescendants().OfType<ContentPresenter>()
+                    .Single(control => ReferenceEquals(control.TemplatedParent, choice));
+                Avalonia.Media.IBrush? unselected = choicePresenter.Background;
+                choice.IsChecked = true;
+                HeadlessTestHelpers.Render(2);
+                Assert.That(choicePresenter.Background, Is.Not.EqualTo(unselected));
+
+                var removePresenter = remove.GetVisualDescendants().OfType<ContentPresenter>()
+                    .Single(control => ReferenceEquals(control.TemplatedParent, remove));
+                Avalonia.Media.IBrush? resting = removePresenter.Background;
+                window.MouseMove(remove.TranslatePoint(new Point(remove.Bounds.Width / 2, remove.Bounds.Height / 2), window)!.Value,
+                    RawInputModifiers.None);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(removePresenter.Background, Is.Not.EqualTo(resting));
+
+                var removeRing = remove.GetVisualDescendants().OfType<Border>()
+                    .Single(control => control.Name == "KeyboardFocusRing" && ReferenceEquals(control.TemplatedParent, remove));
+                Assert.That(remove.Focus(NavigationMethod.Tab), Is.True);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(removeRing.IsVisible, Is.True);
+                Assert.That(removeRing.BorderBrush, Is.Not.Null);
+                Assert.That(choice.Focus(NavigationMethod.Tab), Is.True);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(removeRing.IsVisible, Is.False);
+            }
+            finally
+            {
+                window.Close();
+                HeadlessTestHelpers.Settle();
+            }
+        }
     }
 
     private sealed record Fixture(Element Title, RectShape Plate, Element LowerThird, RectShape Bar, KeyFrameAnimation<float> Slide);
