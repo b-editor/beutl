@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -182,6 +183,91 @@ public sealed class AgentOptionCompareCardTests
         {
             restoredWindow.Close();
             HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Nested_gallery_keeps_the_applied_option_after_thread_reload()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        workspace.OpenMarkdownLink = (_, _) => Task.FromResult(true);
+        var image = WritePng(workspace.Root, "look.png", SKColors.Orange);
+        var surface = new AgentUiSurface("nested-looks", Looks, new AgentUiOptionGalleryNode(
+        [
+            new AgentUiOption("warm", "Warm", image, Action: new AgentUiNavigateAction("Show", "beutl://time/2")),
+            new AgentUiOption("cool", "Cool", image, Action: new AgentUiNavigateAction("Show", "beutl://time/3"))
+        ]));
+        workspace.Bridge.Script = (request, _) =>
+        {
+            EmitPresentUi(workspace, request, surface, parentToolCallId: "review");
+            return Task.CompletedTask;
+        };
+
+        using var vm = workspace.CreateWorkspace(workspace.Editor);
+        await vm.InitializeAsync();
+        vm.Prompt = "Propose looks in a subagent";
+        await vm.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !vm.IsRunning
+            && vm.Timeline.OfType<AgentToolItem>().Any(tool => tool.ToolCallId == "review"));
+        var parent = vm.Timeline.OfType<AgentToolItem>().Single(tool => tool.ToolCallId == "review");
+        var child = parent.Children.OfType<AgentToolItem>().Single();
+        Assert.That(vm.DisplayTimeline.OfType<AgentSurfaceItem>(), Is.Empty);
+
+        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        var view = new AgentTabView { DataContext = vm };
+        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 700, 900);
+        try
+        {
+            window.Show();
+            vm.DisplayTimeline.OfType<AgentTurnWorkItem>().Single().IsExpanded = true;
+            AgentToolView parentView = await WaitForToolViewAsync(view, parent);
+            parentView.FindControl<Expander>("WorkExpander")!.IsExpanded = true;
+            AgentToolView childView = await WaitForToolViewAsync(view, child);
+            childView.FindControl<ToggleButton>("ToolToggle")!.IsChecked = true;
+            AgentOptionGalleryCard card = await WaitForGalleryAsync(childView);
+            ApplyButton(card, "Cool").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await HeadlessTestHelpers.WaitUntilAsync(() => TileStates(card)[1] == "chosen");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        var entries = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, vm.SelectedThread!.Id);
+        Assert.That(entries.OfType<AgentUiSurfaceStateChanged>()
+            .Select(entry => (entry.SurfaceTurnId, entry.ToolCallId, entry.SurfaceId, entry.SelectedOptionId)),
+            Is.EqualTo(new[] { (child.TurnId, "looks", "nested-looks", "cool") }));
+
+        var restored = new AgentThreadTimeline();
+        restored.Restore(entries);
+        var restoredChild = restored.Items.OfType<AgentToolItem>().Single(tool => tool.ToolCallId == "review")
+            .Children.OfType<AgentToolItem>().Single();
+        var restoredView = new AgentSurfaceView { DataContext = restoredChild, Surface = restoredChild.RichSurface };
+        var restoredWindow = new Window { Width = 700, Height = 900, Content = restoredView };
+        try
+        {
+            restoredWindow.Show();
+            AgentOptionGalleryCard card = await WaitForGalleryAsync(restoredView);
+            Assert.That(TileStates(card), Is.EqualTo(new[] { "not-chosen", "chosen" }));
+        }
+        finally
+        {
+            restoredWindow.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        static async Task<AgentToolView> WaitForToolViewAsync(Visual root, AgentToolItem item)
+        {
+            AgentToolView? tool = null;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                tool = root.GetVisualDescendants().OfType<AgentToolView>()
+                    .FirstOrDefault(view => view.IsEffectivelyVisible && ReferenceEquals(view.DataContext, item));
+                return tool is not null;
+            });
+            return tool!;
         }
     }
 
@@ -380,7 +466,8 @@ public sealed class AgentOptionCompareCardTests
         }
     }
 
-    private static void EmitPresentUi(AgentTabTestWorkspace workspace, AgentTurnRequest request, AgentUiSurface surface)
+    private static void EmitPresentUi(AgentTabTestWorkspace workspace, AgentTurnRequest request, AgentUiSurface surface,
+        string? parentToolCallId = null)
     {
         string envelope = JsonSerializer.Serialize(new
         {
@@ -388,9 +475,14 @@ public sealed class AgentOptionCompareCardTests
             value = new { uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
         });
         var now = DateTimeOffset.UtcNow;
-        workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "looks", "mcp__beutl__present_ui", "beutl"));
+        if (parentToolCallId is not null)
+            workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, parentToolCallId, "Task"));
+        workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "looks", "mcp__beutl__present_ui", "beutl",
+            ParentToolCallId: parentToolCallId));
         workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "looks", AgentToolStatus.Completed,
-            [new AgentToolOutput("text", envelope)]));
+            [new AgentToolOutput("text", envelope)], ParentToolCallId: parentToolCallId));
+        if (parentToolCallId is not null)
+            workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, parentToolCallId, AgentToolStatus.Completed));
         workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Pick a look."));
     }
 

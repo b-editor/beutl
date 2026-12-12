@@ -17,7 +17,6 @@ internal sealed partial class AgentSurfaceView : UserControl
         AvaloniaProperty.Register<AgentSurfaceView, AgentUiSurface?>(nameof(Surface));
 
     private static readonly ILogger s_logger = Log.CreateLogger<AgentSurfaceView>();
-    // A card inside a tool row has no timeline item to keep its choices, so they last as long as this view.
     private readonly AgentUiSurfaceChoices _localChoices = new();
 
     // A promoted card keeps its choices in the thread and a tool row's card in its tool; only a bare view keeps its own.
@@ -113,7 +112,7 @@ internal sealed partial class AgentSurfaceView : UserControl
             AgentUiAction action = option.Action ?? new AgentUiPromptAction(option.Title, string.Format(
                 CultureInfo.CurrentCulture, AgentStrings.SurfaceOptionPrompt, option.Title, option.Id, Surface?.Title));
             AgentUiSurfaceChoices choices = CurrentChoices;
-            bool applied = await vm.ApplySurfaceOptionAsync(DataContext as AgentSurfaceItem, choices, option, action);
+            bool applied = await vm.ApplySurfaceOptionAsync(DataContext as AgentTimelineItemViewModel, choices, option, action);
             if (applied && action is AgentUiPromptAction)
                 this.FindAncestorOfType<AgentTabView>()?.FocusComposer();
             return applied;
