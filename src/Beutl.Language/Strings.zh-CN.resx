@@ -5002,4 +5002,34 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_ProfilesResetFailed" xml:space="preserve">
     <value>无法重置“{0}”：{1}</value>
   </data>
+  <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
+    <value>清理本地 Git LFS 缓存…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
+    <value>是否在确认 origin 上存在副本后删除旧缓存？这不会更改项目文件、历史记录或远程存储。打开旧快照时可能需要重新下载。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
+    <value>正在与 origin 核对本地 Git LFS 缓存…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
+    <value>本地 Git LFS 缓存清理完成，远程存储未更改。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsShared" xml:space="preserve">
+    <value>Git LFS 使用自定义或共享存储文件夹时无法清理。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsEnclosing" xml:space="preserve">
+    <value>此项目位于另一个仓库中，无法清理。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
+    <value>清理 Git LFS 缓存前，请先连接 origin 远程仓库。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
+    <value>此仓库未启用 Git LFS。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsUnsupportedEndpoint" xml:space="preserve">
+    <value>清理需要能够验证远程副本的 HTTP(S) Git LFS 端点。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
+    <value>请将 Git LFS 升级到 3.5 或更高版本，以便安全清理缓存。</value>
+  </data>
 </root>

@@ -4997,4 +4997,34 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Output_ProfilesResetFailed" xml:space="preserve">
     <value>&quot;{0}&quot; をリセットできませんでした: {1}</value>
   </data>
+  <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
+    <value>ローカルの Git LFS キャッシュを整理…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
+    <value>origin にコピーがあることを確認してから、古いキャッシュを削除しますか？ プロジェクトのファイル、履歴、リモートの容量は変わりません。古いスナップショットを開くときに再ダウンロードが必要になる場合があります。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
+    <value>origin と照合してローカルの LFS キャッシュを確認しています…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
+    <value>ローカルの Git LFS キャッシュの整理が完了しました。リモートの容量は変わりません。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsShared" xml:space="preserve">
+    <value>Git LFS が独自または共有の保存先を使っているため、整理できません。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsEnclosing" xml:space="preserve">
+    <value>このプロジェクトは別のリポジトリの中にあるため、整理できません。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
+    <value>Git LFS キャッシュを整理するには、先に origin を接続してください。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
+    <value>このリポジトリでは Git LFS が有効になっていません。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsUnsupportedEndpoint" xml:space="preserve">
+    <value>整理するには、リモートのコピーを確認できる HTTP(S) の Git LFS 接続先が必要です。</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
+    <value>安全にキャッシュを整理するには、Git LFS を 3.5 以降に更新してください。</value>
+  </data>
 </root>

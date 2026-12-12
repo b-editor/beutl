@@ -125,6 +125,9 @@ internal sealed class VersionControlCoordinators :
     public Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
         => Current.SetRemoteAsync(remote, expectedOrigin, cancellationToken);
 
+    public Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken)
+        => Current.PruneLocalLfsAsync(cancellationToken);
+
     public Task<RemoteOpResult> PushAsync(IProgress<string>? progress, CancellationToken cancellationToken)
         => Current.PushAsync(progress, cancellationToken);
 

@@ -230,6 +230,10 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
                     static (canRun, hasRemote) => canRun && hasRemote))
             .WithSubscribe(PushAsync)
             .DisposeWith(_disposables);
+        PruneLocalLfsCommand = new AsyncReactiveCommand(canRunRemoteOperation.CombineLatest(
+                IsNestedRepository, static (canRun, nested) => canRun && !nested))
+            .WithSubscribe(PruneLocalLfsAsync)
+            .DisposeWith(_disposables);
         PullCommand = new AsyncReactiveCommand(canRunRemoteOperation)
             .WithSubscribe(PullAsync)
             .DisposeWith(_disposables);
@@ -457,6 +461,8 @@ internal sealed partial class VersionControlTabViewModel : IToolContext
 
     // Load more is hidden while the combine bar takes its place.
     public ReadOnlyReactivePropertySlim<bool> ShowLoadMore { get; }
+
+    public AsyncReactiveCommand PruneLocalLfsCommand { get; }
 
     public AsyncReactiveCommand ConfirmCombineCommand { get; }
 

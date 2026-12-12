@@ -8185,6 +8185,9 @@ public class VersionControlRestoreTests
 
         public Task? PushRelease { get; init; }
 
+        public Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
         public async Task<RemoteOpResult> PushAsync(
             IProgress<string>? progress,
             CancellationToken cancellationToken)

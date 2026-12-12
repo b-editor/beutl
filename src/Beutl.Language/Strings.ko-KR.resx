@@ -5002,4 +5002,34 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Output_ProfilesResetFailed" xml:space="preserve">
     <value>&quot;{0}&quot;을(를) 초기화할 수 없습니다: {1}</value>
   </data>
+  <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
+    <value>로컬 Git LFS 캐시 정리…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
+    <value>origin에 복사본이 있는지 확인한 후에만 이전 캐시를 삭제할까요? 프로젝트 파일, 기록 및 원격 저장소는 변경되지 않습니다. 이전 스냅샷을 열 때 다시 다운로드해야 할 수 있습니다.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
+    <value>로컬 Git LFS 캐시를 origin과 대조하는 중…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
+    <value>로컬 Git LFS 캐시 정리가 완료되었습니다. 원격 저장소는 변경되지 않았습니다.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsShared" xml:space="preserve">
+    <value>Git LFS가 사용자 지정 또는 공유 저장소 폴더를 사용하는 경우 정리할 수 없습니다.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsEnclosing" xml:space="preserve">
+    <value>이 프로젝트가 다른 저장소 안에 있어 정리할 수 없습니다.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
+    <value>Git LFS 캐시를 정리하기 전에 origin 원격 저장소를 연결하세요.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
+    <value>이 저장소에는 Git LFS가 활성화되어 있지 않습니다.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsUnsupportedEndpoint" xml:space="preserve">
+    <value>정리하려면 원격 복사본을 확인할 수 있는 HTTP(S) Git LFS 엔드포인트가 필요합니다.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
+    <value>캐시를 안전하게 정리하려면 Git LFS 3.5 이상으로 업데이트하세요.</value>
+  </data>
 </root>

@@ -5002,4 +5002,34 @@ cuando el registro del historial está activado.</value>
   <data name="Output_ProfilesResetFailed" xml:space="preserve">
     <value>No se pudo restablecer &quot;{0}&quot;: {1}</value>
   </data>
+  <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
+    <value>Limpiar la caché local de Git LFS…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
+    <value>¿Eliminar las copias antiguas de la caché solo después de comprobar que están en origin? Los archivos del proyecto, el historial y el almacenamiento remoto no cambian. Al abrir versiones antiguas, es posible que haya que descargarlas de nuevo.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
+    <value>Comprobando la caché local de Git LFS con origin…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
+    <value>Se ha limpiado la caché local de Git LFS. El almacenamiento remoto no ha cambiado.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsShared" xml:space="preserve">
+    <value>La limpieza no está disponible cuando Git LFS usa una carpeta de almacenamiento personalizada o compartida.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsEnclosing" xml:space="preserve">
+    <value>La limpieza no está disponible porque este proyecto está dentro de otro repositorio.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
+    <value>Conecta un remoto origin antes de limpiar la caché de Git LFS.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
+    <value>Git LFS no está habilitado en este repositorio.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsUnsupportedEndpoint" xml:space="preserve">
+    <value>La limpieza requiere un endpoint Git LFS HTTP(S) que pueda verificar las copias remotas.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
+    <value>Actualiza Git LFS a la versión 3.5 o posterior para limpiar la caché de forma segura.</value>
+  </data>
 </root>

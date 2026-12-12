@@ -25,6 +25,8 @@ internal interface IProjectVersionControlCoordinator
 
     Task SetRemoteAsync(GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken);
 
+    Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken);
+
     Task<RemoteOpResult> PushAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken);
