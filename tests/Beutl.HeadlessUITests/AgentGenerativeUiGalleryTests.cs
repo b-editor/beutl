@@ -126,6 +126,7 @@ public sealed class AgentGenerativeUiGalleryTests
 
         foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
         {
+            string captureTheme = theme == ThemeVariant.Light ? "light" : "dark";
             using var dockTheme = AgentTabViewTests.UseDockTheme(theme);
             var view = new AgentSurfaceView { Surface = surface };
             var window = new Window { Width = 350, Height = 600, RequestedThemeVariant = theme, Content = view };
@@ -152,12 +153,30 @@ public sealed class AgentGenerativeUiGalleryTests
                     });
                 }
 
+                HeadlessCapture.SaveIfRequested(view, "pr-5567", $"{captureTheme}-01-resting");
+
                 var choicePresenter = choice.GetVisualDescendants().OfType<ContentPresenter>()
                     .Single(control => ReferenceEquals(control.TemplatedParent, choice));
                 Avalonia.Media.IBrush? unselected = choicePresenter.Background;
                 choice.IsChecked = true;
                 HeadlessTestHelpers.Render(2);
                 Assert.That(choicePresenter.Background, Is.Not.EqualTo(unselected));
+                var selected = choicePresenter.Background;
+                var point = choice.TranslatePoint(new Point(choice.Bounds.Width / 2, choice.Bounds.Height / 2), window)!.Value;
+                window.MouseMove(point, RawInputModifiers.None);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(choice.IsPointerOver, Is.True);
+                Assert.That(choicePresenter.Background, Is.EqualTo(selected));
+                HeadlessCapture.SaveIfRequested(view, "pr-5567", $"{captureTheme}-02-selected-hover");
+
+                window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(choice.IsPressed, Is.True);
+                Assert.That(choicePresenter.Background, Is.EqualTo(selected));
+                window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
+                choice.IsChecked = false;
+                HeadlessTestHelpers.Render(2);
+                Assert.That(choicePresenter.Background, Is.Not.EqualTo(selected));
 
                 var removePresenter = remove.GetVisualDescendants().OfType<ContentPresenter>()
                     .Single(control => ReferenceEquals(control.TemplatedParent, remove));
@@ -173,6 +192,7 @@ public sealed class AgentGenerativeUiGalleryTests
                 HeadlessTestHelpers.Render(2);
                 Assert.That(removeRing.IsVisible, Is.True);
                 Assert.That(removeRing.BorderBrush, Is.Not.Null);
+                HeadlessCapture.SaveIfRequested(view, "pr-5567", $"{captureTheme}-03-keyboard-focus");
                 Assert.That(choice.Focus(NavigationMethod.Tab), Is.True);
                 HeadlessTestHelpers.Render(2);
                 Assert.That(removeRing.IsVisible, Is.False);
