@@ -197,6 +197,12 @@ internal partial class VersionControlTabViewModel
             Strings.VersionControl_Pulling);
     }
 
+    private Task PruneLocalLfsAsync()
+        => RunRemoteOperationAsync(
+            (_, cancellationToken) => _versionControlCoordinator!.PruneLocalLfsAsync(cancellationToken),
+            Strings.VersionControl_PruneLocalLfsChecking,
+            successMessage: Strings.VersionControl_PruneLocalLfsDone);
+
     // The coordinator reports a finished combine: this tab is closed with the project on the way.
     internal Task CombineHistoryAsync(CommitInfo commit)
     {
@@ -339,7 +345,8 @@ internal partial class VersionControlTabViewModel
         Func<IProgress<string>, CancellationToken, Task<RemoteOpResult>> operation,
         string initialProgress,
         RemoteMutationLease? lease = null,
-        TaskCompletionSource? completionOverride = null)
+        TaskCompletionSource? completionOverride = null,
+        string? successMessage = null)
     {
         if (_versionControlCoordinator is null
             || _service is null
@@ -421,7 +428,7 @@ internal partial class VersionControlTabViewModel
                     }
                     return;
                 }
-                StatusMessage.Value = Strings.VersionControl_RemoteOperationSucceeded;
+                StatusMessage.Value = successMessage ?? Strings.VersionControl_RemoteOperationSucceeded;
             }
             else if (result is not RemoteOpResult.Failed { Stderr.Length: 0 } && IsCurrentOperation())
             {

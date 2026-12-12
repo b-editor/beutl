@@ -248,6 +248,9 @@
                                                              usage:UsageTracking.Feature="VersionControl.PullCommand"
                                                              Command="{Binding PullCommand}"
                                                              Text="{x:Static lang:Strings.VersionControl_Pull}" />
+                                        <ui:FAMenuFlyoutItem x:Name="PruneLocalLfsMenuItem"
+                                                             Command="{Binding PruneLocalLfsCommand}"
+                                                             Text="{x:Static lang:Strings.VersionControl_PruneLocalLfs}" />
                                         <ui:FAMenuFlyoutItem x:Name="SetRemoteMenuItem"
                                                              usage:UsageTracking.Feature="VersionControl.SetRemoteCommand"
                                                              Command="{Binding SetRemoteCommand}"

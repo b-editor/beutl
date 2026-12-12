@@ -5002,4 +5002,31 @@ when history recording is enabled.</value>
   <data name="Output_ProfilesResetFailed" xml:space="preserve">
     <value>Could not reset &quot;{0}&quot;: {1}</value>
   </data>
+  <data name="VersionControl_PruneLocalLfs" xml:space="preserve">
+    <value>Clean up local Git LFS cache…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
+    <value>Remove older cached copies only after checking that origin has them? This does not change project files, history, or remote storage. Opening older snapshots may require a download.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
+    <value>Checking the local LFS cache against origin…</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
+    <value>Local Git LFS cache cleanup finished. Remote storage was not changed.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsShared" xml:space="preserve">
+    <value>Cleanup is unavailable when Git LFS uses a custom or shared storage folder.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsEnclosing" xml:space="preserve">
+    <value>Cleanup is unavailable because this project is inside another repository.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
+    <value>Connect an origin remote before cleaning up the Git LFS cache.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
+    <value>Git LFS is not enabled for this repository.</value>
+  </data>
+  <data name="VersionControl_PruneLocalLfsUnsupportedEndpoint" xml:space="preserve">
+    <value>Cleanup requires an HTTP(S) Git LFS endpoint that can verify remote copies.</value>
+  </data>
 </root>

@@ -339,6 +339,24 @@ internal sealed partial class VersionControlCoordinator :
             await GetTrackedBackend().SetRemoteAsync(remote, expectedOrigin, operation.CancellationToken);
         });
 
+    public Task<RemoteOpResult> PruneLocalLfsAsync(CancellationToken cancellationToken)
+        => RunOnUiThreadAsync(async () =>
+        {
+            using OperationLease operation = await BeginOperationAsync(cancellationToken);
+            CancellationToken token = operation.CancellationToken;
+            IProjectVersionControlBackend backend = GetTrackedBackend();
+            if (!await _prompts.ShowConfirmationAsync(
+                    Strings.VersionControl_PruneLocalLfs, Strings.VersionControl_PruneLocalLfsConfirm, token))
+            {
+                return new RemoteOpResult.Failed(string.Empty);
+            }
+
+            token.ThrowIfCancellationRequested();
+            return ReferenceEquals(backend, GetTrackedBackend())
+                ? await backend.PruneLocalLfsAsync(token)
+                : new RemoteOpResult.Failed(string.Empty);
+        });
+
     public Task<RemoteOpResult> PushAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken = default)
