@@ -125,8 +125,7 @@ public sealed class TargetAnalysisReuseTests
     private static Renderer CreateRenderer(bool cacheEnabled)
     {
         Renderer renderer = RendererTestSupport.CreateCpuRenderer(Size, Size);
-        if (!cacheEnabled)
-            renderer.CacheOptions = RenderCacheOptions.Disabled;
+        renderer.CacheOptions = cacheEnabled ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled;
         return renderer;
     }
 
@@ -172,7 +171,8 @@ public sealed class TargetAnalysisReuseTests
             using Renderer renderer = CreateRenderer(cacheEnabled);
             Render(renderer, resource);
             Bitmap a = renderer.Snapshot();
-            // Past the render cache's warm-up, so that it can take part.
+            // Run past cache warm-up to check that enabling it doesn't change the behavior.
+            // The custom callbacks do raw target work; the test doesn't require a cache hit.
             for (int frame = 0; frame < 5; frame++)
                 Render(renderer, resource);
             Bitmap b = renderer.Snapshot();

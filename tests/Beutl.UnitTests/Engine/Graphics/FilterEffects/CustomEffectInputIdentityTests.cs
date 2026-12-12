@@ -59,8 +59,7 @@ public sealed class CustomEffectInputIdentityTests
     private static Renderer CreateRenderer(bool cacheEnabled)
     {
         Renderer renderer = RendererTestSupport.CreateCpuRenderer(Size, Size);
-        if (!cacheEnabled)
-            renderer.CacheOptions = RenderCacheOptions.Disabled;
+        renderer.CacheOptions = cacheEnabled ? RenderCacheOptions.Enabled : RenderCacheOptions.Disabled;
         return renderer;
     }
 
@@ -98,7 +97,8 @@ public sealed class CustomEffectInputIdentityTests
         RenderThread.Dispatcher.Invoke(() =>
         {
             using Renderer renderer = CreateRenderer(cacheEnabled);
-            // Past the render cache's warm-up, so that it can take part.
+            // Run past cache warm-up to check that enabling it doesn't change the behavior.
+            // The custom callbacks do raw target work; the test doesn't require a cache hit.
             for (int frame = 0; frame < 6; frame++)
                 Render(renderer, resource);
             shape.Width.Value = 24;
