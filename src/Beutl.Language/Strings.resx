@@ -410,6 +410,9 @@
   <data name="RemoveFromProjectMenu" xml:space="preserve">
     <value>Remove from Project…</value>
   </data>
+  <data name="RemoveSceneFromProjectMenu" xml:space="preserve">
+    <value>Remove Scene from Project…</value>
+  </data>
   <data name="Back" xml:space="preserve">
     <value>Back</value>
   </data>

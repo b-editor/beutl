@@ -462,7 +462,7 @@ public sealed class WindowCommandsTests
         // These would ask first. Their dialog is for the scene that the window does not have.
         await RunIfEnabledAsync(Entry(commands, Strings.Scene, Strings.RenameSceneMenu));
         await RunIfEnabledAsync(Entry(commands, Strings.Scene, Strings.RemoveFromProjectMenu));
-        await RunIfEnabledAsync(Entry(commands, Strings.File, Strings.Close));
+        await RunIfEnabledAsync(Entry(commands, Strings.File, Strings.RemoveSceneFromProjectMenu));
         bool closesWindow = false;
         commands.CloseTab(() => closesWindow = true);
         HeadlessTestHelpers.Settle();

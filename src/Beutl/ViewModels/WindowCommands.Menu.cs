@@ -71,7 +71,7 @@ internal sealed partial class WindowCommands
                 new(Strings.HostedGit_CloneRepositoryMenu) { Command = MenuBar.CloneRepository },
                 MainMenuItem.Separator,
                 new(Strings.CloseTab) { Command = MenuBar.CloseTab, GestureCommand = MainViewExtension.CloseTabCommandId },
-                new(Strings.Close) { Command = MenuBar.CloseFile },
+                new(Strings.RemoveSceneFromProjectMenu) { Command = MenuBar.RemoveFromProject },
                 new(Strings.CloseProject) { Command = MenuBar.CloseProject, GestureCommand = "main.closeProject" },
                 MainMenuItem.Separator,
                 new(Strings.Save) { Command = MenuBar.Save, GestureCommand = "main.save", Icon = Icon.Save },

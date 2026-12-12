@@ -300,6 +300,9 @@
   <data name="RemoveFromProjectMenu" xml:space="preserve">
     <value>プロジェクトから除外…</value>
   </data>
+  <data name="RemoveSceneFromProjectMenu" xml:space="preserve">
+    <value>シーンをプロジェクトから除外…</value>
+  </data>
   <data name="Size" xml:space="preserve">
     <value>サイズ</value>
   </data>
