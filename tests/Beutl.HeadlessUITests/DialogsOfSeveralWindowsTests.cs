@@ -103,6 +103,59 @@ public sealed class DialogsOfSeveralWindowsTests
         static bool ShowsUpdate(Window window) => window.GetVisualDescendants().OfType<UpdateDialog>().Any();
     }
 
+    // The dialog of a window that has just closed ends only a moment later, which must not keep the next one
+    // from opening.
+    [AvaloniaTest]
+    public async Task The_update_dialog_opens_in_another_window_at_once_after_its_window_closes()
+    {
+        var update = new UpdateDialogViewModel(
+            new AppUpdateResponse
+            {
+                LatestVersion = "2.0.0",
+                Url = null,
+                DownloadUrl = null,
+                IsLatest = false,
+                MustLatest = false
+            },
+            new UpdateConfig(), isFlatpak: false,
+            loadMetadata: static () => Task.FromResult<Beutl.Api.AssetMetadataJson?>(null));
+        var controller = new AppUpdateController(_ => update, TestShell.Notifications);
+        Window first = new(), second = new();
+        TopLevel? before = AppHelper.OverrideTopLevel;
+        try
+        {
+            first.Show();
+            second.Show();
+            AppHelper.OverrideTopLevel = first;
+            controller.StartInBackground(update.Update);
+            await update.UpdateTask!.WaitAsync(s_timeout);
+            controller.ShowDialog();
+            Task firstEnded = controller.LastDialog;
+            HeadlessTestHelpers.Render(2);
+            Assert.That(UpdateDialogsIn(first), Is.EqualTo(1));
+
+            first.Close();
+            AppHelper.OverrideTopLevel = second;
+            controller.ShowDialog();
+            HeadlessTestHelpers.Render(2);
+            Assert.That(UpdateDialogsIn(second), Is.EqualTo(1));
+
+            // Once the first dialog has ended, asking again brings back the one that is open rather than a second.
+            await firstEnded.WaitAsync(s_timeout);
+            HeadlessTestHelpers.Settle();
+            controller.ShowDialog();
+            HeadlessTestHelpers.Render(2);
+            Assert.That(UpdateDialogsIn(second), Is.EqualTo(1));
+        }
+        finally
+        {
+            AppHelper.OverrideTopLevel = before;
+            second.Close();
+        }
+
+        static int UpdateDialogsIn(Window window) => window.GetVisualDescendants().OfType<UpdateDialog>().Count();
+    }
+
     // The user can be in another window by the time a notification goes from the corner of its window to the list there.
     [AvaloniaTest]
     public async Task A_notification_stays_in_the_window_that_shows_it()

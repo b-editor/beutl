@@ -33,6 +33,8 @@ internal sealed class AppUpdateController
     private readonly Func<bool> _downloadsAutomatically;
     private readonly BehaviorSubject<UpdateDialogViewModel?> _current = new(null);
     private UpdateDialog? _dialog;
+    // The window the dialog went into. Its dialog ends only a moment after it closes, by then no longer on screen.
+    private Window? _dialogWindow;
     private readonly INotificationService _notifications;
 
     // Test seam: tests that never start an update unasked leave downloadsAutomatically out.
@@ -67,6 +69,9 @@ internal sealed class AppUpdateController
 
     internal UpdateDialogViewModel? Current => _current.Value;
 
+    // Test seam: ends when the dialog shown last has ended.
+    internal Task LastDialog { get; private set; } = Task.CompletedTask;
+
     public async Task<bool> TryStartAutomaticallyAsync(AppUpdateResponse update)
     {
         // The startup task checks the preference and claims the download folders off the UI thread.
@@ -90,7 +95,7 @@ internal sealed class AppUpdateController
 
     public void ShowDialog()
     {
-        if (_dialog is { } open)
+        if (ShownDialog is { } open)
         {
             // It can be in another window than the one it is asked for in.
             if (TopLevel.GetTopLevel(open) is Window window)
@@ -100,7 +105,7 @@ internal sealed class AppUpdateController
         }
 
         if (_current.Value is { } viewModel)
-            _ = ShowDialogAsync(viewModel);
+            LastDialog = ShowDialogAsync(viewModel);
     }
 
     public static async void ScheduleInstallOnQuit(UpdateDialogViewModel viewModel, INotificationService notifications)
@@ -149,21 +154,39 @@ internal sealed class AppUpdateController
             ? GetVersionLabel(update.LatestVersion) + Environment.NewLine + MessageStrings.UpgradeRequired
             : GetVersionLabel(update.LatestVersion);
 
+    // The dialog that is open, leaving out one whose window has closed, which has not ended yet.
+    private UpdateDialog? ShownDialog => _dialogWindow is { PlatformImpl: null } ? null : _dialog;
+
     private async Task ShowDialogAsync(UpdateDialogViewModel viewModel)
     {
-        _dialog = new UpdateDialog
+        var dialog = new UpdateDialog
         {
             DataContext = viewModel,
             [Beutl.Controls.ControlNotifications.NotificationsProperty] = _notifications
         };
+        _dialog = dialog;
+        _dialogWindow = null;
+        dialog.AttachedToVisualTree += OnAttached;
         try
         {
             // When its window closes while others are open, the update goes on, and the dialog can be opened again.
-            await _dialog.ShowForLastUsedWindowAsync();
+            await dialog.ShowForLastUsedWindowAsync();
         }
         finally
         {
-            _dialog = null;
+            dialog.AttachedToVisualTree -= OnAttached;
+            // A dialog opened in another window since then stays the open one.
+            if (_dialog == dialog)
+            {
+                _dialog = null;
+                _dialogWindow = null;
+            }
+        }
+
+        void OnAttached(object? sender, Avalonia.VisualTreeAttachmentEventArgs e)
+        {
+            if (_dialog == dialog)
+                _dialogWindow = TopLevel.GetTopLevel(dialog) as Window;
         }
     }
 
@@ -183,7 +206,7 @@ internal sealed class AppUpdateController
         }
 
         // An open dialog is already showing the outcome.
-        if (_dialog is not null) return;
+        if (ShownDialog is not null) return;
 
         switch (phase)
         {
