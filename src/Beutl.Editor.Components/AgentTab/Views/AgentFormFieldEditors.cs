@@ -607,7 +607,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
                 Padding = new Thickness(3),
                 Content = CreateSwatch(_colors[i], 22)
             };
-            AgentCardChrome.UseQuietActionTheme(swatch);
+            swatch.Bind(StyledElement.ThemeProperty, swatch.GetResourceObservable("TransparentButton"));
             AutomationProperties.SetName(swatch, hex);
             ToolTip.SetTip(swatch, hex);
             swatch.Click += (_, _) => Edit(index);
@@ -620,7 +620,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
                 VerticalAlignment = VerticalAlignment.Center,
                 Content = new FluentIcon { Icon = Icon.Dismiss, FontSize = 10 }
             };
-            AgentCardChrome.UseQuietActionTheme(remove);
+            remove.Bind(StyledElement.ThemeProperty, remove.GetResourceObservable("TransparentButton"));
             AutomationProperties.SetName(remove, AgentStrings.SurfaceFormPaletteRemove);
             ToolTip.SetTip(remove, AgentStrings.SurfaceFormPaletteRemove);
             remove.Click += (_, _) => RemoveColor(index);
