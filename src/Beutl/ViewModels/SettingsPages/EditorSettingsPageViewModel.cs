@@ -1,4 +1,5 @@
 ﻿using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
@@ -10,29 +11,25 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     public EditorSettingsPageViewModel(GlobalConfiguration configuration)
     {
         EditorConfig config = configuration.EditorConfig;
-        AutoAdjustSceneDuration = SettingsPageBinding.Bind(config.AutoAdjustSceneDuration, _disposables);
-        SwapTimelineScrollDirection = SettingsPageBinding.Bind(config.SwapTimelineScrollDirection, _disposables);
-        SeekOnTimelineClick = SettingsPageBinding.Bind(config.SeekOnTimelineClick, _disposables);
-        ClampResizeToOriginalLength = SettingsPageBinding.Bind(config.ClampResizeToOriginalLength, _disposables);
-        ShowTimelineThumbnailsByDefault = SettingsPageBinding.Bind(config.ShowTimelineThumbnailsByDefault, _disposables);
-        EnablePointerLockInProperty = SettingsPageBinding.Bind(config.EnablePointerLockInProperty, _disposables);
-        AutoUnloadIdleProject = SettingsPageBinding.Bind(config.AutoUnloadIdleProject, _disposables);
-        IdleUnloadTimeoutMinutes = SettingsPageBinding.Bind(
-            config.IdleUnloadTimeoutMinutes.GetObservable(),
-            value => config.IdleUnloadTimeoutMinutes.Value = Math.Max(1, value),
-            _disposables);
+        AutoAdjustSceneDuration = SettingBinding.Bind(config.AutoAdjustSceneDuration, _disposables);
+        SwapTimelineScrollDirection = SettingBinding.Bind(config.SwapTimelineScrollDirection, _disposables);
+        SeekOnTimelineClick = SettingBinding.Bind(config.SeekOnTimelineClick, _disposables);
+        ClampResizeToOriginalLength = SettingBinding.Bind(config.ClampResizeToOriginalLength, _disposables);
+        ShowTimelineThumbnailsByDefault = SettingBinding.Bind(config.ShowTimelineThumbnailsByDefault, _disposables);
+        EnablePointerLockInProperty = SettingBinding.Bind(config.EnablePointerLockInProperty, _disposables);
+        AutoUnloadIdleProject = SettingBinding.Bind(config.AutoUnloadIdleProject, _disposables);
+        IdleUnloadTimeoutMinutes = SettingBinding.Bind(
+            config.IdleUnloadTimeoutMinutes, v => v, v => Math.Max(1, v), _disposables, showHeld: true);
 
-        TimelineLayerSize = SettingsPageBinding.Bind(
+        TimelineLayerSize = SettingBinding.Bind(
             config.TimelineLayerSize.GetObservable().Select(EditorConfig.GetTimelineLayerSizeIndex),
             config.SetTimelineLayerSizeFromIndex,
             _disposables);
 
-        TimelineAutoScrollMode = SettingsPageBinding.Bind(
-            config.TimelineAutoScrollMode.GetObservable().Select(v => (int)v),
-            index => config.TimelineAutoScrollMode.Value = (TimelineAutoScrollMode)index,
-            _disposables);
+        TimelineAutoScrollMode = SettingBinding.Bind(
+            config.TimelineAutoScrollMode, v => (int)v, index => (TimelineAutoScrollMode)index, _disposables);
 
-        TimeDisplayFormat = SettingsPageBinding.Bind(
+        TimeDisplayFormat = SettingBinding.Bind(
             config.TimeDisplayFormat.GetObservable().Select(v => (int)v),
             index =>
             {

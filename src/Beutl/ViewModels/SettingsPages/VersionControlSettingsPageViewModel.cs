@@ -1,4 +1,5 @@
 ﻿using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
@@ -9,42 +10,20 @@ public sealed class VersionControlSettingsPageViewModel : IDisposable
 
     public VersionControlSettingsPageViewModel(VersionControlConfig config)
     {
-        EnableVersionControlForNewProjects = SettingsPageBinding.Bind(config.EnableForNewProjects, _disposables);
-        AutoCommitOnSave = SettingsPageBinding.Bind(config.AutoCommitOnSave, _disposables);
-        AutoCommitOnClose = SettingsPageBinding.Bind(config.AutoCommitOnClose, _disposables);
-        UseLfsWhenAvailable = SettingsPageBinding.Bind(config.UseLfsWhenAvailable, _disposables);
+        EnableVersionControlForNewProjects = SettingBinding.Bind(config.EnableForNewProjects, _disposables);
+        AutoCommitOnSave = SettingBinding.Bind(config.AutoCommitOnSave, _disposables);
+        AutoCommitOnClose = SettingBinding.Bind(config.AutoCommitOnClose, _disposables);
+        UseLfsWhenAvailable = SettingBinding.Bind(config.UseLfsWhenAvailable, _disposables);
 
-        GitExecutablePath = config.GitExecutablePath.GetObservable()
-            .Select(static value => value ?? string.Empty)
-            .ToReactiveProperty(initialValue: string.Empty)
-            .DisposeWith(_disposables);
-        GitExecutablePath.Subscribe(value =>
-            {
-                string? normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-                if (config.GitExecutablePath.Value != normalized)
-                {
-                    config.GitExecutablePath.Value = normalized;
-                }
-            })
-            .DisposeWith(_disposables);
+        // No path is the git on the PATH. The text is not set back while typed, so a path keeps its spaces.
+        GitExecutablePath = SettingBinding.Bind(
+            config.GitExecutablePath,
+            static value => value ?? string.Empty,
+            static value => string.IsNullOrWhiteSpace(value) ? null : value.Trim(),
+            _disposables);
 
-        LargeMediaWarningThresholdMb = config.LargeMediaWarningThresholdMb.GetObservable()
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
-        LargeMediaWarningThresholdMb.Subscribe(value =>
-            {
-                int normalized = Math.Max(1, value);
-                if (config.LargeMediaWarningThresholdMb.Value != normalized)
-                {
-                    config.LargeMediaWarningThresholdMb.Value = normalized;
-                }
-
-                if (LargeMediaWarningThresholdMb.Value != normalized)
-                {
-                    LargeMediaWarningThresholdMb.Value = normalized;
-                }
-            })
-            .DisposeWith(_disposables);
+        LargeMediaWarningThresholdMb = SettingBinding.Bind(
+            config.LargeMediaWarningThresholdMb, v => v, v => Math.Max(1, v), _disposables, showHeld: true);
     }
 
     public ReactiveProperty<bool> EnableVersionControlForNewProjects { get; }

@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using Avalonia.Controls;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Rendering;
 using Beutl.Services;
@@ -15,12 +16,7 @@ public sealed class InformationPageViewModel : IDisposable
 
     public InformationPageViewModel(UpdateConfig updateConfig)
     {
-        AutoDownloadUpdates = updateConfig.AutoDownload.GetObservable()
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
-        AutoDownloadUpdates.Skip(1)
-            .Subscribe(value => updateConfig.AutoDownload.Value = value)
-            .DisposeWith(_disposables);
+        AutoDownloadUpdates = SettingBinding.Bind(updateConfig.AutoDownload, _disposables);
 
         RenderThread.Dispatcher.Dispatch(() =>
         {
