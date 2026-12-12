@@ -5024,4 +5024,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_PruneLocalLfsUnsupportedEndpoint" xml:space="preserve">
     <value>整理するには、リモートのコピーを確認できる HTTP(S) の Git LFS 接続先が必要です。</value>
   </data>
+  <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
+    <value>安全にキャッシュを整理するには、Git LFS を 3.5 以降に更新してください。</value>
+  </data>
 </root>

@@ -429,6 +429,8 @@ internal partial class VersionControlTabViewModel
                     return;
                 }
                 StatusMessage.Value = successMessage ?? Strings.VersionControl_RemoteOperationSucceeded;
+                if (successMessage is not null)
+                    Notifications.ShowSuccess(Strings.VersionControl, successMessage);
             }
             else if (result is not RemoteOpResult.Failed { Stderr.Length: 0 } && IsCurrentOperation())
             {

@@ -5029,4 +5029,7 @@ when history recording is enabled.</value>
   <data name="VersionControl_PruneLocalLfsUnsupportedEndpoint" xml:space="preserve">
     <value>Cleanup requires an HTTP(S) Git LFS endpoint that can verify remote copies.</value>
   </data>
+  <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
+    <value>Update Git LFS to version 3.5 or later to clean up its cache safely.</value>
+  </data>
 </root>

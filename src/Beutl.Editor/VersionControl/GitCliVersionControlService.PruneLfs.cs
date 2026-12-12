@@ -29,6 +29,11 @@ internal sealed partial class GitCliVersionControlService
                 return new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsShared);
             }
 
+            GitCommandResult version = await runner.RunAsync(repository,
+                ["lfs", "version"], GitCommandOptions.Local, cancellationToken).ConfigureAwait(false);
+            if (!SupportsVerifiedLfsPrune(version.Stdout))
+                return new RemoteOpResult.Failed(Strings.VersionControl_PruneLocalLfsUpgrade);
+
             string[] config = [.. s_lfsPathFilterOverrides, "-c", "lfs.pruneremotetocheck=origin",
                 "-c", "lfs.basictransfersonly=true", "-c", "lfs.standalonetransferagent="];
             GitCommandResult environment = await runner.RunAsync(repository,
@@ -48,6 +53,16 @@ internal sealed partial class GitCliVersionControlService
         {
             return MapRemoteFailure(ex);
         }
+    }
+
+    internal static bool SupportsVerifiedLfsPrune(string output)
+    {
+        const string prefix = "git-lfs/";
+        if (!output.StartsWith(prefix, StringComparison.Ordinal))
+            return false;
+        ReadOnlySpan<char> version = output.AsSpan(prefix.Length);
+        int end = version.IndexOfAny(" -+\r\n");
+        return Version.TryParse(end < 0 ? version : version[..end], out var parsed) && parsed >= new Version(3, 5);
     }
 
     private static bool IsHttpLfsEndpoint(string output)
