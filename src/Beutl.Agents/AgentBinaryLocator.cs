@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Beutl.Agents;
@@ -144,13 +145,13 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
                 start.ArgumentList.Add(argument);
         }
 
-        var result = await RunProcessAsync(start, TimeSpan.FromSeconds(2), boundedOutput: true, cancellationToken)
+        var result = await RunProcessAsync(start, TimeSpan.FromSeconds(2), outputLimit: 4096, cancellationToken)
             .ConfigureAwait(false);
         return result is { } completed ? (completed.ExitCode, completed.Stdout + "\n" + completed.Stderr) : null;
     }
 
     private static async Task<(int ExitCode, string Stdout, string Stderr)?> RunProcessAsync(
-        ProcessStartInfo start, TimeSpan timeoutDuration, bool boundedOutput, CancellationToken cancellationToken)
+        ProcessStartInfo start, TimeSpan timeoutDuration, int outputLimit, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(timeoutDuration);
@@ -165,8 +166,8 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
             {
                 if (start.RedirectStandardInput)
                     process.StandardInput.Close();
-                var stdout = ReadOutputAsync(process.StandardOutput, boundedOutput, timeout.Token);
-                var stderr = ReadOutputAsync(process.StandardError, boundedOutput, timeout.Token);
+                var stdout = ReadOutputAsync(process.StandardOutput, outputLimit, timeout.Token);
+                var stderr = ReadOutputAsync(process.StandardError, outputLimit, timeout.Token);
                 await Task.WhenAll(process.WaitForExitAsync(timeout.Token), stdout, stderr).ConfigureAwait(false);
                 return (process.ExitCode, await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false));
             }
@@ -182,14 +183,19 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         }
     }
 
-    private static Task<string> ReadOutputAsync(StreamReader reader, bool bounded, CancellationToken cancellationToken)
-        => bounded ? ReadProbeOutputAsync(reader, cancellationToken) : reader.ReadToEndAsync(cancellationToken);
-
-    private static async Task<string> ReadProbeOutputAsync(StreamReader reader, CancellationToken cancellationToken)
+    private static async Task<string> ReadOutputAsync(StreamReader reader, int limit, CancellationToken cancellationToken)
     {
         var buffer = new char[4096];
-        int count = await reader.ReadBlockAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
-        return new string(buffer, 0, count);
+        var output = new StringBuilder();
+        int count;
+        // Keep draining after the capture limit so a noisy child cannot block on a full pipe.
+        while ((count = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            int capture = Math.Min(count, limit - output.Length);
+            if (capture > 0)
+                output.Append(buffer, 0, capture);
+        }
+        return output.ToString();
     }
 
     private sealed record VersionProbe(DateTime LastWrite, Lazy<Task<string?>> Version);
@@ -253,7 +259,7 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         }
     }
 
-    // Where agent CLIs install themselves when only a shell's rc file, which Beutl does not run, puts them on PATH.
+    // Where agent CLIs install themselves if shell discovery is unavailable or the CLI is not on its PATH.
     private IEnumerable<string> KnownLocations()
     {
         if (string.IsNullOrEmpty(HomeDirectory))
@@ -291,28 +297,79 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         return entries.Count == 0 ? path : string.Join(Path.PathSeparator, entries);
     }
 
-    private static async Task<string?> ReadLoginPathAsync()
+    private static Task<string?> ReadLoginPathAsync()
     {
         string? shell = Environment.GetEnvironmentVariable("SHELL");
-        if (string.IsNullOrWhiteSpace(shell))
+        if (string.IsNullOrWhiteSpace(shell) || !Path.IsPathFullyQualified(shell))
             shell = OperatingSystem.IsMacOS() ? "/bin/zsh" : "/bin/bash";
+        return ReadLoginPathAsync(shell);
+    }
 
-        var start = new ProcessStartInfo(shell)
+    // The process environment is injectable so tests can use isolated HOME and startup files.
+    internal static async Task<string?> ReadLoginPathAsync(string shell, Action<ProcessStartInfo>? configure = null,
+        TimeSpan? interactiveTimeout = null)
+    {
+        TimeSpan loginTimeout = TimeSpan.FromSeconds(3);
+        TimeSpan rcTimeout = interactiveTimeout ?? TimeSpan.FromSeconds(5);
+        string name = Path.GetFileName(shell);
+
+        if (name == "bash")
         {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-            ArgumentList = { "-lc", "printf '\\036'; printenv PATH; printf '\\036'" }
-        };
+            // Bash does not read .bashrc in a login shell unless a profile sources it. Seed the
+            // non-login interactive shell with the login PATH to keep .bash_profile additions.
+            string? loginPath = await ProbeAsync("-lc", loginTimeout).ConfigureAwait(false);
+            return await ProbeAsync("-ic", rcTimeout, loginPath).ConfigureAwait(false) ?? loginPath;
+        }
+        if (name == "zsh" && await ProbeAsync("-ilc", rcTimeout).ConfigureAwait(false) is { } interactivePath)
+            return interactivePath;
 
-        var result = await RunProcessAsync(start, TimeSpan.FromSeconds(3), boundedOutput: false, CancellationToken.None)
-            .ConfigureAwait(false);
-        if (result is not { Stdout: var text })
-            return null;
+        // Avoid running interactive startup files of other shells whose startup behavior we do not know.
+        return await ProbeAsync("-lc", loginTimeout).ConfigureAwait(false);
 
-        int end = text.LastIndexOf('\u001e');
-        int begin = end > 0 ? text.LastIndexOf('\u001e', end - 1) : -1;
-        return begin >= 0 ? text[(begin + 1)..end].TrimEnd('\r', '\n') : null;
+        async Task<string?> ProbeAsync(string arguments, TimeSpan timeout, string? initialPath = null)
+        {
+            // Shell startup may print a banner. Only accept a complete frame for this invocation.
+            string token = Guid.NewGuid().ToString("N");
+            string marker = "\u001e" + token + "\u001f";
+            string terminator = "\u001f" + token + "\u001e";
+            string command = name is "bash" or "zsh"
+                ? $"builtin printf '\\036{token}\\037%s\\037{token}\\036' \"$PATH\""
+                : $"command printf '\\036{token}\\037'; command printenv PATH; command printf '\\037{token}\\036'";
+            var start = new ProcessStartInfo(shell)
+            {
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                ArgumentList = { arguments, command }
+            };
+            start.Environment["BEUTL_AGENT_PATH_PROBE"] = "1";
+            if (initialPath is not null)
+                start.Environment["PATH"] = initialPath;
+            configure?.Invoke(start);
+
+            var result = await RunProcessAsync(start, timeout, outputLimit: 64 * 1024, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (result is not { ExitCode: 0, Stdout: var stdout })
+                return null;
+
+            int begin = stdout.IndexOf(marker, StringComparison.Ordinal);
+            if (begin < 0)
+                return null;
+            begin += marker.Length;
+            int end = stdout.IndexOf(terminator, begin, StringComparison.Ordinal);
+            if (end <= begin)
+                return null;
+
+            string path = stdout[begin..end];
+            if (name is not ("bash" or "zsh"))
+                path = path.TrimEnd('\r', '\n'); // printenv appends a newline, unlike the shell builtin.
+            if (path.Any(char.IsControl))
+                return null;
+            // Do not add relative entries to the provider PATH: it runs in the selected project directory.
+            path = string.Join(Path.PathSeparator, path.Split(Path.PathSeparator).Where(Path.IsPathFullyQualified));
+            return path.Length > 0 ? path : null;
+        }
     }
 }
