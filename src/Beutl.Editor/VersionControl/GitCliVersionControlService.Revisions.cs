@@ -272,7 +272,7 @@ internal sealed partial class GitCliVersionControlService
             }
         }
 
-        return await ClassifyRevisionChangesAsync(repository, runner, changes, cancellationToken).ConfigureAwait(false);
+        return await ClassifyRevisionChangesAsync(repository, runner, changes, includesWorkingTree: true, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<FileChange>> GetChangesBetweenCoreAsync(
@@ -291,7 +291,8 @@ internal sealed partial class GitCliVersionControlService
             ["diff", "--raw", "--numstat", "--abbrev=64", "--no-ext-diff", "--no-textconv", "--no-renames", "-z", fromTreeish, toTreeish, "--", repository.Pathspec],
             GitCommandOptions.Local,
             cancellationToken).ConfigureAwait(false);
-        return await ClassifyRevisionChangesAsync(repository, runner, ParseRevisionChanges(diff.Stdout), cancellationToken)
+        return await ClassifyRevisionChangesAsync(
+                repository, runner, ParseRevisionChanges(diff.Stdout), includesWorkingTree: false, cancellationToken)
             .ConfigureAwait(false);
     }
 

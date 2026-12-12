@@ -67,6 +67,7 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         IGitCliRunner runner,
         List<RevisionFileChange> changes,
+        bool includesWorkingTree,
         CancellationToken cancellationToken)
     {
         RevisionFileChange[] candidates = [.. changes.Where(change =>
@@ -98,13 +99,13 @@ internal sealed partial class GitCliVersionControlService
                 {
                     change = change with { IsText = false };
                 }
-                else if (entry.IsUntracked)
+                else if (includesWorkingTree && change.Status != FileChangeStatus.Deleted && entry.NewBlob is null)
                 {
-                    change = change with
-                    {
-                        IsText = await ProbeUntrackedTextAsync(repository, change.Path, cancellationToken)
-                            .ConfigureAwait(false),
-                    };
+                    // Git has no new object ID for an unstaged file. Check for a pointer on disk without
+                    // overriding the numstat verdict, except for untracked files which have no verdict yet.
+                    bool? isText = await ProbeWorkingFileAsync(
+                        repository, change.Path, classifyText: entry.IsUntracked, cancellationToken).ConfigureAwait(false);
+                    change = change with { IsText = isText ?? change.IsText };
                 }
             }
 
@@ -168,10 +169,11 @@ internal sealed partial class GitCliVersionControlService
 
     private static string ToBatchInput(string[] ids) => string.Join('\n', ids) + '\n';
 
-    // Untracked files are absent from Git's numstat. Probe a bounded prefix without following a symbolic link.
-    private static async Task<bool?> ProbeUntrackedTextAsync(
+    // Untracked files need a text probe; unstaged tracked files only need a pointer check.
+    private static async Task<bool?> ProbeWorkingFileAsync(
         RepositoryInfo repository,
         string path,
+        bool classifyText,
         CancellationToken cancellationToken)
     {
         try
@@ -179,15 +181,25 @@ internal sealed partial class GitCliVersionControlService
             var file = new FileInfo(Path.Combine(repository.RepoRoot, path));
             if ((file.Attributes & FileAttributes.ReparsePoint) != 0)
             {
-                return false;
+                return classifyText ? false : null;
+            }
+
+            if (!classifyText && file.Length > GitLfsFormat.MaxPointerBytes)
+            {
+                return null;
             }
 
             await using var stream = new FileStream(
                 file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var sample = new byte[BinaryProbeBytes];
+            // Read one extra byte when only checking for a pointer, in case the file grew after the stat.
+            var sample = new byte[classifyText ? BinaryProbeBytes : GitLfsFormat.MaxPointerBytes + 1];
             int count = await stream.ReadAtLeastAsync(sample, sample.Length, false, cancellationToken).ConfigureAwait(false);
-            return !sample.AsSpan(0, count).Contains((byte)0)
-                   && (count > GitLfsFormat.MaxPointerBytes || !GitLfsFormat.IsLfsPointer(sample[..count]));
+            if (count <= GitLfsFormat.MaxPointerBytes && GitLfsFormat.IsLfsPointer(sample[..count]))
+            {
+                return false;
+            }
+
+            return classifyText ? !sample.AsSpan(0, count).Contains((byte)0) : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -222,6 +222,26 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
         }));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_tracked_file_with_new_pointer_contents_does_not_show_a_line_diff(bool staged)
+    {
+        const string PathName = "notes.txt";
+        await CommitFileAsync(PathName, "ordinary text\n", "baseline");
+        await File.WriteAllTextAsync(Path.Combine(Root, PathName),
+            $"version https://git-lfs.github.com/spec/v1\noid sha256:{new string('a', 64)}\nsize 4000\n");
+        if (staged)
+        {
+            await RunGitAsync("add", "--", PathName);
+        }
+
+        using GitCliVersionControlService service = CreateService();
+        IReadOnlyList<FileChange> changes = await service.GetChangesAgainstWorkingTreeAsync(
+            new ProjectRevision.Head(), CancellationToken.None);
+
+        Assert.That(changes, Is.EqualTo(new[] { new FileChange(PathName, FileChangeStatus.Modified, IsText: false) }));
+    }
+
     [Test]
     public async Task Revision_file_types_follow_git_diff_attributes()
     {
