@@ -112,6 +112,135 @@ public sealed class AgentBinaryLocatorTests
         }
     }
 
+    [TestCase("/bin/bash", ".bashrc")]
+    [TestCase("/bin/zsh", ".zshrc")]
+    [Platform(Exclude = "Win")]
+    public async Task FindsAnAgentOnlyOnTheInteractiveShellPath(string shell, string rcName)
+    {
+        if (!File.Exists(shell))
+            Assert.Ignore($"{shell} is not installed.");
+        var home = Directory.CreateTempSubdirectory("beutl-agent-shell-");
+        try
+        {
+            string bin = Path.Combine(home.FullName, "custom agent bin");
+            string command = $"beutl-test-agent-{Guid.NewGuid():N}";
+            string executable = WriteExecutable(bin, command);
+            File.WriteAllText(Path.Combine(home.FullName, rcName), """
+                case $- in *i*) ;; *) return ;; esac
+                [ "$BEUTL_AGENT_PATH_PROBE" = 1 ] || return
+                printf '\036/path-from-a-banner\036\n'
+                printf '%070000d' 0 >&2
+                export PATH="$BEUTL_TEST_BIN:./relative-bin::$PATH"
+                """);
+            var locator = new AgentBinaryLocator(probeVersions: false)
+            {
+                HomeDirectory = home.FullName,
+                ReadLoginPath = () => AgentBinaryLocator.ReadLoginPathAsync(shell, start =>
+                {
+                    start.Environment["HOME"] = home.FullName;
+                    start.Environment["ZDOTDIR"] = home.FullName;
+                    start.Environment["BEUTL_TEST_BIN"] = bin;
+                }),
+            };
+
+            var result = await locator.ProbeAsync(AgentProviderDescriptor.ClaudeCode with { Command = command });
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.ExecutablePath, Is.EqualTo(executable));
+                Assert.That(result.SearchPath!.Split(Path.PathSeparator), Does.Not.Contain("./relative-bin"));
+                Assert.That(result.SearchPath!.Split(Path.PathSeparator), Does.Not.Contain("/path-from-a-banner"));
+            });
+        }
+        finally
+        {
+            home.Delete(recursive: true);
+        }
+    }
+
+    [TestCase("exit 17")]
+    [TestCase("printf '%070000d' 0")]
+    [TestCase("exec /bin/sleep 15")]
+    [Platform(Exclude = "Win")]
+    public async Task FallsBackToZshLoginPathWhenInteractiveDiscoveryFails(string startup)
+    {
+        const string shell = "/bin/zsh";
+        if (!File.Exists(shell))
+            Assert.Ignore($"{shell} is not installed.");
+        var home = Directory.CreateTempSubdirectory("beutl-agent-shell-fallback-");
+        try
+        {
+            File.WriteAllText(Path.Combine(home.FullName, ".zprofile"), "export PATH=/beutl-test-login:/usr/bin:/bin");
+            File.WriteAllText(Path.Combine(home.FullName, ".zshrc"), "export PATH=/beutl-test-interactive:/usr/bin:/bin\n" + startup);
+
+            string? path = await AgentBinaryLocator.ReadLoginPathAsync(shell, start =>
+            {
+                start.Environment["HOME"] = home.FullName;
+                start.Environment["ZDOTDIR"] = home.FullName;
+            }, TimeSpan.FromSeconds(1));
+
+            Assert.That(path?.Split(Path.PathSeparator), Does.Contain("/beutl-test-login").And.Not.Contain("/beutl-test-interactive"));
+        }
+        finally
+        {
+            home.Delete(recursive: true);
+        }
+    }
+
+    [TestCase("export PATH=/beutl-test-interactive:$PATH", true)]
+    [TestCase("exit 17", false)]
+    [TestCase("exec /bin/sleep 15", false)]
+    [Platform(Exclude = "Win")]
+    public async Task BashPreservesLoginPathWithOrWithoutSuccessfulInteractiveStartup(string startup, bool interactive)
+    {
+        const string shell = "/bin/bash";
+        if (!File.Exists(shell))
+            Assert.Ignore($"{shell} is not installed.");
+        using var home = new TemporaryShellHome();
+        File.WriteAllText(Path.Combine(home.Path, ".bash_profile"), "export PATH=/beutl-test-login:/usr/bin:/bin");
+        File.WriteAllText(Path.Combine(home.Path, ".bashrc"), startup);
+
+        string? path = await AgentBinaryLocator.ReadLoginPathAsync(shell, start =>
+            start.Environment["HOME"] = home.Path, TimeSpan.FromSeconds(1));
+
+        Assert.That(path?.Split(Path.PathSeparator), Does.Contain("/beutl-test-login"));
+        Assert.That(path!.Split(Path.PathSeparator).Contains("/beutl-test-interactive"), Is.EqualTo(interactive));
+    }
+
+    [TestCase("/bin/bash", ".bashrc")]
+    [TestCase("/bin/zsh", ".zshrc")]
+    [Platform(Exclude = "Win")]
+    public async Task BackgroundStartupChildDoesNotBlockTheProbeOrOutliveIt(string shell, string rcName)
+    {
+        if (!File.Exists(shell) || !File.Exists("/bin/bash"))
+            Assert.Ignore("The shell or probe supervisor is not installed.");
+        using var home = new TemporaryShellHome();
+        string marker = Path.Combine(home.Path, "late-write");
+        File.WriteAllText(Path.Combine(home.Path, rcName), """
+            ( /bin/sleep 2; printf leftover > "$BEUTL_TEST_LATE_WRITE" ) &
+            export PATH=/beutl-probe-with-child:/usr/bin:/bin
+            """);
+
+        string? path = await AgentBinaryLocator.ReadLoginPathAsync(shell, start =>
+        {
+            start.Environment["HOME"] = home.Path;
+            start.Environment["ZDOTDIR"] = home.Path;
+            start.Environment["BEUTL_TEST_LATE_WRITE"] = marker;
+        }, TimeSpan.FromSeconds(1));
+
+        Assert.That(path?.Split(Path.PathSeparator), Does.Contain("/beutl-probe-with-child"));
+        await Task.Delay(TimeSpan.FromMilliseconds(2200));
+        Assert.That(File.Exists(marker), Is.False);
+    }
+
+    private sealed class TemporaryShellHome : IDisposable
+    {
+        private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("beutl-agent-shell-");
+
+        public string Path => _directory.FullName;
+
+        public void Dispose() => _directory.Delete(recursive: true);
+    }
+
     private static string WriteExecutable(string directory, string command, string? script = null)
     {
         Directory.CreateDirectory(directory);
