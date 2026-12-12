@@ -115,9 +115,21 @@
                                         <Button Grid.Column="3"
                                                 Margin="0,0,-6,0"
                                                 Padding="6"
+                                                Classes.remove="{ReflectionBinding #Root.DataContext.IsProjectOpened.Value}"
                                                 Command="{ReflectionBinding #Root.DataContext.CloseOrRemoveFile}"
                                                 CommandParameter="{Binding .}"
                                                 Theme="{StaticResource TransparentButton}">
+                                            <!--  In a project the button takes the scene out of it, and otherwise closes the tab.  -->
+                                            <Button.Styles>
+                                                <Style Selector="Button">
+                                                    <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.CloseTab}" />
+                                                    <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.CloseTab}" />
+                                                </Style>
+                                                <Style Selector="Button.remove">
+                                                    <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.RemoveSceneFromProjectMenu}" />
+                                                    <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.RemoveSceneFromProjectMenu}" />
+                                                </Style>
+                                            </Button.Styles>
                                             <icons:FluentIcon Classes.delete="{ReflectionBinding #Root.DataContext.IsProjectOpened.Value}">
                                                 <icons:FluentIcon.Styles>
                                                     <Style Selector="icons|FluentIcon">

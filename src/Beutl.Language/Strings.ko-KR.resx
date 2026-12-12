@@ -359,6 +359,9 @@
   <data name="RemoveFromProjectMenu" xml:space="preserve">
     <value>프로젝트에서 제거…</value>
   </data>
+  <data name="RemoveSceneFromProjectMenu" xml:space="preserve">
+    <value>프로젝트에서 장면 제거…</value>
+  </data>
   <data name="Back" xml:space="preserve">
     <value>뒤로</value>
   </data>

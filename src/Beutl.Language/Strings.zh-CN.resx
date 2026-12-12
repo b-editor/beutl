@@ -359,6 +359,9 @@
   <data name="RemoveFromProjectMenu" xml:space="preserve">
     <value>从项目中移除…</value>
   </data>
+  <data name="RemoveSceneFromProjectMenu" xml:space="preserve">
+    <value>从项目中移除场景…</value>
+  </data>
   <data name="Back" xml:space="preserve">
     <value>返回</value>
   </data>
