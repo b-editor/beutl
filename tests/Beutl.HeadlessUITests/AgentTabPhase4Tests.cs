@@ -254,9 +254,23 @@ public sealed class AgentTabPhase4Tests
             await HeadlessTestHelpers.WaitUntilAsync(() => efforts.ItemCount > 3);
             Click(efforts.GetVisualDescendants().OfType<ListBoxItem>()
                 .Single(item => item.DataContext is AgentEffortRow { Value: "high" }));
-            await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManage && model.SelectedThread!.ReasoningEffort == "high");
+            // Saving the effort can refresh the rows before the selected container is ready for keyboard input.
+            ListBoxItem? selectedRow = null;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                if (!model.CanManage || model.SelectedThread!.ReasoningEffort != "high"
+                    || efforts.SelectedItem is not AgentEffortRow { Value: "high" } effort
+                    || efforts.SelectedIndex < 0
+                    || efforts.ContainerFromIndex(efforts.SelectedIndex) is not ListBoxItem { IsArrangeValid: true } row
+                    || !ReferenceEquals(row.DataContext, effort))
+                {
+                    return false;
+                }
 
-            efforts.ContainerFromIndex(efforts.SelectedIndex)!.Focus();
+                selectedRow = row;
+                return true;
+            }, message: "The saved high-effort row was not selected and laid out.");
+            Assert.That(selectedRow!.Focus(), Is.True);
             Press(window, PhysicalKey.ArrowDown);
             Assert.That(((AgentEffortRow)efforts.SelectedItem!).Value, Is.EqualTo("xhigh"));
             Assert.That(model.SelectedThread!.ReasoningEffort, Is.EqualTo("high"));
