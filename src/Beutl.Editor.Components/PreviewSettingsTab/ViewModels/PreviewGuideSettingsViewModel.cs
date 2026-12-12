@@ -1,6 +1,7 @@
 ﻿using Avalonia.Media;
 
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 
 using Reactive.Bindings;
 

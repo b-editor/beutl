@@ -1,4 +1,5 @@
 ﻿using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Graphics.Backend;
 using Beutl.Media.Proxy;
 using Reactive.Bindings;
@@ -14,70 +15,37 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
         EditorConfig editorConfig = configuration.EditorConfig;
         ProxyStoreConfig proxyStore = configuration.ProxyStoreConfig;
 
-        IsFrameCacheEnabled = SettingsPageBinding.Bind(editorConfig.IsFrameCacheEnabled, _disposables);
-        FrameCacheMaxSize = SettingsPageBinding.Bind(editorConfig.FrameCacheMaxSize, _disposables);
-        FrameCacheScale = SettingsPageBinding.Bind(
-            editorConfig.FrameCacheScale.GetObservable().Select(v => (int)v),
-            index => editorConfig.FrameCacheScale.Value = (FrameCacheConfigScale)index,
+        IsFrameCacheEnabled = SettingBinding.Bind(editorConfig.IsFrameCacheEnabled, _disposables);
+        FrameCacheMaxSize = SettingBinding.Bind(editorConfig.FrameCacheMaxSize, _disposables);
+        FrameCacheScale = SettingBinding.Bind(
+            editorConfig.FrameCacheScale, v => (int)v, index => (FrameCacheConfigScale)index, _disposables);
+        FrameCacheColorType = SettingBinding.Bind(
+            editorConfig.FrameCacheColorType, v => (int)v, index => (FrameCacheConfigColorType)index, _disposables);
+
+        IsNodeCacheEnabled = SettingBinding.Bind(editorConfig.IsNodeCacheEnabled, _disposables);
+        NodeCacheMaxPixels = SettingBinding.Bind(editorConfig.NodeCacheMaxPixels, _disposables);
+        NodeCacheMinPixels = SettingBinding.Bind(editorConfig.NodeCacheMinPixels, _disposables);
+
+        // A blank path is the default store.
+        ProxyStoreRootPath = SettingBinding.Bind(
+            proxyStore.StoreRootPath,
+            static path => path ?? string.Empty,
+            static path => string.IsNullOrWhiteSpace(path) ? ProxyStoreConfig.DefaultStoreRootPath : path,
             _disposables);
-        FrameCacheColorType = SettingsPageBinding.Bind(
-            editorConfig.FrameCacheColorType.GetObservable().Select(v => (int)v),
-            index => editorConfig.FrameCacheColorType.Value = (FrameCacheConfigColorType)index,
-            _disposables);
 
-        IsNodeCacheEnabled = SettingsPageBinding.Bind(editorConfig.IsNodeCacheEnabled, _disposables);
-        NodeCacheMaxPixels = SettingsPageBinding.Bind(editorConfig.NodeCacheMaxPixels, _disposables);
-        NodeCacheMinPixels = SettingsPageBinding.Bind(editorConfig.NodeCacheMinPixels, _disposables);
+        // A size over the cap, typed while the setting is already at the cap, changes nothing. showHeld sets the box
+        // back to the cap.
+        ProxyStoreMaxTotalGiB = SettingBinding.Bind(
+            proxyStore.MaxTotalBytes,
+            static bytes => bytes / 1024d / 1024d / 1024d,
+            static gib => ProxyStoreConfig.ClampTotalBytesFromGiB(gib),
+            _disposables,
+            showHeld: true);
 
-        ProxyStoreRootPath = new ReactiveProperty<string>(proxyStore.StoreRootPath.Value)
-            .DisposeWith(_disposables);
-        proxyStore.StoreRootPath.GetObservable()
-            .Subscribe(path =>
-            {
-                string value = path ?? string.Empty;
-                if (ProxyStoreRootPath.Value != value)
-                {
-                    ProxyStoreRootPath.Value = value;
-                }
-            })
-            .DisposeWith(_disposables);
-        ProxyStoreRootPath
-            .Subscribe(path =>
-            {
-                string normalized = string.IsNullOrWhiteSpace(path)
-                    ? ProxyStoreConfig.DefaultStoreRootPath
-                    : path;
-                if (proxyStore.StoreRootPath.Value != normalized)
-                {
-                    proxyStore.StoreRootPath.Value = normalized;
-                }
-            })
-            .DisposeWith(_disposables);
-
-        ProxyStoreMaxTotalGiB = proxyStore.MaxTotalBytes.GetObservable()
-            .Select(static value => value / 1024d / 1024d / 1024d)
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
-        ProxyStoreMaxTotalGiB.Subscribe(value =>
-            {
-                long bytes = ProxyStoreConfig.ClampTotalBytesFromGiB(value);
-                proxyStore.MaxTotalBytes.Value = bytes;
-                // If the clamp left the config unchanged (e.g. already at the cap), no change
-                // notification fires to drive the bound value back, so re-sync it here.
-                double clampedGiB = bytes / 1024d / 1024d / 1024d;
-                if (ProxyStoreMaxTotalGiB.Value != clampedGiB)
-                {
-                    ProxyStoreMaxTotalGiB.Value = clampedGiB;
-                }
-            })
-            .DisposeWith(_disposables);
-
-        ProxyDefaultPreset = SettingsPageBinding.Bind(
-            proxyStore.DefaultPreset.GetObservable()
-                .Select(static value => Enum.IsDefined(typeof(ProxyPreset), value)
-                    ? (ProxyPreset)value
-                    : ProxyPreset.Quarter),
-            preset => proxyStore.DefaultPreset.Value = (int)preset,
+        ProxyDefaultPreset = SettingBinding.Bind(
+            proxyStore.DefaultPreset,
+            static value => Enum.IsDefined(typeof(ProxyPreset), value) ? (ProxyPreset)value : ProxyPreset.Quarter,
+            static preset => (int)preset,
             _disposables);
 
         GraphicsConfig graphicsConfig = configuration.GraphicsConfig;

@@ -1,0 +1,55 @@
+﻿using Reactive.Bindings;
+
+namespace Beutl.Editor.Components.Helpers;
+
+// Binds an editor to a setting in both directions. The settings pages, the preview settings tab and the player all bind
+// through here, so a setting behaves the same whichever view it is opened from.
+//
+// Only an edit writes the setting: opening a view leaves one that does not read, such as a bad color or a value a
+// newer build wrote, as it is.
+internal static class SettingBinding
+{
+    public static ReactiveProperty<T> Bind<T>(IProperty<T> property, CompositeDisposable disposables)
+        => Bind(property, v => v, v => v, disposables);
+
+    // When showHeld is set, an edit the setting turns down or coerces, such as a size over its cap, sets the editor
+    // back to what the setting holds, although the setting may raise no change when it keeps the value it had. Not for
+    // text that is still being typed, which would lose a space before the next letter came.
+    public static ReactiveProperty<TValue> Bind<TSetting, TValue>(
+        IProperty<TSetting> property,
+        Func<TSetting, TValue> read,
+        Func<TValue, TSetting> write,
+        CompositeDisposable disposables,
+        bool showHeld = false)
+    {
+        ReactiveProperty<TValue> reactive = property.GetObservable()
+            .Select(read)
+            .ToReactiveProperty<TValue>()
+            .DisposeWith(disposables);
+        reactive.Skip(1)
+            .Subscribe(value =>
+            {
+                property.Value = write(value);
+                if (!showHeld)
+                    return;
+
+                TValue held = read(property.Value);
+                if (!EqualityComparer<TValue>.Default.Equals(reactive.Value, held))
+                    reactive.Value = held;
+            })
+            .DisposeWith(disposables);
+        return reactive;
+    }
+
+    // For a setting written through a method of its own, such as one that maps a list's index to the setting or turns
+    // down the -1 of no selection.
+    public static ReactiveProperty<TValue> Bind<TValue>(
+        IObservable<TValue> source, Action<TValue> write, CompositeDisposable disposables)
+    {
+        ReactiveProperty<TValue> reactive = source
+            .ToReactiveProperty<TValue>()
+            .DisposeWith(disposables);
+        reactive.Skip(1).Subscribe(write).DisposeWith(disposables);
+        return reactive;
+    }
+}

@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Models;
 using Beutl.PropertyAdapters;
@@ -57,12 +58,10 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
 
         // int-backed so ComboBox.SelectedIndex (an int) round-trips: binding SelectedIndex directly to an
         // enum-typed ReactiveProperty writes the index back untranslated and the setting never updates.
-        PreviewSourceMode = config.PreviewSourceMode.GetObservable()
-            .Select(v => (int)v)
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
-        PreviewSourceMode.Subscribe(config.SetPreviewSourceModeFromIndex)
-            .DisposeWith(_disposables);
+        PreviewSourceMode = SettingBinding.Bind(
+            config.PreviewSourceMode.GetObservable().Select(v => (int)v),
+            config.SetPreviewSourceModeFromIndex,
+            _disposables);
     }
 
     public bool IsRenderQualityAvailable { get; }

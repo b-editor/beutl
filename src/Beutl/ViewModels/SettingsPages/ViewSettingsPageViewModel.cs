@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Controls.Navigation;
+using Beutl.Editor.Components.Helpers;
 using FluentAvalonia.Styling;
 using Reactive.Bindings;
 
@@ -45,7 +46,7 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             })
             .DisposeWith(_disposables);
 
-        AppIcon = SettingsPageBinding.Bind(
+        AppIcon = SettingBinding.Bind(
             _config.AppIcon.GetObservable().Select(mode => (int)mode),
             index =>
             {
@@ -56,30 +57,13 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             _disposables);
 
         // The combo box matches items by CultureInfo equality, so a stored es-MX has to be mapped
-        // onto the neutral "es" entry or the box renders with nothing selected. Skip(1) keeps that
-        // display-only mapping from being written back as if the user had chosen it.
-        SelectedLanguage = _config.UICulture.GetObservable()
-            .Select(x => LocalizeService.Instance.ResolveSupportedCulture(x) ?? x)
-            .ToReactiveProperty()
-            .DisposeWith(_disposables)!;
+        // onto the neutral "es" entry or the box renders with nothing selected. Only an edit writes the
+        // setting, so that display-only mapping is not written back as if the user had chosen it.
+        SelectedLanguage = SettingBinding.Bind(
+            _config.UICulture, x => LocalizeService.Instance.ResolveSupportedCulture(x) ?? x, x => x, _disposables);
 
-        SelectedLanguage.Skip(1)
-            .Subscribe(ci => _config.UICulture.Value = ci)
-            .DisposeWith(_disposables);
-
-        UseNativeContextMenus = _config.UseNativeContextMenus.GetObservable()
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
-        UseNativeContextMenus.Skip(1)
-            .Subscribe(value => _config.UseNativeContextMenus.Value = value)
-            .DisposeWith(_disposables);
-
-        ReduceMotion = _config.ReduceMotion.GetObservable()
-            .ToReactiveProperty()
-            .DisposeWith(_disposables);
-        ReduceMotion.Skip(1)
-            .Subscribe(value => _config.ReduceMotion.Value = value)
-            .DisposeWith(_disposables);
+        UseNativeContextMenus = SettingBinding.Bind(_config.UseNativeContextMenus, _disposables);
+        ReduceMotion = SettingBinding.Bind(_config.ReduceMotion, _disposables);
 
         bool result = Color.TryParse(_config.CustomAccentColor.Value, out Color customColor);
 

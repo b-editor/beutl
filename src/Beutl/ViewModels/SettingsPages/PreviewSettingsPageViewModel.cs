@@ -1,4 +1,5 @@
 ﻿using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Graphics.Backend.Vulkan;
 using Reactive.Bindings;
@@ -11,27 +12,23 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
 
     public PreviewSettingsPageViewModel(EditorConfig config)
     {
-        ToneMappingMode = SettingsPageBinding.Bind(
+        ToneMappingMode = SettingBinding.Bind(
             config.ToneMappingMode.GetObservable().Select(EditorConfig.GetToneMappingModeIndex),
             config.SetToneMappingModeFromIndex,
             _disposables);
 
-        ToneMappingExposure = SettingsPageBinding.Bind(
-            config.ToneMappingExposure.GetObservable().Select(v => (double)v),
-            value => config.ToneMappingExposure.Value = (float)value,
-            _disposables);
+        ToneMappingExposure = SettingBinding.Bind(
+            config.ToneMappingExposure, v => (double)v, v => (float)v, _disposables);
 
-        UseHdrPreview = SettingsPageBinding.Bind(config.UseHdrPreview, _disposables);
+        UseHdrPreview = SettingBinding.Bind(config.UseHdrPreview, _disposables);
 
-        DisplayPeakLuminance = SettingsPageBinding.Bind(
-            config.DisplayPeakLuminance.GetObservable().Select(v => (double)v),
-            value => config.DisplayPeakLuminance.Value = (float)value,
-            _disposables);
+        DisplayPeakLuminance = SettingBinding.Bind(
+            config.DisplayPeakLuminance, v => (double)v, v => (float)v, _disposables);
 
         DisplayPeakLuminanceDescription = new ReactiveProperty<string>(DescribeDisplayPeakLuminance(null))
             .DisposeWith(_disposables);
 
-        PreviewSourceMode = SettingsPageBinding.Bind(
+        PreviewSourceMode = SettingBinding.Bind(
             config.PreviewSourceMode.GetObservable().Select(v => (int)v),
             config.SetPreviewSourceModeFromIndex,
             _disposables);
