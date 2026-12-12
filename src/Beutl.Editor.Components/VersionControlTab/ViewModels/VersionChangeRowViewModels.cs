@@ -302,7 +302,14 @@ internal sealed class VersionChangeFileRowViewModel : VersionChangeRowViewModel
     }
 
     protected override void CopyFrom(VersionChangeRowViewModel newer)
-        => (Change, StatusText, Detail) = Describe(((VersionChangeFileRowViewModel)newer).Change);
+    {
+        (Change, StatusText, Detail) = Describe(((VersionChangeFileRowViewModel)newer).Change);
+        if (!IsText)
+        {
+            IsDiffExpanded.Value = false;
+            DiffLines.Clear();
+        }
+    }
 
     private static (OtherFileChange Change, string StatusText, string Detail) Describe(OtherFileChange change)
     {

@@ -50,16 +50,12 @@ internal static class VersionChangeCommitSource
             newSide[document.Path] = after.GetValueOrDefault(document.Path);
         }
 
-        foreach (FileChange other in others)
-        {
-            VersionChangeWorkingTreeSource.AddPresence(other, oldSide, newSide);
-        }
-
         ProjectChangeSet detected = await Task.Run(
             () => new ProjectChangeDetector().Detect(
                 new ProjectFileSnapshot(oldSide), new ProjectFileSnapshot(newSide), context, cancellationToken),
             cancellationToken).ConfigureAwait(false);
-        return new VersionChangeListContent(detected, parent, omitted);
+        return new VersionChangeListContent(
+            VersionChangeWorkingTreeSource.WithOtherFiles(detected, others), parent, omitted);
     }
 
     private static string[] PathsExcept(List<FileChange> documents, FileChangeStatus status)

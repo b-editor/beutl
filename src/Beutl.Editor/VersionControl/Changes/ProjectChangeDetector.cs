@@ -161,8 +161,8 @@ internal sealed class ProjectChangeDetector
            && path[^(extension.Length + 1)] == '.'
            && path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
-    // The files GitCliVersionControlService marks as text in .gitattributes.
-    private static bool IsText(string path)
+    // Fallback when the caller has no classification from Git.
+    internal static bool IsText(string path)
     {
         string name = path[(path.LastIndexOf('/') + 1)..];
         return ProjectPathRules.DocumentExtensions.Any(extension => name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))

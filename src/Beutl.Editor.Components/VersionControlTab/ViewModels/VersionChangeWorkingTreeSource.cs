@@ -20,11 +20,6 @@ internal sealed class VersionChangeWorkingTreeSource
 {
     internal const int MaxDocumentFiles = 500;
 
-    // Files other than scenes and elements are compared only by whether they exist. The sides get different arrays,
-    // because the detector skips a file whose two sides hold the same bytes.
-    private static readonly byte[] s_presentBefore = [0];
-    private static readonly byte[] s_presentAfter = [1];
-
     private readonly ILogger _logger = Log.CreateLogger<VersionChangeWorkingTreeSource>();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ProjectChangeDetector _detector = new();
@@ -61,26 +56,8 @@ internal sealed class VersionChangeWorkingTreeSource
     // repository stores them as, and the others as the detector lists them.
     internal static VersionChangeListContent ListFilesOnly(IReadOnlyList<FileChange> changes, ProjectRevision revision)
     {
-        var oldSide = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
-        var newSide = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
-        var documents = new List<OtherFileChange>();
-        foreach (FileChange change in FileChange.SplitRenames(changes))
-        {
-            if (ProjectChangeDetector.IsDocument(change.Path))
-            {
-                documents.Add(new OtherFileChange(change.Path, change.Status, IsText: true));
-            }
-            else
-            {
-                AddPresence(change, oldSide, newSide);
-            }
-        }
-
-        ProjectChangeSet others = new ProjectChangeDetector().Detect(
-            new ProjectFileSnapshot(oldSide), new ProjectFileSnapshot(newSide), new ProjectChangeContext([]));
-        List<OtherFileChange> files = [.. others.OtherFiles, .. documents];
-        files.Sort(static (x, y) => string.CompareOrdinal(x.Path, y.Path));
-        return new VersionChangeListContent(new ProjectChangeSet([], files), revision, IsFileListOnly: true);
+        ProjectChangeSet files = WithOtherFiles(new ProjectChangeSet([], []), FileChange.SplitRenames(changes));
+        return new VersionChangeListContent(files, revision, IsFileListOnly: true);
     }
 
     private async Task<VersionChangeListContent> ComputeCoreAsync(
@@ -139,12 +116,7 @@ internal sealed class VersionChangeWorkingTreeSource
         }
 
         ForgetNewFilesOutside(documents);
-        foreach (FileChange other in others)
-        {
-            AddPresence(other, oldSide, newSide);
-        }
-
-        if (_lastDetection is { } last && last.Matches(context, oldSide, newSide))
+        if (_lastDetection is { } last && last.Matches(context, oldSide, newSide, others))
         {
             return new VersionChangeListContent(last.Changes, revision, omitted);
         }
@@ -153,7 +125,8 @@ internal sealed class VersionChangeWorkingTreeSource
             () => _detector.Detect(
                 new ProjectFileSnapshot(oldSide), new ProjectFileSnapshot(newSide), context, cancellationToken),
             cancellationToken).ConfigureAwait(false);
-        _lastDetection = new Detection(context, oldSide, newSide, detected);
+        detected = WithOtherFiles(detected, others);
+        _lastDetection = new Detection(context, oldSide, newSide, others, detected);
         return new VersionChangeListContent(detected, revision, omitted);
     }
 
@@ -271,13 +244,11 @@ internal sealed class VersionChangeWorkingTreeSource
         return omitted;
     }
 
-    internal static void AddPresence(
-        FileChange change,
-        Dictionary<string, byte[]?> oldSide,
-        Dictionary<string, byte[]?> newSide)
+    internal static ProjectChangeSet WithOtherFiles(ProjectChangeSet detected, IEnumerable<FileChange> others)
     {
-        oldSide[change.Path] = change.Status == FileChangeStatus.Added ? null : s_presentBefore;
-        newSide[change.Path] = change.Status == FileChangeStatus.Deleted ? null : s_presentAfter;
+        IEnumerable<OtherFileChange> files = others.Select(static change => new OtherFileChange(
+            change.Path, change.Status, change.IsText ?? ProjectChangeDetector.IsText(change.Path)));
+        return detected with { OtherFiles = [.. detected.OtherFiles.Concat(files).OrderBy(file => file.Path, StringComparer.Ordinal)] };
     }
 
     // Opened so that a save can still move a new file over this one while it is read.
@@ -295,14 +266,17 @@ internal sealed class VersionChangeWorkingTreeSource
         ProjectChangeContext Context,
         Dictionary<string, byte[]?> OldSide,
         Dictionary<string, byte[]?> NewSide,
+        List<FileChange> OtherFiles,
         ProjectChangeSet Changes)
     {
         // Both caches hand out the same array while a file is unchanged.
         public bool Matches(
             ProjectChangeContext context,
             Dictionary<string, byte[]?> oldSide,
-            Dictionary<string, byte[]?> newSide)
-            => Context.Scenes.SequenceEqual(context.Scenes) && Same(OldSide, oldSide) && Same(NewSide, newSide);
+            Dictionary<string, byte[]?> newSide,
+            List<FileChange> others)
+            => Context.Scenes.SequenceEqual(context.Scenes) && Same(OldSide, oldSide) && Same(NewSide, newSide)
+               && OtherFiles.SequenceEqual(others);
 
         private static bool Same(Dictionary<string, byte[]?> first, Dictionary<string, byte[]?> second)
             => first.Count == second.Count

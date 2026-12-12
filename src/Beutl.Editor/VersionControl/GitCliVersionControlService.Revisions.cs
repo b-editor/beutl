@@ -236,7 +236,7 @@ internal sealed partial class GitCliVersionControlService
         // filter, Git LFS included, so like status its time grows with the media.
         GitCommandResult diff = await runner.RunAsync(
             repository,
-            ["diff", "--name-status", "--no-renames", "-z", treeish, "--", repository.Pathspec],
+            ["diff", "--raw", "--numstat", "--abbrev=64", "--no-ext-diff", "--no-textconv", "--no-renames", "-z", treeish, "--", repository.Pathspec],
             new GitCommandOptions(GitCommandExecutionKind.LocalUnbounded),
             cancellationToken).ConfigureAwait(false);
         GitCommandResult untracked = await runner.RunAsync(
@@ -245,11 +245,11 @@ internal sealed partial class GitCliVersionControlService
             GitCommandOptions.Local,
             cancellationToken).ConfigureAwait(false);
 
-        List<FileChange> changes = ParseNameStatusChanges(diff.Stdout);
+        List<RevisionFileChange> changes = ParseRevisionChanges(diff.Stdout);
         var indexes = new Dictionary<string, int>(changes.Count, StringComparer.Ordinal);
         for (int index = 0; index < changes.Count; index++)
         {
-            indexes.TryAdd(changes[index].Path, index);
+            indexes.TryAdd(changes[index].Change.Path, index);
         }
 
         foreach (string path in GitCliRunner.SplitNullSeparated(untracked.Stdout))
@@ -257,17 +257,22 @@ internal sealed partial class GitCliVersionControlService
             if (!indexes.TryGetValue(path, out int index))
             {
                 indexes.Add(path, changes.Count);
-                changes.Add(new FileChange(path, FileChangeStatus.Added));
+                changes.Add(new RevisionFileChange(new FileChange(path, FileChangeStatus.Added), IsUntracked: true));
             }
-            else if (changes[index].Status == FileChangeStatus.Deleted)
+            else if (changes[index].Change.Status == FileChangeStatus.Deleted)
             {
                 // A file removed from the index but kept on disk (git rm --cached) is deleted for the
                 // diff, which compares through the index, yet untracked here: it exists on both sides.
-                changes[index] = new FileChange(path, FileChangeStatus.Modified);
+                RevisionFileChange previous = changes[index];
+                changes[index] = previous with
+                {
+                    Change = previous.Change with { Status = FileChangeStatus.Modified },
+                    IsUntracked = true,
+                };
             }
         }
 
-        return changes;
+        return await ClassifyRevisionChangesAsync(repository, runner, changes, includesWorkingTree: true, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<FileChange>> GetChangesBetweenCoreAsync(
@@ -283,10 +288,12 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
         GitCommandResult diff = await runner.RunAsync(
             repository,
-            ["diff", "--name-status", "--no-renames", "-z", fromTreeish, toTreeish, "--", repository.Pathspec],
+            ["diff", "--raw", "--numstat", "--abbrev=64", "--no-ext-diff", "--no-textconv", "--no-renames", "-z", fromTreeish, toTreeish, "--", repository.Pathspec],
             GitCommandOptions.Local,
             cancellationToken).ConfigureAwait(false);
-        return ParseNameStatusChanges(diff.Stdout);
+        return await ClassifyRevisionChangesAsync(
+                repository, runner, ParseRevisionChanges(diff.Stdout), includesWorkingTree: false, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task<string> GetDiffAgainstWorkingTreeCoreAsync(
@@ -338,8 +345,14 @@ internal sealed partial class GitCliVersionControlService
         bool truncated;
         try
         {
+            string fullPath = Path.Combine(repository.RepoRoot, path);
+            if ((File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
+            {
+                return string.Empty;
+            }
+
             await using var stream = new FileStream(
-                Path.Combine(repository.RepoRoot, path),
+                fullPath,
                 FileMode.Open,
                 FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete);
@@ -356,7 +369,7 @@ internal sealed partial class GitCliVersionControlService
         var diff = new StringBuilder();
         diff.Append("diff --git a/").Append(path).Append(" b/").Append(path).Append('\n');
         diff.Append("new file mode 100644\n");
-        if (buffer.AsSpan(0, count).Contains((byte)0))
+        if (buffer.AsSpan(0, Math.Min(count, BinaryProbeBytes)).Contains((byte)0))
         {
             return diff.Append("Binary files /dev/null and b/").Append(path).Append(" differ\n").ToString();
         }
@@ -461,8 +474,4 @@ internal sealed partial class GitCliVersionControlService
             cancellationToken).ConfigureAwait(false);
         return commit.Stdout.Trim();
     }
-
-    // --no-renames leaves no rename or copy records; should one appear, a rename reads as a deletion and an addition.
-    private static List<FileChange> ParseNameStatusChanges(string output)
-        => [.. FileChange.SplitRenames(ParseCommitFiles(output))];
 }

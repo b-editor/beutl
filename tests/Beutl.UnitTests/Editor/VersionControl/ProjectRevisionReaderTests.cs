@@ -99,8 +99,8 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
 
         FileChange[] expected =
         [
-            new("x.txt", FileChangeStatus.Added),
-            new("y.txt", FileChangeStatus.Added),
+            new("x.txt", FileChangeStatus.Added, IsText: true),
+            new("y.txt", FileChangeStatus.Added, IsText: true),
         ];
         Assert.Multiple(() =>
         {
@@ -152,9 +152,9 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
 
         Assert.That(changes, Is.EquivalentTo(new FileChange[]
         {
-            new("a.txt", FileChangeStatus.Modified),
-            new("b.txt", FileChangeStatus.Deleted),
-            new("d.txt", FileChangeStatus.Added),
+            new("a.txt", FileChangeStatus.Modified, IsText: true),
+            new("b.txt", FileChangeStatus.Deleted, IsText: true),
+            new("d.txt", FileChangeStatus.Added, IsText: true),
         }));
     }
 
@@ -171,7 +171,7 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
 
         Assert.That(changes, Is.EquivalentTo(new FileChange[]
         {
-            new("kept.txt", FileChangeStatus.Modified),
+            new("kept.txt", FileChangeStatus.Modified, IsText: true),
         }));
     }
 
@@ -192,8 +192,8 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
 
         Assert.That(changes, Is.EquivalentTo(new FileChange[]
         {
-            new("project/inside.txt", FileChangeStatus.Modified),
-            new("project/new.txt", FileChangeStatus.Added),
+            new("project/inside.txt", FileChangeStatus.Modified, IsText: true),
+            new("project/new.txt", FileChangeStatus.Added, IsText: true),
         }));
     }
 
@@ -215,10 +215,51 @@ public sealed class ProjectRevisionReaderTests : RealGitTestRepository
 
         Assert.That(changes, Is.EquivalentTo(new FileChange[]
         {
-            new("a.txt", FileChangeStatus.Modified),
-            new("b.txt", FileChangeStatus.Deleted),
-            new("c.txt", FileChangeStatus.Added),
-            new("moved.txt", FileChangeStatus.Added),
+            new("a.txt", FileChangeStatus.Modified, IsText: true),
+            new("b.txt", FileChangeStatus.Deleted, IsText: true),
+            new("c.txt", FileChangeStatus.Added, IsText: true),
+            new("moved.txt", FileChangeStatus.Added, IsText: true),
+        }));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_tracked_file_with_new_pointer_contents_does_not_show_a_line_diff(bool staged)
+    {
+        const string PathName = "notes.txt";
+        await CommitFileAsync(PathName, "ordinary text\n", "baseline");
+        await File.WriteAllTextAsync(Path.Combine(Root, PathName),
+            $"version https://git-lfs.github.com/spec/v1\noid sha256:{new string('a', 64)}\nsize 4000\n");
+        if (staged)
+        {
+            await RunGitAsync("add", "--", PathName);
+        }
+
+        using GitCliVersionControlService service = CreateService();
+        IReadOnlyList<FileChange> changes = await service.GetChangesAgainstWorkingTreeAsync(
+            new ProjectRevision.Head(), CancellationToken.None);
+
+        Assert.That(changes, Is.EqualTo(new[] { new FileChange(PathName, FileChangeStatus.Modified, IsText: false) }));
+    }
+
+    [Test]
+    public async Task Revision_file_types_follow_git_diff_attributes()
+    {
+        await CommitFilesAsync("first", (".gitattributes", "*.data -diff\n"),
+            ("raw.data", "looks like text\n"), ("read me.md", "line one\n"));
+        string first = await GetHeadCommitAsync();
+        await CommitFilesAsync("second", ("raw.data", "still looks like text\n"), ("read me.md", "line two\n"));
+        using GitCliVersionControlService service = CreateService();
+
+        IReadOnlyList<FileChange> changes = await service.GetChangesBetweenAsync(
+            new ProjectRevision.Commit(first),
+            new ProjectRevision.Commit(await GetHeadCommitAsync()),
+            CancellationToken.None);
+
+        Assert.That(changes, Is.EquivalentTo(new FileChange[]
+        {
+            new("raw.data", FileChangeStatus.Modified, IsText: false),
+            new("read me.md", FileChangeStatus.Modified, IsText: true),
         }));
     }
 
