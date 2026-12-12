@@ -146,7 +146,7 @@ internal sealed class AgentOptionGalleryCard : Border
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Content = new AgentUiAspectDecorator { MaxHeight = 200, Child = _previewBox }
             };
-            AgentCardChrome.UseTransparentTheme(PreviewButton);
+            AgentCardChrome.UseQuietActionTheme(PreviewButton);
             AutomationProperties.SetName(PreviewButton, option.Title);
             ToolTip.SetTip(PreviewButton, option.Title);
 

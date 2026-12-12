@@ -14,8 +14,8 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 
 // The parts every Generative UI card is built from, so the kinds share one look: the surface is the only card, so nothing
 // inside it draws a frame of its own. Its parts are set apart by spacing, plain headers and at most thin dividers; fills are
-// kept for what they mean (images, scopes, curves, badges and a callout's severity), and buttons stay transparent until
-// hovered unless they are the card's one primary action.
+// kept for what they mean (images, scopes, curves, badges and a callout's severity), and secondary controls use
+// a thin outline instead of competing with the card's one filled primary action.
 internal static class AgentCardChrome
 {
     // The spacing scale of every card: 12 of padding around the surface and between columns of a grid, 8 between the
@@ -129,9 +129,8 @@ internal static class AgentCardChrome
         return editor;
     }
 
-    public static void UseTransparentTheme(Button button)
-        => button.Bind(StyledElement.ThemeProperty, button.GetResourceObservable(
-            button is ToggleButton ? "ColorPickerTypeTransparentToggleButtonStyle" : "TransparentButton"));
+    public static void UseQuietActionTheme(Button button)
+        => button.Bind(StyledElement.ThemeProperty, button.GetResourceObservable("AgentCardActionTheme"));
 
     // An icon-only button for a section header; its label is its tooltip and its accessible name.
     public static Button IconButton(string? name, Icon icon, string label)
@@ -146,7 +145,7 @@ internal static class AgentCardChrome
             VerticalContentAlignment = VerticalAlignment.Center,
             Content = new FluentIcon { Icon = icon, FontSize = 14 }
         };
-        UseTransparentTheme(button);
+        UseQuietActionTheme(button);
         ToolTip.SetTip(button, label);
         AutomationProperties.SetName(button, label);
         return button;
@@ -162,7 +161,7 @@ internal static class AgentCardChrome
             Padding = default,
             Content = new FluentIcon { Icon = icon, FontSize = 14 }
         };
-        UseTransparentTheme(toggle);
+        UseQuietActionTheme(toggle);
         ToolTip.SetTip(toggle, tip);
         AutomationProperties.SetName(toggle, label);
         return toggle;
@@ -181,7 +180,7 @@ internal static class AgentCardChrome
             }
         };
 
-    // A text button: filled with the accent when it is the card's primary action, transparent otherwise.
+    // A text button: filled with the accent when it is the card's primary action, outlined otherwise.
     public static Button TextButton(string? name, Icon icon, string label, bool primary)
     {
         var button = new Button
@@ -196,7 +195,7 @@ internal static class AgentCardChrome
         if (primary)
             button.Classes.Add("accent");
         else
-            UseTransparentTheme(button);
+            UseQuietActionTheme(button);
         AutomationProperties.SetName(button, label);
         return button;
     }

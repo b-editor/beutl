@@ -3,7 +3,10 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Agents;
@@ -110,6 +113,94 @@ public sealed class AgentGenerativeUiGalleryTests
         }
 
         Assert.That(problems, Is.Empty, string.Join(Environment.NewLine, problems));
+    }
+
+    [AvaloniaTest]
+    public void Choice_actions_stay_outlined_and_palette_buttons_use_the_transparent_theme()
+    {
+        var surface = new AgentUiSurface("choices", "Title setup", new AgentUiFormNode(
+        [
+            new AgentUiChoiceField("looks", "Looks", [new("warm", "Warm"), new("cool", "Cool")]),
+            new AgentUiPaletteField("palette", "Palette", ["#112233"], 3)
+        ]));
+
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            string captureTheme = theme == ThemeVariant.Light ? "light" : "dark";
+            using var dockTheme = AgentTabViewTests.UseDockTheme(theme);
+            var view = new AgentSurfaceView { Surface = surface };
+            var window = new Window { Width = 350, Height = 600, RequestedThemeVariant = theme, Content = view };
+            try
+            {
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                var form = view.GetVisualDescendants().OfType<AgentFormCard>().Single();
+                var choice = form.Editor<AgentFormChoiceEditor>("looks").OptionButtons[0];
+                var palette = form.Editor<AgentFormPaletteEditor>("palette");
+                var swatch = palette.SwatchButtons[0];
+                var remove = form.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PaletteRemove");
+                var choicePresenter = choice.GetVisualDescendants().OfType<ContentPresenter>()
+                    .Single(control => ReferenceEquals(control.TemplatedParent, choice));
+                var choiceRing = choice.GetVisualDescendants().OfType<Border>()
+                    .Single(control => control.Name == "KeyboardFocusRing" && ReferenceEquals(control.TemplatedParent, choice));
+                Assert.That(choicePresenter.BorderThickness, Is.EqualTo(new Thickness(1)));
+                Assert.That(choicePresenter.BorderBrush is Avalonia.Media.ISolidColorBrush { Color.A: > 0 }, Is.True);
+                Assert.That(choiceRing.IsVisible, Is.False);
+
+                Assert.That(view.TryFindResource("TransparentButton", theme, out object? transparentTheme), Is.True);
+                Assert.That(transparentTheme, Is.InstanceOf<ControlTheme>());
+                Assert.That(swatch.Theme, Is.SameAs(transparentTheme));
+                Assert.That(remove.Theme, Is.SameAs(transparentTheme));
+                Assert.That(view.TryFindResource("AgentCardActionTheme", theme, out object? actionTheme), Is.True);
+                Assert.That(palette.AddButton.Theme, Is.SameAs(actionTheme));
+
+                foreach (Button button in new[] { choice, swatch, remove, palette.AddButton })
+                    Assert.That(BoundsIn(button, view).Right, Is.LessThanOrEqualTo(view.Bounds.Width + 0.5), button.Name);
+
+                HeadlessCapture.SaveIfRequested(view, "pr-5567", $"{captureTheme}-01-resting");
+
+                Avalonia.Media.IBrush? unselected = choicePresenter.Background;
+                choice.IsChecked = true;
+                HeadlessTestHelpers.Render(2);
+                Assert.That(choicePresenter.Background, Is.Not.EqualTo(unselected));
+                var selected = choicePresenter.Background;
+                var point = choice.TranslatePoint(new Point(choice.Bounds.Width / 2, choice.Bounds.Height / 2), window)!.Value;
+                window.MouseMove(point, RawInputModifiers.None);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(choice.IsPointerOver, Is.True);
+                Assert.That(choicePresenter.Background, Is.EqualTo(selected));
+                HeadlessCapture.SaveIfRequested(view, "pr-5567", $"{captureTheme}-02-selected-hover");
+
+                window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(choice.IsPressed, Is.True);
+                Assert.That(choicePresenter.Background, Is.EqualTo(selected));
+                window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
+                choice.IsChecked = false;
+                HeadlessTestHelpers.Render(2);
+                Assert.That(choicePresenter.Background, Is.Not.EqualTo(selected));
+
+                window.MouseMove(remove.TranslatePoint(new Point(remove.Bounds.Width / 2, remove.Bounds.Height / 2), window)!.Value,
+                    RawInputModifiers.None);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(remove.IsPointerOver, Is.True);
+
+                Assert.That(remove.Focus(NavigationMethod.Tab), Is.True);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(remove.IsFocused, Is.True);
+                HeadlessCapture.SaveIfRequested(view, "pr-5567", $"{captureTheme}-03-keyboard-focus");
+                Assert.That(choice.Focus(NavigationMethod.Tab), Is.True);
+                HeadlessTestHelpers.Render(2);
+                Assert.That(remove.IsFocused, Is.False);
+                Assert.That(choiceRing.IsVisible, Is.True);
+                Assert.That(choiceRing.BorderBrush, Is.Not.Null);
+            }
+            finally
+            {
+                window.Close();
+                HeadlessTestHelpers.Settle();
+            }
+        }
     }
 
     private sealed record Fixture(Element Title, RectShape Plate, Element LowerThird, RectShape Bar, KeyFrameAnimation<float> Slide);

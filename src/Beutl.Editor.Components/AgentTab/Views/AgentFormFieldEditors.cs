@@ -204,8 +204,8 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
                 IsChecked = field.Default?.Contains(option.Id) == true,
                 Content = CreateContent(option, i)
             };
-            // A chip has no frame of its own: hovering shows it can be picked, and a picked one is filled.
-            AgentCardChrome.UseTransparentTheme(button);
+            // The quiet outline shows a choice is interactive even before hovering.
+            AgentCardChrome.UseQuietActionTheme(button);
             AutomationProperties.SetName(button, option.Label);
             int index = i;
             button.IsCheckedChanged += (_, _) => OnCheckedChanged(index);
@@ -477,7 +477,7 @@ internal sealed class AgentFormColorEditor : AgentFormFieldEditor
             Padding = new Thickness(5, 4, 10, 4),
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { _swatch, _text } }
         };
-        AgentCardChrome.UseTransparentTheme(Button);
+        AgentCardChrome.UseQuietActionTheme(Button);
         Button.Click += (_, _) => _picker.Toggle(Button, Color ?? 0xFFFFFFFF, SetColor);
         Color = AgentUiFormValues.TryParseColor(field.Default, out uint argb) ? argb : null;
         UpdateView();
@@ -607,7 +607,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
                 Padding = new Thickness(3),
                 Content = CreateSwatch(_colors[i], 22)
             };
-            AgentCardChrome.UseTransparentTheme(swatch);
+            swatch.Bind(StyledElement.ThemeProperty, swatch.GetResourceObservable("TransparentButton"));
             AutomationProperties.SetName(swatch, hex);
             ToolTip.SetTip(swatch, hex);
             swatch.Click += (_, _) => Edit(index);
@@ -620,7 +620,7 @@ internal sealed class AgentFormPaletteEditor : AgentFormFieldEditor
                 VerticalAlignment = VerticalAlignment.Center,
                 Content = new FluentIcon { Icon = Icon.Dismiss, FontSize = 10 }
             };
-            AgentCardChrome.UseTransparentTheme(remove);
+            remove.Bind(StyledElement.ThemeProperty, remove.GetResourceObservable("TransparentButton"));
             AutomationProperties.SetName(remove, AgentStrings.SurfaceFormPaletteRemove);
             ToolTip.SetTip(remove, AgentStrings.SurfaceFormPaletteRemove);
             remove.Click += (_, _) => RemoveColor(index);
