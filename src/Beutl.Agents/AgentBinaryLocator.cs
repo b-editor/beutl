@@ -335,15 +335,36 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
             string command = name is "bash" or "zsh"
                 ? $"builtin printf '\\036{token}\\037%s\\037{token}\\036' \"$PATH\""
                 : $"command printf '\\036{token}\\037'; command printenv PATH; command printf '\\037{token}\\036'";
-            var start = new ProcessStartInfo(shell)
+            // Own a separate process group until the probe exits. A shell can finish after writing the
+            // frame but leave a background child holding the capture pipes; the supervisor reaps the group.
+            // -p makes the supervisor itself ignore BASH_ENV and imported functions (the actual shell is unchanged).
+            const string supervisor = "/bin/bash";
+            bool supervise = !OperatingSystem.IsWindows() && File.Exists(supervisor);
+            var start = new ProcessStartInfo(supervise ? supervisor : shell)
             {
                 UseShellExecute = false,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                CreateNoWindow = true,
-                ArgumentList = { arguments, command }
+                CreateNoWindow = true
             };
+            if (supervise)
+            {
+                foreach (string arg in new[] { "-p", "-c", """
+                    set -m || exit 1
+                    "$@" <&0 &
+                    child=$!
+                    wait "$child"
+                    result=$?
+                    kill -KILL -- "-$child" 2>/dev/null
+                    exit "$result"
+                    """, "beutl-agent-path-probe", shell })
+                {
+                    start.ArgumentList.Add(arg);
+                }
+            }
+            start.ArgumentList.Add(arguments);
+            start.ArgumentList.Add(command);
             start.Environment["BEUTL_AGENT_PATH_PROBE"] = "1";
             if (initialPath is not null)
                 start.Environment["PATH"] = initialPath;

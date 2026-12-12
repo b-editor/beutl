@@ -186,6 +186,61 @@ public sealed class AgentBinaryLocatorTests
         }
     }
 
+    [TestCase("export PATH=/beutl-test-interactive:$PATH", true)]
+    [TestCase("exit 17", false)]
+    [TestCase("exec /bin/sleep 15", false)]
+    [Platform(Exclude = "Win")]
+    public async Task BashPreservesLoginPathWithOrWithoutSuccessfulInteractiveStartup(string startup, bool interactive)
+    {
+        const string shell = "/bin/bash";
+        if (!File.Exists(shell))
+            Assert.Ignore($"{shell} is not installed.");
+        using var home = new TemporaryShellHome();
+        File.WriteAllText(Path.Combine(home.Path, ".bash_profile"), "export PATH=/beutl-test-login:/usr/bin:/bin");
+        File.WriteAllText(Path.Combine(home.Path, ".bashrc"), startup);
+
+        string? path = await AgentBinaryLocator.ReadLoginPathAsync(shell, start =>
+            start.Environment["HOME"] = home.Path, TimeSpan.FromSeconds(1));
+
+        Assert.That(path?.Split(Path.PathSeparator), Does.Contain("/beutl-test-login"));
+        Assert.That(path!.Split(Path.PathSeparator).Contains("/beutl-test-interactive"), Is.EqualTo(interactive));
+    }
+
+    [TestCase("/bin/bash", ".bashrc")]
+    [TestCase("/bin/zsh", ".zshrc")]
+    [Platform(Exclude = "Win")]
+    public async Task BackgroundStartupChildDoesNotBlockTheProbeOrOutliveIt(string shell, string rcName)
+    {
+        if (!File.Exists(shell) || !File.Exists("/bin/bash"))
+            Assert.Ignore("The shell or probe supervisor is not installed.");
+        using var home = new TemporaryShellHome();
+        string marker = Path.Combine(home.Path, "late-write");
+        File.WriteAllText(Path.Combine(home.Path, rcName), """
+            ( /bin/sleep 2; printf leftover > "$BEUTL_TEST_LATE_WRITE" ) &
+            export PATH=/beutl-probe-with-child:/usr/bin:/bin
+            """);
+
+        string? path = await AgentBinaryLocator.ReadLoginPathAsync(shell, start =>
+        {
+            start.Environment["HOME"] = home.Path;
+            start.Environment["ZDOTDIR"] = home.Path;
+            start.Environment["BEUTL_TEST_LATE_WRITE"] = marker;
+        }, TimeSpan.FromSeconds(1));
+
+        Assert.That(path?.Split(Path.PathSeparator), Does.Contain("/beutl-probe-with-child"));
+        await Task.Delay(TimeSpan.FromMilliseconds(2200));
+        Assert.That(File.Exists(marker), Is.False);
+    }
+
+    private sealed class TemporaryShellHome : IDisposable
+    {
+        private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("beutl-agent-shell-");
+
+        public string Path => _directory.FullName;
+
+        public void Dispose() => _directory.Delete(recursive: true);
+    }
+
     private static string WriteExecutable(string directory, string command, string? script = null)
     {
         Directory.CreateDirectory(directory);
