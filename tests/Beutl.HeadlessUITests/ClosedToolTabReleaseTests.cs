@@ -5,6 +5,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
+using Beutl.Editor.Components.AudioVisualizerTab.ViewModels;
+using Beutl.Editor.Components.AudioVisualizerTab.Views;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Extensibility;
 using Beutl.Testing.Headless;
@@ -145,6 +147,38 @@ public sealed class ClosedToolTabReleaseTests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Clearing_the_detached_visualizers_context_releases_its_controls()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("detached-visualizer");
+        using var context = new AudioVisualizerTabViewModel(editor);
+        var window = new Window { Width = 480, Height = 320 };
+        try
+        {
+            window.Show();
+            WeakReference view = DetachVisualizer(window, context);
+            HeadlessTestHelpers.Render(3);
+            Assert.That(await IsCollectedAsync(view), Is.True);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference DetachVisualizer(Window window, AudioVisualizerTabViewModel context)
+    {
+        var view = new AudioVisualizerTabView { DataContext = context };
+        window.Content = view;
+        HeadlessTestHelpers.Render();
+        // BeutlToolDockable.ReleaseContents removes the view before clearing its bindings.
+        window.Content = null;
+        view.DataContext = null;
+        return new WeakReference(view);
     }
 
     public enum LayoutChange
