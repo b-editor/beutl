@@ -122,6 +122,8 @@ internal static class TracedArea
         var request = new RenderNodeRenderRequest
         {
             Intent = RenderIntent.Delivery,
+            // Video resources may already have been reconciled with an opaque preview proxy.
+            RequireVideoAlpha = true,
             CacheOptions = RenderCacheOptions.Disabled,
         };
         var renderer = new RenderNodeRenderer(root, request);

@@ -715,7 +715,10 @@ public sealed class RenderNodeRenderer : IDisposable
                                  ?? GraphicsContextFactory.Predict3DRenderingSupport(),
             device3DExtentBudget: renderRequest.Device3DExtentBudget
                                   ?? GraphicsContextFactory.Predict3DExtentBudget(),
-            suppressGizmos: renderRequest.SuppressGizmos));
+            suppressGizmos: renderRequest.SuppressGizmos)
+        {
+            RequireVideoAlpha = renderRequest.RequireVideoAlpha,
+        });
 
     private RenderNodeRenderRequest ResolveRequest(RenderNodeRenderRequest? request)
         => request is null

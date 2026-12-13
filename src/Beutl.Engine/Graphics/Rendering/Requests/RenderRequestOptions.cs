@@ -62,6 +62,8 @@ internal sealed class RenderRequestOptions
 
     public RenderIntent Intent { get; }
 
+    internal bool RequireVideoAlpha { get; init; }
+
     public bool SuppressGizmos { get; }
 
     public RenderRequestPurpose Purpose { get; }
@@ -141,7 +143,10 @@ internal sealed class RenderRequestOptions
             targetBinding,
             Supports3DRendering,
             Device3DExtentBudget,
-            SuppressGizmos);
+            SuppressGizmos)
+        {
+            RequireVideoAlpha = RequireVideoAlpha,
+        };
         nested.NestedPolicyParent = this;
         return nested;
     }
