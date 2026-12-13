@@ -17,6 +17,77 @@ public class BrowserAdBlockFilterConcurrencyTests
     private const string SelectedUrl = "https://filters.example.test/selected.txt";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
+    [Test]
+    public async Task TwoStoresServeTheStaleCacheAndShareOneRefresh()
+    {
+        string root = NewRoot();
+        string path = Path.Combine(root, "filters.json");
+        DateTimeOffset stale = DateTimeOffset.UtcNow - TimeSpan.FromDays(2);
+        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl], "! old\n||old-ad.test^", stale);
+        var started = Completion<bool>();
+        var release = Completion<bool>();
+        int downloads = 0;
+        using var client = new HttpClient(new Handler(async (_, ct) =>
+        {
+            Interlocked.Increment(ref downloads);
+            started.TrySetResult(true);
+            await release.Task.WaitAsync(ct);
+            return Response("fresh");
+        }));
+        var first = new BrowserAdBlockFilterStore(path, client);
+        var second = new BrowserAdBlockFilterStore(path, client);
+        var firstReady = Refreshed(first);
+        var secondReady = Refreshed(second);
+        try
+        {
+            await first.GetAsync([OriginalUrl]).WaitAsync(Timeout);
+            await started.Task.WaitAsync(Timeout);
+            await second.GetAsync([OriginalUrl]).WaitAsync(Timeout);
+            Assert.That(second.UpdatedAt, Is.EqualTo(stale));
+            release.SetResult(true);
+            await Task.WhenAll(firstReady, secondReady).WaitAsync(Timeout);
+            Assert.That(downloads, Is.EqualTo(1));
+            Assert.That(second.UpdatedAt, Is.EqualTo(first.UpdatedAt));
+
+            await second.UpdateAsync([OriginalUrl], CancellationToken.None).WaitAsync(Timeout);
+            Assert.That(downloads, Is.EqualTo(2), "a manual update still downloads fresh rules");
+        }
+        finally { release.TrySetResult(true); DeleteRoot(root); }
+
+        Task Refreshed(BrowserAdBlockFilterStore store)
+        {
+            var ready = Completion<bool>();
+            store.Changed += () => { if (store.UpdatedAt > stale) ready.TrySetResult(true); };
+            return ready.Task;
+        }
+    }
+
+    [Test]
+    public async Task CancelWhileAnotherStoreHoldsTheLock_DoesNotDownload()
+    {
+        string root = NewRoot();
+        string path = Path.Combine(root, "filters.json");
+        Directory.CreateDirectory(root);
+        var handler = new BrowserAdBlockTestRules.FilterResponseHandler();
+        using var client = new HttpClient(handler);
+        var store = new BrowserAdBlockFilterStore(path, client);
+        try
+        {
+            using (var held = Configuration.ConfigurationFileLock.TryAcquire(path))
+            using (var cancel = new CancellationTokenSource())
+            {
+                Assert.That(held, Is.Not.Null);
+                var update = store.UpdateAsync([OriginalUrl], cancel.Token);
+                cancel.Cancel();
+                await Assert.CatchAsync<OperationCanceledException>(async () => await update.WaitAsync(Timeout));
+                Assert.That(handler.Requests, Is.Zero);
+            }
+            await store.UpdateAsync([OriginalUrl], CancellationToken.None).WaitAsync(Timeout);
+            Assert.That(handler.Requests, Is.EqualTo(1));
+        }
+        finally { DeleteRoot(root); }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task ConcurrentGetKeepsEachTaskAssociatedWithItsSources(bool sameSources)
