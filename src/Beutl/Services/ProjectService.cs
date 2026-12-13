@@ -631,7 +631,7 @@ public sealed partial class ProjectService
             }
             else
             {
-                _notifications.ShowInformation(Strings.Project, MessageStrings.FailedToOpenProject);
+                _notifications.ShowError(Strings.Project, MessageStrings.FailedToOpenProject);
             }
 
             return null;

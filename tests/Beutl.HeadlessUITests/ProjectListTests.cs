@@ -487,7 +487,7 @@ public class ProjectListTests
                 Assert.That(fallback.IsEffectivelyEnabled, Is.True);
                 Assert.That(
                     notifications.All.Where(n => n.Type == NotificationType.Error).Select(n => n.Message),
-                    Is.EqualTo(new[] { expected }));
+                    Is.EqualTo(new[] { expected, MessageStrings.FailedToOpenProject }));
             });
             HeadlessCapture.SaveIfRequested(view, nameof(ProjectListTests), "failed-switch-recovery");
 
