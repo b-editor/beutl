@@ -79,6 +79,8 @@ public sealed partial class RenderNodeContext
         get { VerifyActive(); return _intent; }
     }
 
+    internal bool RequireVideoAlpha => GetTransaction().Request.Options.RequireVideoAlpha;
+
     internal bool SuppressGizmos
     {
         get { VerifyActive(); return _suppressGizmos; }

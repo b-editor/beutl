@@ -41,6 +41,7 @@ public sealed class VideoSource : MediaSource
     public new sealed class Resource : MediaSource.Resource
     {
         private MediaReader? _reader;
+        private Resource? _traceOriginal;
         private Ref<Bitmap>? _offlineBitmap;
         private Uri? _loadedUri;
         private DecoderRegistry? _loadedDecoders;
@@ -85,6 +86,21 @@ public sealed class VideoSource : MediaSource
         internal long ThumbnailProxyVersion => _loadedProxyResolverVersion;
 
         public bool IsOffline => _offlineBitmap != null;
+
+        // Keep the original reader across traced frames. The regular preview continues using its proxy,
+        // including when the file is unavailable and the proxy is the only picture left.
+        internal Resource ForAlphaTrace()
+        {
+            if (ProxyResolution is null || GetOriginal() is not VideoSource source || source.Uri != _loadedUri)
+                return this;
+
+            _traceOriginal ??= source.ToResource(new CompositionContext(MediaTime.Zero)
+            {
+                Decoders = _loadedDecoders,
+                PreferProxy = false,
+            }, _loadedDeinterlace);
+            return _traceOriginal.IsOffline ? this : _traceOriginal;
+        }
 
         public int GetFrameIndex(MediaTime position)
         {
@@ -141,6 +157,8 @@ public sealed class VideoSource : MediaSource
             if (NeedsReload(videoSource, context, proxyResolverVersion, deinterlace))
             {
                 var decoders = context.Decoders ?? throw new InvalidOperationException("Opening video requires a decoder registry.");
+                _traceOriginal?.Dispose();
+                _traceOriginal = null;
                 _reader?.Dispose();
                 _reader = null;
                 ProxyResolution = null;
@@ -290,6 +308,8 @@ public sealed class VideoSource : MediaSource
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
+            _traceOriginal?.Dispose();
+            _traceOriginal = null;
             _reader?.Dispose();
             _reader = null;
             _offlineBitmap?.Dispose();

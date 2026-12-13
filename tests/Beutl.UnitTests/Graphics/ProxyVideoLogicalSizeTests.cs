@@ -3,6 +3,7 @@ using Beutl.Configuration;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
+using Beutl.Graphics3D.Meshes;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Pixel;
@@ -12,6 +13,7 @@ using Beutl.ProjectSystem;
 using Beutl.UnitTests.Engine.Graphics.Backend;
 using Beutl.UnitTests.Engine.Graphics.Rendering;
 using Beutl.UnitTests.TestInfrastructure;
+using SkiaSharp;
 
 namespace Beutl.UnitTests.Graphics;
 
@@ -38,6 +40,46 @@ public class ProxyVideoLogicalSizeTests
     public void TearDown()
     {
         _testConfiguration.EditorConfig.PreviewSourceMode.Value = _originalPreviewSourceMode;
+    }
+
+    [Test]
+    public void PixelOutline_UsesOriginalAlphaWithoutSwitchingThePreviewReader()
+    {
+        using var scope = ProxyTestScope.Create(new PixelSize(100, 80), new PixelSize(50, 40), ProxyPreset.Half);
+        var decoders = new DecoderRegistry(new()) { ProxyResolver = new ProxyResolver(scope.Store) };
+        decoders.Register(new TestDecoderInfo
+        {
+            PaintFrame = bitmap =>
+            {
+                if (bitmap.Width != 100) return; // The proxy has lost the transparent border.
+                using var canvas = new SKCanvas(bitmap.SKBitmap);
+                using var paint = new SKPaint { Color = SKColors.Red };
+                canvas.Clear(SKColors.Transparent);
+                canvas.DrawCircle(50, 40, 25, paint);
+            },
+        });
+        var video = new VideoSource();
+        video.ReadFrom(new Uri(scope.OriginalPath));
+        var drawable = new SourceVideo { Source = { Value = video } };
+        var context = new CompositionContext(MediaTime.Zero) { Decoders = decoders, PreferProxy = true };
+        using var preview = (SourceVideo.Resource)drawable.ToResource(context);
+        var reader = preview.Source!.MediaReader;
+        Assert.That(reader!.ProxyResolution, Is.Not.Null);
+        var size = new Size(100, 80);
+        using var traced = TracedArea.CollectPaths([preview], size);
+        using var original = (SourceVideo.Resource)drawable.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
+        using var expected = TracedArea.CollectPaths([original], size);
+        Assert.That(expected.Paths.Single().Bounds.Width, Is.EqualTo(50).Within(1));
+        Assert.That(traced.Matches(expected), Is.True);
+        Assert.That(preview.Source.MediaReader, Is.SameAs(reader));
+
+        var traceReader = preview.Source.ForAlphaTrace();
+        Assert.That(traceReader.ProxyResolution, Is.Null);
+        context.PreferProxy = false;
+        bool changed = false;
+        preview.Reconcile(drawable, context, ref changed);
+        Assert.That(traceReader.IsDisposed, Is.True);
+        Assert.That(preview.Source.ForAlphaTrace(), Is.SameAs(preview.Source));
     }
 
     [Test]
