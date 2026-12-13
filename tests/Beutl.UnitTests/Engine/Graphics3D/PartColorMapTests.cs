@@ -125,7 +125,7 @@ public class PartColorMapTests
         string path = Path.Combine(_directory.FullName, "half-red.svg");
         File.WriteAllText(path, """
             <svg xmlns="http://www.w3.org/2000/svg" width="30" height="10">
-              <rect width="30" height="10" fill="red" fill-opacity="0.5"/>
+              <rect width="20" height="10" fill="red" fill-opacity="0.5"/>
             </svg>
             """);
         var image = new ImageSource();
@@ -134,7 +134,38 @@ public class PartColorMapTests
         using Bitmap frame = RenderQuad(
             graphics, CreateMaterial(kind, Colors.White, map), partMap: null, lights: [], ambientIntensity: 1);
 
-        Object3DPartTests.AssertColorAt(frame, Center(Band(1)), (255, 0, 0), "a premultiplied SVG texel");
+        using (Assert.EnterMultipleScope())
+        {
+            Object3DPartTests.AssertColorAt(frame, Center(Band(1)), (255, 0, 0), "a premultiplied SVG texel");
+            Object3DPartTests.AssertColorAt(frame, Center(Band(2)), (0, 0, 0), "an empty SVG texel");
+        }
+    }
+
+    [TestCase("PBR")]
+    [TestCase("Basic")]
+    public void PremultipliedMap_PreservesColorBelowEightBitAlphaFloor(string kind)
+    {
+        IGraphicsContext graphics = Object3DPartTests.RequireRenderer();
+        string path = Path.Combine(_directory.FullName, "faint-edge.svg");
+        File.WriteAllText(path, """
+            <svg xmlns="http://www.w3.org/2000/svg" width="3" height="3">
+              <rect width="1" height="1" fill="red" fill-opacity="0.5"/>
+            </svg>
+            """);
+        var image = new ImageSource();
+        image.ReadFrom(new Uri(path));
+        var map = new ImageTextureSource { Source = { Value = image } };
+        using Bitmap frame = RenderQuad(
+            graphics, CreateMaterial(kind, Colors.White, map), partMap: null, lights: [], ambientIntensity: 1);
+
+        // Quad spans x=[42..342), y=[24..84). Pixel (186, 53) samples UV ~(0.482, 0.492), where linear
+        // filtering between the half-opacity red texel at (0,0) and empty neighbors yields alpha ~0.0007 (< 1/255).
+        // Pixel (192, 54) is the center of the empty (1,1) texel.
+        using (Assert.EnterMultipleScope())
+        {
+            Object3DPartTests.AssertColorAt(frame, (186, 53), (255, 0, 0), "a linearly filtered low-alpha SVG edge");
+            Object3DPartTests.AssertColorAt(frame, (192, 54), (0, 0, 0), "an empty SVG texel");
+        }
     }
 
     // A yellow map on a magenta material shows red, the product of the two.

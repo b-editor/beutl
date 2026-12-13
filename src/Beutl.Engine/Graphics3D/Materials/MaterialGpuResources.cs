@@ -73,7 +73,10 @@ internal static class MaterialGpuResources
     public const string OpaqueColorMapShaderSource = """
         vec4 opaqueColorMap(sampler2D map, vec2 uv, bool straight) {
             vec4 texel = texture(map, uv);
-            return vec4(straight ? texel.rgb : texel.rgb / max(texel.a, 1.0 / 255.0), 1.0);
+            vec3 color = straight
+                ? texel.rgb
+                : (texel.a > 0.0 ? texel.rgb / texel.a : vec3(0.0));
+            return vec4(color, 1.0);
         }
         """;
 
