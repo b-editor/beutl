@@ -13,10 +13,6 @@ public sealed class RemoveCollectionRangeOperation<T> : CollectionChangeOperatio
 
     CollectionChangeKind ICollectionChangeKindSource.Kind => CollectionChangeKind.Removed;
 
-    int? ICollectionChangeKindSource.Index => Index;
-
-    int? ICollectionChangeKindSource.Count => Items.Length;
-
     protected override void ApplyToEngineProperty(IListProperty<T> listProperty)
     {
         RemoveItems(listProperty, Index, Items, listProperty.RemoveRange);

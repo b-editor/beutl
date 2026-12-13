@@ -51,7 +51,7 @@ public sealed partial class HistoryManager
             // The committed transaction keeps the origin it started with.
             committed = CommitCurrentTransaction_NoLock(name: null, expression: null);
             HistoryTransaction transaction = CreateTransaction();
-            transaction.Origin = HistoryOriginScope.Current ?? HistoryOrigin.User;
+            transaction.Origin = HistoryOriginScope.CurrentOrUser;
             session = new EditSession(this, transaction, name, expression, yieldsToCommit);
             _activeSession = session;
         }

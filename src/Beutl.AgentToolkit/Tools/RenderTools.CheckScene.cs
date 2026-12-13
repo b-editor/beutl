@@ -76,10 +76,7 @@ public sealed partial class RenderTools
             if (!double.IsFinite(silenceMinDurationSeconds) || silenceMinDurationSeconds <= 0)
                 throw ReconcileException.Rejected("silenceMinDurationSeconds must be positive.", nameof(silenceMinDurationSeconds));
 
-            string[] requestedChecks = checks is { Length: > 0 }
-                ? checks
-                : [.. SceneCheckCategories.All];
-            foreach (string check in requestedChecks)
+            foreach (string check in checks ?? [])
             {
                 if (!SceneCheckCategories.All.Contains(check, StringComparer.Ordinal))
                 {
@@ -124,7 +121,7 @@ public sealed partial class RenderTools
                 SampleIntervalSeconds = sampleIntervalSeconds,
                 MaxSamples = maxSamples,
                 RenderScale = renderScale,
-                Checks = checks is { Length: > 0 } ? requestedChecks : null,
+                Checks = checks is { Length: > 0 } ? checks : null,
                 IgnoreIds = parsedIgnoreIds,
                 TitleSafeScale = titleSafeScale,
                 StaticStretchMinSeconds = staticStretchMinSeconds,

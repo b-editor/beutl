@@ -88,6 +88,9 @@ internal static class HistoryOriginScope
 
     internal static HistoryOrigin? Current => s_current.Value;
 
+    // The origin an edit made now is recorded with: the ambient one, else the user's.
+    internal static HistoryOrigin CurrentOrUser => s_current.Value ?? HistoryOrigin.User;
+
     internal static IDisposable Enter(HistoryOrigin? origin)
     {
         HistoryOrigin? previous = s_current.Value;

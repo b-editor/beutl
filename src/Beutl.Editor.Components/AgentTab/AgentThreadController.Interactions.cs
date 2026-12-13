@@ -50,6 +50,14 @@ internal sealed partial class AgentThreadController
         => Dispatcher.UIThread.Post(() =>
             _questions.FirstOrDefault(card => card.RequestId == request.RequestId)?.Complete(answers), DispatcherPriority.Normal);
 
+    // The callbacks of a turn or a compaction: its cards here, and answers given elsewhere shown on them.
+    private AgentTurnCallbacks CreateCallbacks(Action<AgentTimelineEvent> timeline)
+        => new(timeline, ShowPermissionAsync, ShowQuestionAsync)
+        {
+            PermissionAnsweredElsewhere = ShowPermissionAnswer,
+            QuestionAnsweredElsewhere = ShowQuestionAnswer
+        };
+
     private async Task<T> AwaitInteractionAsync<T, TCard>(
         Guid threadId, string requestId, ObservableCollection<TCard> queue, TCard card, Task<T> answer, CancellationToken ct)
         where TCard : AgentInteractionItem

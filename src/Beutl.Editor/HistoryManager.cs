@@ -379,7 +379,7 @@ public sealed partial class HistoryManager : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         FireBeforeMutation();
 
-        HistoryOrigin transactionOrigin = HistoryOriginScope.Current ?? HistoryOrigin.User;
+        HistoryOrigin transactionOrigin = HistoryOriginScope.CurrentOrUser;
         bool stateChanged = false;
         try
         {
@@ -584,7 +584,7 @@ public sealed partial class HistoryManager : IDisposable
         ArgumentNullException.ThrowIfNull(operation);
 
         // A pending transaction belongs to the actor that started it; a different one commits it first.
-        HistoryOrigin currentOrigin = HistoryOriginScope.Current ?? HistoryOrigin.User;
+        HistoryOrigin currentOrigin = HistoryOriginScope.CurrentOrUser;
         bool committedPrevious = false;
         bool sessionCompleted = false;
         lock (_lock)
