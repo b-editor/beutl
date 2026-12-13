@@ -266,6 +266,9 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0} was read again from disk.</value>
   </data>
+  <data name="SaveBeforeProjectReload" xml:space="preserve">
+    <value>Save any unsaved edits and finish active exports before reopening the project from disk.</value>
+  </data>
   <data name="ReadAgainFromDisk" xml:space="preserve">
     <value>Read again</value>
   </data>

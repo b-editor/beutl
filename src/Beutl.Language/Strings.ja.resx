@@ -276,6 +276,9 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0} をディスクから読み直しました。</value>
   </data>
+  <data name="SaveBeforeProjectReload" xml:space="preserve">
+    <value>編集中の内容を保存し、実行中の書き出しを終えてからプロジェクトを読み直してください。</value>
+  </data>
   <data name="ReadAgainFromDisk" xml:space="preserve">
     <value>読み直す</value>
   </data>

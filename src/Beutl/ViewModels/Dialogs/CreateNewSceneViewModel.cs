@@ -38,6 +38,8 @@ public sealed class CreateNewSceneViewModel : NewDocumentViewModel
                 return;
             }
 
+            if (_proj.FileGuard?.Check() == false) return;
+
             Scene scene;
             try
             {

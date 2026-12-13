@@ -55,7 +55,7 @@ public static partial class CoreSerializer
             }
             // Finalize the captured JSON from completed I/O without reading the live model.
             beforeWrite?.Invoke(json, uri);
-            WriteJsonAtomically(uri.LocalPath, isProject, writer => json.WriteTo(writer, JsonHelper.SerializerOptions));
+            WriteJsonAtomically(uri.LocalPath, obj as Project, writer => json.WriteTo(writer, JsonHelper.SerializerOptions));
             RecordStoredVersion(obj, uri, storedVersion);
         };
     }
@@ -165,7 +165,7 @@ public static partial class CoreSerializer
             string? minAppVersion = null;
             WriteJsonAtomically(
                 uri.LocalPath,
-                isCompatibilityGate: obj is Project,
+                obj as Project,
                 writer =>
                 {
                     JsonObject json = CreateStoredJson(obj, options, out minAppVersion);
@@ -268,7 +268,7 @@ public static partial class CoreSerializer
     }
 
     // Writes a project, scene or element file atomically, recorded in the active storage write transaction.
-    private static void WriteJsonAtomically(string path, bool isCompatibilityGate, Action<Utf8JsonWriter> write)
+    private static void WriteJsonAtomically(string path, Project? project, Action<Utf8JsonWriter> write)
     {
         string? directory = Path.GetDirectoryName(path);
         if (directory != null)
@@ -276,11 +276,11 @@ public static partial class CoreSerializer
             Directory.CreateDirectory(directory);
         }
 
-        if (isCompatibilityGate)
+        if (project != null)
         {
             // File sessions use the project's timestamp to detect changes to its referenced files.
             // Preserve that signal even when only scene/element contents changed during the save.
-            JsonHelper.WriteAtomically(path, write, journal: true, isCompatibilityGate: true);
+            JsonHelper.WriteAtomically(path, write, journal: true, isCompatibilityGate: true, projectGuard: project.FileGuard);
             return;
         }
 
@@ -314,7 +314,7 @@ public static partial class CoreSerializer
         }
 
         JsonHelper.WriteAtomically(path, writer => writer.WriteRawValue(content.Span, skipInputValidation: true),
-            journal: true, isCompatibilityGate: isCompatibilityGate);
+            journal: true);
     }
 
     private static void CopyReferencedStorageSources(

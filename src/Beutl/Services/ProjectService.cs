@@ -537,8 +537,7 @@ public sealed partial class ProjectService
                 // background.
                 if (target is null)
                 {
-                    DateTime readSince = DateTime.UtcNow;
-                    target = LoadSession(CoreSerializer.RestoreFromUri<Project>(projectUri), readSince);
+                    target = ReadSession(projectUri);
                     _logger.LogInformation("Loaded project without activating it. File: {File}", file);
                     PublishTransitionCommitted(new ProjectTransitionCommit(ProjectSessionChange.Loaded, target));
                 }
@@ -569,11 +568,10 @@ public sealed partial class ProjectService
                     await DeactivateSessionCoreAsync(previous, transition);
                 }
 
-                DateTime readSince = DateTime.UtcNow;
-                Project project = CoreSerializer.RestoreFromUri<Project>(projectUri);
+                loaded = target = ReadSession(projectUri);
+                Project project = target.Project;
                 activity?.SetTag("appVersion", project.AppVersion);
                 activity?.SetTag("minVersion", project.MinAppVersion);
-                loaded = target = LoadSession(project, readSince);
             }
             else if (previous is not null)
             {
@@ -661,6 +659,8 @@ public sealed partial class ProjectService
             if (ReferenceEquals(Sessions.ActiveSession.Value, session))
             {
                 Sessions.Activate(null);
+                session.FileChangeNotice?.Cancel();
+                session.FileChangeNotice = null;
                 Interlocked.Exchange(ref _projectNoticeDismissal, null)?.Cancel();
                 _logger.LogInformation("Deactivated project. Project: {Project}", session.Project.Uri);
                 PublishTransitionCommitted(new ProjectTransitionCommit(ProjectSessionChange.Deactivated, session));
@@ -1076,16 +1076,28 @@ public sealed partial class ProjectService
         _notifications.ShowInformation(Strings.File, MessageStrings.FileDoesNotExist);
     }
 
+    private ProjectSession ReadSession(Uri uri)
+    {
+        string? fingerprint = ProjectFileGuard.Fingerprint(uri.LocalPath);
+        DateTime readSince = DateTime.UtcNow;
+        return LoadSession(CoreSerializer.RestoreFromUri<Project>(uri), readSince, fingerprint);
+    }
+
     // Loads project into a new session without activating it.
     // readSince is when the project began to be read from its files, or null for one this process has just written.
-    private ProjectSession LoadSession(Project project, DateTime? readSince = null)
+    private ProjectSession LoadSession(Project project, DateTime? readSince = null, string? fingerprint = null)
     {
         Media.FontManager projectFonts = Fonts.Fork();
         projectFonts.LoadProjectFonts(project);
         // The scene files as this copy has read them, to find what other writers save while it is loaded.
         foreach (Scene scene in project.Items.OfType<Scene>())
             SceneDiskChanges.Remember(scene, readSince);
-        return Sessions.Add(project, projectFonts);
+        if (readSince is null && project.Uri is { IsFile: true } created)
+            fingerprint = ProjectFileGuard.Fingerprint(created.LocalPath);
+        ProjectSession session = Sessions.Add(project, projectFonts);
+        if (session.FilePath is { } path)
+            project.FileGuard = new ProjectFileGuard(path, fingerprint, current => ReportProjectChange(session, current));
+        return session;
     }
 
     // Makes session the active one and publishes it. On failure the session is deactivated again, and unloaded too

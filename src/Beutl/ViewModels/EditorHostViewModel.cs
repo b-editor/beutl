@@ -180,6 +180,9 @@ public class EditorHostViewModel
     // writers may have saved the files since.
     private void CheckFilesOnDisk()
     {
+        if (_projectService.CurrentProject.Value?.FileGuard?.Check() == false)
+            return;
+
         foreach (EditViewModel editor in _editorService.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>())
             editor.CheckFilesOnDisk();
     }
