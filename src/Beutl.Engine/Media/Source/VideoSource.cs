@@ -2,8 +2,10 @@
 using System.Text.Json.Serialization;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Media.Source;
 
@@ -11,6 +13,7 @@ namespace Beutl.Media.Source;
 [SuppressResourceClassGeneration]
 public sealed class VideoSource : MediaSource
 {
+    private static readonly ILogger s_logger = Log.CreateLogger<VideoSource>();
     public override void ReadFrom(Uri uri)
     {
         if (!uri.IsFile) throw new NotSupportedException("Only file URIs are supported.");
@@ -256,8 +259,9 @@ public sealed class VideoSource : MediaSource
                         () => MediaReader.Open(path, options, decoders),
                         opened => opened.HasVideo);
             }
-            catch
+            catch (Exception ex)
             {
+                s_logger.LogWarning(ex, "Failed to open video source '{File}'.", videoSource.Uri?.LocalPath);
                 SetOffline(videoSource, context, proxyResolverVersion, deinterlace);
                 return false;
             }
