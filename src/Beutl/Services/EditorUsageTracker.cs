@@ -86,8 +86,31 @@ internal sealed class EditorUsageTracker : IDisposable
         // These internal updates are not separate property edits.
         if (operation.Object is EngineObject && name == nameof(EngineObject.TimeRange)) return null;
         // Match a compiled property, not arbitrary node-member names or paths.
-        return type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance) is not null
+        return HasProperty(type, name)
             ? type.Name + "." + name : null;
+    }
+
+    private static bool HasProperty(Type type, string name)
+    {
+        // Walk from the most derived type so properties hidden with `new` (such as ClipTransition.Duration)
+        // do not throw AmbiguousMatchException.
+        for (Type? current = type; current is not null; current = current.BaseType)
+        {
+            try
+            {
+                if (current.GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                    is not null)
+                {
+                    return true;
+                }
+            }
+            catch (AmbiguousMatchException)
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     internal void ActivateTool(object instance, string tool)

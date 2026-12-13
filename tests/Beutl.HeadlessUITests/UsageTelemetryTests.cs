@@ -27,6 +27,7 @@ using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Transitions;
 using Beutl.Helpers;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -339,6 +340,28 @@ public sealed class UsageTelemetryTests
         UsageSummary removal = _summaries.Single(s => s.Key.Event == "editor.property");
         Assert.That(removal.Key.Feature, Is.EqualTo("RectShape.Opacity"));
         Assert.That(removal.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Shadowed_properties_like_ClipTransition_Duration_are_recorded_without_throwing()
+    {
+        var scene = new Scene(640, 480, "usage-test");
+        var transition = new FadeTransition();
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(5) },
+            EnterTransition = { Value = transition }
+        };
+        scene.Children.Add(element);
+        using var tracked = new TrackedHistory(scene);
+
+        transition.Duration.Value = MediaTime.FromSeconds(1);
+        tracked.History.Commit();
+        _usage.Flush();
+
+        UsageSummary property = _summaries.Single(s => s.Key.Event == "editor.property");
+        Assert.That(property.Key.Feature, Is.EqualTo("FadeTransition.Duration"));
+        Assert.That(property.Count, Is.EqualTo(1));
     }
 
     [Test]
