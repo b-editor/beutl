@@ -3665,6 +3665,19 @@
         "hasMore": {
           "description": "Older events exist.",
           "type": "boolean"
+        },
+        "anchor": {
+          "description": "Identifies the event at start. Pass back with before when fetching older events.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "restart": {
+          "description": "The transcript changed at the cursor. Discard the previous pages and start again with this newest page.",
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [
@@ -3697,6 +3710,14 @@
           "description": "The most turns to return, 1 to 50; 10 when absent. A page can hold fewer to fit a message.",
           "type": [
             "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "anchor": {
+          "description": "Pass the anchor returned with start alongside before to detect a rewritten transcript.",
+          "type": [
+            "string",
             "null"
           ],
           "default": null
@@ -3779,6 +3800,14 @@
               "updatedAt"
             ]
           }
+        },
+        "next": {
+          "description": "Pass as after to continue. Absent on the last page.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3792,6 +3821,22 @@
         "projectId": {
           "description": "The project's ID from projects/list.",
           "type": "string"
+        },
+        "limit": {
+          "description": "The most threads to return, 1 to 500. Defaults to 500. A page may hold fewer to fit a message.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "after": {
+          "description": "The preceding page's next cursor. Omit for the first page.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [

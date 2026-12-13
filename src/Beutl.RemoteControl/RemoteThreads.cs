@@ -39,11 +39,14 @@ public sealed record RemoteTimelineEntry(
 
 [Description("The parameters of threads/list.")]
 public sealed record RemoteThreadListParams(
-    [property: Description("The project's ID from projects/list.")] string ProjectId);
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The most threads to return, 1 to 500. Defaults to 500. A page may hold fewer to fit a message.")] int? Limit = null,
+    [property: Description("The preceding page's next cursor. Omit for the first page.")] string? After = null);
 
 [Description("The result of threads/list.")]
 public sealed record RemoteThreadList(
-    [property: Description("The threads, pinned first, then the most recently changed.")] IReadOnlyList<RemoteThreadSummary> Threads);
+    [property: Description("The threads, pinned first, then the most recently changed.")] IReadOnlyList<RemoteThreadSummary> Threads,
+    [property: Description("Pass as after to continue. Absent on the last page.")] string? Next = null);
 
 [Description("Names a thread.")]
 public sealed record RemoteThreadParams(
@@ -55,13 +58,16 @@ public sealed record RemoteThreadHistoryParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The thread's ID.")] string ThreadId,
     [property: Description("Returns the events before this position: the start of the page the phone has. Absent for the newest page.")] int? Before = null,
-    [property: Description("The most turns to return, 1 to 50; 10 when absent. A page can hold fewer to fit a message.")] int? MaxTurns = null);
+    [property: Description("The most turns to return, 1 to 50; 10 when absent. A page can hold fewer to fit a message.")] int? MaxTurns = null,
+    [property: Description("Pass the anchor returned with start alongside before to detect a rewritten transcript.")] string? Anchor = null);
 
 [Description("The result of threads/history: a page of stored events, oldest first.")]
 public sealed record RemoteThreadHistory(
     [property: Description("The events, oldest first.")] IReadOnlyList<RemoteTimelineEntry> Events,
     [property: Description("The position of the first event; pass it as before for the page before this one.")] int Start,
-    [property: Description("Older events exist.")] bool HasMore);
+    [property: Description("Older events exist.")] bool HasMore,
+    [property: Description("Identifies the event at start. Pass back with before when fetching older events.")] string? Anchor = null,
+    [property: Description("The transcript changed at the cursor. Discard the previous pages and start again with this newest page.")] bool Restart = false);
 
 [Description("The result of threads/subscribe. The subscription's first threads/event carries the latest turn so far, with replace set, and can arrive before this result; live events follow. Handle the thread's events from the moment the request is sent.")]
 public sealed record RemoteThreadSubscribed(
