@@ -77,10 +77,15 @@ public sealed partial class ProjectService
             return;
         }
 
-        // A broken or incomplete file must leave the current tabs intact. Close without saving the
-        // old membership list, then let the normal opening path build the new session and its tabs.
-        _ = CoreSerializer.RestoreFromUri<Project>(session.Project.Uri!);
+        // Read the replacement before closing so a broken, truncated, or deleted file leaves the
+        // current tabs intact, and reuse that graph instead of reading disk a second time.
+        Uri uri = session.Project.Uri!;
+        string? fingerprint = ProjectFileGuard.Fingerprint(uri.LocalPath);
+        DateTime readSince = DateTime.UtcNow;
+        Project reloaded = CoreSerializer.RestoreFromUri<Project>(uri);
         await transition.CloseSessionAsync(session, ProjectCloseIntent.DiscardChanges);
-        await transition.OpenProjectAsync(path);
+        ProjectSession target = LoadSession(reloaded, readSince, fingerprint);
+        transition.Context.TargetSession = target;
+        await ActivateSessionCoreAsync(target, freshlyLoaded: true);
     }
 }
