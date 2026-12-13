@@ -237,7 +237,7 @@ internal sealed class EditorBrowserDriver(EditorService editors) : IBrowserDrive
     {
         // A thread's tab of a project the window keeps in the background stays there, as the project does: the question waits
         // in front of that editor, for when the user shows the project, and a notice says where it is.
-        if (!editors.TabItems.Any(item => ReferenceEquals(item.Context.Value, editor)))
+        if (!AgentRequestEditor.IsShown(editors, editor))
         {
             editor.OpenToolTab(tab);
             NotifyQuestionAside(editor);

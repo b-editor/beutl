@@ -235,9 +235,8 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             published = true;
 
             project = await StoreProjects.GetAsync(app, package.Id, token).ConfigureAwait(false);
-            var version = NuGetVersion.Parse(package.Version);
-            bool listed = project.Published && project.Releases.Any(release =>
-                release.Published && NuGetVersion.TryParse(release.Version, out NuGetVersion? other) && other == version);
+            bool listed = project.Published && PackagePublisher.HasVersion(package,
+                project.Releases.Where(release => release.Published).Select(release => release.Version));
             return ToolResult<PublishResponse>.Success(new PublishResponse(package.Id, package.Version, "published",
                 PackagePublisher.DashboardUrl(package.Id), created, listed, AgentHostStoreTools.ToProject(project)));
         }

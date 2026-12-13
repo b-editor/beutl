@@ -143,13 +143,8 @@ internal sealed partial class PackageLinkBroker : IDisposable
                 HandOverForeground(pipe);
 
             using var timeout = new CancellationTokenSource(s_windowReplyTimeout);
-            byte[] header = new byte[4];
-            BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
-            await pipe.WriteAsync(header, timeout.Token).ConfigureAwait(false);
-            await pipe.WriteAsync(payload, timeout.Token).ConfigureAwait(false);
-            byte[] response = new byte[1];
-            await pipe.ReadExactlyAsync(response, timeout.Token).ConfigureAwait(false);
-            return Enum.IsDefined((LaunchAnswer)response[0]) ? (LaunchAnswer)response[0] : null;
+            var answer = (LaunchAnswer)await ExchangeAsync(pipe, payload, timeout.Token).ConfigureAwait(false);
+            return Enum.IsDefined(answer) ? answer : null;
         }
         catch (Exception e) when (e is IOException or OperationCanceledException or UnauthorizedAccessException or ArgumentException)
         {
@@ -238,18 +233,24 @@ internal sealed partial class PackageLinkBroker : IDisposable
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             await pipe.ConnectAsync(timeout.Token).ConfigureAwait(false);
             byte[] payload = s_encoding.GetBytes(uri);
-            byte[] header = new byte[4];
-            BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
-            await pipe.WriteAsync(header, timeout.Token).ConfigureAwait(false);
-            await pipe.WriteAsync(payload, timeout.Token).ConfigureAwait(false);
-            byte[] response = new byte[1];
-            await pipe.ReadExactlyAsync(response, timeout.Token).ConfigureAwait(false);
-            return response[0] == 1;
+            return await ExchangeAsync(pipe, payload, timeout.Token).ConfigureAwait(false) == 1;
         }
         catch (Exception e) when (e is IOException or OperationCanceledException or UnauthorizedAccessException or ArgumentException)
         {
             return false;
         }
+    }
+
+    // Sends one message with its length first, and reads the one-byte answer.
+    private static async Task<byte> ExchangeAsync(NamedPipeClientStream pipe, byte[] payload, CancellationToken cancellationToken)
+    {
+        byte[] header = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
+        await pipe.WriteAsync(header, cancellationToken).ConfigureAwait(false);
+        await pipe.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
+        byte[] response = new byte[1];
+        await pipe.ReadExactlyAsync(response, cancellationToken).ConfigureAwait(false);
+        return response[0];
     }
 
     private async Task ListenAsync()

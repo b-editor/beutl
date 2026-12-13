@@ -2,6 +2,7 @@
 using System.Runtime.Loader;
 using Avalonia.Threading;
 using Beutl.Api.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.Serialization;
@@ -264,11 +265,8 @@ internal sealed class DevelopmentExtensionReloader(
     }
 
     private bool IsAutoSaving()
-        => editors.TabItemsOfEveryWindow
-            .Select(tab => tab.Context.Value)
-            .OfType<EditViewModel>()
-            .Any(editor => !editor.IsDisposingOrDisposed
-                           && editor.Workspace.Activity.CountOf(SessionActivityKind.AutoSave) > 0);
+        => LoadedSceneObjectSwap.SceneEditors(editors.TabItemsOfEveryWindow)
+            .Any(editor => editor.Workspace.Activity.CountOf(SessionActivityKind.AutoSave) > 0);
 
     private void Notify(DevelopmentReloadReport report)
     {
@@ -306,9 +304,7 @@ internal sealed class DevelopmentExtensionReloader(
     }
 
     private static string[] TypeNames(IEnumerable<ICoreSerializable> objects)
-        => [.. objects.Select(obj => obj is IFallback fallback && fallback.TryGetTypeName(out string? typeName)
-            ? typeName
-            : TypeFormat.ToString(obj.GetType()))];
+        => [.. objects.Select(FallbackHelper.GetTypeName)];
 
     private static string[] Names(IEnumerable<HeldToolTab> tabs) => [.. tabs.Select(tab => tab.Name)];
 }
