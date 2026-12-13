@@ -96,9 +96,10 @@ public sealed partial class BasicMaterial : Material3D
             var renderPass = context.RenderPass;
             var graphicsContext = context.GraphicsContext;
 
-            ITexture2D? diffuseTex = MaterialGpuResources.ResolveColorMap(context, DiffuseMap, out bool diffuseFromPart);
+            ITexture2D? diffuseTex = MaterialGpuResources.ResolveOpaqueColorMap(
+                context, DiffuseMap, out bool diffuseFromPart, out bool straight);
             int hasTexture = (diffuseTex != null ? 1 : 0) | (diffuseFromPart ? 4 : 0)
-                | (context.ReadsPartColorMapWhereCovered ? 8 : 0);
+                | (context.ReadsPartColorMapWhereCovered ? 8 : 0) | (straight ? 16 : 0);
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
@@ -206,6 +207,7 @@ public sealed partial class BasicMaterial : Material3D
             layout(binding = 1) uniform sampler2D diffuseMap;
 
             {{MaterialGpuResources.PartColorMapShaderSource}}
+            {{MaterialGpuResources.OpaqueColorMapShaderSource}}
 
             // G-Buffer outputs
             layout(location = 0) out vec4 outPosition;       // World position (RGB) + Valid flag (A)
@@ -221,7 +223,7 @@ public sealed partial class BasicMaterial : Material3D
                 if ((material.hasTexture & 1) != 0) {
                     finalAlbedo *= (material.hasTexture & 4) != 0
                         ? partColorMap(diffuseMap, fragTexCoord, fragCoveredTexCoord, (material.hasTexture & 8) != 0)
-                        : texture(diffuseMap, fragTexCoord);
+                        : opaqueColorMap(diffuseMap, fragTexCoord, (material.hasTexture & 16) != 0);
                 }
 
                 // Output world position with valid flag

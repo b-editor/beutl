@@ -161,7 +161,8 @@ public sealed partial class PBRMaterial : Material3D
 
             // Determine which textures are available. Normal, metallic-roughness and AO maps hold raw values, not colors.
             int textureFlags = 0;
-            ITexture2D? albedoTex = MaterialGpuResources.ResolveColorMap(context, AlbedoMap, out bool albedoFromPart);
+            ITexture2D? albedoTex = MaterialGpuResources.ResolveOpaqueColorMap(
+                context, AlbedoMap, out bool albedoFromPart, out bool straight);
             ITexture2D? normalTex = NormalMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
             ITexture2D? metallicRoughnessTex = MetallicRoughnessMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
             ITexture2D? emissiveTex = EmissiveMap?.GetTexture(graphicsContext, context.SurfaceDensity);
@@ -174,6 +175,7 @@ public sealed partial class PBRMaterial : Material3D
             if (aoTex != null) textureFlags |= 16;
             if (albedoFromPart) textureFlags |= 64;
             if (context.ReadsPartColorMapWhereCovered) textureFlags |= 128;
+            if (straight) textureFlags |= 256;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
@@ -308,6 +310,7 @@ public sealed partial class PBRMaterial : Material3D
             layout(binding = 5) uniform sampler2D aoMap;
 
             {{MaterialGpuResources.PartColorMapShaderSource}}
+            {{MaterialGpuResources.OpaqueColorMapShaderSource}}
 
             // G-Buffer outputs
             layout(location = 0) out vec4 outPosition;       // World position (RGB) + Valid flag (A)
@@ -326,7 +329,7 @@ public sealed partial class PBRMaterial : Material3D
                 if ((material.textureFlags & 1) != 0) {
                     finalAlbedo *= (material.textureFlags & 64) != 0
                         ? partColorMap(albedoMap, fragTexCoord, fragCoveredTexCoord, (material.textureFlags & 128) != 0)
-                        : texture(albedoMap, fragTexCoord);
+                        : opaqueColorMap(albedoMap, fragTexCoord, (material.textureFlags & 256) != 0);
                 }
 
                 float finalMetallic = material.metallic;

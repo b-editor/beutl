@@ -144,15 +144,10 @@ public sealed partial class UnlitMaterial : Material3D
             if (pipeline == null || drawBindings == null || _sampler == null)
                 return;
 
-            // An opaque material ignores the map's alpha, so what the map stores under alpha 0 shows too. A map the
-            // part supplies takes the place of both maps of the material, and its alpha is coverage, which the shader
-            // divides out, so it needs no straight colors.
-            ITexture2D? straightColorTex = AlphaMode == Materials.AlphaMode.Opaque && context.PartColorMap == null
-                ? EffectiveColorMap?.GetStraightColorTexture(context.GraphicsContext)
-                : null;
-            bool colorFromPart = false;
-            ITexture2D? colorTex = straightColorTex
-                ?? MaterialGpuResources.ResolveColorMap(context, EffectiveColorMap, out colorFromPart);
+            bool straight = false;
+            ITexture2D? colorTex = AlphaMode == Materials.AlphaMode.Opaque
+                ? MaterialGpuResources.ResolveOpaqueColorMap(context, EffectiveColorMap, out bool colorFromPart, out straight)
+                : MaterialGpuResources.ResolveColorMap(context, EffectiveColorMap, out colorFromPart);
             float coverage = colorFromPart ? 1f : 0f;
             float alwaysCovered = context.ReadsPartColorMapWhereCovered ? 1f : 0f;
 
@@ -171,7 +166,7 @@ public sealed partial class UnlitMaterial : Material3D
                     : Color.ToLinearPremultiplied() * Opacity,
                 Alpha = AlphaMode switch
                 {
-                    Materials.AlphaMode.Opaque => new Vector4(0f, straightColorTex != null ? 2f : 1f, coverage, alwaysCovered),
+                    Materials.AlphaMode.Opaque => new Vector4(0f, straight ? 2f : 1f, coverage, alwaysCovered),
                     Materials.AlphaMode.Mask => new Vector4(AlphaCutoff, 1f, coverage, alwaysCovered),
                     _ => new Vector4(1f / 255f, 0f, coverage, alwaysCovered),
                 },

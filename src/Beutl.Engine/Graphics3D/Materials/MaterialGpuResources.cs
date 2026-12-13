@@ -54,6 +54,32 @@ internal static class MaterialGpuResources
         return texture;
     }
 
+    // Opaque materials ignore alpha. Image files can retain RGB even under zero alpha, whereas
+    // recorded textures and SVGs only supply premultiplied pixels.
+    public static ITexture2D? ResolveOpaqueColorMap(
+        in RenderContext3D context, TextureSource.Resource? ownMap, out bool suppliedByPart, out bool straight)
+    {
+        if (context.PartColorMap is null && ownMap?.GetStraightColorTexture(context.GraphicsContext) is { } texture)
+        {
+            suppliedByPart = false;
+            straight = true;
+            return texture;
+        }
+
+        straight = false;
+        return ResolveColorMap(context, ownMap, out suppliedByPart);
+    }
+
+    public const string OpaqueColorMapShaderSource = """
+        vec4 opaqueColorMap(sampler2D map, vec2 uv, bool straight) {
+            vec4 texel = texture(map, uv);
+            vec3 color = straight
+                ? texel.rgb
+                : (texel.a > 0.0 ? texel.rgb / texel.a : vec3(0.0));
+            return vec4(color, 1.0);
+        }
+        """;
+
     public static IBuffer CreateUniformBuffer<TUbo>(IGraphicsContext graphicsContext)
         where TUbo : struct
     {
