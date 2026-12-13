@@ -16,14 +16,16 @@ public sealed class RenderCacheResolutionTests
         RenderCacheFormatIdentity.LinearPremultipliedRgba16Float,
         new RenderCacheDeviceContextIdentity("device-a", "context-a"));
 
-    [Test]
-    public void LayerDoesNotCacheAnOptedOutDescendant()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LayerDoesNotCacheAnOptedOutDescendant(bool completeTarget)
     {
         var child = new SolidCacheNode(disableCache: true);
         using var layer = new LayerRenderNode(s_bounds);
         layer.AddChild(child);
         layer.Cache.RecordStableRequests();
-        using var renderer = CreateFrameRenderer(layer);
+        using var target = new CompleteTargetRenderNode(layer, []);
+        using var renderer = CreateFrameRenderer(completeTarget ? target : layer);
         for (int i = 0; i < 8; i++)
         {
             using var raster = renderer.Rasterize();
