@@ -248,7 +248,7 @@ public partial class EditViewModel
     {
         if (Player is { } player && FrameCacheManager.Value is { } cache)
         {
-            Task.Run(() => cache.DeleteAndUpdateBlocks([FrameCacheRanges.ToFrameRange(range, player.GetFrameRate())]));
+            cache.DeleteAndUpdateBlocks([FrameCacheRanges.ToFrameRange(range, player.GetFrameRate())]);
         }
     }
 
@@ -269,12 +269,10 @@ public partial class EditViewModel
 
         if (affectedRanges.Count > 0)
         {
-            Task.Run(() =>
-            {
-                Rational rate = Player.GetFrameRate();
-                FrameCacheManager.Value.DeleteAndUpdateBlocks(affectedRanges
-                    .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
-            });
+            // The queued preview must neither read the old frame nor lose its new one to a late invalidation.
+            Rational rate = Player.GetFrameRate();
+            FrameCacheManager.Value.DeleteAndUpdateBlocks(affectedRanges
+                .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
         }
 
         long changeRevision = ++_sceneChangeRevision;

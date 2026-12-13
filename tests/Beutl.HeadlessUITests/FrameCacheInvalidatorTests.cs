@@ -12,7 +12,6 @@ using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
-using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -57,7 +56,7 @@ public sealed class FrameCacheInvalidatorTests
             editor.GetRequiredService<IFrameCacheInvalidator>()
                 .Invalidate(new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1)));
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(cache, fiveSeconds), TimeSpan.FromSeconds(60));
+            Assert.That(Contains(cache, fiveSeconds), Is.False);
             Assert.That(Contains(cache, tenSeconds), Is.True);
         }
         finally
@@ -87,8 +86,6 @@ public sealed class FrameCacheInvalidatorTests
         element.Objects.Add(graph);
         editor.Scene.Children.Add(element);
         editor.HistoryManager.Commit();
-        // Adding the element drops its frames too, so that has to be over before a frame goes in.
-        await Task.Delay(500);
         cache.IsEnabled = true;
         try
         {
@@ -98,7 +95,7 @@ public sealed class FrameCacheInvalidatorTests
             keyFrame.KeyTime.Value = MediaTime.FromSeconds(1.5);
             editor.HistoryManager.Commit();
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(cache, frame), TimeSpan.FromSeconds(10));
+            Assert.That(Contains(cache, frame), Is.False);
         }
         finally
         {
@@ -138,14 +135,14 @@ public sealed class FrameCacheInvalidatorTests
             Add(cache, frame);
             editor.Scene.Children.Add(element);
             editor.HistoryManager.Commit();
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(cache, frame), TimeSpan.FromSeconds(10));
+            Assert.That(Contains(cache, frame), Is.False);
 
             Add(cache, frame);
             Assert.That(Contains(cache, frame), Is.True);
             brush.Color.Value = Colors.Blue;
             editor.HistoryManager.Commit();
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(cache, frame), TimeSpan.FromSeconds(10));
+            Assert.That(Contains(cache, frame), Is.False);
         }
         finally
         {

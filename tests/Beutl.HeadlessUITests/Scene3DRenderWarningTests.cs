@@ -1,4 +1,5 @@
-﻿using Avalonia.Automation;
+﻿using System.Reactive.Linq;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Graphics;
@@ -8,7 +9,6 @@ using Beutl.Graphics3D;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Language;
 using Beutl.Media;
-using Beutl.Models;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -73,9 +73,18 @@ public class Scene3DRenderWarningTests
             Border warning = view.FindControl<Border>("previewRenderWarning")!;
             TextBlock message = view.FindControl<TextBlock>("previewRenderWarningMessage")!;
             var cache = editor.FrameCacheManager.Value;
-            cache.Clear();
-            player.QueuePreviewRender();
-            await WaitForPreviewFrameAsync(player, cache);
+            // Finish renders from adding the elements before listening for the fresh one.
+            await RenderThread.Dispatcher.InvokeAsync(cache.Clear);
+            var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult()))
+            {
+                player.QueuePreviewRender();
+                // The render posts its status to the UI thread after AfterRendered. A failure only posts the error.
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => player.PreviewRenderError.Value is not null
+                          || (rendered.Task.IsCompleted && player.PreviewRenderWarning.Value is not null),
+                    s_previewRenderTimeout, "The preview did not finish with the 3D warning.");
+            }
 
             Assert.That(player.PreviewRenderError.Value, Is.Null);
             Assert.That(player.PreviewRenderWarning.Value, Is.EqualTo(expected));
@@ -118,43 +127,6 @@ public class Scene3DRenderWarningTests
                     GraphicsContextFactory.ExchangeInstalledGraphics(previousGraphics);
                 });
             }
-        }
-    }
-
-    private static async Task WaitForPreviewFrameAsync(PlayerViewModel player, FrameCacheManager cache)
-    {
-        try
-        {
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () => player.PreviewRenderError.Value is not null
-                      || (player.PreviewRenderWarning.Value is not null && !cache.CalculateBlocks(0, 1).IsEmpty),
-                s_previewRenderTimeout);
-        }
-        catch (TimeoutException ex)
-        {
-            // The last check can fail a moment before the render finishes. If the state is ready now, the wait
-            // did its job; let the caller assert the values instead of reporting a timeout that is no longer true.
-            if (player.PreviewRenderError.Value is not null
-                || (player.PreviewRenderWarning.Value is not null && !cache.CalculateBlocks(0, 1).IsEmpty))
-            {
-                return;
-            }
-
-            string? warning = player.PreviewRenderWarning.Value;
-            int cachedBlocks = cache.CalculateBlocks(0, 1).Length;
-            string step = warning is not null && cachedBlocks > 0
-                ? "reached the expected warning and cached frame just after the last check"
-                : warning is null
-                    ? cachedBlocks == 0
-                        ? "neither reported a warning nor cached frame 0"
-                        : "cached frame 0 but did not report the warning"
-                    : "reported the warning but did not cache frame 0";
-            throw new TimeoutException(
-                $"In {s_previewRenderTimeout.TotalSeconds:0} s the preview {step}. "
-                + $"Render error: {player.PreviewRenderError.Value ?? "<none>"}; "
-                + $"render warning: {warning ?? "<none>"}; "
-                + $"cached blocks in frame 0: {cachedBlocks}.",
-                ex);
         }
     }
 }
