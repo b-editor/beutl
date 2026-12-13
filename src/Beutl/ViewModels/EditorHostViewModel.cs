@@ -611,6 +611,9 @@ public class EditorHostViewModel
             {
                 await previous;
             }
+            catch (Exception ex) when (!ShouldLogPreviousOperationFailure(ex))
+            {
+            }
             catch (Exception ex)
             {
                 _logger.LogError(
@@ -630,6 +633,9 @@ public class EditorHostViewModel
             completion.TrySetException(ex);
         }
     }
+
+    internal static bool ShouldLogPreviousOperationFailure(Exception ex)
+        => ex is not (OperationCanceledException or ProjectCloseAbortedException);
 
     private void SubscribeToProject(Project project)
     {

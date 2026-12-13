@@ -331,8 +331,8 @@ public partial class EditViewModel
                         _savedSceneChangeRevision = changeRevision;
                     CaptureSavedMediaUris(savedMediaUris, savedFingerprints);
                     ScheduleMediaFingerprints();
+                    SaveState();
                 }
-                SaveState();
             }
             catch (OperationCanceledException)
                 when (_autoSaveCancellation.IsCancellationRequested)
