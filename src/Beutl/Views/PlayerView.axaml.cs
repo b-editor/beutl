@@ -484,41 +484,16 @@ public partial class PlayerView : UserControl
             return;
         }
 
-        var selection = vm.EditViewModel.GetRequiredService<Beutl.Editor.Services.IEditorSelection>();
-        var clock = vm.EditViewModel.GetRequiredService<Beutl.Editor.Services.IEditorClock>();
-        Element? element = selection.SelectedObject.Value as Element
-            ?? (selection.SelectedObject.Value as IHierarchical)?.FindHierarchicalParent<Element>();
-        if (element is null)
+        if (vm.ResolveOverlayTarget(ResolveOverlayDrawable) is not { } overlayTarget
+            || ViewportTransform is not { } viewport)
         {
             ClearTransformHandleOverlay();
             return;
         }
 
-        MediaTime time = clock.CurrentTime.Value;
-        if (time < element.Start.Value || time >= element.Range.End)
-        {
-            ClearTransformHandleOverlay();
-            return;
-        }
-
+        (Element element, BtlDrawable drawable, Beutl.Engine.IEditingHandleProvider? provider, MediaTime time) = overlayTarget;
         var renderer = vm.EditViewModel.Renderer.Value;
         var scene = vm.EditViewModel.Scene;
-        if (ViewportTransform is not { } viewport)
-        {
-            ClearTransformHandleOverlay();
-            return;
-        }
-
-        var selected = selection.SelectedObject.Value;
-        var provider = selected as Beutl.Engine.IEditingHandleProvider;
-        BtlDrawable? drawable = provider is null
-            ? ResolveOverlayDrawable(element)
-            : selected as BtlDrawable ?? (selected as IHierarchical)?.FindHierarchicalParent<BtlDrawable>();
-        if (drawable == null)
-        {
-            ClearTransformHandleOverlay();
-            return;
-        }
 
         bool allowLayoutFallback = provider is not null;
 
@@ -720,27 +695,7 @@ public partial class PlayerView : UserControl
             resource = _transformHandleResource;
         }
 
-        BtlSize localSize = resource.Measure(availableSize);
-        if (localSize.Width <= 0 || localSize.Height <= 0) return null;
-
-        BtlPoint pivot = resource.TransformOrigin.ToPixels(localSize);
-
-        // The box is what the drawable draws (glyph extents, effects, offset geometry), measured inside its
-        // transform: it turns with the drawable, and its axis-aligned extent is the boundary drawn in the frame.
-        if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback, precomputedLocalSize: localSize) is { } drawn)
-        {
-            return (drawn.Bounds, drawn.Transform, pivot);
-        }
-
-        // A drawable that does not draw under a transform of its own gets its layout box instead. userMatrix
-        // omits FilterEffect-induced offsets; align against rendered bounds.
-        BtlMatrix userMatrix = resource.GetTransformMatrix(availableSize, localSize);
-        if (bounds is not { Width: > 0, Height: > 0 } renderedBounds)
-            return (new BtlRect(localSize), userMatrix, pivot);
-
-        BtlMatrix adjusted = TransformHandleMath.AlignUserMatrixToRenderedBounds(userMatrix, localSize, renderedBounds, new BtlRect(availableSize));
-
-        return (new BtlRect(localSize), adjusted, pivot);
+        return PlayerViewModel.MeasureOverlayGeometry(renderer, target, resource, bounds, availableSize, allowLayoutFallback);
     }
 
     private void ClearTransformHandleOverlay()

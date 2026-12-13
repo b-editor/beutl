@@ -61,6 +61,11 @@ public sealed class EncodeStartRequest
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AudioSharedMemoryName2 { get; set; }
+
+    // The four buffer names of the encode that id identifies, whichever side names them.
+    internal static (string Video0, string Video1, string Audio0, string Audio1) SharedMemoryNames(string id)
+        => ($"beutl-ffmpeg-encode-video-{id}-0", $"beutl-ffmpeg-encode-video-{id}-1",
+            $"beutl-ffmpeg-encode-audio-{id}-0", $"beutl-ffmpeg-encode-audio-{id}-1");
 }
 
 public sealed class EncodeStartAckMessage

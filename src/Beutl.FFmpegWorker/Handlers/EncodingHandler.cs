@@ -119,9 +119,7 @@ internal sealed class EncodingHandler
             return (video0, video1, audio0, audio1);
         }
 
-        string id = $"{Environment.ProcessId}-{messageId}";
-        return ($"beutl-ffmpeg-encode-video-{id}-0", $"beutl-ffmpeg-encode-video-{id}-1",
-            $"beutl-ffmpeg-encode-audio-{id}-0", $"beutl-ffmpeg-encode-audio-{id}-1");
+        return EncodeStartRequest.SharedMemoryNames($"{Environment.ProcessId}-{messageId}");
     }
 
     private static FFmpegEncodingController CreateController(EncodeStartRequest request)

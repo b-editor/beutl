@@ -246,6 +246,15 @@ public partial class PlayerViewModel
         if (IsPlaybackActive || !AreEditingHandlesShown.Value)
             return null;
 
+        Func<Element, Drawable?> resolveDrawable = OverlayDrawableResolver
+            ?? (element => element.Objects.OfType<Drawable>().FirstOrDefault());
+        return ResolveOverlayTarget(resolveDrawable) is { } target ? (target.Drawable, target.Provider is not null) : null;
+    }
+
+    // The selected element and the drawable whose transform handles show at the current time, or null when none.
+    internal (Element Element, Drawable Drawable, IEditingHandleProvider? Provider, MediaTime Time)? ResolveOverlayTarget(
+        Func<Element, Drawable?> resolveDrawable)
+    {
         var selection = EditViewModel.GetRequiredService<Beutl.Editor.Services.IEditorSelection>();
         object? selected = selection.SelectedObject.Value;
         Element? element = selected as Element
@@ -259,9 +268,9 @@ public partial class PlayerViewModel
 
         var provider = selected as IEditingHandleProvider;
         Drawable? drawable = provider is null
-            ? OverlayDrawableResolver?.Invoke(element) ?? element.Objects.OfType<Drawable>().FirstOrDefault()
+            ? resolveDrawable(element)
             : selected as Drawable ?? (selected as IHierarchical)?.FindHierarchicalParent<Drawable>();
-        return drawable is not null ? (drawable, provider is not null) : null;
+        return drawable is not null ? (element, drawable, provider, time) : null;
     }
 
     // Runs on the render thread, with the settings RenderOnRenderThread read on the UI thread.
@@ -428,24 +437,7 @@ public partial class PlayerViewModel
                         Decoders = renderer.Compositor.Decoders,
                     }));
 
-                Size localSize = resource.Measure(availableSize);
-                if (localSize.Width <= 0 || localSize.Height <= 0)
-                    return null;
-
-                Point pivot = resource.TransformOrigin.ToPixels(localSize);
-
-                if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback, precomputedLocalSize: localSize) is { } drawn)
-                {
-                    return (drawn.Bounds, drawn.Transform, pivot);
-                }
-
-                Matrix userMatrix = resource.GetTransformMatrix(availableSize, localSize);
-                if (bounds is not { Width: > 0, Height: > 0 } renderedBounds)
-                    return (new Rect(localSize), userMatrix, pivot);
-
-                Matrix adjusted = TransformHandleMath.AlignUserMatrixToRenderedBounds(
-                    userMatrix, localSize, renderedBounds, new Rect(availableSize));
-                return (new Rect(localSize), adjusted, pivot);
+                return MeasureOverlayGeometry(renderer, target, resource, bounds, availableSize, allowLayoutFallback);
             }
             finally
             {
@@ -457,6 +449,39 @@ public partial class PlayerViewModel
             _logger.LogDebug(ex, "Failed to precompute overlay geometry for {DrawableType}.", target.GetType().Name);
             return null;
         }
+    }
+
+    // The overlay box of target from its evaluated resource and the renderer's boundary of it. Render thread only.
+    internal static (Rect LocalBounds, Matrix UserMatrix, Point PivotLocal)? MeasureOverlayGeometry(
+        SceneRenderer renderer,
+        Drawable target,
+        Drawable.Resource resource,
+        Rect? bounds,
+        Size availableSize,
+        bool allowLayoutFallback)
+    {
+        Size localSize = resource.Measure(availableSize);
+        if (localSize.Width <= 0 || localSize.Height <= 0)
+            return null;
+
+        Point pivot = resource.TransformOrigin.ToPixels(localSize);
+
+        // The box is what the drawable draws (glyph extents, effects, offset geometry), measured inside its
+        // transform: it turns with the drawable, and its axis-aligned extent is the boundary drawn in the frame.
+        if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback, precomputedLocalSize: localSize) is { } drawn)
+        {
+            return (drawn.Bounds, drawn.Transform, pivot);
+        }
+
+        // A drawable that does not draw under a transform of its own gets its layout box instead. userMatrix
+        // omits FilterEffect-induced offsets; align against rendered bounds.
+        Matrix userMatrix = resource.GetTransformMatrix(availableSize, localSize);
+        if (bounds is not { Width: > 0, Height: > 0 } renderedBounds)
+            return (new Rect(localSize), userMatrix, pivot);
+
+        Matrix adjusted = TransformHandleMath.AlignUserMatrixToRenderedBounds(
+            userMatrix, localSize, renderedBounds, new Rect(availableSize));
+        return (new Rect(localSize), adjusted, pivot);
     }
 
     private static CompositionFrame EvaluatePreviewFrame(

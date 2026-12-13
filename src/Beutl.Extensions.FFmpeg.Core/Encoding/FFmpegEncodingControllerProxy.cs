@@ -48,7 +48,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         // When both tags are explicit SDR, match the exact target color space regardless of container/codec.
         if (trc != FFColorTransfer.UNSPECIFIED && primaries != FFColorPrimaries.UNSPECIFIED)
         {
-            return BitmapColorSpaceMapping.BuildTargetColorSpace(MapTransfer(trc), MapPrimaries(primaries));
+            return BitmapColorSpaceMapping.BuildTargetColorSpace(FFColorMapping.ToBitmap(trc), FFColorMapping.ToBitmap(primaries));
         }
 
         // For standard YCbCr SDR containers with default/standard pixel formats, match VideoColorDefaults (BT.709/BT.709).
@@ -68,40 +68,10 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
             return null;
 
         VideoColorTags defaults = VideoColorDefaults.Get(VideoColorTarget.YCbCr, hdr: false, recordsColor: true);
-        BitmapColorTransfer resolvedTransfer = trc == FFColorTransfer.UNSPECIFIED ? defaults.Transfer : MapTransfer(trc);
-        BitmapColorPrimaries resolvedPrimaries = primaries == FFColorPrimaries.UNSPECIFIED ? defaults.Primaries : MapPrimaries(primaries);
+        BitmapColorTransfer resolvedTransfer = trc == FFColorTransfer.UNSPECIFIED ? defaults.Transfer : FFColorMapping.ToBitmap(trc);
+        BitmapColorPrimaries resolvedPrimaries = primaries == FFColorPrimaries.UNSPECIFIED ? defaults.Primaries : FFColorMapping.ToBitmap(primaries);
         return BitmapColorSpaceMapping.BuildTargetColorSpace(resolvedTransfer, resolvedPrimaries);
     }
-
-    private static BitmapColorTransfer MapTransfer(FFColorTransfer trc) => trc switch
-    {
-        FFColorTransfer.IEC61966_2_1 => BitmapColorTransfer.Srgb,
-        FFColorTransfer.LINEAR => BitmapColorTransfer.Linear,
-        FFColorTransfer.GAMMA22 => BitmapColorTransfer.TwoDotTwo,
-        FFColorTransfer.BT2020_10 or FFColorTransfer.BT2020_12 => BitmapColorTransfer.Rec2020,
-        FFColorTransfer.BT709 or FFColorTransfer.SMPTE170M or FFColorTransfer.IEC61966_2_4 or FFColorTransfer.BT1361_ECG
-            => BitmapColorTransfer.Bt709,
-        FFColorTransfer.GAMMA28 => BitmapColorTransfer.Gamma28,
-        FFColorTransfer.SMPTE240M => BitmapColorTransfer.Smpte240M,
-        FFColorTransfer.SMPTE428 => BitmapColorTransfer.Smpte428,
-        _ => BitmapColorTransfer.Unknown,
-    };
-
-    private static BitmapColorPrimaries MapPrimaries(FFColorPrimaries primaries) => primaries switch
-    {
-        FFColorPrimaries.BT709 => BitmapColorPrimaries.Bt709,
-        FFColorPrimaries.BT470M => BitmapColorPrimaries.Bt470M,
-        FFColorPrimaries.BT470BG => BitmapColorPrimaries.Bt470BG,
-        FFColorPrimaries.SMPTE170M => BitmapColorPrimaries.Smpte170M,
-        FFColorPrimaries.SMPTE240M => BitmapColorPrimaries.Smpte240M,
-        FFColorPrimaries.FILM => BitmapColorPrimaries.Film,
-        FFColorPrimaries.BT2020 => BitmapColorPrimaries.Rec2020,
-        FFColorPrimaries.SMPTE428 => BitmapColorPrimaries.Xyz,
-        FFColorPrimaries.SMPTE431 => BitmapColorPrimaries.Smpte431,
-        FFColorPrimaries.SMPTE432 => BitmapColorPrimaries.Dcip3,
-        FFColorPrimaries.EBU3213 => BitmapColorPrimaries.Ebu3213,
-        _ => BitmapColorPrimaries.Unknown,
-    };
 
     public override ValueTask Encode(
         IFrameProvider frameProvider, ISampleProvider sampleProvider, CancellationToken cancellationToken)
@@ -120,16 +90,13 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         EncodeStartRequest startRequest = CreateStartRequest(frameProvider, sampleProvider);
         // Name the shared buffers here instead of learning the names from the acknowledgement, so that they can be
         // removed even when the encode ends before the worker acknowledges.
-        string id = $"{Environment.ProcessId}-{Guid.NewGuid():N}";
-        startRequest.VideoSharedMemoryName = $"beutl-ffmpeg-encode-video-{id}-0";
-        startRequest.VideoSharedMemoryName2 = $"beutl-ffmpeg-encode-video-{id}-1";
-        startRequest.AudioSharedMemoryName = $"beutl-ffmpeg-encode-audio-{id}-0";
-        startRequest.AudioSharedMemoryName2 = $"beutl-ffmpeg-encode-audio-{id}-1";
-        HashSet<string> sharedMemoryNames =
-        [
-            startRequest.VideoSharedMemoryName, startRequest.VideoSharedMemoryName2,
-            startRequest.AudioSharedMemoryName, startRequest.AudioSharedMemoryName2,
-        ];
+        (string video0, string video1, string audio0, string audio1) =
+            EncodeStartRequest.SharedMemoryNames($"{Environment.ProcessId}-{Guid.NewGuid():N}");
+        startRequest.VideoSharedMemoryName = video0;
+        startRequest.VideoSharedMemoryName2 = video1;
+        startRequest.AudioSharedMemoryName = audio0;
+        startRequest.AudioSharedMemoryName2 = audio1;
+        HashSet<string> sharedMemoryNames = [video0, video1, audio0, audio1];
 
         try
         {
