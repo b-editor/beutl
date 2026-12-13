@@ -168,9 +168,7 @@ public partial class ImmediateCanvas
         {
             using var paint = new SKPaint();
             paint.ColorFilter = filterLease.Filter;
-            count = bounds is { } rect
-                ? Canvas.SaveLayer(InflateByOneDevicePixel(rect, _currentTransform).ToSKRect(), paint)
-                : Canvas.SaveLayer(paint);
+            count = SaveLayer(paint, bounds);
         }
         finally
         {
@@ -285,15 +283,19 @@ public partial class ImmediateCanvas
         var paint = new SKPaint();
         paint.BlendMode = (SKBlendMode)blendMode;
 
-        int count = bounds is { } rect
-            ? Canvas.SaveLayer(InflateByOneDevicePixel(rect, _currentTransform).ToSKRect(), paint)
-            : Canvas.SaveLayer(paint);
+        int count = SaveLayer(paint, bounds);
         return PushState(new CanvasPushedState.BlendModePushedState(
             tmp,
             previousProductRectangleCoverage,
             count,
             paint));
     }
+
+    // A layer bounded to the content one device pixel out, or unbounded without bounds.
+    private int SaveLayer(SKPaint paint, Rect? bounds)
+        => bounds is { } rect
+            ? Canvas.SaveLayer(InflateByOneDevicePixel(rect, _currentTransform).ToSKRect(), paint)
+            : Canvas.SaveLayer(paint);
 
     internal PushedState PushDirectBlendMode(BlendMode blendMode)
     {

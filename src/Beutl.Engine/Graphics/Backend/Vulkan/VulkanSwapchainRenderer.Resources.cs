@@ -314,26 +314,17 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
         _pendingSourceUpload = null;
     }
 
-    private void EnsureStagingBuffer(
-        ref Silk.NET.Vulkan.Buffer buffer,
-        ref DeviceMemory memory,
-        ref ulong currentSize,
-        ref void* mapped,
-        ulong requiredSize)
+    private void EnsureStagingBuffer(ref MappedStagingBuffer staging, ulong requiredSize)
     {
-        if (currentSize >= requiredSize && mapped != null)
+        if (staging.Size >= requiredSize && staging.Mapped != null)
             return;
 
-        DestroyStagingBuffer(ref buffer, ref memory, ref currentSize, ref mapped);
-        CreateStagingBuffer(requiredSize, out buffer, out memory, out mapped);
-        currentSize = requiredSize;
+        DestroyStagingBuffer(ref staging);
+        CreateStagingBuffer(requiredSize, ref staging);
+        staging.Size = requiredSize;
     }
 
-    private void CreateStagingBuffer(
-        ulong size,
-        out Silk.NET.Vulkan.Buffer buffer,
-        out DeviceMemory memory,
-        out void* mapped)
+    private void CreateStagingBuffer(ulong size, ref MappedStagingBuffer staging)
     {
         var bufferInfo = new BufferCreateInfo
         {
@@ -345,9 +336,9 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
 
         Silk.NET.Vulkan.Buffer newBuffer;
         Check(_vk.CreateBuffer(_device, &bufferInfo, null, &newBuffer), "vkCreateBuffer");
-        buffer = newBuffer;
-        memory = default;
-        mapped = null;
+        staging.Buffer = newBuffer;
+        staging.Memory = default;
+        staging.Mapped = null;
 
         MemoryRequirements memReqs;
         _vk.GetBufferMemoryRequirements(_device, newBuffer, &memReqs);
@@ -362,39 +353,35 @@ internal sealed unsafe partial class VulkanSwapchainRenderer
 
         DeviceMemory newMemory;
         Check(_vk.AllocateMemory(_device, &allocInfo, null, &newMemory), "vkAllocateMemory");
-        memory = newMemory;
+        staging.Memory = newMemory;
         Check(_vk.BindBufferMemory(_device, newBuffer, newMemory, 0), "vkBindBufferMemory");
 
         void* ptr;
         Check(_vk.MapMemory(_device, newMemory, 0, size, 0, &ptr), "vkMapMemory");
-        mapped = ptr;
+        staging.Mapped = ptr;
     }
 
-    private void DestroyStagingBuffer(
-        ref Silk.NET.Vulkan.Buffer buffer,
-        ref DeviceMemory memory,
-        ref ulong size,
-        ref void* mapped)
+    private void DestroyStagingBuffer(ref MappedStagingBuffer staging)
     {
-        if (mapped != null && memory.Handle != 0)
+        if (staging.Mapped != null && staging.Memory.Handle != 0)
         {
-            _vk.UnmapMemory(_device, memory);
-            mapped = null;
+            _vk.UnmapMemory(_device, staging.Memory);
+            staging.Mapped = null;
         }
 
-        if (buffer.Handle != 0)
+        if (staging.Buffer.Handle != 0)
         {
-            _vk.DestroyBuffer(_device, buffer, null);
-            buffer = default;
+            _vk.DestroyBuffer(_device, staging.Buffer, null);
+            staging.Buffer = default;
         }
 
-        if (memory.Handle != 0)
+        if (staging.Memory.Handle != 0)
         {
-            _vk.FreeMemory(_device, memory, null);
-            memory = default;
+            _vk.FreeMemory(_device, staging.Memory, null);
+            staging.Memory = default;
         }
 
-        size = 0;
+        staging.Size = 0;
     }
 
     private uint FindMemoryType(uint typeFilter, MemoryPropertyFlags properties)

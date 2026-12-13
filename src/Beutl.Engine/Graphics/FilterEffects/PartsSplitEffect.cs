@@ -15,9 +15,7 @@ public partial class PartsSplitEffect : FilterEffect
     {
         // Each target is replaced by its parts, so what each one holds is read before any of them is replaced.
         int count = context.Targets.Count;
-        var identities = new object?[count];
-        for (int index = 0; index < count; index++)
-            identities[index] = context.GetInputIdentity(index);
+        object?[] identities = context.GetInputIdentities();
 
         for (int i = 0, original = 0; i < context.Targets.Count; i++, original++)
         {

@@ -63,8 +63,9 @@ public partial class ImmediateCanvas
     public void DrawBitmapScaled(Bitmap bmp, Rect dest, Brush.Resource? fill)
         => DrawBitmapCore(bmp, fill, pen: null, dest);
 
+    // cachedImage, when given, is the bitmap's own image and is borrowed, not disposed.
     private void DrawBitmapCore(Bitmap bmp, Brush.Resource? fill, Pen.Resource? pen,
-        Rect? destination = null, BitmapColorSpace? colorSpaceOverride = null)
+        Rect? destination = null, BitmapColorSpace? colorSpaceOverride = null, SKImage? cachedImage = null)
     {
         ObjectDisposedException.ThrowIf(bmp.IsDisposed, bmp);
 
@@ -78,7 +79,8 @@ public partial class ImmediateCanvas
         Size size = destination?.Size ?? new Size(bmp.Width, bmp.Height);
         ConfigureFillPaint(new(size), fill);
 
-        using var img = bmp.CreateImageWithoutCopy(colorSpaceOverride);
+        using SKImage? ownedImage = cachedImage is null ? bmp.CreateImageWithoutCopy(colorSpaceOverride) : null;
+        SKImage? img = cachedImage ?? ownedImage;
         if (img is null)
             return;
 
@@ -88,25 +90,6 @@ public partial class ImmediateCanvas
             Canvas.DrawImage(img, src, dest.ToSKRect(), s_bitmapSampling, SharedFillPaint);
             return;
         }
-
-        SKSamplingOptions sampling = RenderScaleUtilities.IsExactIntegerReduction(SurfaceDensity)
-            ? s_compositeSampling
-            : s_bitmapSampling;
-        Canvas.DrawImage(img, 0, 0, sampling, SharedFillPaint);
-    }
-
-    private void DrawCachedBitmapImage(Bitmap bmp, SKImage img, Brush.Resource? fill, Pen.Resource? pen)
-    {
-        ObjectDisposedException.ThrowIf(bmp.IsDisposed, bmp);
-
-        if (bmp.ByteCount <= 0)
-            return;
-
-        VerifyPixelOperation();
-        VerifyCallbackResource(bmp, nameof(bmp));
-        VerifyCallbackResource(fill, nameof(fill));
-        VerifyCallbackResource(pen, nameof(pen));
-        ConfigureFillPaint(new(new Size(bmp.Width, bmp.Height)), fill);
 
         SKSamplingOptions sampling = RenderScaleUtilities.IsExactIntegerReduction(SurfaceDensity)
             ? s_compositeSampling
@@ -140,25 +123,12 @@ public partial class ImmediateCanvas
         if (bitmap != null)
         {
             SKImage? cachedImage = source.CachedImage;
+            void Draw() => DrawBitmapCore(bitmap, fill, pen, cachedImage: cachedImage);
+
             if (_executionToken is null)
-            {
-                if (cachedImage is not null)
-                    DrawCachedBitmapImage(bitmap, cachedImage, fill, pen);
-                else
-                    DrawBitmap(bitmap, fill, pen);
-            }
+                Draw();
             else
-            {
-                _executionToken.AuthorizeResource(
-                    bitmap,
-                    () =>
-                    {
-                        if (cachedImage is not null)
-                            DrawCachedBitmapImage(bitmap, cachedImage, fill, pen);
-                        else
-                            DrawBitmap(bitmap, fill, pen);
-                    });
-            }
+                _executionToken.AuthorizeResource(bitmap, Draw);
         }
     }
 

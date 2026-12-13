@@ -42,7 +42,7 @@ internal readonly record struct ShaderGraphExecutionStatistics(int ProgramCacheH
     long PeakResourceBytes, int ImageAllocations, int BufferAllocations, int ResourceReuses, long ScheduledPixels);
 
 /// <summary>The frames an execution's passes bind as image metadata, in one buffer with an aligned slot per image.</summary>
-internal sealed class ShaderGraphParameters : IDisposable
+internal sealed class ShaderGraphParameters
 {
     private readonly Dictionary<int, ulong> _offsets;
 
@@ -93,8 +93,6 @@ internal sealed class ShaderGraphParameters : IDisposable
         else
             Buffer.Dispose();
     }
-
-    public void Dispose() => Buffer.Dispose();
 }
 
 internal static class ShaderGraphExecutor
