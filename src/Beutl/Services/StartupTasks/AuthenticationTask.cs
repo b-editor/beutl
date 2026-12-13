@@ -65,10 +65,10 @@ public sealed class AuthenticationTask : StartupTask
             return;
         }
 
-        if (ex is ApiRequestException or ApiException)
+        if (ex is ApiRequestException or ApiException or HttpRequestException or OperationCanceledException)
         {
-            // An API or transport error leaves the user signed out without surfacing an error toast;
-            // a rejected sign-in has raised SignInRejected by now.
+            // An API, OAuth refresh transport, or timeout error leaves the user signed out without
+            // surfacing an error toast; a rejected sign-in has raised SignInRejected by now.
             logger.LogWarning(ex, "An error occurred during authentication");
             return;
         }

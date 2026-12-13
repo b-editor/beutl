@@ -113,9 +113,11 @@ public sealed class CheckForUpdatesTaskTests
     }
 
     [Test]
-    public async Task DefaultExceptionHandler_ApiRequestException_ShowsApiErrorAndIgnoresCancellation()
+    public async Task DefaultExceptionHandler_ApiRequestException_LogsWarningShowsTimeoutAndIgnoresCancellation()
     {
         using var notifications = new NotificationCapture();
+        var entries = new List<(LogLevel Level, string Message)>();
+        var logger = new CapturingLogger(entries);
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://example.invalid");
 
         ApiRequestException networkError = new(
@@ -123,26 +125,38 @@ public sealed class CheckForUpdatesTaskTests
             HttpMethod.Get,
             new RefitSettings(),
             new HttpRequestException("Host unreachable"));
-        await networkError.Handle(notifications);
+        await networkError.HandleCore(notifications, logger);
+
+        ApiRequestException timeoutError = new(
+            request,
+            HttpMethod.Get,
+            new RefitSettings(),
+            new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException("Request timed out")));
+        await timeoutError.HandleCore(notifications, logger);
 
         ApiRequestException canceled = new(
             request,
             HttpMethod.Get,
             new RefitSettings(),
             new OperationCanceledException());
-        await canceled.Handle(notifications);
+        await canceled.HandleCore(notifications, logger);
 
-        Notification shown = notifications.Single();
         Assert.Multiple(() =>
         {
-            Assert.That(shown.Type, Is.EqualTo(NotificationType.Error));
-            Assert.That(shown.Title, Is.EqualTo(Strings.APIError));
-            Assert.That(shown.Message, Is.EqualTo("Host unreachable"));
+            Assert.That(
+                notifications.All.Select(n => (n.Type, n.Title, n.Message)),
+                Is.EqualTo(new[]
+                {
+                    (NotificationType.Error, Strings.APIError, "Host unreachable"),
+                    (NotificationType.Error, Strings.APIError, "Request timed out"),
+                }));
+            Assert.That(entries.Count(e => e.Level == LogLevel.Warning), Is.EqualTo(2));
+            Assert.That(entries.Count(e => e.Level >= LogLevel.Error), Is.EqualTo(0));
         });
     }
 
     [Test]
-    public async Task StartupTasks_LogApiRequestExceptionAsWarningWithoutSurfacingErrorToast()
+    public async Task StartupTasks_LogApiAndNetworkFailuresAsWarningWithoutSurfacingErrorToast()
     {
         using var notifications = new NotificationCapture();
         var entries = new List<(LogLevel Level, string Message)>();
@@ -156,12 +170,14 @@ public sealed class CheckForUpdatesTaskTests
 
         await CheckForUpdatesTask.HandleCheckErrorAsync(networkError, isDisposed: false, notifications, logger);
         await AuthenticationTask.HandleAuthErrorAsync(networkError, isDisposed: false, notifications, logger);
+        await AuthenticationTask.HandleAuthErrorAsync(new HttpRequestException("OAuth refresh offline"), isDisposed: false, notifications, logger);
+        await AuthenticationTask.HandleAuthErrorAsync(new TaskCanceledException("OAuth refresh timed out"), isDisposed: false, notifications, logger);
 
         Assert.Multiple(() =>
         {
             Assert.That(notifications.All, Is.Empty);
             Assert.That(entries.Count(e => e.Level >= LogLevel.Error), Is.EqualTo(0));
-            Assert.That(entries.Count(e => e.Level == LogLevel.Warning), Is.EqualTo(2));
+            Assert.That(entries.Count(e => e.Level == LogLevel.Warning), Is.EqualTo(4));
         });
     }
 
