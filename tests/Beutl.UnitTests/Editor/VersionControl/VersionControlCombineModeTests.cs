@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.Components.VersionControlTab.ViewModels;
+﻿using Beutl.Editor.Components.FileBrowserTab.Services;
+using Beutl.Editor.Components.VersionControlTab.ViewModels;
 using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Language;
@@ -83,7 +84,7 @@ public class VersionControlCombineModeTests
                 _viewModel.CombineSummaryText.Value,
                 Is.EqualTo(string.Format(
                     Strings.VersionControl_CombineHistoryFreedFormat,
-                    VersionControlTabViewModel.FormatApproximateSize(1_288_490_189))));
+                    MediaFileInfo.FormatFileSize(1_288_490_189))));
             Assert.That(
                 _viewModel.CombineTagsText.Value,
                 Is.EqualTo(string.Format(Strings.VersionControl_CombineHistoryRemovedTagsFormat, "v0.9, beta-2")));

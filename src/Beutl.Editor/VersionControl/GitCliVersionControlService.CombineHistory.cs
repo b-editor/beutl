@@ -19,14 +19,19 @@ internal sealed partial class GitCliVersionControlService
     private const string CombineJournalGitPath = "beutl/combine-history.json";
     private const string CombineObjectsGitPath = "beutl/combine-objects";
 
-    private static readonly string[] s_signatureHeaders = ["gpgsig", "gpgsig-sha256", "mergetag"];
-
-    private static readonly string[] s_tagSignatureStarts =
+    private static readonly byte[][] s_signatureHeaders =
     [
-        "-----BEGIN PGP SIGNATURE-----",
-        "-----BEGIN PGP MESSAGE-----",
-        "-----BEGIN SSH SIGNATURE-----",
-        "-----BEGIN SIGNED MESSAGE-----",
+        "gpgsig "u8.ToArray(),
+        "gpgsig-sha256 "u8.ToArray(),
+        "mergetag "u8.ToArray(),
+    ];
+
+    private static readonly byte[][] s_tagSignatureStarts =
+    [
+        "-----BEGIN PGP SIGNATURE-----"u8.ToArray(),
+        "-----BEGIN PGP MESSAGE-----"u8.ToArray(),
+        "-----BEGIN SSH SIGNATURE-----"u8.ToArray(),
+        "-----BEGIN SIGNED MESSAGE-----"u8.ToArray(),
     ];
 
     private static readonly GitCommandOptions s_unbounded = new(GitCommandExecutionKind.LocalUnbounded);
@@ -46,17 +51,9 @@ internal sealed partial class GitCliVersionControlService
         IProgress<string>? progress,
         CancellationToken cancellationToken)
     {
-        GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
-        RepositoryInfo repository = GetRepository();
-        EnsureCombineAllowed(repository);
-        await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
-        IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
-        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
-
-        string journalPath = await GetGitPathAsync(repository, runner, CombineJournalGitPath, cancellationToken)
-            .ConfigureAwait(false);
-        if (await LoadAppliedJournalAsync(repository, runner, journalPath, cancellationToken).ConfigureAwait(false)
-            is { } journal)
+        (RepositoryInfo repository, IGitCliRunner runner, _, CombineHistoryJournal? journal) =
+            await BeginCombineAsync(sha, mutates: false, cancellationToken).ConfigureAwait(false);
+        if (journal is not null)
         {
             return new CombineHistoryPreview(
                 journal.BaseCommit,
@@ -95,17 +92,9 @@ internal sealed partial class GitCliVersionControlService
     // closed; PublishCombinedHistoryCoreAsync sends the result afterwards.
     private async Task CombineHistoryCoreAsync(string sha, CancellationToken cancellationToken)
     {
-        GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
-        RepositoryInfo repository = GetRepository();
-        EnsureCombineAllowed(repository);
-        EnsureWorktreeMutationAllowed();
-        await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
-        IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
-        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
-        string journalPath = await GetGitPathAsync(repository, runner, CombineJournalGitPath, cancellationToken)
-            .ConfigureAwait(false);
-        if (await LoadAppliedJournalAsync(repository, runner, journalPath, cancellationToken).ConfigureAwait(false)
-            is not null)
+        (RepositoryInfo repository, IGitCliRunner runner, string journalPath, CombineHistoryJournal? pending) =
+            await BeginCombineAsync(sha, mutates: true, cancellationToken).ConfigureAwait(false);
+        if (pending is not null)
         {
             throw new InvalidOperationException(Strings.VersionControl_CombineHistoryResume);
         }
@@ -277,7 +266,7 @@ internal sealed partial class GitCliVersionControlService
     {
         RepositoryInfo repository = GetRepository();
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
-        string journalPath = await GetGitPathAsync(repository, runner, CombineJournalGitPath, cancellationToken)
+        string journalPath = await ResolveGitPathAsync(repository, runner, CombineJournalGitPath, cancellationToken)
             .ConfigureAwait(false);
         CombineHistoryJournal? journal = await LoadAppliedJournalAsync(
                 repository,
@@ -415,7 +404,7 @@ internal sealed partial class GitCliVersionControlService
 
         IReadOnlyList<string> pushUrls = await GetOriginPushUrlsAsync(repository, runner, cancellationToken)
             .ConfigureAwait(false);
-        bool isHosted = pushUrls.Count > 0 ? pushUrls.Any(IsHostedRemote) : IsHostedRemote(originUrl);
+        bool isHosted = IsHostedOrigin(pushUrls, originUrl);
         foreach (CombineHistoryPush push in journal.Pushes.Where(static push => !push.Done))
         {
             progress?.Report(string.Format(
@@ -433,23 +422,10 @@ internal sealed partial class GitCliVersionControlService
                 "origin",
                 push.New is null ? $":{push.RemoteRef}" : $"{push.New}:{push.RemoteRef}",
             ];
-            Task RunPushAsync() => runner.RunAsync(
-                repository,
-                arguments,
-                NetworkOptions(progress),
-                cancellationToken,
-                progress);
             try
             {
-                try
-                {
-                    await RunPushAsync().ConfigureAwait(false);
-                }
-                catch (GitOperationException ex) when (isHosted && IsTransientLfsFailure(ex.Stderr))
-                {
-                    progress?.Report(Strings.VersionControl_PushRetryingAfterLfsFailure);
-                    await RunPushAsync().ConfigureAwait(false);
-                }
+                await RunPushWithLfsRetryAsync(repository, runner, arguments, isHosted, progress, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (GitOperationException ex)
             {
@@ -614,6 +590,28 @@ internal sealed partial class GitCliVersionControlService
         {
             LogWarningBestEffort(ex, $"Failed to prune Git LFS objects after {operation}.");
         }
+    }
+
+    // The checks a preview and a combine share, and the journal an earlier combine left.
+    private async Task<(RepositoryInfo Repository, IGitCliRunner Runner, string JournalPath, CombineHistoryJournal? Journal)>
+        BeginCombineAsync(string sha, bool mutates, CancellationToken cancellationToken)
+    {
+        GitRevisionValidator.ValidateCommitId(sha, nameof(sha));
+        RepositoryInfo repository = GetRepository();
+        EnsureCombineAllowed(repository);
+        if (mutates)
+        {
+            EnsureWorktreeMutationAllowed();
+        }
+
+        await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
+        IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+        string journalPath = await ResolveGitPathAsync(repository, runner, CombineJournalGitPath, cancellationToken)
+            .ConfigureAwait(false);
+        CombineHistoryJournal? journal = await LoadAppliedJournalAsync(repository, runner, journalPath, cancellationToken)
+            .ConfigureAwait(false);
+        return (repository, runner, journalPath, journal);
     }
 
     private static void EnsureCombineAllowed(RepositoryInfo repository)
@@ -1041,7 +1039,7 @@ internal sealed partial class GitCliVersionControlService
         // One git hash-object writes them all. Its ids must be the ones computed here, which the
         // parents and tags already point to.
         string directory = Path.Combine(
-            await GetGitPathAsync(repository, runner, CombineObjectsGitPath, cancellationToken).ConfigureAwait(false),
+            await ResolveGitPathAsync(repository, runner, CombineObjectsGitPath, cancellationToken).ConfigureAwait(false),
             Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
@@ -1080,22 +1078,6 @@ internal sealed partial class GitCliVersionControlService
             {
             }
         }
-    }
-
-    private static async Task<string> GetGitPathAsync(
-        RepositoryInfo repository,
-        IGitCliRunner runner,
-        string gitPath,
-        CancellationToken cancellationToken)
-    {
-        GitCommandResult result = await runner.RunAsync(
-                repository,
-                ["rev-parse", "--git-path", gitPath],
-                GitCommandOptions.Local,
-                cancellationToken)
-            .ConfigureAwait(false);
-        string path = result.Stdout.Trim();
-        return Path.GetFullPath(Path.IsPathFullyQualified(path) ? path : Path.Combine(repository.RepoRoot, path));
     }
 
     private static async Task<bool> IsSha256RepositoryAsync(
@@ -1195,9 +1177,9 @@ internal sealed partial class GitCliVersionControlService
     internal static byte[] CreateCombinedRootCommit(byte[] baseCommit, string baseId)
     {
         (List<Range> headers, _) = SplitObject(baseCommit);
-        Range tree = headers.First(line => StartsWith(baseCommit, line, "tree "));
-        Range author = headers.First(line => StartsWith(baseCommit, line, "author "));
-        Range committer = headers.First(line => StartsWith(baseCommit, line, "committer "));
+        Range tree = headers.First(line => StartsWith(baseCommit, line, "tree "u8));
+        Range author = headers.First(line => StartsWith(baseCommit, line, "author "u8));
+        Range committer = headers.First(line => StartsWith(baseCommit, line, "committer "u8));
         string date = FormatIdentityDate(Encoding.UTF8.GetString(baseCommit.AsSpan(committer)));
         var output = new List<byte>(baseCommit.Length);
         foreach (Range line in (Range[])[tree, author, committer])
@@ -1217,7 +1199,7 @@ internal sealed partial class GitCliVersionControlService
     {
         (List<Range> headers, int messageStart) = SplitObject(commit);
         var output = new List<byte>(commit.Length);
-        Range tree = headers.First(line => StartsWith(commit, line, "tree "));
+        Range tree = headers.First(line => StartsWith(commit, line, "tree "u8));
         output.AddRange(commit.AsSpan(tree));
         output.Add((byte)'\n');
         foreach (string parent in parents)
@@ -1226,7 +1208,7 @@ internal sealed partial class GitCliVersionControlService
         }
 
         AppendKeptHeaders(output, commit, headers, line =>
-            StartsWith(commit, line, "tree ") || StartsWith(commit, line, "parent "));
+            StartsWith(commit, line, "tree "u8) || StartsWith(commit, line, "parent "u8));
         output.AddRange(commit.AsSpan(messageStart));
         return [.. output];
     }
@@ -1236,31 +1218,30 @@ internal sealed partial class GitCliVersionControlService
         (List<Range> headers, int messageStart) = SplitObject(tag);
         var output = new List<byte>(tag.Length);
         output.AddRange(Encoding.ASCII.GetBytes($"object {target}\n"));
-        AppendKeptHeaders(output, tag, headers, line => StartsWith(tag, line, "object "));
+        AppendKeptHeaders(output, tag, headers, line => StartsWith(tag, line, "object "u8));
         ReadOnlySpan<byte> message = tag.AsSpan(messageStart);
         output.AddRange(message[..FindTagSignature(message)]);
         return [.. output];
     }
 
-    private static string? GetTagTargetType(byte[] tag)
+    private static string? GetTagTargetType(byte[] tag) => ReadHeader(tag, "type "u8);
+
+    private static string PeelTagObject(byte[] tag)
+        => ReadHeader(tag, "object "u8) ?? throw new InvalidOperationException("The tag object has no object header.");
+
+    // The rest of the first header line that starts with name, which includes its trailing space.
+    private static string? ReadHeader(byte[] content, ReadOnlySpan<byte> name)
     {
-        (List<Range> headers, _) = SplitObject(tag);
+        (List<Range> headers, _) = SplitObject(content);
         foreach (Range line in headers)
         {
-            if (StartsWith(tag, line, "type "))
+            if (StartsWith(content, line, name))
             {
-                return Encoding.ASCII.GetString(tag.AsSpan(line)["type ".Length..]);
+                return Encoding.ASCII.GetString(content.AsSpan(line)[name.Length..]);
             }
         }
 
         return null;
-    }
-
-    private static string PeelTagObject(byte[] tag)
-    {
-        (List<Range> headers, _) = SplitObject(tag);
-        Range target = headers.First(line => StartsWith(tag, line, "object "));
-        return Encoding.ASCII.GetString(tag.AsSpan(target)["object ".Length..]);
     }
 
     // Copies the headers in their order, leaving out the replaced ones and signature headers with
@@ -1285,7 +1266,7 @@ internal sealed partial class GitCliVersionControlService
                 continue;
             }
 
-            skippingContinuation = s_signatureHeaders.Any(name => StartsWith(content, line, name + " "));
+            skippingContinuation = s_signatureHeaders.Any(name => StartsWith(content, line, name));
             if (!skippingContinuation && !replaced(line))
             {
                 output.AddRange(content.AsSpan(line));
@@ -1294,8 +1275,8 @@ internal sealed partial class GitCliVersionControlService
         }
     }
 
-    private static bool StartsWith(byte[] content, Range line, string prefix)
-        => content.AsSpan(line).StartsWith(Encoding.ASCII.GetBytes(prefix));
+    private static bool StartsWith(byte[] content, Range line, ReadOnlySpan<byte> prefix)
+        => content.AsSpan(line).StartsWith(prefix);
 
     // Splits a commit or tag into its header lines and the offset of the blank line before the
     // message, so the message keeps its exact bytes and encoding.
@@ -1328,9 +1309,8 @@ internal sealed partial class GitCliVersionControlService
     private static int FindTagSignature(ReadOnlySpan<byte> message)
     {
         int earliest = message.Length;
-        foreach (string start in s_tagSignatureStarts)
+        foreach (byte[] marker in s_tagSignatureStarts)
         {
-            byte[] marker = Encoding.ASCII.GetBytes(start);
             int newline = message.IndexOf([(byte)'\n', .. marker]);
             int index = message.StartsWith(marker) ? 0 : newline >= 0 ? newline + 1 : -1;
             if (index >= 0 && index < earliest)

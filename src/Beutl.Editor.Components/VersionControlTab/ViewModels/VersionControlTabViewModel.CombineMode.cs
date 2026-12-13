@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.VersionControl;
+﻿using Beutl.Editor.Components.FileBrowserTab.Services;
+using Beutl.Editor.VersionControl;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
@@ -214,7 +215,7 @@ internal partial class VersionControlTabViewModel
                     ? string.Format(
                         CultureInfo.CurrentCulture,
                         Strings.VersionControl_CombineHistoryFreedFormat,
-                        FormatApproximateSize(preview.FreedLfsBytes))
+                        MediaFileInfo.FormatFileSize(preview.FreedLfsBytes))
                     : Strings.VersionControl_CombineHistoryNothingFreed;
         CombineTagsText.Value = preview.RemovedTags.Count > 0 && preview.HasChanges
             ? string.Format(
@@ -275,20 +276,5 @@ internal partial class VersionControlTabViewModel
         {
             LeaveCombineMode();
         }
-    }
-
-    // An estimate, so one decimal at most: "1.2 GB".
-    internal static string FormatApproximateSize(long bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        double size = bytes;
-        int unit = 0;
-        while (size >= 1024 && unit < units.Length - 1)
-        {
-            size /= 1024;
-            unit++;
-        }
-
-        return string.Format(CultureInfo.CurrentCulture, "{0:0.#} {1}", size, units[unit]);
     }
 }
