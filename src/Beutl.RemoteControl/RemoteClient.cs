@@ -152,8 +152,7 @@ public sealed class RemoteClient : IAsyncDisposable
     // The old link was already let go, so the session is now without one: say so, as a dropped link would.
     private static async Task FailAsync(RemoteLink? link, IRemoteTransport transport, RemoteSession? previous)
     {
-        if (link is not null) await link.DisposeAsync().ConfigureAwait(false);
-        else await transport.DisposeAsync().ConfigureAwait(false);
+        await RemoteLink.DisposeEitherAsync(link, transport).ConfigureAwait(false);
         previous?.RaiseDisconnected();
     }
 }

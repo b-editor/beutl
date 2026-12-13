@@ -107,7 +107,7 @@ public sealed class RemotePendingDeviceViewModel
     {
         _service = service;
         _key = request.Key;
-        Name = string.IsNullOrWhiteSpace(request.Name) ? SettingsStrings.RemoteControl_UnknownDevice : request.Name;
+        Name = RemoteControlService.PhoneName(request.Name);
         Details = Describe(request.Platform, request.Key);
     }
 
@@ -135,7 +135,7 @@ public sealed class RemoteApprovedDeviceViewModel
     {
         _service = service;
         _key = key;
-        Name = string.IsNullOrWhiteSpace(device.Name) ? SettingsStrings.RemoteControl_UnknownDevice : device.Name;
+        Name = RemoteControlService.PhoneName(device.Name);
         Details = RemotePendingDeviceViewModel.Describe(device.Platform, key);
     }
 

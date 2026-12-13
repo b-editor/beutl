@@ -128,11 +128,7 @@ public sealed class RemoteIdentity : IDisposable
     public byte[] ExportPkcs8() => _key.ExportPkcs8PrivateKey();
 
     // The raw X coordinate of the shared point, as every platform's ECDH returns it.
-    internal byte[] Agree(RemotePublicKey other)
-    {
-        using ECDiffieHellman key = other.CreateKey();
-        return _key.DeriveRawSecretAgreement(key.PublicKey);
-    }
+    internal byte[] Agree(RemotePublicKey other) => RemoteHandshake.Agree(_key, other);
 
     public void Dispose() => _key.Dispose();
 }

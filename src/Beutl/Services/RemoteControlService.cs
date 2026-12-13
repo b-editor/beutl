@@ -85,7 +85,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     (_, parameters, cancellationToken) => Threads.ToolOutputAsync(parameters, cancellationToken));
                 if (projects is IRemoteAgentHosts hosts)
                 {
-                    ThreadActions = new RemoteThreadActions(hosts, projects, Projects);
+                    ThreadActions = new RemoteThreadActions(hosts, Projects);
                     const string write = RemoteThreadWriteMethods.Capability;
                     Methods.Add(write, RemoteThreadWriteMethods.Providers,
                         (_, cancellationToken) => ThreadActions.ProvidersAsync(cancellationToken));
@@ -153,6 +153,10 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal static string ShortFingerprint(RemotePublicKey key)
         => string.Join(' ', key.Fingerprint[..16].Chunk(4).Select(chunk => new string(chunk)));
 
+    // The name a phone is shown by; one that gave none is an unknown device.
+    internal static string PhoneName(string name)
+        => string.IsNullOrWhiteSpace(name) ? SettingsStrings.RemoteControl_UnknownDevice : name;
+
     public void SetAllowControl(bool value) => Store.SetAllowControl(value);
 
     // The preview's DataChannel, when a phone moves its session there: the Mobile Preview tab's, or a phone's own stream.
@@ -204,7 +208,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
             if (_disposed || _prompts.ContainsKey(request.Key)) return;
             _prompts[request.Key] = dismiss;
         }
-        string name = string.IsNullOrWhiteSpace(request.Name) ? SettingsStrings.RemoteControl_UnknownDevice : request.Name;
+        string name = PhoneName(request.Name);
         _notifications.Show(new Notification(
             string.Format(SettingsStrings.RemoteControl_ApprovalTitle, name),
             string.Format(SettingsStrings.RemoteControl_ApprovalMessage, name, ShortFingerprint(request.Key)),

@@ -149,6 +149,13 @@ public sealed class RemoteSession
         Send(JsonRpc.Notification(method, parameters));
     }
 
+    // Skips the serialization once the session has closed.
+    public void NotifyAs<TParams>(string method, TParams parameters)
+    {
+        if (IsClosed) return;
+        Notify(method, RemoteJson.ToElement(parameters));
+    }
+
     // Ends the session on both sides. Requests in flight on either side fail.
     public Task CloseAsync(string? reason = null) => CloseCoreAsync(reason, notifyPeer: true);
 
@@ -256,7 +263,7 @@ public sealed class RemoteSession
 
     private void Send(JsonElement body)
     {
-        int size = System.Text.Encoding.UTF8.GetByteCount(body.GetRawText());
+        int size = RemoteJson.Utf8Length(body);
         if (size > RemoteProtocol.MaxMessageBytes) throw new RemoteMessageTooLargeException(size);
         bool overflow;
         lock (_gate)
@@ -577,7 +584,7 @@ public sealed class RemoteSession
                 if (_incoming.TryGetValue(key, out var current) && current == cancellation) _incoming.Remove(key);
         }
         // A result, or an error's message and data, can be too large to send; the caller then gets a small error.
-        if (System.Text.Encoding.UTF8.GetByteCount(response.GetRawText()) > RemoteProtocol.MaxMessageBytes)
+        if (RemoteJson.Utf8Length(response) > RemoteProtocol.MaxMessageBytes)
             response = JsonRpc.Error(id, RemoteErrorCodes.InternalError, "The response is too large.");
         Send(response);
     }
