@@ -102,6 +102,7 @@ public sealed partial class FilterEffectContext : IDisposable
         _resourceState = resourceState;
         _renderTimeItems = [];
         _items = [];
+        _depthMetadata = resourceState.InputDepthMetadata;
     }
 
     private FilterEffectContext(FilterEffectContext obj)
@@ -116,6 +117,7 @@ public sealed partial class FilterEffectContext : IDisposable
         _renderTimeItems = new PooledList<IFEItem>(obj._renderTimeItems);
         _items = new PooledList<IFEItem>(obj._items);
         _skipColorStages = obj._skipColorStages;
+        _depthMetadata = obj._depthMetadata;
         InputStamp = obj.InputStamp;
         NodeStamp = obj.NodeStamp;
     }
@@ -133,9 +135,32 @@ public sealed partial class FilterEffectContext : IDisposable
         _renderTimeItems = [];
         _items = [];
         _skipColorStages = obj._skipColorStages;
+        _depthMetadata = obj._depthMetadata;
     }
 
     private Rect _bounds;
+
+    private SceneDepthMetadata? _depthMetadata;
+
+    /// <summary>Gets whether the incoming render stream carries a linear scene depth channel from a 3D scene.</summary>
+    public bool HasDepth
+    {
+        get { ThrowIfDisposed(); return _depthMetadata.HasValue; }
+    }
+
+    /// <summary>Gets the camera/depth metadata of the incoming 3D scene depth channel, if available.</summary>
+    public bool TryGetDepthMetadata(out SceneDepthMetadata metadata)
+    {
+        ThrowIfDisposed();
+        if (_depthMetadata is { } value)
+        {
+            metadata = value;
+            return true;
+        }
+
+        metadata = default;
+        return false;
+    }
 
     // While an effect in CompositionConditions.ColorStagesSkipped records, its per-pixel color stages are left out.
     private bool _skipColorStages;
@@ -249,6 +274,9 @@ public sealed partial class FilterEffectContext : IDisposable
         if (_skipColorStages && description.Kind == ShaderDescriptionKind.CurrentPixel)
             return;
 
+        if (description.Kind != ShaderDescriptionKind.CurrentPixel)
+            _depthMetadata = null;
+
         AppendDescription(new FEItem_Shader(description));
     }
 
@@ -263,6 +291,7 @@ public sealed partial class FilterEffectContext : IDisposable
             description.Resources,
             static binding => binding.Resource,
             nameof(description));
+        _depthMetadata = null;
         AppendDescription(new FEItem_Geometry(description));
     }
 
@@ -306,6 +335,7 @@ public sealed partial class FilterEffectContext : IDisposable
         Func<T, Rect, Rect> transformBounds, Func<T, Rect, Rect>? transformSamplingBounds = null)
         where T : IEquatable<T>
     {
+        _depthMetadata = null;
         AppendDescription(new FEItem_Skia<T>(data, factory, transformBounds)
         {
             TransformSamplingBounds = transformSamplingBounds,
@@ -324,6 +354,7 @@ public sealed partial class FilterEffectContext : IDisposable
         bool keepsPlacement = false)
         where T : IEquatable<T>
     {
+        _depthMetadata = null;
         AppendDescription(new FEItem_Skia<T>(
             data,
             (value, input, _) => factory(value, input),
@@ -355,6 +386,7 @@ public sealed partial class FilterEffectContext : IDisposable
         Func<T, Rect, Rect> transformBounds)
         where T : IEquatable<T>
     {
+        _depthMetadata = null;
         AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds));
     }
 
@@ -368,6 +400,7 @@ public sealed partial class FilterEffectContext : IDisposable
     /// </remarks>
     public void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action)
     {
+        _depthMetadata = null;
         AddItem(new FEItem_CustomEffect<T>(data, action, null));
         _bounds = Rect.Invalid;
     }
@@ -415,6 +448,7 @@ public sealed partial class FilterEffectContext : IDisposable
         Func<T, Rect, Rect> transformSamplingBounds)
     {
         ArgumentNullException.ThrowIfNull(transformSamplingBounds);
+        _depthMetadata = null;
         AddItem(new FEItem_CustomEffect<T>(data, action, null) { TransformSamplingBounds = transformSamplingBounds });
         _bounds = Rect.Invalid;
     }
@@ -450,6 +484,7 @@ public sealed partial class FilterEffectContext : IDisposable
         Func<T, Rect, Rect> transformBounds, CustomFilterEffectOptions options)
         where T : IEquatable<T>
     {
+        _depthMetadata = null;
         AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds) { Options = options });
     }
 
@@ -457,6 +492,7 @@ public sealed partial class FilterEffectContext : IDisposable
         CustomFilterEffectOptions options)
     {
         ArgumentNullException.ThrowIfNull(action);
+        _depthMetadata = null;
         AddItem(new FEItem_CustomEffect<T>(data, action, null) { Options = options });
         _bounds = Rect.Invalid;
     }
@@ -595,7 +631,7 @@ public sealed partial class FilterEffectContext : IDisposable
     }
 
     private RecordingCheckpoint Checkpoint()
-        => new(_items.Count, _renderTimeItems.Count, _resourceState.Count, _bounds);
+        => new(_items.Count, _renderTimeItems.Count, _resourceState.Count, _bounds, _depthMetadata);
 
     private void Rollback(in RecordingCheckpoint checkpoint)
     {
@@ -604,11 +640,12 @@ public sealed partial class FilterEffectContext : IDisposable
         while (_renderTimeItems.Count > checkpoint.RenderTimeItemCount)
             _renderTimeItems.RemoveAt(_renderTimeItems.Count - 1);
         _bounds = checkpoint.Bounds;
+        _depthMetadata = checkpoint.DepthMetadata;
         _resourceState.RollbackTo(checkpoint.ResourceCount);
     }
 
     private readonly record struct RecordingCheckpoint(
-        int ItemCount, int RenderTimeItemCount, int ResourceCount, Rect Bounds);
+        int ItemCount, int RenderTimeItemCount, int ResourceCount, Rect Bounds, SceneDepthMetadata? DepthMetadata);
 
     internal void TransferResources() => _resourceState.Transfer();
 

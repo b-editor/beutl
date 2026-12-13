@@ -1,4 +1,6 @@
 ﻿using System.Numerics;
+using System.Runtime.InteropServices;
+using Beutl.Graphics.Backend;
 using Beutl.Graphics.Shaders;
 
 namespace Beutl.Graphics.Effects;
@@ -20,6 +22,44 @@ internal static class LightEffectPasses
             pass.ColorAttachment(0, highlights);
             pass.ColorAttachment(1, mask);
         });
+
+    private static readonly SamplerState s_nearestTransparent = new(
+        SamplerFilter.Nearest, SamplerFilter.Nearest,
+        SamplerAddressMode.ClampToBorder, SamplerAddressMode.ClampToBorder);
+
+    public static void ExtractHighlightsWithDepth(ShaderGraphBuilder graph, ShaderImage source, ShaderImage sceneDepth,
+        ShaderImage highlights, ShaderImage mask, float threshold, float softKnee,
+        float depthNear, float depthFar, float depthFalloff, bool invertDepth)
+        => graph.Fullscreen("extract-depth", s_extractDepth, pass =>
+        {
+            pass.SampledImage(0, source);
+            pass.SampledImage(1, sceneDepth, s_nearestTransparent);
+            pass.ImageParameters(2, source);
+            pass.ImageParameters(3, sceneDepth);
+            pass.ImageParameters(4, highlights);
+            pass.PushConstants(new ExtractDepthConstants
+            {
+                Threshold = threshold,
+                SoftKnee = softKnee,
+                DepthNear = MathF.Min(depthNear, depthFar),
+                DepthFar = MathF.Max(depthNear, depthFar),
+                DepthFalloff = MathF.Max(depthFalloff, 0f),
+                InvertDepth = invertDepth ? 1f : 0f,
+            });
+            pass.ColorAttachment(0, highlights);
+            pass.ColorAttachment(1, mask);
+        });
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ExtractDepthConstants
+    {
+        public float Threshold;
+        public float SoftKnee;
+        public float DepthNear;
+        public float DepthFar;
+        public float DepthFalloff;
+        public float InvertDepth;
+    }
 
     public static void Composite(ShaderGraphBuilder graph, ShaderImage source, ShaderImage light, ShaderImage mask,
         ShaderImage output, float intensity, bool preserveAlpha)
@@ -148,6 +188,54 @@ internal static class LightEffectPasses
             }
             float weight = luminance > 0 ? contribution / luminance : 0;
             bright = color * weight;
+            mask = color.a;
+        }
+        """));
+
+    private static readonly ShaderProgram s_extractDepth = ShaderProgram.Fullscreen(new ShaderSource($$"""
+        #version 450
+        layout(binding = 0) uniform sampler2D image;
+        layout(binding = 1) uniform sampler2D sceneDepth;
+        layout(binding = 2, std140) uniform Source { vec4 logical; vec4 raster; vec4 size; } src;
+        layout(binding = 3, std140) uniform DepthFrame { vec4 logical; vec4 raster; vec4 size; } depthFrame;
+        layout(binding = 4, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
+        layout(push_constant) uniform Values {
+            float threshold;
+            float softKnee;
+            float depthNear;
+            float depthFar;
+            float depthFalloff;
+            float invertDepth;
+        } pc;
+        layout(location = 0) out vec4 bright;
+        layout(location = 1) out float mask;
+        {{GlslSnippets.Luminance}}
+        void main() {
+            vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
+            vec4 color = texture(image, (position - src.raster.xy) / src.raster.zw);
+            float luminance = straightLuminance(color);
+            float excess = luminance - pc.threshold;
+            float contribution = max(excess, 0.0);
+            float knee = pc.threshold * pc.softKnee;
+            if (knee > 0.0) {
+                float t = clamp(0.5 * (excess / knee) + 0.5, 0.0, 1.0);
+                contribution = max(contribution, t * t * knee);
+            }
+            float weight = luminance > 0.0 ? contribution / luminance : 0.0;
+
+            float d = texture(sceneDepth, (position - depthFrame.raster.xy) / depthFrame.raster.zw).r;
+            float effectiveDepth = d > 0.0 ? d : 1e20;
+            float wNear = pc.depthFalloff > 0.0
+                ? smoothstep(pc.depthNear - pc.depthFalloff, pc.depthNear, effectiveDepth)
+                : step(pc.depthNear, effectiveDepth);
+            float wFar = pc.depthFalloff > 0.0
+                ? 1.0 - smoothstep(pc.depthFar, pc.depthFar + pc.depthFalloff, effectiveDepth)
+                : 1.0 - step(pc.depthFar, effectiveDepth);
+            float depthWeight = clamp(wNear * wFar, 0.0, 1.0);
+            if (pc.invertDepth != 0.0)
+                depthWeight = 1.0 - depthWeight;
+
+            bright = color * (weight * depthWeight);
             mask = color.a;
         }
         """));

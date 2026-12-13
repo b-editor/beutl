@@ -1,10 +1,13 @@
-﻿using System.Runtime.ExceptionServices;
+﻿using System.Numerics;
+using System.Runtime.ExceptionServices;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Requests;
+using Beutl.Graphics.Shaders;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Gizmo;
 using Beutl.Graphics3D.Lighting;
@@ -124,6 +127,14 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             objects,
             skybox,
             workingScale);
+        bool applyCameraDof = camera is PerspectiveCamera.Resource { DepthOfField: true } dofCamera
+            && float.IsFinite(dofCamera.BlurRadius) && dofCamera.BlurRadius > 0f
+            && float.IsFinite(dofCamera.BokehRotation) && float.IsFinite(dofCamera.BokehHighlight);
+        bool separateGizmo = applyCameraDof && gizmoTarget is not null && gizmoMode != GizmoMode.None;
+        if (separateGizmo)
+            context.DisableRenderCache();
+
+        SceneDepthMetadata depthMetadata = CreateDepthMetadata(camera);
         var execution = new SceneExecutionSnapshot(
             scene,
             camera,
@@ -140,7 +151,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             scene.AntiAliasing,
             gizmoTarget,
             gizmoMode,
-            textureBindings);
+            textureBindings,
+            depthMetadata,
+            separateGizmo);
         RenderResource<SceneExecutionSnapshot> sceneToken = context.Borrow(execution);
 
         RenderResource[] resources =
@@ -161,8 +174,71 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             valueCardinality: RenderValueCardinality.ZeroOrOne,
             scale: RenderScaleContract.MaterializeAtWorkingScale,
             deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
-            resources: resources);
-        context.Publish(context.OpaqueSource(description));
+            resources: resources,
+            depthMetadata: depthMetadata);
+        RenderFragmentHandle outputFragment = context.OpaqueSource(description);
+        if (applyCameraDof)
+        {
+            var perspective = (PerspectiveCamera.Resource)camera;
+            float focusRange = float.IsFinite(perspective.FocusRange) && perspective.FocusRange > 0f
+                ? perspective.FocusRange
+                : 0f;
+            ShaderGraphDescription dofGraph = DepthOfFieldGraph.Build(new DepthOfFieldParameters(
+                perspective.BlurRadius,
+                perspective.ResolveFocusDistance(),
+                focusRange,
+                IsOrthographic: false,
+                perspective.BokehShape,
+                perspective.BokehSides,
+                perspective.BokehRotation,
+                perspective.BokehHighlight / 100f,
+                perspective.BokehQuality,
+                workingScale,
+                ClampToBounds: true,
+                PreserveDepth: true));
+            outputFragment = context.ShaderGraph(outputFragment, dofGraph);
+
+            if (separateGizmo)
+            {
+                OpaqueRenderDescription gizmoDescription = OpaqueRenderDescription.CreateBackendBoundary(
+                    RenderBackendBoundary.Graphics3D,
+                    state: sceneToken,
+                    execute: static (session, token) => session.UseResource(
+                        token,
+                        current => RenderGizmoOverlay(session, current)),
+                    bounds: OpaqueRenderBoundsContract.Source(bounds),
+                    hitTest: RenderHitTestContract.None,
+                    valueCardinality: RenderValueCardinality.ZeroOrOne,
+                    scale: RenderScaleContract.MaterializeAtWorkingScale,
+                    deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
+                    resources: [sceneToken]);
+                RenderFragmentHandle gizmoFragment = context.OpaqueSource(gizmoDescription);
+                outputFragment = context.Layer([outputFragment, gizmoFragment], bounds);
+            }
+        }
+
+        context.Publish(outputFragment);
+    }
+
+    internal static SceneDepthMetadata CreateDepthMetadata(Camera3D.Resource camera)
+    {
+        Vector3 toTarget = camera.Target - camera.Position;
+        float targetDistance = toTarget.Length();
+        Vector3 forward = targetDistance > 1e-6f ? toTarget / targetDistance : Vector3.UnitZ;
+        float originDepth = Vector3.Dot(-camera.Position, forward);
+        float referenceDepth = originDepth > 0f ? originDepth : Camera3D.DefaultDistance;
+        float focusDistance = camera is PerspectiveCamera.Resource perspectiveCamera
+            ? perspectiveCamera.ResolveFocusDistance()
+            : (targetDistance > 0f ? targetDistance : Camera3D.DefaultDistance);
+        float fov = camera is PerspectiveCamera.Resource perspective ? perspective.FieldOfView : 0f;
+        bool isOrtho = camera is OrthographicCamera.Resource;
+        return new SceneDepthMetadata(
+            camera.NearPlane,
+            camera.FarPlane,
+            referenceDepth,
+            focusDistance,
+            fov,
+            isOrtho);
     }
 
     private static SceneTextureBinding[] RecordDrawableTextures(
@@ -261,7 +337,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         AntiAliasingMode AntiAliasing,
         Object3D.Resource? GizmoTarget,
         GizmoMode GizmoMode,
-        SceneTextureBinding[] TextureBindings);
+        SceneTextureBinding[] TextureBindings,
+        SceneDepthMetadata DepthMetadata,
+        bool SeparateGizmoOverlay);
 
     // A transparent background shows what lies beneath the scene, so there only the scene's objects answer;
     // an opaque one covers its whole rectangle.
@@ -407,6 +485,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         if (session.Intent == RenderIntent.Preview && renderer.LastSampleAllocationFailure is not null)
             session.ReportPreviewWarning(string.Format(MessageStrings.Scene3DAntiAliasingReduced, renderer.SampleCount));
 
+        bool exportDepth = session.RequiresDepth;
         renderer.SurfaceDensity = density;
         renderer.Render(
             new CompositionContext(snapshot.Time)
@@ -422,7 +501,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             snapshot.AmbientIntensity,
             snapshot.GizmoTarget,
             snapshot.GizmoMode,
-            snapshot.Skybox);
+            snapshot.Skybox,
+            exportDepth: exportDepth,
+            separateGizmoOverlay: snapshot.SeparateGizmoOverlay);
 
         using SKSurface? surface = renderer.CreateSkiaSurface();
         if (surface is null)
@@ -436,6 +517,30 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         {
             // This is the one deliberate backend hand-off: both surfaces have the same device
             // footprint, so copy in device space without exposing a raw target to public callbacks.
+            using (canvas.PushDeviceSpace())
+            {
+                canvas.Canvas.DrawSurface(surface, 0, 0);
+            }
+
+            surface.Flush(true, true);
+        });
+        if (exportDepth && renderer.ExportedDepthTexture is { } exportedDepth)
+            session.AttachDepth(output, graphicsContext, exportedDepth, snapshot.DepthMetadata);
+        session.Publish(output);
+    }
+
+    private static void RenderGizmoOverlay(OpaqueRenderSession session, SceneExecutionSnapshot snapshot)
+    {
+        if (snapshot.Scene.Renderer is not { } renderer)
+            return;
+
+        using SKSurface? surface = renderer.CreateGizmoOverlaySkiaSurface();
+        if (surface is null)
+            return;
+
+        using OpaqueRenderOutput output = session.CreateOutput(snapshot.Bounds);
+        output.Canvas.Use(canvas =>
+        {
             using (canvas.PushDeviceSpace())
             {
                 canvas.Canvas.DrawSurface(surface, 0, 0);

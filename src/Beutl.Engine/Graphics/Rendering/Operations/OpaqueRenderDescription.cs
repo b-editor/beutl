@@ -25,7 +25,8 @@ public sealed class OpaqueRenderDescription
         bool supportsDirectDstOut,
         bool supportsDirectOpacity = false,
         bool hasDirectReplayMaterializationContract = false,
-        bool directReplayAtExactIntegerReduction = false)
+        bool directReplayAtExactIntegerReduction = false,
+        SceneDepthMetadata? depthMetadata = null)
     {
         _execution = execution;
         Bounds = bounds;
@@ -43,6 +44,7 @@ public sealed class OpaqueRenderDescription
         SupportsDirectOpacity = supportsDirectOpacity;
         HasDirectReplayMaterializationContract = hasDirectReplayMaterializationContract;
         DirectReplayAtExactIntegerReduction = directReplayAtExactIntegerReduction;
+        DepthMetadata = depthMetadata;
     }
 
     public OpaqueRenderBoundsContract Bounds { get; }
@@ -82,6 +84,8 @@ public sealed class OpaqueRenderDescription
     internal bool HasDirectReplayMaterializationContract { get; }
 
     internal bool DirectReplayAtExactIntegerReduction { get; }
+
+    internal SceneDepthMetadata? DepthMetadata { get; }
 
     internal void ThrowIfIncompatible(OpaqueRenderTopology topology, string parameterName)
     {
@@ -308,7 +312,8 @@ public sealed class OpaqueRenderDescription
         RenderValueCardinality valueCardinality,
         RenderScaleContract scale,
         RenderDeviceGridSensitivity deviceGridSensitivity,
-        IReadOnlyList<RenderResource>? resources = null)
+        IReadOnlyList<RenderResource>? resources = null,
+        SceneDepthMetadata? depthMetadata = null)
         where TState : notnull
     {
         if (backendBoundary == RenderBackendBoundary.None || !Enum.IsDefined(backendBoundary))
@@ -342,7 +347,8 @@ public sealed class OpaqueRenderDescription
             BindInternalResources(resources),
             backendBoundary,
             directReplay: null,
-            supportsDirectDstOut: false);
+            supportsDirectDstOut: false,
+            depthMetadata: depthMetadata);
     }
 
     /// <summary>Binds an engine source's direct-replay callback to one recording's state.</summary>

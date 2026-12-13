@@ -210,13 +210,15 @@ internal sealed class RenderRequestCompiler
                 new RenderCacheDeviceContextIdentity(request, request),
                 allowPersistentLookup: false,
                 allowCapturePublication: false);
+        IReadOnlySet<RenderFragmentReference> depthRequiredFragments = ComputeDepthRequiredFragments(graph);
         RenderCachePlanningResult cachePlanning = new RenderCacheResolver().Resolve(
             request,
             graph,
             regions,
             roots,
             cacheContext,
-            _renderCacheLookup);
+            _renderCacheLookup,
+            depthRequiredFragments);
         IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands =
             cachePlanning.MaterializationDemands;
         IReadOnlySet<RenderFragmentReference> previewDropEligibleMaterializations =
@@ -281,8 +283,38 @@ internal sealed class RenderRequestCompiler
             targetDependencies,
             cacheResolution,
             executionPlan,
-            nested.MoveToImmutable());
+            nested.MoveToImmutable(),
+            depthRequiredFragments);
     }
+
+    private static IReadOnlySet<RenderFragmentReference> ComputeDepthRequiredFragments(RecordedRenderGraph graph)
+    {
+        ImmutableArray<RenderFragmentReference> fragments = graph.Fragments;
+        HashSet<RenderFragmentReference>? required = null;
+        for (int i = fragments.Length - 1; i >= 0; i--)
+        {
+            RenderFragmentReference fragment = fragments[i];
+            if (fragment.RequestsDepth)
+            {
+                if (fragment.Inputs.Length > 0 && fragment.Inputs[0].DepthMetadata.HasValue)
+                    (required ??= new(ReferenceEqualityComparer.Instance)).Add(fragment.Inputs[0]);
+            }
+
+            if (required is not null && required.Contains(fragment))
+            {
+                foreach (RenderFragmentReference input in fragment.Inputs)
+                {
+                    if (input.DepthMetadata.HasValue)
+                        required.Add(input);
+                }
+            }
+        }
+
+        return required ?? (IReadOnlySet<RenderFragmentReference>)s_emptyDepthRequired;
+    }
+
+    private static readonly HashSet<RenderFragmentReference> s_emptyDepthRequired =
+        new(ReferenceEqualityComparer.Instance);
 
     private readonly record struct ResolvedMetadataEntry(
         ImmutableArray<RenderFragmentReference> Roots,

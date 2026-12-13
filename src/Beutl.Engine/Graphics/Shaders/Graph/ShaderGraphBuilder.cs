@@ -19,6 +19,8 @@ public sealed partial class ShaderGraphBuilder
     private bool _sealed;
     private bool _recordingPass;
     private int _externalImages;
+    private ShaderImage? _sceneDepth;
+    private bool _preservesDepth;
 
     private ShaderGraphBuilder()
     {
@@ -46,7 +48,8 @@ public sealed partial class ShaderGraphBuilder
                     output.Image, output.Color, ColorEncoding.LinearPremultiplied);
                 output = new(output.Image, output.Color, converted);
             }
-            return new ShaderGraphDescription([.. builder._resources], [.. builder._passes], output);
+            return new ShaderGraphDescription([.. builder._resources], [.. builder._passes], output,
+                builder._sceneDepth?.Id ?? -1, builder._preservesDepth);
         }
         finally
         {
@@ -67,6 +70,33 @@ public sealed partial class ShaderGraphBuilder
         };
         _resources.Add(image);
         return image;
+    }
+
+    /// <summary>
+    /// Declares the read-only linear scene depth (<see cref="TextureFormat.R32Float"/>) supplied alongside
+    /// <see cref="Source"/> when rendered downstream of a 3D scene (<c>0.0</c> encodes far-plane clear / background).
+    /// </summary>
+    public ShaderImage SceneDepth(string name = "scene-depth")
+    {
+        EnsureRecording();
+        if (_sceneDepth is not null)
+            return _sceneDepth;
+
+        AddName(_resourceNames, name);
+        var image = new ShaderImage(this, _resources.Count, name, TextureFormat.R32Float, null, null, 0, 1)
+        {
+            IsSceneDepth = true,
+        };
+        _resources.Add(image);
+        _sceneDepth = image;
+        return image;
+    }
+
+    /// <summary>Declares that this graph does not alter scene geometry so upstream depth can propagate through it.</summary>
+    public void PreserveDepth()
+    {
+        EnsureRecording();
+        _preservesDepth = true;
     }
 
     /// <summary>Declares an image with the logical bounds of another image, optionally expanded on all sides.</summary>

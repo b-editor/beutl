@@ -16,12 +16,18 @@ internal sealed class ShaderGraphRegions
     /// which leaves images that can hold part of their bounds with next to nothing.</param>
     /// <param name="externalFrames">Where a render's other pictures were rasterized; left out, as the source was.</param>
     public ShaderGraphRegions(ShaderGraphDescription graph, ShaderImageFrame source, float scale,
-        Vector gridOffset, Rect requiredOutput, IReadOnlyList<ShaderImageFrame>? externalFrames = null)
+        Vector gridOffset, Rect requiredOutput, IReadOnlyList<ShaderImageFrame>? externalFrames = null,
+        ShaderImageFrame? sceneDepthFrame = null)
     {
         Frames.Add(0, source);
         foreach (ShaderImage image in graph.Resources.OfType<ShaderImage>())
         {
             if (image.Id == 0 || graph.LastUses[image.Id] < 0) continue;
+            if (image.IsSceneDepth)
+            {
+                Frames.Add(image.Id, sceneDepthFrame ?? source);
+                continue;
+            }
             if (image.ExternalIndex >= 0)
             {
                 Frames.Add(image.Id, externalFrames?[image.ExternalIndex] ?? source);

@@ -141,7 +141,8 @@ internal static class ShaderGraphExecutor
     /// the boundary conversion would copy it texel for texel and nothing else reads or partly writes it.</summary>
     private static bool RendersIntoOutput(ShaderGraphDescription graph, ShaderGraphRegions regions,
         ReadOnlySpan<Vector4> mapping, VulkanTexture2D output, ImageUsageFlags usage, ITexture2D source,
-        IReadOnlyList<(ITexture2D Texture, ShaderImageFrame Frame)>? externalImages)
+        IReadOnlyList<(ITexture2D Texture, ShaderImageFrame Frame)>? externalImages,
+        (ITexture2D Texture, ShaderImageFrame Frame)? sceneDepth)
     {
         ShaderImage selected = graph.Output.RenderingImage;
         if (selected.IsInput || selected.IsView || !selected.IsAttachment || selected.Format != TextureFormat.RGBA16Float
@@ -149,7 +150,9 @@ internal static class ShaderGraphExecutor
             || mapping[0] != mapping[1] || regions.Frames[selected.Id].PixelSize != new PixelSize(output.Width, output.Height))
             return false;
         // The copy wrote the output after the passes' last read of every picture; a pass writing it may not.
-        if (IsOutput(source) || externalImages?.Any(image => IsOutput(image.Texture)) == true)
+        if (IsOutput(source)
+            || (sceneDepth is { } depthInput && IsOutput(depthInput.Texture))
+            || externalImages?.Any(image => IsOutput(image.Texture)) == true)
             return false;
         bool written = false;
         for (int index = 0; index < graph.Passes.Length; index++)
@@ -186,7 +189,8 @@ internal static class ShaderGraphExecutor
     /// <param name="externalImages">The pictures the graph declared besides the source, in that order.</param>
     public static ShaderGraphExecutionStatistics Execute(ShaderGraphDescription graph, ITexture2D source, ShaderImageFrame sourceFrame,
         ITexture2D output, float scale, Vector gridOffset, ShaderGraphProgramAcquirer acquireProgram, Rect? requiredOutput = null,
-        ShaderGraphImagePool? retainedImages = null, IReadOnlyList<(ITexture2D Texture, ShaderImageFrame Frame)>? externalImages = null)
+        ShaderGraphImagePool? retainedImages = null, IReadOnlyList<(ITexture2D Texture, ShaderImageFrame Frame)>? externalImages = null,
+        (ITexture2D Texture, ShaderImageFrame Frame)? sceneDepth = null)
     {
         VulkanContext context = GLSLFilterPipeline.TryResolveVulkan(GraphicsContextFactory.SharedContext)
             ?? throw new NotSupportedException("Shader graphs require a Vulkan rendering context.");
@@ -199,7 +203,8 @@ internal static class ShaderGraphExecutor
         var programs = new ShaderGraphPipeline?[graph.Passes.Length];
         Rect outputBounds = requiredOutput ?? graph.TransformBounds(sourceFrame.Bounds, sourceFrame.ReferenceBounds);
         var regions = new ShaderGraphRegions(graph, sourceFrame, scale, gridOffset, outputBounds,
-            externalImages?.Select(static image => image.Frame).ToArray());
+            externalImages?.Select(static image => image.Frame).ToArray(),
+            sceneDepth?.Frame);
         Dictionary<int, ShaderImageFrame> frames = regions.Frames;
         var descriptions = new Dictionary<int, ImageDescription>();
         ShaderGraphParameters? parameters = null;
@@ -266,7 +271,7 @@ internal static class ShaderGraphExecutor
                     outputPixels.Width / scale, outputPixels.Height / scale),
             ];
             direct = RendersIntoOutput(graph, regions, mapping, context.RequireOwned<VulkanTexture2D>(output, nameof(output)),
-                usages[selected.Id], source, externalImages);
+                usages[selected.Id], source, externalImages, sceneDepth);
             ShaderPassDescription? copy = null;
             ProgramCacheLease<ShaderGraphPipeline>? copyLease = null;
             if (direct)
@@ -282,6 +287,12 @@ internal static class ShaderGraphExecutor
             parameters = ShaderGraphParameters.Create(context, graph, frames, retainedImages);
 
             BindInput((ShaderImage)graph.Resources[0], source);
+            if (graph.SceneDepthImageId >= 0 && descriptions.ContainsKey(graph.SceneDepthImageId))
+            {
+                ITexture2D depthTexture = sceneDepth?.Texture
+                    ?? throw new InvalidOperationException("The shader graph requires a scene depth texture.");
+                BindInput((ShaderImage)graph.Resources[graph.SceneDepthImageId], depthTexture);
+            }
             foreach (ShaderImage external in graph.Resources.OfType<ShaderImage>())
             {
                 if (external.ExternalIndex >= 0 && descriptions.ContainsKey(external.Id))

@@ -400,6 +400,39 @@ public sealed partial class RenderNodeContext
     /// <see cref="TryCalculateInputBounds"/> when the node must instead know whether concrete metadata exists at
     /// all.
     /// </remarks>
+    /// <summary>Gets whether any current input carries a linear scene depth channel from a 3D scene.</summary>
+    public bool HasInputDepth => TryGetInputDepthMetadata(out _);
+
+    /// <summary>Gets the depth metadata attached to the first depth-carrying input, if any.</summary>
+    public bool TryGetInputDepthMetadata(out SceneDepthMetadata metadata)
+    {
+        NodeRecordingTransaction transaction = GetTransaction();
+        for (int index = 0; index < _inputs.Length; index++)
+        {
+            if (transaction.GetReference(_inputs[index]).DepthMetadata is { } depth)
+            {
+                metadata = depth;
+                return true;
+            }
+        }
+
+        metadata = default;
+        return false;
+    }
+
+    /// <summary>Gets the depth metadata attached to <paramref name="fragment"/>, if any.</summary>
+    public bool TryGetDepthMetadata(RenderFragmentHandle fragment, out SceneDepthMetadata metadata)
+    {
+        if (GetTransaction().GetReference(fragment).DepthMetadata is { } depth)
+        {
+            metadata = depth;
+            return true;
+        }
+
+        metadata = default;
+        return false;
+    }
+
     public RenderFragmentMetadata GetRecordedMetadataHint(RenderFragmentHandle fragment)
     {
         RenderFragmentReference reference = GetTransaction().GetReference(fragment);

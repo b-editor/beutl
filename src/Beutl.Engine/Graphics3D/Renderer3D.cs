@@ -32,6 +32,8 @@ internal sealed class Renderer3D : IRenderer3D
 
     private bool _hasRenderedDepth;
     private bool _hasResolvedDepth;
+    private bool _hasExportedDepth;
+    private bool _hasGizmoOverlay;
     private (int MaxSampleCount, Exception Failure)? _pendingDepthResolveFallback;
     private Camera3D.Resource? _lastCamera;
     private IReadOnlyList<Object3D.Resource>? _lastObjects;
@@ -155,6 +157,8 @@ internal sealed class Renderer3D : IRenderer3D
             _viewport = null;
             _hasRenderedDepth = false;
             _hasResolvedDepth = false;
+            _hasExportedDepth = false;
+            _hasGizmoOverlay = false;
             _pendingDepthResolveFallback = null;
             Width = 0;
             Height = 0;
@@ -212,6 +216,8 @@ internal sealed class Renderer3D : IRenderer3D
         LastSampleAllocationFailure = sampleAllocationFailure;
         _hasRenderedDepth = false;
         _hasResolvedDepth = false;
+        _hasExportedDepth = false;
+        _hasGizmoOverlay = false;
         _pendingDepthResolveFallback = null;
 
         RenderNode3D.DisposeResources([oldViewport, oldShadows]);
@@ -256,11 +262,29 @@ internal sealed class Renderer3D : IRenderer3D
         Object3D.Resource? gizmoTarget,
         GizmoMode gizmoMode,
         Skybox3D.Resource? skybox)
+        => Render(compositionContext, camera, objects, lights, backgroundColor, ambientColor,
+            ambientIntensity, gizmoTarget, gizmoMode, skybox, exportDepth: false, separateGizmoOverlay: false);
+
+    public void Render(
+        CompositionContext compositionContext,
+        Camera3D.Resource camera,
+        IReadOnlyList<Object3D.Resource> objects,
+        IReadOnlyList<Light3D.Resource> lights,
+        Color backgroundColor,
+        Color ambientColor,
+        float ambientIntensity,
+        Object3D.Resource? gizmoTarget,
+        GizmoMode gizmoMode,
+        Skybox3D.Resource? skybox,
+        bool exportDepth,
+        bool separateGizmoOverlay = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         _hasRenderedDepth = false;
         _hasResolvedDepth = false;
+        _hasExportedDepth = false;
+        _hasGizmoOverlay = false;
         if (_viewport is not { } viewport || _shadowManager == null)
             return;
 
@@ -307,7 +331,35 @@ internal sealed class Renderer3D : IRenderer3D
                 ambientColor, ambientIntensity, aspectRatio, SurfaceDensity);
         }
 
-        if (gizmoTarget != null && gizmoMode != GizmoMode.None)
+        if (exportDepth)
+        {
+            try
+            {
+                viewport.ExportDepth(camera, aspectRatio, transparentObjects, compositionContext, SurfaceDensity);
+                _hasExportedDepth = true;
+            }
+            catch (Exception failure) when (SampleCount > 1 && viewport.DepthExport == null)
+            {
+                StepDownForDepthResolve(SampleCount / 2, LastSampleAllocationFailure ?? failure);
+                Render(
+                    compositionContext,
+                    camera,
+                    objects,
+                    lights,
+                    backgroundColor,
+                    ambientColor,
+                    ambientIntensity,
+                    gizmoTarget,
+                    gizmoMode,
+                    skybox,
+                    exportDepth,
+                    separateGizmoOverlay);
+                return;
+            }
+        }
+
+        bool hasGizmo = gizmoTarget != null && gizmoMode != GizmoMode.None;
+        if (hasGizmo)
         {
             // Snapshot scene depth before GizmoPass clears Geometry.DepthTexture for its handles.
             try
@@ -328,17 +380,22 @@ internal sealed class Renderer3D : IRenderer3D
                     ambientIntensity,
                     gizmoTarget,
                     gizmoMode,
-                    skybox);
+                    skybox,
+                    exportDepth,
+                    separateGizmoOverlay);
                 return;
             }
 
-            viewport.Gizmo.Execute(
-                camera,
-                gizmoTarget,
-                GetWorldPosition(objects, gizmoTarget),
-                GetWorldOrientation(objects, gizmoTarget),
-                gizmoMode,
-                aspectRatio);
+            if (!separateGizmoOverlay)
+            {
+                viewport.Gizmo.Execute(
+                    camera,
+                    gizmoTarget,
+                    GetWorldPosition(objects, gizmoTarget!),
+                    GetWorldOrientation(objects, gizmoTarget!),
+                    gizmoMode,
+                    aspectRatio);
+            }
         }
 
         viewport.Lighting.OutputTexture!.PrepareForSampling();
@@ -346,6 +403,24 @@ internal sealed class Renderer3D : IRenderer3D
         viewport.Flip.PrepareForSampling();
 
         _context.CopyTexture(viewport.Flip.OutputTexture!, viewport.Output);
+
+        if (hasGizmo && separateGizmoOverlay)
+        {
+            viewport.Gizmo.Execute(
+                camera,
+                gizmoTarget,
+                GetWorldPosition(objects, gizmoTarget!),
+                GetWorldOrientation(objects, gizmoTarget!),
+                gizmoMode,
+                aspectRatio,
+                clearColor: true);
+            viewport.Lighting.OutputTexture!.PrepareForSampling();
+            viewport.Flip.Execute();
+            viewport.Flip.PrepareForSampling();
+            _context.CopyTexture(viewport.Flip.OutputTexture!, viewport.EnsureGizmoOutput());
+            _hasGizmoOverlay = true;
+        }
+
         _hasRenderedDepth = true;
     }
 
@@ -554,6 +629,18 @@ internal sealed class Renderer3D : IRenderer3D
         return output?.CreateSkiaSurface();
     }
 
+    internal ITexture2D? ExportedDepthTexture => _hasExportedDepth ? _viewport?.DepthExport?.OutputTexture : null;
+
+    internal SKSurface? CreateGizmoOverlaySkiaSurface()
+    {
+        if (!_hasGizmoOverlay)
+            return null;
+
+        ITexture2D? output = _viewport?.GizmoOutput;
+        output?.PrepareForSkiaSampling(requireCompletion: false);
+        return output?.CreateSkiaSurface();
+    }
+
     internal bool TryCopyDepth(Span<float> destination, out PixelSize size)
     {
         size = default;
@@ -665,6 +752,8 @@ internal sealed class Renderer3D : IRenderer3D
         public GizmoPass Gizmo { get; private set; } = null!;
         public FlipPass Flip { get; private set; } = null!;
         public DepthResolvePass? DepthResolve { get; private set; }
+        public DepthExportPass? DepthExport { get; private set; }
+        public ITexture2D? GizmoOutput { get; private set; }
         public ITexture2D Output { get; private set; } = null!;
 
         public void Initialize(int width, int height, int sampleCount, bool allocateDepthResolve = false)
@@ -722,6 +811,41 @@ internal sealed class Renderer3D : IRenderer3D
             return pass.OutputTexture!;
         }
 
+        private DepthExportPass EnsureDepthExport()
+        {
+            if (DepthExport != null)
+                return DepthExport;
+
+            var pass = new DepthExportPass(context, compiler, Geometry.DepthTexture!);
+            try
+            {
+                pass.Initialize(Output.Width, Output.Height);
+            }
+            catch
+            {
+                pass.Dispose();
+                throw;
+            }
+
+            DepthExport = pass;
+            return pass;
+        }
+
+        public ITexture2D ExportDepth(
+            Camera3D.Resource camera,
+            float aspectRatio,
+            IReadOnlyList<TransparentObjectEntry> transparentObjects,
+            CompositionContext compositionContext,
+            float surfaceDensity)
+        {
+            DepthExportPass pass = EnsureDepthExport();
+            pass.Execute(camera, aspectRatio, transparentObjects, compositionContext, surfaceDensity);
+            return pass.OutputTexture!;
+        }
+
+        public ITexture2D EnsureGizmoOutput()
+            => GizmoOutput ??= context.CreateTexture2D(Output.Width, Output.Height, TextureFormat.RGBA16Float);
+
         public bool HasSkyboxTarget => _skybox != null;
 
         public void EnsureSkyboxTarget()
@@ -751,7 +875,7 @@ internal sealed class Renderer3D : IRenderer3D
 
         public void Dispose()
         {
-            RenderNode3D.DisposeResources([Flip, DepthResolve, Gizmo, Transparent, Lighting, _skybox, Geometry, Output]);
+            RenderNode3D.DisposeResources([Flip, DepthResolve, DepthExport, Gizmo, Transparent, Lighting, _skybox, Geometry, GizmoOutput, Output]);
         }
     }
 }

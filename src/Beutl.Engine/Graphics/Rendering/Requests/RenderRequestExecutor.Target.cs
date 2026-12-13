@@ -221,7 +221,8 @@ internal sealed partial class RenderRequestExecutor
                     requiresRasterApron: true)
                 .Value;
             EffectiveScale scale = EffectiveScale.At(density);
-            if (!fragment.ValueCardinality.Equals(RenderValueCardinality.Single))
+            if (!fragment.ValueCardinality.Equals(RenderValueCardinality.Single)
+                || (_depthRequiredFragments.Contains(fragment) && fragment.Inputs[0].DepthMetadata.HasValue))
                 return MaterializeValueReplayParts(fragment, currentTarget, scale, requestedScale ?? scale, requiredRegion);
 
             PixelRect deviceBounds = RenderScaleUtilities.AddRasterApron(
@@ -284,6 +285,29 @@ internal sealed partial class RenderRequestExecutor
                     using var canvas = CreateValueCanvas(output);
                     using (canvas.PushTransform(output.RasterAlignmentTransform))
                         ExecuteTargetScope(fragment, canvas, callerScale, input);
+
+                    if (_depthRequiredFragments.Contains(fragment) && input.Depth is { } sourceDepth)
+                    {
+                        Matrix transform = description.ResolvedTransform ?? Matrix.Identity;
+                        var dstFrame = new Shaders.ShaderImageFrame(
+                            output.CompleteBounds,
+                            output.RasterBounds,
+                            output.DeviceBounds.Size,
+                            output.EffectiveScale.Value);
+                        if (transform.IsIdentity
+                            && sourceDepth.Frame.PixelSize == dstFrame.PixelSize
+                            && sourceDepth.Frame.RasterBounds == dstFrame.RasterBounds
+                            && sourceDepth.Frame.Scale == dstFrame.Scale)
+                        {
+                            output.AttachDepthCopy(sourceDepth);
+                        }
+                        else if (Backend.GraphicsContextFactory.SharedContext is { } gfx)
+                        {
+                            RenderDepthSnapshot? warped = DepthTransformPasses.Transform(gfx, sourceDepth, transform, dstFrame);
+                            if (warped is not null)
+                                output.SetDepth(warped);
+                        }
+                    }
                 }
 
                 results.CopyClippedTextAt(inputs.Count);
@@ -573,6 +597,8 @@ internal sealed partial class RenderRequestExecutor
                 deviceGridOffset,
                 allowPreviewDrop: _previewDropEligibleMaterializations.Contains(fragment));
             value.TextPart = GetReplayTextPart(fragment);
+            bool collectDepth = _depthRequiredFragments.Contains(fragment);
+            List<RenderDepthSnapshot>? layerDepths = collectDepth ? [] : null;
             bool succeeded = false;
             try
             {
@@ -580,7 +606,8 @@ internal sealed partial class RenderRequestExecutor
                 using (canvas.PushTransform(value.RasterAlignmentTransform))
                 {
                     ClipToLayerDomain(canvas, value);
-                    if (fragment.Inputs.Length == 1
+                    if (!collectDepth
+                        && fragment.Inputs.Length == 1
                         && IsMatchingTargetLayerScope(fragment.Inputs[0], canvas, domain))
                     {
                         // The finite Layer already provides the target-layer isolation surface.
@@ -597,7 +624,32 @@ internal sealed partial class RenderRequestExecutor
                         try
                         {
                             foreach (RenderFragmentReference input in fragment.Inputs)
-                                Replay(input, canvas);
+                            {
+                                if (collectDepth && input.DepthMetadata.HasValue && input.CanBeUsedAsValueInput)
+                                {
+                                    IReadOnlyList<MaterializedRenderValue> inputValues = Materialize(
+                                        input,
+                                        currentTarget,
+                                        input.EffectiveScale.IsUnbounded ? scale : null);
+                                    try
+                                    {
+                                        for (int idx = 0; idx < inputValues.Count; idx++)
+                                        {
+                                            if (inputValues[idx].Depth is { } inputDepth)
+                                                layerDepths!.Add(inputDepth.AddRef());
+                                        }
+                                        DrawValues(inputValues, canvas);
+                                    }
+                                    finally
+                                    {
+                                        CompleteFragmentUse(input);
+                                    }
+                                }
+                                else
+                                {
+                                    Replay(input, canvas);
+                                }
+                            }
                         }
                         finally
                         {
@@ -606,11 +658,28 @@ internal sealed partial class RenderRequestExecutor
                     }
                 }
 
+                if (layerDepths is { Count: > 0 } && Backend.GraphicsContextFactory.SharedContext is { } gfx)
+                {
+                    var dstFrame = new Shaders.ShaderImageFrame(
+                        value.CompleteBounds,
+                        value.RasterBounds,
+                        value.DeviceBounds.Size,
+                        value.EffectiveScale.Value);
+                    RenderDepthSnapshot? merged = DepthTransformPasses.Merge(gfx, layerDepths, dstFrame);
+                    if (merged is not null)
+                        value.SetDepth(merged);
+                }
+
                 succeeded = true;
                 return [value];
             }
             finally
             {
+                if (layerDepths is not null)
+                {
+                    foreach (RenderDepthSnapshot d in layerDepths)
+                        d.Dispose();
+                }
                 if (!succeeded)
                     ReleaseUnpublished(value);
             }

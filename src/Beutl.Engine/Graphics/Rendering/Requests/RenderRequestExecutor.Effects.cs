@@ -80,6 +80,9 @@ internal sealed partial class RenderRequestExecutor
                         }
                     }
 
+                    if (_depthRequiredFragments.Contains(fragment) && values.Count == 1 && values[0].Depth is not null)
+                        value.AttachDepthCopy(values[0].Depth);
+
                     succeeded = true;
                     return [value];
                 }

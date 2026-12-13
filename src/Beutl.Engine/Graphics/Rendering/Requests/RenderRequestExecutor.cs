@@ -335,6 +335,7 @@ internal sealed partial class RenderRequestExecutor
         private readonly RenderCacheResolution _cacheResolution;
         private readonly IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> _materializationDemands;
         private readonly IReadOnlySet<RenderFragmentReference> _previewDropEligibleMaterializations;
+        private readonly IReadOnlySet<RenderFragmentReference> _depthRequiredFragments;
         private readonly RenderTargetLeaseSession _targets;
         private readonly RenderCacheDeviceContextIdentity _programCacheContext;
         private readonly RenderProgramCaches _programCaches;
@@ -377,6 +378,7 @@ internal sealed partial class RenderRequestExecutor
             ImmutableArray<RenderFragmentReference> roots,
             IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
             IReadOnlySet<RenderFragmentReference> previewDropEligibleMaterializations,
+            IReadOnlySet<RenderFragmentReference> depthRequiredFragments,
             RenderCacheResolution cacheResolution,
             RenderTargetLeaseSession targets,
             RenderProgramCaches programCaches,
@@ -397,6 +399,8 @@ internal sealed partial class RenderRequestExecutor
                 ?? throw new ArgumentNullException(nameof(materializationDemands));
             _previewDropEligibleMaterializations = previewDropEligibleMaterializations
                 ?? throw new ArgumentNullException(nameof(previewDropEligibleMaterializations));
+            _depthRequiredFragments = depthRequiredFragments
+                ?? throw new ArgumentNullException(nameof(depthRequiredFragments));
             _targets = targets;
             _programCacheContext = targets.ProgramCacheDeviceContextIdentity;
             _programCaches = programCaches;
@@ -1003,6 +1007,32 @@ internal sealed partial class RenderRequestExecutor
 
         public TextPartTag? TextPart { get; set; }
 
+        public RenderDepthSnapshot? Depth { get; private set; }
+
+        /// <summary>Takes ownership of <paramref name="depth"/> (disposing any prior depth on this value).</summary>
+        public void SetDepth(RenderDepthSnapshot? depth)
+        {
+            if (ReferenceEquals(Depth, depth))
+                return;
+
+            Depth?.Dispose();
+            Depth = depth;
+        }
+
+        /// <summary>Attaches a ref-counted handle sharing <paramref name="depth"/>.</summary>
+        public void AttachDepthCopy(RenderDepthSnapshot? depth)
+        {
+            SetDepth(depth?.AddRef());
+        }
+
+        /// <summary>Detaches and returns the depth snapshot, transferring ownership to the caller.</summary>
+        public RenderDepthSnapshot? DetachDepth()
+        {
+            RenderDepthSnapshot? depth = Depth;
+            Depth = null;
+            return depth;
+        }
+
         public EffectiveScale EffectiveScale { get; }
 
         public PixelRect DeviceBounds { get; }
@@ -1047,6 +1077,8 @@ internal sealed partial class RenderRequestExecutor
 
         public void Dispose()
         {
+            Depth?.Dispose();
+            Depth = null;
             if (_effectTargetLease is not null)
                 _effectTargetLease.Dispose();
             else if (_lease is not null)

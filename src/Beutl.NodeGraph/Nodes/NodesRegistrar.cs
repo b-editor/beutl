@@ -66,6 +66,7 @@ public static class NodesRegistrar
             .Add<FilterEffectNode<StrokeEffect>>(GraphicsStrings.StrokeEffect)
             .Add<FilterEffectNode<Clipping>>(GraphicsStrings.Clipping)
             .Add<FilterEffectNode<DiagonalClipping>>(GraphicsStrings.DiagonalClipping)
+            .Add<FilterEffectNode<DepthMask>>(GraphicsStrings.DepthMask)
             .Add<FilterEffectNode<Dilate>>(GraphicsStrings.Dilate)
             .Add<FilterEffectNode<Erode>>(GraphicsStrings.Erode)
             .Add<FilterEffectNode<HighContrast>>(GraphicsStrings.HighContrast)

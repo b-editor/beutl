@@ -74,7 +74,8 @@ internal readonly record struct RenderScopeAmbientTransform(
                 ? RenderDeviceGridMapping.Preserved
                 : RenderDeviceGridMapping.Remapped,
             capturesBackingTarget,
-            ambientTransform: declaration);
+            ambientTransform: declaration,
+            resolvedTransform: effective);
     }
 
     private static void ExecuteTransform(TargetScopeSession session, Matrix transform)

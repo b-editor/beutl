@@ -57,6 +57,7 @@ internal sealed partial class RenderRequestExecutor
                         cached.DeviceGridOffset,
                         completeBounds: cached.CompleteBounds);
                     value.TextPart = cached.TextPart;
+                    value.AttachDepthCopy(cached.Depth);
                     _ownedValues.Add(value);
                     acquired.Add(value);
                 }
@@ -185,6 +186,7 @@ internal sealed partial class RenderRequestExecutor
             }
 
             capture.TextPart = source.TextPart;
+            capture.AttachDepthCopy(source.Depth);
             bool succeeded = false;
             try
             {
@@ -283,6 +285,7 @@ internal sealed partial class RenderRequestExecutor
                     {
                         CompleteBounds = value.CompleteBounds,
                         TextPart = value.TextPart,
+                        Depth = value.DetachDepth(),
                     });
                     _ownedValues.Remove(value);
                     RemoveCacheCaptureValue(value);

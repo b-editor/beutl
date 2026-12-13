@@ -39,6 +39,30 @@ public sealed partial class Bloom : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Bloom_PreserveAlpha), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> PreserveAlpha { get; } = Property.CreateAnimatable(false);
 
+    /// <summary>Weights extracted highlights by 3D scene depth when applied to a 3D scene.</summary>
+    [Display(Name = nameof(GraphicsStrings.Bloom_UseDepth), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bloom_Depth))]
+    public IExpressionProperty<bool> UseDepth { get; } = Property.CreateAnimatable(false);
+
+    [Display(Name = nameof(GraphicsStrings.Bloom_DepthNear), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bloom_Depth))]
+    [Range(0, float.MaxValue), NumberStep(10, 1)]
+    public IExpressionProperty<float> DepthNear { get; } = Property.CreateAnimatable(0f);
+
+    [Display(Name = nameof(GraphicsStrings.Bloom_DepthFar), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bloom_Depth))]
+    [Range(0, float.MaxValue), NumberStep(10, 1)]
+    public IExpressionProperty<float> DepthFar { get; } = Property.CreateAnimatable(2000f);
+
+    [Display(Name = nameof(GraphicsStrings.Bloom_DepthFalloff), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bloom_Depth))]
+    [Range(0, float.MaxValue), NumberStep(10, 1)]
+    public IExpressionProperty<float> DepthFalloff { get; } = Property.CreateAnimatable(200f);
+
+    [Display(Name = nameof(GraphicsStrings.Bloom_InvertDepth), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bloom_Depth))]
+    public IExpressionProperty<bool> InvertDepth { get; } = Property.CreateAnimatable(false);
+
     public new partial class Resource
     {
         protected override void ApplyTo(FilterEffectContext context)
@@ -47,14 +71,29 @@ public sealed partial class Bloom : FilterEffect
                 || !float.IsFinite(SoftKnee) || !float.IsFinite(Intensity) || Intensity <= 0)
                 return;
 
+            bool useDepth = UseDepth && context.HasDepth
+                && float.IsFinite(DepthNear) && float.IsFinite(DepthFar) && float.IsFinite(DepthFalloff);
+
             context.ShaderGraph((Radius, Threshold, SoftKnee: Math.Clamp(SoftKnee, 0, 100) / 100,
-                    Intensity, PreserveAlpha),
+                    Intensity, PreserveAlpha, useDepth, DepthNear, DepthFar, DepthFalloff, InvertDepth),
                 static (graph, values) =>
                 {
+                    graph.PreserveDepth();
                     ShaderImage bright = graph.Image2D("bright", graph.Source, padding: values.Radius);
                     ShaderImage mask = graph.Image2D("mask", bright, TextureFormat.R16Float);
                     ShaderImage output = graph.Image2D("output", graph.Source, padding: values.PreserveAlpha ? 0 : values.Radius);
-                    LightEffectPasses.ExtractHighlights(graph, graph.Source, bright, mask, values.Threshold, values.SoftKnee);
+                    if (values.useDepth)
+                    {
+                        ShaderImage sceneDepth = graph.SceneDepth();
+                        LightEffectPasses.ExtractHighlightsWithDepth(
+                            graph, graph.Source, sceneDepth, bright, mask,
+                            values.Threshold, values.SoftKnee,
+                            values.DepthNear, values.DepthFar, values.DepthFalloff, values.InvertDepth);
+                    }
+                    else
+                    {
+                        LightEffectPasses.ExtractHighlights(graph, graph.Source, bright, mask, values.Threshold, values.SoftKnee);
+                    }
                     ShaderImage glow = LightEffectPasses.GaussianBlur(graph, bright, values.Radius);
                     LightEffectPasses.Composite(graph, graph.Source, glow, mask, output, values.Intensity, values.PreserveAlpha);
                     return graph.Output(output);
