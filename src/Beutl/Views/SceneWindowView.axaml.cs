@@ -1,6 +1,5 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Services;
@@ -27,24 +26,7 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
         AddHandler(KeyUpEvent, TabSwitcherOverlay.HandleKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
         ((Avalonia.Controls.Primitives.PopupFlyoutBase)OpenNotificationsButton.Flyout!).Opening += OnNotificationsFlyoutOpening;
         if (MainView.UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS())
-        {
-            // The native menu bar has the menus, and the traffic lights take the left end.
-            WindowIcon.IsVisible = false;
-            MenuBar.IsVisible = false;
-            Titlebar.Height = WindowPlacement.TitleBarHeight;
-            Titlebar.ColumnDefinitions[0].MinWidth = 80;
-            NotificationPanel.Margin = new(0, WindowPlacement.TitleBarHeight + 8, 8, 0);
-            Titlebar.PointerPressed += (_, e) =>
-            {
-                if (TopLevel.GetTopLevel(this) is Window { WindowState: not WindowState.FullScreen } window)
-                {
-                    if (e.ClickCount == 2)
-                        WindowCommandHandlers.ToggleZoom(this);
-                    else
-                        window.BeginMoveDrag(e);
-                }
-            };
-        }
+            WindowTitleBarLayout.UseMacOSLayout(this, Titlebar, WindowIcon, MenuBar, NotificationPanel);
     }
 
     Panel INotificationHost.NotificationPanel => NotificationPanel;
@@ -103,20 +85,11 @@ public sealed partial class SceneWindowView : UserControl, INotificationHost
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        // As in the main window.
         if (TopLevel.GetTopLevel(this) is FAAppWindow window && !(MainView.UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS()))
-        {
-            // As in the main window: the title bar is part of the content, beside the caption buttons that Avalonia draws.
-            window.TitleBar.ExtendsContentIntoTitleBar = true;
-            Titlebar.Margin = new Thickness(0, 0, OperatingSystem.IsWindows() ? 140 : 0, 0);
-            WindowDecorationProperties.SetElementRole(Titlebar, WindowDecorationsElementRole.TitleBar);
-            NotificationPanel.Margin = new(0, window.TitleBar.Height + 8, 8, 0);
-        }
+            WindowTitleBarLayout.ExtendIntoTitleBar(window, Titlebar, NotificationPanel);
     }
 
-    // With no notification there is nothing to show, so the bell opens no flyout.
     private void OnNotificationsFlyoutOpening(object? sender, EventArgs e)
-    {
-        if (HiddenNotificationPanel.Children.Count == 0 && e is System.ComponentModel.CancelEventArgs cancel)
-            cancel.Cancel = true;
-    }
+        => WindowTitleBarLayout.KeepEmptyFlyoutClosed(HiddenNotificationPanel, e);
 }

@@ -76,7 +76,7 @@ internal sealed class FloatingToolWindow : HostWindow
         {
             // Hiding a window hides those it owns and lets them go, so they are shown again with it.
             FloatingToolWindow[] owned = [.. OwnedWindows.OfType<FloatingToolWindow>().Where(static window => window.IsVisible)];
-            ShowWithoutActivating(() =>
+            MainWindows.ShowWithoutActivating(this, () =>
             {
                 Hide();
                 Show(host);
@@ -84,27 +84,12 @@ internal sealed class FloatingToolWindow : HostWindow
             foreach (FloatingToolWindow window in owned)
             {
                 if (!window.IsVisible)
-                    window.ShowWithoutActivating(() => window.Show(this));
+                    MainWindows.ShowWithoutActivating(window, () => window.Show(this));
             }
         }
 
         if (!ReferenceEquals(_menuHost, host))
             BuildNativeMenu();
-    }
-
-    // Shows the window without taking the keyboard from the one the user is in.
-    private void ShowWithoutActivating(Action show)
-    {
-        bool showActivated = ShowActivated;
-        SetCurrentValue(ShowActivatedProperty, false);
-        try
-        {
-            show();
-        }
-        finally
-        {
-            SetCurrentValue(ShowActivatedProperty, showActivated);
-        }
     }
 
     protected override void OnClosed(EventArgs e)
@@ -132,9 +117,7 @@ internal sealed class FloatingToolWindow : HostWindow
             // Keep the focus in the main window during keyboard tab switching. Avalonia clears Owner
             // on Hide; use the saved owner while the main DockControl is detached for the scene switch, unless the scene
             // has gone to another window meanwhile.
-            bool showActivated = ShowActivated;
-            SetCurrentValue(ShowActivatedProperty, false);
-            try
+            MainWindows.ShowWithoutActivating(this, () =>
             {
                 if (MainWindow is { IsVisible: true } host && !ReferenceEquals(host, _ownerBeforeHide))
                     Show(host);
@@ -142,11 +125,7 @@ internal sealed class FloatingToolWindow : HostWindow
                     Show(owner);
                 else
                     Show();
-            }
-            finally
-            {
-                SetCurrentValue(ShowActivatedProperty, showActivated);
-            }
+            });
         }
     }
 

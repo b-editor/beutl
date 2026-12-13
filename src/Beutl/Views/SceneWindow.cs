@@ -106,17 +106,7 @@ internal sealed class SceneWindow : FAAppWindow
             // With its project, without taking the keyboard from the main window, where the user has switched back to it. Only
             // one that has been on the screen: the first time, MainWindows shows it once it has placed it.
             case SceneInItsOwnWindowState.Shown when _shown && !IsVisible && PlatformImpl is not null:
-                bool showActivated = ShowActivated;
-                SetCurrentValue(ShowActivatedProperty, false);
-                try
-                {
-                    Show();
-                }
-                finally
-                {
-                    SetCurrentValue(ShowActivatedProperty, showActivated);
-                }
-
+                MainWindows.ShowWithoutActivating(this, Show);
                 break;
             case SceneInItsOwnWindowState.Hidden when IsVisible:
                 Hide();

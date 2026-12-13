@@ -118,7 +118,7 @@ internal static class ProjectViewState
         if (!entry.TryGetPropertyValueAsJsonValue("scene", out string? relativePath) || string.IsNullOrWhiteSpace(relativePath))
             return null;
 
-        string sceneFile = Path.GetFullPath(relativePath, Path.GetDirectoryName(projectFile)!);
+        string sceneFile = ToFullPath(projectFile, relativePath);
         // Without the whole of its bounds the window opens beside the main window, as one opened by the user does.
         if (!entry.TryGetPropertyValueAsJsonValue("x", out int x)
             || !entry.TryGetPropertyValueAsJsonValue("y", out int y)
@@ -141,6 +141,9 @@ internal static class ProjectViewState
     // Relative to the project, so the project still finds the scene after its folder moves.
     private static string ToRelativePath(string projectFile, string sceneFile)
         => Path.GetRelativePath(Path.GetDirectoryName(projectFile)!, sceneFile).Replace(Path.DirectorySeparatorChar, '/');
+
+    private static string ToFullPath(string projectFile, string relativePath)
+        => Path.GetFullPath(relativePath, Path.GetDirectoryName(projectFile)!);
 
     // Records whether the sidebar is open with the project, for the next time the project becomes active.
     internal static void SaveProjectListExpanded(string projectFile, bool expanded)
@@ -228,7 +231,7 @@ internal static class ProjectViewState
             return null;
         }
 
-        return Path.GetFullPath(relativePath, Path.GetDirectoryName(projectFile)!);
+        return ToFullPath(projectFile, relativePath);
     }
 
     // The scene to open the project on, or null when none was saved or the project no longer holds it.
@@ -240,16 +243,11 @@ internal static class ProjectViewState
         string projectFile = projectUri.LocalPath;
         try
         {
-            if (Read(projectFile) is not { } state
-                || !state.TryGetPropertyValueAsJsonValue(SelectedSceneKey, out string? relativePath)
-                || string.IsNullOrWhiteSpace(relativePath))
-            {
+            if (ReadSelectedSceneFile(projectFile) is not { } sceneFile)
                 return null;
-            }
 
             FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
-            string selected = paths.ResolveCanonicalPath(
-                Path.GetFullPath(relativePath, Path.GetDirectoryName(projectFile)!));
+            string selected = paths.ResolveCanonicalPath(sceneFile);
             return project.Items.FirstOrDefault(item => item.Uri is { IsFile: true } uri
                 && string.Equals(paths.ResolveCanonicalPath(uri.LocalPath), selected, StringComparison.Ordinal));
         }
