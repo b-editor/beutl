@@ -3,7 +3,9 @@ using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using Beutl.Extensions.FFmpeg;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.UnitTests.Extensions.FFmpeg;
 
@@ -146,6 +148,76 @@ public sealed class FFmpegInstallServiceReleaseTests
         {
             Requests.Add(request.RequestUri!.AbsoluteUri);
             return Task.FromResult(respond(request));
+        }
+    }
+}
+
+[TestFixture]
+public sealed class FFmpegInstallServiceLoggingTests
+{
+    private static readonly Regex s_anyZipRegex = new(@"^ffmpeg-.*\.zip$", RegexOptions.CultureInvariant);
+
+    [Test]
+    public async Task InstallFromBtbNBuilds_WhenGitHubApiThrowsHttpRequestException_LogsSingleWarningAndReportsDetail()
+    {
+        var entries = new List<(LogLevel Level, string Message)>();
+        var service = new FFmpegInstallService(new CapturingLogger(entries));
+        var progressMessages = new List<string>();
+        bool? completedResult = null;
+        service.ProgressTextChanged += progressMessages.Add;
+        service.Completed += success => completedResult = success;
+
+        using var client = new HttpClient(new ThrowingHandler(_ => new HttpRequestException("Name resolution failed")));
+
+        await service.InstallFromBtbNBuildsAsync(client, s_anyZipRegex);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(completedResult, Is.False);
+            Assert.That(entries.Count(e => e.Level >= LogLevel.Error), Is.EqualTo(0));
+            Assert.That(entries.Count(e => e.Level == LogLevel.Warning), Is.EqualTo(1));
+            Assert.That(progressMessages.Last(), Does.Contain("Name resolution failed"));
+        });
+    }
+
+    [Test]
+    public void InstallFromBtbNBuilds_WhenCanceledDuringReleaseFetch_PropagatesOperationCanceledException()
+    {
+        var entries = new List<(LogLevel Level, string Message)>();
+        var service = new FFmpegInstallService(new CapturingLogger(entries));
+        service.Cancel();
+
+        using var client = new HttpClient(new ThrowingHandler(ct =>
+        {
+            ct.ThrowIfCancellationRequested();
+            return new InvalidOperationException("Should have been canceled");
+        }));
+
+        Assert.CatchAsync<OperationCanceledException>(
+            () => service.InstallFromBtbNBuildsAsync(client, s_anyZipRegex));
+        Assert.That(entries.Any(e => e.Level >= LogLevel.Error), Is.False);
+    }
+
+    private sealed class ThrowingHandler(Func<CancellationToken, Exception> createException) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => throw createException(cancellationToken);
+    }
+
+    private sealed class CapturingLogger(List<(LogLevel Level, string Message)> entries) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            entries.Add((logLevel, formatter(state, exception)));
         }
     }
 }

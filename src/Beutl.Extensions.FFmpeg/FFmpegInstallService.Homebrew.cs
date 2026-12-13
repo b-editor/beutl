@@ -71,7 +71,10 @@ public partial class FFmpegInstallService
 
             if (process.ExitCode != 0)
             {
-                _logger.LogError("Homebrew installation failed: {Error}", error);
+                _logger.LogWarning(
+                    "Homebrew formula installation (ffmpeg@8) failed (exit code {ExitCode}): {Error}",
+                    process.ExitCode,
+                    error);
                 ProgressTextChanged?.Invoke(string.Format(Strings.Installation_failed, error));
                 Completed?.Invoke(false);
                 return;
@@ -232,7 +235,10 @@ public partial class FFmpegInstallService
 
             if (process.ExitCode != 0)
             {
-                _logger.LogError("Homebrew installation failed: {Error}", error);
+                _logger.LogWarning(
+                    "Homebrew script installation failed (exit code {ExitCode}): {Error}",
+                    process.ExitCode,
+                    error);
                 ProgressTextChanged?.Invoke(string.Format(Strings.Homebrew_installation_failed, error));
                 return null;
             }
@@ -250,9 +256,15 @@ public partial class FFmpegInstallService
 
             return brewPath;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to download Homebrew install script");
+            ProgressTextChanged?.Invoke(string.Format(Strings.Failed_to_install_Homebrew, ex.Message));
+            return null;
         }
         catch (Exception ex)
         {
