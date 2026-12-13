@@ -170,7 +170,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         var culture = CultureInfo.CurrentCulture;
         var uiCulture = CultureInfo.CurrentUICulture;
-        var callbacks = new AgentTurnCallbacks(
+        var callbacks = CreateCallbacks(
             entry => Dispatcher.UIThread.Post(() =>
             {
                 var previousCulture = CultureInfo.CurrentCulture;
@@ -186,12 +186,7 @@ internal sealed partial class AgentThreadController : AgentBindable
                     CultureInfo.CurrentCulture = previousCulture;
                     CultureInfo.CurrentUICulture = previousUiCulture;
                 }
-            }, DispatcherPriority.Normal),
-            ShowPermissionAsync, ShowQuestionAsync)
-        {
-            PermissionAnsweredElsewhere = ShowPermissionAnswer,
-            QuestionAnsweredElsewhere = ShowQuestionAnswer
-        };
+            }, DispatcherPriority.Normal));
         try
         {
             return await _host.CompactContextAsync(_project.ProjectPath, ThreadId, provider, callbacks, cancellationToken);
@@ -392,13 +387,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             Exception? failure = null;
             try
             {
-                var callbacks = new AgentTurnCallbacks(
-                    entry => EnqueueTimeline(turn, entry),
-                    ShowPermissionAsync, ShowQuestionAsync)
-                {
-                    PermissionAnsweredElsewhere = ShowPermissionAnswer,
-                    QuestionAnsweredElsewhere = ShowQuestionAnswer
-                };
+                var callbacks = CreateCallbacks(entry => EnqueueTimeline(turn, entry));
                 outcome = await _host.RunTurnAsync(message.Editor, _project.ProjectPath, message.Provider,
                     request, callbacks, cancellation.Token);
             }

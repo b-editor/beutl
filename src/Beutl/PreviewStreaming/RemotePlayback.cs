@@ -56,9 +56,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
         _changed = changed;
         _signal = signal;
         _acceptDataChannel = acceptDataChannel;
-        scene.Scene.Edited += OnSceneEdited;
-        scene.Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
-        scene.Scene.Duration.ValueChanged += OnDurationChanged;
+        Attach(scene.Scene);
         _loop = Task.Run(RunAsync);
     }
 
@@ -85,12 +83,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
         {
             if (!ReferenceEquals(scene.Scene, _scene.Scene))
             {
-                _scene.Scene.Edited -= OnSceneEdited;
-                _scene.Scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
-                _scene.Scene.Duration.ValueChanged -= OnDurationChanged;
-                scene.Scene.Edited += OnSceneEdited;
-                scene.Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
-                scene.Scene.Duration.ValueChanged += OnDurationChanged;
+                Detach(_scene.Scene);
+                Attach(scene.Scene);
                 _playing = false;
                 _anchor = MediaTime.Zero;
                 _playbackId++;
@@ -310,6 +304,20 @@ internal sealed class RemotePlayback : IAsyncDisposable
         return state;
     }
 
+    private void Attach(Scene scene)
+    {
+        scene.Edited += OnSceneEdited;
+        scene.FrameSize.ValueChanged += OnFrameSizeChanged;
+        scene.Duration.ValueChanged += OnDurationChanged;
+    }
+
+    private void Detach(Scene scene)
+    {
+        scene.Edited -= OnSceneEdited;
+        scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
+        scene.Duration.ValueChanged -= OnDurationChanged;
+    }
+
     private void OnSceneEdited(object? sender, EventArgs e)
     {
         // The picture a paused stream shows changed; a playing one renders its next frame anyway.
@@ -351,7 +359,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
             _playing,
             PositionLocked().ToSeconds(),
             scene.Duration.Value.ToSeconds(),
-            $"{rate.Numerator}/{rate.Denominator}",
+            Beutl.Services.RemoteProjectCatalog.RateText(rate),
             _resolution,
             [.. Enum.GetValues<RemotePlaybackResolution>().Select(choice =>
             {
@@ -382,10 +390,13 @@ internal sealed class RemotePlayback : IAsyncDisposable
             var last = LastFrameLocked();
             return _anchor > last ? last : _anchor;
         }
-        var position = _anchor + MediaTime.FromSeconds((_clock.Elapsed - _anchorClock).TotalSeconds);
+        var position = PlayedLocked();
         var end = LastFrameLocked();
         return position > end ? end : position;
     }
+
+    // The playing playhead, not yet clamped to the last frame.
+    private MediaTime PlayedLocked() => _anchor + MediaTime.FromSeconds((_clock.Elapsed - _anchorClock).TotalSeconds);
 
     private void PauseLocked()
     {
@@ -431,10 +442,11 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     scene = _scene;
                     playing = _playing;
                     var position = PositionLocked();
-                    if (playing && _anchor + MediaTime.FromSeconds((_clock.Elapsed - _anchorClock).TotalSeconds) > LastFrameLocked())
+                    var last = LastFrameLocked();
+                    if (playing && PlayedLocked() > last)
                     {
                         // The end of the scene pauses on its last frame, as the desktop's player stops there.
-                        _anchor = LastFrameLocked();
+                        _anchor = last;
                         _playing = playing = false;
                         _playbackId++;
                         ended = true;
@@ -527,9 +539,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
             _server = null;
             scene = _scene.Scene;
         }
-        scene.Edited -= OnSceneEdited;
-        scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
-        scene.Duration.ValueChanged -= OnDurationChanged;
+        Detach(scene);
         _stop.Cancel();
         try { await _loop.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "A phone's playback did not stop cleanly."); }

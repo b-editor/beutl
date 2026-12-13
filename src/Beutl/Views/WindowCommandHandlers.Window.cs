@@ -1,6 +1,5 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
-using Beutl.Helpers;
 using Beutl.Pages;
 using Beutl.ViewModels;
 using Beutl.Views.Tutorial;
@@ -28,13 +27,7 @@ internal sealed partial class WindowCommandHandlers
     private async Task ShowSettingsDialogAsync(Action<SettingsDialogViewModel> navigate)
     {
         if (TopLevel.GetTopLevel(_view) is Window window)
-        {
-            using var dialogViewModel = _main.CreateSettingsDialog();
-            var dialog = new SettingsDialog { DataContext = dialogViewModel };
-            HostServices.CopyFrom(dialog, window);
-            navigate(dialogViewModel);
-            await dialog.ShowDialog(window);
-        }
+            await SettingsDialog.ShowNewAsync(window, _main.CreateSettingsDialog, navigate);
     }
 
     // An open dialog keeps its page.

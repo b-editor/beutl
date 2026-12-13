@@ -145,7 +145,7 @@ public sealed partial class AgentEditFollower(EditorService editorService, AiAge
     // changed for when the user switches to it.
     private bool CanNavigate(EditViewModel editor)
         => IsEnabled && !editor.IsDisposingOrDisposed && editor.IsEnabled.Value
-           && editorService.TabItems.Any(item => ReferenceEquals(item.Context.Value, editor));
+           && AgentRequestEditor.IsShown(editorService, editor);
 
     private EditViewModel? FindEditor(Guid sceneId)
         => editorService.TabItems

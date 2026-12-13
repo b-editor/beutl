@@ -29,15 +29,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         TimelineAutoScrollMode = SettingBinding.Bind(
             config.TimelineAutoScrollMode, v => (int)v, index => (TimelineAutoScrollMode)index, _disposables);
 
-        TimeDisplayFormat = SettingBinding.Bind(
-            config.TimeDisplayFormat.GetObservable().Select(v => (int)v),
-            index =>
-            {
-                // The -1 of a transient no-selection is no format.
-                if (Enum.IsDefined((TimeDisplayFormat)index))
-                    config.TimeDisplayFormat.Value = (TimeDisplayFormat)index;
-            },
-            _disposables);
+        TimeDisplayFormat = SettingBinding.BindIndex(config.TimeDisplayFormat, _disposables);
     }
 
     public ReactiveProperty<bool> AutoAdjustSceneDuration { get; }

@@ -1,6 +1,5 @@
 ﻿using System.Runtime.Versioning;
 using System.Text;
-using Avalonia.Platform;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
 
@@ -93,13 +92,7 @@ internal sealed class LinuxAppIconIntegration : IAppIconPlatformIntegration
     private byte[] LightIcon => _lightIcon!;
 
     // The 256 px light tile, the size of the icon that the Flatpak exports.
-    internal static byte[] LoadLightIcon()
-    {
-        using Stream stream = AssetLoader.Open(new Uri("avares://Beutl.Controls/Assets/logo-light.png"));
-        using var memory = new MemoryStream();
-        stream.CopyTo(memory);
-        return memory.ToArray();
-    }
+    internal static byte[] LoadLightIcon() => AppIconAssets.ReadAllBytes(AppIconAssets.LightTile);
 
     public void Apply(AppIconVariant icon)
     {

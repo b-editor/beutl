@@ -22,7 +22,6 @@ internal static class EffectTargetAllocation
         PixelRect deviceBounds,
         Vector deviceGridOffset,
         bool preserveImperativeRasterPlacement = false,
-        bool preferLease = false,
         bool clearContents = true)
     {
         if (leaseSession is not null)

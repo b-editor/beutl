@@ -108,12 +108,12 @@ public sealed class RemoteHost : IAsyncDisposable
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            await CloseAsync(link, transport).ConfigureAwait(false);
+            await RemoteLink.DisposeEitherAsync(link, transport).ConfigureAwait(false);
             throw new RemoteProtocolException("The handshake timed out.");
         }
         catch
         {
-            await CloseAsync(link, transport).ConfigureAwait(false);
+            await RemoteLink.DisposeEitherAsync(link, transport).ConfigureAwait(false);
             throw;
         }
     }
@@ -209,11 +209,5 @@ public sealed class RemoteHost : IAsyncDisposable
             throw new RemoteRpcException(RemoteErrorCodes.InternalError, "The host could not start the session.");
         }
         return result;
-    }
-
-    private static async Task CloseAsync(RemoteLink? link, IRemoteTransport transport)
-    {
-        if (link is not null) await link.DisposeAsync().ConfigureAwait(false);
-        else await transport.DisposeAsync().ConfigureAwait(false);
     }
 }

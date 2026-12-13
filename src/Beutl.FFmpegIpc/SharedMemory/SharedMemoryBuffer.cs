@@ -229,20 +229,10 @@ public sealed class SharedMemoryBuffer : IDisposable
         }
     }
 
-    public unsafe void Write(ReadOnlySpan<byte> data)
+    public void Write(ReadOnlySpan<byte> data)
     {
-        if (data.Length > Capacity)
-            throw new ArgumentOutOfRangeException(nameof(data), "Write exceeds buffer capacity.");
-
-        byte* ptr = AcquirePointer();
-        try
-        {
-            data.CopyTo(new Span<byte>(ptr, data.Length));
-        }
-        finally
-        {
-            ReleasePointer();
-        }
+        if (!TryWrite(data))
+            throw new ObjectDisposedException(nameof(SharedMemoryBuffer));
     }
 
     public unsafe void Read(Span<byte> destination)

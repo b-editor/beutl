@@ -637,7 +637,6 @@ internal static class FilterEffectStageFallbackExecutor
             density,
             deviceBounds,
             deviceGridOffset,
-            preferLease: native,
             clearContents: !native);
         if (result is null)
         {

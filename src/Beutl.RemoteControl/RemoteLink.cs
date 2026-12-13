@@ -117,4 +117,11 @@ internal sealed class RemoteLink : IAsyncDisposable
         try { await _transport.DisposeAsync().ConfigureAwait(false); }
         finally { _cipher.Dispose(); }
     }
+
+    // A failed handshake owns the link once there is one, and only the transport before that.
+    internal static async Task DisposeEitherAsync(RemoteLink? link, IRemoteTransport transport)
+    {
+        if (link is not null) await link.DisposeAsync().ConfigureAwait(false);
+        else await transport.DisposeAsync().ConfigureAwait(false);
+    }
 }

@@ -26,13 +26,14 @@ public class AVFEncodingController : EncodingController
         {
             if (!IsVideoEnabled || VideoSettings.IsHdr)
                 return null;
-            var videoConfig = BuildVideoConfig();
-            return ColorSpaceMapper.BuildColorSpace(
-                isHdr: false,
-                (BitmapColorTransfer)videoConfig.ColorTransfer,
-                (BitmapColorPrimaries)videoConfig.ColorPrimaries);
+            return GetTargetColorSpace(isHdr: false, BuildVideoConfig());
         }
     }
+
+    // Convert pixels to the same transfer/primaries as the encoded stream, including SDR.
+    private static BitmapColorSpace GetTargetColorSpace(bool isHdr, in BeutlVideoEncoderConfig videoConfig)
+        => ColorSpaceMapper.BuildColorSpace(
+            isHdr, (BitmapColorTransfer)videoConfig.ColorTransfer, (BitmapColorPrimaries)videoConfig.ColorPrimaries);
 
     public override async ValueTask Encode(
         IFrameProvider frameProvider,
@@ -45,9 +46,7 @@ public class AVFEncodingController : EncodingController
         var audioConfig = BuildAudioConfig((int)sampleProvider.SampleRate, sampleProvider.ChannelLayout);
 
         bool isHdr = VideoSettings.IsHdr;
-        // Convert pixels to the same transfer/primaries as the encoded stream, including SDR.
-        BitmapColorSpace targetColorSpace = ColorSpaceMapper.BuildColorSpace(
-            isHdr, (BitmapColorTransfer)videoConfig.ColorTransfer, (BitmapColorPrimaries)videoConfig.ColorPrimaries);
+        BitmapColorSpace targetColorSpace = GetTargetColorSpace(isHdr, videoConfig);
 
         BeutlAVFException.ThrowIfFailed(
             BeutlAVFNative.beutl_avf_writer_create(

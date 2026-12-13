@@ -17,8 +17,6 @@ internal sealed record RenderMaterializationDemandResolution(
 internal sealed partial class RenderCacheResolver
 {
     private const int MaximumResolutionPasses = 4;
-    private static readonly IReadOnlySet<RenderFragmentReference> s_emptyBoundaries =
-        new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// Counts the final sweeps over the candidates, so a test can pin that a request none of whose candidates can
@@ -52,23 +50,10 @@ internal sealed partial class RenderCacheResolver
                     roots,
                     request.Options.OutputScale,
                     request.Options.MaxWorkingScale,
-                    s_emptyBoundaries,
+                    RenderMaterializationDemandResolver.EmptyReferences,
                     graph);
-            ImmutableArray<RenderCacheDecision> bypassDecisions;
-            if (graph.CacheCandidates.IsDefaultOrEmpty)
-            {
-                bypassDecisions = [];
-            }
-            else
-            {
-                var array = new RenderCacheDecision[graph.CacheCandidates.Length];
-                for (int i = 0; i < array.Length; i++)
-                    array[i] = Bypass(graph.CacheCandidates[i]);
-                bypassDecisions = ImmutableCollectionsMarshal.AsImmutableArray(array);
-            }
-
             return new RenderCachePlanningResult(
-                new RenderCacheResolution(bypassDecisions),
+                CreateBypassResolution(graph),
                 demandResolution.Demands,
                 demandResolution.PreviewDropEligibleMaterializations);
         }
@@ -265,6 +250,9 @@ internal sealed partial class RenderCacheResolver
     private static RenderCacheResolution CreateBypassResolution(RecordedRenderGraph graph)
     {
         ImmutableArray<RenderCacheCandidate> candidates = graph.CacheCandidates;
+        if (candidates.IsDefaultOrEmpty)
+            return new RenderCacheResolution([]);
+
         var decisions = new RenderCacheDecision[candidates.Length];
         foreach (RenderCacheCandidate candidate in candidates)
             decisions[GetCandidateIndex(candidate.Id)] = Bypass(candidate);
@@ -276,10 +264,8 @@ internal sealed partial class RenderCacheResolver
         RecordedRenderGraph graph,
         RenderMaterializationDemandResolution uncachedDemandResolution)
     {
-        var resolution = new RenderCacheResolution(
-            [.. graph.CacheCandidates.Select(Bypass)]);
         return new RenderCachePlanningResult(
-            resolution,
+            CreateBypassResolution(graph),
             uncachedDemandResolution.Demands,
             uncachedDemandResolution.PreviewDropEligibleMaterializations);
     }

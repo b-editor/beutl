@@ -33,7 +33,7 @@ public sealed partial class Clipping : FilterEffect
     public IExpressionProperty<bool> AutoClip { get; } = Property.CreateAnimatable(false);
 
     private static Rect TransformBounds(
-        (Thickness thickness, bool autoCenter, bool autoClip, TargetAnalysisCache<DetectedEdges> edges) data,
+        (Thickness thickness, bool autoCenter, bool autoClip, TargetAnalysisCache<Thickness> edges) data,
         Rect rect)
     {
         if (data.autoClip) return Rect.Invalid;
@@ -73,20 +73,14 @@ public sealed partial class Clipping : FilterEffect
     }
 
     private static void Apply(
-        (Thickness thickness, bool autoCenter, bool autoClip, TargetAnalysisCache<DetectedEdges> edges) data,
+        (Thickness thickness, bool autoCenter, bool autoClip, TargetAnalysisCache<Thickness> edges) data,
         CustomFilterEffectContext context)
     {
         Thickness originalThickness = data.thickness;
         bool autoCenter = data.autoCenter;
         // A target may be removed, so what each one holds is read before any of them is.
         int count = context.Targets.Count;
-        object?[]? identities = null;
-        if (data.autoClip)
-        {
-            identities = new object?[count];
-            for (int index = 0; index < count; index++)
-                identities[index] = context.GetInputIdentity(index);
-        }
+        object?[]? identities = data.autoClip ? context.GetInputIdentities() : null;
 
         for (int i = 0, original = 0; i < context.Targets.Count; i++, original++)
         {
@@ -99,8 +93,8 @@ public sealed partial class Clipping : FilterEffect
                 Thickness detected = data.edges.GetOrAnalyze(original, identities[original], () =>
                 {
                     using Bitmap bitmap = target.RenderTarget!.SnapshotAlpha();
-                    return new DetectedEdges(FindRectAndReturnThickness(bitmap));
-                }).Thickness;
+                    return FindRectAndReturnThickness(bitmap);
+                });
                 thickness += new Thickness(detected.Left / w, detected.Top / w, detected.Right / w, detected.Bottom / w);
             }
 
@@ -160,18 +154,13 @@ public sealed partial class Clipping : FilterEffect
         data.edges.Trim(data.autoClip ? count : 0);
     }
 
-    /// <summary>How far in from each side of a target its content starts, in the target's device px.</summary>
-    internal sealed class DetectedEdges(Thickness thickness)
-    {
-        public Thickness Thickness { get; } = thickness;
-    }
-
     public new partial class Resource
     {
-        // Lives as long as the resource, so content that stays the same is measured once rather than every frame.
-        private readonly TargetAnalysisCache<DetectedEdges> _edges = new();
+        // How far in from each side of each target its content starts, in the target's device px. Lives as long as
+        // the resource, so content that stays the same is measured once rather than every frame.
+        private readonly TargetAnalysisCache<Thickness> _edges = new();
 
-        internal TargetAnalysisCache<DetectedEdges> Edges => _edges;
+        internal TargetAnalysisCache<Thickness> Edges => _edges;
 
         protected override void ApplyTo(FilterEffectContext context)
         {

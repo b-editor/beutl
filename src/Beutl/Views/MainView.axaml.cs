@@ -1,6 +1,5 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -53,37 +52,15 @@ public sealed partial class MainView : UserControl, INotificationHost
         ((Avalonia.Controls.Primitives.PopupFlyoutBase)OpenNotificationsButton.Flyout!).Opening += OnNotificationsFlyoutOpening;
         if (UseMacOSTitleBarForTesting ?? OperatingSystem.IsMacOS())
         {
-            WindowIcon.IsVisible = false;
-            MenuBar.IsVisible = false;
-            Titlebar.Height = 40;
-            NotificationPanel.Margin = new(0, 40 + 8, 8, 0);
+            // The branch button takes its own presses.
+            WindowTitleBarLayout.UseMacOSLayout(
+                this, Titlebar, WindowIcon, MenuBar, NotificationPanel,
+                static e => e.Source is Visual source
+                            && source.FindAncestorOfType<TitleBarBranchView>(includeSelf: true) is not null);
 
-            // Clear of the traffic lights, held by the icon's empty column so whatever comes first keeps clear,
-            // the sidebar toggle or, while the start screen hides it, the breadcrumb.
-            Titlebar.ColumnDefinitions[0].MinWidth = 80;
+            // Whatever comes first keeps clear of the traffic lights: the sidebar toggle or, while the start screen hides it,
+            // the breadcrumb.
             TitleBreadcrumbBar.Margin = new(8, 0, 8, 0);
-
-            Titlebar.PointerPressed += (s, e) =>
-            {
-                if (e.Source is Visual source
-                    && source.FindAncestorOfType<TitleBarBranchView>(
-                        includeSelf: true) is not null)
-                {
-                    return;
-                }
-
-                if (TopLevel.GetTopLevel(this) is Window window && window.WindowState != WindowState.FullScreen)
-                {
-                    if (e.ClickCount == 2)
-                    {
-                        WindowCommandHandlers.ToggleZoom(this);
-                    }
-                    else
-                    {
-                        window.BeginMoveDrag(e);
-                    }
-                }
-            };
         }
     }
 
@@ -91,12 +68,8 @@ public sealed partial class MainView : UserControl, INotificationHost
 
     Panel INotificationHost.HiddenNotificationPanel => HiddenNotificationPanel;
 
-    // With no notification there is nothing to show, so the bell opens no flyout.
     private void OnNotificationsFlyoutOpening(object? sender, EventArgs e)
-    {
-        if (HiddenNotificationPanel.Children.Count == 0 && e is System.ComponentModel.CancelEventArgs cancel)
-            cancel.Cancel = true;
-    }
+        => WindowTitleBarLayout.KeepEmptyFlyoutClosed(HiddenNotificationPanel, e);
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -236,15 +209,7 @@ public sealed partial class MainView : UserControl, INotificationHost
         cm?.Attach(this, MainViewExtension.Instance);
 
         if (sender is FAAppWindow cw)
-        {
-            FAAppWindowTitleBar titleBar = cw.TitleBar;
-            titleBar.ExtendsContentIntoTitleBar = true;
-
-            // Avalonia 12 draws three 46 DIP caption buttons; reserve their width plus spacing.
-            Titlebar.Margin = new Thickness(0, 0, OperatingSystem.IsWindows() ? 140 : 0, 0);
-            WindowDecorationProperties.SetElementRole(Titlebar, WindowDecorationsElementRole.TitleBar);
-            NotificationPanel.Margin = new(0, titleBar.Height + 8, 8, 0);
-        }
+            WindowTitleBarLayout.ExtendIntoTitleBar(cw, Titlebar, NotificationPanel);
 
         if (configuration != null && viewModel?.TryBeginStartupNotices() != false)
         {

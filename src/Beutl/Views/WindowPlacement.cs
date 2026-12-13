@@ -67,10 +67,14 @@ internal static class WindowPlacement
         else
         {
             // A window is maximized on the screen that has most of the bounds it goes back to.
-            SetBounds(window, area.CenterRect(new PixelRect(0, 0, area.Width * 3 / 4, area.Height * 3 / 4)), scaling);
+            SetBounds(window, GetRestoreBounds(area), scaling);
             window.WindowState = WindowState.Maximized;
         }
     }
+
+    // The bounds that a window maximized on the screen of workingArea goes back to.
+    private static PixelRect GetRestoreBounds(PixelRect workingArea)
+        => workingArea.CenterRect(new PixelRect(0, 0, workingArea.Width * 3 / 4, workingArea.Height * 3 / 4));
 
     // In screen pixels. Beside opener, or from the top left of the area when that would leave it.
     internal static PixelRect GetRectBeside(PixelRect opener, PixelRect workingArea, double scaling)
@@ -158,7 +162,7 @@ internal static class WindowPlacement
             }
 
             PixelRect area = screen.WorkingArea;
-            SetBounds(window, area.CenterRect(new PixelRect(0, 0, area.Width * 3 / 4, area.Height * 3 / 4)), screen.Scaling);
+            SetBounds(window, GetRestoreBounds(area), screen.Scaling);
         }
         else if (saved is { Width: >= MinimumRestoredWidth, Height: >= MinimumRestoredHeight })
         {

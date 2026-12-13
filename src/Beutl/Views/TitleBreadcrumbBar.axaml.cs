@@ -23,17 +23,19 @@ public partial class TitleBreadcrumbBar : UserControl
     }
 
     // Of a row: its tab, the bar's view model, and the version that tells when to ask again.
-    public static readonly IMultiValueConverter CanOpenInOwnWindowConverter = new FuncMultiValueConverter<object?, bool>(
-        values => values.ToArray() is [EditorTabItem tab, TitleBreadcrumbBarViewModel viewModel, ..]
-                  && viewModel.CanOpenInOwnWindow(tab));
+    public static readonly IMultiValueConverter CanOpenInOwnWindowConverter
+        = RowConverter(static (viewModel, tab) => viewModel.CanOpenInOwnWindow(tab));
 
-    public static readonly IMultiValueConverter IsInOwnWindowConverter = new FuncMultiValueConverter<object?, bool>(
-        values => values.ToArray() is [EditorTabItem tab, TitleBreadcrumbBarViewModel viewModel, ..]
-                  && viewModel.IsInOwnWindow(tab));
+    public static readonly IMultiValueConverter IsInOwnWindowConverter
+        = RowConverter(static (viewModel, tab) => viewModel.IsInOwnWindow(tab));
 
-    public static readonly IMultiValueConverter IsInMainWindowConverter = new FuncMultiValueConverter<object?, bool>(
-        values => values.ToArray() is [EditorTabItem tab, TitleBreadcrumbBarViewModel viewModel, ..]
-                  && !viewModel.IsInOwnWindow(tab));
+    public static readonly IMultiValueConverter IsInMainWindowConverter
+        = RowConverter(static (viewModel, tab) => !viewModel.IsInOwnWindow(tab));
+
+    private static IMultiValueConverter RowConverter(Func<TitleBreadcrumbBarViewModel, EditorTabItem, bool> test)
+        => new FuncMultiValueConverter<object?, bool>(
+            values => values.ToArray() is [EditorTabItem tab, TitleBreadcrumbBarViewModel viewModel, ..]
+                      && test(viewModel, tab));
 
     private void OnOpenInOwnWindowClick(object? sender, RoutedEventArgs e)
     {

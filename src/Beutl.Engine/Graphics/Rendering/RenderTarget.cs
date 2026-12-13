@@ -661,13 +661,9 @@ public partial class RenderTarget : IDisposable
         // replaces the surface flush instead of adding a second submit - but only when this sampling
         // intent already requires CPU synchronization and flushed this surface's own context.
         // Non-blocking intents leave the queue to the next synchronizing flush or budget cap.
-        if (waitForCompletion && GpuResourceReclaimQueue.FlushAndDrain(_surface.Value!.Context))
+        if (!waitForCompletion || !GpuResourceReclaimQueue.FlushAndDrain(_surface.Value!.Context))
         {
-            waitForCompletion = true;
-        }
-        else
-        {
-            _surface.Value.Flush(true, waitForCompletion);
+            _surface.Value!.Flush(true, waitForCompletion);
         }
 
         ImmediateCanvas.RecordFlush(waitForCompletion

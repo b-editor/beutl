@@ -45,12 +45,15 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
             if (!IsVideoEnabled)
                 return null;
             MFEncodingFormat format = MFEncodingFormat.FromFile(OutputFile);
-            MFVideoCodec videoCodec = format.ResolveVideoCodec(VideoSettings.Codec.Value);
-            VideoColorTags color = VideoColorDefaults.Get(VideoColorTarget.YCbCr, hdr: false,
-                recordsColor: videoCodec is MFVideoCodec.H264 or MFVideoCodec.HEVC);
+            VideoColorTags color = GetColorTags(format.ResolveVideoCodec(VideoSettings.Codec.Value));
             return BitmapColorSpaceMapping.BuildTargetColorSpace(color.Transfer, color.Primaries);
         }
     }
+
+    // H.264/HEVC carry explicit colorimetry. The legacy Windows Media/RGB path stays untagged.
+    private static VideoColorTags GetColorTags(MFVideoCodec videoCodec)
+        => VideoColorDefaults.Get(VideoColorTarget.YCbCr, hdr: false,
+            recordsColor: videoCodec is MFVideoCodec.H264 or MFVideoCodec.HEVC);
 
     // A test cannot make Windows stall, so it takes the place of the call.
     internal Action<IMFSinkWriter> FinalizeWriter { private get; init; } = static writer => writer.Finalize();
@@ -97,9 +100,7 @@ public sealed class MFEncodingController(string outputFile) : EncodingController
             VideoSettings.UseHardwareAcceleration.Value).CheckError();
         using var writer = MediaFactory.MFCreateSinkWriterFromURL(outputFile, null, attributes);
 
-        // H.264/HEVC carry explicit colorimetry. The legacy Windows Media/RGB path stays untagged.
-        VideoColorTags color = VideoColorDefaults.Get(VideoColorTarget.YCbCr, hdr: false,
-            recordsColor: videoCodec is MFVideoCodec.H264 or MFVideoCodec.HEVC);
+        VideoColorTags color = GetColorTags(videoCodec);
         int videoStream = frameCount > 0 ? AddVideoStream(writer, videoCodec, color) : -1;
         int audioStream = audioType != null ? AddAudioStream(writer, audioType, checked((int)samples.SampleRate), samples.ChannelLayout) : -1;
         writer.BeginWriting();

@@ -189,7 +189,8 @@ internal sealed class ExtrusionBevel
         for (int i = 0; i < ring.Length; i++)
         {
             Vector2 previous = ring[(i + ring.Length - 1) % ring.Length], point = ring[i], next = ring[(i + 1) % ring.Length];
-            if (point == previous || point == next || Cross(previous, point, next) != 0)
+            // As the outline tells points in line: zero exactly when they are.
+            if (point == previous || point == next || ExtrusionOutline.Area(previous, point, next) != 0)
                 continue;
 
             // Beside zero the least step of a float is lost against the neighbours' coordinates, so the step is at
@@ -202,12 +203,6 @@ internal sealed class ExtrusionBevel
                 ? new Vector2(point.X, Math.Max(MathF.BitIncrement(point.Y), point.Y + least))
                 : new Vector2(Math.Max(MathF.BitIncrement(point.X), point.X + least), point.Y);
         }
-    }
-
-    // As the outline tells points in line: zero exactly when they are.
-    private static double Cross(Vector2 p, Vector2 q, Vector2 r)
-    {
-        return (((double)q.Y - p.Y) * ((double)r.X - q.X)) - (((double)q.X - p.X) * ((double)r.Y - q.Y));
     }
 
     // Where the offset cannot be followed: the area farther than the size from the outline's rings, each outer ring

@@ -154,20 +154,17 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
     internal bool TryCommitGpuBackdropCapture(RenderTarget gpuTarget, float density)
     {
         ArgumentNullException.ThrowIfNull(gpuTarget);
-        if (!float.IsFinite(density) || density <= 0f)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(density),
-                density,
-                "Capture density must be positive and finite.");
-        }
-
-        return TryCommitCapture(new BackdropCapture(Bitmap: null, gpuTarget, density));
+        return TryCommitCapture(bitmap: null, gpuTarget, density);
     }
 
     bool IBuiltInBackdropCaptureSink.TryCommitBackdropCapture(Bitmap bitmap, float density)
     {
         ArgumentNullException.ThrowIfNull(bitmap);
+        return TryCommitCapture(bitmap, gpuTarget: null, density);
+    }
+
+    private bool TryCommitCapture(Bitmap? bitmap, RenderTarget? gpuTarget, float density)
+    {
         if (!float.IsFinite(density) || density <= 0f)
         {
             throw new ArgumentOutOfRangeException(
@@ -176,11 +173,7 @@ public class SnapshotBackdropRenderNode : RenderNode, IBackdrop, IBuiltInBackdro
                 "Capture density must be positive and finite.");
         }
 
-        return TryCommitCapture(new BackdropCapture(bitmap, GpuTarget: null, density));
-    }
-
-    private bool TryCommitCapture(BackdropCapture next)
-    {
+        var next = new BackdropCapture(bitmap, gpuTarget, density);
         Bitmap? bitmapToDispose = null;
         RenderTarget? gpuToDispose = null;
         lock (_sync)

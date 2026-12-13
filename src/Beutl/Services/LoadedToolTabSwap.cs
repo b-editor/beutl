@@ -16,11 +16,7 @@ internal static class LoadedToolTabSwap
         Dispatcher.UIThread.VerifyAccess();
         return new HeldToolTabs(
         [
-            .. editors.TabItemsOfEveryWindow
-                .Select(tab => tab.Context.Value)
-                .OfType<EditViewModel>()
-                .Where(editor => !editor.IsDisposingOrDisposed)
-                .Distinct()
+            .. LoadedSceneObjectSwap.SceneEditors(editors.TabItemsOfEveryWindow)
                 .Select(editor => (editor, editor.DockHost.HoldToolTabs(belongsToExtension)))
                 .Where(entry => entry.Item2.Count > 0)
         ]);

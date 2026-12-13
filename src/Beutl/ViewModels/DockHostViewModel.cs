@@ -187,8 +187,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
                 && _editViewModel.ExtensionProvider.AllExtensions.FirstOrDefault(x => x.GetType() == type)
                     is ToolTabExtension extension)
             {
-                context = ExtensionGuard.Call(extension, _editViewModel.GetService<INotificationService>(),
-                    () => extension.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null);
+                context = CreateToolContext(extension);
             }
 
             if (context is null)
@@ -286,9 +285,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 
     private bool OpenToolTabFromExtension(ToolTabExtension ext, IToolDock? target, NewToolTabDockable? replacing)
     {
-        if (ExtensionGuard.Call(ext, _editViewModel.GetService<INotificationService>(),
-                () => ext.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null)
-            is not { } tab)
+        if (CreateToolContext(ext) is not { } tab)
         {
             return false;
         }
@@ -301,6 +298,10 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         tab.Dispose();
         return false;
     }
+
+    private IToolContext? CreateToolContext(ToolTabExtension extension)
+        => ExtensionGuard.Call(extension, _editViewModel.GetService<INotificationService>(),
+            () => extension.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null);
 
     private void EnsureDefaultLayout()
     {

@@ -38,19 +38,6 @@ internal sealed class ExportMediaProviders : IDisposable
     /// <summary>Signals the time of each block of samples as the encoder reads it; silent when audio is disabled.</summary>
     public IObservable<MediaTime> SampleProgress => _sampleProgress;
 
-    public static ExportMediaProviders Create(
-        Scene scene,
-        FontManager fonts,
-        bool videoEnabled,
-        bool audioEnabled,
-        float renderScale,
-        Rational frameRate,
-        int sampleRate,
-        AudioChannelLayout channelLayout, DecoderRegistry decoders,
-        BitmapColorSpace? sdrOutputColorSpace = null)
-        => Create(scene, fonts, videoEnabled, audioEnabled, renderScale, frameRate, sampleRate, channelLayout,
-            decoders, onFrameRendered: null, sdrOutputColorSpace: sdrOutputColorSpace);
-
     internal static ExportMediaProviders Create(
         Scene scene,
         FontManager fonts,
@@ -62,7 +49,7 @@ internal sealed class ExportMediaProviders : IDisposable
         AudioChannelLayout channelLayout,
         DecoderRegistry decoders,
         Action<Scene>? onFrameRendered,
-        BitmapColorSpace? sdrOutputColorSpace = null)
+        BitmapColorSpace? sdrOutputColorSpace)
     {
         ArgumentNullException.ThrowIfNull(scene);
 

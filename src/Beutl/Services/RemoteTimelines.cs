@@ -52,15 +52,15 @@ internal sealed class RemoteTimelines : IAsyncDisposable
         methods.Add<RemoteTimelineParams, object?>(capability, RemoteTimelineMethods.Unsubscribe,
             async (session, parameters, _) =>
             {
-                await EndAsync(session, parameters.ProjectId, closed: false).ConfigureAwait(false);
+                await EndAsync(session, parameters.ProjectId).ConfigureAwait(false);
                 return null;
             });
     }
 
     // The phone left the project (projects/close).
-    public Task CloseProjectAsync(RemoteSession session, string projectId) => EndAsync(session, projectId, closed: true);
+    public Task CloseProjectAsync(RemoteSession session, string projectId) => EndAsync(session, projectId);
 
-    private async Task EndAsync(RemoteSession session, string projectId, bool closed)
+    private async Task EndAsync(RemoteSession session, string projectId)
     {
         RemoteTimelineWatch? watch;
         lock (_gate)
@@ -79,22 +79,21 @@ internal sealed class RemoteTimelines : IAsyncDisposable
         string projectId = parameters.ProjectId;
         long closes;
         lock (_gate) closes = _closes.GetValueOrDefault((session, projectId));
-        string file = await _catalog.FindAsync(projectId, cancellationToken).ConfigureAwait(false)
-            ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+        string file = await _catalog.GetFileAsync(projectId, cancellationToken).ConfigureAwait(false);
         RemoteTimelineWatch? existing;
         lock (_gate) _watches.TryGetValue((session, projectId), out existing);
         string? scenePath = parameters.Scene ?? _playedScene(session, projectId);
         var found = await _scenes.FindSceneAsync(file, scenePath, cancellationToken).ConfigureAwait(false);
         if (found is null)
         {
-            await EndAsync(session, projectId, closed: false).ConfigureAwait(false);
+            await EndAsync(session, projectId).ConfigureAwait(false);
             throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The project is not loaded. Open it with projects/open first.");
         }
 
         if (existing is null || !ReferenceEquals(existing.Scene, found.Scene))
         {
             var created = new RemoteTimelineWatch(projectId, found.Scene, found.Path, _settle,
-                overview => Notify(session, overview));
+                overview => session.NotifyAs(RemoteTimelineMethods.Changed, overview));
             await created.StartAsync().ConfigureAwait(false);
             RemoteTimelineWatch? replaced = null;
             bool kept;
@@ -134,12 +133,6 @@ internal sealed class RemoteTimelines : IAsyncDisposable
             }
         }
         return await existing.CurrentAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private static void Notify(RemoteSession session, RemoteTimelineOverview overview)
-    {
-        if (!session.IsClosed)
-            session.Notify(RemoteTimelineMethods.Changed, JsonSerializer.SerializeToElement(overview, RemoteJson.Options));
     }
 
     private void Track(RemoteSession session)
@@ -412,7 +405,7 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
 
         Rational rate = scene.FrameRate;
         var header = new RemoteTimelineOverview(projectId, scene.Path, scene.Duration.ToSeconds(),
-            $"{rate.Numerator}/{rate.Denominator}", [], order.Length, IsTruncated: true);
+            RemoteProjectCatalog.RateText(rate), [], order.Length, IsTruncated: true);
         int used = Size(header);
         var tracks = new SortedDictionary<int, List<RemoteTimelineElement>>();
         bool truncated = false;

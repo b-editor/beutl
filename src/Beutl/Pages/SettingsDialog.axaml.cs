@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Beutl.Controls.Navigation;
+using Beutl.Helpers;
 using Beutl.Logging;
 using Beutl.Pages.SettingsPages;
 using Beutl.ViewModels;
@@ -47,6 +48,22 @@ public sealed partial class SettingsDialog : FAAppWindow
 
         MainWindows.BringToFront(open);
         return true;
+    }
+
+    // Brings the open dialog to navigate's page, or opens one over owner on it.
+    internal static Task ShowAsync(
+        Avalonia.Controls.Window owner, Func<SettingsDialogViewModel> create, Action<SettingsDialogViewModel> navigate)
+        => TryShowCurrent(navigate) ? Task.CompletedTask : ShowNewAsync(owner, create, navigate);
+
+    // Opens a new dialog over owner on the page navigate picks.
+    internal static async Task ShowNewAsync(
+        Avalonia.Controls.Window owner, Func<SettingsDialogViewModel> create, Action<SettingsDialogViewModel> navigate)
+    {
+        using SettingsDialogViewModel viewModel = create();
+        var dialog = new SettingsDialog { DataContext = viewModel };
+        HostServices.CopyFrom(dialog, owner);
+        navigate(viewModel);
+        await dialog.ShowDialog(owner);
     }
 
     public SettingsDialog()

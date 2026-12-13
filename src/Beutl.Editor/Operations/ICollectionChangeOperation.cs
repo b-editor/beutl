@@ -21,9 +21,6 @@ internal interface ICollectionChangeKindSource
 {
     CollectionChangeKind Kind { get; }
 
-    // The position an insert or remove happened at, when the operation has one.
-    int? Index => null;
-
     int? OldIndex => null;
 
     int? NewIndex => null;

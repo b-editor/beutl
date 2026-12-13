@@ -1,5 +1,4 @@
 ﻿using System.Net.WebSockets;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
@@ -25,7 +24,7 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 
     private readonly object _gate = new();
     private readonly WebSocket _socket;
-    private readonly Channel<string> _outgoing = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<byte[]> _outgoing = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Dictionary<(string Peer, string Connection), RemoteRelayTransport> _transports = [];
     private readonly CancellationTokenSource _stop = new();
     private IReadOnlyList<RemoteRelayPeer> _peers = [];
@@ -67,10 +66,10 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 
     internal bool Post(object envelope)
     {
-        string text = JsonSerializer.Serialize(envelope);
-        if (Encoding.UTF8.GetByteCount(text) > MaxMessageBytes) return false;
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(envelope);
+        if (bytes.Length > MaxMessageBytes) return false;
         Interlocked.Increment(ref _unsent);
-        if (_outgoing.Writer.TryWrite(text)) return true;
+        if (_outgoing.Writer.TryWrite(bytes)) return true;
         Interlocked.Decrement(ref _unsent);
         return false;
     }
@@ -116,9 +115,9 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     {
         try
         {
-            await foreach (string text in _outgoing.Reader.ReadAllAsync(_stop.Token).ConfigureAwait(false))
+            await foreach (byte[] bytes in _outgoing.Reader.ReadAllAsync(_stop.Token).ConfigureAwait(false))
             {
-                await _socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, _stop.Token).ConfigureAwait(false);
+                await _socket.SendAsync(bytes, WebSocketMessageType.Text, true, _stop.Token).ConfigureAwait(false);
                 Interlocked.Decrement(ref _unsent);
             }
         }

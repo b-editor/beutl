@@ -24,6 +24,10 @@ internal static class LoadedSceneObjectSwap
     public static Task<LoadedSceneSwapResult> PutBackAsync(EditorService editors, Func<Type, bool> belongsToExtension)
         => SwapAsync(editors, scenes => ExtensionObjectSwap.PutBack(scenes, belongsToExtension), heldBy: null);
 
+    // The scene editors of the tabs that are not being closed, each once.
+    internal static IEnumerable<EditViewModel> SceneEditors(IEnumerable<EditorTabItem> tabs)
+        => tabs.Select(tab => tab.Context.Value).OfType<EditViewModel>().Where(editor => !editor.IsDisposingOrDisposed).Distinct();
+
     // heldBy: the extension whose objects a history must not keep, when they are taken out.
     private static async Task<LoadedSceneSwapResult> SwapAsync(
         EditorService editors, Func<IEnumerable<object>, ObjectSwapResult> swap, Func<Type, bool>? heldBy)
@@ -45,13 +49,7 @@ internal static class LoadedSceneObjectSwap
             await EditorService.WaitForEditSessionsAsync(tabs);
         }
 
-        EditViewModel[] sceneEditors =
-        [
-            .. tabs.Select(tab => tab.Context.Value)
-                .OfType<EditViewModel>()
-                .Where(editor => !editor.IsDisposingOrDisposed)
-                .Distinct()
-        ];
+        EditViewModel[] sceneEditors = [.. SceneEditors(tabs)];
         Scene[] scenes =
         [
             .. editors.Sessions.Ledger.Sessions

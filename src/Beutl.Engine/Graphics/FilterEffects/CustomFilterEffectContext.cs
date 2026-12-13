@@ -52,6 +52,15 @@ public class CustomFilterEffectContext
         return CreateTargetInput(source, index);
     }
 
+    // Each target's GetInputIdentity(int), read up front by a callback that removes or replaces targets as it goes.
+    internal object?[] GetInputIdentities()
+    {
+        var identities = new object?[Targets.Count];
+        for (int index = 0; index < identities.Length; index++)
+            identities[index] = GetInputIdentity(index);
+        return identities;
+    }
+
     /// <summary>
     /// Identifies what all of the targets hold together, as <see cref="GetInputIdentity(int)"/> does for one, or returns
     /// <see langword="null"/> when the renderer cannot tell.
@@ -659,7 +668,6 @@ public class CustomFilterEffectContext
             deviceBounds,
             effectItemGridOffset,
             preserveImperativeRasterPlacement: !coverEdgePixels,
-            preferLease: native,
             clearContents: !native);
         if (allocated != null)
         {

@@ -69,12 +69,8 @@ public sealed partial class AgentRuntimeManager
         {
             await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
             var marker = new AgentContextCleared(threadId, null, DateTimeOffset.UtcNow);
-            var thread = await InTimelineAsync(async () =>
-            {
-                var reset = await _store.ResetContextAsync(projectPath, marker, false, ct).ConfigureAwait(false);
-                NotifyObservers(marker);
-                return reset;
-            }).ConfigureAwait(false);
+            var thread = await StoreAndPublishAsync(() => _store.ResetContextAsync(projectPath, marker, false, ct), marker, null)
+                .ConfigureAwait(false);
             return (thread, marker);
         }, cancellationToken);
 
@@ -117,12 +113,7 @@ public sealed partial class AgentRuntimeManager
         => RecordAsync(projectPath, notice, cancellationToken);
 
     private Task RecordAsync(string projectPath, AgentTimelineEvent entry, CancellationToken cancellationToken)
-        => InTimelineAsync(async () =>
-        {
-            await _store.AppendAsync(projectPath, entry, cancellationToken).ConfigureAwait(false);
-            NotifyObservers(entry);
-            return true;
-        });
+        => StoreAndPublishAsync(() => StoreAsync(_store.AppendAsync(projectPath, entry, cancellationToken)), entry, null);
 
     public Task<bool> DeleteThreadAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: false, async (session, ct) =>

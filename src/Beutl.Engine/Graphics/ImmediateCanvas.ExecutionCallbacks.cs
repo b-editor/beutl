@@ -177,15 +177,8 @@ public partial class ImmediateCanvas
         VerifyPixelOperation();
         if (paint is null)
         {
-            SharedFillPaint.Reset();
-            _ = ApplyDirectPaintState(SharedFillPaint);
-            SharedFillPaint.IsAntialias = true;
-            Canvas.DrawImage(
-                image,
-                SKRect.Create(image.Width, image.Height),
-                destination.ToSKRect(),
-                sampling ?? new SKSamplingOptions(SKCubicResampler.Mitchell),
-                SharedFillPaint);
+            PrepareBlitPaint(antialias: true);
+            Draw(SharedFillPaint);
             return;
         }
 
@@ -197,12 +190,7 @@ public partial class ImmediateCanvas
         {
             composedFilter = ApplyDirectPaintState(paint);
             paint.IsAntialias = true;
-            Canvas.DrawImage(
-                image,
-                SKRect.Create(image.Width, image.Height),
-                destination.ToSKRect(),
-                sampling ?? new SKSamplingOptions(SKCubicResampler.Mitchell),
-                paint);
+            Draw(paint);
         }
         finally
         {
@@ -211,6 +199,14 @@ public partial class ImmediateCanvas
             paint.IsAntialias = savedAntialias;
             composedFilter?.Dispose();
         }
+
+        void Draw(SKPaint drawPaint)
+            => Canvas.DrawImage(
+                image,
+                SKRect.Create(image.Width, image.Height),
+                destination.ToSKRect(),
+                sampling ?? new SKSamplingOptions(SKCubicResampler.Mitchell),
+                drawPaint);
     }
 
     internal void DrawExecutionInputDeviceSpace(SKImage image, Point localDevicePoint)

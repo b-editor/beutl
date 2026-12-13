@@ -40,8 +40,7 @@ internal static class AgentClipboardHelper
     public static async Task ShowCopiedAsync(FluentIcon icon, TimeSpan? delay = null)
     {
         var token = new object();
-        s_copiedTokens.Remove(icon);
-        s_copiedTokens.Add(icon, token);
+        s_copiedTokens.AddOrUpdate(icon, token);
         icon.Icon = Icon.Checkmark;
         await Task.Delay(delay ?? TimeSpan.FromSeconds(1));
         if (s_copiedTokens.TryGetValue(icon, out object? current) && ReferenceEquals(current, token)

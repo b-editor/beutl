@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using Avalonia.Platform;
 using ObjCRuntime = Beutl.Controls.ObjCRuntime;
 
 namespace Beutl.Services;
@@ -42,14 +41,7 @@ internal sealed class MacOSAppIconIntegration : IAppIconPlatformIntegration
     // An NSImage of the light tile that the caller owns. The NSData it reads from belongs to the autorelease pool.
     private static nint CreateLightImage()
     {
-        byte[] bytes;
-        using (Stream stream = AssetLoader.Open(AppIconAssets.MacOSLightTile))
-        using (var memory = new MemoryStream())
-        {
-            stream.CopyTo(memory);
-            bytes = memory.ToArray();
-        }
-
+        byte[] bytes = AppIconAssets.ReadAllBytes(AppIconAssets.MacOSLightTile);
         GCHandle pinned = GCHandle.Alloc(bytes, GCHandleType.Pinned);
         try
         {

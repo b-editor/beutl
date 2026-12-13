@@ -37,5 +37,9 @@ internal static class AgentRequestEditor
     private static bool IsOpen(EditorService editors, EditViewModel editor)
         => editor.Scene.FindHierarchicalParent<Project>() is { } project
             ? editors.Sessions.Find(project) is not null
-            : editors.TabItems.Any(item => ReferenceEquals(item.Context.Value, editor));
+            : IsShown(editors, editor);
+
+    // Whether the editor is among the tabs the window shows, rather than put aside with a project in the background.
+    internal static bool IsShown(EditorService editors, EditViewModel editor)
+        => editors.TabItems.Any(item => ReferenceEquals(item.Context.Value, editor));
 }

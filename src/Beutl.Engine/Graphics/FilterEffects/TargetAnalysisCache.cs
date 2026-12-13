@@ -11,7 +11,6 @@
 /// </remarks>
 /// <typeparam name="T">What is found in a target. One that is <see cref="IDisposable"/> is disposed when replaced.</typeparam>
 internal sealed class TargetAnalysisCache<T> : IDisposable
-    where T : class
 {
     private readonly List<Entry?> _entries = [];
 
@@ -59,6 +58,10 @@ internal sealed class TargetAnalysisCache<T> : IDisposable
 
         public T Value { get; } = value;
 
-        public void Dispose() => (Value as IDisposable)?.Dispose();
+        public void Dispose()
+        {
+            if (Value is IDisposable disposable)
+                disposable.Dispose();
+        }
     }
 }

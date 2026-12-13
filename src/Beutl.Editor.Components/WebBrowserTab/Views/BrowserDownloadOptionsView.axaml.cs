@@ -10,10 +10,7 @@ namespace Beutl.Editor.Components.WebBrowserTab.Views;
 
 internal partial class BrowserDownloadOptionsView : UserControl
 {
-    // The last folder the user picked for a download. The choice itself is not remembered: a download still
-    // defaults to the project or materials destination, and this only avoids picking the same folder again.
     private static readonly ILogger s_logger = Log.CreateLogger<BrowserDownloadOptionsView>();
-    private static string? s_lastCustomDirectory;
 
     private string? _customDirectory;
     private int _folderPickRequest;
@@ -35,7 +32,7 @@ internal partial class BrowserDownloadOptionsView : UserControl
         ProjectDirectory = projectDirectory;
         MaterialsDirectory = materialsDirectory;
         CanImport = canImport;
-        _customDirectory = s_lastCustomDirectory;
+        _customDirectory = RememberedCustomDirectory;
         DataContext = this;
         UpdateCustomLocationText();
         ProjectDestination.IsChecked = HasProject;
@@ -81,12 +78,10 @@ internal partial class BrowserDownloadOptionsView : UserControl
         }
     }
 
+    // The last folder the user picked for a download. The choice itself is not remembered: a download still
+    // defaults to the project or materials destination, and this only avoids picking the same folder again.
     // The remembered folder is process-wide, so tests save and restore it to stay independent of run order.
-    internal static string? RememberedCustomDirectory
-    {
-        get => s_lastCustomDirectory;
-        set => s_lastCustomDirectory = value;
-    }
+    internal static string? RememberedCustomDirectory { get; set; }
 
     internal bool AddToTimeline => CanImport && AddToTimelineCheckBox.IsChecked == true;
     // Returns the pending download to drag, or null when the drag must not start. Set by the browser tab before the
@@ -134,7 +129,7 @@ internal partial class BrowserDownloadOptionsView : UserControl
         string? picked;
         try
         {
-            picked = FolderPicker != null ? await FolderPicker() : await PickFolderAsync();
+            picked = FolderPicker != null ? await FolderPicker() : await PickFolderAsync(this);
         }
         catch (Exception ex)
         {
@@ -147,13 +142,14 @@ internal partial class BrowserDownloadOptionsView : UserControl
         if (request != _folderPickRequest) return false;
         if (string.IsNullOrWhiteSpace(picked)) return false;
         CustomDirectory = picked;
-        s_lastCustomDirectory = picked;
+        RememberedCustomDirectory = picked;
         return true;
     }
 
-    private async Task<string?> PickFolderAsync()
+    // The folder picked on the window that holds host; the browser tab passes itself, as the options sit in a popup.
+    internal static async Task<string?> PickFolderAsync(Control host)
     {
-        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return null;
+        if (TopLevel.GetTopLevel(host)?.StorageProvider is not { } storage) return null;
 
         IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {

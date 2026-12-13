@@ -99,24 +99,8 @@ internal static class HistoryChangeSummarizer
     }
 
     private static HistoryChangeSummary SummarizeProperty(IUpdatePropertyValueOperation update, Scene? scene)
-    {
-        string property = PropertyLabel(update.PropertyPath);
-        string oldValue = FormatValue(update.OldValue);
-        string newValue = FormatValue(update.NewValue);
-        string target = TargetLabel(update.Object, scene);
-        Element? element = FindElement(update.Object, scene);
-        return new HistoryChangeSummary(
-            "property",
-            $"{target}: {property} {oldValue} -> {newValue}",
-            update.Object.Id.Value.ToString("D"),
-            update.Object.GetType().Name,
-            ObjectName(update.Object),
-            property,
-            oldValue,
-            newValue,
-            ElementId: ElementId(element),
-            ElementName: ElementName(element));
-    }
+        => ValueChange("property", update.Object, "", update.PropertyPath,
+            FormatValue(update.OldValue), FormatValue(update.NewValue), scene);
 
     private static HistoryChangeSummary SummarizeCollection(ICollectionChangeOperation collection, Scene? scene)
     {
@@ -129,7 +113,8 @@ internal static class HistoryChangeSummarizer
             _ => "added"
         };
         string property = PropertyLabel(collection.PropertyPath);
-        string target = TargetLabel(collection.Object, scene);
+        Element? element = FindElement(collection.Object, scene);
+        string target = TargetLabel(collection.Object, element);
         string[] items = [.. collection.Items.OfType<object>().Take(MaxItemsPerOperation).Select(DescribeItem)];
 
         string description = changeKind switch
@@ -139,7 +124,6 @@ internal static class HistoryChangeSummarizer
             _ => $"{target}: {property} {kind}" + (items.Length > 0 ? " " + string.Join(", ", items) : "")
         };
 
-        Element? element = FindElement(collection.Object, scene);
         return new HistoryChangeSummary(
             kind,
             description,
@@ -155,39 +139,27 @@ internal static class HistoryChangeSummarizer
     }
 
     private static HistoryChangeSummary SummarizeNodeMember(UpdateNodeMemberOperation member, Scene? scene)
+        => ValueChange("node_member", member.NodeMember as CoreObject, member.NodeMember.GetType().Name, member.PropertyPath,
+            FormatValue(member.OldValue), FormatValue(member.NewValue), scene);
+
+    private static HistoryChangeSummary SummarizeEasing(UpdateSplineEasingOperation easing, Scene? scene)
+        => ValueChange("easing", easing.Parent, nameof(UpdateSplineEasingOperation), easing.PropertyPath,
+            FormatFloat(easing.OldValue), FormatFloat(easing.NewValue), scene);
+
+    // fallbackTarget names the target of a change without an owning object.
+    private static HistoryChangeSummary ValueChange(
+        string kind, CoreObject? owner, string fallbackTarget, string propertyPath, string oldValue, string newValue,
+        Scene? scene)
     {
-        string property = PropertyLabel(member.PropertyPath);
-        string oldValue = FormatValue(member.OldValue);
-        string newValue = FormatValue(member.NewValue);
-        var owner = member.NodeMember as CoreObject;
-        string target = owner is not null ? TargetLabel(owner, scene) : member.NodeMember.GetType().Name;
+        string property = PropertyLabel(propertyPath);
         Element? element = owner is not null ? FindElement(owner, scene) : null;
+        string target = owner is not null ? TargetLabel(owner, element) : fallbackTarget;
         return new HistoryChangeSummary(
-            "node_member",
+            kind,
             $"{target}: {property} {oldValue} -> {newValue}",
             owner?.Id.Value.ToString("D"),
             owner?.GetType().Name,
             owner is not null ? ObjectName(owner) : null,
-            property,
-            oldValue,
-            newValue,
-            ElementId: ElementId(element),
-            ElementName: ElementName(element));
-    }
-
-    private static HistoryChangeSummary SummarizeEasing(UpdateSplineEasingOperation easing, Scene? scene)
-    {
-        string property = PropertyLabel(easing.PropertyPath);
-        string oldValue = FormatFloat(easing.OldValue);
-        string newValue = FormatFloat(easing.NewValue);
-        string target = easing.Parent is { } parent ? TargetLabel(parent, scene) : nameof(UpdateSplineEasingOperation);
-        Element? element = easing.Parent is { } owner ? FindElement(owner, scene) : null;
-        return new HistoryChangeSummary(
-            "easing",
-            $"{target}: {property} {oldValue} -> {newValue}",
-            easing.Parent?.Id.Value.ToString("D"),
-            easing.Parent?.GetType().Name,
-            easing.Parent is not null ? ObjectName(easing.Parent) : null,
             property,
             oldValue,
             newValue,
@@ -223,14 +195,14 @@ internal static class HistoryChangeSummarizer
         }
     }
 
-    private static string TargetLabel(CoreObject obj, Scene? scene)
+    // element is what FindElement found for obj.
+    private static string TargetLabel(CoreObject obj, Element? element)
     {
         if (obj is Scene target)
         {
             return string.IsNullOrWhiteSpace(target.Name.Value) ? "Scene" : $"Scene '{target.Name.Value}'";
         }
 
-        Element? element = FindElement(obj, scene);
         if (element is null)
             return ObjectLabel(obj);
 

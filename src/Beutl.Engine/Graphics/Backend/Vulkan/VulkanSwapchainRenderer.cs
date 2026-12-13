@@ -53,14 +53,16 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         public CommandBuffer CommandBuffer;
         public VkSemaphore ImageAvailableSemaphore;
         public Fence InFlightFence;
-        public Silk.NET.Vulkan.Buffer StagingBuffer;
-        public DeviceMemory StagingMemory;
-        public ulong StagingSize;
-        public void* StagingMapped;
-        public Silk.NET.Vulkan.Buffer OverlayStagingBuffer;
-        public DeviceMemory OverlayStagingMemory;
-        public ulong OverlayStagingSize;
-        public void* OverlayStagingMapped;
+        public MappedStagingBuffer Staging;
+        public MappedStagingBuffer OverlayStaging;
+    }
+
+    private struct MappedStagingBuffer
+    {
+        public Silk.NET.Vulkan.Buffer Buffer;
+        public DeviceMemory Memory;
+        public ulong Size;
+        public void* Mapped;
     }
 
     private readonly record struct PendingImageUpload(
@@ -554,11 +556,11 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
 
         ulong dataSize = (ulong)(bitmap.RowBytes * height);
         ref FrameSlot slot = ref _frameSlots[_currentFrame];
-        EnsureStagingBuffer(ref slot.StagingBuffer, ref slot.StagingMemory, ref slot.StagingSize, ref slot.StagingMapped, dataSize);
+        EnsureStagingBuffer(ref slot.Staging, dataSize);
 
-        System.Buffer.MemoryCopy((void*)bitmap.Data, slot.StagingMapped, (long)dataSize, (long)dataSize);
+        System.Buffer.MemoryCopy((void*)bitmap.Data, slot.Staging.Mapped, (long)dataSize, (long)dataSize);
         _pendingSourceUpload = new PendingImageUpload(
-            slot.StagingBuffer,
+            slot.Staging.Buffer,
             (uint)(bitmap.RowBytes / bitmap.BytesPerPixel),
             width,
             height);
@@ -593,15 +595,10 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
         }
 
         ref FrameSlot slot = ref _frameSlots[_currentFrame];
-        EnsureStagingBuffer(
-            ref slot.OverlayStagingBuffer,
-            ref slot.OverlayStagingMemory,
-            ref slot.OverlayStagingSize,
-            ref slot.OverlayStagingMapped,
-            size);
+        EnsureStagingBuffer(ref slot.OverlayStaging, size);
 
         var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using (SKSurface? surface = SKSurface.Create(info, (IntPtr)slot.OverlayStagingMapped, rowBytes))
+        using (SKSurface? surface = SKSurface.Create(info, (IntPtr)slot.OverlayStaging.Mapped, rowBytes))
         {
             if (surface == null)
                 return;
@@ -612,7 +609,7 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             canvas.DrawPicture(picture);
         }
 
-        _pendingOverlayUpload = new PendingImageUpload(slot.OverlayStagingBuffer, 0, width, height);
+        _pendingOverlayUpload = new PendingImageUpload(slot.OverlayStaging.Buffer, 0, width, height);
         _overlayShown = true;
     }
 
@@ -877,8 +874,8 @@ internal sealed unsafe partial class VulkanSwapchainRenderer : IDisposable
             for (int i = 0; i < MaxFramesInFlight; i++)
             {
                 ref FrameSlot slot = ref _frameSlots[i];
-                DestroyStagingBuffer(ref slot.StagingBuffer, ref slot.StagingMemory, ref slot.StagingSize, ref slot.StagingMapped);
-                DestroyStagingBuffer(ref slot.OverlayStagingBuffer, ref slot.OverlayStagingMemory, ref slot.OverlayStagingSize, ref slot.OverlayStagingMapped);
+                DestroyStagingBuffer(ref slot.Staging);
+                DestroyStagingBuffer(ref slot.OverlayStaging);
                 if (slot.ImageAvailableSemaphore.Handle != 0)
                 {
                     _vk.DestroySemaphore(_device, slot.ImageAvailableSemaphore, null);

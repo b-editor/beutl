@@ -1,0 +1,46 @@
+﻿<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:Beutl.Controls"
+        xmlns:ui="using:FluentAvalonia.UI.Controls">
+    <!-- The notifications of a window's NotificationPanel: MainView and SceneWindowView include these in that panel. -->
+    <Style Selector="ui|FAInfoBar">
+        <!-- The notifications below one that closes slide up into its place once it is removed. -->
+        <Setter Property="(controls:ImplicitMotion.AnimatesOffset)" Value="True" />
+        <Style Selector="^">
+            <Style.Animations>
+                <Animation FillMode="Forward" Duration="00:00:00.250">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0.0" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="1.05" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1.05" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%" KeySpline="0,0 0,1">
+                        <Setter Property="Opacity" Value="1.0" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="1.00" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1.00" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="^:hidden">
+            <Style.Animations>
+                <Animation FillMode="Backward" Duration="00:00:00.167">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="1.0" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="1.00" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1.00" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%" KeySpline="0,0 0,1">
+                        <Setter Property="Opacity" Value="0.0" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="1.05" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1.05" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+
+            <Style Selector="^ /template/ Border#ContentRoot">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </Style>
+    </Style>
+</Styles>

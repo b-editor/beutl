@@ -229,8 +229,10 @@ internal sealed class MainWindows : IDisposable
     }
 
     // The window that shows viewModel, or null before it is made and once it has closed.
-    public Window? Find(MainViewModel viewModel)
-        => _windows.Find(entry => ReferenceEquals(entry.ViewModel, viewModel))?.Window;
+    public Window? Find(MainViewModel viewModel) => FindEntry(viewModel)?.Window;
+
+    private MainWindowEntry? FindEntry(MainViewModel viewModel)
+        => _windows.Find(entry => ReferenceEquals(entry.ViewModel, viewModel));
 
     // The view of a main window that shows its notifications and its tutorials. Null for a window without one, as in a test.
     public static MainView? FindMainView(Window window) => window.Content as MainView;
@@ -256,6 +258,21 @@ internal sealed class MainWindows : IDisposable
         }
 
         window.Activate();
+    }
+
+    // Shows window through show without taking the keyboard from the window the user is in.
+    public static void ShowWithoutActivating(Window window, Action show)
+    {
+        bool showActivated = window.ShowActivated;
+        window.SetCurrentValue(Window.ShowActivatedProperty, false);
+        try
+        {
+            show();
+        }
+        finally
+        {
+            window.SetCurrentValue(Window.ShowActivatedProperty, showActivated);
+        }
     }
 
     // Closes Beutl. With a single window it does what the close button of that window does, and otherwise what Exit does, as
@@ -405,7 +422,7 @@ internal sealed class MainWindows : IDisposable
             if (!TryOpen(out MainViewModel? opened))
                 return;
 
-            entry = _windows.Find(other => ReferenceEquals(other.ViewModel, opened))!;
+            entry = FindEntry(opened)!;
         }
 
         BringToFront(entry.Window);
@@ -436,7 +453,7 @@ internal sealed class MainWindows : IDisposable
     public async Task OpenLinkAsync(BeutlLinkRequest request, BeutlApiApplication clients, CancellationToken cancellationToken)
     {
         if (_runtime.LastUsedWindow is not { } viewModel
-            || _windows.Find(entry => ReferenceEquals(entry.ViewModel, viewModel)) is not { } entry)
+            || FindEntry(viewModel) is not { } entry)
         {
             return;
         }

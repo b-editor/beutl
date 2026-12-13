@@ -1,6 +1,5 @@
 ﻿using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.InteropServices;
 
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
@@ -12,6 +11,21 @@ namespace Beutl.Models;
 
 public partial class FrameCacheManager
 {
+    private static unsafe void CopyRows(byte* src, int srcStride, byte* dst, int dstStride, int rowBytes, int rows)
+    {
+        if (srcStride == dstStride)
+        {
+            long length = (long)rowBytes * rows;
+            Buffer.MemoryCopy(src, dst, length, length);
+            return;
+        }
+
+        for (int y = 0; y < rows; y++)
+        {
+            Buffer.MemoryCopy(src + (long)y * srcStride, dst + (long)y * dstStride, rowBytes, rowBytes);
+        }
+    }
+
     private sealed class CachePayload(byte[] data, int dataLength, int width, int height, bool isYuv)
     {
         private int _refCount = 1;
@@ -51,26 +65,9 @@ public partial class FrameCacheManager
             {
                 if (!IsYuv)
                 {
-                    int srcStride = Width * 4;
-                    int dstStride = bitmap.RowBytes;
-
-                    if (srcStride == dstStride)
+                    fixed (byte* srcBase = Data)
                     {
-                        Marshal.Copy(Data, 0, bitmap.Data, DataLength);
-                    }
-                    else
-                    {
-                        fixed (byte* srcBase = Data)
-                        {
-                            byte* dstBase = (byte*)bitmap.Data;
-                            for (int y = 0; y < Height; y++)
-                            {
-                                Buffer.MemoryCopy(
-                                    srcBase + (long)y * srcStride,
-                                    dstBase + (long)y * dstStride,
-                                    srcStride, srcStride);
-                            }
-                        }
+                        CopyRows(srcBase, Width * 4, (byte*)bitmap.Data, bitmap.RowBytes, Width * 4, Height);
                     }
                 }
                 else
@@ -194,25 +191,9 @@ public partial class FrameCacheManager
                     byte[] bgraData = ArrayPool<byte>.Shared.Rent(bgraSize);
                     try
                     {
-                        int srcStride = current.RowBytes;
-
-                        if (srcStride == dstStride)
+                        fixed (byte* dstBase = bgraData)
                         {
-                            Marshal.Copy(current.Data, bgraData, 0, bgraSize);
-                        }
-                        else
-                        {
-                            byte* srcBase = (byte*)current.Data;
-                            fixed (byte* dstBase = bgraData)
-                            {
-                                for (int y = 0; y < h; y++)
-                                {
-                                    Buffer.MemoryCopy(
-                                        srcBase + (long)y * srcStride,
-                                        dstBase + (long)y * dstStride,
-                                        dstStride, dstStride);
-                                }
-                            }
+                            CopyRows((byte*)current.Data, current.RowBytes, dstBase, dstStride, dstStride, h);
                         }
 
                         return new CachePayload(bgraData, bgraSize, w, h, isYuv: false);

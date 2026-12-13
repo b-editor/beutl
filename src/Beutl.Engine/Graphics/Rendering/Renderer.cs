@@ -677,8 +677,7 @@ public class Renderer : IRenderer
     {
         if (FindTransitionedNode(drawable) is not { } child) return null;
 
-        using RenderNodeRenderer renderer = CreateEntryRenderer(child.Node);
-        return MapOutOfDrawable(renderer.Measure().QueryBounds, child.Path);
+        return MeasureOutOfDrawable(child.Node, child.Path);
     }
 
     private static Rect MapOutOfDrawable(Rect bounds, RenderNode[] path, Matrix? initialTransform = null)
@@ -722,14 +721,7 @@ public class Renderer : IRenderer
     // transforms above it. Null when no entry draws it inside itself.
     private Rect? GetNestedBoundary(Drawable drawable)
     {
-        if (FindNestedNode(drawable) is not { } child) return null;
-
-        // A group's CustomTransformRenderNode reads bounds recorded when its owning entry is measured/rendered.
-        // Ensure the owning entry has measured once so callers need not query the group before querying its child.
-        if (Array.Exists(child.Path, static node => node is DrawableGroup.CustomTransformRenderNode))
-        {
-            child.Owner.GetBounds();
-        }
+        if (FindMeasuredNestedNode(drawable) is not { } child) return null;
 
         // Compose the drawable's own affine transform with enclosing group/decorator transforms before computing
         // an axis-aligned bounding box so canceling rotations (e.g. +45° inside -45°) do not inflate the result.
@@ -756,8 +748,27 @@ public class Renderer : IRenderer
             }
         }
 
-        using RenderNodeRenderer renderer = CreateEntryRenderer(child.Node);
-        return MapOutOfDrawable(renderer.Measure().QueryBounds, child.Path);
+        return MeasureOutOfDrawable(child.Node, child.Path);
+    }
+
+    // FindNestedNode, after the owning entry has measured once when a group's CustomTransformRenderNode lies above:
+    // that node reads bounds recorded when its owning entry is measured or rendered.
+    private (DrawableRenderNode Node, RenderNode[] Path)? FindMeasuredNestedNode(Drawable drawable)
+    {
+        if (FindNestedNode(drawable) is not { } nested) return null;
+
+        if (Array.Exists(nested.Path, static node => node is DrawableGroup.CustomTransformRenderNode))
+        {
+            nested.Owner.GetBounds();
+        }
+
+        return (nested.Node, nested.Path);
+    }
+
+    private Rect MeasureOutOfDrawable(DrawableRenderNode node, RenderNode[] path)
+    {
+        using RenderNodeRenderer renderer = CreateEntryRenderer(node);
+        return MapOutOfDrawable(renderer.Measure().QueryBounds, path);
     }
 
     // Maps a point into the space a drawable is drawn in through the transforms above it, or returns null
@@ -895,15 +906,7 @@ public class Renderer : IRenderer
             found = (entry.Node, []);
         }
 
-        if (found is null && FindNestedNode(drawable) is { } nested)
-        {
-            if (Array.Exists(nested.Path, static node => node is DrawableGroup.CustomTransformRenderNode))
-            {
-                nested.Owner.GetBounds();
-            }
-
-            found = (nested.Node, nested.Path);
-        }
+        found ??= FindMeasuredNestedNode(drawable);
 
         if (found is not { } drawn) return null;
 

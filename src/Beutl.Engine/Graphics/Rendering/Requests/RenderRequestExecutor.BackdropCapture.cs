@@ -83,14 +83,7 @@ internal sealed partial class RenderRequestExecutor
                     {
                         publications[index].Bitmap?.Dispose();
                         publications[index].Bitmap = null;
-                        if (publications[index].GpuTarget is { } gpuTarget)
-                        {
-                            publications[index].GpuTarget = null;
-                            if (publications[index].Sink is SnapshotBackdropRenderNode snapshotSink)
-                                snapshotSink.ReturnUnusedStagingGpuTarget(gpuTarget);
-                            else
-                                gpuTarget.Dispose();
-                        }
+                        ReleaseStagedGpuTarget(publications[index]);
                     }
                     publications.RemoveRange(publicationStart, publications.Count - publicationStart);
                     if (publications.Count == 0)
@@ -190,24 +183,29 @@ internal sealed partial class RenderRequestExecutor
                     }
                 }
 
-                RenderTarget? gpuTarget = publication.GpuTarget;
-                publication.GpuTarget = null;
-                if (gpuTarget is not null)
+                try
                 {
-                    try
-                    {
-                        if (publication.Sink is SnapshotBackdropRenderNode snapshotSink)
-                            snapshotSink.ReturnUnusedStagingGpuTarget(gpuTarget);
-                        else
-                            gpuTarget.Dispose();
-                    }
-                    catch (Exception ex)
-                    {
-                        (failures ??= []).Add(ex);
-                    }
+                    ReleaseStagedGpuTarget(publication);
+                }
+                catch (Exception ex)
+                {
+                    (failures ??= []).Add(ex);
                 }
             }
             CleanupFailures.ThrowIfAny(failures, "One or more staged backdrop captures failed to dispose.");
+        }
+
+        private static void ReleaseStagedGpuTarget(PendingBackdropPublication publication)
+        {
+            RenderTarget? gpuTarget = publication.GpuTarget;
+            publication.GpuTarget = null;
+            if (gpuTarget is null)
+                return;
+
+            if (publication.Sink is SnapshotBackdropRenderNode snapshotSink)
+                snapshotSink.ReturnUnusedStagingGpuTarget(gpuTarget);
+            else
+                gpuTarget.Dispose();
         }
 
     }

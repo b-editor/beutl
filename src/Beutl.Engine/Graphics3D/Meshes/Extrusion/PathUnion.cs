@@ -30,16 +30,7 @@ internal static class PathUnion
     {
         var contours = new List<Contour>();
         for (int i = 0; i < paths.Count; i++)
-        {
-            FillRule rule = paths[i].FillType is SKPathFillType.EvenOdd or SKPathFillType.InverseEvenOdd
-                ? FillRule.EvenOdd
-                : FillRule.NonZero;
-            foreach (Vector2[] points in ExtrusionOutline.Flatten(paths[i], tolerance))
-            {
-                if (points.Length >= 3)
-                    contours.Add(new Contour(i, rule, points));
-            }
-        }
+            AddContours(contours, i, paths[i], tolerance);
 
         var rings = new List<Vector2[]>();
         // Contours apart from each other fill their areas alone, so each group of them is united by itself. The cost of a
@@ -75,6 +66,19 @@ internal static class PathUnion
         }
 
         return rings;
+    }
+
+    // Adds the contours of the path that enclose an area, as path number index, each with the path's fill rule.
+    internal static void AddContours(List<Contour> contours, int index, SKPath path, float tolerance)
+    {
+        FillRule rule = path.FillType is SKPathFillType.EvenOdd or SKPathFillType.InverseEvenOdd
+            ? FillRule.EvenOdd
+            : FillRule.NonZero;
+        foreach (Vector2[] points in ExtrusionOutline.Flatten(path, tolerance))
+        {
+            if (points.Length >= 3)
+                contours.Add(new Contour(index, rule, points));
+        }
     }
 
     // The finest grid on which every point of the contours is a whole number of GridBits bits.

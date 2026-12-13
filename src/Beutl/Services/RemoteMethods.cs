@@ -47,7 +47,7 @@ internal sealed class RemoteMethods
         {
             if (session.IsClosed || !session.Supports(capability))
                 continue;
-            element ??= JsonSerializer.SerializeToElement(parameters, RemoteJson.Options);
+            element ??= RemoteJson.ToElement(parameters);
             session.Notify(method, element);
         }
     }

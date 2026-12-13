@@ -201,37 +201,15 @@ internal sealed partial class GitCliVersionControlService
             string? originUrl = await GetOriginUrlAsync(repository, runner, cancellationToken).ConfigureAwait(false);
             IReadOnlyList<string> pushUrls = await GetOriginPushUrlsAsync(repository, runner, cancellationToken)
                 .ConfigureAwait(false);
-            // A hosted repository can advertise a Git origin on another host. Its push URLs are
-            // the effective destinations; the fetch URL is the fallback when Git reports none.
-            bool isHosted = pushUrls.Count > 0
-                ? pushUrls.Any(IsHostedRemote)
-                : IsHostedRemote(originUrl);
-            Task RunPushAsync() => runner.RunAsync(
-                repository,
-                arguments,
-                NetworkOptions(progress),
-                cancellationToken,
-                progress);
-
-            try
-            {
-                await RunPushAsync().ConfigureAwait(false);
-            }
-            catch (GitOperationException ex) when (isHosted && IsTransientLfsFailure(ex.Stderr))
-            {
-                // Git LFS keeps the parts hosted Git already stored, so one more push resumes
-                // the failed object instead of uploading the whole project again.
-                progress?.Report(Strings.VersionControl_PushRetryingAfterLfsFailure);
-                try
-                {
-                    await RunPushAsync().ConfigureAwait(false);
-                }
-                catch (GitOperationException retryFailure)
-                {
-                    CaptureRecoverableLock(retryFailure);
-                    return MapRemoteFailure(retryFailure);
-                }
-            }
+            // A failed retry reaches the catch below like a failed first attempt.
+            await RunPushWithLfsRetryAsync(
+                    repository,
+                    runner,
+                    arguments,
+                    IsHostedOrigin(pushUrls, originUrl),
+                    progress,
+                    cancellationToken)
+                .ConfigureAwait(false);
 
             if (needsUpstream)
             {
@@ -315,6 +293,34 @@ internal sealed partial class GitCliVersionControlService
                 || HostedGitRemoteUrl.TryGetRepositoryId(url, out _));
     }
 
+    // A hosted repository can advertise a Git origin on another host. Its push URLs are the effective
+    // destinations; the fetch URL is the fallback when Git reports none.
+    private static bool IsHostedOrigin(IReadOnlyList<string> pushUrls, string? originUrl)
+        => pushUrls.Count > 0 ? pushUrls.Any(IsHostedRemote) : IsHostedRemote(originUrl);
+
+    // Git LFS keeps the parts hosted Git already stored, so one more push resumes the failed object
+    // instead of uploading the whole project again.
+    private static async Task RunPushWithLfsRetryAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<string> arguments,
+        bool isHosted,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await runner.RunAsync(repository, arguments, NetworkOptions(progress), cancellationToken, progress)
+                .ConfigureAwait(false);
+        }
+        catch (GitOperationException ex) when (isHosted && IsTransientLfsFailure(ex.Stderr))
+        {
+            progress?.Report(Strings.VersionControl_PushRetryingAfterLfsFailure);
+            await runner.RunAsync(repository, arguments, NetworkOptions(progress), cancellationToken, progress)
+                .ConfigureAwait(false);
+        }
+    }
+
     private static bool IsTransientLfsFailure(string stderr)
     {
         return !HasPermanentLfsFailure(stderr)
@@ -338,7 +344,6 @@ internal sealed partial class GitCliVersionControlService
         if (ContainsAny(
                 stderr,
                 "quota",
-                "Account storage quota exceeded",
                 "10,000 LFS objects",
                 "LFS objects are limited",
                 "LFS objects over 5 GB",
@@ -347,10 +352,17 @@ internal sealed partial class GitCliVersionControlService
             return true;
         }
 
-        for (int status = 400; status < 500; status++)
+        // Any 4xx status other than 408 and 429.
+        const string Rejected = "Hosted Git rejected the LFS upload: HTTP 4";
+        for (int index = stderr.IndexOf(Rejected, StringComparison.Ordinal);
+             index >= 0;
+             index = stderr.IndexOf(Rejected, index + 1, StringComparison.Ordinal))
         {
-            if (status is not (408 or 429)
-                && stderr.Contains($"Hosted Git rejected the LFS upload: HTTP {status}", StringComparison.Ordinal))
+            int code = index + Rejected.Length;
+            if (code + 1 < stderr.Length
+                && char.IsAsciiDigit(stderr[code])
+                && char.IsAsciiDigit(stderr[code + 1])
+                && stderr.AsSpan(code, 2) is not ("08" or "29"))
             {
                 return true;
             }
@@ -522,29 +534,45 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
         EnsureWorktreeMutationAllowed();
 
+        // Like the branch switch, the merge refuses to overwrite an ignored file the pull adds.
+        RemoteOpResult result = await RunKeepingProjectChangesAsync(
+                repository,
+                runner,
+                [.. s_lfsPathFilterOverrides, "merge", "--ff-only", "--no-overwrite-ignore", upstreamCommit],
+                cancellationToken)
+            .ConfigureAwait(false);
+        await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    // Runs a Git command that changes the project's files while its local changes wait in a stash entry.
+    private async Task<RemoteOpResult> RunKeepingProjectChangesAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string[] arguments,
+        CancellationToken cancellationToken)
+    {
         bool stashed = await StashProjectChangesAsync(repository, runner, cancellationToken)
             .ConfigureAwait(false);
         try
         {
-            // Like the branch switch, the merge refuses to overwrite an ignored file the pull adds.
             await runner.RunAsync(
                     repository,
-                    [.. s_lfsPathFilterOverrides, "merge", "--ff-only", "--no-overwrite-ignore", upstreamCommit],
+                    arguments,
                     new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (GitOperationException mergeFailure)
+        catch (GitOperationException failure)
         {
-            CaptureRecoverableLock(mergeFailure);
+            CaptureRecoverableLock(failure);
             string? failedPop = stashed
                 ? await TryPopStashAsync(repository, runner).ConfigureAwait(false)
                 : null;
-            await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
             return failedPop is null
-                ? MapRemoteFailure(mergeFailure)
+                ? MapRemoteFailure(failure)
                 : new RemoteOpResult.Failed(JoinMessages(
-                    mergeFailure.Stderr,
+                    failure.Stderr,
                     string.Format(
                         System.Globalization.CultureInfo.CurrentCulture,
                         Strings.VersionControl_PullFailedChangesKeptInStashFormat,
@@ -561,7 +589,6 @@ internal sealed partial class GitCliVersionControlService
         string? failedRestore = stashed
             ? await TryPopStashAsync(repository, runner).ConfigureAwait(false)
             : null;
-        await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
         return failedRestore is null
             ? new RemoteOpResult.Success()
             : new RemoteOpResult.Failed(JoinMessages(

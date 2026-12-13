@@ -102,12 +102,6 @@ public partial class ImmediateCanvas
         return SharesContextWith(surface);
     }
 
-    internal bool SharesContextWith(RenderTarget renderTarget)
-    {
-        renderTarget.VerifyAccess();
-        return SharesContextWith(renderTarget.RawValue);
-    }
-
     internal bool CanDrawGpuTargetDirectly(RenderTarget renderTarget)
     {
         if (IsDisposed || renderTarget.IsDisposed || IsGuardedCallbackCanvas || !renderTarget.CheckAccess())

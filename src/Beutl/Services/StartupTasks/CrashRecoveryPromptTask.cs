@@ -92,7 +92,6 @@ public sealed class CrashRecoveryPromptTask : StartupTask
 
             IsRestrictedMode = restrictedMode;
             ProjectFilesToRestore = restore;
-            RestoreLastProject = restore.Length > 0;
 
             if (restrictedMode)
             {
@@ -105,7 +104,7 @@ public sealed class CrashRecoveryPromptTask : StartupTask
 
     public bool IsRestrictedMode { get; private set; }
 
-    public bool RestoreLastProject { get; private set; }
+    public bool RestoreLastProject => ProjectFilesToRestore.Count > 0;
 
     // The first project offered, which opens in the window that is there at the start.
     public string? LastProjectFile { get; private set; }

@@ -17,7 +17,7 @@ internal interface IRemoteAgentHosts
 // The thread write methods (#5540): providers, new threads, messages, answers to an agent's permission requests and
 // questions, and stopping turns. A turn a phone starts goes through the project's Agent tab sessions, so it runs as one sent
 // from a tab; an answer goes to the runtime, where the first answer wins, whether a phone or the desktop gives it.
-internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjectSources sources, RemoteProjectCatalog catalog)
+internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProjectCatalog catalog)
 {
     public Task<RemoteAgentProviders> ProvidersAsync(CancellationToken cancellationToken)
         => hosts.RunWithAgentHostAsync(null, false, async (host, _) =>
@@ -36,7 +36,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjec
 
     public async Task<RemoteThreadCreated> CreateAsync(RemoteThreadCreateParams parameters, CancellationToken cancellationToken)
     {
-        string file = await FindProjectAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
+        string file = await catalog.GetFileAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
         var thread = await hosts.RunWithAgentHostAsync(file, false, (host, _) =>
             AgentThreadRemoteControl.CreateThreadAsync(host, file, FindProvider(host, parameters.ProviderId), parameters.Model,
                 parameters.ReasoningEffort, parameters.PermissionMode is { } mode ? ToAgent(mode) : null, cancellationToken),
@@ -48,7 +48,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjec
     {
         if (string.IsNullOrWhiteSpace(parameters.Text))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "text is empty.");
-        var (file, thread) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
         Guid? turnId = await hosts.RunWithAgentHostAsync(file, true, async (host, editor) =>
         {
             try
@@ -66,7 +66,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjec
 
     public async Task<object?> RespondPermissionAsync(RemotePermissionResponseParams parameters, CancellationToken cancellationToken)
     {
-        var (file, thread) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
         AgentAnswerResult result = await hosts.RunWithAgentHostAsync(file, false, (host, _) =>
             Task.FromResult(host.Runtime.RespondToPermission(thread.Id, parameters.RequestId, ToAgent(parameters.Decision))),
             cancellationToken).ConfigureAwait(false);
@@ -79,7 +79,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjec
         // The protocol's options do not check the nullability of collection elements.
         if (parameters.Answers is null || parameters.Answers.Values.Any(answer => answer is null || answer.Any(value => value is null)))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "Each answer must be an array of strings.");
-        var (file, thread) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
         AgentAnswerResult result = await hosts.RunWithAgentHostAsync(file, false, (host, _) =>
             Task.FromResult(host.Runtime.AnswerQuestion(thread.Id, parameters.RequestId, parameters.Answers)),
             cancellationToken).ConfigureAwait(false);
@@ -89,7 +89,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjec
 
     public async Task<object?> CancelTurnAsync(RemoteThreadParams parameters, CancellationToken cancellationToken)
     {
-        var (file, thread) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
         await hosts.RunWithAgentHostAsync<object?>(file, false, async (host, _) =>
         {
             await AgentThreadRemoteControl.CancelTurnAsync(host, file, thread.Id, cancellationToken);
@@ -113,21 +113,6 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, IRemoteProjec
     private static AgentProviderDescriptor FindProvider(IAgentWorkspaceHost host, string providerId)
         => host.GetProviders().FirstOrDefault(provider => provider.Id == providerId)
            ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The provider is not set up on the host.");
-
-    private async Task<string> FindProjectAsync(string projectId, CancellationToken cancellationToken)
-        => await catalog.FindAsync(projectId, cancellationToken).ConfigureAwait(false)
-           ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
-
-    private async Task<(string File, AgentThreadMetadata Thread)> FindThreadAsync(string projectId, string threadId,
-        CancellationToken cancellationToken)
-    {
-        if (!Guid.TryParse(threadId, out Guid id))
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
-        string file = await FindProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<AgentThreadMetadata> threads = await sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
-        return (file, threads.FirstOrDefault(thread => thread.Id == id)
-            ?? throw new RemoteRpcException(RemoteErrorCodes.ThreadNotFound, "The thread is not in the project."));
-    }
 
     internal static AgentPermissionMode ToAgent(RemotePermissionMode mode) => mode switch
     {

@@ -13,10 +13,6 @@ public sealed class InsertCollectionRangeOperation<T> : CollectionChangeOperatio
 
     CollectionChangeKind ICollectionChangeKindSource.Kind => CollectionChangeKind.Added;
 
-    int? ICollectionChangeKindSource.Index => Index;
-
-    int? ICollectionChangeKindSource.Count => Items.Length;
-
     protected override void ApplyTo(IList<T> list)
     {
         int insertIndex = GetInsertionIndex(list, Index);

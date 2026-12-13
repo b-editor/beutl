@@ -86,7 +86,7 @@ internal static class RemoteHandshake
         return true;
     }
 
-    private static byte[] Agree(ECDiffieHellman own, RemotePublicKey other)
+    internal static byte[] Agree(ECDiffieHellman own, RemotePublicKey other)
     {
         using ECDiffieHellman key = other.CreateKey();
         return own.DeriveRawSecretAgreement(key.PublicKey);
@@ -138,6 +138,7 @@ internal static class RemoteHandshake
 internal sealed class RemoteCipher : IDisposable
 {
     private const int TagLength = 16;
+    private const int NonceLength = 12;
     private readonly AesGcm _send;
     private readonly AesGcm _receive;
     private readonly byte[] _transcript;
@@ -159,7 +160,9 @@ internal sealed class RemoteCipher : IDisposable
         byte[] plaintext = JsonSerializer.SerializeToUtf8Bytes(message, RemoteJson.Options);
         byte[] output = new byte[plaintext.Length + TagLength];
         long counter = _sendCounter++;
-        _send.Encrypt(Nonce(counter), plaintext, output.AsSpan(0, plaintext.Length), output.AsSpan(plaintext.Length), _transcript);
+        Span<byte> nonce = stackalloc byte[NonceLength];
+        WriteNonce(nonce, counter);
+        _send.Encrypt(nonce, plaintext, output.AsSpan(0, plaintext.Length), output.AsSpan(plaintext.Length), _transcript);
         return new RemoteSealedFrame(counter, Base64Url.EncodeToString(output));
     }
 
@@ -173,9 +176,11 @@ internal sealed class RemoteCipher : IDisposable
         if (input.Length < TagLength) throw new RemoteProtocolException("A sealed frame is too short.");
 
         byte[] plaintext = new byte[input.Length - TagLength];
+        Span<byte> nonce = stackalloc byte[NonceLength];
+        WriteNonce(nonce, frame.Counter);
         try
         {
-            _receive.Decrypt(Nonce(frame.Counter), input.AsSpan(0, plaintext.Length), input.AsSpan(plaintext.Length), plaintext, _transcript);
+            _receive.Decrypt(nonce, input.AsSpan(0, plaintext.Length), input.AsSpan(plaintext.Length), plaintext, _transcript);
         }
         catch (AuthenticationTagMismatchException ex)
         {
@@ -193,11 +198,10 @@ internal sealed class RemoteCipher : IDisposable
         }
     }
 
-    private static byte[] Nonce(long counter)
+    private static void WriteNonce(Span<byte> nonce, long counter)
     {
-        byte[] nonce = new byte[12];
-        BinaryPrimitives.WriteInt64BigEndian(nonce.AsSpan(4), counter);
-        return nonce;
+        nonce[..4].Clear();
+        BinaryPrimitives.WriteInt64BigEndian(nonce[4..], counter);
     }
 
     public void Dispose()

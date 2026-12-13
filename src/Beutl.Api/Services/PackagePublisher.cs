@@ -93,9 +93,15 @@ internal static class PackagePublisher
     // checks again when it is sent.
     internal static void RequireNewVersion(PackageToPublish package, IEnumerable<string> versions)
     {
-        NuGetVersion version = NuGetVersion.Parse(package.Version);
-        if (versions.Any(existing => NuGetVersion.TryParse(existing, out NuGetVersion? other) && other == version))
+        if (HasVersion(package, versions))
             throw VersionExists(package);
+    }
+
+    // Whether one of versions is the package's version, written in any form NuGet reads as the same.
+    internal static bool HasVersion(PackageToPublish package, IEnumerable<string> versions)
+    {
+        NuGetVersion version = NuGetVersion.Parse(package.Version);
+        return versions.Any(existing => NuGetVersion.TryParse(existing, out NuGetVersion? other) && other == version);
     }
 
     // Sends the release with the session of the user signed in now; the Store checks ownership again.

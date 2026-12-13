@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using Beutl.PreviewStreaming;
+﻿using Beutl.PreviewStreaming;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 
@@ -125,8 +124,7 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
     {
         long closes;
         lock (_gate) closes = _closes.GetValueOrDefault((session, projectId));
-        string file = await _catalog.FindAsync(projectId, cancellationToken).ConfigureAwait(false)
-            ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+        string file = await _catalog.GetFileAsync(projectId, cancellationToken).ConfigureAwait(false);
         RemotePlayback? existing;
         lock (_gate) _playbacks.TryGetValue((session, projectId), out existing);
         // Looked up on every call, so a playback never renders a project that was unloaded meanwhile.
@@ -157,8 +155,8 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
         }
 
         var created = new RemotePlayback(projectId, scene,
-            state => Notify(session, RemotePlaybackMethods.Changed, state),
-            signal => Notify(session, RemotePlaybackMethods.Signal, signal),
+            state => session.NotifyAs(RemotePlaybackMethods.Changed, state),
+            signal => session.NotifyAs(RemotePlaybackMethods.Signal, signal),
             _acceptDataChannel);
         RemotePlayback? kept;
         bool left = false;
@@ -183,12 +181,6 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
         }
         Track(session);
         return created;
-    }
-
-    private static void Notify<T>(RemoteSession session, string method, T parameters)
-    {
-        if (!session.IsClosed)
-            session.Notify(method, JsonSerializer.SerializeToElement(parameters, RemoteJson.Options));
     }
 
     private void Track(RemoteSession session)

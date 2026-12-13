@@ -180,19 +180,13 @@ internal static class StoreProjects
         }
     }
 
-    private static async Task SendAsync(BeutlApiApplication app, Func<IDeveloperPackagesClient, Task> send,
+    private static Task SendAsync(BeutlApiApplication app, Func<IDeveloperPackagesClient, Task> send,
         CancellationToken cancellationToken)
-    {
-        await RequireUserAsync(app, cancellationToken).ConfigureAwait(false);
-        try
+        => SendAsync(app, async client =>
         {
-            await send(app.DeveloperPackages).ConfigureAwait(false);
-        }
-        catch (ApiException ex)
-        {
-            throw await TranslateAsync(ex).ConfigureAwait(false);
-        }
-    }
+            await send(client).ConfigureAwait(false);
+            return true;
+        }, cancellationToken);
 
     private static async Task RequireUserAsync(BeutlApiApplication app, CancellationToken cancellationToken)
     {

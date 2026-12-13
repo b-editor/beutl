@@ -124,7 +124,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         bool needsRenderSweep = s_renderChecks.Any(enabledChecks.Contains) && samplePlan.Times.Count > 0;
         int renderedSampleCount = 0;
 
-        var visibleTexts = new Dictionary<TextKey, VisibleText>();
+        var visibleTexts = new HashSet<TextKey>();
         var measurements = new List<IReadOnlyList<MeasuredText>>();
         var coverage = new List<FrameCoverage>();
         var changedRatios = new List<double>();
@@ -143,7 +143,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                 if (wantsTextBounds || wantsTextOverlap)
                 {
                     CollectVisibleTexts(scene, windowStart, windowEnd, fonts, ignoreIds, visibleTexts, unmeasured);
-                    foreach (VisibleText text in visibleTexts.Values)
+                    foreach (TextKey text in visibleTexts)
                     {
                         unmeasured.Add(new SceneCheckUnmeasuredObject(
                             text.ElementId, text.ObjectId, nameof(TextBlock), gpuWarning));
@@ -169,10 +169,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                 changedRatios = sweep.ChangedRatios;
                 warnings.AddRange(sweep.Warnings);
                 unmeasured.AddRange(sweep.Unmeasured);
-                foreach (VisibleText text in sweep.VisibleTexts.Values)
-                {
-                    visibleTexts[text.Key] = text;
-                }
+                visibleTexts.UnionWith(sweep.VisibleTexts);
 
                 if (wantsTextBounds)
                 {
@@ -198,9 +195,9 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                         .SelectMany(items => items)
                         .Select(item => item.Key)
                         .ToHashSet();
-                    foreach (VisibleText text in visibleTexts.Values)
+                    foreach (TextKey text in visibleTexts)
                     {
-                        if (!measuredKeys.Contains(text.Key))
+                        if (!measuredKeys.Contains(text))
                         {
                             unmeasured.Add(new SceneCheckUnmeasuredObject(
                                 text.ElementId, text.ObjectId, nameof(TextBlock), UnmeasuredReason));
@@ -427,7 +424,6 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         float renderScale = float.IsFinite(options.RenderScale) && options.RenderScale > 0
             ? options.RenderScale
             : 1f;
-        int pixelDeltaThreshold = Math.Clamp(options.PixelDeltaThreshold, 1, 3 * byte.MaxValue);
         int foregroundLumaThreshold = Math.Clamp(options.ForegroundLumaThreshold, 0, byte.MaxValue);
 
         return await RenderThread.Dispatcher.InvokeAsync(() =>
@@ -437,6 +433,9 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             Bitmap? previousBitmap = null;
             Bitmap? currentBitmap = null;
             MediaTime previousTime = default;
+            // The snapshot is not edited while it is swept, so it is walked for its graphs once.
+            IReadOnlyList<(EngineObject Owner, Beutl.NodeGraph.GraphModel Root)>? graphRoots = null;
+            var seenFailures = new HashSet<string>(StringComparer.Ordinal);
 
             try
             {
@@ -449,9 +448,10 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                     CompositionFrame frame = renderer.Compositor.EvaluateGraphics(absoluteTime);
                     renderer.Render(frame);
 
-                    foreach (string failure in NodeGraphDiagnostics.CollectRenderFailures(scene))
+                    graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(scene);
+                    foreach (string failure in NodeGraphDiagnostics.CollectRenderFailures(graphRoots))
                     {
-                        if (!result.Warnings.Contains(failure)) result.Warnings.Add(failure);
+                        if (seenFailures.Add(failure)) result.Warnings.Add(failure);
                     }
 
                     if (collectCoverage || compareFrames)
@@ -477,34 +477,14 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                                 continue;
                             }
 
-                            foreach (EngineObject obj in element.Objects)
+                            foreach ((TextBlock textBlock, TextKey key) in EnumerateVisibleTexts(
+                                         element, context, ignoreIds, result.Unmeasured))
                             {
-                                foreach (TextBlock textBlock in EnumerateTextBlocks(obj, context, ignoreIds, element, result.Unmeasured))
+                                result.VisibleTexts.Add(key);
+                                if (renderer.GetBoundary(textBlock) is { } bounds
+                                    && HasArea(bounds))
                                 {
-                                    string? text = textBlock.Text.Evaluate(context);
-                                    if (string.IsNullOrWhiteSpace(text)) continue;
-
-                                    var key = new TextKey(
-                                        element.Id.Value.ToString(),
-                                        textBlock.Id.Value.ToString());
-                                    if (!result.VisibleTexts.ContainsKey(key))
-                                    {
-                                        result.VisibleTexts[key] = new VisibleText(
-                                            key,
-                                            element.Name.Value,
-                                            textBlock.Name.Value,
-                                            text);
-                                    }
-
-                                    if (renderer.GetBoundary(textBlock) is { } bounds
-                                        && HasArea(bounds))
-                                    {
-                                        sampleMeasurements.Add(new MeasuredText(
-                                            key,
-                                            element.Name.Value,
-                                            textBlock.Name.Value,
-                                            bounds));
-                                    }
+                                    sampleMeasurements.Add(new MeasuredText(key, textBlock.Name.Value, bounds));
                                 }
                             }
                         }
@@ -517,7 +497,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                         StillRenderer.ForegroundCoverage measured = StillRenderer.MeasureForeground(
                             currentBitmap,
                             (r, g, b) => Math.Max(r, Math.Max(g, b)) > foregroundLumaThreshold);
-                        result.Coverage.Add(new FrameCoverage(measured.ForegroundPixels, currentBitmap.Width * currentBitmap.Height));
+                        result.Coverage.Add(new FrameCoverage(measured.ForegroundPixels));
                     }
 
                     if (compareFrames && previousBitmap is not null && currentBitmap is not null)
@@ -527,7 +507,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                             previousBitmap,
                             absoluteTime,
                             currentBitmap,
-                            pixelDeltaThreshold);
+                            options.PixelDeltaThreshold);
                         result.ChangedRatios.Add(pair.ChangedPixelRatio);
                     }
 
@@ -611,7 +591,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         double windowEnd,
         FontManager fonts,
         IReadOnlySet<Guid> ignoreIds,
-        Dictionary<TextKey, VisibleText> texts,
+        HashSet<TextKey> texts,
         List<SceneCheckUnmeasuredObject> unmeasured)
     {
         double midpoint = (windowStart + windowEnd) / 2;
@@ -627,21 +607,28 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                 continue;
             }
 
-            foreach (EngineObject obj in element.Objects)
+            foreach ((TextBlock _, TextKey key) in EnumerateVisibleTexts(element, context, ignoreIds, unmeasured))
             {
-                foreach (TextBlock textBlock in EnumerateTextBlocks(obj, context, ignoreIds, element, unmeasured))
-                {
-                    string? text = textBlock.Text.Evaluate(context);
-                    if (string.IsNullOrWhiteSpace(text)) continue;
-                    var key = new TextKey(
-                        element.Id.Value.ToString(),
-                        textBlock.Id.Value.ToString());
-                    texts.TryAdd(key, new VisibleText(
-                        key,
-                        element.Name.Value,
-                        textBlock.Name.Value,
-                        text));
-                }
+                texts.Add(key);
+            }
+        }
+    }
+
+    // The text blocks of an element that show non-blank text at the context's time, with their keys.
+    private static IEnumerable<(TextBlock Block, TextKey Key)> EnumerateVisibleTexts(
+        Element element,
+        CompositionContext context,
+        IReadOnlySet<Guid> ignoreIds,
+        List<SceneCheckUnmeasuredObject> unmeasured)
+    {
+        foreach (EngineObject obj in element.Objects)
+        {
+            foreach (TextBlock textBlock in EnumerateTextBlocks(obj, context, ignoreIds, element, unmeasured))
+            {
+                string? text = textBlock.Text.Evaluate(context);
+                if (string.IsNullOrWhiteSpace(text)) continue;
+
+                yield return (textBlock, new TextKey(element.Id.Value.ToString(), textBlock.Id.Value.ToString()));
             }
         }
     }
@@ -1105,11 +1092,11 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             bool isSoundMedia = media.Kind == MissingMediaKind.Sound;
             if (!isSoundMedia && media.Kind != MissingMediaKind.Video)
             {
-                warnings.Add(
-                    $"Missing {media.Kind.ToString().ToLowerInvariant()} media '{media.Name}' is not part of the audio checks.");
+                warnings.Add(NotInAudioChecks(media));
                 continue;
             }
 
+            string mediaKey = media.ExpectedUri?.AbsoluteUri ?? media.Name;
             bool matchedAnyAudioReference = false;
             bool reported = false;
             foreach (MissingMediaReference reference in media.References)
@@ -1144,63 +1131,47 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                     if (!isSoundMedia) continue;
 
                     // Sound reference without a resolved matching object: report at element level.
-                    string mediaKey = media.ExpectedUri?.AbsoluteUri ?? media.Name;
-                    if (!reportedMissing.Add((element.Id.Value, null, mediaKey))) continue;
-                    matchedAnyAudioReference = true;
-                    audioFlaggedElements.Add(element.Id.Value);
-                    reported = true;
-                    TimeRange range = element.Range.Intersect(absoluteWindow);
-                    findings.Add(new SceneCheckFinding(
-                        SceneCheckCodes.AudioMissingOrUnreadable,
-                        element.Id.Value.ToString(),
-                        null,
-                        null,
-                        null,
-                        ToSceneRange(scene, range, windowStart, windowEnd),
-                        $"missing or unreadable {media.Kind.ToString().ToLowerInvariant()} source '{media.Name}'",
-                        "a readable audio source within the checked window",
-                        null,
-                        null,
-                        false,
-                        media.ExpectedUri?.LocalPath));
+                    if (AddMissing(element, null)) matchedAnyAudioReference = true;
                     continue;
                 }
 
                 matchedAnyAudioReference = true;
                 foreach (EngineObject audioObject in matchingSources)
                 {
-                    string objectId = audioObject.Id.Value.ToString();
-                    string mediaKey = media.ExpectedUri?.AbsoluteUri ?? media.Name;
-                    if (!reportedMissing.Add((element.Id.Value, objectId, mediaKey))) continue;
-
-                    audioFlaggedElements.Add(element.Id.Value);
-                    reported = true;
-
-                    TimeRange range = element.Range.Intersect(absoluteWindow);
-                    findings.Add(new SceneCheckFinding(
-                        SceneCheckCodes.AudioMissingOrUnreadable,
-                        element.Id.Value.ToString(),
-                        objectId,
-                        null,
-                        null,
-                        ToSceneRange(scene, range, windowStart, windowEnd),
-                        $"missing or unreadable {media.Kind.ToString().ToLowerInvariant()} source '{media.Name}'",
-                        "a readable audio source within the checked window",
-                        null,
-                        null,
-                        false,
-                        media.ExpectedUri?.LocalPath));
+                    AddMissing(element, audioObject.Id.Value.ToString());
                 }
             }
 
             if (!isSoundMedia && !matchedAnyAudioReference)
             {
-                warnings.Add(
-                    $"Missing {media.Kind.ToString().ToLowerInvariant()} media '{media.Name}' is not part of the audio checks.");
+                warnings.Add(NotInAudioChecks(media));
             }
             else if (isSoundMedia && !reported && media.References.All(reference => reference.Element is null))
             {
                 warnings.Add($"Missing audio media '{media.Name}' is not referenced by an element.");
+            }
+
+            bool AddMissing(Element element, string? objectId)
+            {
+                if (!reportedMissing.Add((element.Id.Value, objectId, mediaKey))) return false;
+
+                audioFlaggedElements.Add(element.Id.Value);
+                reported = true;
+                TimeRange range = element.Range.Intersect(absoluteWindow);
+                findings.Add(new SceneCheckFinding(
+                    SceneCheckCodes.AudioMissingOrUnreadable,
+                    element.Id.Value.ToString(),
+                    objectId,
+                    null,
+                    null,
+                    ToSceneRange(scene, range, windowStart, windowEnd),
+                    $"missing or unreadable {media.Kind.ToString().ToLowerInvariant()} source '{media.Name}'",
+                    "a readable audio source within the checked window",
+                    null,
+                    null,
+                    false,
+                    media.ExpectedUri?.LocalPath));
+                return true;
             }
         }
 
@@ -1326,20 +1297,18 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             if (ignoreIds is not null && ignoreIds.Contains(obj.Id.Value)) continue;
 
             if (obj is SourceSound or SceneSound) yield return obj;
-            IEnumerable<EngineObject> children = obj switch
+            if (obj is SoundGroup group)
             {
-                SoundGroup group => group.Children,
-                _ => []
-            };
-            foreach (EngineObject child in children)
-            {
-                foreach (EngineObject nested in EnumerateAudioObjects([child], ignoreIds))
+                foreach (EngineObject nested in EnumerateAudioObjects(group.Children, ignoreIds))
                 {
                     yield return nested;
                 }
             }
         }
     }
+
+    private static string NotInAudioChecks(MissingMedia media)
+        => $"Missing {media.Kind.ToString().ToLowerInvariant()} media '{media.Name}' is not part of the audio checks.";
 
     private static bool ReferencesUri(EngineObject obj, Uri expectedUri)
     {
@@ -1477,16 +1446,9 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
     private readonly record struct TextKey(string ElementId, string ObjectId);
 
-    private sealed record VisibleText(TextKey Key, string ElementName, string ObjectName, string Text)
-    {
-        public string ElementId => Key.ElementId;
+    private sealed record MeasuredText(TextKey Key, string ObjectName, Rect Bounds);
 
-        public string ObjectId => Key.ObjectId;
-    }
-
-    private sealed record MeasuredText(TextKey Key, string ElementName, string ObjectName, Rect Bounds);
-
-    private readonly record struct FrameCoverage(int ForegroundPixels, int TotalPixels);
+    private readonly record struct FrameCoverage(int ForegroundPixels);
 
     private sealed record SamplePlan(IReadOnlyList<MediaTime> Times, double EffectiveInterval);
 
@@ -1498,7 +1460,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
 
         public List<double> ChangedRatios { get; } = [];
 
-        public Dictionary<TextKey, VisibleText> VisibleTexts { get; } = [];
+        public HashSet<TextKey> VisibleTexts { get; } = [];
 
         public List<SceneCheckUnmeasuredObject> Unmeasured { get; } = [];
 

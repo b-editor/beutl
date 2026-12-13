@@ -5,7 +5,6 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -609,16 +608,7 @@ internal partial class WebBrowserTabView
         };
         content.Canceled += () => completion.TrySetResult(null);
         // The folder picker belongs to the window the tab is in, not to the popup the options now live in.
-        content.FolderPicker = async () =>
-        {
-            if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return null;
-            IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                AllowMultiple = false,
-                Title = Strings.BrowserDownloadDestination
-            });
-            return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
-        };
+        content.FolderPicker = () => BrowserDownloadOptionsView.PickFolderAsync(this);
         // The options float over the page in a popup below the address bar instead of replacing it, so the
         // download button stays directly under the choices however tall the tab is. A panel the user has open
         // (the download history) is closed first, as the options took its place before.
@@ -702,11 +692,7 @@ internal partial class WebBrowserTabView
         {
             if (_disposed || generation != _downloadOptionsGeneration || DownloadOptionsPopup.IsOpen) return;
             if (!this.IsAttachedToVisualTree() || !this.IsEffectivelyVisible) return;
-            _downloadOptionsHiddenByDetach = false;
-            Action? cancel = _cancelOpenDownloadOptions;
-            _cancelOpenDownloadOptions = null;
-            DownloadOptionsContent.Content = null;
-            cancel?.Invoke();
+            CloseDownloadOptionsPopup(cancel: true);
         }, DispatcherPriority.Loaded);
     }
 

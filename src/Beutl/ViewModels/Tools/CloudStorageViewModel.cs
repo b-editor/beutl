@@ -9,7 +9,6 @@ using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
-using Beutl.Helpers;
 using Beutl.Logging;
 using Beutl.Pages;
 using Beutl.Services;
@@ -457,16 +456,7 @@ internal sealed partial class CloudStorageViewModel : IFileBrowserStorageBrowser
     }
 
     internal async Task OpenAccountSettingsAsync(Window owner)
-    {
-        if (SettingsDialog.TryShowCurrent(static settings => settings.GoToAccountSettingsPage()))
-            return;
-
-        using var vm = _createSettings();
-        var dialog = new SettingsDialog { DataContext = vm };
-        HostServices.CopyFrom(dialog, owner);
-        vm.GoToAccountSettingsPage();
-        await dialog.ShowDialog(owner);
-    }
+        => await SettingsDialog.ShowAsync(owner, _createSettings, static settings => settings.GoToAccountSettingsPage());
 
     private void ClearLoadingFlags()
     {

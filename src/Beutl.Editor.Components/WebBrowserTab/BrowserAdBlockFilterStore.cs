@@ -116,7 +116,7 @@ internal sealed class BrowserAdBlockFilterStore
         _request = request;
     }
 
-    private static bool SourcesMatch(string[]? cached, string[] requested) =>
+    internal static bool SourcesMatch(string[]? cached, string[] requested) =>
         cached != null && cached.SequenceEqual(requested, StringComparer.Ordinal);
 
     private async Task RunRequestAsync(LoadRequest request, bool update, CancellationToken cancellationToken)
