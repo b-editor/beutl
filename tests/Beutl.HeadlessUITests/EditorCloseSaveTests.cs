@@ -523,6 +523,79 @@ public class EditorCloseSaveTests
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(original));
     }
 
+    [AvaloniaTest]
+    public async Task Failed_auto_save_skips_view_state_write_and_coalesces_error_notifications()
+    {
+        EditViewModel editor = await OpenEditorAsync();
+        Uri sceneUri = editor.Scene.Uri!;
+        string sceneDir = Path.GetDirectoryName(sceneUri.LocalPath)!;
+        Element[] elements =
+        [
+            new Element { Uri = new Uri(Path.Combine(sceneDir, "fail-1.belm")), Name = { Value = "One" } },
+            new Element { Uri = new Uri(Path.Combine(sceneDir, "fail-2.belm")), Name = { Value = "Two" } },
+        ];
+        bool suppressed = EditViewModel.IsAutoSaveSuppressedForTesting;
+        try
+        {
+            EditViewModel.IsAutoSaveSuppressedForTesting = true;
+            editor.Scene.Children.AddRange(elements);
+            editor.HistoryManager.Commit();
+            Assert.That(await editor.SaveAsync(), Is.True);
+
+            string viewStateDir = EditorConstants.GetViewStateDirectory(sceneUri);
+            if (Directory.Exists(viewStateDir))
+                Directory.Delete(viewStateDir, recursive: true);
+
+            var autoSave = (AutoSaveService)editor.GetService(typeof(AutoSaveService))!;
+            var autoSaveFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable sub = autoSave.SaveProgress.Subscribe(progress =>
+            {
+                if (progress.Percentage == 100) autoSaveFinished.TrySetResult();
+            });
+
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
+            {
+                if (step == StorageWriteStep.Replace && Path.GetExtension(path) == ".belm")
+                    throw new IOException("Simulated disk write failure");
+            });
+
+            EditViewModel.IsAutoSaveSuppressedForTesting = false;
+            elements[0].Name.Value = "One edited";
+            elements[1].Name.Value = "Two edited";
+            editor.HistoryManager.Commit();
+
+            await autoSaveFinished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            HeadlessTestHelpers.Settle();
+
+            int errorToasts = notifications.All.Count(
+                item => item.Type == NotificationType.Error && item.Message == MessageStrings.FileSaveException);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Directory.Exists(viewStateDir), Is.False,
+                    "View state should not be written when auto-save already failed.");
+                Assert.That(errorToasts, Is.EqualTo(1),
+                    "Multiple file failures in one auto-save batch should emit a single error notification.");
+            });
+        }
+        finally
+        {
+            EditViewModel.IsAutoSaveSuppressedForTesting = suppressed;
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [Test]
+    public void EditorHost_previous_operation_failure_filter_ignores_expected_close_abort_and_cancellation()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(EditorHostViewModel.ShouldLogPreviousOperationFailure(new ProjectCloseAbortedException("aborted")), Is.False);
+            Assert.That(EditorHostViewModel.ShouldLogPreviousOperationFailure(new OperationCanceledException()), Is.False);
+            Assert.That(EditorHostViewModel.ShouldLogPreviousOperationFailure(new InvalidOperationException("unexpected")), Is.True);
+        });
+    }
+
     private static async Task<EditViewModel> OpenEditorAsync()
     {
         await TestReset.ResetShellAsync();

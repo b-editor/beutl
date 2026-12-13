@@ -232,8 +232,13 @@ public sealed partial class EditViewModel
         _autoSaveService.SaveError
             .Subscribe(_ =>
             {
+                bool firstFailureInBatch = !_autoSaveFailed;
                 _autoSaveFailed = true;
-                this.GetRequiredService<INotificationService>().ShowError(string.Empty, MessageStrings.FileSaveException);
+                if (firstFailureInBatch)
+                {
+                    this.GetRequiredService<INotificationService>()
+                        .ShowError(string.Empty, MessageStrings.FileSaveException);
+                }
             })
             .DisposeWith(_disposables);
         _autoSaveService.DisposeWith(_disposables);
