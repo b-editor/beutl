@@ -73,10 +73,9 @@ internal sealed class RemoteControlService : IAsyncDisposable
             {
                 Threads = new RemoteThreadStreams(threads, projects, Projects);
                 const string capability = RemoteThreadMethods.Capability;
-                Methods.Add<RemoteThreadListParams, RemoteThreadList>(capability, RemoteThreadMethods.List,
-                    (_, parameters, cancellationToken) => Threads.ListAsync(parameters, cancellationToken));
-                Methods.Add<RemoteThreadHistoryParams, RemoteThreadHistory>(capability, RemoteThreadMethods.History,
-                    (_, parameters, cancellationToken) => Threads.HistoryAsync(parameters, cancellationToken));
+                Methods.Add<RemoteThreadListParams, RemoteThreadList>(capability, RemoteThreadMethods.List, Threads.ListAsync);
+                Methods.Add<RemoteThreadHistoryParams, RemoteThreadHistory>(capability, RemoteThreadMethods.History, Threads.HistoryAsync);
+                Methods.AddCapability(RemoteThreadMethods.PagingCapability);
                 Methods.Add<RemoteThreadParams, RemoteThreadSubscribed>(capability, RemoteThreadMethods.Subscribe,
                     (session, parameters, cancellationToken) => Threads.SubscribeAsync(session, parameters, cancellationToken));
                 Methods.Add<RemoteThreadParams, object?>(capability, RemoteThreadMethods.Unsubscribe,

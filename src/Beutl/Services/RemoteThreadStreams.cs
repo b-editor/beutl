@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Beutl.Agents;
 using Beutl.Logging;
@@ -51,21 +52,37 @@ internal sealed class RemoteThreadStreams
         _batchDelay = batchDelay ?? TimeSpan.FromMilliseconds(100);
     }
 
-    public async Task<RemoteThreadList> ListAsync(RemoteThreadListParams parameters, CancellationToken cancellationToken)
+    public async Task<RemoteThreadList> ListAsync(RemoteSession session, RemoteThreadListParams parameters,
+        CancellationToken cancellationToken)
     {
         string file = await _catalog.GetFileAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
-        return new RemoteThreadList(await _catalog.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false));
+        // A client that only negotiated threads treats the result as the complete list.
+        bool paging = session.Supports(RemoteThreadMethods.PagingCapability);
+        return await _catalog.ListThreadsAsync(file, cancellationToken,
+            paging ? Math.Clamp(parameters.Limit ?? 500, 1, 500) : int.MaxValue,
+            boundBytes: paging, after: paging ? parameters.After : null).ConfigureAwait(false);
     }
 
-    public async Task<RemoteThreadHistory> HistoryAsync(RemoteThreadHistoryParams parameters, CancellationToken cancellationToken)
+    public async Task<RemoteThreadHistory> HistoryAsync(RemoteSession session, RemoteThreadHistoryParams parameters,
+        CancellationToken cancellationToken)
     {
         var (file, thread) = await _catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<AgentTimelineEvent> events = await _threads.LoadTimelineAsync(file, thread.Id, cancellationToken).ConfigureAwait(false);
+        // Compaction can move the boundary even when its old index is still in range. Appending events
+        // leaves it intact. Older clients send only the index.
         int before = Math.Clamp(parameters.Before ?? events.Count, 0, events.Count);
+        bool paging = session.Supports(RemoteThreadMethods.PagingCapability);
+        bool restart = paging && parameters.Anchor is { } anchor
+            && (before == events.Count || Anchor(events[before]) != anchor);
+        if (restart)
+            before = events.Count;
         int maxTurns = Math.Clamp(parameters.MaxTurns ?? 10, 1, 50);
         var (entries, start) = Page(events, before, maxTurns);
-        return new RemoteThreadHistory(entries, start, start > 0);
+        return new RemoteThreadHistory(entries, start, start > 0, paging && start > 0 ? Anchor(events[start]) : null, restart);
     }
+
+    private static string Anchor(AgentTimelineEvent entry)
+        => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(entry, AgentTimelineJson.Options)));
 
     public async Task<RemoteThreadSubscribed> SubscribeAsync(RemoteSession session, RemoteThreadParams parameters,
         CancellationToken cancellationToken)
@@ -294,7 +311,7 @@ internal sealed class RemoteThreadStreams
     private static int Size(RemoteTimelineEntry entry) => Size(entry.Event) + 32;
 
     // The start of a text, at most `bytes` long in UTF-8, ending in an ellipsis.
-    private static string Cut(string text, int bytes)
+    internal static string Cut(string text, int bytes)
     {
         if (Encoding.UTF8.GetByteCount(text) <= bytes)
             return text;

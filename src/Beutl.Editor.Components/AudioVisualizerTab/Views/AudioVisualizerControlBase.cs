@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Beutl.Editor.Components.AudioVisualizerTab.ViewModels;
 
 namespace Beutl.Editor.Components.AudioVisualizerTab.Views;
@@ -84,7 +85,8 @@ public abstract partial class AudioVisualizerControlBase : Control
     private void UpdateTimerState()
     {
         if (_timer == null) return;
-        if (IsVisible) _timer.Start();
+        // Clearing the tab context can restore IsVisible after the view has been detached.
+        if (IsVisible && this.IsAttachedToVisualTree()) _timer.Start();
         else _timer.Stop();
     }
 }

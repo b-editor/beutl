@@ -274,23 +274,60 @@ internal sealed class RemoteProjectCatalog : IDisposable
     }
 
     // A project's agent threads, pinned first, then the most recently changed, with what each one's agent does now.
-    internal async Task<IReadOnlyList<RemoteThreadSummary>> ListThreadsAsync(string file, CancellationToken cancellationToken)
+    internal async Task<RemoteThreadList> ListThreadsAsync(string file, CancellationToken cancellationToken,
+        int limit, bool boundBytes, string? after = null, bool includeArchived = true)
     {
         IReadOnlyList<AgentThreadMetadata> threads = await _sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
+        int start = 0;
+        if (after is not null)
+        {
+            Guid id = ParseThreadId(after);
+            while (start < threads.Count && threads[start].Id != id) start++;
+            if (start == threads.Count)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The thread cursor is no longer in the project.");
+            start++;
+        }
+
         var active = _sources.GetActiveThreads()
             .GroupBy(thread => thread.ThreadId)
             .ToDictionary(group => group.Key, group => StateOf(group));
-        return [.. threads.Select(thread => new RemoteThreadSummary(
-            thread.Id.ToString("D"),
-            thread.Title,
-            thread.ProviderId,
-            thread.IsPinned,
-            thread.IsArchived,
-            thread.IsUnread,
-            active.GetValueOrDefault(thread.Id, RemoteAgentState.Idle),
-            thread.UpdatedAt,
-            thread.Model,
-            thread.LastActivityAt))];
+        var page = new List<RemoteThreadSummary>();
+        int bytes = 0;
+        for (int i = start; i < threads.Count; i++)
+        {
+            AgentThreadMetadata thread = threads[i];
+            if (!includeArchived && thread.IsArchived) continue;
+            if (page.Count == limit) return new RemoteThreadList(page, page[^1].Id);
+
+            var summary = new RemoteThreadSummary(thread.Id.ToString("D"), thread.Title, thread.ProviderId,
+                thread.IsPinned, thread.IsArchived, thread.IsUnread, active.GetValueOrDefault(thread.Id, RemoteAgentState.Idle),
+                thread.UpdatedAt, thread.Model, thread.LastActivityAt);
+            if (!boundBytes)
+            {
+                page.Add(summary);
+                continue;
+            }
+
+            // Account for JSON escapes and separators. Even one exceptionally long title must let the page advance.
+            int size = RemoteJson.Utf8Length(RemoteJson.ToElement(summary)) + 1;
+            if (size > RemoteThreadStreams.MaxPageBytes)
+            {
+                // Leave room for three strings even when each byte needs a six-byte JSON escape.
+                const int budget = (RemoteThreadStreams.MaxPageBytes - 1024) / (3 * 6);
+                summary = summary with
+                {
+                    Title = RemoteThreadStreams.Cut(summary.Title, budget),
+                    Provider = RemoteThreadStreams.Cut(summary.Provider, budget),
+                    Model = summary.Model is { } model ? RemoteThreadStreams.Cut(model, budget) : null,
+                };
+                size = RemoteJson.Utf8Length(RemoteJson.ToElement(summary)) + 1;
+            }
+            if (bytes + size > RemoteThreadStreams.MaxPageBytes)
+                return new RemoteThreadList(page, page[^1].Id);
+            page.Add(summary);
+            bytes += size;
+        }
+        return new RemoteThreadList(page);
     }
 
     private async Task<(int Threads, int Unread)> CountThreadsAsync(string file, CancellationToken cancellationToken)

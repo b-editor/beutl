@@ -413,6 +413,107 @@ public sealed class RemoteThreadStreamTests
     }
 
     [AvaloniaTest]
+    public async Task A_phone_without_paging_gets_the_whole_list_when_it_fits_the_message()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        string title = new('x', 50 * 1024);
+        await harness.Runtime.CreateThreadAsync(harness.ProjectFile, harness.Provider, title);
+        await harness.Runtime.CreateThreadAsync(harness.ProjectFile, harness.Provider, title);
+
+        var request = new { projectId = harness.ProjectId };
+        var page = await harness.RequestAsync<RemoteThreadList>(RemoteThreadMethods.List, request);
+        Assert.That(page.Threads, Has.Count.EqualTo(1));
+        Assert.That(page.Next, Is.Not.Null);
+
+        await harness.ReconnectAsync(paging: false);
+        var list = await harness.RequestAsync<RemoteThreadList>(RemoteThreadMethods.List, request);
+        Assert.That(list.Threads, Has.Count.EqualTo(2));
+        Assert.That(list.Next, Is.Null);
+        Assert.That(RemoteJson.Utf8Length(RemoteJson.ToElement(list)),
+            Is.InRange(RemoteThreadStreams.MaxPageBytes + 1, RemoteProtocol.MaxMessageBytes - 1));
+
+        await harness.Runtime.CreateThreadAsync(harness.ProjectFile, harness.Provider, title);
+        Assert.That(await CodeOfAsync(harness.RequestAsync<RemoteThreadList>(RemoteThreadMethods.List, request)),
+            Is.EqualTo(RemoteErrorCodes.InternalError), "an oversized legacy response must not silently lose threads");
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_can_list_every_thread_across_count_and_byte_limits()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        foreach (int length in new[] { 30000, 10000, 10000, 4, 5, 6 })
+            await harness.Runtime.CreateThreadAsync(harness.ProjectFile, harness.Provider, new string('題', length));
+
+        var expected = await harness.Runtime.ListThreadsAsync(harness.ProjectFile);
+        var ids = new List<string>();
+        var request = new RemoteThreadListParams(harness.ProjectId, Limit: 2);
+        do
+        {
+            var page = await harness.RequestAsync<RemoteThreadList>(RemoteThreadMethods.List, request);
+            Assert.That(page.Threads.Count, Is.InRange(1, 2));
+            Assert.That(RemoteJson.Utf8Length(RemoteJson.ToElement(page)), Is.LessThan(RemoteProtocol.MaxMessageBytes));
+            ids.AddRange(page.Threads.Select(thread => thread.Id));
+            Assert.That(ids.Count, Is.LessThanOrEqualTo(expected.Count));
+            request = request with { After = page.Next };
+        } while (request.After is not null);
+        Assert.That(ids, Is.EqualTo(expected.Select(thread => thread.Id.ToString("D"))));
+
+        var first = await harness.RequestAsync<RemoteThreadList>(RemoteThreadMethods.List,
+            new RemoteThreadListParams(harness.ProjectId));
+        Assert.That(first.Next, Is.Not.Null, "the escaped titles exceed the byte budget without a count limit");
+        Assert.That(await CodeOfAsync(harness.RequestAsync<RemoteThreadList>(RemoteThreadMethods.List,
+            request with { After = Guid.NewGuid().ToString("D") })), Is.EqualTo(RemoteErrorCodes.InvalidParams));
+    }
+
+    [AvaloniaTest]
+    [TestCase(11)]
+    [TestCase(24)]
+    public async Task History_restarts_when_compaction_moves_the_page_boundary(int count)
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var stored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Bridge.Script = async (request, ct) =>
+        {
+            for (int i = 0; i < count; i++)
+                harness.Bridge.Emit(new AgentAssistantTextDelta(thread.Id, request.TurnId, DateTimeOffset.UtcNow,
+                    new string('x', 9000), "m1"));
+            await finish.Task.WaitAsync(ct);
+        };
+        int seen = 0;
+        var callbacks = new AgentTurnCallbacks(entry =>
+        {
+            if (entry is AgentAssistantTextDelta && ++seen == count) stored.TrySetResult();
+        }, (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        var turn = harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "First"), [], callbacks);
+        var request = new RemoteThreadHistoryParams(harness.ProjectId, thread.Id.ToString("D"));
+        RemoteThreadHistory newest;
+        try
+        {
+            await stored.Task.WaitAsync(s_timeout);
+            newest = await harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History, request);
+            Assert.That(newest.Anchor, Is.Not.Null);
+            Assert.That(Type(newest.Events[0]), Is.EqualTo("assistantTextDelta"));
+        }
+        finally
+        {
+            finish.TrySetResult();
+        }
+        await turn.WaitAsync(s_timeout);
+
+        var page = await harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History,
+            request with { Before = newest.Start, Anchor = newest.Anchor });
+        Assert.That(page.Restart, Is.True);
+        Assert.That(page.Start, Is.Zero);
+        Assert.That(Messages(page.Events), Is.EqualTo(new[] { "First" }));
+        Assert.That(Types(page.Events).Last(), Is.EqualTo("turnCompleted"));
+        Assert.That(newest.Start < page.Events.Count, Is.EqualTo(count == 11), "old index inside or past the compacted turn");
+    }
+
+    [AvaloniaTest]
     public async Task History_comes_a_page_of_turns_at_a_time_newest_first()
     {
         await using var harness = await Harness.StartAsync(_directory);
@@ -433,16 +534,29 @@ public sealed class RemoteThreadStreamTests
             Assert.That(Messages(newest.Events), Is.EqualTo(new[] { "Second", "Third" }), "oldest first within the page");
             Assert.That(newest.HasMore, Is.True);
             Assert.That(newest.Start, Is.GreaterThan(0));
+            Assert.That(newest.Anchor, Is.Not.Null);
         });
 
+        // A new turn after this page does not change its boundary.
+        await harness.Runtime.RunTurnAsync(harness.ProjectFile, harness.Provider,
+            new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Fourth"), [], callbacks).WaitAsync(s_timeout);
         var older = await harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History,
-            new RemoteThreadHistoryParams(harness.ProjectId, thread.Id.ToString("D"), Before: newest.Start, MaxTurns: 2));
+            new RemoteThreadHistoryParams(harness.ProjectId, thread.Id.ToString("D"),
+                Before: newest.Start, MaxTurns: 2, Anchor: newest.Anchor));
         Assert.Multiple(() =>
         {
+            Assert.That(older.Restart, Is.False);
             Assert.That(Messages(older.Events), Is.EqualTo(new[] { "First" }));
             Assert.That(older.HasMore, Is.False);
             Assert.That(older.Start, Is.Zero);
         });
+
+        await harness.ReconnectAsync(paging: false);
+        var legacy = await harness.RequestAsync<JsonElement>(RemoteThreadMethods.History,
+            new RemoteThreadHistoryParams(harness.ProjectId, thread.Id.ToString("D"), MaxTurns: 1));
+        Assert.That(legacy.GetProperty("hasMore").GetBoolean(), Is.True);
+        Assert.That(legacy.TryGetProperty("anchor", out _), Is.False);
+        Assert.That(legacy.TryGetProperty("restart", out _), Is.False);
 
         int code = await CodeOfAsync(harness.RequestAsync<RemoteThreadHistory>(RemoteThreadMethods.History,
             new RemoteThreadHistoryParams(harness.ProjectId, Guid.NewGuid().ToString("D"))));
@@ -545,11 +659,13 @@ public sealed class RemoteThreadStreamTests
 
         // A new client, and with it a new session, as after a reconnect that could not resume. The old session ends,
         // and its subscriptions with it.
-        public async Task ReconnectAsync()
+        public async Task ReconnectAsync(bool paging = true)
         {
             if (_connection.Session is { } previous)
                 await previous.CloseAsync();
-            var client = RemoteTestPhone.CreateClient(_service, _phone, [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability],
+            List<string> capabilities = [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability];
+            if (paging) capabilities.Add(RemoteThreadMethods.PagingCapability);
+            var client = RemoteTestPhone.CreateClient(_service, _phone, capabilities,
                 (_, method, parameters) =>
                 {
                     if (method == RemoteThreadMethods.Event)

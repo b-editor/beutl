@@ -46,10 +46,10 @@ internal sealed class RemoteProjectOpener
         try
         {
             RemoteProject project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
-            IReadOnlyList<RemoteThreadSummary> threads = await _catalog.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
-            var shown = threads.Where(thread => !thread.IsArchived).ToArray();
-            return new RemoteProjectOpened(project, loaded.Joined, loaded.Scenes, [.. shown.Take(MaxOpenedThreads)],
-                loaded.PreviewScene, MoreThreads: shown.Length > MaxOpenedThreads);
+            RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
+                boundBytes: session.Supports(RemoteThreadMethods.PagingCapability), includeArchived: false).ConfigureAwait(false);
+            return new RemoteProjectOpened(project, loaded.Joined, loaded.Scenes, page.Threads,
+                loaded.PreviewScene, MoreThreads: page.Next is not null);
         }
         catch
         {

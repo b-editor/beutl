@@ -626,6 +626,12 @@ jobs:
           --filter FullyQualifiedName~SleepInhibitorTests
           --logger "console;verbosity=normal"
 
+      - name: Test remote device storage and approval on Windows
+        run: >-
+          dotnet test tests/Beutl.RemoteControl.Tests/Beutl.RemoteControl.Tests.csproj
+          --configuration Debug -f net11.0
+          --filter "FullyQualifiedName~RemoteDeviceStoreTests|FullyQualifiedName~RemoteDesktopHostTests"
+
       - name: Save WebView2 coverage
         uses: actions/upload-artifact@v7.0.2
         with:
