@@ -114,7 +114,7 @@ public sealed class DecoderRegistry
                 if (decoder.Open(file, options) is { } reader)
                     return reader;
             }
-            if (decoders.Length > 0)
+            if (decoders.Length > 0 && options.StreamsToLoad == MediaMode.AudioVideo)
             {
                 s_logger.LogWarning(
                     "Failed to open media file '{File}' with any registered decoder ({DecoderCount} tried).",
@@ -183,7 +183,7 @@ public sealed class DecoderRegistry
                 reader.Dispose();
         }
 
-        if (fallback is null && decoders.Length > 0)
+        if (fallback is null && decoders.Length > 0 && options.StreamsToLoad == MediaMode.AudioVideo)
         {
             s_logger.LogWarning(
                 "Failed to open media file '{File}' with any registered decoder ({DecoderCount} tried).",
