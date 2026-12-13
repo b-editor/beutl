@@ -498,6 +498,52 @@ public class ElementAddEntryPointTests
             }));
     }
 
+    [Test]
+    public void A_refused_file_drop_says_why_without_logging_expected_refusals_as_errors()
+    {
+        using var notifications = new NotificationCapture();
+        var entries = new List<(Microsoft.Extensions.Logging.LogLevel Level, string Message)>();
+        var logger = new DropCapturingLogger(entries);
+
+        SceneFileDrop.ReportFailure(notifications, new LockedElementLayerFailure(1), logger);
+        SceneFileDrop.ReportFailure(notifications, new ElementSceneNotSavedFailure(), logger);
+        SceneFileDrop.ReportFailure(notifications, new UnsupportedElementSourceFailure(typeof(ElementSource.File)), logger);
+        SceneFileDrop.ReportFailure(notifications, new InvalidElementMaterializationFailure("failed"), logger);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                notifications.All.Select(notification => (notification.Type, notification.Title, notification.Message)),
+                Is.EqualTo(new[]
+                {
+                    (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked),
+                    (NotificationType.Warning, Strings.AddElement, Strings.Paste_ProjectNotSaved),
+                    (NotificationType.Warning, Strings.AddElement, Strings.Unsupported),
+                    (NotificationType.Error, Strings.AddElement, MessageStrings.UnexpectedError),
+                }));
+            Assert.That(entries.Count(e => e.Level == Microsoft.Extensions.Logging.LogLevel.Warning), Is.EqualTo(1));
+            Assert.That(entries.Count(e => e.Level >= Microsoft.Extensions.Logging.LogLevel.Error), Is.EqualTo(1));
+        });
+    }
+
+    private sealed class DropCapturingLogger(List<(Microsoft.Extensions.Logging.LogLevel Level, string Message)> entries)
+        : Microsoft.Extensions.Logging.ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            entries.Add((logLevel, formatter(state, exception)));
+        }
+    }
+
     [AvaloniaTest]
     public async Task TimelineAddElement_GeneralFailure_ShowsErrorWithoutAddingOrScrolling()
     {

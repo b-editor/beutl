@@ -52,16 +52,7 @@ internal static class SceneFileDrop
 
             if (!result.AddResult.IsSuccess)
             {
-                if (result.AddResult.Failure is LockedElementLayerFailure)
-                {
-                    notifications.ShowWarning(Strings.Lock, Strings.LayerIsLocked);
-                }
-                else
-                {
-                    s_logger.LogError(result.AddResult.Failure?.Exception, "Failed to add dropped files: {FailureId}",
-                        result.AddResult.Failure?.Id);
-                    notifications.ShowError(Strings.AddElement, MessageStrings.UnexpectedError);
-                }
+                ReportFailure(notifications, result.AddResult.Failure);
                 return;
             }
 
@@ -95,6 +86,33 @@ internal static class SceneFileDrop
                 notifications.ShowError(Strings.AddElement, MessageStrings.UnexpectedError);
             else
                 notifications.ShowError(Strings.CloudStorage, Strings.CloudStorageActionFailed);
+        }
+    }
+
+    internal static void ReportFailure(
+        INotificationService notifications,
+        ElementAddFailure? failure,
+        ILogger? logger = null)
+    {
+        switch (failure)
+        {
+            case LockedElementLayerFailure:
+                notifications.ShowWarning(Strings.Lock, Strings.LayerIsLocked);
+                break;
+            case ElementSceneNotSavedFailure:
+                notifications.ShowWarning(Strings.AddElement, Strings.Paste_ProjectNotSaved);
+                break;
+            case UnsupportedElementSourceFailure unsupported:
+                (logger ?? s_logger).LogWarning("Skipped unsupported dropped file: {FailureId}", unsupported.Id);
+                notifications.ShowWarning(Strings.AddElement, Strings.Unsupported);
+                break;
+            default:
+                (logger ?? s_logger).LogError(
+                    failure?.Exception,
+                    "Failed to add dropped files: {FailureId}",
+                    failure?.Id);
+                notifications.ShowError(Strings.AddElement, MessageStrings.UnexpectedError);
+                break;
         }
     }
 }

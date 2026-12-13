@@ -138,7 +138,7 @@ public class GraphicsContextFactory
             }
             catch (Exception e)
             {
-                s_logger.LogError(e, "Failed to initialize shared graphics context.");
+                s_logger.LogWarning(e, "Failed to initialize shared graphics context. Falling back to software rendering.");
                 s_failedToInitialize = true;
             }
         }
