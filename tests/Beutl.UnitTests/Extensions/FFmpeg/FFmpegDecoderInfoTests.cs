@@ -3,9 +3,11 @@ using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg;
 using Beutl.Extensions.FFmpeg.Decoding;
 using Beutl.Extensions.FFmpeg.Proxy;
+using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
 using Beutl.UnitTests.Engine.Graphics.Rendering;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.UnitTests.Extensions.FFmpeg;
 
@@ -148,6 +150,43 @@ public sealed class FFmpegDecoderInfoTests
                 Is.EqualTo(new[] { MediaMode.Video, MediaMode.Audio }));
             Assert.That(decoder.Requests.Select(options => options.IsBackground), Is.All.True);
         });
+    }
+
+    [Test]
+    public void Open_WhenWorkerFails_LogsAtDebugInsteadOfError()
+    {
+        var entries = new List<(LogLevel Level, string Message)>();
+        var decoder = new FFmpegDecoderInfo(
+            new FFmpegDecodingSettings(),
+            _ => throw new InvalidOperationException("moov atom not found"),
+            FFmpegReaderIdleTracker.Shared,
+            logger: new CapturingLogger(entries));
+
+        MediaReader? reader = decoder.Open("corrupt.mp4", new MediaOptions(MediaMode.Video));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reader, Is.Null);
+            Assert.That(entries.Any(e => e.Level >= LogLevel.Error), Is.False);
+            Assert.That(entries.Any(e => e.Level == LogLevel.Debug && e.Message.Contains("corrupt.mp4")), Is.True);
+        });
+    }
+
+    private sealed class CapturingLogger(List<(LogLevel Level, string Message)> entries) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            entries.Add((logLevel, formatter(state, exception)));
+        }
     }
 
     private sealed class RecordingDecoderInfo : IDecoderInfo
