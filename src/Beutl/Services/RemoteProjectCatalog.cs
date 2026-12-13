@@ -275,7 +275,7 @@ internal sealed class RemoteProjectCatalog : IDisposable
 
     // A project's agent threads, pinned first, then the most recently changed, with what each one's agent does now.
     internal async Task<RemoteThreadList> ListThreadsAsync(string file, CancellationToken cancellationToken,
-        int limit, string? after = null, bool includeArchived = true)
+        int limit, bool boundBytes, string? after = null, bool includeArchived = true)
     {
         IReadOnlyList<AgentThreadMetadata> threads = await _sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
         int start = 0;
@@ -302,6 +302,12 @@ internal sealed class RemoteProjectCatalog : IDisposable
             var summary = new RemoteThreadSummary(thread.Id.ToString("D"), thread.Title, thread.ProviderId,
                 thread.IsPinned, thread.IsArchived, thread.IsUnread, active.GetValueOrDefault(thread.Id, RemoteAgentState.Idle),
                 thread.UpdatedAt, thread.Model, thread.LastActivityAt);
+            if (!boundBytes)
+            {
+                page.Add(summary);
+                continue;
+            }
+
             // Account for JSON escapes and separators. Even one exceptionally long title must let the page advance.
             int size = RemoteJson.Utf8Length(RemoteJson.ToElement(summary)) + 1;
             if (size > RemoteThreadStreams.MaxPageBytes)

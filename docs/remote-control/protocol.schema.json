@@ -3687,7 +3687,7 @@
       ]
     },
     "RemoteThreadHistoryParams": {
-      "description": "The parameters of threads/history.",
+      "description": "The parameters of threads/history. Anchors require threads.paging.",
       "type": "object",
       "properties": {
         "projectId": {
@@ -3815,7 +3815,7 @@
       ]
     },
     "RemoteThreadListParams": {
-      "description": "The parameters of threads/list.",
+      "description": "The parameters of threads/list. Without threads.paging, send only projectId for the complete list.",
       "type": "object",
       "properties": {
         "projectId": {

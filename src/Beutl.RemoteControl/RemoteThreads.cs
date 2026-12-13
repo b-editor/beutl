@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Beutl.Agents;
 
 namespace Beutl.RemoteControl;
@@ -9,6 +10,7 @@ namespace Beutl.RemoteControl;
 public static class RemoteThreadMethods
 {
     public const string Capability = "threads";
+    public const string PagingCapability = "threads.paging";
 
     // Request: RemoteThreadListParams; result: RemoteThreadList.
     public const string List = "threads/list";
@@ -37,7 +39,7 @@ public sealed record RemoteTimelineEntry(
     [property: Description("The event; see AgentTimelineEvent."), RemoteSchemaType(typeof(AgentTimelineEvent))] JsonElement Event,
     [property: Description("Large parts, such as a tool's input or outputs or a long text, were cut. threads/toolOutput fetches a tool call's whole input and outputs.")] bool IsCut = false);
 
-[Description("The parameters of threads/list.")]
+[Description("The parameters of threads/list. Without threads.paging, send only projectId for the complete list.")]
 public sealed record RemoteThreadListParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The most threads to return, 1 to 500. Defaults to 500. A page may hold fewer to fit a message.")] int? Limit = null,
@@ -53,7 +55,7 @@ public sealed record RemoteThreadParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The thread's ID.")] string ThreadId);
 
-[Description("The parameters of threads/history.")]
+[Description("The parameters of threads/history. Anchors require threads.paging.")]
 public sealed record RemoteThreadHistoryParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The thread's ID.")] string ThreadId,
@@ -67,6 +69,7 @@ public sealed record RemoteThreadHistory(
     [property: Description("The position of the first event; pass it as before for the page before this one.")] int Start,
     [property: Description("Older events exist.")] bool HasMore,
     [property: Description("Identifies the event at start. Pass back with before when fetching older events.")] string? Anchor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     [property: Description("The transcript changed at the cursor. Discard the previous pages and start again with this newest page.")] bool Restart = false);
 
 [Description("The result of threads/subscribe. The subscription's first threads/event carries the latest turn so far, with replace set, and can arrive before this result; live events follow. Handle the thread's events from the moment the request is sent.")]

@@ -303,8 +303,8 @@ agent's `open_project` does while the window shows another project, and in the b
 none. The window's project, tabs and last opened project stay as they are. If the project is loaded already, shown
 or opened by another phone, the phone joins it as it is (`joined: true`). The result carries the project's entry, its
 scenes, the scene to preview (the one it opens on) and its agent threads that are not archived, at most 100
-(`moreThreads` says there are more). When it is set, fetch the complete list with `threads/list` from the first
-page, which includes archived threads too.
+(`moreThreads` says there are more). With `threads.paging`, the list also stops at 96 KiB of encoded summaries.
+When `moreThreads` is set, fetch the complete list with `threads/list` from the beginning, including archived threads.
 
 The project stays loaded while a phone has it open, an agent turn runs in it, or the window shows it. A phone leaves
 it with `projects/close`, or when its session ends (the resume window has passed); a close sent while the open is
@@ -326,18 +326,22 @@ the form the desktop stores them (`src/Beutl.Agents/AgentTimeline.cs`), each wra
 | `threads/event` | host → client notification | `RemoteThreadEvents` | |
 | `threads/toolOutput` | client → host | `RemoteToolOutputParams` | `RemoteToolOutput` |
 
-- **List** — `threads/list` lists pinned threads first, then the most recently changed. Request up to `limit`
+Negotiate `threads.paging` alongside `threads` in `initialize` for list pagination and history anchors.
+If either peer lacks `threads.paging`, send only `projectId` to `threads/list`. The host returns the entire list
+or the existing size error if the response exceeds 128 KiB. History still uses `before` without an anchor,
+so compaction can move its position undetected.
+
+- **List** — `threads/list` lists pinned threads first, then the most recently changed. With `threads.paging`, request up to `limit`
   threads (1–500, default 500). Pages also stop at 96 KiB of encoded summaries. If a single summary cannot fit,
   the host shortens its long strings with an ellipsis. Pass `next` as `after` until `next` is absent. The cursor
   identifies the last thread on the page. Refresh from the first page if the order changes or the host reports
   an unknown cursor (`-32602`).
 - **History:** `threads/history` returns stored events oldest first, the newest turns first: at most `maxTurns`
   turns (10 by default), and fewer when they would not fit a message, in which case the page starts inside a turn.
-  When `hasMore` is true, pass `start` as `before` and send back the accompanying `anchor` unchanged. The anchor
+  When `hasMore` is true, pass `start` as `before`. With `threads.paging`, also send back `anchor` unchanged. The anchor
   identifies the event at that position. If compaction moved the boundary, the host returns the newest page with
   `restart: true`. Discard the pages from the previous read and continue from this response. Appending new events
-  leaves the boundary valid. These fields are optional in protocol version 1. With an older peer that omits
-  `anchor`, only the numeric position is available and changes inside the transcript can go undetected.
+  leaves the boundary valid.
 - **Live events:** after `threads/subscribe`, the first `threads/event` has `replace: true` and starts the latest
   turn as stored so far; replace your copy of that turn (`turnId`) with it. It can arrive before the response to
   `threads/subscribe`, so handle the thread's events from the moment you send the request. A turn too large for one
@@ -350,7 +354,7 @@ the form the desktop stores them (`src/Beutl.Agents/AgentTimeline.cs`), each wra
 - **Reconnects:** a session that resumes gets every event it missed from the session layer. After `resumed: false`,
   call `threads/subscribe` again (and `threads/history` for the newest page) and replace the turns it returns by
   their turn ID. More turns than a page holds may have ended meanwhile: while `hasMore` is set and the page does not
-  reach a turn you already have, ask for the preceding page with `before` and `anchor`. A page that begins inside a
+  reach a turn you already have, ask for the preceding page with `before` and any returned `anchor`. A page that begins inside a
   turn holds only its end. Collect the rest of the turn before replacing your copy. Events carry no
   sequence numbers: a turn is the unit a phone replaces, since the desktop compacts a
   turn's deltas into its messages once the turn ends.

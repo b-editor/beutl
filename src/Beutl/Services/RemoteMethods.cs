@@ -26,6 +26,12 @@ internal sealed class RemoteMethods
     private void Register(string capability, string method, Func<RemoteSession, JsonElement?, CancellationToken, Task<object?>> handle)
     {
         _methods.Add(method, (capability, handle));
+        AddCapability(capability);
+    }
+
+    // A capability can also extend existing methods without adding one of its own.
+    public void AddCapability(string capability)
+    {
         if (!_capabilities.Contains(capability))
             _capabilities.Add(capability);
     }

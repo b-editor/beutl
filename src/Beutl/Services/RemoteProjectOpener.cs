@@ -47,7 +47,7 @@ internal sealed class RemoteProjectOpener
         {
             RemoteProject project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
             RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
-                includeArchived: false).ConfigureAwait(false);
+                boundBytes: session.Supports(RemoteThreadMethods.PagingCapability), includeArchived: false).ConfigureAwait(false);
             return new RemoteProjectOpened(project, loaded.Joined, loaded.Scenes, page.Threads,
                 loaded.PreviewScene, MoreThreads: page.Next is not null);
         }
