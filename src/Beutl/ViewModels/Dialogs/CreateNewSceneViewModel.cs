@@ -41,6 +41,8 @@ public sealed class CreateNewSceneViewModel : NewDocumentViewModel
             Scene scene;
             try
             {
+                if (_proj.FileGuard?.Check() == false) return;
+
                 scene = new Scene(Size.Value.Width, Size.Value.Height, Name.Value)
                 {
                     FrameRate = { Value = FrameRateText.Parse(FrameRate.Value)!.Value },

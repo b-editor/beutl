@@ -215,6 +215,9 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0}을(를) 디스크에서 다시 읽었습니다.</value>
   </data>
+  <data name="SaveBeforeProjectReload" xml:space="preserve">
+    <value>디스크에서 프로젝트를 다시 열기 전에 저장하지 않은 변경 내용을 저장하고 진행 중인 내보내기를 완료하세요.</value>
+  </data>
   <data name="ReadAgainFromDisk" xml:space="preserve">
     <value>다시 읽기</value>
   </data>

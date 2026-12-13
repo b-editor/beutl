@@ -79,7 +79,8 @@ public static class JsonHelper
         Action<Utf8JsonWriter> write,
         bool journal,
         UnixFileMode? unixFileMode = null,
-        bool isCompatibilityGate = false)
+        bool isCompatibilityGate = false,
+        ProjectFileGuard? projectGuard = null)
     {
         string tmp = $"{path}.{Guid.NewGuid():N}.tmp";
         // The gate is written before the files it covers, so it never waits for the end of a batch.
@@ -104,7 +105,21 @@ public static class JsonHelper
 
             if (journal)
             {
-                StorageWriteTransaction.MoveIntoPlace(tmp, path, overwrite: true, isCompatibilityGate);
+                if (projectGuard is not null)
+                {
+                    projectGuard.Publish(tmp, path);
+                }
+                else if (isCompatibilityGate)
+                {
+                    lock (ProjectFileGuard.PublishLockFor(path))
+                    {
+                        StorageWriteTransaction.MoveIntoPlace(tmp, path, overwrite: true, isCompatibilityGate);
+                    }
+                }
+                else
+                {
+                    StorageWriteTransaction.MoveIntoPlace(tmp, path, overwrite: true, isCompatibilityGate);
+                }
                 return;
             }
 

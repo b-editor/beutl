@@ -252,6 +252,8 @@ public sealed partial class EditorService
         Uri projectUri = project.Uri
                          ?? throw new InvalidOperationException(
                              "The project must have a file URI before it can be saved.");
+        if (project.FileGuard?.Check() == false) return false;
+
         // The project need not be the active one: its editors are those of its own workspace.
         EditorWorkspace workspace = WorkspaceFor(project);
         EditorTabItem[] tabItems = workspace.TabItems;

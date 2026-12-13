@@ -37,5 +37,12 @@ internal sealed class ProjectSession : IDisposable
     public bool IsAt(string file)
         => FilePath is { } path && FilePathComparison.AreSameCanonicalPath(path, file);
 
-    public void Dispose() => _fontWatcher.Dispose();
+    internal CancellationTokenSource? FileChangeNotice { get; set; }
+
+    public void Dispose()
+    {
+        Project.FileGuard = null;
+        FileChangeNotice?.Cancel();
+        _fontWatcher.Dispose();
+    }
 }
