@@ -18,14 +18,17 @@ internal static class AppIconAssets
     // application's icon. It is linked from assets/logos.
     public static Uri MacOSLightTile { get; } = new("avares://Beutl/Assets/rounded-logo-light.png");
 
+    // The 256 px light tile, which the Linux launchers also show.
+    public static Uri LightTile { get; } = new("avares://Beutl.Controls/Assets/logo-light.png");
+
     private static Bitmap? s_darkImage;
     private static Bitmap? s_lightImage;
     private static WindowIcon? s_darkWindowIcon;
     private static WindowIcon? s_lightWindowIcon;
 
     public static Bitmap GetImage(AppIconVariant icon) => icon == AppIconVariant.Light
-        ? s_lightImage ??= Load("logo-light.png")
-        : s_darkImage ??= Load("logo.png");
+        ? s_lightImage ??= Load(LightTile)
+        : s_darkImage ??= Load(new Uri("avares://Beutl.Controls/Assets/logo.png"));
 
     public static WindowIcon GetWindowIcon(AppIconVariant icon) => icon == AppIconVariant.Light
         ? s_lightWindowIcon ??= new WindowIcon(GetImage(icon))
@@ -45,9 +48,18 @@ internal static class AppIconAssets
             resources[key] = value;
     }
 
-    private static Bitmap Load(string name)
+    // The asset's bytes, for an integration that hands the icon to the OS.
+    public static byte[] ReadAllBytes(Uri asset)
     {
-        using Stream stream = AssetLoader.Open(new Uri($"avares://Beutl.Controls/Assets/{name}"));
+        using Stream stream = AssetLoader.Open(asset);
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
+    }
+
+    private static Bitmap Load(Uri asset)
+    {
+        using Stream stream = AssetLoader.Open(asset);
         return new Bitmap(stream);
     }
 }

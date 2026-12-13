@@ -52,4 +52,18 @@ internal static class SettingBinding
         reactive.Skip(1).Subscribe(write).DisposeWith(disposables);
         return reactive;
     }
+
+    // For a combo box that lists an int-backed enum's values in order. An undefined index, such as the -1 of a
+    // transient no-selection or a value a newer build wrote, is no choice.
+    public static ReactiveProperty<int> BindIndex<TEnum>(IProperty<TEnum> property, CompositeDisposable disposables)
+        where TEnum : struct, Enum
+        => Bind(
+            property.GetObservable().Select(value => Convert.ToInt32(value)),
+            index =>
+            {
+                var value = (TEnum)Enum.ToObject(typeof(TEnum), index);
+                if (Enum.IsDefined(value))
+                    property.Value = value;
+            },
+            disposables);
 }

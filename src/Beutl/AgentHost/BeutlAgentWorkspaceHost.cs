@@ -16,7 +16,6 @@ using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Graphics;
-using Beutl.Helpers;
 using Beutl.Logging;
 using Beutl.Pages;
 using Beutl.ProjectSystem;
@@ -114,14 +113,10 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     public async Task OpenAiAgentSettingsAsync(Window owner)
     {
-        if (createDialog is null || SettingsDialog.TryShowCurrent(static settings => settings.GoToAiAgentSettingsPage()))
+        if (createDialog is null)
             return;
 
-        using var vm = createDialog();
-        var dialog = new SettingsDialog { DataContext = vm };
-        HostServices.CopyFrom(dialog, owner);
-        vm.GoToAiAgentSettingsPage();
-        await dialog.ShowDialog(owner);
+        await SettingsDialog.ShowAsync(owner, createDialog, static settings => settings.GoToAiAgentSettingsPage());
     }
 
     public async Task<AgentTurnSummary> RunTurnAsync(

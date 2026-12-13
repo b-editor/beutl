@@ -46,15 +46,7 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
             })
             .DisposeWith(_disposables);
 
-        AppIcon = SettingBinding.Bind(
-            _config.AppIcon.GetObservable().Select(mode => (int)mode),
-            index =>
-            {
-                // The -1 of a transient no-selection, or of a value a newer build wrote, is no choice.
-                if (Enum.IsDefined((AppIconMode)index))
-                    _config.AppIcon.Value = (AppIconMode)index;
-            },
-            _disposables);
+        AppIcon = SettingBinding.BindIndex(_config.AppIcon, _disposables);
 
         // The combo box matches items by CultureInfo equality, so a stored es-MX has to be mapped
         // onto the neutral "es" entry or the box renders with nothing selected. Only an edit writes the

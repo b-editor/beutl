@@ -79,7 +79,7 @@ internal sealed class BrowserAdBlockSession : IDisposable
     private void OnSettingsChanged()
     {
         bool enabledChanged = _enabled != _profile.BlockAds;
-        bool urlsChanged = !_adBlockListUrls.SequenceEqual(_profile.AdBlockListUrls, StringComparer.Ordinal);
+        bool urlsChanged = !BrowserAdBlockFilterStore.SourcesMatch(_adBlockListUrls, _profile.AdBlockListUrls);
         if (!enabledChanged && !urlsChanged) return;
         _enabled = _profile.BlockAds;
         _adBlockListUrls = _profile.AdBlockListUrls;
@@ -104,7 +104,7 @@ internal sealed class BrowserAdBlockSession : IDisposable
     internal async Task RefreshAsync()
     {
         if (_disposed) return;
-        if (_enabled && _backend != null && ReferenceEquals(_activeRules, _profile.AdBlockFilters.Current) && _activeUrls != null && _activeUrls.SequenceEqual(_profile.AdBlockListUrls, StringComparer.Ordinal)) return;
+        if (_enabled && _backend != null && ReferenceEquals(_activeRules, _profile.AdBlockFilters.Current) && BrowserAdBlockFilterStore.SourcesMatch(_activeUrls, _profile.AdBlockListUrls)) return;
         int revision = ++_revision;
         if (!_enabled)
         {
