@@ -37,21 +37,8 @@ internal static class RenderFragmentTargetDependency
             return false;
         }
 
-        if (reference.Kind is RenderFragmentKind.TargetCapture
-            or RenderFragmentKind.BuiltInBackdropCapture
-            or RenderFragmentKind.TargetCommand
-            or RenderFragmentKind.RawTargetCommand
-            or RenderFragmentKind.TargetLayerScope
-            or RenderFragmentKind.RawTargetScope)
-        {
+        if (RenderFragmentTargetDependencies.DependsOnTarget(reference))
             return true;
-        }
-
-        if (reference.Kind == RenderFragmentKind.TargetScope
-            && ((TargetScopeRenderFragmentPayload)reference.Payload!).Description.IsValueReplayMap is false)
-        {
-            return true;
-        }
 
         for (int index = 0; index < reference.Inputs.Length; index++)
         {

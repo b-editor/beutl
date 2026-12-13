@@ -115,6 +115,7 @@ internal sealed partial class RegionAnalyzer
         return RequiredRegion.Region(required.Intersect(reference.Inputs[0].Bounds));
     }
 
+    /// <param name="resamplesInput">Whether the scope replays its input onto another grid, as under a matrix.</param>
     private static RequiredRegion MapTargetScopeSingle(
         RenderFragmentReference reference,
         RequiredRegion outputRequirement,
@@ -122,6 +123,8 @@ internal sealed partial class RegionAnalyzer
         Rect? targetDomain,
         bool resamplesInput)
     {
+        // MaterializeValueReplayMap skips the input when the selected output is empty. Resolve even a
+        // Full requirement against that output before a singular transform requests its complete input.
         if (reference.CanBeUsedAsValueInput && outputRequirement.Intersect(reference.Bounds).IsEmpty)
             return RequiredRegion.Empty;
 
@@ -142,6 +145,9 @@ internal sealed partial class RegionAnalyzer
         {
             Rect requested = outputRequirement.Resolve(ResolveSemanticBounds(reference, targetDomain));
             Rect input = bounds.GetRequiredInputBounds(requested);
+            // A value drawn under the matrix is filtered: the outermost pixels read the texels next to what the matrix
+            // maps them to, and the value's raster can sit off the destination's grid by a phase. A vector input is
+            // drawn again under the matrix and reads nothing past it.
             if (resamplesInput && reference.Inputs[0].EffectiveScale is { IsUnbounded: false } supply)
                 input = input.Inflate(2 / supply.Value);
             required = RequiredRegion.Region(input);
@@ -241,23 +247,10 @@ internal sealed partial class RegionAnalyzer
     {
         if (reference.Inputs.Length != 1)
             throw new InvalidOperationException("A unary bounds contract requires exactly one input fragment.");
-        if (bounds.RequiresFullInput)
-            return [RequiredRegion.Full];
-        if (outputRequirement.IsFull
-            && bounds.StructuralIdentity is RenderBoundsStructuralIdentity
-            {
-                Kind: RenderBoundsContractKind.Identity,
-            })
-        {
-            return [RequiredRegion.Full];
-        }
 
-        Rect requested = outputRequirement.Resolve(reference.Bounds);
-        Rect required = bounds.GetRequiredInputBounds(requested);
-        return [RequiredRegion.Region(required.Intersect(reference.Inputs[0].Bounds))];
+        return [MapUnarySingle(reference, outputRequirement, bounds)];
     }
 
-    /// <param name="resamplesInput">Whether the scope replays its input onto another grid, as under a matrix.</param>
     private static ImmutableArray<RequiredRegion> MapTargetScope(
         RenderFragmentReference reference,
         RequiredRegion outputRequirement,
@@ -268,40 +261,7 @@ internal sealed partial class RegionAnalyzer
         if (reference.Inputs.Length != 1)
             throw new InvalidOperationException("A target scope requires exactly one input fragment.");
 
-        // MaterializeValueReplayMap skips the input when the selected output is empty. Resolve even a
-        // Full requirement against that output before a singular transform requests its complete input.
-        if (reference.CanBeUsedAsValueInput && outputRequirement.Intersect(reference.Bounds).IsEmpty)
-            return [RequiredRegion.Empty];
-
-        RequiredRegion required;
-        if (bounds.RequiresFullInput)
-        {
-            required = RequiredRegion.Full;
-        }
-        else if (outputRequirement.IsFull
-                 && bounds.StructuralIdentity is RenderBoundsStructuralIdentity
-                 {
-                     Kind: RenderBoundsContractKind.Identity,
-                 })
-        {
-            required = RequiredRegion.Full;
-        }
-        else
-        {
-            Rect requested = outputRequirement.Resolve(ResolveSemanticBounds(reference, targetDomain));
-            Rect input = bounds.GetRequiredInputBounds(requested);
-            // A value drawn under the matrix is filtered: the outermost pixels read the texels next to what the matrix
-            // maps them to, and the value's raster can sit off the destination's grid by a phase. A vector input is
-            // drawn again under the matrix and reads nothing past it.
-            if (resamplesInput && reference.Inputs[0].EffectiveScale is { IsUnbounded: false } supply)
-                input = input.Inflate(2 / supply.Value);
-            required = RequiredRegion.Region(input);
-        }
-
-        Rect? inputTargetDomain = targetDomain is { } domain
-            ? bounds.GetRequiredInputBounds(domain)
-            : null;
-        return [RestrictToSemanticCoverage(reference.Inputs[0], required, inputTargetDomain)];
+        return [MapTargetScopeSingle(reference, outputRequirement, bounds, targetDomain, resamplesInput)];
     }
 
     private static ImmutableArray<RequiredRegion> MapOpaque(

@@ -17,12 +17,7 @@ internal sealed partial class RegionAnalyzer
         RenderRequestOptions options,
         IReadOnlyList<RenderFragmentReference> roots,
         TargetDependencyPlan targetDependencies)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(roots);
-
-        return ResolveMetadataPass(options, roots, targetDependencies).Measurement;
-    }
+        => ResolveMeasurementPass(options, roots, targetDependencies).Measurement;
 
     internal MetadataPass ResolveMeasurementPass(
         RenderRequestOptions options,

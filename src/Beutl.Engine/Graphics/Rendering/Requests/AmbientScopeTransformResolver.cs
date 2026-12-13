@@ -40,21 +40,15 @@ internal static class AmbientScopeTransformResolver
     {
         // A fragment reachable twice under one ambient resolves to one answer, and a shared fragment reached
         // under two of them has to be walked under both: what its own descendants compose against differs.
-        if (isIdentity && visitedIdentity is not null && reference.Id is { } id)
+        if (isIdentity
+            && visitedIdentity is not null
+            && reference.Id is { } id
+            && (uint)((int)id.Value - 1) < (uint)visitedIdentity.Length)
         {
             int idx = (int)id.Value - 1;
-            if ((uint)idx < (uint)visitedIdentity.Length)
-            {
-                if (visitedIdentity[idx])
-                    return;
-                visitedIdentity[idx] = true;
-            }
-            else
-            {
-                visitedNonIdentity ??= [];
-                if (!visitedNonIdentity.Add(new VisitedAmbient(reference, ambient)))
-                    return;
-            }
+            if (visitedIdentity[idx])
+                return;
+            visitedIdentity[idx] = true;
         }
         else
         {

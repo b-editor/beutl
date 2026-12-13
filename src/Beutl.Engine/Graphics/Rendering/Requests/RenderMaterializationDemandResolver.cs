@@ -7,7 +7,7 @@ namespace Beutl.Graphics.Rendering.Requests;
 
 internal static class RenderMaterializationDemandResolver
 {
-    private static readonly IReadOnlySet<RenderFragmentReference> s_emptySet =
+    internal static readonly IReadOnlySet<RenderFragmentReference> EmptyReferences =
         new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
 
     private const byte FlagHasResult = 1;
@@ -52,7 +52,7 @@ internal static class RenderMaterializationDemandResolver
         {
             return new RenderMaterializationDemandResolution(
                 DenseFragmentReferenceScaleMap.Empty,
-                s_emptySet);
+                EmptyReferences);
         }
 
         float sanitizedMaxWorkingScale = RenderScaleUtilities.SanitizeMaxWorkingScale(maxWorkingScale);
@@ -174,7 +174,7 @@ internal static class RenderMaterializationDemandResolver
             EnqueueReplayInputs(fragment, item.Demand, sanitizedMaxWorkingScale, pending);
         }
 
-        IReadOnlySet<RenderFragmentReference> previewDropEligible = s_emptySet;
+        IReadOnlySet<RenderFragmentReference> previewDropEligible = EmptyReferences;
         if (anyEffectClassUse)
         {
             HashSet<RenderFragmentReference>? set = null;

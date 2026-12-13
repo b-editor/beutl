@@ -413,21 +413,10 @@ public sealed partial class FrameCacheManager : IDisposable
     public void Dispose()
     {
         _isDisposed = true;
-        List<PendingCacheAdd>? dropped = null;
         lock (_pendingAddsLock)
         {
-            if (_pendingAdds.Count > 0)
-            {
-                dropped = new List<PendingCacheAdd>(_pendingAdds.Count);
-                while (_pendingAdds.Count > 0)
-                    dropped.Add(_pendingAdds.Dequeue());
-            }
-        }
-
-        if (dropped is not null)
-        {
-            foreach (PendingCacheAdd item in dropped)
-                item.Bitmap.Dispose();
+            while (_pendingAdds.Count > 0)
+                _pendingAdds.Dequeue().Bitmap.Dispose();
         }
 
         Clear();

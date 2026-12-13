@@ -59,21 +59,14 @@ internal sealed class RenderRequestCompiler
         RecordedRenderGraph graph,
         SkslBackendBudget shaderBudget)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(graph);
-        ArgumentNullException.ThrowIfNull(shaderBudget);
-        try
-        {
-            var resolved = new Dictionary<RenderRequest, ResolvedMetadataEntry>(
-                ReferenceEqualityComparer.Instance);
-            ResolveMetadataFamily(request, graph, resolved);
-            return CompileFamilyAndRetainSlots(request, graph, resolved, shaderBudget);
-        }
-        catch (Exception ex)
-        {
-            FailFamily(request, graph, ex);
-            throw;
-        }
+        _ = TryCompileIfMeasurementMatches(
+            request,
+            graph,
+            shaderBudget,
+            static _ => true,
+            out _,
+            out CompiledRenderRequest? compiled);
+        return compiled!;
     }
 
     internal bool TryCompileIfMeasurementMatches(

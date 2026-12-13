@@ -21,7 +21,6 @@ internal sealed class RenderNodeCacheLifecycle
     private int _nodeCount;
     private int _postOrderCount;
     private int _childCount;
-    private bool _completed;
 
     /// <summary>Whether a request has begun and has not yet completed or been released.</summary>
     internal bool IsActive { get; private set; }
@@ -39,7 +38,6 @@ internal sealed class RenderNodeCacheLifecycle
     {
         ArgumentNullException.ThrowIfNull(root);
         Release();
-        _completed = false;
         IsActive = true;
         try
         {
@@ -74,7 +72,7 @@ internal sealed class RenderNodeCacheLifecycle
 
     internal void CompleteSuccessfully(bool advanceWarmup)
     {
-        if (_completed || !IsActive)
+        if (!IsActive)
             throw new InvalidOperationException("A render-node cache lifecycle can complete only once.");
 
         try
@@ -134,8 +132,6 @@ internal sealed class RenderNodeCacheLifecycle
                     }
                 }
             }
-
-            _completed = true;
         }
         finally
         {
