@@ -95,8 +95,7 @@ internal sealed class RemoteProjectCatalog : IDisposable
     {
         if (parameters.MaxSize <= 0)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "maxSize must be positive.");
-        string file = await FindAsync(parameters.Id, cancellationToken).ConfigureAwait(false)
-            ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+        string file = await GetFileAsync(parameters.Id, cancellationToken).ConfigureAwait(false);
         string path = _sources.GetThumbnailPath(file);
         if (ThumbnailVersion(path) is not { } version)
             throw new RemoteRpcException(RemoteErrorCodes.ThumbnailNotFound, "The project has no thumbnail.");
@@ -107,10 +106,26 @@ internal sealed class RemoteProjectCatalog : IDisposable
             ?? throw new RemoteRpcException(RemoteErrorCodes.ThumbnailNotFound, "The project's thumbnail cannot be read.");
     }
 
-    // The project file of a listed project, or null when the ID is not in the list. IDs are the list's, so a copy of a
-    // project finds its own file.
-    internal async Task<string?> FindAsync(string id, CancellationToken cancellationToken)
-        => (await BuildAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(project => project.Id == id)?.Path;
+    // The project file of a listed project; throws ProjectNotFound when the ID is not in the list. IDs are the list's, so
+    // a copy of a project finds its own file.
+    internal async Task<string> GetFileAsync(string id, CancellationToken cancellationToken)
+        => (await BuildAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(project => project.Id == id)?.Path
+           ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+
+    internal static Guid ParseThreadId(string threadId)
+        => Guid.TryParse(threadId, out Guid id) ? id
+            : throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
+
+    // The thread of a listed project; throws ThreadNotFound when the project does not have it.
+    internal async Task<(string File, AgentThreadMetadata Thread)> FindThreadAsync(string projectId, string threadId,
+        CancellationToken cancellationToken)
+    {
+        Guid id = ParseThreadId(threadId);
+        string file = await GetFileAsync(projectId, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<AgentThreadMetadata> threads = await _sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
+        return (file, threads.FirstOrDefault(thread => thread.Id == id)
+            ?? throw new RemoteRpcException(RemoteErrorCodes.ThreadNotFound, "The thread is not in the project."));
+    }
 
     private void OnSourcesChanged(string? projectFile)
     {
@@ -481,8 +496,11 @@ internal sealed class RemoteProjectCatalog : IDisposable
             JsonValue value when value.TryGetValue(out string? text) && TimeSpan.TryParse(text, out TimeSpan span) => span.TotalSeconds,
             _ => 0,
         };
-        return new RemoteSceneSummary(width, height, $"{rate.Numerator}/{rate.Denominator}", duration);
+        return new RemoteSceneSummary(width, height, RateText(rate), duration);
     }
+
+    // The frame rate as the protocol writes it: "30/1", where Rational.ToString writes "30".
+    internal static string RateText(Rational rate) => $"{rate.Numerator}/{rate.Denominator}";
 
     private static string Normalize(string file) => Path.GetFullPath(file);
 

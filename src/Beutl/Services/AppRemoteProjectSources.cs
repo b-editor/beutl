@@ -98,8 +98,7 @@ internal sealed class AppRemoteProjectSources
             IDisposable lease = editors.ActivityOfFile(projectFile).Begin(SessionActivityKind.RemoteClient);
             Project project = session.Project;
             var scenes = project.Items.OfType<Scene>().Select(Describe).ToArray();
-            string? preview = (ProjectViewState.FindSelectedScene(project) ?? project.Items.OfType<Scene>().FirstOrDefault())
-                ?.Uri?.LocalPath;
+            string? preview = OpeningScene(project)?.Uri?.LocalPath;
             return new RemoteLoadedProject(joined, scenes, preview, lease);
         });
 
@@ -108,13 +107,12 @@ internal sealed class AppRemoteProjectSources
         => Dispatcher.UIThread.InvokeAsync(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var windows = _ledger.Current is { } current ? current.Services.Concat(_ledger.GetServicesOfOthers(current)) : [];
-            foreach (var (projects, _) in windows)
+            foreach (var (projects, _) in WindowsCurrentFirst())
             {
                 if (projects.Sessions.Find(projectFile) is not { } session) continue;
                 Project project = session.Project;
                 Scene? scene = scenePath is null
-                    ? ProjectViewState.FindSelectedScene(project) as Scene ?? project.Items.OfType<Scene>().FirstOrDefault()
+                    ? OpeningScene(project)
                     : project.Items.OfType<Scene>().FirstOrDefault(item => item.Uri?.LocalPath == scenePath);
                 if (scene is null)
                     throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
@@ -129,8 +127,7 @@ internal sealed class AppRemoteProjectSources
         => Dispatcher.UIThread.InvokeAsync(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            // The current window first, then the others.
-            var windows = _ledger.Current is { } current ? current.Services.Concat(_ledger.GetServicesOfOthers(current)) : [];
+            var windows = WindowsCurrentFirst();
             foreach (var (projects, editors) in windows)
             {
                 if (projectFile is null || editors.AgentWorkspaceHost is not { } host
@@ -149,6 +146,14 @@ internal sealed class AppRemoteProjectSources
     private static RemoteRpcException OpenElsewhere()
         => new(RemoteErrorCodes.ProjectOpenElsewhere, "Another Beutl window has the project. Close it there first.");
 
+    // The services of the windows, the current window first, then the others.
+    private IEnumerable<(ProjectService Projects, EditorService Editors)> WindowsCurrentFirst()
+        => _ledger.Current is { } current ? current.Services.Concat(_ledger.GetServicesOfOthers(current)) : [];
+
+    // The scene the project opens on: the one saved as selected, or else its first.
+    private static Scene? OpeningScene(Project project)
+        => ProjectViewState.FindSelectedScene(project) as Scene ?? project.Items.OfType<Scene>().FirstOrDefault();
+
     private static RemoteSceneInfo Describe(Scene scene)
     {
         Rational rate = scene.FrameRate.Value;
@@ -157,7 +162,7 @@ internal sealed class AppRemoteProjectSources
             scene.Name.Value,
             scene.FrameSize.Value.Width,
             scene.FrameSize.Value.Height,
-            $"{rate.Numerator}/{rate.Denominator}",
+            RemoteProjectCatalog.RateText(rate),
             scene.Duration.Value.ToSeconds());
     }
 

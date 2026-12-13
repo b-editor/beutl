@@ -39,8 +39,7 @@ internal sealed class RemoteProjectOpener
     public async Task<RemoteProjectOpened> OpenAsync(RemoteSession session, RemoteProjectOpenParams parameters,
         CancellationToken cancellationToken)
     {
-        string file = await _catalog.FindAsync(parameters.Id, cancellationToken).ConfigureAwait(false)
-            ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+        string file = await _catalog.GetFileAsync(parameters.Id, cancellationToken).ConfigureAwait(false);
         long closes = ClosesOf(session, parameters.Id);
         RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
         bool kept = Keep(session, parameters.Id, loaded.Lease, closes);

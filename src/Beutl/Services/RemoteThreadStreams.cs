@@ -53,14 +53,14 @@ internal sealed class RemoteThreadStreams
 
     public async Task<RemoteThreadList> ListAsync(RemoteThreadListParams parameters, CancellationToken cancellationToken)
     {
-        string file = await FindProjectAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
+        string file = await _catalog.GetFileAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
         return new RemoteThreadList(await _catalog.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<RemoteThreadHistory> HistoryAsync(RemoteThreadHistoryParams parameters, CancellationToken cancellationToken)
     {
-        var (file, threadId) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<AgentTimelineEvent> events = await _threads.LoadTimelineAsync(file, threadId, cancellationToken).ConfigureAwait(false);
+        var (file, thread) = await _catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<AgentTimelineEvent> events = await _threads.LoadTimelineAsync(file, thread.Id, cancellationToken).ConfigureAwait(false);
         int before = Math.Clamp(parameters.Before ?? events.Count, 0, events.Count);
         int maxTurns = Math.Clamp(parameters.MaxTurns ?? 10, 1, 50);
         var (entries, start) = Page(events, before, maxTurns);
@@ -71,13 +71,14 @@ internal sealed class RemoteThreadStreams
         CancellationToken cancellationToken)
     {
         // Counted before anything is read, so an unsubscribe sent after this request wins however long the read takes.
-        Guid requested = ParseThreadId(parameters.ThreadId);
+        Guid requested = RemoteProjectCatalog.ParseThreadId(parameters.ThreadId);
         long generation = NextGeneration(session, requested);
         string file;
         Guid threadId;
         try
         {
-            (file, threadId) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+            var found = await _catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+            (file, threadId) = (found.File, found.Thread.Id);
         }
         catch
         {
@@ -130,7 +131,7 @@ internal sealed class RemoteThreadStreams
 
     public Task<object?> UnsubscribeAsync(RemoteSession session, RemoteThreadParams parameters)
     {
-        Guid threadId = ParseThreadId(parameters.ThreadId);
+        Guid threadId = RemoteProjectCatalog.ParseThreadId(parameters.ThreadId);
         Subscription? subscription = null;
         lock (_gate)
         {
@@ -146,8 +147,8 @@ internal sealed class RemoteThreadStreams
 
     public async Task<RemoteToolOutput> ToolOutputAsync(RemoteToolOutputParams parameters, CancellationToken cancellationToken)
     {
-        var (file, threadId) = await FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<AgentTimelineEvent> events = await _threads.LoadTimelineAsync(file, threadId, cancellationToken).ConfigureAwait(false);
+        var (file, thread) = await _catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<AgentTimelineEvent> events = await _threads.LoadTimelineAsync(file, thread.Id, cancellationToken).ConfigureAwait(false);
         var started = events.OfType<AgentToolCallStarted>().LastOrDefault(entry => entry.ToolCallId == parameters.ToolCallId);
         var completed = events.OfType<AgentToolCallCompleted>().LastOrDefault(entry => entry.ToolCallId == parameters.ToolCallId);
         if (started is null && completed is null)
@@ -167,7 +168,7 @@ internal sealed class RemoteThreadStreams
         var withoutData = new RemoteToolOutput(parts, false, input);
         if (WireSize(withoutData) <= MaxToolOutputBytes)
             return withoutData;
-        if (input is { } large && Encoding.UTF8.GetByteCount(large.GetRawText()) > MaxToolOutputBytes / 2)
+        if (input is { } large && Size(large) > MaxToolOutputBytes / 2)
             input = null;
         int texts = Math.Max(1, parts.Count(part => part.Text is not null));
         for (int budget = MaxToolOutputBytes / texts; ; budget /= 2)
@@ -287,7 +288,7 @@ internal sealed class RemoteThreadStreams
     private static JsonElement Serialize(AgentTimelineEvent entry)
         => JsonSerializer.SerializeToElement(entry, AgentTimelineJson.Options);
 
-    private static int Size(JsonElement element) => Encoding.UTF8.GetByteCount(element.GetRawText());
+    private static int Size(JsonElement element) => RemoteJson.Utf8Length(element);
 
     // The entry's share of a message: the event and the members around it.
     private static int Size(RemoteTimelineEntry entry) => Size(entry.Event) + 32;
@@ -301,24 +302,6 @@ internal sealed class RemoteThreadStreams
         if (length > 0 && char.IsHighSurrogate(text[length - 1]))
             length--;
         return text[..length] + "…";
-    }
-
-    private async Task<string> FindProjectAsync(string projectId, CancellationToken cancellationToken)
-        => await _catalog.FindAsync(projectId, cancellationToken).ConfigureAwait(false)
-           ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
-
-    private static Guid ParseThreadId(string threadId)
-        => Guid.TryParse(threadId, out Guid id) ? id
-            : throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
-
-    private async Task<(string File, Guid ThreadId)> FindThreadAsync(string projectId, string threadId, CancellationToken cancellationToken)
-    {
-        Guid id = ParseThreadId(threadId);
-        string file = await FindProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<AgentThreadMetadata> threads = await _sources.ListThreadsAsync(file, cancellationToken).ConfigureAwait(false);
-        if (threads.All(thread => thread.Id != id))
-            throw new RemoteRpcException(RemoteErrorCodes.ThreadNotFound, "The thread is not in the project.");
-        return (file, id);
     }
 
     // The session's state is dropped when it ends, from its first subscribe on, whether or not that subscribe finishes.
@@ -533,12 +516,7 @@ internal sealed class RemoteThreadStreams
             }
         }
 
-        private void Send(RemoteThreadEvents events)
-        {
-            if (session.IsClosed)
-                return;
-            session.Notify(RemoteThreadMethods.Event, JsonSerializer.SerializeToElement(events, RemoteJson.Options));
-        }
+        private void Send(RemoteThreadEvents events) => session.NotifyAs(RemoteThreadMethods.Event, events);
 
         // Consecutive deltas of one message join while short.
         private static AgentTimelineEvent? Join(AgentTimelineEvent last, AgentTimelineEvent next)
