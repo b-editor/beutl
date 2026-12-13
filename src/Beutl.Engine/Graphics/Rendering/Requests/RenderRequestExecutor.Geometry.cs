@@ -360,11 +360,17 @@ internal sealed partial class RenderRequestExecutor
                             attachDepth: (output, graphicsContext, sourceDepth, metadata) =>
                             {
                                 MaterializedRenderValue value = outputLeases[output];
+                                float scale = value.EffectiveScale.Value;
+                                Rect depthRaster = new(
+                                    value.RasterBounds.X,
+                                    value.RasterBounds.Y,
+                                    sourceDepth.Width / scale,
+                                    sourceDepth.Height / scale);
                                 var depthFrame = new Shaders.ShaderImageFrame(
                                     value.CompleteBounds,
-                                    value.RasterBounds,
+                                    depthRaster,
                                     new PixelSize(sourceDepth.Width, sourceDepth.Height),
-                                    value.EffectiveScale.Value);
+                                    scale);
                                 value.SetDepth(RenderDepthSnapshot.CopyFrom(
                                     graphicsContext,
                                     sourceDepth,

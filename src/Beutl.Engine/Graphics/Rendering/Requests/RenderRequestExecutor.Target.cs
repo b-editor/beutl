@@ -626,85 +626,79 @@ internal sealed partial class RenderRequestExecutor
                         int backdropSourceCount = _backdropSources?.Count ?? 0;
                         if (backdropSourceCount != 0)
                             _backdropSources!.Add(currentTarget);
+                        Action<MaterializedRenderValue>? previousDepthCollector = _activeLayerDepthCollector;
+                        Action? previousDepthClear = _activeLayerDepthClear;
                         try
                         {
                             Backend.IGraphicsContext? gfx = collectDepth ? Backend.GraphicsContextFactory.SharedContext : null;
+                            if (gfx is not null)
+                            {
+                                _activeLayerDepthClear = () =>
+                                {
+                                    accumulatedDepth?.Dispose();
+                                    accumulatedDepth = null;
+                                };
+                                _activeLayerDepthCollector = inputVal =>
+                                {
+                                    if (inputVal.Depth is not { } inputDepth)
+                                        return;
+
+                                    if (accumulatedDepth is null)
+                                    {
+                                        if (fragment.Inputs.Length == 1
+                                            && inputDepth.Frame.PixelSize == dstFrame.PixelSize
+                                            && inputDepth.Frame.RasterBounds == dstFrame.RasterBounds
+                                            && inputDepth.Frame.Scale == dstFrame.Scale)
+                                        {
+                                            accumulatedDepth = inputDepth.AddRef();
+                                        }
+                                        else
+                                        {
+                                            accumulatedDepth = DepthTransformPasses.Transform(
+                                                gfx, inputDepth, Matrix.Identity, dstFrame);
+                                        }
+                                    }
+                                    else
+                                    {
+                                        Backend.ITexture2D? colorTex = inputVal.Target.Texture;
+                                        if (colorTex is not null)
+                                            inputVal.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
+
+                                        ShaderImageFrame colorFrame = new(
+                                            inputVal.CompleteBounds,
+                                            inputVal.RasterBounds,
+                                            inputVal.DeviceBounds.Size,
+                                            inputVal.EffectiveScale.Value);
+                                        RenderDepthSnapshot? composited = DepthTransformPasses.CompositeOver(
+                                            gfx,
+                                            accumulatedDepth,
+                                            inputDepth,
+                                            colorTex,
+                                            colorFrame,
+                                            dstFrame);
+                                        if (composited is not null)
+                                        {
+                                            accumulatedDepth.Dispose();
+                                            accumulatedDepth = composited;
+                                        }
+                                    }
+                                };
+                            }
+                            else
+                            {
+                                _activeLayerDepthCollector = null;
+                                _activeLayerDepthClear = null;
+                            }
+
                             foreach (RenderFragmentReference input in fragment.Inputs)
                             {
-                                if (collectDepth && input.DepthMetadata.HasValue && input.CanBeUsedAsValueInput)
-                                {
-                                    IReadOnlyList<MaterializedRenderValue> inputValues = Materialize(
-                                        input,
-                                        currentTarget,
-                                        input.EffectiveScale.IsUnbounded ? scale : null);
-                                    try
-                                    {
-                                        if (gfx is not null)
-                                        {
-                                            for (int idx = 0; idx < inputValues.Count; idx++)
-                                            {
-                                                MaterializedRenderValue inputVal = inputValues[idx];
-                                                if (inputVal.Depth is not { } inputDepth)
-                                                    continue;
-
-                                                if (accumulatedDepth is null)
-                                                {
-                                                    if (fragment.Inputs.Length == 1
-                                                        && inputValues.Count == 1
-                                                        && inputDepth.Frame.PixelSize == dstFrame.PixelSize
-                                                        && inputDepth.Frame.RasterBounds == dstFrame.RasterBounds
-                                                        && inputDepth.Frame.Scale == dstFrame.Scale)
-                                                    {
-                                                        accumulatedDepth = inputDepth.AddRef();
-                                                    }
-                                                    else
-                                                    {
-                                                        accumulatedDepth = DepthTransformPasses.Transform(
-                                                            gfx, inputDepth, Matrix.Identity, dstFrame);
-                                                    }
-                                                }
-                                                else
-                                                {
-                                                    Backend.ITexture2D? colorTex = inputVal.Target.Texture;
-                                                    if (colorTex is not null)
-                                                        inputVal.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
-
-                                                    ShaderImageFrame colorFrame = new(
-                                                        inputVal.CompleteBounds,
-                                                        inputVal.RasterBounds,
-                                                        inputVal.DeviceBounds.Size,
-                                                        inputVal.EffectiveScale.Value);
-                                                    RenderDepthSnapshot? composited = DepthTransformPasses.CompositeOver(
-                                                        gfx,
-                                                        accumulatedDepth,
-                                                        inputDepth,
-                                                        colorTex,
-                                                        colorFrame,
-                                                        dstFrame);
-                                                    if (composited is not null)
-                                                    {
-                                                        accumulatedDepth.Dispose();
-                                                        accumulatedDepth = composited;
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        DrawValues(inputValues, canvas);
-                                    }
-                                    finally
-                                    {
-                                        CompleteFragmentUse(input);
-                                    }
-                                }
-                                else
-                                {
-                                    Replay(input, canvas);
-                                }
+                                Replay(input, canvas);
                             }
                         }
                         finally
                         {
+                            _activeLayerDepthCollector = previousDepthCollector;
+                            _activeLayerDepthClear = previousDepthClear;
                             RemoveBackdropSources(backdropSourceCount);
                         }
                     }

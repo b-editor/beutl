@@ -271,6 +271,8 @@ internal static class DepthOfFieldGraph
             vec4 nearAccum = vec4(0.0);
             float nearWeight = 0.0;
             float nearTotal = 0.0;
+            vec4 behindAccum = vec4(0.0);
+            float behindWeight = 0.0;
             if (nearRadius > 0.05) {
                 int count = samples.values.length();
                 for (int i = 0; i < count; i++) {
@@ -279,14 +281,23 @@ internal static class DepthOfFieldGraph
                     vec2 p = position - s.xy * nearRadius;
                     vec2 cUv = (p - colorFrame.raster.xy) / colorFrame.raster.zw;
                     vec2 dUv = (p - cocFrame.raster.xy) / cocFrame.raster.zw;
-                    float sNear = max(-texture(cocTex, dUv).r, 0.0);
+                    float sCoc = texture(cocTex, dUv).r;
+                    float sNear = max(-sCoc, 0.0);
                     float dist = r * nearRadius;
                     float reach = smoothstep(dist - 1.5, dist + 1.5, sNear);
                     float w = s.z * reach;
-                    nearAccum += texture(colorTex, cUv) * w;
+                    vec4 sampleColor = texture(colorTex, cUv);
+                    nearAccum += sampleColor * w;
                     nearWeight += w;
                     nearTotal += s.z;
+                    if (centerCoc < 0.0 && sCoc >= 0.0) {
+                        behindAccum += sampleColor * s.z;
+                        behindWeight += s.z;
+                    }
                 }
+            }
+            if (centerCoc < 0.0) {
+                outFar = behindWeight > 1e-5 ? behindAccum / behindWeight : vec4(0.0);
             }
             if (nearWeight > 1e-5 && nearTotal > 1e-5) {
                 float cov = clamp(nearWeight / nearTotal, 0.0, 1.0);
@@ -321,7 +332,8 @@ internal static class DepthOfFieldGraph
             vec4 nearCol = texture(nearTex, (position - nearFrame.raster.xy) / nearFrame.raster.zw);
 
             float farBlend = smoothstep(0.25, 1.5, centerCoc);
-            vec4 baseCol = mix(sharp, farCol, farBlend);
+            float nearSelf = smoothstep(0.25, 1.5, -centerCoc);
+            vec4 baseCol = mix(sharp, farCol, max(farBlend, nearSelf));
             outColor = nearCol + baseCol * (1.0 - clamp(nearCol.a, 0.0, 1.0));
         }
         """));

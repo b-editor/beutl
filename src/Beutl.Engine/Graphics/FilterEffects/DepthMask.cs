@@ -68,9 +68,6 @@ public sealed partial class DepthMask : FilterEffect
 
             context.ShaderGraph((nearDist, farDist, feather, Invert, outputDepthMap), static (graph, values) =>
             {
-                if (!values.outputDepthMap)
-                    graph.PreserveDepth();
-
                 ShaderImage sceneDepth = graph.SceneDepth();
                 ShaderImage output = graph.Image2D("depth-mask", graph.Source);
                 graph.Fullscreen("depth-mask", s_program, pass =>
@@ -127,10 +124,10 @@ public sealed partial class DepthMask : FilterEffect
 
             float effectiveDepth = d > 0.0 ? d : 1e20;
             float wNear = pc.feather > 0.0
-                ? smoothstep(pc.nearDistance - pc.feather, pc.nearDistance, effectiveDepth)
+                ? smoothstep(0.0, 1.0, (effectiveDepth - pc.nearDistance) / pc.feather + 1.0)
                 : step(pc.nearDistance, effectiveDepth);
             float wFar = pc.feather > 0.0
-                ? 1.0 - smoothstep(pc.farDistance, pc.farDistance + pc.feather, effectiveDepth)
+                ? smoothstep(0.0, 1.0, (pc.farDistance - effectiveDepth) / pc.feather + 1.0)
                 : 1.0 - step(pc.farDistance, effectiveDepth);
             float mask = clamp(wNear * wFar, 0.0, 1.0);
             if (pc.invert != 0.0)

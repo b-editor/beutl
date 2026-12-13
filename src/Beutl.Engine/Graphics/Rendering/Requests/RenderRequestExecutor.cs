@@ -772,6 +772,9 @@ internal sealed partial class RenderRequestExecutor
             }
         }
 
+        private Action<MaterializedRenderValue>? _activeLayerDepthCollector;
+        private Action? _activeLayerDepthClear;
+
         private void ReplayBlend(
             RenderFragmentReference fragment,
             ImmediateCanvas destination,
@@ -780,6 +783,8 @@ internal sealed partial class RenderRequestExecutor
             BlendMode blendMode =
                 ((BlendRenderFragmentPayload)fragment.Payload!).BlendMode;
             RenderFragmentReference child = fragment.Inputs.Single();
+            if (blendMode == BlendMode.Src)
+                _activeLayerDepthClear?.Invoke();
             // DstOut leaves the destination unchanged for a transparent source,
             // so a replay-safe source can erase directly without a coverage-changing
             // intermediate layer. Any other non-destructive mode can also draw directly

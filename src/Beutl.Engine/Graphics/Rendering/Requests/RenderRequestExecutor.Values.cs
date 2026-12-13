@@ -227,7 +227,7 @@ internal sealed partial class RenderRequestExecutor
             return EffectiveScale.At(density);
         }
 
-        private static void DrawValues(
+        private void DrawValues(
             IReadOnlyList<MaterializedRenderValue> values,
             ImmediateCanvas destination)
         {
@@ -235,10 +235,13 @@ internal sealed partial class RenderRequestExecutor
                 DrawValue(value, destination);
         }
 
-        private static void DrawValue(
+        private void DrawValue(
             MaterializedRenderValue value,
             ImmediateCanvas destination)
         {
+            if (_activeLayerDepthCollector is not null && value.Depth is not null)
+                _activeLayerDepthCollector(value);
+
             if (value.PreserveImperativeRasterPlacement
                 && value.EffectiveScale.Value == 1f
                 && destination.Density == 1f)

@@ -198,6 +198,7 @@ public partial class DisplacementMapEffect : FilterEffect
             {
                 GradientSpreadMethod.Repeat => SamplerAddressMode.Repeat,
                 GradientSpreadMethod.Reflect => SamplerAddressMode.MirroredRepeat,
+                GradientSpreadMethod.Decal => SamplerAddressMode.ClampToBorder,
                 _ => SamplerAddressMode.ClampToEdge,
             };
             var sourceSampler = new SamplerState(SamplerFilter.Linear, SamplerFilter.Linear, addressMode, addressMode);

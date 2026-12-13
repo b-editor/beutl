@@ -18,6 +18,7 @@ internal sealed partial class RenderRequestExecutor
             OpaqueRenderDescription description =
                 ((OpaqueRenderFragmentPayload)fragment.Payload!).Description;
             if (description.DirectReplay is not { } replay
+                || _depthRequiredFragments.Contains(fragment)
                 || !IsSingleUseLiveContribution(fragment))
             {
                 return false;

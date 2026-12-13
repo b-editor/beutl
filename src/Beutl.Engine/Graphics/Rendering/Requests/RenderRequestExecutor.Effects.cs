@@ -99,7 +99,7 @@ internal sealed partial class RenderRequestExecutor
         }
 
         // Kept out of MaterializeOpacityComposite so that only the mask path allocates the callback's closure.
-        private static void DrawMasked(
+        private void DrawMasked(
             OpacityMaskRenderFragmentPayload payload,
             IReadOnlyList<MaterializedRenderValue> values,
             ImmediateCanvas canvas)

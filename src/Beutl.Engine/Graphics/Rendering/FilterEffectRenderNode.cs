@@ -146,6 +146,59 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
             }
 
             FilterEffectWorkingScalePolicy resolvedWorkingScalePolicy = GetOrCreateWorkingScalePolicy();
+            if (!requiresInputIsolation
+                && effectInputs.Count > 1
+                && HasDistinctDepthMetadata(context, effectInputs)
+                && !items.OfType<IFEItem_Custom>().Any(static i => i.Options.HasFlag(CustomFilterEffectOptions.AccessesTarget))
+                && !items.OfType<FEItem_ShaderGraph>().Any(static g => g.Description.UsesGroupOrigin))
+            {
+                RenderInputStamp? perInputStamp = AnyReusesWorkForUnchangedInput(items)
+                    ? RenderInputStamp.CaptureInputs(this)
+                    : null;
+                var published = new List<RenderFragmentHandle>(effectInputs.Count);
+                for (int i = 0; i < effectInputs.Count; i++)
+                {
+                    RenderFragmentHandle singleInput = effectInputs[i];
+                    SceneDepthMetadata? singleDepth = context.TryGetDepthMetadata(singleInput, out SceneDepthMetadata meta)
+                        ? meta
+                        : null;
+                    Rect singleBounds = i < authorInputMetadata.Length
+                        ? authorInputMetadata[i].Bounds
+                        : Rect.Invalid;
+                    using var singleContext = new FilterEffectContext(
+                        singleBounds,
+                        context.OutputScale,
+                        workingScale: default,
+                        renderContext: context,
+                        hasResolvedWorkingScale: false);
+                    singleContext.OverrideDepthMetadata(singleDepth);
+                    singleContext.ApplyTransactional(effectResource);
+                    IReadOnlyList<IFEItem> singleItems = singleContext.GetOrderedItems();
+                    if (singleItems.Count == 0)
+                    {
+                        published.Add(singleInput);
+                    }
+                    else
+                    {
+                        IReadOnlyList<RenderFragmentHandle> singleOutputs = RecordEffectItems(
+                            context,
+                            singleItems,
+                            [singleInput],
+                            resolvedWorkingScalePolicy,
+                            outputScale,
+                            maxWorkingScale,
+                            perInputStamp,
+                            perInputStamp?.WithNode(this));
+                        published.AddRange(singleOutputs);
+                    }
+
+                    singleContext.TransferResources();
+                }
+
+                context.PublishRange(published);
+                return;
+            }
+
             if (requiresInputIsolation)
             {
                 effectInputs =
@@ -177,6 +230,31 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
         {
             recordingContext.Dispose();
         }
+    }
+
+    private static bool HasDistinctDepthMetadata(
+        RenderNodeContext context,
+        IReadOnlyList<RenderFragmentHandle> inputs)
+    {
+        SceneDepthMetadata? first = null;
+        bool seenFirst = false;
+        for (int i = 0; i < inputs.Count; i++)
+        {
+            SceneDepthMetadata? current = context.TryGetDepthMetadata(inputs[i], out SceneDepthMetadata meta)
+                ? meta
+                : null;
+            if (!seenFirst)
+            {
+                first = current;
+                seenFirst = true;
+            }
+            else if (first != current)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool AnyReusesWorkForUnchangedInput(IReadOnlyList<IFEItem> items)

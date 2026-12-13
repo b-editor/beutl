@@ -226,10 +226,10 @@ internal static class LightEffectPasses
             float d = texture(sceneDepth, (position - depthFrame.raster.xy) / depthFrame.raster.zw).r;
             float effectiveDepth = d > 0.0 ? d : 1e20;
             float wNear = pc.depthFalloff > 0.0
-                ? smoothstep(pc.depthNear - pc.depthFalloff, pc.depthNear, effectiveDepth)
+                ? smoothstep(0.0, 1.0, (effectiveDepth - pc.depthNear) / pc.depthFalloff + 1.0)
                 : step(pc.depthNear, effectiveDepth);
             float wFar = pc.depthFalloff > 0.0
-                ? 1.0 - smoothstep(pc.depthFar, pc.depthFar + pc.depthFalloff, effectiveDepth)
+                ? smoothstep(0.0, 1.0, (pc.depthFar - effectiveDepth) / pc.depthFalloff + 1.0)
                 : 1.0 - step(pc.depthFar, effectiveDepth);
             float depthWeight = clamp(wNear * wFar, 0.0, 1.0);
             if (pc.invertDepth != 0.0)

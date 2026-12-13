@@ -162,6 +162,11 @@ public sealed partial class FilterEffectContext : IDisposable
         return false;
     }
 
+    internal void OverrideDepthMetadata(SceneDepthMetadata? metadata)
+    {
+        _depthMetadata = metadata;
+    }
+
     // While an effect in CompositionConditions.ColorStagesSkipped records, its per-pixel color stages are left out.
     private bool _skipColorStages;
 
@@ -379,6 +384,7 @@ public sealed partial class FilterEffectContext : IDisposable
         if (_skipColorStages)
             return;
 
+        _depthMetadata = null;
         AddItem(new FEItem_SKColorFilter<T>(data, factory));
     }
 

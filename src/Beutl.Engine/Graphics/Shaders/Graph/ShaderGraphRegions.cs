@@ -100,7 +100,14 @@ internal sealed class ShaderGraphRegions
             if (pass.Transfer?.Source is ShaderImage transferSource)
                 Require(transferSource, Frames[transferSource.Id].Bounds);
         }
-        SourceRegion = required.GetValueOrDefault(0);
+        Rect sourceRegion = required.GetValueOrDefault(0);
+        foreach (ShaderImage image in graph.Resources.OfType<ShaderImage>())
+        {
+            if (image.IsSceneDepth && sceneDepthFrame is null
+                && required.TryGetValue(image.Root.Id, out Rect depthRegion))
+                sourceRegion = Union(sourceRegion, depthRegion);
+        }
+        SourceRegion = sourceRegion;
         foreach (ImmutableArray<ShaderImage> images in graph.PartialImageSets)
             FitToRequired(images, required, gridOffset);
 

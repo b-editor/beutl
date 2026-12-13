@@ -252,10 +252,12 @@ internal sealed partial class RenderRequestExecutor
 
         public void AppendCachePublications(
             ICollection<RenderNodeCachePublication> publications,
-            ICollection<RenderTarget> transferredTargets)
+            ICollection<RenderTarget> transferredTargets,
+            ICollection<RenderDepthSnapshot> transferredDepths)
         {
             ArgumentNullException.ThrowIfNull(publications);
             ArgumentNullException.ThrowIfNull(transferredTargets);
+            ArgumentNullException.ThrowIfNull(transferredDepths);
             if (PreviewAllocationDropObserved)
                 return;
             if (_cacheResolution.MissCaptureCount == 0)
@@ -276,6 +278,9 @@ internal sealed partial class RenderRequestExecutor
                 {
                     RenderTarget target = value.TransferToAcceptedCache();
                     transferredTargets.Add(target);
+                    RenderDepthSnapshot? detachedDepth = value.DetachDepth();
+                    if (detachedDepth is not null)
+                        transferredDepths.Add(detachedDepth);
                     cachedValues.Add(new RenderNodeCachedValue(
                         target,
                         value.Bounds,
@@ -285,7 +290,7 @@ internal sealed partial class RenderRequestExecutor
                     {
                         CompleteBounds = value.CompleteBounds,
                         TextPart = value.TextPart,
-                        Depth = value.DetachDepth(),
+                        Depth = detachedDepth,
                     });
                     _ownedValues.Remove(value);
                     RemoveCacheCaptureValue(value);

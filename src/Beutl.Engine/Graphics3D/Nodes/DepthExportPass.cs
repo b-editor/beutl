@@ -149,6 +149,7 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
             MaterialDrawBindings bindings = _cardDrawBindings.Acquire();
             bindings.Descriptors.UpdateTexture(1, colorTex ?? _defaultWhiteTexture!, _cardSampler);
 
+            float alphaCutoff = unlit.AlphaMode == AlphaMode.Mask ? unlit.AlphaCutoff : 0.5f;
             var ubo = new CardDepthUBO
             {
                 Model = entry.WorldMatrix,
@@ -159,6 +160,7 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
                     camera.FarPlane,
                     isOrthographic ? 1f : 0f,
                     unlit.ExportAlphaMultiplier),
+                CutoffParams = new Vector4(alphaCutoff, 0f, 0f, 0f),
             };
             _cardDrawBindings.UploadAndBind(bindings, in ubo, RenderPass, _cardPipeline);
             MeshDrawHelper.Draw(RenderPass, mesh);
@@ -183,16 +185,33 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
             BlendEnabled = false,
         };
 
-        _cardPipeline = Context.CreatePipeline3D(
-            RenderPass,
-            vertexSpirv,
-            fragmentSpirv,
-            descriptorBindings,
-            Vertex3D.GetVertexInputDescription(),
-            options);
-        _cardDrawBindings = MaterialDrawBindingPool.Create<CardDepthUBO>(Context, _cardPipeline, 1);
-        _cardSampler = MaterialGpuResources.CreateLinearClampSampler(Context);
-        _defaultWhiteTexture = MaterialGpuResources.Create1x1Texture(Context, [255, 255, 255, 255]);
+        IPipeline3D? cardPipeline = null;
+        MaterialDrawBindingPool? cardDrawBindings = null;
+        ISampler? cardSampler = null;
+        ITexture2D? defaultWhiteTexture = null;
+        try
+        {
+            cardPipeline = Context.CreatePipeline3D(
+                RenderPass,
+                vertexSpirv,
+                fragmentSpirv,
+                descriptorBindings,
+                Vertex3D.GetVertexInputDescription(),
+                options);
+            cardDrawBindings = MaterialDrawBindingPool.Create<CardDepthUBO>(Context, cardPipeline, 1);
+            cardSampler = MaterialGpuResources.CreateLinearClampSampler(Context);
+            defaultWhiteTexture = MaterialGpuResources.Create1x1Texture(Context, [255, 255, 255, 255]);
+
+            _cardPipeline = cardPipeline;
+            _cardDrawBindings = cardDrawBindings;
+            _cardSampler = cardSampler;
+            _defaultWhiteTexture = defaultWhiteTexture;
+        }
+        catch
+        {
+            DisposeResources([defaultWhiteTexture, cardSampler, cardDrawBindings, cardPipeline]);
+            throw;
+        }
     }
 
     protected override void OnDispose()
@@ -239,6 +258,7 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
         public Matrix4x4 View;
         public Matrix4x4 Projection;
         public Vector4 Params;
+        public Vector4 CutoffParams;
     }
 
     private const string VertexShader = """
@@ -343,6 +363,7 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
             mat4 view;
             mat4 projection;
             vec4 params;
+            vec4 cutoffParams;
         } card;
 
         layout(binding = 1) uniform sampler2D colorMap;
@@ -353,7 +374,7 @@ internal sealed class DepthExportPass(IGraphicsContext context, IShaderCompiler 
 
         void main() {
             vec4 texel = texture(colorMap, fragTexCoord);
-            if (texel.a * card.params.w < 0.5) {
+            if (texel.a * card.params.w < card.cutoffParams.x) {
                 discard;
             }
             float z = gl_FragCoord.z;
