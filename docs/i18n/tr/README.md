@@ -1,6 +1,6 @@
 # 🎬 Beutl
 
-[English](README.md) / [Japanese](README.ja.md) / __Türkçe__
+[English](../../../README.md) / [日本語](../ja-JP/README.md) / [简体中文](../zh-CN/README.md) / [한국어](../ko-KR/README.md) / [Español](../es/README.md) / __Türkçe__
 
 ![](https://img.shields.io/github/issues/b-editor/beutl)
 ![](https://img.shields.io/github/forks/b-editor/beutl)
@@ -24,7 +24,7 @@ _Beutl düzenleyicisi: kırpma geçişi, anahtar kareler, simetrik spline tutama
 
 ## 📖 Özellikler
 
-![Tipografik animasyon ön izlemesi ve katmanlı zaman çizelgesini gösteren Beutl düzenleyicisi](assets/screenshots/screenshot-light-dark.png)
+![Tipografik animasyon ön izlemesi ve katmanlı zaman çizelgesini gösteren Beutl düzenleyicisi](../../../assets/screenshots/screenshot-light-dark.png)
 
 _Beutl içinde bir tipografik animasyon. Görsel bir geliştirme sürümünden alınmıştır._
 

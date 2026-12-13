@@ -1,5 +1,7 @@
 ## Guidelines for Contributing to Beutl
 
+__English__ / [日本語](docs/i18n/ja-JP/CONTRIBUTING.md) / [简体中文](docs/i18n/zh-CN/CONTRIBUTING.md) / [한국어](docs/i18n/ko-KR/CONTRIBUTING.md) / [Español](docs/i18n/es/CONTRIBUTING.md)
+
 Thanks for your interest in contributing! This guide covers how to set up a
 local build, how to test and format your changes, and the conventions we follow.
 

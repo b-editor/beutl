@@ -1,6 +1,6 @@
 # 🎬 Beutl
 
-__English__ / [Japanese](README.ja.md) / [Türkçe](README.tr.md)
+__English__ / [日本語](docs/i18n/ja-JP/README.md) / [简体中文](docs/i18n/zh-CN/README.md) / [한국어](docs/i18n/ko-KR/README.md) / [Español](docs/i18n/es/README.md) / [Türkçe](docs/i18n/tr/README.md)
 
 ![](https://img.shields.io/github/issues/b-editor/beutl)
 ![](https://img.shields.io/github/forks/b-editor/beutl)
