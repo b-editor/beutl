@@ -1,5 +1,8 @@
 ﻿using Beutl.Composition;
 using Beutl.Graphics.Backend;
+using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Rendering.Cache;
+using Beutl.Graphics.Rendering.Requests;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Gizmo;
@@ -15,6 +18,39 @@ namespace Beutl.UnitTests.Engine.Graphics3D;
 public sealed class RendererResizeOwnershipTests
 {
     private const int SingleSampleTextureCount = 8;
+
+    [Test]
+    public void ReducedSamples_KeepThePreviewExecutingUntilTheRendererRecovers()
+    {
+        var textures = new List<AllocatedTexture>();
+        var device = CreateContext((w, h, f) => AllocateTexture(textures, w, h, f));
+        device.Setup(c => c.GetSupportedSampleCount(4, It.IsAny<IReadOnlyList<TextureFormat>>())).Returns(4);
+        device.Setup(c => c.CreateTexture2D(16, 16, It.IsAny<TextureFormat>(), It.IsAny<int>()))
+            .Throws(new InvalidOperationException("multisample allocation failed"));
+        var scene = new Scene3D { RenderWidth = { Value = 16 }, RenderHeight = { Value = 16 } };
+        using var resource = (Scene3D.Resource)scene.ToResource(CompositionContext.Default);
+        using var node = new Scene3DRenderNode(resource);
+        using var target = new CompleteTargetRenderNode(node, []);
+        resource.Renderer = new Renderer3D(device.Object);
+        resource.Renderer.Initialize(16, 16, 4);
+        Assert.That(resource.Renderer.SampleCount, Is.EqualTo(1));
+        Assert.That(BypassesCache(RenderIntent.Preview), Is.True);
+        Assert.That(BypassesCache(RenderIntent.Delivery), Is.False);
+
+        device.Setup(c => c.CreateTexture2D(32, 32, It.IsAny<TextureFormat>(), 4))
+            .Returns((int w, int h, TextureFormat f, int samples) => AllocateTexture(textures, w, h, f, samples));
+        resource.Renderer.Resize(32, 32, 4);
+        Assert.That(resource.Renderer.SampleCount, Is.EqualTo(4));
+        Assert.That(BypassesCache(RenderIntent.Preview), Is.False);
+
+        bool BypassesCache(RenderIntent intent)
+        {
+            using var request = new RenderRequest(new RenderRequestOptions(
+                intent, RenderRequestPurpose.Frame, cachePolicy: RenderCacheOptions.Enabled));
+            var graph = new RenderRequestRecorder(request).Record(target);
+            return request.HasCacheDisabledInput(graph.Fragments.Single());
+        }
+    }
 
     [TestCase(1)]
     [TestCase(6)]

@@ -30,14 +30,14 @@ internal sealed class RenderRequest : IDisposable
         parent?.RegisterChild(this);
     }
 
-    private HashSet<RenderFragmentId>? _cacheDisabledOutputs;
+    // Nested recordings publish references before their outer transaction assigns fragment IDs.
+    private HashSet<RenderFragmentReference>? _cacheDisabledOutputs;
     private Dictionary<RenderFragmentId, bool>? _cacheDisabledCones;
 
     internal void DisableCacheForOutputs(IEnumerable<RenderFragmentReference> outputs)
     {
         foreach (RenderFragmentReference output in outputs)
-            if (output.Id is { } id)
-                (_cacheDisabledOutputs ??= []).Add(id);
+            (_cacheDisabledOutputs ??= new(ReferenceEqualityComparer.Instance)).Add(output);
         _cacheDisabledCones = null;
     }
 
@@ -54,7 +54,7 @@ internal sealed class RenderRequest : IDisposable
             if (!visited.Add(current)) continue;
             if (current.Id is { } id)
             {
-                if (_cacheDisabledOutputs.Contains(id) || answers.GetValueOrDefault(id))
+                if (_cacheDisabledOutputs.Contains(current) || answers.GetValueOrDefault(id))
                     return answers[rootId] = true;
                 if (answers.ContainsKey(id)) continue;
             }
