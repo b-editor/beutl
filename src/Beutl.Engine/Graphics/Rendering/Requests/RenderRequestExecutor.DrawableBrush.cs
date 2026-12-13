@@ -94,7 +94,10 @@ internal sealed partial class RenderRequestExecutor
                             fusionMode: _options.FusionMode,
                             supports3DRendering: _options.Supports3DRendering,
                             device3DExtentBudget: _options.Device3DExtentBudget,
-                            suppressGizmos: _options.SuppressGizmos));
+                            suppressGizmos: _options.SuppressGizmos)
+                        {
+                            RequireVideoAlpha = _options.RequireVideoAlpha,
+                        });
                     request = nextRequest;
                     var recorder = new RenderRequestRecorder(nextRequest);
                     RecordedRenderGraph graph = recorder.Record(root);

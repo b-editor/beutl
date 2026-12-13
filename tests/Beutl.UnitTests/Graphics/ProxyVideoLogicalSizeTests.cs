@@ -83,6 +83,43 @@ public class ProxyVideoLogicalSizeTests
     }
 
     [Test]
+    public void PixelOutline_UsesOriginalAlphaInsideDrawableBrush()
+    {
+        using var scope = ProxyTestScope.Create(new PixelSize(100, 80), new PixelSize(50, 40), ProxyPreset.Half);
+        var decoders = new DecoderRegistry(new()) { ProxyResolver = new ProxyResolver(scope.Store) };
+        decoders.Register(new TestDecoderInfo
+        {
+            PaintFrame = bitmap =>
+            {
+                if (bitmap.Width != 100) return; // The proxy has lost the transparent border.
+                using var canvas = new SKCanvas(bitmap.SKBitmap);
+                using var paint = new SKPaint { Color = SKColors.Red };
+                canvas.Clear(SKColors.Transparent);
+                canvas.DrawCircle(50, 40, 25, paint);
+            },
+        });
+        var video = new VideoSource();
+        video.ReadFrom(new Uri(scope.OriginalPath));
+        var brush = new DrawableBrush { Drawable = { Value = new SourceVideo { Source = { Value = video } } } };
+        var shape = new Beutl.Graphics.Shapes.RectShape
+        {
+            Width = { Value = 100 },
+            Height = { Value = 80 },
+            Fill = { Value = brush },
+        };
+        var size = new Size(100, 80);
+        using var preview = (Beutl.Graphics.Shapes.RectShape.Resource)shape.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = decoders, PreferProxy = true });
+        using var original = (Beutl.Graphics.Shapes.RectShape.Resource)shape.ToResource(
+            new CompositionContext(MediaTime.Zero) { Decoders = decoders });
+        using var traced = TracedArea.CollectPaths([preview], size);
+        using var expected = TracedArea.CollectPaths([original], size);
+
+        Assert.That(expected.Paths.Single().Bounds.Width, Is.EqualTo(50).Within(1));
+        Assert.That(traced.Matches(expected), Is.True);
+    }
+
+    [Test]
     public void SymlinkedVideo_FindsTheProxyRegisteredAfterItsTargetCameBack()
     {
         var size = new PixelSize(100, 80);
