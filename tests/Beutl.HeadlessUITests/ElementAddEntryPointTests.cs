@@ -2131,9 +2131,9 @@ public class ElementAddEntryPointTests
                 Assert.That(shown[0].Type, Is.EqualTo(NotificationType.Warning));
                 Assert.That(shown[0].Title, Is.EqualTo(Strings.Lock));
                 Assert.That(shown[0].Message, Is.EqualTo(Strings.LayerIsLocked));
-                Assert.That(shown[1].Type, Is.EqualTo(NotificationType.Error));
+                Assert.That(shown[1].Type, Is.EqualTo(NotificationType.Warning));
                 Assert.That(shown[1].Title, Is.EqualTo(Strings.AddElement));
-                Assert.That(shown[1].Message, Is.EqualTo(MessageStrings.UnexpectedError));
+                Assert.That(shown[1].Message, Is.EqualTo(Strings.Unsupported));
             }
         }
         finally
