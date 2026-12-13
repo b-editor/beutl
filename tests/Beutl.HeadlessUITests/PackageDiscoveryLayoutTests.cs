@@ -125,6 +125,35 @@ public class PackageDiscoveryLayoutTests
         }
     }
 
+    // A Carousel measures its first page with an infinite width, before its ScrollViewer switches to logical scrolling.
+    // The library tab hits this when it is rebuilt with the Effects or Transitions page selected.
+    [AvaloniaTest]
+    public void A_grid_on_the_first_page_of_a_carousel_survives_an_infinite_width()
+    {
+        ItemsRepeater repeater = CreateRepeater();
+        var carousel = new Carousel { ItemsSource = new Control[] { repeater }, SelectedIndex = 0 };
+        var window = new Window { Content = carousel, Width = 740, Height = 300 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+
+            Control first = repeater.TryGetElement(0)!;
+            Control second = repeater.TryGetElement(1)!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(repeater.Bounds.Width, Is.EqualTo(740));
+                Assert.That(second.Bounds.Y, Is.EqualTo(first.Bounds.Y));
+                Assert.That(first.Bounds.Width + 16 + second.Bounds.Width, Is.EqualTo(740));
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     // Four items in the layout from Beutl.Controls that the discovery pages use.
     private static ItemsRepeater CreateRepeater() => new()
     {

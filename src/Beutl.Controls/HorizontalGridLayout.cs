@@ -8,7 +8,10 @@ using Avalonia.Layout;
 namespace Beutl.Controls;
 
 /// <summary>Wraps items into rows and stretches their widths to fill the available space.</summary>
-/// <remarks>Requires finite width. Disable horizontal scrolling on a containing ScrollViewer.</remarks>
+/// <remarks>
+/// Needs a finite width to fill: disable horizontal scrolling on a containing ScrollViewer.
+/// With an infinite width it falls back to one column of <see cref="MinItemWidth"/>.
+/// </remarks>
 public partial class HorizontalGridLayout : NonVirtualizingLayout
 {
     [GeneratedStyledProperty]
@@ -22,17 +25,16 @@ public partial class HorizontalGridLayout : NonVirtualizingLayout
 
     protected override Size MeasureOverride(NonVirtualizingLayoutContext context, Size availableSize)
     {
-        if (double.IsInfinity(availableSize.Width))
-        {
-            throw new InvalidOperationException();
-        }
+        // A Carousel measures its first page with an infinite width before its ScrollViewer switches to logical scrolling,
+        // and measures again with a finite one. Lay the items out in one column of MinItemWidth until then.
+        var infinite = double.IsInfinity(availableSize.Width);
 
-        var columns = (int)Math.Floor(availableSize.Width / MinItemWidth);
+        var columns = infinite ? 1 : (int)Math.Floor(availableSize.Width / MinItemWidth);
         columns = Math.Max(columns, 1);
 
         var spacingWidth = (columns - 1) * ColumnSpacing;
 
-        var itemWidth = (availableSize.Width - spacingWidth) / columns;
+        var itemWidth = infinite ? MinItemWidth : (availableSize.Width - spacingWidth) / columns;
 
         foreach (var item in context.Children)
         {
@@ -65,7 +67,7 @@ public partial class HorizontalGridLayout : NonVirtualizingLayout
             }
         }
 
-        return new Size(availableSize.Width, curMaxBottom);
+        return new Size(infinite ? itemWidth : availableSize.Width, curMaxBottom);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
