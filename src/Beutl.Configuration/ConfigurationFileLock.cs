@@ -40,6 +40,24 @@ internal static class ConfigurationFileLock
         }
     }
 
+    // Background downloads have their own deadline. Wait asynchronously and never publish without the lock.
+    public static async Task<FileStream> AcquireAsync(string file, CancellationToken cancellationToken)
+    {
+        string path = file + ".lock";
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException ex) when (IsContention(ex))
+            {
+                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
     // .NET reports ERROR_SHARING_VIOLATION on Windows and EWOULDBLOCK on Unix.
     private static bool IsContention(IOException exception)
         => exception.HResult == (OperatingSystem.IsWindows() ? unchecked((int)0x80070020)
