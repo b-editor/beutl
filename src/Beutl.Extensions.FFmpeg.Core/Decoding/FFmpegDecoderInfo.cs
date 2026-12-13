@@ -15,7 +15,7 @@ namespace Beutl.Extensions.FFmpeg.Decoding;
 [FormerPersistedName("[Beutl.Extensions.FFmpeg].Decoding:FFmpegDecoderInfo")]
 public sealed class FFmpegDecoderInfo : IDecoderInfo
 {
-    private readonly ILogger _logger = Log.CreateLogger<FFmpegDecoderInfo>();
+    private readonly ILogger _logger;
     private readonly FFmpegDecodingSettings _settings;
     private readonly Func<MediaOptions, IpcConnection> _connectToWorker;
     private readonly FFmpegReaderIdleTracker _idleTracker;
@@ -28,8 +28,9 @@ public sealed class FFmpegDecoderInfo : IDecoderInfo
 
     internal FFmpegDecoderInfo(
         FFmpegDecodingSettings settings, Func<MediaOptions, IpcConnection> connectToWorker,
-        FFmpegReaderIdleTracker idleTracker, TimeSpan? requestTimeout = null)
+        FFmpegReaderIdleTracker idleTracker, TimeSpan? requestTimeout = null, ILogger? logger = null)
     {
+        _logger = logger ?? Log.CreateLogger<FFmpegDecoderInfo>();
         _settings = settings;
         _connectToWorker = connectToWorker;
         _idleTracker = idleTracker;
@@ -86,7 +87,7 @@ public sealed class FFmpegDecoderInfo : IDecoderInfo
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to open media file '{File}'", file);
+            _logger.LogDebug(ex, "FFmpeg could not open media file '{File}'", file);
             return null;
         }
     }

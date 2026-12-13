@@ -39,7 +39,7 @@ public sealed class AVFDecoderInfo(AVFDecodingExtension extension) : IDecoderInf
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to open media file: {File}", file);
+            _logger.LogDebug(ex, "AVFoundation could not open media file: {File}", file);
             return null;
         }
     }

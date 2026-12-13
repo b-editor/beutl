@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -7,10 +8,13 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.Extensions.FFmpeg;
 
 // ワーカーの stdout/stderr をホスト側ロガーへ転送する。
-internal sealed class FFmpegWorkerLogPump : IDisposable
+internal sealed partial class FFmpegWorkerLogPump : IDisposable
 {
     private const int DefaultCapacity = 1024;
     private const int StandardErrorTailCapacity = 4096;
+
+    [GeneratedRegex(@" @ 0x[0-9a-fA-F]+(?=\])", RegexOptions.CultureInvariant)]
+    private static partial Regex NativePointerAddressRegex();
 
     private readonly ILogger _logger = Log.CreateLogger("FFmpegWorker");
     private readonly Channel<(string Channel, string Data)> _channel;
@@ -131,7 +135,8 @@ internal sealed class FFmpegWorkerLogPump : IDisposable
 
         if (channel == "stderr")
         {
-            ReadOnlySpan<char> remaining = data.AsSpan().TrimStart();
+            string normalized = NormalizeNativeMessage(data);
+            ReadOnlySpan<char> remaining = normalized.AsSpan().TrimStart();
             while (remaining.StartsWith("[", StringComparison.Ordinal))
             {
                 int end = remaining.IndexOf(']');
@@ -141,17 +146,27 @@ internal sealed class FFmpegWorkerLogPump : IDisposable
                     "trace" or "verbose" => LogLevel.Trace,
                     "debug" => LogLevel.Debug,
                     "info" => LogLevel.Information,
-                    "warning" => LogLevel.Warning,
-                    "error" => LogLevel.Error,
+                    // Native FFmpeg [error] is routinely emitted for corrupt/incomplete user files;
+                    // cap at Warning so it does not flood error telemetry, while keeping fatal/panic Critical.
+                    "warning" or "error" => LogLevel.Warning,
                     "fatal" or "panic" => LogLevel.Critical,
                     _ => LogLevel.None,
                 };
-                if (level != LogLevel.None) return (level, data);
+                if (level != LogLevel.None) return (level, normalized);
                 remaining = remaining[(end + 1)..].TrimStart();
             }
+
+            return (LogLevel.Warning, normalized);
         }
 
-        return (channel == "stderr" ? LogLevel.Warning : LogLevel.Information, data);
+        return (LogLevel.Information, data);
+    }
+
+    private static string NormalizeNativeMessage(string data)
+    {
+        return data.Contains(" @ 0x", StringComparison.Ordinal)
+            ? NativePointerAddressRegex().Replace(data, string.Empty)
+            : data;
     }
 
     private static string DecodeMessage(ReadOnlySpan<char> encoded)
