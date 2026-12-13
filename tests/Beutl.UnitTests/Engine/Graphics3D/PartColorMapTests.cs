@@ -98,11 +98,9 @@ public class PartColorMapTests
         }
     }
 
-    // What a material does with its own map does not change: the lit materials multiply their color by the texels as
-    // the map stores them, premultiplied, so half coverage is half as bright and an empty texel is black.
     [TestCase("PBR")]
     [TestCase("Basic")]
-    public void TheMaterialsOwnMap_StillShowsItsTexelsAsStored(string kind)
+    public void TheMaterialsOwnMap_ShowsTheColorWithoutAttenuatingItByAlpha(string kind)
     {
         IGraphicsContext graphics = Object3DPartTests.RequireRenderer();
 
@@ -114,9 +112,29 @@ public class PartColorMapTests
         using (Assert.EnterMultipleScope())
         {
             Object3DPartTests.AssertColorAt(frame, Center(Band(0)), (255, 0, 0), "the opaque band");
-            Object3DPartTests.AssertColorAt(frame, Center(Band(1)), (128, 0, 0), "the band at half coverage");
+            Object3DPartTests.AssertColorAt(frame, Center(Band(1)), (255, 0, 0), "the band at half coverage");
             Object3DPartTests.AssertColorAt(frame, Center(Band(2)), (0, 0, 0), "the empty band");
         }
+    }
+
+    [TestCase("PBR")]
+    [TestCase("Basic")]
+    public void PremultipliedMap_ShowsItsColorOnAnOpaqueMaterial(string kind)
+    {
+        IGraphicsContext graphics = Object3DPartTests.RequireRenderer();
+        string path = Path.Combine(_directory.FullName, "half-red.svg");
+        File.WriteAllText(path, """
+            <svg xmlns="http://www.w3.org/2000/svg" width="30" height="10">
+              <rect width="30" height="10" fill="red" fill-opacity="0.5"/>
+            </svg>
+            """);
+        var image = new ImageSource();
+        image.ReadFrom(new Uri(path));
+        var map = new ImageTextureSource { Source = { Value = image } };
+        using Bitmap frame = RenderQuad(
+            graphics, CreateMaterial(kind, Colors.White, map), partMap: null, lights: [], ambientIntensity: 1);
+
+        Object3DPartTests.AssertColorAt(frame, Center(Band(1)), (255, 0, 0), "a premultiplied SVG texel");
     }
 
     // A yellow map on a magenta material shows red, the product of the two.
