@@ -166,7 +166,7 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
 
         // What the last layout read. While it stays as it is, the drawables paint what they painted then and the
         // solid is bevelled as it was.
-        private (int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source, PaintedParts Painted, Bevel Bevel)? _laidOutFrom;
+        private ((int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source) Collect, PaintedParts Painted, Bevel Bevel)? _laidOutFrom;
 
         // What the paths in _builtFrom were collected from. The drawables paint the same paths while it stays as it is,
         // so a change to the bevel or to which parts show the paint does not collect them again, which for traced pixels
@@ -259,9 +259,9 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
             Bevel bevel = GetBevel();
             var painted = new PaintedParts(ShowPaintOnFaces, ShowPaintOnSides);
             ExtrusionOutlineSource source = OutlineSource;
-            (int, Size, long, ExtrusionOutlineSource) collect = (_childrenRevision, canvasSize, _fonts?.Revision ?? 0, source);
-            (int, Size, long, ExtrusionOutlineSource, PaintedParts, Bevel) key = (
-                collect.Item1, collect.Item2, collect.Item3, source, painted, bevel);
+            (int Children, Size Canvas, long Fonts, ExtrusionOutlineSource Source) collect =
+                (_childrenRevision, canvasSize, _fonts?.Revision ?? 0, source);
+            ((int, Size, long, ExtrusionOutlineSource), PaintedParts, Bevel) key = (collect, painted, bevel);
             if (_laidOutFrom == key)
                 return;
 

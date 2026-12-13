@@ -394,28 +394,39 @@ internal sealed class ExtrusionRoof
         // wide closes at the size, and stays.
         private void LeaveOutTurnedRings(List<int[]> rings)
         {
-            List<Vector2[]> outer = [.. rings
-                .Where(ring => ring.Length >= 3)
-                .Select(ring => ring.Select(top => Tops[top]).ToArray())
-                .Where(points => Math.Sign(SignedArea(points)) == _outerSign)];
-            rings.RemoveAll(ring =>
+            // Each top lies on one ring only, so leaving a ring out changes no other ring's points.
+            var points = new Vector2[]?[rings.Count];
+            var areas = new double[rings.Count];
+            var outer = new List<Vector2[]>();
+            for (int i = 0; i < rings.Count; i++)
             {
-                if (ring.Length < 3)
-                    return false;
+                if (rings[i].Length < 3)
+                    continue;
 
-                Vector2[] points = [.. ring.Select(top => Tops[top])];
-                double area = SignedArea(points);
-                if (Math.Sign(area) == _outerSign
-                    || Math.Abs(area) <= _closeEnough * Perimeter(points)
-                    || outer.Any(other => Contains(other, points[0])))
+                Vector2[] ring = [.. rings[i].Select(top => Tops[top])];
+                points[i] = ring;
+                areas[i] = SignedArea(ring);
+                if (Math.Sign(areas[i]) == _outerSign)
+                    outer.Add(ring);
+            }
+
+            int kept = 0;
+            for (int i = 0; i < rings.Count; i++)
+            {
+                if (points[i] is { } ring
+                    && Math.Sign(areas[i]) != _outerSign
+                    && Math.Abs(areas[i]) > _closeEnough * Perimeter(ring)
+                    && !outer.Any(other => Contains(other, ring[0])))
                 {
-                    return false;
+                    foreach (int top in rings[i])
+                        Tops[top] = new Vector2(float.NaN, float.NaN);
+                    continue;
                 }
 
-                foreach (int top in ring)
-                    Tops[top] = new Vector2(float.NaN, float.NaN);
-                return true;
-            });
+                rings[kept++] = rings[i];
+            }
+
+            rings.RemoveRange(kept, rings.Count - kept);
         }
 
         private static double SignedArea(ReadOnlySpan<Vector2> ring)

@@ -1,5 +1,4 @@
-﻿using System.Numerics;
-using Beutl.Graphics3D.Meshes;
+﻿using Beutl.Graphics3D.Meshes;
 using Clipper2Lib;
 using SkiaSharp;
 
@@ -26,8 +25,8 @@ internal static class PathCut
     public static SKPath? Cut(SKPath path, SKPath by, bool keepInside, float tolerance)
     {
         var contours = new List<PathUnion.Contour>();
-        Add(contours, 0, path, tolerance);
-        Add(contours, 1, by, tolerance);
+        PathUnion.AddContours(contours, 0, path, tolerance);
+        PathUnion.AddContours(contours, 1, by, tolerance);
 
         using var builder = new SKPathBuilder();
         // Contours apart from each other are cut alone, and what is cut of each group lies apart from the others. The
@@ -59,18 +58,6 @@ internal static class PathCut
         }
 
         return builder.Detach();
-    }
-
-    private static void Add(List<PathUnion.Contour> contours, int index, SKPath path, float tolerance)
-    {
-        FillRule rule = path.FillType is SKPathFillType.EvenOdd or SKPathFillType.InverseEvenOdd
-            ? FillRule.EvenOdd
-            : FillRule.NonZero;
-        foreach (Vector2[] points in ExtrusionOutline.Flatten(path, tolerance))
-        {
-            if (points.Length >= 3)
-                contours.Add(new PathUnion.Contour(index, rule, points));
-        }
     }
 
     // The group's contours of one path on the grid, wound so the non-zero rule fills what their own rule does: a cut

@@ -474,7 +474,7 @@ internal sealed class ExtrusionOutline
     }
 
     // Earcut's area: zero when the three points are in line.
-    private static double Area(Vector2 p, Vector2 q, Vector2 r)
+    internal static double Area(Vector2 p, Vector2 q, Vector2 r)
     {
         return ((double)q.Y - p.Y) * ((double)r.X - q.X) - ((double)q.X - p.X) * ((double)r.Y - q.Y);
     }
