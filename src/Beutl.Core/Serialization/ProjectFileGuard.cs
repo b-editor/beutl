@@ -52,49 +52,49 @@ internal sealed class ProjectFileGuard(string path, string? expected, Action<str
     internal void Publish(string temporary, string destination)
     {
         lock (PublishLockFor(destination))
-        lock (_gate)
-        {
-            if (!s_pathComparer.Equals(Path.GetFullPath(destination), Path.GetFullPath(path)))
+            lock (_gate)
             {
-                StorageWriteTransaction.MoveIntoPlace(temporary, destination, overwrite: true, isCompatibilityGate: true);
-                return;
-            }
+                if (!s_pathComparer.Equals(Path.GetFullPath(destination), Path.GetFullPath(path)))
+                {
+                    StorageWriteTransaction.MoveIntoPlace(temporary, destination, overwrite: true, isCompatibilityGate: true);
+                    return;
+                }
 
-            string? written = Fingerprint(temporary);
-            if (!Check()) throw new ProjectFileConflictException(path);
-            StorageWriteTransaction.MoveIntoPlace(temporary, destination, overwrite: true, isCompatibilityGate: true);
-            string? previous = expected;
-            expected = written;
-            StorageWriteTransaction.Current?.OnCompatibilityGateRestored(destination, () =>
-            {
-                lock (_gate) expected = previous;
-            });
-        }
+                string? written = Fingerprint(temporary);
+                if (!Check()) throw new ProjectFileConflictException(path);
+                StorageWriteTransaction.MoveIntoPlace(temporary, destination, overwrite: true, isCompatibilityGate: true);
+                string? previous = expected;
+                expected = written;
+                StorageWriteTransaction.Current?.OnCompatibilityGateRestored(destination, () =>
+                {
+                    lock (_gate) expected = previous;
+                });
+            }
     }
 
     // The confirmation covers exactly the version shown. A later external edit needs a new decision.
     internal bool Overwrite(Project project, string? confirmed)
     {
         lock (PublishLockFor(path))
-        lock (_gate)
-        {
-            string? previous = expected;
-            expected = confirmed;
-            try
+            lock (_gate)
             {
-                if (!Check())
+                string? previous = expected;
+                expected = confirmed;
+                try
+                {
+                    if (!Check())
+                    {
+                        expected = previous;
+                        return false;
+                    }
+                    CoreSerializer.StoreToUri(project, project.Uri!, CoreSerializationMode.Write);
+                    return true;
+                }
+                catch
                 {
                     expected = previous;
-                    return false;
+                    throw;
                 }
-                CoreSerializer.StoreToUri(project, project.Uri!, CoreSerializationMode.Write);
-                return true;
             }
-            catch
-            {
-                expected = previous;
-                throw;
-            }
-        }
     }
 }
