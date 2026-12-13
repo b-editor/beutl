@@ -25,6 +25,13 @@ public static class DefaultExceptionHandler
                 notifications.ShowError(Strings.APIError, apiError.Message);
             }
         }
+        else if (exception is ApiRequestException apiRequest)
+        {
+            if (apiRequest.InnerException is not OperationCanceledException)
+            {
+                notifications.ShowError(Strings.APIError, apiRequest.InnerException?.Message ?? apiRequest.Message);
+            }
+        }
         else if (exception is ProjectStateDivergedException diverged)
         {
             // Persist and rollback both failed; the editor and the saved file are out of sync. Ask

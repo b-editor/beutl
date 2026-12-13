@@ -37,27 +37,44 @@ public sealed class AuthenticationTask : StartupTask
                 {
                     await _beutlApiApplication.RestoreUserAsync(activity, CancellationToken.None);
                 }
-                catch (Exception ex) when (_beutlApiApplication.IsDisposed
-                    && ex is OperationCanceledException or ObjectDisposedException)
+                catch (Exception ex)
                 {
-                    // Shutdown cancellation is a normal exit, not a failed authentication:
-                    // the lifetime token is canceled when the application is disposed, so
-                    // skip the error telemetry and the sign-in prompts.
-                }
-                catch (Exception e)
-                {
-                    activity?.SetStatus(ActivityStatusCode.Error);
-                    _logger.LogError(e, "An error occurred during authentication");
-                    // An API error leaves the user signed out without a notification of its own; a rejected
-                    // sign-in has raised SignInRejected by now.
-                    if (e is not ApiException)
-                    {
-                        await e.Handle(notifications);
-                    }
+                    await HandleAuthErrorAsync(ex, _beutlApiApplication.IsDisposed, notifications, _logger, activity);
                 }
             }
         });
     }
 
     public override Task Task { get; }
+
+    internal static async ValueTask HandleAuthErrorAsync(
+        Exception ex,
+        bool isDisposed,
+        INotificationService notifications,
+        ILogger logger,
+        Activity? activity = null)
+    {
+        if (isDisposed
+            && ex is OperationCanceledException
+                or ObjectDisposedException
+                or ApiRequestException { InnerException: OperationCanceledException })
+        {
+            // Shutdown cancellation is a normal exit, not a failed authentication:
+            // the lifetime token is canceled when the application is disposed, so
+            // skip telemetry and sign-in prompts.
+            return;
+        }
+
+        if (ex is ApiRequestException or ApiException)
+        {
+            // An API or transport error leaves the user signed out without surfacing an error toast;
+            // a rejected sign-in has raised SignInRejected by now.
+            logger.LogWarning(ex, "An error occurred during authentication");
+            return;
+        }
+
+        activity?.SetStatus(ActivityStatusCode.Error);
+        logger.LogError(ex, "An error occurred during authentication");
+        await ex.Handle(notifications);
+    }
 }

@@ -7,6 +7,7 @@ using Beutl.Services;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Refit;
 
 namespace Beutl.Services.StartupTasks;
 
@@ -118,28 +119,39 @@ public sealed class CheckForUpdatesTask : StartupTask
         }
         catch (Exception ex)
         {
-            if (_beutlApiApplication.IsDisposed
-                && ex is OperationCanceledException or ObjectDisposedException)
-            {
-                // Shutdown cancellation is a normal exit, not a failed update check:
-                // skip the error telemetry and the timeout notification.
-                return default;
-            }
-
-            activity?.SetStatus(ActivityStatusCode.Error);
-            s_logger.LogError(ex, "An error occurred while checking for updates");
-            if (ex is OperationCanceledException)
-            {
-                // No external token is passed, so an OCE is a network timeout. Show a dedicated
-                // message, since Handle ignores OCE.
-                _notifications.ShowError(Strings.Error, MessageStrings.UpdateCheckTimedOut);
-            }
-            else
-            {
-                await ex.Handle(_notifications);
-            }
+            await HandleCheckErrorAsync(ex, _beutlApiApplication.IsDisposed, _notifications, s_logger, activity);
             return default;
         }
+    }
+
+    internal static async ValueTask HandleCheckErrorAsync(
+        Exception ex,
+        bool isDisposed,
+        INotificationService notifications,
+        ILogger logger,
+        Activity? activity = null)
+    {
+        if (isDisposed
+            && ex is OperationCanceledException
+                or ObjectDisposedException
+                or ApiRequestException { InnerException: OperationCanceledException })
+        {
+            // Shutdown cancellation is a normal exit, not a failed update check:
+            // skip telemetry and notifications.
+            return;
+        }
+
+        if (ex is OperationCanceledException or ApiRequestException or ApiException)
+        {
+            // Background startup update check failures (offline, timeout, server outage) are
+            // logged quietly as warnings rather than surfaced as unhandled errors.
+            logger.LogWarning(ex, "An error occurred while checking for updates");
+            return;
+        }
+
+        activity?.SetStatus(ActivityStatusCode.Error);
+        logger.LogError(ex, "An error occurred while checking for updates");
+        await ex.Handle(notifications);
     }
 
     // The only way to obtain this required update is through its release page.

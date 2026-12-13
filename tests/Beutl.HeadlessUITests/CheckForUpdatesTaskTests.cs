@@ -1,6 +1,11 @@
-﻿using Beutl.Services;
+﻿using System.Net.Http;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Language;
+using Beutl.Services;
 using Beutl.Services.StartupTasks;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.Logging;
+using Refit;
 
 namespace Beutl.HeadlessUITests;
 
@@ -105,5 +110,98 @@ public sealed class CheckForUpdatesTaskTests
             () => closed = true);
 
         Assert.That(closed, Is.False);
+    }
+
+    [Test]
+    public async Task DefaultExceptionHandler_ApiRequestException_ShowsApiErrorAndIgnoresCancellation()
+    {
+        using var notifications = new NotificationCapture();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://example.invalid");
+
+        ApiRequestException networkError = new(
+            request,
+            HttpMethod.Get,
+            new RefitSettings(),
+            new HttpRequestException("Host unreachable"));
+        await networkError.Handle(notifications);
+
+        ApiRequestException canceled = new(
+            request,
+            HttpMethod.Get,
+            new RefitSettings(),
+            new OperationCanceledException());
+        await canceled.Handle(notifications);
+
+        Notification shown = notifications.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown.Type, Is.EqualTo(NotificationType.Error));
+            Assert.That(shown.Title, Is.EqualTo(Strings.APIError));
+            Assert.That(shown.Message, Is.EqualTo("Host unreachable"));
+        });
+    }
+
+    [Test]
+    public async Task StartupTasks_LogApiRequestExceptionAsWarningWithoutSurfacingErrorToast()
+    {
+        using var notifications = new NotificationCapture();
+        var entries = new List<(LogLevel Level, string Message)>();
+        var logger = new CapturingLogger(entries);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://example.invalid");
+        ApiRequestException networkError = new(
+            request,
+            HttpMethod.Get,
+            new RefitSettings(),
+            new HttpRequestException("Offline"));
+
+        await CheckForUpdatesTask.HandleCheckErrorAsync(networkError, isDisposed: false, notifications, logger);
+        await AuthenticationTask.HandleAuthErrorAsync(networkError, isDisposed: false, notifications, logger);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications.All, Is.Empty);
+            Assert.That(entries.Count(e => e.Level >= LogLevel.Error), Is.EqualTo(0));
+            Assert.That(entries.Count(e => e.Level == LogLevel.Warning), Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task StartupTasks_IgnoreWrappedCancellationDuringShutdown()
+    {
+        using var notifications = new NotificationCapture();
+        var entries = new List<(LogLevel Level, string Message)>();
+        var logger = new CapturingLogger(entries);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://example.invalid");
+        ApiRequestException shutdownCancel = new(
+            request,
+            HttpMethod.Get,
+            new RefitSettings(),
+            new OperationCanceledException());
+
+        await CheckForUpdatesTask.HandleCheckErrorAsync(shutdownCancel, isDisposed: true, notifications, logger);
+        await AuthenticationTask.HandleAuthErrorAsync(shutdownCancel, isDisposed: true, notifications, logger);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications.All, Is.Empty);
+            Assert.That(entries, Is.Empty);
+        });
+    }
+
+    private sealed class CapturingLogger(List<(LogLevel Level, string Message)> entries) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            entries.Add((logLevel, formatter(state, exception)));
+        }
     }
 }
