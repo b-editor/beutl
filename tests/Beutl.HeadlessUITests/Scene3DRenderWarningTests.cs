@@ -96,8 +96,15 @@ public class Scene3DRenderWarningTests
             bitmap?.Dispose();
             Assert.That(cachedDiagnostics.Warning, Is.EqualTo(expected));
 
-            HeadlessTestHelpers.Render();
-            HeadlessCapture.SaveIfRequested(warning, nameof(Scene3DRenderWarningTests), captureName);
+            if (HeadlessCapture.IsRequested)
+            {
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return warning.Opacity == 1;
+                }, message: "The warning did not finish fading in.");
+                HeadlessCapture.SaveIfRequested(warning, nameof(Scene3DRenderWarningTests), captureName);
+            }
 
             InvalidOperationException? exportFailure = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             {
