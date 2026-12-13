@@ -1,6 +1,7 @@
 ﻿using Avalonia.Threading;
 using Beutl.Language;
 using Beutl.Serialization;
+using Beutl.ViewModels;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
@@ -53,8 +54,13 @@ public sealed partial class ProjectService
                 }
 
                 using var write = await workspace.BeginProjectFileWriteAsync(CancellationToken.None);
-                if (session.FilePath == path && Sessions.ActiveSession.Value == session)
-                    session.Project.FileGuard?.Overwrite(session.Project, fingerprint);
+                if (session.FilePath == path
+                    && Sessions.ActiveSession.Value == session
+                    && session.Project.FileGuard?.Overwrite(session.Project, fingerprint) == true)
+                {
+                    foreach (EditViewModel editor in workspace.TabItems.Select(item => item.Context.Value).OfType<EditViewModel>())
+                        editor.CheckFilesOnDisk();
+                }
             }
             catch (Exception ex)
             {

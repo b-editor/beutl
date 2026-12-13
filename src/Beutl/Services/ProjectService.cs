@@ -985,6 +985,10 @@ public sealed partial class ProjectService
                 await DeactivateSessionCoreAsync(previous, transition);
 
             Project project = await writeProject();
+            // Baseline of the bytes this write produced. Taken before any await, so a later external edit differs.
+            string? writtenFingerprint = project.Uri is { IsFile: true } written
+                ? ProjectFileGuard.Fingerprint(written.LocalPath)
+                : null;
             if (beforeOpening is not null)
             {
                 try
@@ -999,7 +1003,7 @@ public sealed partial class ProjectService
             }
 
             transition.HoldUntilEnd(await Sessions.Ledger.BeginOpeningAsync(Sessions, CancellationToken.None));
-            created = LoadSession(project);
+            created = LoadSession(project, fingerprint: writtenFingerprint);
             transition.TargetSession = created;
             await ActivateSessionCoreAsync(created, freshlyLoaded: true);
             onCreated();
@@ -1092,8 +1096,6 @@ public sealed partial class ProjectService
         // The scene files as this copy has read them, to find what other writers save while it is loaded.
         foreach (Scene scene in project.Items.OfType<Scene>())
             SceneDiskChanges.Remember(scene, readSince);
-        if (readSince is null && project.Uri is { IsFile: true } created)
-            fingerprint = ProjectFileGuard.Fingerprint(created.LocalPath);
         ProjectSession session = Sessions.Add(project, projectFonts);
         if (session.FilePath is { } path)
             project.FileGuard = new ProjectFileGuard(path, fingerprint, current => ReportProjectChange(session, current));

@@ -215,6 +215,9 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0} se volvió a leer del disco.</value>
   </data>
+  <data name="SaveBeforeProjectReload" xml:space="preserve">
+    <value>Guarda los cambios sin guardar y finaliza las exportaciones activas antes de volver a abrir el proyecto desde el disco.</value>
+  </data>
   <data name="ReadAgainFromDisk" xml:space="preserve">
     <value>Volver a leer</value>
   </data>

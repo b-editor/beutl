@@ -151,6 +151,11 @@ public sealed class EditorProjectSessionGateway(
             {
                 StoreAddedScene(project, scene);
             }
+            catch (ProjectFileConflictException)
+            {
+                project.Items.Remove(scene);
+                throw new ReconcileException(new ToolError(ErrorCode.ProjectConflict, "The project file changed on disk.", "project"));
+            }
             catch
             {
                 // A failed write (permissions, disk, serialization) must not leave the unsaved scene

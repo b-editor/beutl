@@ -106,9 +106,20 @@ public static class JsonHelper
             if (journal)
             {
                 if (projectGuard is not null)
+                {
                     projectGuard.Publish(tmp, path);
+                }
+                else if (isCompatibilityGate)
+                {
+                    lock (ProjectFileGuard.PublishLockFor(path))
+                    {
+                        StorageWriteTransaction.MoveIntoPlace(tmp, path, overwrite: true, isCompatibilityGate);
+                    }
+                }
                 else
+                {
                     StorageWriteTransaction.MoveIntoPlace(tmp, path, overwrite: true, isCompatibilityGate);
+                }
                 return;
             }
 

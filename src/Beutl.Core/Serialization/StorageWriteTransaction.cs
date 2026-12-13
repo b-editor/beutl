@@ -312,6 +312,22 @@ internal sealed class StorageWriteTransaction : IDisposable
         }
     }
 
+    /// <summary>
+    /// Runs <paramref name="compensation"/> if this transaction rolls back and restores the compatibility gate at
+    /// <paramref name="path"/>. Not run when rollback retains the written gate because another file could not be restored.
+    /// </summary>
+    internal void OnCompatibilityGateRestored(string path, Action compensation)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(compensation);
+        string fullPath = Path.GetFullPath(path);
+        lock (_sync)
+        {
+            ThrowIfCompleted();
+            _journal.Add(new CompatibilityGateCompensation(fullPath, compensation));
+        }
+    }
+
     /// <summary>Runs <paramref name="action"/> once this transaction commits.</summary>
     /// <remarks>Use it for in-memory state that must not appear persisted while the transaction can still roll back.</remarks>
     internal void OnCommit(Action action)
@@ -365,6 +381,7 @@ internal sealed class StorageWriteTransaction : IDisposable
         EndScope();
 
         var gates = new List<FileEntry>();
+        var gateCompensations = new List<CompatibilityGateCompensation>();
         bool restoredAll = true;
         for (int i = journal.Length - 1; i >= 0; i--)
         {
@@ -372,6 +389,9 @@ internal sealed class StorageWriteTransaction : IDisposable
             {
                 case FileEntry { IsCompatibilityGate: true } gate:
                     gates.Add(gate);
+                    break;
+                case CompatibilityGateCompensation gateCompensation:
+                    gateCompensations.Add(gateCompensation);
                     break;
                 case FileEntry file:
                     restoredAll &= TryRestore(file);
@@ -394,9 +414,25 @@ internal sealed class StorageWriteTransaction : IDisposable
             return false;
         }
 
+        var restoredGates = new HashSet<string>(StringComparer.Ordinal);
         foreach (FileEntry gate in gates)
         {
-            restoredAll &= TryRestore(gate);
+            if (TryRestore(gate))
+            {
+                restoredGates.Add(gate.FullPath);
+            }
+            else
+            {
+                restoredAll = false;
+            }
+        }
+
+        foreach (CompatibilityGateCompensation gateCompensation in gateCompensations)
+        {
+            if (restoredGates.Contains(gateCompensation.FullPath))
+            {
+                RunCompensation(gateCompensation.Action);
+            }
         }
 
         return restoredAll;
@@ -562,6 +598,8 @@ internal sealed class StorageWriteTransaction : IDisposable
             s_current.Value = null;
         }
     }
+
+    private sealed record CompatibilityGateCompensation(string FullPath, Action Action);
 
     private sealed class FileEntry(string fullPath, byte[]? previousBytes, UnixFileMode? previousMode)
     {
