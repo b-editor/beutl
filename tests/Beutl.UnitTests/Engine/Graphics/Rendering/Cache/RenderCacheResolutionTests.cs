@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
@@ -31,6 +32,34 @@ public sealed class RenderCacheResolutionTests
             using var raster = renderer.Rasterize();
         }
         Assert.That(child.ExecuteCount, Is.EqualTo(8), "An ancestor cache must not suppress execution of an opted-out child.");
+    }
+
+    [Test]
+    public void RendererDoesNotCacheAnOptedOutDescendant()
+    {
+        RenderThread.Dispatcher.Invoke(() =>
+        {
+            SolidCacheNode? child = null;
+            var drawable = new OptOutNodeDrawable(() => child = new SolidCacheNode(disableCache: true));
+            using var resource = drawable.ToResource(CompositionContext.Default);
+            using var renderer = new Renderer(64, 64, RenderIntent.Preview)
+            {
+                CacheOptions = RenderCacheOptions.Enabled,
+            };
+            var frame = new CompositionFrame(
+                [resource],
+                new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
+                new PixelSize(64, 64),
+                null);
+
+            for (int i = 0; i < 8; i++)
+            {
+                renderer.Render(frame);
+            }
+
+            Assert.That(child, Is.Not.Null);
+            Assert.That(child!.ExecuteCount, Is.EqualTo(8), "Renderer must not cache an ancestor above an opted-out child.");
+        });
     }
 
     [Test]
@@ -2224,5 +2253,18 @@ public sealed class RenderCacheResolutionTests
             Count++;
             OnExecute?.Invoke();
         }
+    }
+}
+
+internal sealed partial class OptOutNodeDrawable(Func<RenderNode> createNode) : Drawable
+{
+    private void RenderContent(GraphicsContext2D context)
+        => context.DrawNode(0, _ => createNode(), static (_, _) => false);
+
+    public new partial class Resource
+    {
+        protected override Size MeasureCore(Size availableSize) => new(64, 64);
+
+        protected override void OnDraw(GraphicsContext2D context) => RequireOriginal().RenderContent(context);
     }
 }
