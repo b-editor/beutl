@@ -1,5 +1,7 @@
 # Contributor Covenant Code of Conduct
 
+__English__ / [日本語](docs/i18n/ja-JP/CODE_OF_CONDUCT.md) / [简体中文](docs/i18n/zh-CN/CODE_OF_CONDUCT.md) / [한국어](docs/i18n/ko-KR/CODE_OF_CONDUCT.md) / [Español](docs/i18n/es/CODE_OF_CONDUCT.md)
+
 ## Our Pledge
 
 We as members, contributors, and leaders pledge to make participation in our

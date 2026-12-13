@@ -1,10 +1,12 @@
 ## Beutlへの貢献についてのガイドライン
 
+[English](../../../CONTRIBUTING.md) / __日本語__ / [简体中文](../zh-CN/CONTRIBUTING.md) / [한국어](../ko-KR/CONTRIBUTING.md) / [Español](../es/CONTRIBUTING.md)
+
 貢献に興味を持っていただきありがとうございます。このガイドでは、ローカルでのビルド方法、テストとフォーマットの手順、そして従っている規約について説明します。
 
 ### 前提条件
 
-- **.NET SDK** — [`global.json`](global.json) で `11.0.100` 以上に固定されています（`rollForward: latestFeature`）。CI と同じバージョンが解決されるよう、対応する SDK をインストールしてください。
+- **.NET SDK** — [`global.json`](../../../global.json) で `11.0.100` 以上に固定されています（`rollForward: latestFeature`）。CI と同じバージョンが解決されるよう、対応する SDK をインストールしてください。
 - 機能ブランチをプッシュできる **Git**。
 - FFmpeg はビルドの前提条件では**ありません**。`Beutl.FFmpegWorker` という別プロセスとして IPC 経由で動作し、実行時にインストールされます。
 
@@ -19,7 +21,7 @@ dotnet format Beutl.slnx                                           # フォー�
 ./build.sh <Target>                                                # Nuke (CI と同等)
 ```
 
-`dotnet format` は CI ([Format check](.github/workflows/format-check.yml)) で強制されるため、プッシュ前に実行してください。
+`dotnet format` は CI ([Format check](../../../.github/workflows/format-check.yml)) で強制されるため、プッシュ前に実行してください。
 
 ### 実行 / デバッグ
 
@@ -39,9 +41,9 @@ PRテンプレートでは概要・影響範囲・テスト計画・破壊的変
 - **既存のファイルの見た目や音が変わる場合は書く** — そうした変更は認めます。リリースノートに載るよう、テンプレートの破壊的変更の欄に書いてください。
 
 ビルド、テスト、カバレッジ、アーキテクチャに関する要件は、
-[開発品質ゲート](docs/development/quality-gates.md)にまとめています。
+[開発品質ゲート](../../development/quality-gates.md)にまとめています。
 FFmpeg worker を含む配布物を変更する場合は、
-[GPL/MIT 配布要件](docs/development/gpl-mit-boundary.md)にも従ってください。
+[GPL/MIT 配布要件](../../development/gpl-mit-boundary.md)にも従ってください。
 
 ### 公開 API の設計
 
@@ -121,8 +123,8 @@ XAMLファイル
 
 ### その他のドキュメント
 
-- [プロジェクト構成ガイド](docs/development/project-structure.md)には、各モジュールの責務と依存境界をまとめています。
-- [拡張機能作者向けガイド](docs/extension-authoring/README.md)では、レンダリング、ツールタブ、MCP ツール、
+- [プロジェクト構成ガイド](../../development/project-structure.md)には、各モジュールの責務と依存境界をまとめています。
+- [拡張機能作者向けガイド](../../extension-authoring/README.md)では、レンダリング、ツールタブ、MCP ツール、
   破壊的変更に伴う移行を扱っています。拡張機能を実装または更新する前に、該当するガイドを確認してください。
 - ストア向けの素材パッケージやオブジェクトテンプレートのパッケージ化は、
-  [データパッケージ](docs/data-packages.md)で説明しています。
+  [データパッケージ](../../data-packages.md)で説明しています。
