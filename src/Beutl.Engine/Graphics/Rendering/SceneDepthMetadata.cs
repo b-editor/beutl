@@ -1,4 +1,4 @@
-namespace Beutl.Graphics.Rendering;
+﻿namespace Beutl.Graphics.Rendering;
 
 /// <summary>
 /// Describes the camera and projection semantics of a linear view-space depth channel attached to a render fragment.

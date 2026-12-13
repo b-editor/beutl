@@ -598,7 +598,12 @@ internal sealed partial class RenderRequestExecutor
                 allowPreviewDrop: _previewDropEligibleMaterializations.Contains(fragment));
             value.TextPart = GetReplayTextPart(fragment);
             bool collectDepth = _depthRequiredFragments.Contains(fragment);
-            List<RenderDepthSnapshot>? layerDepths = collectDepth ? [] : null;
+            RenderDepthSnapshot? accumulatedDepth = null;
+            ShaderImageFrame dstFrame = new(
+                value.CompleteBounds,
+                value.RasterBounds,
+                value.DeviceBounds.Size,
+                value.EffectiveScale.Value);
             bool succeeded = false;
             try
             {
@@ -623,6 +628,7 @@ internal sealed partial class RenderRequestExecutor
                             _backdropSources!.Add(currentTarget);
                         try
                         {
+                            Backend.IGraphicsContext? gfx = collectDepth ? Backend.GraphicsContextFactory.SharedContext : null;
                             foreach (RenderFragmentReference input in fragment.Inputs)
                             {
                                 if (collectDepth && input.DepthMetadata.HasValue && input.CanBeUsedAsValueInput)
@@ -633,11 +639,57 @@ internal sealed partial class RenderRequestExecutor
                                         input.EffectiveScale.IsUnbounded ? scale : null);
                                     try
                                     {
-                                        for (int idx = 0; idx < inputValues.Count; idx++)
+                                        if (gfx is not null)
                                         {
-                                            if (inputValues[idx].Depth is { } inputDepth)
-                                                layerDepths!.Add(inputDepth.AddRef());
+                                            for (int idx = 0; idx < inputValues.Count; idx++)
+                                            {
+                                                MaterializedRenderValue inputVal = inputValues[idx];
+                                                if (inputVal.Depth is not { } inputDepth)
+                                                    continue;
+
+                                                if (accumulatedDepth is null)
+                                                {
+                                                    if (fragment.Inputs.Length == 1
+                                                        && inputValues.Count == 1
+                                                        && inputDepth.Frame.PixelSize == dstFrame.PixelSize
+                                                        && inputDepth.Frame.RasterBounds == dstFrame.RasterBounds
+                                                        && inputDepth.Frame.Scale == dstFrame.Scale)
+                                                    {
+                                                        accumulatedDepth = inputDepth.AddRef();
+                                                    }
+                                                    else
+                                                    {
+                                                        accumulatedDepth = DepthTransformPasses.Transform(
+                                                            gfx, inputDepth, Matrix.Identity, dstFrame);
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    Backend.ITexture2D? colorTex = inputVal.Target.Texture;
+                                                    if (colorTex is not null)
+                                                        inputVal.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
+
+                                                    ShaderImageFrame colorFrame = new(
+                                                        inputVal.CompleteBounds,
+                                                        inputVal.RasterBounds,
+                                                        inputVal.DeviceBounds.Size,
+                                                        inputVal.EffectiveScale.Value);
+                                                    RenderDepthSnapshot? composited = DepthTransformPasses.CompositeOver(
+                                                        gfx,
+                                                        accumulatedDepth,
+                                                        inputDepth,
+                                                        colorTex,
+                                                        colorFrame,
+                                                        dstFrame);
+                                                    if (composited is not null)
+                                                    {
+                                                        accumulatedDepth.Dispose();
+                                                        accumulatedDepth = composited;
+                                                    }
+                                                }
+                                            }
                                         }
+
                                         DrawValues(inputValues, canvas);
                                     }
                                     finally
@@ -658,16 +710,10 @@ internal sealed partial class RenderRequestExecutor
                     }
                 }
 
-                if (layerDepths is { Count: > 0 } && Backend.GraphicsContextFactory.SharedContext is { } gfx)
+                if (accumulatedDepth is not null)
                 {
-                    var dstFrame = new Shaders.ShaderImageFrame(
-                        value.CompleteBounds,
-                        value.RasterBounds,
-                        value.DeviceBounds.Size,
-                        value.EffectiveScale.Value);
-                    RenderDepthSnapshot? merged = DepthTransformPasses.Merge(gfx, layerDepths, dstFrame);
-                    if (merged is not null)
-                        value.SetDepth(merged);
+                    value.SetDepth(accumulatedDepth);
+                    accumulatedDepth = null;
                 }
 
                 succeeded = true;
@@ -675,11 +721,7 @@ internal sealed partial class RenderRequestExecutor
             }
             finally
             {
-                if (layerDepths is not null)
-                {
-                    foreach (RenderDepthSnapshot d in layerDepths)
-                        d.Dispose();
-                }
+                accumulatedDepth?.Dispose();
                 if (!succeeded)
                     ReleaseUnpublished(value);
             }

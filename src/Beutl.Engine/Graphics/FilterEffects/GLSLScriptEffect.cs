@@ -83,6 +83,30 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
         }
     }
 
+    private static readonly SamplerState s_nearestTransparent = new(
+        SamplerFilter.Nearest,
+        SamplerFilter.Nearest,
+        SamplerAddressMode.ClampToBorder,
+        SamplerAddressMode.ClampToBorder);
+
+    private static readonly ShaderProgram s_alignDepthProgram = ShaderProgram.Fullscreen(new ShaderSource("""
+        #version 450
+        layout(binding = 0) uniform sampler2D sceneDepth;
+        layout(binding = 1, std140) uniform DepthFrame { vec4 logical; vec4 raster; vec4 size; } depthFrame;
+        layout(binding = 2, std140) uniform Destination { vec4 logical; vec4 raster; vec4 size; } dst;
+        layout(location = 0) out float outDepth;
+
+        void main() {
+            vec2 position = dst.raster.xy + gl_FragCoord.xy / dst.size.z;
+            vec2 uv = (position - depthFrame.raster.xy) / depthFrame.raster.zw;
+            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+                outDepth = 0.0;
+                return;
+            }
+            outDepth = texture(sceneDepth, uv).r;
+        }
+        """));
+
     // Compiles every stage of the fullscreen program and checks it against the pass that binds it.
     private static (ShaderProgram Program, bool UsesDepth) PrepareProgram(string script, VulkanShaderCompiler compiler)
     {
@@ -91,7 +115,7 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
             pair => new ShaderInterface(compiler.CompileToSpirv(pair.Value.Text, pair.Key), pair.Key));
         bool usesDepth = interfaces.TryGetValue(ShaderStage.Fragment, out ShaderInterface? fragment)
             && fragment.Bindings.Any(static b => b.Slot == 1 && b.Type == DescriptorType.CombinedImageSampler);
-        ShaderInterface.ValidateProgram(interfaces, CreateGraph(program, default, usesDepth).Passes[0]);
+        ShaderInterface.ValidateProgram(interfaces, CreateGraph(program, default, usesDepth).Passes[^1]);
         return (program, usesDepth);
     }
 
@@ -100,12 +124,26 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
         {
             ShaderImage output = graph.Image2D("script", graph.Source);
             output.RasterSource = graph.Source;
-            ShaderImage? depth = state.UsesDepth ? graph.SceneDepth() : null;
+            ShaderImage? alignedDepth = null;
+            if (state.UsesDepth)
+            {
+                ShaderImage sceneDepth = graph.SceneDepth();
+                alignedDepth = graph.Image2D("script-depth", graph.Source, TextureFormat.R32Float);
+                alignedDepth.RasterSource = graph.Source;
+                graph.Fullscreen("align-depth", s_alignDepthProgram, pass =>
+                {
+                    pass.SampledImage(0, sceneDepth, s_nearestTransparent);
+                    pass.ImageParameters(1, sceneDepth);
+                    pass.ImageParameters(2, alignedDepth);
+                    pass.ColorAttachment(0, alignedDepth);
+                });
+            }
+
             graph.Fullscreen("script", state.Program, pass =>
             {
                 pass.SampledImage(0, graph.Source, SamplerState.LinearClamp);
-                if (depth is not null)
-                    pass.SampledImage(1, depth, SamplerState.NearestClamp);
+                if (alignedDepth is not null)
+                    pass.SampledImage(1, alignedDepth, SamplerState.NearestClamp);
                 pass.ColorAttachment(0, output);
                 pass.PushConstants(state.Constants);
                 pass.ImageSizeConstants(output, 12);

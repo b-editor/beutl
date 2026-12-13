@@ -438,13 +438,13 @@ Beutl.Utilities
   keys: Animations, BlendMode, Brush, Expressions, Id, IsEnabled, Name
 [Beutl.Engine]Beutl.Graphics.Effects:Bloom
   sealed
-  keys: Animations, Expressions, Id, Intensity, IsEnabled, Name, PreserveAlpha, Radius, SoftKnee, Threshold
+  keys: Animations, DepthFalloff, DepthFar, DepthNear, Expressions, Id, Intensity, InvertDepth, IsEnabled, Name, PreserveAlpha, Radius, SoftKnee, Threshold, UseDepth
 [Beutl.Engine]Beutl.Graphics.Effects:Blur
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Sigma
 [Beutl.Engine]Beutl.Graphics.Effects:Bokeh
   sealed
-  keys: Animations, Expressions, Highlight, Id, IsEnabled, Name, Quality, Radius, Rotation, Shape, Sides
+  keys: Animations, DepthMode, Expressions, FocusDistance, FocusMode, FocusRange, Highlight, Id, IsEnabled, Name, Quality, Radius, Rotation, Shape, Sides
 [Beutl.Engine]Beutl.Graphics.Effects:Brightness
   sealed
   keys: Amount, Animations, Expressions, Id, IsEnabled, Name
@@ -475,6 +475,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics.Effects:DelayAnimationEffect
   unsealed
   keys: Animations, Delay, DelayMode, Effect, Expressions, Id, IsEnabled, Name, Order, RandomSeed, Unit
+[Beutl.Engine]Beutl.Graphics.Effects:DepthMask
+  sealed
+  keys: Animations, Expressions, FarDistance, Feather, Id, Invert, IsEnabled, Name, NearDistance, OutputMode
 [Beutl.Engine]Beutl.Graphics.Effects:DiagonalClipping
   sealed
   keys: Angle, Animations, Expressions, Id, IsEnabled, Name, Position, Width
@@ -483,7 +486,7 @@ Beutl.Utilities
   keys: Animations, Expressions, Id, IsEnabled, Name, RadiusX, RadiusY
 [Beutl.Engine]Beutl.Graphics.Effects:DisplacementMapEffect
   unsealed
-  keys: Animations, Channel, DisplacementMap, Expressions, Id, IsEnabled, Name, ShowDisplacementMap, Signed, SpreadMethod, Transform
+  keys: Animations, Channel, DepthFar, DepthNear, DisplacementMap, Expressions, Id, InvertDepth, IsEnabled, MapSource, Name, ShowDisplacementMap, Signed, SpreadMethod, Transform
 [Beutl.Engine]Beutl.Graphics.Effects:DisplacementMapRotationTransform
   unsealed
   keys: Animations, CenterX, CenterY, Expressions, Id, IsEnabled, Name, Rotation
@@ -750,7 +753,7 @@ Beutl.Utilities
   keys: Animations, Expressions, FarPlane, Id, IsEnabled, Name, NearPlane, Position, Target, Up, Width
 [Beutl.Engine]Beutl.Graphics3D.Camera:PerspectiveCamera
   unsealed
-  keys: Animations, Expressions, FarPlane, FieldOfView, Id, IsEnabled, Name, NearPlane, Position, Target, Up
+  keys: Animations, BlurRadius, BokehHighlight, BokehQuality, BokehRotation, BokehShape, BokehSides, DepthOfField, Expressions, FarPlane, FieldOfView, FocusDistance, FocusMode, FocusRange, Id, IsEnabled, Name, NearPlane, Position, Target, Up
 [Beutl.Engine]Beutl.Graphics3D.Lighting:DirectionalLight3D
   unsealed
   keys: Animations, CastsShadow, Color, Direction, Expressions, Id, Intensity, IsEnabled, Name, ShadowBias, ShadowDistance, ShadowMapSize, ShadowNormalBias, ShadowStrength
@@ -1997,6 +2000,14 @@ Beutl.Utilities
   numbers
   Vertex = 0
   Instance = 1
+[Beutl.Engine]Beutl.Graphics.Effects:BokehDepthMode
+  numbers
+  Off = 0
+  SceneDepth = 1
+[Beutl.Engine]Beutl.Graphics.Effects:BokehFocusMode
+  numbers
+  Camera = 0
+  Manual = 1
 [Beutl.Engine]Beutl.Graphics.Effects:BokehQuality
   numbers
   Low = 0
@@ -2020,6 +2031,10 @@ Beutl.Utilities
   RightToLeft = 5
   TopToBottom = 6
   BottomToTop = 7
+[Beutl.Engine]Beutl.Graphics.Effects:DepthMaskOutputMode
+  numbers
+  Mask = 0
+  DepthMap = 1
 [Beutl.Engine]Beutl.Graphics.Effects:DisplacementMapChannel
   numbers
   Alpha = 0
@@ -2027,6 +2042,10 @@ Beutl.Utilities
   Red = 2
   Green = 3
   Blue = 4
+[Beutl.Engine]Beutl.Graphics.Effects:DisplacementMapSource
+  numbers
+  Brush = 0
+  SceneDepth = 1
 [Beutl.Engine]Beutl.Graphics.Effects:EchoBlendMode
   numbers
   NewestOnTop = 0
@@ -2143,6 +2162,10 @@ Beutl.Utilities
   numbers
   In = 0
   Out = 1
+[Beutl.Engine]Beutl.Graphics3D.Camera:CameraFocusMode
+  numbers
+  Target = 0
+  Distance = 1
 [Beutl.Engine]Beutl.Graphics3D.Materials:AlphaMode
   numbers
   Auto = 0

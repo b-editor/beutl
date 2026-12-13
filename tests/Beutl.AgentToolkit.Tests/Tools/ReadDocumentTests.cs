@@ -535,7 +535,7 @@ public sealed class ReadDocumentTests
         var tools = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager);
         string validGlsl = new GLSLScriptEffect().FragmentShader.Value;
         string unboundSampler = validGlsl
-            .Replace("void main() {", "layout(set = 0, binding = 1) uniform sampler2D mask;\n\nvoid main() {")
+            .Replace("void main() {", "layout(set = 0, binding = 2) uniform sampler2D mask;\n\nvoid main() {")
             .Replace("outColor = c;", "outColor = c * texture(mask, fragCoord);");
         Assert.That(unboundSampler, Does.Contain("texture(mask, fragCoord)"));
 

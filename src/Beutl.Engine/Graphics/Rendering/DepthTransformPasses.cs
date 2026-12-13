@@ -1,7 +1,8 @@
-using System.Numerics;
-using System.Runtime.CompilerServices;
+﻿using System.Numerics;
 using System.Runtime.InteropServices;
 using Beutl.Graphics.Backend;
+using Beutl.Graphics.Backend.Composite;
+using Beutl.Graphics.Backend.Vulkan;
 using Beutl.Graphics.Shaders;
 using Beutl.Media;
 
@@ -9,11 +10,12 @@ namespace Beutl.Graphics.Rendering;
 
 /// <summary>
 /// GPU-native nearest-neighbor operations on <see cref="TextureFormat.R32Float"/> linear depth snapshots
-/// (2D matrix warp for <see cref="TransformRenderNode"/> and min-depth compositing for layers).
+/// (2D matrix warp for <see cref="TransformRenderNode"/> and paint-order coverage compositing for layers).
 /// </summary>
 internal static class DepthTransformPasses
 {
-    private static readonly ConditionalWeakTable<IGraphicsContext, CachedPrograms> s_cache = new();
+    private static readonly Lock s_lock = new();
+    private static readonly Dictionary<IGraphicsContext, CachedPrograms> s_cache = new(ReferenceEqualityComparer.Instance);
 
     public static RenderDepthSnapshot? Transform(
         IGraphicsContext context,
@@ -32,14 +34,14 @@ internal static class DepthTransformPasses
         CachedPrograms programs = GetPrograms(context);
         ITexture2D output = context.CreateTexture2D(width, height, TextureFormat.R32Float);
         IFramebuffer3D? framebuffer = null;
+        IDescriptorSet? descriptors = null;
         try
         {
             framebuffer = context.CreateFramebuffer3D(programs.RenderPass, [output], depthTexture: null);
             source.Texture.PrepareForSampling();
-            programs.WarpDescriptors.UpdateTexture(0, source.Texture, programs.NearestSampler);
+            descriptors = programs.WarpDescriptors.Acquire();
+            descriptors.UpdateTexture(0, source.Texture, programs.NearestSampler);
 
-            // Push constant layout:
-            // inverse rows (M11,M21,M31,0), (M12,M22,M32,0), (M13,M23,M33,0) + srcRaster + dstRaster + scale
             // Matrix in Beutl transforms row vector (x, y, 1) * M:
             //   x' = x*M11 + y*M21 + M31
             //   y' = x*M12 + y*M22 + M32
@@ -66,7 +68,7 @@ internal static class DepthTransformPasses
             try
             {
                 programs.RenderPass.BindPipeline(programs.WarpPipeline);
-                programs.RenderPass.BindDescriptorSet(programs.WarpPipeline, programs.WarpDescriptors);
+                programs.RenderPass.BindDescriptorSet(programs.WarpPipeline, descriptors);
                 programs.RenderPass.SetPushConstants(push);
                 programs.RenderPass.Draw(3);
             }
@@ -85,116 +87,163 @@ internal static class DepthTransformPasses
         }
         finally
         {
+            if (descriptors is not null)
+                programs.WarpDescriptors.Retire(descriptors);
             framebuffer?.Dispose();
         }
     }
 
-    public static RenderDepthSnapshot? Merge(
+    /// <summary>
+    /// Composites <paramref name="overDepth"/> over <paramref name="underDepth"/> in 2D paint order using
+    /// <paramref name="overColor"/> alpha coverage so later layers override occluded earlier depth.
+    /// </summary>
+    public static RenderDepthSnapshot? CompositeOver(
         IGraphicsContext context,
-        IReadOnlyList<RenderDepthSnapshot> sources,
+        RenderDepthSnapshot underDepth,
+        RenderDepthSnapshot overDepth,
+        ITexture2D? overColor,
+        ShaderImageFrame overColorFrame,
         ShaderImageFrame destinationFrame)
     {
-        if (sources.Count == 0)
+        int width = destinationFrame.PixelSize.Width;
+        int height = destinationFrame.PixelSize.Height;
+        if (width <= 0 || height <= 0)
             return null;
-
-        if (sources.Count == 1
-            && sources[0].Frame.PixelSize == destinationFrame.PixelSize
-            && sources[0].Frame.RasterBounds == destinationFrame.RasterBounds
-            && sources[0].Frame.Scale == destinationFrame.Scale)
-        {
-            return sources[0].AddRef();
-        }
-
-        RenderDepthSnapshot? accumulated = Transform(context, sources[0], Matrix.Identity, destinationFrame);
-        if (accumulated is null)
-            return null;
-
-        if (sources.Count == 1)
-            return accumulated;
 
         CachedPrograms programs = GetPrograms(context);
+        ITexture2D merged = context.CreateTexture2D(width, height, TextureFormat.R32Float);
+        IFramebuffer3D? framebuffer = null;
+        IDescriptorSet? descriptors = null;
         try
         {
-            for (int i = 1; i < sources.Count; i++)
+            framebuffer = context.CreateFramebuffer3D(programs.RenderPass, [merged], depthTexture: null);
+            underDepth.Texture.PrepareForSampling();
+            overDepth.Texture.PrepareForSampling();
+            ITexture2D colorTex = overColor ?? programs.TransparentColorTexture;
+            if (overColor is not null)
+                overColor.PrepareForSampling();
+
+            descriptors = programs.CompositeDescriptors.Acquire();
+            descriptors.UpdateTexture(0, underDepth.Texture, programs.NearestSampler);
+            descriptors.UpdateTexture(1, overDepth.Texture, programs.NearestSampler);
+            descriptors.UpdateTexture(2, colorTex, programs.NearestSampler);
+
+            var push = new CompositePushConstants
             {
-                RenderDepthSnapshot next = sources[i];
-                ITexture2D merged = context.CreateTexture2D(
-                    destinationFrame.PixelSize.Width,
-                    destinationFrame.PixelSize.Height,
-                    TextureFormat.R32Float);
-                IFramebuffer3D? framebuffer = null;
-                try
-                {
-                    framebuffer = context.CreateFramebuffer3D(programs.RenderPass, [merged], depthTexture: null);
-                    accumulated.Texture.PrepareForSampling();
-                    next.Texture.PrepareForSampling();
-                    programs.MergeDescriptors.UpdateTexture(0, accumulated.Texture, programs.NearestSampler);
-                    programs.MergeDescriptors.UpdateTexture(1, next.Texture, programs.NearestSampler);
+                SrcRasterA = new Vector4(
+                    underDepth.Frame.RasterBounds.X,
+                    underDepth.Frame.RasterBounds.Y,
+                    underDepth.Frame.RasterBounds.Width,
+                    underDepth.Frame.RasterBounds.Height),
+                SrcRasterB = new Vector4(
+                    overDepth.Frame.RasterBounds.X,
+                    overDepth.Frame.RasterBounds.Y,
+                    overDepth.Frame.RasterBounds.Width,
+                    overDepth.Frame.RasterBounds.Height),
+                ColorRasterB = overColor is not null
+                    ? new Vector4(
+                        overColorFrame.RasterBounds.X,
+                        overColorFrame.RasterBounds.Y,
+                        overColorFrame.RasterBounds.Width,
+                        overColorFrame.RasterBounds.Height)
+                    : Vector4.Zero,
+                DstRaster = new Vector4(
+                    destinationFrame.RasterBounds.X,
+                    destinationFrame.RasterBounds.Y,
+                    destinationFrame.Scale,
+                    overColor is not null ? 1f : 0f),
+            };
 
-                    var push = new MergePushConstants
-                    {
-                        SrcRasterA = new Vector4(
-                            accumulated.Frame.RasterBounds.X,
-                            accumulated.Frame.RasterBounds.Y,
-                            accumulated.Frame.RasterBounds.Width,
-                            accumulated.Frame.RasterBounds.Height),
-                        SrcRasterB = new Vector4(
-                            next.Frame.RasterBounds.X,
-                            next.Frame.RasterBounds.Y,
-                            next.Frame.RasterBounds.Width,
-                            next.Frame.RasterBounds.Height),
-                        DstRaster = new Vector4(
-                            destinationFrame.RasterBounds.X,
-                            destinationFrame.RasterBounds.Y,
-                            destinationFrame.Scale,
-                            0f),
-                    };
-
-                    Span<Color> clearColors = [Colors.Transparent];
-                    programs.RenderPass.Begin(framebuffer, clearColors);
-                    try
-                    {
-                        programs.RenderPass.BindPipeline(programs.MergePipeline);
-                        programs.RenderPass.BindDescriptorSet(programs.MergePipeline, programs.MergeDescriptors);
-                        programs.RenderPass.SetPushConstants(push);
-                        programs.RenderPass.Draw(3);
-                    }
-                    finally
-                    {
-                        programs.RenderPass.End();
-                    }
-
-                    merged.PrepareForSampling();
-                    RenderDepthSnapshot nextAccumulated = RenderDepthSnapshot.TakeOwnership(
-                        merged, destinationFrame, accumulated.Metadata);
-                    accumulated.Dispose();
-                    accumulated = nextAccumulated;
-                }
-                catch
-                {
-                    merged.Dispose();
-                    throw;
-                }
-                finally
-                {
-                    framebuffer?.Dispose();
-                }
+            Span<Color> clearColors = [Colors.Transparent];
+            programs.RenderPass.Begin(framebuffer, clearColors);
+            try
+            {
+                programs.RenderPass.BindPipeline(programs.CompositePipeline);
+                programs.RenderPass.BindDescriptorSet(programs.CompositePipeline, descriptors);
+                programs.RenderPass.SetPushConstants(push);
+                programs.RenderPass.Draw(3);
+            }
+            finally
+            {
+                programs.RenderPass.End();
             }
 
-            return accumulated;
+            merged.PrepareForSampling();
+            return RenderDepthSnapshot.TakeOwnership(merged, destinationFrame, overDepth.Metadata);
         }
         catch
         {
-            accumulated.Dispose();
+            merged.Dispose();
             throw;
+        }
+        finally
+        {
+            if (descriptors is not null)
+                programs.CompositeDescriptors.Retire(descriptors);
+            framebuffer?.Dispose();
         }
     }
 
     public static ITexture2D GetFallbackZeroDepth(IGraphicsContext context)
         => GetPrograms(context).ZeroDepthTexture;
 
+    internal static void RetireContextBeforeTeardown(IGraphicsContext context)
+    {
+        CachedPrograms? cached;
+        lock (s_lock)
+        {
+            if (!s_cache.Remove(context, out cached))
+                return;
+        }
+
+        cached.Dispose();
+    }
+
+    internal static void RetireAllBeforeContextTeardown()
+    {
+        CachedPrograms[] all;
+        lock (s_lock)
+        {
+            if (s_cache.Count == 0)
+                return;
+
+            all = [.. s_cache.Values];
+            s_cache.Clear();
+        }
+
+        foreach (CachedPrograms cached in all)
+            cached.Dispose();
+    }
+
     private static CachedPrograms GetPrograms(IGraphicsContext context)
-        => s_cache.GetValue(context, static ctx => new CachedPrograms(ctx));
+    {
+        lock (s_lock)
+        {
+            if (s_cache.TryGetValue(context, out CachedPrograms? existing))
+                return existing;
+        }
+
+        var created = new CachedPrograms(context);
+        lock (s_lock)
+        {
+            if (s_cache.TryGetValue(context, out CachedPrograms? existing))
+            {
+                created.Dispose();
+                return existing;
+            }
+
+            s_cache[context] = created;
+            return created;
+        }
+    }
+
+    private static Action<Action>? GetDeferRelease(IGraphicsContext context)
+        => context switch
+        {
+            VulkanContext vulkan => vulkan.DeferRelease,
+            CompositeContext composite => composite.Vulkan.DeferRelease,
+            _ => null,
+        };
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WarpPushConstants
@@ -207,28 +256,74 @@ internal static class DepthTransformPasses
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct MergePushConstants
+    private struct CompositePushConstants
     {
         public Vector4 SrcRasterA;
         public Vector4 SrcRasterB;
+        public Vector4 ColorRasterB;
         public Vector4 DstRaster;
     }
 
-    private sealed class CachedPrograms
+    private sealed class DescriptorSetPool(
+        Func<IDescriptorSet> create,
+        Action<Action>? deferUntilRecordedWorkCompletes) : IDisposable
     {
+        private readonly Stack<IDescriptorSet> _free = new();
+        private bool _disposed;
+
+        public IDescriptorSet Acquire()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _free.TryPop(out IDescriptorSet? set) ? set : create();
+        }
+
+        public void Retire(IDescriptorSet set)
+        {
+            if (_disposed || deferUntilRecordedWorkCompletes is null)
+            {
+                set.Dispose();
+                return;
+            }
+
+            deferUntilRecordedWorkCompletes(() =>
+            {
+                if (_disposed)
+                    set.Dispose();
+                else
+                    _free.Push(set);
+            });
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            while (_free.TryPop(out IDescriptorSet? set))
+                set.Dispose();
+        }
+    }
+
+    private sealed class CachedPrograms : IDisposable
+    {
+        private bool _disposed;
+
         public IRenderPass3D RenderPass { get; }
         public IPipeline3D WarpPipeline { get; }
-        public IDescriptorSet WarpDescriptors { get; }
-        public IPipeline3D MergePipeline { get; }
-        public IDescriptorSet MergeDescriptors { get; }
+        public DescriptorSetPool WarpDescriptors { get; }
+        public IPipeline3D CompositePipeline { get; }
+        public DescriptorSetPool CompositeDescriptors { get; }
         public ISampler NearestSampler { get; }
         public ITexture2D ZeroDepthTexture { get; }
+        public ITexture2D TransparentColorTexture { get; }
 
         public CachedPrograms(IGraphicsContext context)
         {
-            IShaderCompiler compiler = context.CreateShaderCompiler();
+            IShaderCompiler? compiler = null;
             try
             {
+                compiler = context.CreateShaderCompiler();
                 RenderPass = context.CreateRenderPass3D([TextureFormat.R32Float], depthFormat: null);
                 NearestSampler = context.CreateSampler(
                     SamplerFilter.Nearest,
@@ -238,7 +333,9 @@ internal static class DepthTransformPasses
 
                 byte[] vs = compiler.CompileToSpirv(VertexShader, ShaderStage.Vertex);
                 byte[] warpFs = compiler.CompileToSpirv(WarpFragmentShader, ShaderStage.Fragment);
-                byte[] mergeFs = compiler.CompileToSpirv(MergeFragmentShader, ShaderStage.Fragment);
+                byte[] compositeFs = compiler.CompileToSpirv(CompositeFragmentShader, ShaderStage.Fragment);
+
+                Action<Action>? deferRelease = GetDeferRelease(context);
 
                 DescriptorBinding[] warpBindings =
                 [
@@ -246,27 +343,57 @@ internal static class DepthTransformPasses
                 ];
                 WarpPipeline = context.CreatePipeline3D(
                     RenderPass, vs, warpFs, warpBindings, VertexInputDescription.Empty, PipelineOptions.Fullscreen);
-                WarpDescriptors = context.CreateDescriptorSet(
-                    WarpPipeline, [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
+                WarpDescriptors = new DescriptorSetPool(
+                    () => context.CreateDescriptorSet(
+                        WarpPipeline, [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]),
+                    deferRelease);
 
-                DescriptorBinding[] mergeBindings =
+                DescriptorBinding[] compositeBindings =
                 [
                     new(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
                     new(1, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
+                    new(2, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
                 ];
-                MergePipeline = context.CreatePipeline3D(
-                    RenderPass, vs, mergeFs, mergeBindings, VertexInputDescription.Empty, PipelineOptions.Fullscreen);
-                MergeDescriptors = context.CreateDescriptorSet(
-                    MergePipeline, [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 2)]);
+                CompositePipeline = context.CreatePipeline3D(
+                    RenderPass, vs, compositeFs, compositeBindings, VertexInputDescription.Empty, PipelineOptions.Fullscreen);
+                CompositeDescriptors = new DescriptorSetPool(
+                    () => context.CreateDescriptorSet(
+                        CompositePipeline, [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 3)]),
+                    deferRelease);
 
                 ZeroDepthTexture = context.CreateTexture2D(1, 1, TextureFormat.R32Float);
                 ZeroDepthTexture.Upload(stackalloc byte[sizeof(float)]);
                 ZeroDepthTexture.PrepareForSampling();
+
+                TransparentColorTexture = context.CreateTexture2D(1, 1, TextureFormat.RGBA8Unorm);
+                TransparentColorTexture.Upload(stackalloc byte[4]);
+                TransparentColorTexture.PrepareForSampling();
+            }
+            catch
+            {
+                Dispose();
+                throw;
             }
             finally
             {
                 (compiler as IDisposable)?.Dispose();
             }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            TransparentColorTexture?.Dispose();
+            ZeroDepthTexture?.Dispose();
+            CompositeDescriptors?.Dispose();
+            CompositePipeline?.Dispose();
+            WarpDescriptors?.Dispose();
+            WarpPipeline?.Dispose();
+            NearestSampler?.Dispose();
+            RenderPass?.Dispose();
         }
     }
 
@@ -309,35 +436,53 @@ internal static class DepthTransformPasses
         }
         """;
 
-    private const string MergeFragmentShader = """
+    private const string CompositeFragmentShader = """
         #version 450
         layout(binding = 0) uniform sampler2D depthA;
         layout(binding = 1) uniform sampler2D depthB;
+        layout(binding = 2) uniform sampler2D colorB;
         layout(push_constant) uniform PushConstants {
             vec4 srcRasterA;
             vec4 srcRasterB;
+            vec4 colorRasterB;
             vec4 dstRaster;
         } pc;
         layout(location = 0) out float outDepth;
 
-        float sampleValid(sampler2D tex, vec2 pos, vec4 raster) {
+        float sampleValidDepth(sampler2D tex, vec2 pos, vec4 raster) {
+            if (raster.z <= 0.0 || raster.w <= 0.0)
+                return 0.0;
             vec2 uv = (pos - raster.xy) / raster.zw;
             if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)
                 return 0.0;
             return texture(tex, uv).r;
         }
 
+        float sampleCoverage(sampler2D tex, vec2 pos, vec4 raster) {
+            if (pc.dstRaster.w < 0.5 || raster.z <= 0.0 || raster.w <= 0.0)
+                return 0.0;
+            vec2 uv = (pos - raster.xy) / raster.zw;
+            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)
+                return 0.0;
+            return texture(tex, uv).a;
+        }
+
         void main() {
             vec2 pos = pc.dstRaster.xy + gl_FragCoord.xy / pc.dstRaster.z;
-            float da = sampleValid(depthA, pos, pc.srcRasterA);
-            float db = sampleValid(depthB, pos, pc.srcRasterB);
-            if (da <= 0.0) {
+            float da = sampleValidDepth(depthA, pos, pc.srcRasterA);
+            float db = sampleValidDepth(depthB, pos, pc.srcRasterB);
+            if (db > 0.0) {
+                // Later layer painted geometry on top in 2D paint order.
                 outDepth = db;
-            } else if (db <= 0.0) {
-                outDepth = da;
-            } else {
-                outDepth = min(da, db);
+                return;
             }
+            float alphaB = sampleCoverage(colorB, pos, pc.colorRasterB);
+            if (alphaB >= 0.5) {
+                // Later layer's opaque background or surface occludes the earlier scene.
+                outDepth = 0.0;
+                return;
+            }
+            outDepth = da;
         }
         """;
 }
