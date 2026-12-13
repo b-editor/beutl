@@ -30,9 +30,19 @@ public enum FFmpegInstallMethod
 
 public partial class FFmpegInstallService
 {
-    private readonly ILogger _logger = Log.CreateLogger<FFmpegInstallService>();
+    private readonly ILogger _logger;
     private readonly CancellationTokenSource _cts = new();
     private const string GitHubReleasesApiUrl = "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases";
+
+    public FFmpegInstallService()
+        : this(null)
+    {
+    }
+
+    internal FFmpegInstallService(ILogger? logger)
+    {
+        _logger = logger ?? Log.CreateLogger<FFmpegInstallService>();
+    }
 
     public event Action<string>? ProgressTextChanged;
     public event Action<double, double>? ProgressChanged;

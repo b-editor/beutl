@@ -54,11 +54,16 @@ public partial class FFmpegInstallService
         return null;
     }
 
+    private readonly record struct AssetLookupResult(GitHubAsset? Asset, bool AlreadyLogged, string? ErrorDetail = null);
+
     private async Task<GitHubAsset?> FindAssetAsync(HttpClient client, CancellationToken ct = default)
+        => (await FindAssetCoreAsync(client, GetAssetNameRegex(), ct)).Asset;
+
+    private async Task<AssetLookupResult> FindAssetCoreAsync(
+        HttpClient client, Regex? regex, CancellationToken ct = default)
     {
-        Regex? regex = GetAssetNameRegex();
         if (regex == null)
-            return null;
+            return new(null, AlreadyLogged: false);
 
         try
         {
@@ -76,7 +81,7 @@ public partial class FFmpegInstallService
                     // A 403 can also mean blocked access. The release page may still answer, but
                     // do not send the user to wait for a quota reset that is not coming.
                     _logger.LogWarning("GitHub API answered {StatusCode}: {Body}", (int)response.StatusCode, body);
-                    return await TryFindAssetFromReleasePageAsync(client, regex, ct);
+                    return new(await TryFindAssetFromReleasePageAsync(client, regex, ct), AlreadyLogged: true);
                 }
 
                 throw new GitHubRateLimitException(GetRateLimitResetAt(response));
@@ -86,7 +91,7 @@ public partial class FFmpegInstallService
 
             GitHubRelease[]? releases = await response.Content.ReadFromJsonAsync<GitHubRelease[]>(ct);
             if (releases == null)
-                return null;
+                return new(null, AlreadyLogged: false);
 
             foreach (GitHubRelease release in releases)
             {
@@ -99,13 +104,17 @@ public partial class FFmpegInstallService
                     {
                         _logger.LogInformation("Found FFmpeg asset: {Name}, URL: {Url}", asset.Name,
                             asset.BrowserDownloadUrl);
-                        return asset;
+                        return new(asset, AlreadyLogged: false);
                     }
                 }
             }
 
             _logger.LogWarning("No matching FFmpeg n8.0 asset found in releases");
-            return null;
+            return new(null, AlreadyLogged: true);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (GitHubRateLimitException ex)
         {
@@ -115,13 +124,18 @@ public partial class FFmpegInstallService
 
             GitHubAsset? asset = await TryFindAssetFromReleasePageAsync(client, regex, ct);
             if (asset != null)
-                return asset;
+                return new(asset, AlreadyLogged: false);
             throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to fetch releases from GitHub API");
+            return new(null, AlreadyLogged: true, ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to fetch releases from GitHub API");
-            return null;
+            return new(null, AlreadyLogged: true, ex.Message);
         }
     }
 
@@ -206,7 +220,10 @@ public partial class FFmpegInstallService
         return null;
     }
 
-    private async Task InstallFromBtbNBuildsAsync(HttpClient client)
+    internal Task InstallFromBtbNBuildsAsync(HttpClient client, Regex? assetNameRegex = null)
+        => InstallFromBtbNBuildsCoreAsync(client, assetNameRegex ?? GetAssetNameRegex());
+
+    private async Task InstallFromBtbNBuildsCoreAsync(HttpClient client, Regex? assetNameRegex)
     {
         CancellationToken ct = _cts.Token;
 
@@ -214,10 +231,10 @@ public partial class FFmpegInstallService
         ProgressTextChanged?.Invoke(Strings.Fetching_release_information);
         IndeterminateChanged?.Invoke(true);
 
-        GitHubAsset? asset;
+        AssetLookupResult lookup;
         try
         {
-            asset = await FindAssetAsync(client, ct);
+            lookup = await FindAssetCoreAsync(client, assetNameRegex, ct);
         }
         catch (GitHubRateLimitException ex)
         {
@@ -229,10 +246,14 @@ public partial class FFmpegInstallService
             return;
         }
 
+        GitHubAsset? asset = lookup.Asset;
         if (asset?.BrowserDownloadUrl == null)
         {
-            _logger.LogError("Failed to get download URL for FFmpeg");
-            ProgressTextChanged?.Invoke(Strings.Failed_to_find_FFmpeg_release);
+            if (!lookup.AlreadyLogged)
+                _logger.LogWarning("Failed to get download URL for FFmpeg");
+            ProgressTextChanged?.Invoke(lookup.ErrorDetail is { Length: > 0 }
+                ? $"{Strings.Failed_to_find_FFmpeg_release} ({lookup.ErrorDetail})"
+                : Strings.Failed_to_find_FFmpeg_release);
             Completed?.Invoke(false);
             return;
         }
@@ -300,9 +321,15 @@ public partial class FFmpegInstallService
 
             return filePath;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to download FFmpeg");
+            ProgressTextChanged?.Invoke(ex.Message);
+            return null;
         }
         catch (Exception ex)
         {
