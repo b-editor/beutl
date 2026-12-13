@@ -1,4 +1,6 @@
 ﻿using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace Beutl.Configuration;
 
@@ -9,6 +11,8 @@ namespace Beutl.Configuration;
 internal static class ConfigurationFileLock
 {
     private const int RetryIntervalMilliseconds = 10;
+    private const int UnixLockExclusive = 2;
+    private const int UnixLockNonBlocking = 4;
 
     // A save can run on the UI thread, so it does not wait for longer than this.
     internal static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(1);
@@ -49,7 +53,24 @@ internal static class ConfigurationFileLock
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                // FileShare locking on Unix is best-effort in .NET. Require the actual lock so an
+                // unsupported filesystem or disabled file locking does not proceed without exclusion.
+                if (!OperatingSystem.IsWindows()
+                    && Flock(stream.SafeFileHandle, UnixLockExclusive | UnixLockNonBlocking) != 0)
+                {
+                    int error = Marshal.GetLastPInvokeError();
+                    stream.Dispose();
+                    if (error == UnixWouldBlock)
+                    {
+                        await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    throw new IOException($"Cannot exclusively lock '{path}' (error {error}).");
+                }
+
+                return stream;
             }
             catch (IOException ex) when (IsContention(ex))
             {
@@ -58,8 +79,12 @@ internal static class ConfigurationFileLock
         }
     }
 
+    private static int UnixWouldBlock => OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? 35 : 11;
+
     // .NET reports ERROR_SHARING_VIOLATION on Windows and EWOULDBLOCK on Unix.
     private static bool IsContention(IOException exception)
-        => exception.HResult == (OperatingSystem.IsWindows() ? unchecked((int)0x80070020)
-            : OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? 35 : 11);
+        => exception.HResult == (OperatingSystem.IsWindows() ? unchecked((int)0x80070020) : UnixWouldBlock);
+
+    [DllImport("libc", EntryPoint = "flock", SetLastError = true)]
+    private static extern int Flock(SafeFileHandle handle, int operation);
 }
