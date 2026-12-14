@@ -26,8 +26,8 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Reactive.Bindings;
 using SkiaSharp;
-using DescriptionAttribute = System.ComponentModel.DescriptionAttribute;
 using static Beutl.HeadlessUITests.AgentHostTestHelpers;
+using DescriptionAttribute = System.ComponentModel.DescriptionAttribute;
 
 namespace Beutl.HeadlessUITests;
 
@@ -56,8 +56,9 @@ public sealed class AgentHostAiToolsTests
         }
     }
 
-    // Without sceneId an Agent tab turn saves for its own project and never falls back to the selected
-    // tab, so the generation descriptions must say so instead of promising the selected tab (#5590).
+    // Without sceneId a call made during a thread's turn — from the Agent tab or from a phone, whose
+    // turn has no editor of its own — saves for that thread's project and never falls back to the
+    // selected tab, so the generation descriptions must say so instead of promising it (#5590).
     [Test]
     public void GenerationDescriptionsStateWhereASceneIdLessCallSaves()
     {
@@ -75,7 +76,7 @@ public sealed class AgentHostAiToolsTests
             {
                 string description = DescriptionOf(method);
                 Assert.That(description,
-                    Does.Contain("in an Agent tab turn the thread's own scene or another open scene of its project"), method);
+                    Does.Contain("during a turn of your thread the thread's own scene or another open scene of its project"), method);
                 Assert.That(description, Does.Contain("in any other call, the selected tab's"), method);
                 Assert.That(description, Does.Not.Contain("or else the selected tab"), method);
             }

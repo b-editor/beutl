@@ -52,8 +52,8 @@ public sealed record ListAiModelsResponse(string Operation, IReadOnlyList<AiMode
 /// <summary>
 /// AI generation for agents, in the in-app host only: it runs on the signed-in account and the
 /// same executor as the AI nodes, and saves results next to the scene the call names by sceneId,
-/// or without one next to the thread's own scene or another open scene of its project in an Agent
-/// tab turn, and next to the selected tab's in any other call. New jobs are paid. Input
+/// or without one, during a turn of the thread, next to the thread's own scene or another open
+/// scene of its project, and in any other call next to the selected tab's. New jobs are paid. Input
 /// files are named by absolute path and uploaded to the service.
 /// </summary>
 [McpServerToolType]
@@ -72,11 +72,12 @@ internal sealed class AgentHostAiTools(
     private const string RequestKeyDescription =
         "Optional key of 1-128 characters (for example a UUID). Choose one before the first call, reuse it and the same arguments to recover the original job in this app session, and use a new key for a new result. Keys are scoped to the account and operation.";
 
-    // Where a call without sceneId saves its result, as AgentRequestEditor.Resolve decides it: an
-    // Agent tab turn keeps to its own project and never falls back to the selected tab, which can
+    // Where a call without sceneId saves its result, as AgentRequestEditor.Resolve decides it: a call
+    // made during a thread's turn — from the Agent tab or from a phone, whose turn has no editor of
+    // its own — keeps to that thread's project and never falls back to the selected tab, which can
     // be of another project; any other call uses the selected tab.
     private const string NoSceneIdDescription =
-        "without sceneId, in an Agent tab turn the thread's own scene or another open scene of its project; in any other call, the selected tab's";
+        "without sceneId, during a turn of your thread the thread's own scene or another open scene of its project; in any other call, the selected tab's";
 
     private static readonly string[] s_imageTasks = ["remove_background", "upscale", "restyle", "remove_object", "outpaint"];
 
@@ -720,8 +721,8 @@ internal sealed class AgentHostAiTools(
 
     // Results are kept with the scene, so they are saved and moved with the project. A sceneId names
     // the scene as on the scene tools: the scene router resolves it for this request. A call without
-    // one uses, in an Agent tab turn, the thread's own scene or another open scene of its project;
-    // for another client, the selected tab's.
+    // one uses, during a turn of the thread, the thread's own scene or another open scene of its
+    // project; for another client, the selected tab's.
     private async Task<Scene> RequireSceneAsync()
     {
         if (sessions.CurrentSession is { } session && session.ReadOnSession(() => session.Root) is Scene target)
