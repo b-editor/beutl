@@ -19,6 +19,11 @@ public partial class TextNode : GraphNode
         Object.Value.AlignmentX.Value = AlignmentX.Left;
         Object.Value.AlignmentY.Value = AlignmentY.Top;
         AddInput(Object.Value, Object.Value.FontWeight);
+        AddInput(Object.Value, Object.Value.TabularNumbers);
+        AddInput(Object.Value, Object.Value.FontFeatures);
+        AddInput(Object.Value, Object.Value.FontVariationSettings);
+        AddInput(Object.Value, Object.Value.FontWeightValue);
+        AddInput(Object.Value, Object.Value.FontWidthValue);
         AddInput(Object.Value, Object.Value.FontStyle);
         AddInput(Object.Value, Object.Value.FontFamily);
         AddInput(Object.Value, Object.Value.Size);

@@ -392,10 +392,30 @@ public sealed partial class SchemaGenerator
         {
             hints.Add("Euler angles in degrees as 'pitch,yaw,roll' (X=Pitch, Y=Yaw, Z=Roll), applied via CreateFromYawPitchRoll(Y, X, Z). Use read_scene3d or measure_object_bounds to inspect the resulting world orientation quaternion.");
         }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.TabularNumbers))
+        {
+            hints.Add("Shortcut for the OpenType tabular figures feature (tnum=1): digits get a uniform advance, which keeps counters and timers from jittering. An explicit tnum entry in FontFeatures takes precedence over this shortcut; fonts without a tnum feature are unaffected.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.FontFeatures))
+        {
+            hints.Add("CSS font-feature-settings list passed to HarfBuzz shaping, e.g. \"tnum=1, liga=0, smcp\" or \"ss01=2\": entries are a 4-character OpenType tag with an optional =value (on/off and quoted tags work too). Bare tag enables, =0 disables. Unsupported tags are ignored by the font. Use TabularNumbers for the common tnum case.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.FontVariationSettings))
+        {
+            hints.Add("CSS font-variation-settings list for variable fonts, e.g. \"'wght' 700, 'wdth' 125, 'opsz' 14\": entries are a quoted (or bare) 4-character axis tag plus a numeric value. Only axes the chosen font provides are applied (values clamped to the axis range); static fonts ignore the setting. For smooth motion prefer the animatable FontWeightValue/FontWidthValue properties.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.FontWeightValue))
+        {
+            hints.Add("Continuous wght axis value for variable fonts (typically 100-900). 0 (the default) means unset, so FontWeight applies; a positive value overrides FontWeight and any 'wght' in FontVariationSettings. Animate between two values for smooth weight motion (e.g. 400 to 700); static fonts ignore it.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.FontWidthValue))
+        {
+            hints.Add("Continuous wdth axis value for variable fonts (typically 50-200, where 100 is the default width). 0 (the default) means unset; a positive value overrides any 'wdth' in FontVariationSettings. Animate between values for smooth width motion; static fonts and fonts without a wdth axis ignore it.");
+        }
 
         if (type == typeof(FontWeight))
         {
-            hints.Add("Also takes the integer list_fonts reports: 100 Thin, 200 UltraLight, 300 Light, 350 SemiLight, 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 UltraBold, 900 Black, 950 UltraBlack. A variable font lists one typeface but renders any weight along its axis.");
+            hints.Add("Also takes the integer list_fonts reports: 100 Thin, 200 UltraLight, 300 Light, 350 SemiLight, 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 UltraBold, 900 Black, 950 UltraBlack. A variable font lists one typeface but renders any weight along its axis. On TextBlock, FontWeightValue gives a continuous animatable weight between these steps.");
         }
         else if (type == typeof(Vector3))
         {

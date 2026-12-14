@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Globalization;
+using System.Runtime.CompilerServices;
 using HarfBuzzSharp;
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;
@@ -9,10 +10,18 @@ namespace Beutl.Media.TextFormatting;
 /// Shapes text with HarfBuzz at the variation position of the typeface it was created for.
 /// </summary>
 /// <remarks>
+/// <para>
 /// <see cref="SKShaper"/> builds its HarfBuzz font from the typeface's font data, which holds the default
 /// instance of a variable font, so it lays out an instance at another weight with the default instance's
 /// advances. Apart from applying the variation position this shapes exactly as <see cref="SKShaper"/> does,
 /// so text in a static font is laid out identically.
+/// </para>
+/// <para>
+/// Explicit variation coordinates passed to the constructor are merged over the typeface's own position
+/// (clamped to the axes the typeface provides, and ignored on static fonts), and OpenType features passed to
+/// the shaping methods are applied on top of HarfBuzz's defaults, except that letter spacing keeps disabling
+/// ligatures so spaced clusters stay separate.
+/// </para>
 /// </remarks>
 internal sealed class TextShaper : IDisposable
 {
@@ -29,7 +38,7 @@ internal sealed class TextShaper : IDisposable
     private readonly SharedFace _face;
     private readonly HarfBuzzSharp.Font _font;
 
-    public TextShaper(SKTypeface typeface)
+    public TextShaper(SKTypeface typeface, ReadOnlySpan<FontVariationCoordinate> variations = default)
     {
         // The face is immutable, so shapers on several threads can share it. The font holds the scale and the
         // variation position, so each shaper makes its own.
@@ -40,31 +49,64 @@ internal sealed class TextShaper : IDisposable
         _font.SetFunctionsOpenType();
 
         SKFontVariationPositionCoordinate[] position = typeface.VariationDesignPosition;
-        if (position.Length > 0)
+        if (variations.IsEmpty)
         {
-            var variations = new Variation[position.Length];
-            for (int i = 0; i < position.Length; i++)
+            if (position.Length > 0)
             {
-                variations[i] = new Variation { Tag = position[i].Axis, Value = position[i].Value };
+                var typefaceVariations = new Variation[position.Length];
+                for (int i = 0; i < position.Length; i++)
+                {
+                    typefaceVariations[i] = new Variation { Tag = position[i].Axis, Value = position[i].Value };
+                }
+
+                _font.SetVariations(typefaceVariations);
+            }
+        }
+        else
+        {
+            // Explicit coordinates win over the typeface's position, clamped to the axes it actually has; a
+            // static typeface has no axes, so the request is dropped and shaping is unchanged.
+            var byTag = new Dictionary<SKFourByteTag, Variation>();
+            foreach (SKFontVariationPositionCoordinate coordinate in position)
+            {
+                byTag[coordinate.Axis] = new Variation { Tag = coordinate.Axis, Value = coordinate.Value };
             }
 
-            _font.SetVariations(variations);
+            foreach (SKFontVariationAxis axis in typeface.VariationDesignParameters)
+            {
+                foreach (FontVariationCoordinate requested in variations)
+                {
+                    if (FontTag.TryToFourByteTag(requested.Tag, out SKFourByteTag tag) && tag.Equals(axis.Tag)
+                        && float.IsFinite(requested.Value))
+                    {
+                        byTag[tag] = new Variation
+                        {
+                            Tag = axis.Tag,
+                            Value = Math.Clamp(requested.Value, axis.Min, axis.Max),
+                        };
+                    }
+                }
+            }
+
+            if (byTag.Count > 0)
+                _font.SetVariations([.. byTag.Values]);
         }
     }
 
     internal readonly record struct Result(
         uint[] Codepoints, uint[] Clusters, SKPoint[] Points, SKPoint Advance, SKPoint[]? PenPositions = null);
 
-    public SKShaper.Result Shape(HarfBuzzSharp.Buffer buffer, SKFont font)
+    public SKShaper.Result Shape(HarfBuzzSharp.Buffer buffer, SKFont font,
+        ReadOnlySpan<OpenTypeFeature> features = default)
     {
-        Result result = ShapeWithAdvance(buffer, font);
+        Result result = ShapeWithAdvance(buffer, font, features: features);
         return new SKShaper.Result(result.Codepoints, result.Clusters, result.Points, result.Advance.X);
     }
 
     public Result ShapeWithAdvance(HarfBuzzSharp.Buffer buffer, SKFont font, bool letterSpacing = false,
-        bool capturePenPositions = false)
+        bool capturePenPositions = false, ReadOnlySpan<OpenTypeFeature> features = default)
     {
-        _font.Shape(buffer, letterSpacing ? s_letterSpacingFeatures : []);
+        _font.Shape(buffer, CombineFeatures(features, letterSpacing));
 
         int length = buffer.Length;
         ReadOnlySpan<GlyphInfo> infos = buffer.GetGlyphInfoSpan();
@@ -97,9 +139,10 @@ internal sealed class TextShaper : IDisposable
     public bool HasVariationGlyph(int unicode, uint selector) =>
         _font.TryGetVariationGlyph(unicode, selector, out uint glyph) && glyph != 0;
 
-    public bool HasGlyphs(HarfBuzzSharp.Buffer buffer, bool requireSingleGlyph = false)
+    public bool HasGlyphs(HarfBuzzSharp.Buffer buffer, bool requireSingleGlyph = false,
+        ReadOnlySpan<OpenTypeFeature> features = default)
     {
-        _font.Shape(buffer);
+        _font.Shape(buffer, ToHarfBuzzFeatures(features));
         if (requireSingleGlyph && buffer.Length != 1)
             return false;
         foreach (GlyphInfo info in buffer.GetGlyphInfoSpan())
@@ -109,6 +152,43 @@ internal sealed class TextShaper : IDisposable
         }
         return true;
     }
+
+    // The caller's features come first and the letter-spacing ligature switches last, so spacing a run keeps
+    // its glyphs separate even when the caller enabled ligatures. With neither, the empty list HarfBuzz was
+    // given before feature settings existed.
+    private static Feature[] CombineFeatures(ReadOnlySpan<OpenTypeFeature> features, bool letterSpacing)
+    {
+        if (features.IsEmpty)
+            return letterSpacing ? s_letterSpacingFeatures : [];
+
+        Feature[] combined = new Feature[features.Length + (letterSpacing ? s_letterSpacingFeatures.Length : 0)];
+        for (int i = 0; i < features.Length; i++)
+        {
+            combined[i] = ToHarfBuzzFeature(features[i]);
+        }
+
+        if (letterSpacing)
+            s_letterSpacingFeatures.CopyTo(combined, features.Length);
+
+        return combined;
+    }
+
+    private static Feature[] ToHarfBuzzFeatures(ReadOnlySpan<OpenTypeFeature> features)
+    {
+        if (features.IsEmpty)
+            return [];
+
+        var result = new Feature[features.Length];
+        for (int i = 0; i < features.Length; i++)
+        {
+            result[i] = ToHarfBuzzFeature(features[i]);
+        }
+
+        return result;
+    }
+
+    private static Feature ToHarfBuzzFeature(OpenTypeFeature feature)
+        => Feature.Parse($"{feature.Tag}={feature.Value.ToString(CultureInfo.InvariantCulture)}");
 
     internal Face Face => _face.Face;
 

@@ -288,12 +288,15 @@ public sealed partial class FontManager
     }
 
     internal bool TryResolveSkia(Typeface typeface, out SKTypeface face)
+        => TryResolveSkia(typeface, [], out face);
+
+    internal bool TryResolveSkia(Typeface typeface, ReadOnlySpan<FontVariationCoordinate> variations, out SKTypeface face)
     {
         lock (_gate)
         {
             if (TryResolveTypeface(typeface, out face!))
             {
-                face = _root._faces.Get(face, typeface.Weight);
+                face = _root._faces.Get(face, typeface.Weight, variations);
                 return true;
             }
             return false;
@@ -564,7 +567,9 @@ public sealed partial class FontManager
         }
     }
 
-    internal SKTypeface ResolveSkia(Typeface typeface)
+    internal SKTypeface ResolveSkia(Typeface typeface) => ResolveSkia(typeface, []);
+
+    internal SKTypeface ResolveSkia(Typeface typeface, ReadOnlySpan<FontVariationCoordinate> variations)
     {
         lock (_gate)
         {
@@ -572,7 +577,7 @@ public sealed partial class FontManager
             // as "Inter 28pt"), so this runs inside the render pass and must not throw.
             if (TryResolveTypeface(typeface, out SKTypeface? face))
             {
-                return _root._faces.Get(face, typeface.Weight);
+                return _root._faces.Get(face, typeface.Weight, variations);
             }
 
             // ToSkia() runs per text layout, so an unregistered family in a multi-frame render
@@ -586,7 +591,7 @@ public sealed partial class FontManager
             }
 
             return TryResolveTypeface(new Typeface(DefaultTypeface.FontFamily, typeface.Style, typeface.Weight), out var fallback)
-                ? _root._faces.Get(fallback, typeface.Weight)
+                ? _root._faces.Get(fallback, typeface.Weight, variations)
                 : _root._faces.GetRenderFace(SKTypeface.Default);
         }
     }
@@ -643,13 +648,18 @@ public sealed partial class FontManager
 // made for fonts a closed project loaded go with them. Shared by a root and its forks, so it locks for itself.
 internal sealed class FaceCache(SKFontManager? manager)
 {
+    private static readonly SKFourByteTag s_weightTag = new('w', 'g', 'h', 't');
+
     private readonly Lock _gate = new();
     private readonly ConditionalWeakTable<SKTypeface, SKTypeface> _renderFaces = new();
-    private readonly ConditionalWeakTable<SKTypeface, WeightInstances> _weights = new();
+    private readonly ConditionalWeakTable<SKTypeface, VariationInstances> _variations = new();
 
     public SKTypeface Get(SKTypeface typeface, FontWeight weight)
+        => Get(typeface, weight, []);
+
+    public SKTypeface Get(SKTypeface typeface, FontWeight weight, ReadOnlySpan<FontVariationCoordinate> variations)
     {
-        lock (_gate) return InstantiateWeight(GetRenderFaceCore(typeface), weight);
+        lock (_gate) return InstantiateVariations(GetRenderFaceCore(typeface), weight, variations);
     }
 
     // On Windows the face is FreeType's, created from the same font data (see FreeTypeFonts); without a manager it is
@@ -678,69 +688,81 @@ internal sealed class FaceCache(SKFontManager? manager)
     }
 
     // A variable font registers once, as its default instance, so every weight resolves to that instance.
-    // Move the matched typeface along its wght axis to the requested weight instead; a typeface without the
-    // axis, or already at that weight, is returned as is.
-    private SKTypeface InstantiateWeight(SKTypeface typeface, FontWeight weight)
+    // Move the matched typeface to the requested variation position instead: explicit coordinates (from font
+    // variation settings or the animatable weight/width values, already merged by the caller) win, and the
+    // FontWeight applies to wght when no wght coordinate was requested. A typeface without variation axes, or
+    // already at the requested position, is returned as is, so static fonts are untouched.
+    private SKTypeface InstantiateVariations(SKTypeface typeface, FontWeight weight,
+        ReadOnlySpan<FontVariationCoordinate> variations)
     {
-        WeightInstances instances = _weights.GetValue(typeface, static face => new WeightInstances(WeightAxis.Find(face)));
-        if (instances.Axis is not { } weightAxis)
+        SKFontVariationAxis[] axes = typeface.VariationDesignParameters;
+        if (axes.Length == 0)
         {
             return typeface;
         }
 
-        // Skia clamps to the axis as well; clamping first keeps a single instance per rendered weight.
-        float value = Math.Clamp((float)weight, weightAxis.Min, weightAxis.Max);
-        if (value == weightAxis.Position)
+        var requested = new Dictionary<SKFourByteTag, float>();
+        foreach (FontVariationCoordinate coordinate in variations)
+        {
+            if (float.IsFinite(coordinate.Value)
+                && FontTag.TryToFourByteTag(coordinate.Tag, out SKFourByteTag requestedTag))
+                requested[requestedTag] = coordinate.Value;
+        }
+
+        if (!requested.ContainsKey(s_weightTag))
+            requested[s_weightTag] = (float)weight;
+
+        // A typeface created at a named instance sits at that instance rather than the axis defaults.
+        var current = new Dictionary<SKFourByteTag, float>();
+        foreach (SKFontVariationPositionCoordinate coordinate in typeface.VariationDesignPosition)
+        {
+            current[coordinate.Axis] = coordinate.Value;
+        }
+
+        // Skia clamps to each axis as well; clamping first keeps a single instance per rendered position, so
+        // weights past the axis end (UltraBlack on a 900-max font) share the instance at the end.
+        var position = new SKFontVariationPositionCoordinate[axes.Length];
+        bool changed = false;
+        for (int i = 0; i < axes.Length; i++)
+        {
+            SKFontVariationAxis axis = axes[i];
+            float currentValue = current.GetValueOrDefault(axis.Tag, axis.Default);
+            float effectiveValue = requested.TryGetValue(axis.Tag, out float requestedValue)
+                ? Math.Clamp(requestedValue, axis.Min, axis.Max)
+                : currentValue;
+            position[i] = new SKFontVariationPositionCoordinate { Axis = axis.Tag, Value = effectiveValue };
+            changed |= effectiveValue != currentValue;
+        }
+
+        if (!changed)
         {
             return typeface;
         }
 
-        if (!instances.Faces.TryGetValue(value, out SKTypeface? instance))
+        VariationInstances instances = _variations.GetValue(typeface, static _ => new VariationInstances());
+        var signature = new System.Text.StringBuilder();
+        foreach (SKFontVariationPositionCoordinate coordinate in position)
         {
-            ReadOnlySpan<SKFontVariationPositionCoordinate> position = [new() { Axis = WeightAxis.Tag, Value = value }];
+            signature.Append(((uint)coordinate.Axis).ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
+            signature.Append(':');
+            signature.Append(coordinate.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            signature.Append(';');
+        }
+
+        string key = signature.ToString();
+        if (!instances.Faces.TryGetValue(key, out SKTypeface? instance))
+        {
             instance = typeface.Clone(position) ?? typeface;
-            instances.Faces.Add(value, instance);
+            instances.Faces.Add(key, instance);
         }
 
         return instance;
     }
 
-    // Axis is null when the typeface has no wght axis; Faces holds its instances by wght value.
-    private sealed class WeightInstances(WeightAxis? axis)
+    // Faces holds a typeface's variation instances by their full design position.
+    private sealed class VariationInstances
     {
-        public WeightAxis? Axis { get; } = axis;
-
-        public Dictionary<float, SKTypeface> Faces { get; } = [];
-    }
-
-    private readonly record struct WeightAxis(float Min, float Max, float Position)
-    {
-        public static readonly SKFourByteTag Tag = new('w', 'g', 'h', 't');
-
-        public static WeightAxis? Find(SKTypeface typeface)
-        {
-            foreach (SKFontVariationAxis axis in typeface.VariationDesignParameters)
-            {
-                if (!axis.Tag.Equals(Tag))
-                {
-                    continue;
-                }
-
-                // A typeface created at a named instance sits at that instance rather than the axis default.
-                float position = axis.Default;
-                foreach (SKFontVariationPositionCoordinate coordinate in typeface.VariationDesignPosition)
-                {
-                    if (coordinate.Axis.Equals(Tag))
-                    {
-                        position = coordinate.Value;
-                    }
-                }
-
-                return new WeightAxis(axis.Min, axis.Max, position);
-            }
-
-            return null;
-        }
+        public Dictionary<string, SKTypeface> Faces { get; } = [];
     }
 }
 

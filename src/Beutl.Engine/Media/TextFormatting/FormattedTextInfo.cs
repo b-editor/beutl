@@ -5,4 +5,8 @@ public record struct FormattedTextInfo(
     float Size,
     Brush.Resource? Brush,
     float Space,
-    Pen.Resource? Pen);
+    Pen.Resource? Pen,
+    string? FontFeatures = null,
+    string? FontVariationSettings = null,
+    float FontWeightValue = 0f,
+    float FontWidthValue = 0f);

@@ -13,6 +13,16 @@ public class TextElement
 
     public FontFamily FontFamily { get; set; } = FontFamily.Default;
 
+    public string? FontFeatures { get; set; }
+
+    public string? FontVariationSettings { get; set; }
+
+    // 0 means unset; see FormattedText.FontWeightValue.
+    public float FontWeightValue { get; set; }
+
+    // 0 means unset; see FormattedText.FontWidthValue.
+    public float FontWidthValue { get; set; }
+
     public float Size { get; set; }
 
     public float Spacing { get; set; }
@@ -98,6 +108,10 @@ public class TextElement
         text.Weight = FontWeight;
         text.Style = FontStyle;
         text.Font = FontFamily;
+        text.FontFeatures = FontFeatures;
+        text.FontVariationSettings = FontVariationSettings;
+        text.FontWeightValue = FontWeightValue;
+        text.FontWidthValue = FontWidthValue;
         text.Size = Size;
         text.Spacing = Spacing;
         text.Text = s;

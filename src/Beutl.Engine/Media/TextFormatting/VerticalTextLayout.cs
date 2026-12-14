@@ -67,6 +67,10 @@ internal sealed class VerticalTextLayout : IDisposable
                         Font = source.Font,
                         Style = source.Style,
                         Weight = source.Weight,
+                        FontFeatures = source.FontFeatures,
+                        FontVariationSettings = source.FontVariationSettings,
+                        FontWeightValue = source.FontWeightValue,
+                        FontWidthValue = source.FontWidthValue,
                         Size = source.Size,
                         Spacing = source.Spacing,
                         Brush = source.Brush,
@@ -122,7 +126,7 @@ internal sealed class VerticalTextLayout : IDisposable
     private static bool HasVerticalAlternate(FormattedText source, SKFont font, string cluster,
         Dictionary<(SKTypeface Typeface, string Cluster), bool> alternates, Dictionary<SKTypeface, TextShaper> shapers)
     {
-        foreach (TextFontFallback.Run run in TextFontFallback.GetRuns(source.Fonts, cluster.AsSpan(), font, source.Style, source.Weight))
+        foreach (TextFontFallback.Run run in TextFontFallback.GetRuns(source.Fonts, cluster.AsSpan(), font, source.Style, source.Weight, source.Variations, source.Features))
         {
             var key = (run.Typeface, cluster);
             if (alternates.TryGetValue(key, out bool hasAlternate))
@@ -134,18 +138,18 @@ internal sealed class VerticalTextLayout : IDisposable
             if (!shapers.TryGetValue(run.Typeface, out TextShaper? shaper))
             {
                 // Opening the same font data per cluster dominates text with many rotatable clusters.
-                shaper = new TextShaper(run.Typeface);
+                shaper = new TextShaper(run.Typeface, source.Variations);
                 shapers.Add(run.Typeface, shaper);
             }
             using var horizontal = new HarfBuzzSharp.Buffer();
             horizontal.AddUtf16(cluster.AsSpan(), run.Start, run.Length);
             horizontal.GuessSegmentProperties();
-            var h = shaper.ShapeWithAdvance(horizontal, font);
+            var h = shaper.ShapeWithAdvance(horizontal, font, features: source.Features);
             using var vertical = new HarfBuzzSharp.Buffer();
             vertical.AddUtf16(cluster.AsSpan(), run.Start, run.Length);
             vertical.GuessSegmentProperties();
             vertical.Direction = HarfBuzzSharp.Direction.TopToBottom;
-            var v = shaper.ShapeWithAdvance(vertical, font);
+            var v = shaper.ShapeWithAdvance(vertical, font, features: source.Features);
             hasAlternate = !h.Codepoints.AsSpan().SequenceEqual(v.Codepoints);
             alternates.Add(key, hasAlternate);
             if (hasAlternate)

@@ -23,6 +23,10 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
     private Brush.Resource? _curBrush = initialOptions.Brush;
     private Pen.Resource? _curPen = initialOptions.Pen;
     private float _curSpacing = initialOptions.Space;
+    private string? _curFontFeatures = initialOptions.FontFeatures;
+    private string? _curFontVariationSettings = initialOptions.FontVariationSettings;
+    private float _curFontWeightValue = initialOptions.FontWeightValue;
+    private float _curFontWidthValue = initialOptions.FontWidthValue;
     private bool _singleLine;
 
     public ReadOnlySpan<TextElement> Items => CollectionsMarshal.AsSpan(_elements);
@@ -118,6 +122,10 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
             FontFamily = _curFontFamily,
             FontStyle = _curFontStyle,
             FontWeight = _curFontWeight,
+            FontFeatures = _curFontFeatures,
+            FontVariationSettings = _curFontVariationSettings,
+            FontWeightValue = _curFontWeightValue,
+            FontWidthValue = _curFontWidthValue,
             Size = _curSize,
             Brush = _curBrush,
             Spacing = _curSpacing,

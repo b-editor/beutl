@@ -23,6 +23,12 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     private FontWeight _weight = FontWeight.Regular;
     private FontStyle _style = FontStyle.Normal;
     private FontFamily _font = FontFamily.Default;
+    private string? _fontFeatures;
+    private OpenTypeFeature[] _features = [];
+    private string? _fontVariationSettings;
+    private FontVariationCoordinate[] _variations = [];
+    private float _fontWeightValue;
+    private float _fontWidthValue;
     private float _size = 11;
     private float _spacing = 0;
     private TextRunOrientation _orientation;
@@ -110,6 +116,79 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     {
         get => _font;
         set => SetProperty(ref _font, value, invalidateFontRuns: true);
+    }
+
+    /// <summary>
+    /// Gets or sets the OpenType feature settings (such as <c>tnum=1</c> for tabular figures or <c>liga=0</c>)
+    /// in CSS <c>font-feature-settings</c> syntax; see <see cref="OpenTypeFeatureSettings.Parse(string?)"/>.
+    /// Null or empty (the default) enables no features beyond the font's own defaults.
+    /// </summary>
+    public string? FontFeatures
+    {
+        get => _fontFeatures;
+        set
+        {
+            if (SetProperty(ref _fontFeatures, value, invalidateFontRuns: true))
+                _features = OpenTypeFeatureSettings.Parse(value);
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the variable font axis positions in CSS <c>font-variation-settings</c> syntax, such as
+    /// <c>'wght' 700, 'wdth' 125</c>; see <see cref="FontVariationSettingsParser.Parse(string?)"/>. Null or
+    /// empty (the default) positions every axis at the font's default instance, apart from <see cref="Weight"/>
+    /// and the animatable axis values below.
+    /// </summary>
+    public string? FontVariationSettings
+    {
+        get => _fontVariationSettings;
+        set
+        {
+            if (SetProperty(ref _fontVariationSettings, value, invalidateFontRuns: true))
+                RefreshVariations();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the continuous <c>wght</c> axis value for variable fonts, overriding both
+    /// <see cref="Weight"/> and any <c>wght</c> entry in <see cref="FontVariationSettings"/>. Zero or negative
+    /// (the default) means unset; non-finite values are treated as unset as well. Values are clamped to the
+    /// font's axis range, and static fonts ignore the value entirely.
+    /// </summary>
+    public float FontWeightValue
+    {
+        get => _fontWeightValue;
+        set
+        {
+            if (SetProperty(ref _fontWeightValue, value, invalidateFontRuns: true))
+                RefreshVariations();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the continuous <c>wdth</c> axis value for variable fonts, overriding any <c>wdth</c> entry
+    /// in <see cref="FontVariationSettings"/>. Zero or negative (the default) means unset; non-finite values are
+    /// treated as unset as well. Values are clamped to the font's axis range, and static fonts ignore them.
+    /// </summary>
+    public float FontWidthValue
+    {
+        get => _fontWidthValue;
+        set
+        {
+            if (SetProperty(ref _fontWidthValue, value, invalidateFontRuns: true))
+                RefreshVariations();
+        }
+    }
+
+    internal ReadOnlySpan<OpenTypeFeature> Features => _features;
+
+    // The effective variation position: the settings string with the animatable weight/width values merged over it.
+    internal ReadOnlySpan<FontVariationCoordinate> Variations => _variations;
+
+    private void RefreshVariations()
+    {
+        _variations = FontVariationSettingsParser.Merge(
+            FontVariationSettingsParser.Parse(_fontVariationSettings), _fontWeightValue, _fontWidthValue);
     }
 
     // > 0
@@ -279,7 +358,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     {
         density = NormalizeDensity(density);
         var typeface = new Typeface(Font, Style, Weight);
-        return CreateSKFont(_shapedGlyph?.Typeface ?? Fonts.ResolveSkia(typeface), density);
+        return CreateSKFont(_shapedGlyph?.Typeface ?? Fonts.ResolveSkia(typeface, _variations), density);
     }
 
     private SKFont CreateSKFont(SKTypeface typeface, float density)
@@ -381,6 +460,10 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 Font = Font,
                 Style = Style,
                 Weight = Weight,
+                FontFeatures = FontFeatures,
+                FontVariationSettings = FontVariationSettings,
+                FontWeightValue = FontWeightValue,
+                FontWidthValue = FontWidthValue,
                 Size = Size,
                 Text = Text,
                 Brush = Brush,
@@ -435,7 +518,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         long revision = Fonts.Revision;
         if (_fontRuns is null || _fontRunsRevision != revision || !ReferenceEquals(_fontRunsPrimary, font.Typeface))
         {
-            _fontRuns = TextFontFallback.GetRuns(Fonts, Text.AsSpan(), font, Style, Weight);
+            _fontRuns = TextFontFallback.GetRuns(Fonts, Text.AsSpan(), font, Style, Weight, _variations, _features);
             _fontRunsPrimary = font.Typeface;
             _fontRunsRevision = revision;
         }
@@ -443,8 +526,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         if (runs.Count == 1)
         {
             using SKFont runFont = CreateSKFont(runs[0].Typeface, density);
-            using var shaper = new TextShaper(runs[0].Typeface);
-            return [new ShapedRun(runs[0].Typeface, shaper.ShapeWithAdvance(buffer, runFont, letterSpacing, capturePenPositions))];
+            using var shaper = new TextShaper(runs[0].Typeface, _variations);
+            return [new ShapedRun(runs[0].Typeface, shaper.ShapeWithAdvance(buffer, runFont, letterSpacing, capturePenPositions, _features))];
         }
 
         var shapedRuns = new List<ShapedRun>(runs.Count);
@@ -458,7 +541,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 if (!shapers.TryGetValue(run.Typeface, out TextShaper? shaper))
                 {
                     // Opening the same font data per run dominates alternating-font text.
-                    shaper = new TextShaper(run.Typeface);
+                    shaper = new TextShaper(run.Typeface, _variations);
                     shapers.Add(run.Typeface, shaper);
                 }
                 using var runBuffer = new HarfBuzzSharp.Buffer();
@@ -467,7 +550,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 runBuffer.Direction = buffer.Direction;
                 runBuffer.Language = buffer.Language;
                 runBuffer.GuessSegmentProperties();
-                shapedRuns.Add(new ShapedRun(run.Typeface, shaper.ShapeWithAdvance(runBuffer, runFont, letterSpacing, capturePenPositions)));
+                shapedRuns.Add(new ShapedRun(run.Typeface, shaper.ShapeWithAdvance(runBuffer, runFont, letterSpacing, capturePenPositions, _features)));
             }
         }
         finally
@@ -803,15 +886,16 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         return bounds;
     }
 
-    private void SetProperty<T>(ref T field, T value, bool invalidateFontRuns = false)
+    private bool SetProperty<T>(ref T field, T value, bool invalidateFontRuns = false)
     {
-        if (!EqualityComparer<T>.Default.Equals(field, value))
-        {
-            field = value;
-            _isDirty = true;
-            if (invalidateFontRuns)
-                _fontRuns = null;
-        }
+        if (EqualityComparer<T>.Default.Equals(field, value))
+            return false;
+
+        field = value;
+        _isDirty = true;
+        if (invalidateFontRuns)
+            _fontRuns = null;
+        return true;
     }
 
     private void MeasureAndSetField()
@@ -866,6 +950,10 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                && Weight == other?.Weight
                && Style == other?.Style
                && Font.Equals(other?.Font)
+               && _fontFeatures == other?._fontFeatures
+               && _fontVariationSettings == other?._fontVariationSettings
+               && _fontWeightValue.Equals(other?._fontWeightValue ?? 0f)
+               && _fontWidthValue.Equals(other?._fontWidthValue ?? 0f)
                && Size == other?.Size
                && Orientation == other?.Orientation
                && Spacing == other?.Spacing
@@ -883,6 +971,10 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         hash.Add(Weight);
         hash.Add(Style);
         hash.Add(Font);
+        hash.Add(_fontFeatures);
+        hash.Add(_fontVariationSettings);
+        hash.Add(_fontWeightValue);
+        hash.Add(_fontWidthValue);
         hash.Add(Size);
         hash.Add(Spacing);
         hash.Add(Orientation);

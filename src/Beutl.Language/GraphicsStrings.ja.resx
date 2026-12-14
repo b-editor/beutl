@@ -1051,6 +1051,21 @@
   <data name="TextBlock_FontWeight" xml:space="preserve">
     <value>フォントの太さ</value>
   </data>
+  <data name="TextBlock_TabularNumbers" xml:space="preserve">
+    <value>等幅数字</value>
+  </data>
+  <data name="TextBlock_FontFeatures" xml:space="preserve">
+    <value>フォント機能</value>
+  </data>
+  <data name="TextBlock_FontVariationSettings" xml:space="preserve">
+    <value>フォントバリエーション設定</value>
+  </data>
+  <data name="TextBlock_FontWeightValue" xml:space="preserve">
+    <value>フォントウェイト値</value>
+  </data>
+  <data name="TextBlock_FontWidthValue" xml:space="preserve">
+    <value>フォント幅値</value>
+  </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>サイズ</value>
   </data>

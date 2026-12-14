@@ -1121,6 +1121,43 @@ public sealed class SchemaGenerationTests
     }
 
     [Test]
+    public void TextBlock_variable_font_and_opentype_feature_properties_are_described()
+    {
+        var generator = new SchemaGenerator(_library);
+        CapabilitySchema schema = generator.Generate(typeFilter: nameof(TextBlock));
+        TypeDescriptor textBlock = schema.Types.Single(type => type.Type == typeof(TextBlock).FullName);
+        PropertyDescriptor Property(string name) =>
+            textBlock.Properties.Single(property => property.Name == name);
+
+        Assert.Multiple(() =>
+        {
+            PropertyDescriptor tabularNumbers = Property(nameof(TextBlock.TabularNumbers));
+            Assert.That(tabularNumbers.Default, Is.EqualTo(false));
+            Assert.That(tabularNumbers.UsageHint, Does.Contain("tnum=1"));
+
+            PropertyDescriptor fontFeatures = Property(nameof(TextBlock.FontFeatures));
+            Assert.That(fontFeatures.Default, Is.EqualTo(string.Empty));
+            Assert.That(fontFeatures.UsageHint, Does.Contain("font-feature-settings"));
+
+            PropertyDescriptor variationSettings = Property(nameof(TextBlock.FontVariationSettings));
+            Assert.That(variationSettings.Default, Is.EqualTo(string.Empty));
+            Assert.That(variationSettings.UsageHint, Does.Contain("font-variation-settings"));
+
+            PropertyDescriptor weightValue = Property(nameof(TextBlock.FontWeightValue));
+            Assert.That(weightValue.Animatable, Is.True);
+            Assert.That(weightValue.Default, Is.EqualTo(0f));
+            Assert.That(weightValue.Range?.Minimum, Is.EqualTo(0d));
+            Assert.That(weightValue.Range?.Maximum, Is.EqualTo(1000d));
+            Assert.That(weightValue.UsageHint, Does.Contain("wght"));
+
+            PropertyDescriptor widthValue = Property(nameof(TextBlock.FontWidthValue));
+            Assert.That(widthValue.Animatable, Is.True);
+            Assert.That(widthValue.Default, Is.EqualTo(0f));
+            Assert.That(widthValue.UsageHint, Does.Contain("wdth"));
+        });
+    }
+
+    [Test]
     public void Grain_recipe_uses_the_film_grain_effect_instead_of_a_shader()
     {
         var generator = new SchemaGenerator(_library);

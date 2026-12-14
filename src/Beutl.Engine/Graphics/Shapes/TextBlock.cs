@@ -36,6 +36,50 @@ public partial class TextBlock : Drawable
     [Display(Name = nameof(GraphicsStrings.TextBlock_FontWeight), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<FontWeight> FontWeight { get; } = Property.CreateExpression(Media.FontWeight.Regular);
 
+    /// <summary>
+    /// Enables tabular figures (<c>tnum=1</c>) so digits advance by a uniform width. An explicit <c>tnum</c>
+    /// entry in <see cref="FontFeatures"/> takes precedence over this shortcut.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_TabularNumbers), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<bool> TabularNumbers { get; } = Property.CreateAnimatable<bool>(false);
+
+    /// <summary>
+    /// OpenType feature settings in CSS <c>font-feature-settings</c> syntax, such as
+    /// <c>tnum=1, liga=0, smcp</c>. Empty (the default) uses the font's own feature defaults.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_FontFeatures), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<string?> FontFeatures { get; } = Property.CreateExpression<string?>(string.Empty);
+
+    /// <summary>
+    /// Variable font axis positions in CSS <c>font-variation-settings</c> syntax, such as
+    /// <c>'wght' 700, 'wdth' 125</c>. Empty (the default) and static fonts use the default instance.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_FontVariationSettings), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<string?> FontVariationSettings { get; } = Property.CreateExpression<string?>(string.Empty);
+
+    /// <summary>
+    /// Continuous <c>wght</c> axis value for variable fonts; animate between values for smooth weight motion.
+    /// Overrides <see cref="FontWeight"/> and any <c>wght</c> entry in <see cref="FontVariationSettings"/>.
+    /// Zero (the default) means unset. Values are clamped to the font's axis range.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_FontWeightValue), ResourceType = typeof(GraphicsStrings))]
+    [Range(0, 1000)]
+    public IExpressionProperty<float> FontWeightValue { get; } = Property.CreateAnimatable<float>(0);
+
+    /// <summary>
+    /// Continuous <c>wdth</c> axis value for variable fonts; animate between values for smooth width motion.
+    /// Overrides any <c>wdth</c> entry in <see cref="FontVariationSettings"/>. Zero (the default) means unset.
+    /// Values are clamped to the font's axis range.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_FontWidthValue), ResourceType = typeof(GraphicsStrings))]
+    [Range(0, 1000)]
+    public IExpressionProperty<float> FontWidthValue { get; } = Property.CreateAnimatable<float>(0);
+
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_Spacing), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Spacing { get; } = Property.CreateAnimatable<float>(0);
@@ -261,6 +305,16 @@ public partial class TextBlock : Drawable
 
         public FontWeight FontWeight { get; private set; }
 
+        public bool TabularNumbers { get; private set; }
+
+        public string? FontFeatures { get; private set; }
+
+        public string? FontVariationSettings { get; private set; }
+
+        public float FontWeightValue { get; private set; }
+
+        public float FontWidthValue { get; private set; }
+
         public string? Text { get; private set; }
 
         public float Size { get; private set; }
@@ -346,7 +400,11 @@ public partial class TextBlock : Drawable
                         Size: Size,
                         Brush: Fill,
                         Space: Spacing,
-                        Pen: Pen);
+                        Pen: Pen,
+                        FontFeatures: OpenTypeFeatureSettings.WithTabularNumbers(FontFeatures, TabularNumbers),
+                        FontVariationSettings: FontVariationSettings,
+                        FontWeightValue: FontWeightValue,
+                        FontWidthValue: FontWidthValue);
 
                     var builder = new TextElementsBuilder(fonts, options);
                     builder.AppendTokens(CollectionsMarshal.AsSpan(tokenizer.Result));
@@ -396,6 +454,41 @@ public partial class TextBlock : Drawable
             if (FontWeight != fontWeight)
             {
                 FontWeight = fontWeight;
+                _isDirty = true;
+            }
+
+            var tabularNumbers = context.Get(obj.TabularNumbers);
+            if (TabularNumbers != tabularNumbers)
+            {
+                TabularNumbers = tabularNumbers;
+                _isDirty = true;
+            }
+
+            var fontFeatures = context.Get(obj.FontFeatures);
+            if (FontFeatures != fontFeatures)
+            {
+                FontFeatures = fontFeatures;
+                _isDirty = true;
+            }
+
+            var fontVariationSettings = context.Get(obj.FontVariationSettings);
+            if (FontVariationSettings != fontVariationSettings)
+            {
+                FontVariationSettings = fontVariationSettings;
+                _isDirty = true;
+            }
+
+            var fontWeightValue = context.Get(obj.FontWeightValue);
+            if (!FontWeightValue.Equals(fontWeightValue))
+            {
+                FontWeightValue = fontWeightValue;
+                _isDirty = true;
+            }
+
+            var fontWidthValue = context.Get(obj.FontWidthValue);
+            if (!FontWidthValue.Equals(fontWidthValue))
+            {
+                FontWidthValue = fontWidthValue;
                 _isDirty = true;
             }
 

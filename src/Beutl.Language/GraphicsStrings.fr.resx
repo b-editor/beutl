@@ -1073,6 +1073,21 @@
   <data name="TextBlock_FontWeight" xml:space="preserve">
     <value>Graisse de police</value>
   </data>
+  <data name="TextBlock_TabularNumbers" xml:space="preserve">
+    <value>Tabular numbers</value>
+  </data>
+  <data name="TextBlock_FontFeatures" xml:space="preserve">
+    <value>Font features</value>
+  </data>
+  <data name="TextBlock_FontVariationSettings" xml:space="preserve">
+    <value>Font variation settings</value>
+  </data>
+  <data name="TextBlock_FontWeightValue" xml:space="preserve">
+    <value>Font weight value</value>
+  </data>
+  <data name="TextBlock_FontWidthValue" xml:space="preserve">
+    <value>Font width value</value>
+  </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>Taille</value>
   </data>

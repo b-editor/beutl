@@ -8,8 +8,13 @@ internal static class TextFontFallback
 {
     internal readonly record struct Run(SKTypeface Typeface, int Start, int Length);
 
-    public static List<Run> GetRuns(FontManager manager, ReadOnlySpan<char> text, SKFont primary, FontStyle style, FontWeight weight)
+    public static List<Run> GetRuns(FontManager manager, ReadOnlySpan<char> text, SKFont primary, FontStyle style, FontWeight weight,
+        ReadOnlySpan<FontVariationCoordinate> variations = default, ReadOnlySpan<OpenTypeFeature> features = default)
     {
+        // The local functions below capture these, and a span cannot be captured.
+        FontVariationCoordinate[] variationArray = variations.ToArray();
+        OpenTypeFeature[] featureArray = features.ToArray();
+
         (FontFamily[] families, FontFamily? emoji) = manager.GetFallbackFamilies();
         if (families.Length == 0 && emoji is null)
             return text.IsEmpty ? [] : [new Run(primary.Typeface, 0, text.Length)];
@@ -122,7 +127,7 @@ internal static class TextFontFallback
             using var buffer = new HarfBuzzSharp.Buffer();
             buffer.AddUtf16(content, start, length);
             buffer.GuessSegmentProperties();
-            return GetShaper(font.Typeface).HasGlyphs(buffer, requireJoinedGlyph);
+            return GetShaper(font.Typeface).HasGlyphs(buffer, requireJoinedGlyph, featureArray);
         }
 
         TextShaper GetShaper(SKTypeface face)
@@ -130,7 +135,7 @@ internal static class TextFontFallback
             shapers ??= [];
             if (!shapers.TryGetValue(face, out TextShaper? shaper))
             {
-                shaper = new TextShaper(face);
+                shaper = new TextShaper(face, variationArray);
                 shapers.Add(face, shaper);
             }
             return shaper;
@@ -140,7 +145,7 @@ internal static class TextFontFallback
         {
             if (!fonts.TryGetValue(typeface, out SKFont? font))
             {
-                font = manager.TryResolveSkia(typeface, out SKTypeface face) ? new SKFont(face) : null;
+                font = manager.TryResolveSkia(typeface, variationArray, out SKTypeface face) ? new SKFont(face) : null;
                 fonts.Add(typeface, font);
             }
             return font;
