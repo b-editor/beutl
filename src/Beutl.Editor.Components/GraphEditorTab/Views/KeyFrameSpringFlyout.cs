@@ -66,10 +66,10 @@ internal sealed class KeyFrameSpringFlyout : FAPickerFlyoutBase
     public bool IsConfirmed { get; private set; }
 
     public KeyFrameSpringValues Values => new(
-        _massEdited ? (float)(_mass.Value ?? (decimal)_initialValues.Mass) : _initialValues.Mass,
-        _stiffnessEdited ? (float)(_stiffness.Value ?? (decimal)_initialValues.Stiffness) : _initialValues.Stiffness,
-        _dampingEdited ? (float)(_damping.Value ?? (decimal)_initialValues.Damping) : _initialValues.Damping,
-        _initialVelocityEdited ? (float)(_initialVelocity.Value ?? (decimal)_initialValues.InitialVelocity) : _initialValues.InitialVelocity);
+        _massEdited && _mass.Value is { } mass ? (float)mass : _initialValues.Mass,
+        _stiffnessEdited && _stiffness.Value is { } stiffness ? (float)stiffness : _initialValues.Stiffness,
+        _dampingEdited && _damping.Value is { } damping ? (float)damping : _initialValues.Damping,
+        _initialVelocityEdited && _initialVelocity.Value is { } initialVelocity ? (float)initialVelocity : _initialValues.InitialVelocity);
 
     private void OnFieldChanged(ref bool edited)
     {
