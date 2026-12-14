@@ -1,6 +1,7 @@
 ﻿using System.Runtime.ExceptionServices;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering.Cache;
+using Beutl.Graphics.Shaders;
 using Beutl.Media;
 using SkiaSharp;
 
@@ -129,7 +130,7 @@ internal sealed partial class RenderRequestExecutor
                 bool succeeded = false;
                 try
                 {
-                    using var canvas = CreateValueCanvas(value);
+                    using (var canvas = CreateValueCanvas(value))
                     using (canvas.PushTransform(value.RasterAlignmentTransform))
                     {
                         if (fragment.Payload is OpacityMaskRenderFragmentPayload mask)
@@ -144,7 +145,37 @@ internal sealed partial class RenderRequestExecutor
                     }
 
                     if (_depthRequiredFragments.Contains(fragment) && values.Count == 1 && values[0].Depth is not null)
-                        value.AttachDepthCopy(values[0].Depth);
+                    {
+                        if (fragment.Payload is OpacityMaskRenderFragmentPayload)
+                        {
+                            Backend.IGraphicsContext? gfx = Backend.GraphicsContextFactory.SharedContext;
+                            Backend.ITexture2D? maskedColor = value.Target.Texture;
+                            if (gfx is not null && maskedColor is not null)
+                            {
+                                value.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
+                                ShaderImageFrame maskedFrame = new(
+                                    value.CompleteBounds,
+                                    value.RasterBounds,
+                                    value.DeviceBounds.Size,
+                                    value.EffectiveScale.Value);
+                                RenderDepthSnapshot? maskedDepth = DepthTransformPasses.CompositeOver(
+                                    gfx,
+                                    underDepth: null,
+                                    values[0].Depth,
+                                    maskedColor,
+                                    maskedFrame,
+                                    Matrix.Identity,
+                                    maskedFrame);
+                                if (maskedDepth is not null)
+                                    value.SetDepth(maskedDepth);
+                            }
+                        }
+                        else if (fragment.Payload is OpacityRenderFragmentPayload opacityPayload
+                            && opacityPayload.Opacity > 1e-4f)
+                        {
+                            value.AttachDepthCopy(values[0].Depth);
+                        }
+                    }
 
                     succeeded = true;
                     return [value];

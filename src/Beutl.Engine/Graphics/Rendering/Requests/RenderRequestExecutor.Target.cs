@@ -797,6 +797,7 @@ internal sealed partial class RenderRequestExecutor
 
         private static bool ContainsDstOverBlend(RenderFragmentReference layerFragment)
         {
+            var visited = new HashSet<RenderFragmentReference>();
             var stack = new Stack<RenderFragmentReference>();
             foreach (RenderFragmentReference input in layerFragment.Inputs)
                 stack.Push(input);
@@ -804,18 +805,17 @@ internal sealed partial class RenderRequestExecutor
             while (stack.Count > 0)
             {
                 RenderFragmentReference current = stack.Pop();
+                if (!visited.Add(current))
+                    continue;
+
                 if (current.Kind == RenderFragmentKind.Blend
                     && current.Payload is BlendRenderFragmentPayload { BlendMode: BlendMode.DstOver })
                 {
                     return true;
                 }
 
-                if (current.Kind is RenderFragmentKind.Layer
-                    or RenderFragmentKind.TargetScope
-                    or RenderFragmentKind.RawTargetScope)
-                {
+                if (current.Kind == RenderFragmentKind.Layer)
                     continue;
-                }
 
                 foreach (RenderFragmentReference child in current.Inputs)
                     stack.Push(child);
