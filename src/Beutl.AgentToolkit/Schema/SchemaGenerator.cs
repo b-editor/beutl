@@ -412,6 +412,26 @@ public sealed partial class SchemaGenerator
         {
             hints.Add("Continuous wdth axis value for variable fonts (typically 50-200, where 100 is the default width). 0 (the default) means unset; a positive value overrides any 'wdth' in FontVariationSettings. Animate between values for smooth width motion; static fonts and fonts without a wdth axis ignore it.");
         }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.MaxWidth))
+        {
+            hints.Add("Maximum line width in pixels. 0 (the default) means unbounded, so existing text keeps its natural width. With TextWrapping=Wrap/WrapWithOverflow/CharacterWrap, lines break to fit it (explicit line breaks and rich-text tags are preserved); with TextWrapping=NoWrap it only bounds AutoFit=ShrinkToFit. Animatable, so a wrapping width can itself be animated.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.MaxHeight))
+        {
+            hints.Add("Maximum total laid-out height in pixels. 0 (the default) means unbounded. Only AutoFit=ShrinkToFit uses it: the effective font size scales down until the wrapped text height fits. Without AutoFit it has no effect.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.MaxLines))
+        {
+            hints.Add("Maximum number of laid-out lines. 0 (the default) means unbounded. Only AutoFit=ShrinkToFit uses it: the effective font size scales down until the wrapped text fits within that many lines. Without AutoFit it has no effect and never truncates text.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.TextWrapping))
+        {
+            hints.Add("How TextBlock breaks lines longer than MaxWidth: NoWrap (default) never wraps; Wrap breaks at word spaces with a character-level fallback for overlong words and CJK text; WrapWithOverflow breaks at word spaces but lets an overlong word overflow whole; CharacterWrap breaks between any characters to fill each line. Explicit line breaks and rich-text runs are preserved across wrapped lines.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.AutoFit))
+        {
+            hints.Add("ShrinkToFit scales the effective font size down (never up; rich-text <size> runs keep their proportions) until the wrapped text fits every positive bound among MaxWidth, MaxHeight and MaxLines, clamped so the largest run stays at least 1px. None (the default) disables fitting. Combine with MaxWidth plus TextWrapping=Wrap for subtitles/templates that must stay inside a box.");
+        }
 
         if (type == typeof(FontWeight))
         {

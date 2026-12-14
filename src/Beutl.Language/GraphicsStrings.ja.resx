@@ -1039,6 +1039,24 @@
   <data name="TextAlignment_Right" xml:space="preserve">
     <value>右揃え</value>
   </data>
+  <data name="TextWrapping_NoWrap" xml:space="preserve">
+    <value>折り返さない</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>折り返す</value>
+  </data>
+  <data name="TextWrapping_WrapWithOverflow" xml:space="preserve">
+    <value>単語を切らずに折り返す</value>
+  </data>
+  <data name="TextWrapping_CharacterWrap" xml:space="preserve">
+    <value>文字ごとに折り返す</value>
+  </data>
+  <data name="TextAutoFit_None" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="TextAutoFit_ShrinkToFit" xml:space="preserve">
+    <value>フィットするように縮小</value>
+  </data>
   <data name="TextBlock" xml:space="preserve">
     <value>テキスト</value>
   </data>
@@ -1065,6 +1083,21 @@
   </data>
   <data name="TextBlock_FontWidthValue" xml:space="preserve">
     <value>フォント幅値</value>
+  </data>
+  <data name="TextBlock_MaxWidth" xml:space="preserve">
+    <value>最大幅</value>
+  </data>
+  <data name="TextBlock_MaxHeight" xml:space="preserve">
+    <value>最大高さ</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>最大行数</value>
+  </data>
+  <data name="TextBlock_TextWrapping" xml:space="preserve">
+    <value>テキストの折り返し</value>
+  </data>
+  <data name="TextBlock_AutoFit" xml:space="preserve">
+    <value>自動フィット</value>
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>サイズ</value>

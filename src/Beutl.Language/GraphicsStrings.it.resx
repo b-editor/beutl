@@ -1061,6 +1061,24 @@
   <data name="TextAlignment_Right" xml:space="preserve">
     <value>Allinea a destra</value>
   </data>
+  <data name="TextWrapping_NoWrap" xml:space="preserve">
+    <value>No wrap</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Wrap</value>
+  </data>
+  <data name="TextWrapping_WrapWithOverflow" xml:space="preserve">
+    <value>Wrap (overflow long words)</value>
+  </data>
+  <data name="TextWrapping_CharacterWrap" xml:space="preserve">
+    <value>Character wrap</value>
+  </data>
+  <data name="TextAutoFit_None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="TextAutoFit_ShrinkToFit" xml:space="preserve">
+    <value>Shrink to fit</value>
+  </data>
   <data name="TextBlock" xml:space="preserve">
     <value>Testo</value>
   </data>
@@ -1087,6 +1105,21 @@
   </data>
   <data name="TextBlock_FontWidthValue" xml:space="preserve">
     <value>Font width value</value>
+  </data>
+  <data name="TextBlock_MaxWidth" xml:space="preserve">
+    <value>Max width</value>
+  </data>
+  <data name="TextBlock_MaxHeight" xml:space="preserve">
+    <value>Max height</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Max lines</value>
+  </data>
+  <data name="TextBlock_TextWrapping" xml:space="preserve">
+    <value>Text wrapping</value>
+  </data>
+  <data name="TextBlock_AutoFit" xml:space="preserve">
+    <value>Auto fit</value>
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>Dimensione</value>

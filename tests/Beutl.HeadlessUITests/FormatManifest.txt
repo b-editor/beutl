@@ -663,7 +663,7 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics.Shapes:TextBlock
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, Fill, FilterEffect, FontFamily, FontFeatures, FontStyle, FontVariationSettings, FontWeight, FontWeightValue, FontWidthValue, Id, IsEnabled, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, TabularNumbers, Text, TextAlignment, Transform, TransformOrigin, WritingMode
+  keys: AlignmentX, AlignmentY, Animations, AutoFit, BlendMode, Expressions, Fill, FilterEffect, FontFamily, FontFeatures, FontStyle, FontVariationSettings, FontWeight, FontWeightValue, FontWidthValue, Id, IsEnabled, MaxHeight, MaxLines, MaxWidth, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, TabularNumbers, Text, TextAlignment, TextWrapping, Transform, TransformOrigin, WritingMode
 [Beutl.Engine]Beutl.Graphics.Transformation:FallbackTransform
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name
@@ -1504,6 +1504,12 @@ Beutl.Utilities
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:TextAlignment>
   unsealed
   keys: (no public parameterless constructor)
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:TextAutoFit>
+  unsealed
+  keys: (no public parameterless constructor)
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:TextWrapping>
+  unsealed
+  keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:WritingMode>
   unsealed
   keys: (no public parameterless constructor)
@@ -1517,6 +1523,9 @@ Beutl.Utilities
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[System.Private.CoreLib]System:Boolean>
+  unsealed
+  keys: (no public parameterless constructor)
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[System.Private.CoreLib]System:Int32>
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[System.Private.CoreLib]System:Single>
@@ -2329,6 +2338,16 @@ Beutl.Utilities
   Start = 0
   Center = 1
   End = 2
+[Beutl.Engine]Beutl.Media:TextAutoFit
+  numbers
+  None = 0
+  ShrinkToFit = 1
+[Beutl.Engine]Beutl.Media:TextWrapping
+  numbers
+  NoWrap = 0
+  Wrap = 1
+  WrapWithOverflow = 2
+  CharacterWrap = 3
 [Beutl.Engine]Beutl.Media:TileMode
   numbers
   None = 0

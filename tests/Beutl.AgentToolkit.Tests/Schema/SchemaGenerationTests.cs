@@ -1158,6 +1158,44 @@ public sealed class SchemaGenerationTests
     }
 
     [Test]
+    public void TextBlock_wrap_and_autofit_properties_are_described()
+    {
+        var generator = new SchemaGenerator(_library);
+        CapabilitySchema schema = generator.Generate(typeFilter: nameof(TextBlock));
+        TypeDescriptor textBlock = schema.Types.Single(type => type.Type == typeof(TextBlock).FullName);
+        PropertyDescriptor Property(string name) =>
+            textBlock.Properties.Single(property => property.Name == name);
+
+        Assert.Multiple(() =>
+        {
+            PropertyDescriptor maxWidth = Property(nameof(TextBlock.MaxWidth));
+            Assert.That(maxWidth.Default, Is.EqualTo(0f));
+            Assert.That(maxWidth.Animatable, Is.True);
+            Assert.That(maxWidth.Range?.Minimum, Is.EqualTo(0d));
+            Assert.That(maxWidth.UsageHint, Does.Contain("unbounded").And.Contain("TextWrapping"));
+
+            PropertyDescriptor maxHeight = Property(nameof(TextBlock.MaxHeight));
+            Assert.That(maxHeight.Default, Is.EqualTo(0f));
+            Assert.That(maxHeight.Animatable, Is.True);
+            Assert.That(maxHeight.UsageHint, Does.Contain("AutoFit").And.Contain("ShrinkToFit"));
+
+            PropertyDescriptor maxLines = Property(nameof(TextBlock.MaxLines));
+            Assert.That(maxLines.Default, Is.EqualTo(0));
+            Assert.That(maxLines.UsageHint, Does.Contain("AutoFit").And.Contain("never truncates"));
+
+            PropertyDescriptor wrapping = Property(nameof(TextBlock.TextWrapping));
+            Assert.That(wrapping.Default, Is.EqualTo(TextWrapping.NoWrap));
+            Assert.That(wrapping.EnumValues, Is.EqualTo(Enum.GetNames<TextWrapping>()));
+            Assert.That(wrapping.UsageHint, Does.Contain("CJK").And.Contain("CharacterWrap"));
+
+            PropertyDescriptor autoFit = Property(nameof(TextBlock.AutoFit));
+            Assert.That(autoFit.Default, Is.EqualTo(TextAutoFit.None));
+            Assert.That(autoFit.EnumValues, Is.EqualTo(Enum.GetNames<TextAutoFit>()));
+            Assert.That(autoFit.UsageHint, Does.Contain("ShrinkToFit").And.Contain("MaxWidth"));
+        });
+    }
+
+    [Test]
     public void Grain_recipe_uses_the_film_grain_effect_instead_of_a_shader()
     {
         var generator = new SchemaGenerator(_library);

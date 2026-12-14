@@ -80,6 +80,52 @@ public partial class TextBlock : Drawable
     [Range(0, 1000)]
     public IExpressionProperty<float> FontWidthValue { get; } = Property.CreateAnimatable<float>(0);
 
+    /// <summary>
+    /// Maximum line width in pixels for <see cref="TextWrapping"/> and <see cref="AutoFit"/>.
+    /// Zero (the default) means unbounded: lines are never wrapped and keep their natural width,
+    /// so existing scenes render exactly as before.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_MaxWidth), ResourceType = typeof(GraphicsStrings))]
+    [Range(0, float.MaxValue)]
+    public IExpressionProperty<float> MaxWidth { get; } = Property.CreateAnimatable<float>(0);
+
+    /// <summary>
+    /// Maximum total height in pixels, used only by <see cref="AutoFit"/> shrink-to-fit.
+    /// Zero (the default) means unbounded.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_MaxHeight), ResourceType = typeof(GraphicsStrings))]
+    [Range(0, float.MaxValue)]
+    public IExpressionProperty<float> MaxHeight { get; } = Property.CreateAnimatable<float>(0);
+
+    /// <summary>
+    /// Maximum number of laid-out lines, used only by <see cref="AutoFit"/> shrink-to-fit.
+    /// Zero (the default) means unbounded.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_MaxLines), ResourceType = typeof(GraphicsStrings))]
+    [Range(0, int.MaxValue)]
+    public IExpressionProperty<int> MaxLines { get; } = Property.CreateAnimatable<int>(0);
+
+    /// <summary>
+    /// How lines longer than <see cref="MaxWidth"/> are broken. <see cref="Media.TextWrapping.NoWrap"/>
+    /// (the default) never wraps, so a positive <see cref="MaxWidth"/> alone changes nothing
+    /// unless <see cref="AutoFit"/> shrinks the text to fit it.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_TextWrapping), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<Media.TextWrapping> TextWrapping { get; } = Property.CreateExpression(Media.TextWrapping.NoWrap);
+
+    /// <summary>
+    /// Scales the effective font size down so the laid-out text fits the positive bounds among
+    /// <see cref="MaxWidth"/>, <see cref="MaxHeight"/> and <see cref="MaxLines"/>.
+    /// <see cref="Media.TextAutoFit.None"/> (the default) never scales.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_AutoFit), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<Media.TextAutoFit> AutoFit { get; } = Property.CreateExpression(Media.TextAutoFit.None);
+
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_Spacing), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Spacing { get; } = Property.CreateAnimatable<float>(0);
@@ -315,6 +361,20 @@ public partial class TextBlock : Drawable
 
         public float FontWidthValue { get; private set; }
 
+        public float MaxWidth { get; private set; }
+
+        public float MaxHeight { get; private set; }
+
+        public int MaxLines { get; private set; }
+
+        public Media.TextWrapping TextWrapping { get; private set; }
+
+        public Media.TextAutoFit AutoFit { get; private set; }
+
+        // The scale applied by AutoFit to the most recent layout; 1 when no fitting ran. The
+        // laid-out runs already carry the scaled sizes, so this only reports the fit result.
+        internal float EffectiveScale { get; private set; } = 1f;
+
         public string? Text { get; private set; }
 
         public float Size { get; private set; }
@@ -389,6 +449,7 @@ public partial class TextBlock : Drawable
                 FontManager fonts = _fonts ?? throw new InvalidOperationException("Text layout requires CompositionContext.Fonts.");
                 if (string.IsNullOrEmpty(Text))
                 {
+                    EffectiveScale = 1f;
                     _elements = new TextElements(fonts, []);
                 }
                 else
@@ -408,7 +469,25 @@ public partial class TextBlock : Drawable
 
                     var builder = new TextElementsBuilder(fonts, options);
                     builder.AppendTokens(CollectionsMarshal.AsSpan(tokenizer.Result));
-                    _elements = new TextElements(fonts, builder.Items.ToArray());
+                    TextElement[] rawElements = builder.Items.ToArray();
+                    // Wrapping turns into explicit breaks in the elements so every layout path
+                    // (measure, grouped draw, vertical, split-by-characters) sees the same lines.
+                    bool wrapOrFit = (MaxWidth > 0 && TextWrapping != Media.TextWrapping.NoWrap)
+                        || (AutoFit == Media.TextAutoFit.ShrinkToFit
+                            && (MaxWidth > 0 || MaxHeight > 0 || MaxLines > 0));
+                    if (wrapOrFit)
+                    {
+                        TextWrapLayout.LayoutResult layout = TextWrapLayout.WrapAndFit(
+                            fonts, rawElements, MaxWidth, MaxHeight, MaxLines, TextWrapping, AutoFit);
+                        EffectiveScale = layout.Scale;
+                        rawElements = layout.Elements;
+                    }
+                    else
+                    {
+                        EffectiveScale = 1f;
+                    }
+
+                    _elements = new TextElements(fonts, rawElements);
                 }
             }
 
@@ -489,6 +568,41 @@ public partial class TextBlock : Drawable
             if (!FontWidthValue.Equals(fontWidthValue))
             {
                 FontWidthValue = fontWidthValue;
+                _isDirty = true;
+            }
+
+            var maxWidth = context.Get(obj.MaxWidth);
+            if (!MaxWidth.Equals(maxWidth))
+            {
+                MaxWidth = maxWidth;
+                _isDirty = true;
+            }
+
+            var maxHeight = context.Get(obj.MaxHeight);
+            if (!MaxHeight.Equals(maxHeight))
+            {
+                MaxHeight = maxHeight;
+                _isDirty = true;
+            }
+
+            var maxLines = context.Get(obj.MaxLines);
+            if (MaxLines != maxLines)
+            {
+                MaxLines = maxLines;
+                _isDirty = true;
+            }
+
+            var textWrapping = context.Get(obj.TextWrapping);
+            if (TextWrapping != textWrapping)
+            {
+                TextWrapping = textWrapping;
+                _isDirty = true;
+            }
+
+            var autoFit = context.Get(obj.AutoFit);
+            if (AutoFit != autoFit)
+            {
+                AutoFit = autoFit;
                 _isDirty = true;
             }
 
