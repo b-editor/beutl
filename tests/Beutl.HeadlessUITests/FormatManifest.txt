@@ -663,7 +663,7 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics.Shapes:TextBlock
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, AutoFit, BlendMode, Expressions, Fill, FilterEffect, FontFamily, FontFeatures, FontStyle, FontVariationSettings, FontWeight, FontWeightValue, FontWidthValue, Id, IsEnabled, MaxHeight, MaxLines, MaxWidth, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, TabularNumbers, Text, TextAlignment, TextWrapping, Transform, TransformOrigin, WritingMode
+  keys: AlignmentX, AlignmentY, Animations, AutoFit, BlendMode, Expressions, Fill, FilterEffect, FontFamily, FontFeatures, FontStyle, FontVariationSettings, FontWeight, FontWeightValue, FontWidthValue, Id, IsEnabled, LineHeight, MaxHeight, MaxLines, MaxWidth, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, TabularNumbers, Text, TextAlignment, TextWrapping, Transform, TransformOrigin, WritingMode
 [Beutl.Engine]Beutl.Graphics.Transformation:FallbackTransform
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name

@@ -39,6 +39,7 @@ public partial class TextNode : GraphNode
         AddInput(Object.Value, Object.Value.MaxLines);
         AddInput(Object.Value, Object.Value.TextWrapping);
         AddInput(Object.Value, Object.Value.AutoFit);
+        AddInput(Object.Value, Object.Value.LineHeight);
     }
 
     public OutputPort<DrawableRenderNode?> Output { get; }

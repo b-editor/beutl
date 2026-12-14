@@ -28,6 +28,8 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
     private float _curFontWeightValue = initialOptions.FontWeightValue;
     private float _curFontWidthValue = initialOptions.FontWidthValue;
     private bool _singleLine;
+    private string? _rubyAnnotation;
+    private List<(string Text, StyleState Style)>? _rubyChunks;
 
     public ReadOnlySpan<TextElement> Items => CollectionsMarshal.AsSpan(_elements);
 
@@ -157,6 +159,15 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
                     PushFontStyle(fontStyle1);
                 else if (tag.TryGetFontWeight(out FontWeight fontWeight1))
                     PushFontWeight(fontWeight1);
+                else if (tag.Type == TagType.Ruby)
+                {
+                    // A ruby annotation attaches to the basis text that follows, so that text is
+                    // buffered (with the style in effect for each chunk) until </ruby> instead of
+                    // being appended directly. A nested or empty annotation degrades gracefully:
+                    // the buffered basis is flushed plain as it stands.
+                    if (tag.TryGetRuby(out string? annotation))
+                        BeginRuby(annotation);
+                }
                 else if (tag.Type == TagType.NoParse)
                     noParse = true;
                 else if (tag.Type == TagType.SingleLine)
@@ -167,7 +178,11 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
             else if (token.Type == TokenType.TagClose)
             {
                 TagType closeTagType = GetCloseTagType(token.Text);
-                if (closeTagType == TagType.NoParse)
+                if (!noParse && closeTagType == TagType.Ruby)
+                {
+                    FlushRuby();
+                }
+                else if (closeTagType == TagType.NoParse)
                 {
                     noParse = false;
                 }
@@ -180,8 +195,77 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
 
             if (token.Type == TokenType.Content || noParse)
             {
-                Append(token.Text.AsSpan().ToString());
+                AppendContent(token.Text.AsSpan().ToString());
             }
+        }
+
+        // An unclosed <ruby> at the end of the text still annotates the buffered basis text.
+        FlushRuby();
+    }
+
+    private readonly record struct StyleState(
+        FontFamily FontFamily,
+        FontStyle FontStyle,
+        FontWeight FontWeight,
+        string? FontFeatures,
+        string? FontVariationSettings,
+        float FontWeightValue,
+        float FontWidthValue,
+        float Size,
+        Brush.Resource? Brush,
+        float Spacing,
+        bool IgnoreLineBreaks,
+        Pen.Resource? Pen);
+
+    private StyleState CaptureStyle() => new(
+        _curFontFamily, _curFontStyle, _curFontWeight, _curFontFeatures, _curFontVariationSettings,
+        _curFontWeightValue, _curFontWidthValue, _curSize, _curBrush, _curSpacing, _singleLine, _curPen);
+
+    private void AppendContent(string text)
+    {
+        if (_rubyChunks is { } chunks)
+            chunks.Add((text, CaptureStyle()));
+        else
+            Append(text);
+    }
+
+    private void BeginRuby(string annotation)
+    {
+        FlushRuby();
+        _rubyAnnotation = annotation;
+        _rubyChunks = [];
+    }
+
+    private void FlushRuby()
+    {
+        if (_rubyChunks is not { } chunks)
+            return;
+
+        string? annotation = _rubyAnnotation;
+        _rubyChunks = null;
+        _rubyAnnotation = null;
+        foreach ((string text, StyleState style) in chunks)
+        {
+            if (text.Length == 0)
+                continue;
+
+            _elements.Add(new TextElement
+            {
+                Text = text,
+                FontFamily = style.FontFamily,
+                FontStyle = style.FontStyle,
+                FontWeight = style.FontWeight,
+                FontFeatures = style.FontFeatures,
+                FontVariationSettings = style.FontVariationSettings,
+                FontWeightValue = style.FontWeightValue,
+                FontWidthValue = style.FontWidthValue,
+                Size = style.Size,
+                Brush = style.Brush,
+                Spacing = style.Spacing,
+                IgnoreLineBreaks = style.IgnoreLineBreaks,
+                Pen = style.Pen,
+                RubyText = annotation,
+            });
         }
     }
 

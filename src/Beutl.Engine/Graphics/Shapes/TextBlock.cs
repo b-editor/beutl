@@ -126,6 +126,21 @@ public partial class TextBlock : Drawable
     [Display(Name = nameof(GraphicsStrings.TextBlock_AutoFit), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<Media.TextAutoFit> AutoFit { get; } = Property.CreateExpression(Media.TextAutoFit.None);
 
+    /// <summary>
+    /// Line height as a multiplier of each line's natural height (the font's
+    /// leading + descent − ascent): <c>1.5</c> puts 150% of the natural spacing between
+    /// baselines, <c>0.8</c> tightens lines to 80%. Zero (the default) means auto — the natural
+    /// height itself — so existing scenes lay out exactly as before, and <c>1.0</c> is equivalent
+    /// to auto for plain lines. In vertical writing the multiplier scales the advance between
+    /// columns instead. A ruby annotation's strip is always reserved in full inside its line on
+    /// top of the multiplied basis height, so a multiplier below 1 can still make annotations of
+    /// neighbouring lines approach each other. Animatable.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_LineHeight), ResourceType = typeof(GraphicsStrings))]
+    [Range(0, float.MaxValue)]
+    public IExpressionProperty<float> LineHeight { get; } = Property.CreateAnimatable<float>(0);
+
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_Spacing), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Spacing { get; } = Property.CreateAnimatable<float>(0);
@@ -139,6 +154,13 @@ public partial class TextBlock : Drawable
     [Display(Name = nameof(GraphicsStrings.TextBlock_SplitByCharacters), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> SplitByCharacters { get; } = Property.CreateAnimatable<bool>(false);
 
+    /// <summary>
+    /// The text to draw, with rich-text tags such as <c>&lt;b&gt;</c>, <c>&lt;size=48&gt;</c> and
+    /// furigana <c>&lt;ruby=ふりがな&gt;漢字&lt;/ruby&gt;</c>: the annotation renders centered above
+    /// (horizontal) or to the right of (vertical) its basis text at half the basis size. Quotes
+    /// around the annotation (<c>&lt;ruby="ふりがな"&gt;</c>) are optional, and a malformed or
+    /// unclosed ruby tag degrades to plain basis text instead of failing.
+    /// </summary>
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_Text), ResourceType = typeof(GraphicsStrings))]
     [DataType(DataType.MultilineText)]
@@ -168,8 +190,22 @@ public partial class TextBlock : Drawable
                     continue;
                 }
 
-                using var transform = context.PushTransform(VerticalTextLayout.GetTransform(run, center, top));
-                context.DrawText(text, fill, pen);
+                using (context.PushTransform(VerticalTextLayout.GetTransform(run, center, top)))
+                {
+                    context.DrawText(text, fill, pen);
+                }
+
+                // The ruby strip is reserved to the right of the basis strip (see
+                // VerticalTextLayout); the annotation is centred along its basis run there.
+                if (text.GetRubyText() is { } ruby)
+                {
+                    float baseAlong = run.Sideways ? text.Bounds.Width : text.Bounds.Height;
+                    float rubyAlong = run.Sideways ? ruby.Bounds.Width : ruby.Bounds.Height;
+                    var rubyRun = new VerticalTextLayout.Run(ruby,
+                        run.Offset + MathF.Max(0, (baseAlong - rubyAlong) / 2), column.BaseWidth / 2);
+                    using var transform = context.PushTransform(VerticalTextLayout.GetTransform(rubyRun, center, top));
+                    context.DrawText(ruby, fill, pen);
+                }
             }
             right -= column.Width;
         }
@@ -183,29 +219,43 @@ public partial class TextBlock : Drawable
             float prevBottom = 0;
             foreach (Span<FormattedText> line in elements.Lines)
             {
-                Size lineBounds = MeasureLine(line);
+                Size lineBounds = MeasureLine(line, resource.LineHeight);
                 float ascent = MinAscent(line);
+                float rubyExtra = GetLineRubyExtra(line);
                 float x = GetLineOffset(resource.TextAlignment, width, lineBounds.Width);
 
-                using (context.PushTransform(Matrix.CreateTranslation(x, prevBottom - ascent)))
+                using (context.PushTransform(Matrix.CreateTranslation(x, prevBottom + rubyExtra - ascent)))
                 {
                     float prevRight = 0;
                     foreach (FormattedText item in line)
                     {
                         if (item.Text.Length > 0)
                         {
-                            Rect elementBounds = item.Bounds;
+                            float elementWidth = item.Bounds.Width;
+                            float segmentWidth = GetSegmentWidth(item);
+                            // A wider annotation widens the segment; the basis stays centred in it.
+                            float baseShift = (segmentWidth - elementWidth) / 2;
 
                             if (TrySelectPaint(strokesBelowFill, item.Brush ?? resource.Fill, item.Pen ?? resource.Pen,
                                     out Brush.Resource? fill, out Pen.Resource? pen))
                             {
-                                using (context.PushTransform(Matrix.CreateTranslation(prevRight + item.Spacing / 2, 0)))
+                                using (context.PushTransform(Matrix.CreateTranslation(prevRight + item.Spacing / 2 + baseShift, 0)))
                                 {
                                     context.DrawText(item, fill, pen);
                                 }
+
+                                if (item.GetRubyText() is { } ruby)
+                                {
+                                    float rubyX = prevRight + item.Spacing / 2 + (segmentWidth - ruby.Bounds.Width) / 2;
+                                    float rubyY = item.Metrics.Ascent - GetRubyGap(item.Size) - ruby.Metrics.Descent;
+                                    using (context.PushTransform(Matrix.CreateTranslation(rubyX, rubyY)))
+                                    {
+                                        context.DrawText(ruby, fill, pen);
+                                    }
+                                }
                             }
 
-                            prevRight += elementBounds.Width + item.Spacing;
+                            prevRight += segmentWidth + item.Spacing;
                         }
                     }
                 }
@@ -227,11 +277,21 @@ public partial class TextBlock : Drawable
                 continue;
             }
 
-            using var transform = context.PushTransform(run.Transform);
-            ReadOnlySpan<Geometry.Resource> geometries = text.ToGeometries();
-            for (int i = 0; i < geometries.Length; i++)
+            using (context.PushTransform(run.Transform))
             {
-                DrawSplitGlyph(context, text, geometries[i], i, fill, pen, parts.CreateTag(occurrence, run.Glyphs[i]));
+                ReadOnlySpan<Geometry.Resource> geometries = text.ToGeometries();
+                for (int i = 0; i < geometries.Length; i++)
+                {
+                    DrawSplitGlyph(context, text, geometries[i], i, fill, pen, parts.CreateTag(occurrence, run.Glyphs[i]));
+                }
+            }
+
+            // The annotation is not a split character itself; it is drawn whole at the absolute
+            // transform the layout reserved for it, in the same paint pass as its basis run.
+            if (run.RubyTransform is { } rubyTransform && text.GetRubyText() is { } ruby)
+            {
+                using var rubyTransformScope = context.PushTransform(rubyTransform);
+                context.DrawText(ruby, fill, pen);
             }
         }
     }
@@ -275,7 +335,48 @@ public partial class TextBlock : Drawable
         };
     }
 
-    internal static Size MeasureLine(Span<FormattedText> items)
+    // A positive LineHeight multiplies the natural line height; 0 (and any non-finite value) is
+    // auto, i.e. a multiplier of 1, so default layouts are unchanged. The ruby strip reserved
+    // above the basis text is not multiplied: it is the annotation's own height plus a gap.
+    internal static float GetLineHeightMultiplier(float lineHeight)
+        => lineHeight > 0 && float.IsFinite(lineHeight) ? lineHeight : 1f;
+
+    internal static float GetEffectiveLineHeight(float naturalHeight, float rubyExtra, float lineHeight)
+        => naturalHeight * GetLineHeightMultiplier(lineHeight) + rubyExtra;
+
+    internal static float GetRubyGap(float baseSize) => baseSize * 0.1f;
+
+    // The extra height a run's annotation reserves above its basis text: the annotation's natural
+    // height at half size plus a small gap below it. Zero for runs without an annotation.
+    internal static float GetRubyExtra(FormattedText item)
+    {
+        if (item.GetRubyText() is not { } ruby)
+            return 0;
+
+        FontMetrics metrics = ruby.Metrics;
+        return metrics.Leading + metrics.Descent - metrics.Ascent + GetRubyGap(item.Size);
+    }
+
+    internal static float GetLineRubyExtra(Span<FormattedText> items)
+    {
+        float extra = 0;
+        foreach (FormattedText item in items)
+        {
+            if (item.Text.Length > 0)
+                extra = MathF.Max(extra, GetRubyExtra(item));
+        }
+
+        return extra;
+    }
+
+    // The width a run reserves in its line: its basis width, widened to the annotation's width
+    // when the annotation is wider (the basis then stays centred under it).
+    internal static float GetSegmentWidth(FormattedText item)
+        => MathF.Max(item.Bounds.Width, item.GetRubyText()?.Bounds.Width ?? 0);
+
+    internal static Size MeasureLine(Span<FormattedText> items) => MeasureLine(items, 0);
+
+    internal static Size MeasureLine(Span<FormattedText> items, float lineHeight)
     {
         float width = 0;
         float height = 0;
@@ -284,15 +385,14 @@ public partial class TextBlock : Drawable
         {
             if (item.Text.Length > 0)
             {
-                Rect bounds = item.Bounds;
-                width += bounds.Width;
+                width += GetSegmentWidth(item);
                 width += item.Spacing;
 
                 height = MathF.Max(item.Metrics.Leading + item.Metrics.Descent - item.Metrics.Ascent, height);
             }
         }
 
-        return new Size(width, height);
+        return new Size(width, GetEffectiveLineHeight(height, GetLineRubyExtra(items), lineHeight));
     }
 
     internal static float MinAscent(Span<FormattedText> items)
@@ -313,6 +413,7 @@ public partial class TextBlock : Drawable
         private TextElements? _elements;
         private VerticalTextLayout? _verticalLayout;
         private TextPartLayout? _textPartLayout;
+        private float _textPartLayoutLineHeight;
         private int _textPartLayoutRevision;
         private long _textPartFontRevision;
         private Dictionary<(SKTypeface Typeface, string Cluster), bool>? _verticalAlternates;
@@ -323,7 +424,7 @@ public partial class TextBlock : Drawable
         internal VerticalTextLayout GetVerticalLayout()
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            return _verticalLayout ??= new VerticalTextLayout(GetTextElements(), _verticalAlternates ??= []);
+            return _verticalLayout ??= new VerticalTextLayout(GetTextElements(), _verticalAlternates ??= [], LineHeight);
         }
 
         internal TextPartLayout GetTextPartLayout()
@@ -332,7 +433,8 @@ public partial class TextBlock : Drawable
             long fontRevision = _fonts?.Revision ?? 0;
             // FormattedText can reshape on a font revision before the drawable reconciles again.
             if (_textPartLayout is { } layout && layout.WritingMode == WritingMode
-                && layout.Positions.Alignment == TextAlignment && _textPartFontRevision == fontRevision)
+                && layout.Positions.Alignment == TextAlignment && _textPartFontRevision == fontRevision
+                && _textPartLayoutLineHeight.Equals(LineHeight))
                 return layout;
 
             VerticalTextLayout? vertical = WritingMode == Media.WritingMode.VerticalRl ? GetVerticalLayout() : null;
@@ -340,7 +442,8 @@ public partial class TextBlock : Drawable
                 ? MeasureCore(Graphics.Size.Infinity).Width
                 : 0;
             layout = TextPartLayout.Create(
-                GetTextElements(), vertical, WritingMode, TextAlignment, width, ++_textPartLayoutRevision);
+                GetTextElements(), vertical, WritingMode, TextAlignment, width, ++_textPartLayoutRevision, LineHeight);
+            _textPartLayoutLineHeight = LineHeight;
             _textPartFontRevision = fontRevision;
             return _textPartLayout = layout;
         }
@@ -371,6 +474,8 @@ public partial class TextBlock : Drawable
 
         public Media.TextAutoFit AutoFit { get; private set; }
 
+        public float LineHeight { get; private set; }
+
         // The scale applied by AutoFit to the most recent layout; 1 when no fitting ran. The
         // laid-out runs already carry the scaled sizes, so this only reports the fit result.
         internal float EffectiveScale { get; private set; } = 1f;
@@ -393,7 +498,7 @@ public partial class TextBlock : Drawable
 
             foreach (Span<FormattedText> line in elements.Lines)
             {
-                Size bounds = MeasureLine(line);
+                Size bounds = MeasureLine(line, LineHeight);
                 width = MathF.Max(bounds.Width, width);
                 height += bounds.Height;
             }
@@ -478,7 +583,7 @@ public partial class TextBlock : Drawable
                     if (wrapOrFit)
                     {
                         TextWrapLayout.LayoutResult layout = TextWrapLayout.WrapAndFit(
-                            fonts, rawElements, MaxWidth, MaxHeight, MaxLines, TextWrapping, AutoFit);
+                            fonts, rawElements, MaxWidth, MaxHeight, MaxLines, TextWrapping, AutoFit, LineHeight);
                         EffectiveScale = layout.Scale;
                         rawElements = layout.Elements;
                     }
@@ -603,6 +708,13 @@ public partial class TextBlock : Drawable
             if (AutoFit != autoFit)
             {
                 AutoFit = autoFit;
+                _isDirty = true;
+            }
+
+            var lineHeight = context.Get(obj.LineHeight);
+            if (!LineHeight.Equals(lineHeight))
+            {
+                LineHeight = lineHeight;
                 _isDirty = true;
             }
 

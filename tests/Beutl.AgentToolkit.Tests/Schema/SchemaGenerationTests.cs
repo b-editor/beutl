@@ -1196,6 +1196,30 @@ public sealed class SchemaGenerationTests
     }
 
     [Test]
+    public void TextBlock_line_height_and_ruby_text_are_described()
+    {
+        var generator = new SchemaGenerator(_library);
+        CapabilitySchema schema = generator.Generate(typeFilter: nameof(TextBlock));
+        TypeDescriptor textBlock = schema.Types.Single(type => type.Type == typeof(TextBlock).FullName);
+        PropertyDescriptor Property(string name) =>
+            textBlock.Properties.Single(property => property.Name == name);
+
+        Assert.Multiple(() =>
+        {
+            PropertyDescriptor lineHeight = Property(nameof(TextBlock.LineHeight));
+            Assert.That(lineHeight.Default, Is.EqualTo(0f));
+            Assert.That(lineHeight.Animatable, Is.True);
+            Assert.That(lineHeight.Range?.Minimum, Is.EqualTo(0d));
+            Assert.That(lineHeight.UsageHint,
+                Does.Contain("multiplier").And.Contain("1.5").And.Contain("auto").And.Contain("not pixels"));
+
+            PropertyDescriptor text = Property(nameof(TextBlock.Text));
+            Assert.That(text.UsageHint,
+                Does.Contain("<ruby=").And.Contain("Furigana").And.Contain("half its size"));
+        });
+    }
+
+    [Test]
     public void Grain_recipe_uses_the_film_grain_effect_instead_of_a_shader()
     {
         var generator = new SchemaGenerator(_library);

@@ -432,6 +432,14 @@ public sealed partial class SchemaGenerator
         {
             hints.Add("ShrinkToFit scales the effective font size down (never up; rich-text <size> runs keep their proportions) until the wrapped text fits every positive bound among MaxWidth, MaxHeight and MaxLines, clamped so the largest run stays at least 1px. None (the default) disables fitting. Combine with MaxWidth plus TextWrapping=Wrap for subtitles/templates that must stay inside a box.");
         }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.LineHeight))
+        {
+            hints.Add("Line height as a multiplier of each line's natural height (the font's leading + descent - ascent), not pixels: 0 (the default) means auto/natural spacing, 1.0 is equivalent to auto for plain lines, 1.5 gives 150% spacing between baselines and 0.8 tightens to 80%. In vertical writing it scales the advance between columns instead. A <ruby> annotation's strip is always reserved in full inside its line on top of the multiplied basis height. Animatable, so line spacing can grow or tighten over time; AutoFit height fitting accounts for it.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.Text))
+        {
+            hints.Add("Rich text supports tags such as <b>, <i>, <size=48>, <#ff0000> and <noparse>. Furigana uses <ruby=ふりがな>漢字</ruby> (quotes around the annotation are optional): the annotation renders centered above the basis text at half its size in horizontal writing, or to the right of it in vertical writing, and the line reserves room for it so it never clips. A malformed or unclosed <ruby> tag degrades to plain basis text.");
+        }
 
         if (type == typeof(FontWeight))
         {

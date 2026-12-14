@@ -33,6 +33,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     private float _spacing = 0;
     private TextRunOrientation _orientation;
     private StringSpan _text = StringSpan.Empty;
+    private string? _rubyText;
+    private FormattedText? _ruby;
     private FontMetrics _metrics = default;
     private Rect _bounds = default;
     private Rect _actualBounds;
@@ -82,6 +84,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         if (IsDisposed) return;
 
         _scaledCache.Dispose();
+        _ruby?.Dispose();
+        _ruby = null;
         ClearNonOutlineGlyphs();
         (_textBlob, _fillPath, _strokePath).DisposeAll();
         foreach (Geometry.Resource? resource in _pathList)
@@ -226,6 +230,59 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
             SetProperty(ref _text, value, invalidateFontRuns: true);
         }
+    }
+
+    /// <summary>
+    /// Furigana (ruby) annotation for <see cref="Text"/>, rendered by the text layout at half
+    /// <see cref="Size"/> — centered above the run horizontally, or to its right in vertical text.
+    /// Null or empty (the default) means no annotation; layout and bounds are then exactly the
+    /// unannotated run's. Read the owned annotation run through <see cref="GetRubyText"/> rather
+    /// than measuring this run's own <see cref="Bounds"/>, which always describe the basis text only.
+    /// </summary>
+    public string? RubyText
+    {
+        get => _rubyText;
+        set
+        {
+            // An annotation is a single strip of small text; a newline inside it would break the
+            // line it annotates, so it degrades to a space instead of throwing like Text does.
+            string? sanitized = value?.Replace('\r', ' ').Replace('\n', ' ');
+            if (SetProperty(ref _rubyText, sanitized))
+            {
+                _ruby?.Dispose();
+                _ruby = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The annotation run owned by this text (at half <see cref="Size"/> and half <see cref="Spacing"/>,
+    /// with this run's font, paint and orientation), or null when <see cref="RubyText"/> is empty.
+    /// The returned run stays valid until this run is disposed or its font, size, paint or annotation
+    /// changes; callers must not dispose it.
+    /// </summary>
+    internal FormattedText? GetRubyText()
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (string.IsNullOrEmpty(_rubyText))
+            return null;
+
+        _ruby ??= new FormattedText(Fonts);
+        _ruby.Weight = Weight;
+        _ruby.Style = Style;
+        _ruby.Font = Font;
+        _ruby.FontFeatures = FontFeatures;
+        _ruby.FontVariationSettings = FontVariationSettings;
+        _ruby.FontWeightValue = FontWeightValue;
+        _ruby.FontWidthValue = FontWidthValue;
+        _ruby.Size = Size * 0.5f;
+        _ruby.Spacing = Spacing * 0.5f;
+        _ruby.Orientation = Orientation;
+        _ruby.Text = new StringSpan(_rubyText, 0, _rubyText.Length);
+        _ruby.Brush = Brush;
+        _ruby.Pen = Pen;
+
+        return _ruby;
     }
 
     public bool BeginOnNewLine { get; set; } = false;
@@ -466,6 +523,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 FontWidthValue = FontWidthValue,
                 Size = Size,
                 Text = Text,
+                RubyText = _rubyText,
                 Brush = Brush,
                 Pen = Pen,
                 _shapedGlyph = entry.Glyph,
@@ -958,6 +1016,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                && Orientation == other?.Orientation
                && Spacing == other?.Spacing
                && Text.Equals(other?.Text)
+               && _rubyText == other?._rubyText
                && BeginOnNewLine == other?.BeginOnNewLine
                && _shapedGlyph == other?._shapedGlyph
                && EqualityComparer<Brush.Resource>.Default.Equals(Brush, other?.Brush)
@@ -979,6 +1038,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         hash.Add(Spacing);
         hash.Add(Orientation);
         hash.Add(Text);
+        hash.Add(_rubyText);
         hash.Add(BeginOnNewLine);
         hash.Add(_shapedGlyph);
         hash.Add(Brush);

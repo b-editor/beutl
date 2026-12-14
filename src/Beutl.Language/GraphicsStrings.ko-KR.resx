@@ -1121,6 +1121,9 @@
   <data name="TextBlock_AutoFit" xml:space="preserve">
     <value>Auto fit</value>
   </data>
+  <data name="TextBlock_LineHeight" xml:space="preserve">
+    <value>Line height</value>
+  </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>크기</value>
   </data>

@@ -117,6 +117,10 @@ public static class FormattedTextParser
         {
             return TagType.SingleLine;
         }
+        else if (name.SequenceEqual("ruby") || name.SequenceEqual("rt"))
+        {
+            return TagType.Ruby;
+        }
         else if (name.StartsWith("#", StringComparison.Ordinal))
         {
             return TagType.ColorHash;
@@ -295,6 +299,28 @@ public static class FormattedTextParser
             return false;
         }
 
+        /// <summary>
+        /// Gets the furigana (ruby) annotation of a <c>&lt;ruby=annotation&gt;basis&lt;/ruby&gt;</c> tag.
+        /// The annotation is the text after the first <c>=</c>, with surrounding quotes removed; it may
+        /// itself contain <c>=</c> characters. Returns false for other tags and for an empty annotation,
+        /// so a malformed <c>&lt;ruby&gt;</c> or <c>&lt;ruby=&gt;</c> degrades to plain basis text.
+        /// </summary>
+        public bool TryGetRuby([NotNullWhen(true)] out string? ruby)
+        {
+            if (Type is TagType.Ruby)
+            {
+                ReadOnlySpan<char> str = RemoveQuotation(Value);
+                if (!str.IsEmpty && !str.IsWhiteSpace())
+                {
+                    ruby = str.ToString().Replace('\r', ' ').Replace('\n', ' ');
+                    return true;
+                }
+            }
+
+            ruby = null;
+            return false;
+        }
+
         public bool TryGetSize(out float size)
         {
             if (Type is TagType.Size &&
@@ -415,6 +441,7 @@ public static class FormattedTextParser
         FontStyle,
         FontStyleItalic,
         NoParse,
-        SingleLine
+        SingleLine,
+        Ruby
     }
 }

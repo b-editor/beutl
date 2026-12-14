@@ -8,27 +8,38 @@ namespace Beutl.Media.TextFormatting;
 // Owns the oriented runs; both measurement and rendering consume this layout.
 internal sealed class VerticalTextLayout : IDisposable
 {
-    internal sealed record Run(FormattedText Text, float Offset)
+    // Lateral shifts the run right from the column's reserved centre: a column carrying ruby
+    // reserves a strip to the right of its basis strip, so the basis runs shift left by half the
+    // strip and the ruby runs (drawn from the basis run's annotation) sit at BaseWidth / 2.
+    internal sealed record Run(FormattedText Text, float Offset, float Lateral = 0)
     {
         public bool Sideways => Text.Orientation == TextRunOrientation.Sideways;
     }
-    internal sealed record Column(List<Run> Runs, float Width, float Height);
+
+    // Width is the full reserved advance (basis strip scaled by the line-height multiplier, plus
+    // any ruby strip); BaseWidth is the basis strip alone, so callers can place the ruby strip.
+    internal sealed record Column(List<Run> Runs, float Width, float Height, float BaseWidth);
     public List<Column> Columns { get; } = [];
     public Size Size { get; private set; }
 
-    public VerticalTextLayout(TextElements elements, Dictionary<(SKTypeface Typeface, string Cluster), bool> alternates)
+    public VerticalTextLayout(TextElements elements, Dictionary<(SKTypeface Typeface, string Cluster), bool> alternates, float lineHeight = 0)
     {
         var shapers = new Dictionary<SKTypeface, TextShaper>();
         try
         {
+            // LineHeight is a multiplier on the natural column advance (which is the font's line
+            // height): 0 (the default) is auto, so columns keep their natural width exactly.
+            float columnMultiplier = lineHeight > 0 && float.IsFinite(lineHeight) ? lineHeight : 1f;
             FormattedText? lastSource = null;
             foreach (Span<FormattedText> line in elements.Lines)
             {
                 var runs = new List<Run>();
                 // Register ownership before shaping so a failed measurement releases all runs.
-                Columns.Add(new Column(runs, 0, 0));
+                Columns.Add(new Column(runs, 0, 0, 0));
                 float height = 0;
                 float width = 0;
+                float rubyStrip = 0;
+                float rubyBottom = 0;
                 foreach (FormattedText source in line)
                 {
                     lastSource = source;
@@ -47,19 +58,32 @@ internal sealed class VerticalTextLayout : IDisposable
                             || (orientation == 2 && !HasVerticalAlternate(source, font, cluster, alternates, shapers));
                         if (previousSideways is { } previous && previous != sideways)
                         {
-                            AddRun(source, source.Text.Slice(start, enumerator.ElementIndex - start), previous);
+                            AddRun(source, source.Text.Slice(start, enumerator.ElementIndex - start), previous, start == 0);
                             start = enumerator.ElementIndex;
                         }
                         previousSideways = sideways;
                     }
                     if (previousSideways is { } last)
-                        AddRun(source, source.Text.Slice(start), last);
+                        AddRun(source, source.Text.Slice(start), last, start == 0);
                 }
-                Columns[^1] = new Column(runs, width, height);
-                Size = new Size(Size.Width + width, MathF.Max(Size.Height, height));
+
+                // The basis strip advances by the line-height multiplier; the ruby strip (to the
+                // right of the basis) is reserved in full on top of it. Basis runs shift left by
+                // half the strip so the reserved column stays centred on both strips.
+                float baseWidth = width * columnMultiplier;
+                float totalWidth = baseWidth + rubyStrip;
+                float columnHeight = MathF.Max(height, rubyBottom);
+                if (rubyStrip > 0)
+                {
+                    for (int i = 0; i < runs.Count; i++)
+                        runs[i] = runs[i] with { Lateral = -rubyStrip / 2 };
+                }
+
+                Columns[^1] = new Column(runs, totalWidth, columnHeight, baseWidth);
+                Size = new Size(Size.Width + totalWidth, MathF.Max(Size.Height, columnHeight));
 
                 // Keep each oriented run's slice of the original text.
-                void AddRun(FormattedText source, StringSpan text, bool sideways)
+                void AddRun(FormattedText source, StringSpan text, bool sideways, bool includeRuby)
                 {
                     var formatted = new FormattedText(source.Fonts)
                     {
@@ -75,20 +99,34 @@ internal sealed class VerticalTextLayout : IDisposable
                         Spacing = source.Spacing,
                         Brush = source.Brush,
                         Pen = source.Pen,
+                        RubyText = includeRuby ? source.RubyText : null,
                         Orientation = sideways ? TextRunOrientation.Sideways : TextRunOrientation.Upright,
                     };
-                    runs.Add(new Run(formatted, height + source.Spacing / 2));
+                    float runOffset = height + source.Spacing / 2;
+                    runs.Add(new Run(formatted, runOffset));
                     Rect bounds = formatted.Bounds;
-                    height += (sideways ? bounds.Width : bounds.Height) + source.Spacing;
+                    float along = sideways ? bounds.Width : bounds.Height;
+                    height += along + source.Spacing;
                     width = MathF.Max(width, MeasureColumnWidth(formatted.Size, formatted.Metrics));
+
+                    // The annotation rides only on the source run's first oriented slice; it is
+                    // centred along that slice in a strip reserved to the right of the column.
+                    if (formatted.GetRubyText() is { } ruby)
+                    {
+                        float rubyAlong = sideways ? ruby.Bounds.Width : ruby.Bounds.Height;
+                        float rubyOffset = runOffset + MathF.Max(0, (along - rubyAlong) / 2);
+                        rubyBottom = MathF.Max(rubyBottom, rubyOffset + rubyAlong);
+                        rubyStrip = MathF.Max(rubyStrip,
+                            MeasureColumnWidth(ruby.Size, ruby.Metrics) + formatted.Size * 0.1f);
+                    }
                 }
             }
             // The shared line enumerator omits the final empty line after a trailing newline.
             if (lastSource is not null && elements[^1] is { IgnoreLineBreaks: false } lastElement
                 && (lastElement.Text.EndsWith('\n') || lastElement.Text.EndsWith('\r')))
             {
-                float width = MeasureEmptyColumn(lastSource);
-                Columns.Add(new Column([], width, 0));
+                float width = MeasureEmptyColumn(lastSource) * columnMultiplier;
+                Columns.Add(new Column([], width, 0, width));
                 Size = new Size(Size.Width + width, Size.Height);
             }
         }
@@ -117,10 +155,10 @@ internal sealed class VerticalTextLayout : IDisposable
     internal static Matrix GetTransform(Run run, float center, float top)
     {
         if (!run.Sideways)
-            return Matrix.CreateTranslation(center, top + run.Offset);
+            return Matrix.CreateTranslation(center + run.Lateral, top + run.Offset);
         FontMetrics metrics = run.Text.Metrics;
         return Matrix.CreateRotation(MathF.PI / 2)
-            * Matrix.CreateTranslation(center + (metrics.Ascent + metrics.Descent) / 2, top + run.Offset);
+            * Matrix.CreateTranslation(center + run.Lateral + (metrics.Ascent + metrics.Descent) / 2, top + run.Offset);
     }
 
     private static bool HasVerticalAlternate(FormattedText source, SKFont font, string cluster,

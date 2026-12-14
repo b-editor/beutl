@@ -19,7 +19,9 @@ internal sealed class TextPartPositions(TextPartPlacement[] characters, TextAlig
 
 internal sealed class TextPartLayout
 {
-    internal readonly record struct Run(FormattedText Text, Matrix Transform, TextPartIndices[] Glyphs);
+    // RubyTransform is the absolute transform of the run's ruby annotation, drawn whole beside
+    // the split glyphs; null when the run has no annotation.
+    internal readonly record struct Run(FormattedText Text, Matrix Transform, TextPartIndices[] Glyphs, Matrix? RubyTransform = null);
 
     private TextPartLayout(
         List<Run> runs, TextPartPositions positions, TextPartCounts counts, WritingMode writingMode, int revision)
@@ -46,7 +48,7 @@ internal sealed class TextPartLayout
 
     public static TextPartLayout Create(
         TextElements elements, VerticalTextLayout? verticalLayout, WritingMode writingMode,
-        TextAlignment alignment, float width, int revision)
+        TextAlignment alignment, float width, int revision, float lineHeight = 0)
     {
         var runs = new List<Run>();
         var characters = new List<TextPartPlacement>();
@@ -59,8 +61,8 @@ internal sealed class TextPartLayout
             float firstBaseline = 0;
             foreach (Span<FormattedText> line in elements.Lines)
             {
-                Size lineSize = TextBlock.MeasureLine(line);
-                float baseline = bottom - TextBlock.MinAscent(line);
+                Size lineSize = TextBlock.MeasureLine(line, lineHeight);
+                float baseline = bottom + TextBlock.GetLineRubyExtra(line) - TextBlock.MinAscent(line);
                 if (lines == 0)
                     firstBaseline = baseline;
                 float alignmentOffset = TextBlock.GetLineOffset(alignment, width, lineSize.Width);
@@ -73,9 +75,19 @@ internal sealed class TextPartLayout
                         continue;
 
                     float spacing = run.Spacing / 2;
-                    Matrix transform = Matrix.CreateTranslation(right + spacing, baseline);
-                    AddRun(run, transform, advance + spacing, lineSize.Width, baseline - firstBaseline, ref word);
-                    float runWidth = run.Bounds.Width + run.Spacing;
+                    float segmentWidth = TextBlock.GetSegmentWidth(run);
+                    float baseShift = (segmentWidth - run.Bounds.Width) / 2;
+                    Matrix transform = Matrix.CreateTranslation(right + spacing + baseShift, baseline);
+                    Matrix? rubyTransform = null;
+                    if (run.GetRubyText() is { } ruby)
+                    {
+                        float rubyX = right + spacing + (segmentWidth - ruby.Bounds.Width) / 2;
+                        float rubyY = baseline + run.Metrics.Ascent - TextBlock.GetRubyGap(run.Size) - ruby.Metrics.Descent;
+                        rubyTransform = Matrix.CreateTranslation(rubyX, rubyY);
+                    }
+
+                    AddRun(run, transform, advance + spacing + baseShift, lineSize.Width, baseline - firstBaseline, ref word, rubyTransform);
+                    float runWidth = segmentWidth + run.Spacing;
                     right += runWidth;
                     advance += runWidth;
                 }
@@ -97,7 +109,17 @@ internal sealed class TextPartLayout
                 foreach (VerticalTextLayout.Run run in column.Runs)
                 {
                     Matrix transform = VerticalTextLayout.GetTransform(run, center, top);
-                    AddRun(run.Text, transform, run.Offset, column.Height, firstCenter - center, ref word);
+                    Matrix? rubyTransform = null;
+                    if (run.Text.GetRubyText() is { } ruby)
+                    {
+                        float baseAlong = run.Sideways ? run.Text.Bounds.Width : run.Text.Bounds.Height;
+                        float rubyAlong = run.Sideways ? ruby.Bounds.Width : ruby.Bounds.Height;
+                        var rubyRun = new VerticalTextLayout.Run(ruby,
+                            run.Offset + MathF.Max(0, (baseAlong - rubyAlong) / 2), column.BaseWidth / 2);
+                        rubyTransform = VerticalTextLayout.GetTransform(rubyRun, center, top);
+                    }
+
+                    AddRun(run.Text, transform, run.Offset, column.Height, firstCenter - center, ref word, rubyTransform);
                 }
                 right -= column.Width;
                 lines++;
@@ -107,7 +129,7 @@ internal sealed class TextPartLayout
         return new TextPartLayout(runs, new TextPartPositions(characters.ToArray(), alignment),
             new TextPartCounts(characters.Count, words, lines), writingMode, revision);
 
-        void AddRun(FormattedText run, Matrix transform, float advance, float lineLength, float lineOffset, ref int word)
+        void AddRun(FormattedText run, Matrix transform, float advance, float lineLength, float lineOffset, ref int word, Matrix? rubyTransform = null)
         {
             ReadOnlySpan<char> text = run.Text.AsSpan();
             ReadOnlySpan<FormattedText.GlyphPart> glyphs = run.GetGlyphParts();
@@ -146,7 +168,7 @@ internal sealed class TextPartLayout
             var glyphIndices = new TextPartIndices[glyphs.Length];
             for (int i = 0; i < glyphs.Length; i++)
                 glyphIndices[i] = sourceIndices[glyphs[i].Cluster];
-            runs.Add(new Run(run, transform, glyphIndices));
+            runs.Add(new Run(run, transform, glyphIndices, rubyTransform));
         }
     }
 }

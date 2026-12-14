@@ -29,6 +29,13 @@ public class TextElement
 
     public string Text { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Furigana (ruby) annotation drawn centered above (horizontal) or to the right of (vertical)
+    /// <see cref="Text"/> at half its size, from a <c>&lt;ruby=annotation&gt;basis&lt;/ruby&gt;</c> tag.
+    /// Null or empty (the default) means the run has no annotation and lays out exactly as before.
+    /// </summary>
+    public string? RubyText { get; set; }
+
     public Brush.Resource? Brush { get; set; }
 
     public Pen.Resource? Pen { get; set; }
@@ -115,6 +122,7 @@ public class TextElement
         text.Size = Size;
         text.Spacing = Spacing;
         text.Text = s;
+        text.RubyText = RubyText;
         text.Brush = Brush;
         text.Pen = Pen;
     }

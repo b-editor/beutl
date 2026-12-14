@@ -26,7 +26,8 @@ internal static class TextWrapLayout
         float Spacing,
         Brush.Resource? Brush,
         Pen.Resource? Pen,
-        string Text);
+        string Text,
+        string? RubyText);
 
     private readonly record struct Segment(int Run, int Start, int End);
 
@@ -34,7 +35,7 @@ internal static class TextWrapLayout
 
     public static LayoutResult WrapAndFit(
         FontManager fonts, TextElement[] raw, float maxWidth, float maxHeight, int maxLines,
-        TextWrapping wrapping, TextAutoFit autoFit)
+        TextWrapping wrapping, TextAutoFit autoFit, float lineHeight = 0)
     {
         List<List<RunDesc>> paragraphs = ExtractParagraphs(fonts, raw, out bool trailingNewline);
         if (paragraphs.Count == 0)
@@ -48,7 +49,7 @@ internal static class TextWrapLayout
 
         Trial Evaluate(float scale)
         {
-            var trial = new Trial(fonts, paragraphs, scale, effectiveWidth, effectiveMode);
+            var trial = new Trial(fonts, paragraphs, scale, effectiveWidth, effectiveMode, lineHeight);
             trial.Compute();
             return trial;
         }
@@ -112,7 +113,7 @@ internal static class TextWrapLayout
                 paragraph.Add(new RunDesc(
                     item.Font, item.Style, item.Weight, item.FontFeatures, item.FontVariationSettings,
                     item.FontWeightValue, item.FontWidthValue, item.Size, item.Spacing, item.Brush, item.Pen,
-                    item.Text.ToString()));
+                    item.Text.ToString(), item.RubyText));
             }
 
             paragraphs.Add(paragraph);
@@ -135,7 +136,7 @@ internal static class TextWrapLayout
                 List<Segment> line = lines[l];
                 if (line.Count == 0)
                 {
-                    elements.Add(CreateElement(paragraphs[p][0], scale, breakAfter ? "\n" : string.Empty));
+                    elements.Add(CreateElement(paragraphs[p][0], scale, breakAfter ? "\n" : string.Empty, includeRuby: false));
                     continue;
                 }
 
@@ -146,7 +147,9 @@ internal static class TextWrapLayout
                     string text = desc.Text.Substring(segment.Start, segment.End - segment.Start);
                     if (s == line.Count - 1 && breakAfter)
                         text += "\n";
-                    elements.Add(CreateElement(desc, scale, text));
+                    // The annotation belongs to the whole basis run, so only its first segment
+                    // (the one starting at the run's first character) carries it after a break.
+                    elements.Add(CreateElement(desc, scale, text, includeRuby: segment.Start == 0));
                 }
             }
         }
@@ -154,7 +157,7 @@ internal static class TextWrapLayout
         return elements.ToArray();
     }
 
-    private static TextElement CreateElement(RunDesc desc, float scale, string text)
+    private static TextElement CreateElement(RunDesc desc, float scale, string text, bool includeRuby)
     {
         return new TextElement
         {
@@ -171,13 +174,14 @@ internal static class TextWrapLayout
             Brush = desc.Brush,
             Pen = desc.Pen,
             IgnoreLineBreaks = false,
+            RubyText = includeRuby ? desc.RubyText : null,
         };
     }
 
     private sealed class Trial(
-        FontManager fonts, List<List<RunDesc>> paragraphs, float scale, float maxWidth, TextWrapping mode)
+        FontManager fonts, List<List<RunDesc>> paragraphs, float scale, float maxWidth, TextWrapping mode, float lineHeight)
     {
-        private readonly Dictionary<(int Paragraph, int Run, int Start, int Length), (float Width, float Height)> _cache = [];
+        private readonly Dictionary<(int Paragraph, int Run, int Start, int Length), (float Width, float Height, float RubyExtra)> _cache = [];
 
         public List<List<List<Segment>>> Lines { get; } = [];
 
@@ -197,7 +201,8 @@ internal static class TextWrapLayout
                 {
                     LineCount++;
                     width = MathF.Max(width, SegmentsWidth(p, line));
-                    height += SegmentsHeight(p, line);
+                    (float baseHeight, float rubyExtra) = SegmentsHeight(p, line);
+                    height += TextBlock.GetEffectiveLineHeight(baseHeight, rubyExtra, lineHeight);
                 }
             }
 
@@ -205,17 +210,20 @@ internal static class TextWrapLayout
         }
 
         // Bounds.Width and the metrics do not depend on paint, so measuring runs carry neither
-        // brush nor pen. Width matches TextBlock.MeasureLine: bounds plus one spacing per run.
-        private (float Width, float Height) Measure(int paragraph, int run, int start, int length)
+        // brush nor pen. Width matches TextBlock.MeasureLine: the wider of basis and annotation
+        // (the annotation only on the segment starting the run, mirroring BuildElements) plus
+        // one spacing per run.
+        private (float Width, float Height, float RubyExtra) Measure(int paragraph, int run, int start, int length)
         {
             if (length <= 0)
-                return (0, 0);
+                return (0, 0, 0);
 
             var key = (paragraph, run, start, length);
             if (_cache.TryGetValue(key, out var cached))
                 return cached;
 
             RunDesc desc = paragraphs[paragraph][run];
+            bool includeRuby = start == 0 && !string.IsNullOrEmpty(desc.RubyText);
             using var text = new FormattedText(fonts)
             {
                 Font = desc.Font,
@@ -228,10 +236,22 @@ internal static class TextWrapLayout
                 Size = desc.Size * scale,
                 Spacing = desc.Spacing * scale,
                 Text = desc.Text.Substring(start, length),
+                RubyText = includeRuby ? desc.RubyText : null,
             };
+            float rubyWidth = 0;
+            float rubyExtra = 0;
+            if (includeRuby && text.GetRubyText() is { } ruby)
+            {
+                rubyWidth = ruby.Bounds.Width;
+                FontMetrics rubyMetrics = ruby.Metrics;
+                rubyExtra = rubyMetrics.Leading + rubyMetrics.Descent - rubyMetrics.Ascent
+                    + TextBlock.GetRubyGap(desc.Size * scale);
+            }
+
             var result = (
-                text.Bounds.Width + desc.Spacing * scale,
-                text.Metrics.Leading + text.Metrics.Descent - text.Metrics.Ascent);
+                MathF.Max(text.Bounds.Width, rubyWidth) + desc.Spacing * scale,
+                text.Metrics.Leading + text.Metrics.Descent - text.Metrics.Ascent,
+                rubyExtra);
             _cache[key] = result;
             return result;
         }
@@ -244,16 +264,21 @@ internal static class TextWrapLayout
             return width;
         }
 
-        private float SegmentsHeight(int paragraph, List<Segment> segments)
+        private (float Height, float RubyExtra) SegmentsHeight(int paragraph, List<Segment> segments)
         {
             float height = 0;
+            float rubyExtra = 0;
             foreach (Segment segment in segments)
             {
                 if (segment.End > segment.Start)
-                    height = MathF.Max(height, Measure(paragraph, segment.Run, segment.Start, segment.End - segment.Start).Height);
+                {
+                    var measured = Measure(paragraph, segment.Run, segment.Start, segment.End - segment.Start);
+                    height = MathF.Max(height, measured.Height);
+                    rubyExtra = MathF.Max(rubyExtra, measured.RubyExtra);
+                }
             }
 
-            return height;
+            return (height, rubyExtra);
         }
 
         private List<Atom> BuildAtoms(int paragraph)
