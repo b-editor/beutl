@@ -390,6 +390,35 @@ public sealed class AudioContext : IDisposable
         return AddNode(node);
     }
 
+    // Creates and adds a fade node to the context. The node runs inside the sound's ClipNode, so it
+    // reads clip-local time; `duration` is that clip's duration, anchoring the fade-out to its end.
+    internal FadeNode CreateFadeNode(
+        IProperty<MediaTime> fadeIn, IProperty<MediaTime> fadeOut, IProperty<FadeCurve> curve, MediaTime duration)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(fadeIn);
+        ArgumentNullException.ThrowIfNull(fadeOut);
+        ArgumentNullException.ThrowIfNull(curve);
+        if (duration < MediaTime.Zero)
+            throw new ArgumentOutOfRangeException(nameof(duration), "Duration must be non-negative.");
+
+        if (_previousNodes?.OfType<FadeNode>().FirstOrDefault(n =>
+                ReferenceEquals(n.FadeIn, fadeIn) && ReferenceEquals(n.FadeOut, fadeOut)
+                && ReferenceEquals(n.Curve, curve) && n.Duration == duration) is { } existing)
+        {
+            return AddNode(Reclaim(existing));
+        }
+
+        var node = new FadeNode
+        {
+            FadeIn = fadeIn,
+            FadeOut = fadeOut,
+            Curve = curve,
+            Duration = duration
+        };
+        return AddNode(node);
+    }
+
     /// <summary>
     /// Creates and adds a mixer node to the context.
     /// </summary>

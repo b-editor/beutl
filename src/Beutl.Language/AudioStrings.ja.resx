@@ -43,6 +43,36 @@
   <data name="Sound_Speed" xml:space="preserve">
     <value>スピード</value>
   </data>
+  <data name="Sound_FadeIn" xml:space="preserve">
+    <value>フェードイン</value>
+  </data>
+  <data name="Sound_FadeIn_Description" xml:space="preserve">
+    <value>このサウンドが開始位置で無音からフェードインするまでの時間。0で無効になります。フェードインとフェードアウトの合計がサウンドの長さを超える場合、両方は比例して短縮されます。</value>
+  </data>
+  <data name="Sound_FadeOut" xml:space="preserve">
+    <value>フェードアウト</value>
+  </data>
+  <data name="Sound_FadeOut_Description" xml:space="preserve">
+    <value>このサウンドが終了位置で無音にフェードアウトするまでの時間。0で無効になります。フェードインとフェードアウトの合計がサウンドの長さを超える場合、両方は比例して短縮されます。</value>
+  </data>
+  <data name="Sound_FadeCurve" xml:space="preserve">
+    <value>フェードカーブ</value>
+  </data>
+  <data name="Sound_FadeCurve_Description" xml:space="preserve">
+    <value>フェードインとフェードアウトの形状。等パワー（サイン）はクロスフェードの標準で、線形は直線、対数は序盤で速く立ち上がり、S字は両端で緩やかです。</value>
+  </data>
+  <data name="FadeCurve_EqualPower" xml:space="preserve">
+    <value>等パワー</value>
+  </data>
+  <data name="FadeCurve_Linear" xml:space="preserve">
+    <value>線形</value>
+  </data>
+  <data name="FadeCurve_Logarithmic" xml:space="preserve">
+    <value>対数</value>
+  </data>
+  <data name="FadeCurve_SCurve" xml:space="preserve">
+    <value>S字</value>
+  </data>
   <data name="SoundGroup" xml:space="preserve">
     <value>サウンドグループ</value>
   </data>

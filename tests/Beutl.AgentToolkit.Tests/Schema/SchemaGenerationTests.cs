@@ -8,6 +8,7 @@ using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Audio;
 using Beutl.Audio.Effects;
 using Beutl.Composition;
 using Beutl.Editor.Services;
@@ -73,6 +74,24 @@ public sealed class SchemaGenerationTests
         {
             Assert.That(offset.ValueType, Is.EqualTo(typeof(MediaTime).FullName));
             Assert.That(System.Text.Json.JsonSerializer.Serialize(offset.Default), Is.EqualTo("\"00:00:00\""));
+        });
+    }
+
+    // The declarative clip fades ride the same property schema: durations name MediaTime with a
+    // zero default, and the curve names the FadeCurve enum.
+    [Test]
+    public void Sound_fade_properties_are_in_the_schema()
+    {
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: nameof(SourceSound), includeExamples: false);
+        IReadOnlyList<PropertyDescriptor> properties = schema.Types.Single(type => type.Type == typeof(SourceSound).FullName).Properties;
+        PropertyDescriptor FadeInOf(string name) => properties.Single(property => property.Name == name);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(FadeInOf(nameof(SourceSound.FadeIn)).ValueType, Is.EqualTo(typeof(MediaTime).FullName));
+            Assert.That(FadeInOf(nameof(SourceSound.FadeOut)).ValueType, Is.EqualTo(typeof(MediaTime).FullName));
+            Assert.That(FadeInOf(nameof(SourceSound.FadeCurve)).ValueType, Is.EqualTo(typeof(FadeCurve).FullName));
+            Assert.That(System.Text.Json.JsonSerializer.Serialize(FadeInOf(nameof(SourceSound.FadeIn)).Default), Is.EqualTo("\"00:00:00\""));
         });
     }
 

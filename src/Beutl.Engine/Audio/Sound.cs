@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Animation;
 using Beutl.Audio.Effects;
 using Beutl.Audio.Graph;
 using Beutl.Composition;
@@ -29,6 +30,9 @@ public abstract partial class Sound : EngineObject
         MovePropertyAfter(SurroundPan, Pan);
         MovePropertyAfter(CenterLevel, SurroundPan);
         MovePropertyAfter(LfeLevel, CenterLevel);
+        MovePropertyAfter(FadeIn, Speed);
+        MovePropertyAfter(FadeOut, FadeIn);
+        MovePropertyAfter(FadeCurve, FadeOut);
         Effect.Value = new AudioEffectGroup();
     }
 
@@ -74,8 +78,39 @@ public abstract partial class Sound : EngineObject
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(100f);
 
+    /// <summary>
+    /// Duration of the fade-in applied from silence at this sound's first sample.
+    /// Must be non-negative (negative values are treated as zero); zero disables the fade-in.
+    /// When <see cref="FadeIn"/> + <see cref="FadeOut"/> exceeds this sound's duration, both
+    /// are scaled down proportionally to fit.
+    /// </summary>
+    [Display(Name = nameof(AudioStrings.Sound_FadeIn), Description = nameof(AudioStrings.Sound_FadeIn_Description), ResourceType = typeof(AudioStrings))]
+    [SuppressResourceClassGeneration]
+    public IExpressionProperty<MediaTime> FadeIn { get; } = Property.CreateExpression(MediaTime.Zero);
+
+    /// <summary>
+    /// Duration of the fade-out applied to silence at this sound's last sample.
+    /// Must be non-negative (negative values are treated as zero); zero disables the fade-out.
+    /// When <see cref="FadeIn"/> + <see cref="FadeOut"/> exceeds this sound's duration, both
+    /// are scaled down proportionally to fit.
+    /// </summary>
+    [Display(Name = nameof(AudioStrings.Sound_FadeOut), Description = nameof(AudioStrings.Sound_FadeOut_Description), ResourceType = typeof(AudioStrings))]
+    [SuppressResourceClassGeneration]
+    public IExpressionProperty<MediaTime> FadeOut { get; } = Property.CreateExpression(MediaTime.Zero);
+
+    /// <summary>The envelope shape shared by <see cref="FadeIn"/> and <see cref="FadeOut"/>.</summary>
+    [Display(Name = nameof(AudioStrings.Sound_FadeCurve), Description = nameof(AudioStrings.Sound_FadeCurve_Description), ResourceType = typeof(AudioStrings))]
+    [SuppressResourceClassGeneration]
+    public IExpressionProperty<Beutl.Audio.FadeCurve> FadeCurve { get; } = Property.CreateExpression(Beutl.Audio.FadeCurve.EqualPower);
+
     [Display(Name = nameof(AudioStrings.AudioEffect), ResourceType = typeof(AudioStrings))]
     public IExpressionProperty<AudioEffect?> Effect { get; } = Property.CreateExpression<AudioEffect?>();
+
+    // Whether a FadeNode belongs in the graph at all. Zero (or negative) fades compose no node,
+    // so sounds that never asked for a fade render bit-identically to before.
+    private bool HasFade =>
+        FadeIn.Value > MediaTime.Zero || FadeOut.Value > MediaTime.Zero
+        || AnimationSampler.IsAnimated(FadeIn) || AnimationSampler.IsAnimated(FadeOut);
 
     public virtual void Compose(AudioContext context, Resource resource)
         => ComposeCore(context, resource, previewOffset: null);
@@ -148,7 +183,21 @@ public abstract partial class Sound : EngineObject
         {
             // ClipNodeを作成（EffectがローカルTimeRangeを前提としているため）
             var clipNode = context.CreateClipNode(TimeRange.Value.Start, TimeRange.Value.Duration);
-            context.Connect(currentNode, clipNode);
+            if (HasFade)
+            {
+                // The fade runs inside the clip node, so it sees clip-local time and its edges
+                // stay glued to the clip's first and last samples even when trimmed. Waveform
+                // previews bypass the clip node (includeClipNode: false) and keep their unfaded
+                // source peaks, exactly as they already bypass clip trimming.
+                var fadeNode = context.CreateFadeNode(FadeIn, FadeOut, FadeCurve, TimeRange.Value.Duration);
+                context.Connect(currentNode, fadeNode);
+                context.Connect(fadeNode, clipNode);
+            }
+            else
+            {
+                context.Connect(currentNode, clipNode);
+            }
+
             currentNode = clipNode;
         }
 
