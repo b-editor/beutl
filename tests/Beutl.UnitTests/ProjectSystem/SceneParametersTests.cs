@@ -62,7 +62,7 @@ public class SceneParametersTests
         scene.Parameters.Add(new SceneParameter("tint", SceneParameterValueKind.Color)
             .Bind(brush.Id.Value, "Color").WithDefault(Colors.Red));
         scene.Parameters.Add(new SceneParameter("tabular", SceneParameterValueKind.Bool)
-            .Bind(text.Id.Value, "TabularNumbers").WithDefault(false));
+            .Bind(text.Id.Value, "SplitByCharacters").WithDefault(false));
         scene.Parameters.Add(new SceneParameter("scale", SceneParameterValueKind.Number).WithDefault(2d));
         return new Template(scene, text, rect, brush);
     }
@@ -95,7 +95,7 @@ public class SceneParametersTests
         var rect = frame.Objects.OfType<RectShape.Resource>().Single();
         var brush = rect.Fill as SolidColorBrush.Resource;
         Assert.That(brush, Is.Not.Null);
-        return (text.Text, text.Size, text.TabularNumbers, rect.Width, brush!.Color);
+        return (text.Text, text.Size, text.SplitByCharacters, rect.Width, brush!.Color);
     }
 
     // The compositor owns the resources it reconciled, so assertions run inside its lifetime.
@@ -156,7 +156,7 @@ public class SceneParametersTests
         Assert.Multiple(() =>
         {
             Assert.That(template.Text.Text.Value, Is.EqualTo("Stored"), "Rendering never writes the referenced scene.");
-            Assert.That(template.Text.TabularNumbers.Value, Is.False);
+            Assert.That(template.Text.SplitByCharacters.Value, Is.False);
             Assert.That(template.Rect.Width.Value, Is.EqualTo(10f));
             Assert.That(template.Brush.Color.Value, Is.EqualTo(Colors.Red));
         });
