@@ -1320,12 +1320,14 @@ public sealed partial class CompositionTemplateCatalog
         Palette palette = ResolvePalette(context, offset: 8);
         string title = ReadString(context.ResolvedProps, "title", "Stop scrolling");
         string subtitle = ReadString(context.ResolvedProps, "subtitle", "Here is why this format works");
-        double duration = Math.Max(3.0, context.Metadata.DurationSeconds);
+        double duration = context.Metadata.DurationSeconds;
         TimeSpan fullLength = TimeSpan.FromSeconds(duration);
 
-        double hookEnd = Math.Clamp(duration * 0.22, 1.4, 2.2);
-        double beat1End = Math.Clamp(duration * 0.60, hookEnd + 0.8, duration - 0.8);
-        double payoffStart = Math.Clamp(duration * 0.82, beat1End + 0.4, duration - 0.3);
+        double hookEnd = Math.Min(2.2, duration * 0.25);
+        double beat1End = hookEnd + ((duration - hookEnd) * 0.48);
+        double payoffStart = beat1End + ((duration - beat1End) * 0.55);
+        double beat1Length = beat1End - hookEnd;
+        double beat2Length = duration - beat1End;
 
         List<Element> elements =
         [
@@ -1381,7 +1383,7 @@ public sealed partial class CompositionTemplateCatalog
                 GetTransformChildJson(bandJson, typeof(ScaleTransform)),
                 nameof(ScaleTransform.Scale),
                 (0, 108f, typeof(CubicEaseOut)),
-                (0.32, 100f, typeof(BackEaseOut)));
+                (Math.Min(0.32, hookEnd * 0.5), 100f, typeof(BackEaseOut)));
         }));
 
         Element hookTitle = CreateTimedElement(
@@ -1424,14 +1426,14 @@ public sealed partial class CompositionTemplateCatalog
                 GetTransformChildJson(hookJson, typeof(ScaleTransform)),
                 nameof(ScaleTransform.Scale),
                 (0, 112f, typeof(CubicEaseOut)),
-                (0.28, 100f, typeof(CubicEaseOut)));
+                (Math.Min(0.28, hookEnd * 0.45), 100f, typeof(CubicEaseOut)));
         }));
 
         Element beat1Text = CreateTimedElement(
             "Beat 1 tension turn",
             12,
             TimeSpan.FromSeconds(hookEnd),
-            TimeSpan.FromSeconds(beat1End - hookEnd),
+            TimeSpan.FromSeconds(beat1Length),
             new TextBlock
             {
                 Name = { Value = "Tension beat headline" },
@@ -1466,19 +1468,19 @@ public sealed partial class CompositionTemplateCatalog
                 GetTransformChildJson(beatJson, typeof(TranslateTransform)),
                 nameof(TranslateTransform.Y),
                 (0, -84f, typeof(CubicEaseOut)),
-                (0.32, -120f, typeof(CubicEaseOut)));
+                (Math.Min(0.32, beat1Length * 0.5), -120f, typeof(CubicEaseOut)));
             AddFloatAnimation(
                 beatJson,
                 nameof(Drawable.Opacity),
                 (0, 0f, typeof(CubicEaseOut)),
-                (0.22, 100f, typeof(CubicEaseOut)));
+                (Math.Min(0.22, beat1Length * 0.35), 100f, typeof(CubicEaseOut)));
         }));
 
         Element beat2Text = CreateTimedElement(
             "Beat 2 payoff",
             14,
             TimeSpan.FromSeconds(beat1End),
-            TimeSpan.FromSeconds(duration - beat1End),
+            TimeSpan.FromSeconds(beat2Length),
             new TextBlock
             {
                 Name = { Value = "Payoff beat headline" },
@@ -1513,12 +1515,12 @@ public sealed partial class CompositionTemplateCatalog
                 GetTransformChildJson(beatJson, typeof(TranslateTransform)),
                 nameof(TranslateTransform.Y),
                 (0, -84f, typeof(CubicEaseOut)),
-                (0.32, -120f, typeof(CubicEaseOut)));
+                (Math.Min(0.32, beat2Length * 0.5), -120f, typeof(CubicEaseOut)));
             AddFloatAnimation(
                 beatJson,
                 nameof(Drawable.Opacity),
                 (0, 0f, typeof(CubicEaseOut)),
-                (0.22, 100f, typeof(CubicEaseOut)));
+                (Math.Min(0.22, beat2Length * 0.35), 100f, typeof(CubicEaseOut)));
         }));
 
         float captionY = MathF.Round(context.Metadata.Height * 0.23f);
@@ -1535,7 +1537,7 @@ public sealed partial class CompositionTemplateCatalog
                 cue.Name,
                 30 + i,
                 TimeSpan.FromSeconds(cue.Start),
-                TimeSpan.FromSeconds(Math.Max(0.2, cue.End - cue.Start)),
+                TimeSpan.FromSeconds(cue.End - cue.Start),
                 new TextBlock
                 {
                     Name = { Value = $"Mobile safe caption {i + 1}" },

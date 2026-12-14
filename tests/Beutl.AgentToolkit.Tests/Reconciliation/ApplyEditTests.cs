@@ -901,6 +901,32 @@ public sealed class ApplyEditTests
     }
 
     [Test]
+    public void Shortform_composition_fits_all_beats_and_markers_within_short_duration()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
+            name: "shortform-hook-caption",
+            inputProps: new JsonObject { ["durationSeconds"] = 2 },
+            seed: "short-duration-seed");
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
+
+        double sceneDuration = scene.Duration.Value.ToSeconds();
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.IsSuccess, Is.True, plan.Error?.Message);
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(sceneDuration, Is.EqualTo(2.0).Within(0.01));
+            Assert.That(scene.Children.All(element => element.Start.Value.ToSeconds() < sceneDuration), Is.True);
+            Assert.That(scene.Children.All(element => element.Start.Value.ToSeconds() + element.Length.Value.ToSeconds() <= sceneDuration + 0.01), Is.True);
+            Assert.That(scene.Markers, Has.Count.EqualTo(4));
+            Assert.That(scene.Markers.All(marker => marker.Time.Value.ToSeconds() < sceneDuration), Is.True);
+        });
+    }
+
+    [Test]
     public void Apply_edit_rejects_a_flow_operator_inserted_without_a_preceding_portal_object()
     {
         Scene scene = TestWorkspace.CreateScene();

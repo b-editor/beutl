@@ -9,7 +9,7 @@ Use this skill when turning raw footage, a script, or a concept into a high-rete
 
 ## 1. Lock the beat structure before editing
 
-Before placing clips or styling effects, map the narrative on the timeline with `add_marker` (`scope: "scene"`):
+Before placing clips or styling effects, map the narrative on the timeline with `add_marker` (pass `timeSeconds` and omit `elementId`, `objectId`, and `position` to create a scene timeline marker):
 
 - **Hook (0.0–2.0 s):** Open mid-action with an immediate visual or textual question, unexpected contrast, or proof of stakes. Avoid slow logo intros, throat-clearing preambles, or early product pitches that feel like an ad. If the user has not locked the opening line, propose 3–5 concrete hook options (with visual + spoken/on-screen text) before committing to one.
 - **Tension via "But" and "Therefore":** Connect beats by causality or contrast (*setup -> but complication -> therefore twist/action -> payoff*) rather than flat "and then" lists. Place a scene marker at every beat shift and state the visual change planned there.
