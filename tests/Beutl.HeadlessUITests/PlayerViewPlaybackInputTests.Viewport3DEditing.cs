@@ -57,6 +57,9 @@ public partial class PlayerViewPlaybackInputTests
                 Assert.That(applied, Is.True);
                 Assert.That(cubeA.Position.Value, Is.EqualTo(new Vector3(-50, 25, -10)));
                 Assert.That(cubeB.Position.Value, Is.EqualTo(new Vector3(150, 25, -10)));
+                Assert.That(editor.Player.GizmoHudX.Value, Is.EqualTo(50f).Within(1e-2f));
+                Assert.That(editor.Player.GizmoHudY.Value, Is.EqualTo(25f).Within(1e-2f));
+                Assert.That(editor.Player.GizmoHudZ.Value, Is.EqualTo(-10f).Within(1e-2f));
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(1));
             });
 

@@ -347,7 +347,7 @@ public partial class PlayerViewModel
 
     private Vector3 ComputeCurrentPivotFallback(CompositionContext context)
     {
-        if (_active3DScene is not null && TryGetRenderSelectionContext(_active3DScene, _selected3DObjects, out RenderSelectionSnapshot snapshot))
+        if (_active3DScene is not null && TryGetRenderSelectionContext(_active3DScene, _selected3DObjects, context, out RenderSelectionSnapshot snapshot))
         {
             return snapshot.Pivot;
         }
@@ -403,7 +403,7 @@ public partial class PlayerViewModel
         }
 
         // Multi-select batch transform around shared pivot.
-        if (!TryGetRenderSelectionContext(scene, _selected3DObjects, out RenderSelectionSnapshot snapshot))
+        if (!TryGetRenderSelectionContext(scene, _selected3DObjects, context, out RenderSelectionSnapshot snapshot))
         {
             snapshot = BuildFallbackSelectionSnapshot(context);
         }
@@ -908,9 +908,16 @@ public partial class PlayerViewModel
     private bool TryGetRenderSelectionContext(
         Scene3D scene,
         IReadOnlyList<Object3D> selectedObjects,
+        CompositionContext context,
         out RenderSelectionSnapshot snapshot)
     {
         snapshot = default!;
+        var livePositions = new Dictionary<Object3D, Vector3>(selectedObjects.Count, ReferenceEqualityComparer.Instance);
+        foreach (Object3D obj in selectedObjects)
+        {
+            livePositions[obj] = obj.Position.Evaluate(context);
+        }
+
         try
         {
             RenderSelectionSnapshot? result = RenderThread.Dispatcher.Invoke(() =>
@@ -933,13 +940,13 @@ public partial class PlayerViewModel
                 if (topmost.Count == 0)
                     topmost = matched;
 
-                Vector3 pivot = Renderer3D.ComputeSelectionPivot(sceneResource.Objects, topmost);
                 Object3D.Resource primaryRes = (_primarySelected3DObject is not null
                     ? FindObjectResourceById(sceneResource.Objects, _primarySelected3DObject.Id.Value)
                     : null) ?? topmost[^1];
                 Quaternion gizmoOrientation = Renderer3D.GetWorldOrientation(sceneResource.Objects, primaryRes);
 
                 var items = new List<SelectionTransformItem>(topmost.Count);
+                Vector3 pivotSum = Vector3.Zero;
                 foreach (Object3D.Resource res in topmost)
                 {
                     if (res.GetOriginal() is not Object3D original)
@@ -948,12 +955,22 @@ public partial class PlayerViewModel
                     Vector3 worldPos = Renderer3D.GetWorldPosition(sceneResource.Objects, res);
                     Quaternion worldRot = Renderer3D.GetWorldOrientation(sceneResource.Objects, res);
                     Matrix4x4 parentMat = Renderer3D.GetParentWorldMatrix(sceneResource.Objects, res);
+                    if (livePositions.TryGetValue(original, out Vector3 livePos))
+                    {
+                        worldPos += Vector3.TransformNormal(livePos - res.Position, parentMat);
+                    }
+
                     if (!Matrix4x4.Invert(parentMat, out Matrix4x4 invParentMat))
                         invParentMat = Matrix4x4.Identity;
                     Quaternion parentRot = Renderer3D.GetRotation(parentMat);
                     Quaternion invParentRot = Quaternion.Inverse(parentRot);
                     items.Add(new SelectionTransformItem(original, worldPos, worldRot, invParentMat, invParentRot));
+                    pivotSum += worldPos;
                 }
+
+                Vector3 pivot = items.Count > 0
+                    ? pivotSum / items.Count
+                    : Renderer3D.ComputeSelectionPivot(sceneResource.Objects, topmost);
 
                 return new RenderSelectionSnapshot(pivot, gizmoOrientation, items);
             }, TimeSpan.FromSeconds(5));
