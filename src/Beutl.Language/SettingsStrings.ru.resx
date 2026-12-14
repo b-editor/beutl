@@ -1153,4 +1153,7 @@
     <value>v{0} · Требуется обновление (v{1} или новее)
 {2}</value>
   </data>
+  <data name="Language_RestartMessage" xml:space="preserve">
+    <value>Перезапустить Beutl, чтобы применить {0}?</value>
+  </data>
 </root>

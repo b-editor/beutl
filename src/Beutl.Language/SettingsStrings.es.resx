@@ -1232,4 +1232,7 @@
   <data name="AiAgents_RuntimeOutdated" xml:space="preserve">
     <value>v{0} · Requiere actualización (v{1} o posterior)&#10;{2}</value>
   </data>
+  <data name="Language_RestartMessage" xml:space="preserve">
+    <value>¿Reiniciar Beutl para aplicar {0}?</value>
+  </data>
 </root>

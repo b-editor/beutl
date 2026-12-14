@@ -1153,4 +1153,7 @@
     <value>v{0} · Güncelleme gerekli (v{1} veya daha yenisi)
 {2}</value>
   </data>
+  <data name="Language_RestartMessage" xml:space="preserve">
+    <value>{0} dilini uygulamak için Beutl yeniden başlatılsın mı?</value>
+  </data>
 </root>

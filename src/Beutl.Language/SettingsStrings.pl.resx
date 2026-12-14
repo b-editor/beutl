@@ -1153,4 +1153,7 @@
     <value>v{0} · Wymagana aktualizacja (v{1} lub nowsza)
 {2}</value>
   </data>
+  <data name="Language_RestartMessage" xml:space="preserve">
+    <value>Uruchomić ponownie Beutl, aby zastosować język {0}?</value>
+  </data>
 </root>

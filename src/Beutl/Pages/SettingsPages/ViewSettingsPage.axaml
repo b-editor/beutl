@@ -88,6 +88,26 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
+                        <ctrls:OptionsDisplayItem x:Name="LanguageRestartItem"
+                                                  local:SettingsSyncRow.ThisEnvironmentOnly="True"
+                                                  Background="{DynamicResource InfoBarInformationalSeverityBackgroundBrush}"
+                                                  Clickable="False"
+                                                  Header="{CompiledBinding LanguageRestartMessage.Value}"
+                                                  IsVisible="{CompiledBinding IsLanguageRestartPromptVisible.Value}">
+                            <ctrls:OptionsDisplayItem.Icon>
+                                <icons:FluentIcon Foreground="{DynamicResource InfoBarInformationalSeverityIconBackground}"
+                                                  Icon="Info"
+                                                  IconVariant="Filled" />
+                            </ctrls:OptionsDisplayItem.Icon>
+
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <Button x:Name="RestartForLanguageButton"
+                                        Classes="accent"
+                                        Click="OnRestartForLanguageClick"
+                                        Content="{CompiledBinding LanguageRestartButtonText.Value}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
                         <ctrls:OptionsDisplayItem Expands="True" Header="{x:Static lang:SettingsStrings.AccentColor}" local:SettingsSyncRow.Keys="View.UseCustomAccentColor View.CustomAccentColor">
                             <ctrls:OptionsDisplayItem.Icon>
                                 <icons:FluentIcon Icon="Color" />

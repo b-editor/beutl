@@ -1153,4 +1153,7 @@
     <value>v{0} · Aggiornamento richiesto (v{1} o successiva)
 {2}</value>
   </data>
+  <data name="Language_RestartMessage" xml:space="preserve">
+    <value>Riavviare Beutl per applicare {0}?</value>
+  </data>
 </root>

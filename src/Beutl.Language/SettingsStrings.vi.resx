@@ -1153,4 +1153,7 @@
     <value>v{0} · Cần cập nhật (v{1} trở lên)
 {2}</value>
   </data>
+  <data name="Language_RestartMessage" xml:space="preserve">
+    <value>Khởi động lại Beutl để áp dụng {0}?</value>
+  </data>
 </root>
