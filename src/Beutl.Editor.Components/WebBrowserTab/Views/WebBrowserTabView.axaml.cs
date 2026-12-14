@@ -25,6 +25,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
     private readonly Func<NativeWebView, IAsyncDisposable> _beginReparenting;
     private readonly bool _navigationStartedIncludesSubframes;
     private readonly bool _handlesMediaResponsesNatively;
+    private bool? _generatedDownloadAdoption;
     private readonly bool? _reportsNavigationCommits;
     private NativeWebView? _webView;
     private BrowserAdBlockSession? _adBlockSession;
@@ -50,6 +51,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         bool? navigationStartedIncludesSubframes = null,
         BrowserFaviconLoader? faviconLoader = null,
         bool? handlesMediaResponsesNatively = null,
+        bool? generatedDownloadAdoption = null,
         Func<NativeWebView, Task<string?>>? getPageContentType = null,
         Func<NativeWebView, Uri, Uri, bool>? navigateWithReferrer = null,
         Func<NativeWebView, IAsyncDisposable>? beginReparenting = null,
@@ -68,6 +70,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         // The macOS and Windows handlers turn a main-frame media response into a download. WebKitGTK shows media
         // itself, so Linux checks the request or the shown page instead.
         _handlesMediaResponsesNatively = handlesMediaResponsesNatively ?? !OperatingSystem.IsLinux();
+        _generatedDownloadAdoption = generatedDownloadAdoption;
         _reportsNavigationCommits = reportsNavigationCommits;
         FaviconLoader = faviconLoader;
         InitializeComponent();
@@ -406,6 +409,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
             {
                 await downloads.InstallAsync();
                 if (!IsCurrent()) return;
+                _generatedDownloadAdoption = downloads.CanAdoptGeneratedDownloads;
             }
             if (frames != null)
             {
@@ -592,6 +596,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         }
 
         _disposed = true;
+        _generatedDownloadAdoption = null;
         ResetPageStateForRebind();
         Loaded -= OnLoaded;
         UnsubscribeFromViewModel();
@@ -617,6 +622,7 @@ internal partial class WebBrowserTabView : UserControl, IDisposable, IWebViewRep
         _webView.AdapterDestroyed -= OnAdapterDestroyed;
         _nativeBrowserHandler?.Dispose();
         _nativeBrowserHandler = null;
+        _generatedDownloadAdoption = null;
         _webView.NavigationStarted -= OnNavigationStarted;
         _webView.NavigationCompleted -= OnNavigationCompleted;
         _webView.NewWindowRequested -= OnNewWindowRequested;
