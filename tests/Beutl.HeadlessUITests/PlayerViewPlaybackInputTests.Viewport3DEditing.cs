@@ -50,6 +50,8 @@ public partial class PlayerViewPlaybackInputTests
 
             // Move shared pivot from (0, 0, 0) to (50, 25, -10).
             bool applied = editor.Player.ApplyGizmoHudValues(50f, 25f, -10f);
+            await PreparePreview(view, window);
+            Capture(window, "viewport3d-multiselect-hud");
             Assert.Multiple(() =>
             {
                 Assert.That(applied, Is.True);
@@ -133,6 +135,8 @@ public partial class PlayerViewPlaybackInputTests
 
             Assert.That(editor.Player.SetOrthographicViewPreset(Viewport3DViewPreset.Top), Is.True);
             var ortho = (OrthographicCamera)scene.PreviewCameraOverride.Value!;
+            await PreparePreview(view, window);
+            Capture(window, "viewport3d-ortho-top");
             Assert.That(Vector3.Distance(ortho.Target.Value, cube.Position.Value), Is.LessThan(1f));
             Assert.That(editor.HistoryManager.UndoCount, Is.Zero);
 
