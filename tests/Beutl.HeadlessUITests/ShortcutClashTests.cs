@@ -88,9 +88,9 @@ public sealed class ShortcutClashTests
 
         if (typeof(EditorExtension).IsAssignableFrom(type))
         {
-            // These four run only when the key came from the preview
-            // (SceneEditorExtension.PreviewToolCommand), so no other tab can reach them.
-            return IsPreviewTool(entry.Definition.Id)
+            // These run only when the key came from the preview
+            // (SceneEditorExtension.PreviewToolCommand and Camera3DCommand), so no other tab can reach them.
+            return IsPreviewScoped(entry.Definition.Id)
                 ? new Reach(ReachKind.ToolTab, "preview")
                 : new Reach(ReachKind.Editor, "editor");
         }
@@ -112,11 +112,24 @@ public sealed class ShortcutClashTests
         return new Reach(ReachKind.Unattached, type.Name);
     }
 
-    private static bool IsPreviewTool(string commandId)
+    private static bool IsPreviewScoped(string commandId)
         => commandId is SceneEditorExtension.SelectPreviewMoveToolCommandId
             or SceneEditorExtension.SelectPreviewHandToolCommandId
             or SceneEditorExtension.SelectPreviewCropToolCommandId
-            or SceneEditorExtension.SelectPreviewCameraToolCommandId;
+            or SceneEditorExtension.SelectPreviewCameraToolCommandId
+            or SceneEditorExtension.GizmoTranslateCommandId
+            or SceneEditorExtension.GizmoRotateCommandId
+            or SceneEditorExtension.GizmoScaleCommandId
+            or SceneEditorExtension.ToggleGizmoSpaceCommandId
+            or SceneEditorExtension.ToggleViewport3DSnapCommandId
+            or SceneEditorExtension.FrameSelected3DCommandId
+            or SceneEditorExtension.ToggleViewport3DOrthoCommandId
+            or SceneEditorExtension.Viewport3DFrontViewCommandId
+            or SceneEditorExtension.Viewport3DBackViewCommandId
+            or SceneEditorExtension.Viewport3DRightViewCommandId
+            or SceneEditorExtension.Viewport3DLeftViewCommandId
+            or SceneEditorExtension.Viewport3DTopViewCommandId
+            or SceneEditorExtension.Viewport3DBottomViewCommandId;
 
     private static bool Reaches(Reach a, Reach b)
     {
