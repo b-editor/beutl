@@ -114,6 +114,61 @@ public sealed class RemoteProjectCatalogTests
     }
 
     [Test]
+    public async Task A_file_lookup_reads_only_the_projects_own_IDs()
+    {
+        var sources = new FakeSources();
+        Guid id = Guid.NewGuid();
+        string project = WriteProject("Opening", id);
+        sources.Recent.Add(project);
+        using var catalog = new RemoteProjectCatalog(sources);
+
+        string file = await catalog.GetFileAsync(id.ToString("D"), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(file, Is.EqualTo(project));
+            Assert.That(sources.StateReads, Is.Zero, "no open projects or agent activity");
+            Assert.That(sources.ThreadListReads, Is.Zero, "no thread index");
+            Assert.That(sources.ThumbnailReads, Is.Zero, "no thumbnail stat");
+        });
+
+        var unknown = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+            catalog.GetFileAsync(Guid.NewGuid().ToString("D"), CancellationToken.None));
+        Assert.That(unknown!.Code, Is.EqualTo(RemoteErrorCodes.ProjectNotFound));
+    }
+
+    [Test]
+    public async Task A_lookup_does_not_depend_on_the_projects_scenes()
+    {
+        var sources = new FakeSources();
+        Guid id = Guid.NewGuid();
+        string project = WriteProject("Opening", id);
+        sources.Recent.Add(project);
+        string scenes = Path.Combine(_directory, "Opening", "Opening");
+        File.Delete(Path.Combine(scenes, "Main.scene"));
+        File.Delete(Path.Combine(scenes, "Ending.scene"));
+        using var catalog = new RemoteProjectCatalog(sources);
+
+        Assert.That(await catalog.GetFileAsync(id.ToString("D"), CancellationToken.None), Is.EqualTo(project),
+            "an ID lookup does not read a scene to answer");
+    }
+
+    [Test]
+    public async Task A_cancelled_lookup_stops_before_the_recent_list_is_read()
+    {
+        var sources = new FakeSources();
+        string project = WriteProject("Opening", Guid.NewGuid());
+        sources.Recent.Add(project);
+        using var catalog = new RemoteProjectCatalog(sources);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            catalog.GetFileAsync(Guid.NewGuid().ToString("D"), cts.Token));
+        Assert.That(sources.RecentReads, Is.Zero, "no UI-thread read is queued for a cancelled lookup");
+    }
+
+    [Test]
     public async Task Changes_after_a_list_are_sent_once_per_burst()
     {
         var sources = new FakeSources();
@@ -399,28 +454,49 @@ public sealed class RemoteProjectCatalogTests
         public List<string> Open { get; } = [];
         public List<AgentThreadActivity> Active { get; } = [];
         public Dictionary<string, AgentThreadMetadata[]> Threads { get; } = [];
+        public int RecentReads { get; private set; }
+        public int StateReads { get; private set; }
+        public int ThreadListReads { get; private set; }
+        public int ThumbnailReads { get; private set; }
 
         public event Action<string?>? Changed;
 
         public void Raise(string? file) => Changed?.Invoke(file);
 
-        public Task<IReadOnlyList<string>> GetRecentProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([.. Recent]);
+        public Task<IReadOnlyList<string>> GetRecentProjectsAsync()
+        {
+            RecentReads++;
+            return Task.FromResult<IReadOnlyList<string>>([.. Recent]);
+        }
 
-        public Task<IReadOnlyList<string>> GetOpenProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([.. Open]);
+        public Task<IReadOnlyList<string>> GetOpenProjectsAsync()
+        {
+            StateReads++;
+            return Task.FromResult<IReadOnlyList<string>>([.. Open]);
+        }
 
-        public IReadOnlyList<AgentThreadActivity> GetActiveThreads() => [.. Active];
+        public IReadOnlyList<AgentThreadActivity> GetActiveThreads()
+        {
+            StateReads++;
+            return [.. Active];
+        }
 
         // Called with what a thread list read; returns what the read gives.
         public Func<string, AgentThreadMetadata[], AgentThreadMetadata[]>? OnListThreads { get; set; }
 
         public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string projectFile, CancellationToken cancellationToken)
         {
+            ThreadListReads++;
             AgentThreadMetadata[] read = Threads.GetValueOrDefault(projectFile) ?? [];
             if (OnListThreads is { } hook)
                 read = hook(projectFile, read);
             return Task.FromResult<IReadOnlyList<AgentThreadMetadata>>(read);
         }
 
-        public string GetThumbnailPath(string projectFile) => projectFile + ".png";
+        public string GetThumbnailPath(string projectFile)
+        {
+            ThumbnailReads++;
+            return projectFile + ".png";
+        }
     }
 }
