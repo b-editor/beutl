@@ -249,6 +249,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     {
         base.OnAttachedToVisualTree(e);
         ObserveSpring(Value as SpringEasing);
+        SyncSpringEditors();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
