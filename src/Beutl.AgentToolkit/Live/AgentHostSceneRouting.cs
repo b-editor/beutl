@@ -19,7 +19,7 @@ public static class AgentHostSceneRouting
     // Scene-bound tools: the editor requires sceneId on them.
     public static readonly FrozenSet<string> SceneRequired = FrozenSet.ToFrozenSet(
     [
-        "read_document_summary", "read_document", "apply_edit", "duplicate_object",
+        "read_document_summary", "read_document", "search_elements", "apply_edit", "duplicate_object",
         "list_markers", "add_marker", "edit_marker", "remove_marker",
         "split_elements", "slip_elements", "ripple_delete", "ripple_trim", "close_gap",
         "duplicate_elements", "roll_elements", "slide_elements",

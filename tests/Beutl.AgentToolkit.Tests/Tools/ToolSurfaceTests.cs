@@ -69,6 +69,7 @@ public sealed class ToolSurfaceTests
             "read_history",
             "read_document_summary",
             "measure_object_bounds",
+            "search_elements",
             "read_document",
             "apply_edit",
             "reload_from_disk",
