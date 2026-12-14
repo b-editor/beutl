@@ -60,9 +60,9 @@ public class RepositoryWatcherTests
         }
 
         string parent = Path.TrimEndingDirectorySeparator(_tempDirectory);
-        Assert.That(
-            listedDirectories.Count(path => string.Equals(path, parent, StringComparison.Ordinal)),
-            Is.EqualTo(1),
+        AssertAncestorListingsNotRepeated(
+            listedDirectories,
+            parent,
             "Ancestor listings belong to the one root resolution, not to each file event.");
     }
 
@@ -92,9 +92,9 @@ public class RepositoryWatcherTests
         }
 
         string parent = Path.TrimEndingDirectorySeparator(_tempDirectory);
-        Assert.That(
-            listedDirectories.Count(path => string.Equals(path, parent, StringComparison.Ordinal)),
-            Is.EqualTo(1),
+        AssertAncestorListingsNotRepeated(
+            listedDirectories,
+            parent,
             "Child-path comparisons must not create a fresh resolution context per event.");
     }
 
@@ -144,6 +144,21 @@ public class RepositoryWatcherTests
         string path = Path.Combine(_tempDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
         Assert.That(watcher.ShouldExcludeWatchedPath(path), Is.EqualTo(expected));
+    }
+
+    // macOS resolves one existing entry at a time, so a successful native lookup never calls the
+    // injected listing delegate. Elsewhere the ancestors are listed once while the root is resolved.
+    private static void AssertAncestorListingsNotRepeated(
+        IReadOnlyList<string> listedDirectories,
+        string parent,
+        string message)
+    {
+        int listings = listedDirectories.Count(path =>
+            string.Equals(path, parent, StringComparison.Ordinal));
+        Assert.That(
+            listings,
+            OperatingSystem.IsMacOS() ? Is.LessThanOrEqualTo(1) : Is.EqualTo(1),
+            message);
     }
 
     [TestCase(false, nameof(RepositoryChangeKind.Worktree))]
