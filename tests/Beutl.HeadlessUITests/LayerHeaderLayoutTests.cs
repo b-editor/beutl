@@ -81,6 +81,44 @@ public sealed class LayerHeaderLayoutTests
     }
 
     [AvaloniaTest]
+    [TestCase(200, false)]
+    [TestCase(220, false)]
+    [TestCase(236, true)]
+    [TestCase(275, true)]
+    public async Task Timeline_tools_stay_on_one_row_when_the_header_narrows(double width, bool showSearch)
+    {
+        await TestReset.ResetShellAsync();
+        using var host = await TimelineTestHost.CreateAsync("layer-toolbar-layout", MediaTime.FromSeconds(10));
+        var grid = host.View.FindControl<Grid>("grid")!;
+        grid.ColumnDefinitions[0].Width = new GridLength(width);
+        HeadlessTestHelpers.Render(3);
+
+        var toolbar = host.View.FindControl<Control>("ToolBar")!;
+        var ruler = host.View.FindControl<Control>("RulerBar")!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(toolbar.IsVisible, Is.True);
+            Assert.That(toolbar.Bounds.Height, Is.LessThanOrEqualTo(ruler.Bounds.Height));
+            Assert.That(host.View.FindControl<Button>("SearchMarkersButton")!.IsVisible, Is.EqualTo(showSearch));
+        });
+
+        if (width != 200) return;
+
+        // At the compact width, search still opens from the ruler.
+        var scale = host.View.FindControl<Control>("Scale")!;
+        var menu = (FAMenuFlyout)scale.ContextFlyout!;
+        menu.ShowAt(scale);
+        HeadlessTestHelpers.Render(3);
+        var searchItem = menu.Items.OfType<FAMenuFlyoutItem>()
+            .Single(item => item.Text == Beutl.Language.Strings.MarkerSearch_Title);
+        HeadlessTestHelpers.Click(searchItem, move: true);
+        HeadlessTestHelpers.Render(4);
+        Assert.That(host.Window.OpenedPopups.Any(popup =>
+            popup.Child?.GetVisualDescendants().OfType<TextBox>().Any(box => box.Name == "MarkerSearchBox") == true),
+            Is.True);
+    }
+
+    [AvaloniaTest]
     public async Task The_header_width_is_saved_with_the_tab_state()
     {
         await TestReset.ResetShellAsync();

@@ -64,10 +64,14 @@ public sealed partial class TimelineTabView : UserControl
             if (ViewModel is { } vm)
                 vm.HeaderWidth.Value = grid.ColumnDefinitions[0].ActualWidth;
         };
-        // The tool bar's six buttons need 200 px; a narrower column hides the bar rather than let it wrap and push the
-        // ruler down. The right-click menu and the keys still change the modes.
+        // Keep the six editing controls available at their original width. The search button needs more room,
+        // but the ruler context menu still opens search when the button is hidden.
         PaneScroll.GetObservable(BoundsProperty)
-            .Subscribe(bounds => ToolBar.IsVisible = bounds.Width >= ToolBarMinWidth);
+            .Subscribe(bounds =>
+            {
+                ToolBar.IsVisible = bounds.Width >= ToolBarMinWidth;
+                SearchMarkersButton.IsVisible = bounds.Width >= SearchMarkersMinHeaderWidth;
+            });
 
         RulerBar.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
         ContentScroll.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
@@ -326,6 +330,7 @@ public sealed partial class TimelineTabView : UserControl
     // The layer headers shrink down to the 14 px reorder handle; LayerHeader drops the rest by width.
     internal const double HeaderMinWidth = 14;
     internal const double ToolBarMinWidth = 200;
+    private const double SearchMarkersMinHeaderWidth = 236;
     // What a saved header width leaves for the splitter and the timeline when the tab is narrower than it was.
     internal const double TimelineMinWidth = 100;
 
