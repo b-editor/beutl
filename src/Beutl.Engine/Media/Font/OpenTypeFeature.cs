@@ -1,4 +1,4 @@
-namespace Beutl.Media;
+﻿namespace Beutl.Media;
 
 /// <summary>
 /// A single OpenType feature setting, such as <c>tnum=1</c> (tabular figures) or <c>liga=0</c> (no ligatures).

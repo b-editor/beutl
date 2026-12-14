@@ -1,4 +1,4 @@
-using Beutl.Animation;
+﻿using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Graphics;
@@ -333,6 +333,28 @@ public class VariableFontAndOpenTypeFeatureTests
             Assert.That(
                 TestFonts.Manager.ResolveSkia(typeface, [new FontVariationCoordinate("wght", 5000f)]),
                 Is.SameAs(TestFonts.Manager.ResolveSkia(new Typeface(s_variable, FontStyle.Normal, FontWeight.Black))));
+        });
+    }
+
+    [Test]
+    public void FaceCache_EvictsTheLeastRecentInstancePastTheCap()
+    {
+        // Its own cache over the registered variable face, so the shared manager's cache is left alone.
+        SKTypeface registered = TestFonts.Manager._fonts[s_variable].Values.Single();
+        var cache = new FaceCache(null);
+        FontVariationCoordinate[] bold = [new("wght", 700f)];
+
+        SKTypeface first = cache.Get(registered, FontWeight.Regular, bold);
+        Assert.That(cache.Get(registered, FontWeight.Regular, bold), Is.SameAs(first));
+
+        for (int i = 0; i < 100; i++)
+            _ = cache.Get(registered, FontWeight.Regular, [new FontVariationCoordinate("wght", 100f + i)]);
+
+        Assert.Multiple(() =>
+        {
+            // Eviction drops the cache entry only: the instance this caller holds is not disposed away.
+            Assert.That(first.VariationDesignPosition.Single(c => c.Axis.Equals(s_wght)).Value, Is.EqualTo(700f));
+            Assert.That(cache.Get(registered, FontWeight.Regular, bold), Is.Not.SameAs(first));
         });
     }
 

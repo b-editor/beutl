@@ -645,7 +645,9 @@ public sealed partial class FontManager
 }
 
 // Maps a matched typeface to the face text draws with. Entries are keyed weakly by the matched typeface, so the faces
-// made for fonts a closed project loaded go with them. Shared by a root and its forks, so it locks for itself.
+// made for fonts a closed project loaded go with them, and variation instances are held weakly and bounded (see
+// VariationInstances), so animating a variable axis cannot grow this cache without limit. Shared by a root and its
+// forks, so it locks for itself.
 internal sealed class FaceCache(SKFontManager? manager)
 {
     private static readonly SKFourByteTag s_weightTag = new('w', 'g', 'h', 't');
@@ -750,19 +752,64 @@ internal sealed class FaceCache(SKFontManager? manager)
         }
 
         string key = signature.ToString();
-        if (!instances.Faces.TryGetValue(key, out SKTypeface? instance))
+        if (instances.Faces.TryGetValue(key, out WeakReference<SKTypeface>? cached)
+            && cached.TryGetTarget(out SKTypeface? instance))
         {
-            instance = typeface.Clone(position) ?? typeface;
-            instances.Faces.Add(key, instance);
+            instances.Touch(key);
+            return instance;
         }
 
+        instance = typeface.Clone(position) ?? typeface;
+        instances.Add(key, instance);
         return instance;
     }
 
-    // Faces holds a typeface's variation instances by their full design position.
+    // A typeface's variation instances by their full design position, held weakly and bounded. Animating the weight
+    // or width sweeps a continuum of positions; holding every clone here would also pin its HarfBuzz face in
+    // TextShaper forever. A clone lives as long as its caller (a layout, a font) holds it, so repeated lookups for a
+    // live position return the same instance, while one nobody holds is collected with its HarfBuzz face and pruned
+    // on the next insert. The cap bounds the entries even while many are live: eviction only drops the cache entry,
+    // never an instance a caller still holds. Accessed under FaceCache's gate.
     private sealed class VariationInstances
     {
-        public Dictionary<string, SKTypeface> Faces { get; } = [];
+        private const int MaxInstances = 64;
+
+        // Least-recently-used first; kept in step with Faces.
+        private readonly List<string> _order = [];
+
+        public Dictionary<string, WeakReference<SKTypeface>> Faces { get; } = [];
+
+        public void Touch(string key)
+        {
+            _order.Remove(key);
+            _order.Add(key);
+        }
+
+        public void Add(string key, SKTypeface instance)
+        {
+            Faces[key] = new WeakReference<SKTypeface>(instance);
+            Touch(key);
+            Prune();
+        }
+
+        private void Prune()
+        {
+            // Drop instances no caller holds any more before evicting live ones.
+            for (int i = _order.Count - 1; i >= 0; i--)
+            {
+                if (!Faces[_order[i]].TryGetTarget(out _))
+                {
+                    Faces.Remove(_order[i]);
+                    _order.RemoveAt(i);
+                }
+            }
+
+            while (Faces.Count > MaxInstances)
+            {
+                Faces.Remove(_order[0]);
+                _order.RemoveAt(0);
+            }
+        }
     }
 }
 
