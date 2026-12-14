@@ -162,6 +162,19 @@ public sealed class GraphEditorViewViewModel : IDisposable
                 low = Math.Min(low, Math.Min(first, second));
                 high = Math.Max(high, Math.Max(first, second));
             }
+            else if (item.Model.Easing.Value is Beutl.Animation.Easings.SpringEasing spring)
+            {
+                // A spring overshoots in a way its parameters do not name, so sample the curve
+                // actually drawn instead of only the segment's endpoints.
+                for (int sample = 0; sample <= 128; sample++)
+                {
+                    float eased = spring.Ease(sample / 128f);
+                    if (!float.IsFinite(eased)) continue;
+                    double value = start + eased * difference;
+                    low = Math.Min(low, value);
+                    high = Math.Max(high, value);
+                }
+            }
         }
         min = Math.Min(min, low);
         max = Math.Max(max, high);

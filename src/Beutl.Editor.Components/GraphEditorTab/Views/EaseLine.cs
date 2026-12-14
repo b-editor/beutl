@@ -93,19 +93,19 @@ public sealed partial class EaseLine : Line
         base.OnPropertyChanged(change);
         if (change.Property == EasingProperty)
         {
-            if (change.OldValue is Animation.Easings.SplineEasing oldValue)
+            if (change.OldValue is Animation.Easings.Easing oldValue)
             {
-                oldValue.Changed -= OnSplineEasingChanged;
+                oldValue.Changed -= OnEasingChanged;
             }
 
-            if (change.NewValue is Animation.Easings.SplineEasing newValue)
+            if (change.NewValue is Animation.Easings.Easing newValue)
             {
-                newValue.Changed += OnSplineEasingChanged;
+                newValue.Changed += OnEasingChanged;
             }
         }
     }
 
-    private void OnSplineEasingChanged(object? sender, EventArgs e)
+    private void OnEasingChanged(object? sender, EventArgs e)
     {
         InvalidateGeometry();
     }

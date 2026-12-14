@@ -61,8 +61,8 @@ public sealed class SpeedIntegrator : IDisposable
 
         if (animation == null || (_hasKeySnapshot && KeysMatch(animation))) return;
 
-        // Structural edits and changes to the spline's control points can leave Edited silent.
-        _keys = [.. animation.KeyFrames.Select(KeySnapshot.Read)];
+        // Structural edits and changes to an easing's parameters can leave Edited silent.
+        _keys = [.. animation.KeyFrames.Select(frame => KeySnapshot.Read(frame, freezeSnapshot: true))];
         _useGlobalClock = animation.UseGlobalClock.Value;
         _curve = null;
         bool invalidate = _hasKeySnapshot;
@@ -77,7 +77,7 @@ public sealed class SpeedIntegrator : IDisposable
 
         for (int i = 0; i < _keys.Length; i++)
         {
-            if (!_keys[i].Matches(KeySnapshot.Read(keys[i]))) return false;
+            if (!_keys[i].Matches(KeySnapshot.Read(keys[i], freezeSnapshot: false))) return false;
         }
 
         return true;
@@ -175,12 +175,9 @@ public sealed class SpeedIntegrator : IDisposable
                 return new Piece(from.Value / 100d, (to.Value - (double)from.Value) / 100d);
         }
 
-        // Keep a spline's evaluations and its cached areas on the same set of control points.
-        if (easing.GetType() == typeof(SplineEasing))
-        {
-            var (x1, y1, x2, y2) = to.ControlPoints;
-            easing = new SplineEasing(new KeySpline(x1, y1, x2, y2));
-        }
+        // Evaluate and cache areas on the snapshot taken when the keys were read, so an edit of
+        // a parameterized easing cannot half-change a curve being integrated.
+        easing = to.Snapshot;
 
         double Rate(double progress)
         {
@@ -190,8 +187,10 @@ public sealed class SpeedIntegrator : IDisposable
             return Factor(value);
         }
 
-        // Custom easings can hide a narrow peak between the nodes of a single rule.
-        int panels = easing.GetType().Assembly == typeof(Easing).Assembly ? 1 : 32;
+        // Custom easings can hide a narrow peak between the nodes of a single rule, and a rapidly
+        // oscillating easing (a stiff spring) needs panels of its own however it is shipped.
+        int panels = Math.Max(easing.IntegrationPanels,
+            easing.GetType().Assembly == typeof(Easing).Assembly ? 1 : 32);
         double minimumWidth = Math.Max(1024 / width, Math.ScaleB(1d, -20));
         var (ends, sums) = GaussKronrod.Partition(Rate, 0, 1, s_relativeTolerance, minimumWidth, panels);
         return new Piece(0, 0, new EasedIntegral(Rate, ends, sums));
@@ -272,17 +271,18 @@ public sealed class SpeedIntegrator : IDisposable
     }
 
     private readonly record struct KeySnapshot(IKeyFrame Frame, MediaTime Time, float Value, Easing Easing,
-        (float X1, float Y1, float X2, float Y2) ControlPoints)
+        Easing Snapshot)
     {
-        public static KeySnapshot Read(IKeyFrame frame)
+        // Only a stored snapshot freezes the easing's parameters; a comparison reads the live easing.
+        public static KeySnapshot Read(IKeyFrame frame, bool freezeSnapshot)
         {
             Easing easing = frame.Easing.Value;
             return new KeySnapshot(frame, frame.KeyTime.Value, frame is KeyFrame<float> typed ? typed.Value.Value : float.NaN,
-                easing, easing is SplineEasing spline ? (spline.X1, spline.Y1, spline.X2, spline.Y2) : default);
+                easing, freezeSnapshot ? easing.Copy() : easing);
         }
 
         public bool Matches(KeySnapshot other)
             => ReferenceEquals(Frame, other.Frame) && Time == other.Time && Value.Equals(other.Value)
-                && ReferenceEquals(Easing, other.Easing) && ControlPoints.Equals(other.ControlPoints);
+                && ReferenceEquals(Easing, other.Easing) && Snapshot.ValuesEqual(other.Easing);
     }
 }

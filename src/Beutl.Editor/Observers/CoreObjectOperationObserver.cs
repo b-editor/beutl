@@ -15,6 +15,7 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
     private readonly string _propertyPath;
     private readonly Dictionary<string, IOperationObserver> _enginePropertyPublishers = new();
     private SplineEasingOperationObserver? _splineEasingPublisher;
+    private SpringEasingOperationObserver? _springEasingPublisher;
     private NodeMemberOperationObserver? _nodeMemberPublisher;
     private readonly Subject<ChangeOperation> _operations = new();
     private readonly IDisposable? _subscription;
@@ -73,6 +74,7 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
         }
 
         _splineEasingPublisher?.Dispose();
+        _springEasingPublisher?.Dispose();
         _nodeMemberPublisher?.Dispose();
 
         _subscription?.Dispose();
@@ -94,17 +96,32 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
     {
         _splineEasingPublisher?.Dispose();
         _splineEasingPublisher = null;
+        _springEasingPublisher?.Dispose();
+        _springEasingPublisher = null;
 
-        if (_object is KeyFrame { Easing.Value: SplineEasing splineEasing } keyFrame)
+        if (_object is not KeyFrame keyFrame) return;
+
+        string easingPath = BuildPropertyPath(nameof(KeyFrame.Easing));
+        switch (keyFrame.Easing.Value)
         {
-            string easingPath = BuildPropertyPath(nameof(KeyFrame.Easing));
-            _splineEasingPublisher = new SplineEasingOperationObserver(
-                _operations,
-                splineEasing,
-                _sequenceNumberGenerator,
-                keyFrame,
-                easingPath,
-                _propertyPathsToTrack);
+            case SplineEasing splineEasing:
+                _splineEasingPublisher = new SplineEasingOperationObserver(
+                    _operations,
+                    splineEasing,
+                    _sequenceNumberGenerator,
+                    keyFrame,
+                    easingPath,
+                    _propertyPathsToTrack);
+                break;
+            case SpringEasing springEasing:
+                _springEasingPublisher = new SpringEasingOperationObserver(
+                    _operations,
+                    springEasing,
+                    _sequenceNumberGenerator,
+                    keyFrame,
+                    easingPath,
+                    _propertyPathsToTrack);
+                break;
         }
     }
 

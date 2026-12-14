@@ -253,6 +253,49 @@ public sealed class PropertyPairAnimationTests
     }
 
     [AvaloniaTest]
+    public async Task Spring_easings_reach_both_without_sharing_an_object()
+    {
+        (EditViewModel editor, RectShape shape, _) = await CreateAsync();
+        KeyFrameAnimation<Size> joined = Joined(shape);
+        IKeyFrame width = shape.Width.GetKeyFrameAnimation()!.KeyFrames[1];
+        IKeyFrame height = shape.Height.GetKeyFrameAnimation()!.KeyFrames[1];
+        HistoryManager history = editor.HistoryManager;
+        history.Commit();
+
+        joined.KeyFrames[1].Easing.Value = new SpringEasing(1f, 100f, 10f, 0f);
+        Assert.Multiple(() =>
+        {
+            Assert.That(height.Easing.Value, Is.Not.SameAs(width.Easing.Value));
+            Assert.That(((SpringEasing)height.Easing.Value).Stiffness, Is.EqualTo(100f));
+            Assert.That(PropertyPair.Find(shape.Width)!.IsSeparated.Value, Is.False);
+        });
+
+        history.Commit();
+        ((SpringEasing)joined.KeyFrames[1].Easing.Value).Mass = 3f;
+        history.Commit();
+        Assert.Multiple(() =>
+        {
+            Assert.That(((SpringEasing)width.Easing.Value).Mass, Is.EqualTo(3f));
+            Assert.That(((SpringEasing)height.Easing.Value).Mass, Is.EqualTo(3f));
+        });
+
+        history.Undo();
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(((SpringEasing)width.Easing.Value).Mass, Is.EqualTo(1f));
+            Assert.That(((SpringEasing)height.Easing.Value).Mass, Is.EqualTo(1f));
+        });
+
+        Assert.That(history.Redo(), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(((SpringEasing)width.Easing.Value).Mass, Is.EqualTo(3f));
+            Assert.That(((SpringEasing)height.Easing.Value).Mass, Is.EqualTo(3f));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task Keys_with_other_easings_stand_apart()
     {
         (_, RectShape shape, _) = await CreateAsync();

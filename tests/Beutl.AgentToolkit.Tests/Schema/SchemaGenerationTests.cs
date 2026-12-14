@@ -61,6 +61,27 @@ public sealed class SchemaGenerationTests
         });
     }
 
+    [Test]
+    public void Spring_easing_schema_documents_its_parameters()
+    {
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: nameof(SpringEasing));
+        TypeDescriptor spring = schema.Types.Single(type => type.Type == typeof(SpringEasing).FullName);
+
+        // Easings are not engine objects, so the schema carries no property list for them (a spline's
+        // control points are likewise absent); the parameterized object form is documented in the description.
+        Assert.Multiple(() =>
+        {
+            Assert.That(spring.Category, Is.EqualTo(KnownLibraryItemFormats.Easing));
+            Assert.That(spring.Properties, Is.Empty);
+            Assert.That(spring.Description,
+                Does.Contain("\"Mass\"")
+                .And.Contain("\"Stiffness\"")
+                .And.Contain("\"Damping\"")
+                .And.Contain("\"InitialVelocity\"")
+                .And.Contain("$type"));
+        });
+    }
+
     // #2885 step 3: a time property names Beutl.MediaTime, and its default still writes as TimeSpan text.
     [Test]
     public void A_time_property_names_MediaTime_and_writes_its_default_as_text()

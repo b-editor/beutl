@@ -197,7 +197,7 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
     private readonly Dictionary<KeyFrame<TValue>, KeyFrame<T>[]> _links = [];
     // Undo brings a key back with its joined key, which the graph editor's selection holds on to.
     private readonly ConditionalWeakTable<KeyFrame<T>, KeyFrame<TValue>> _joinedKeys = [];
-    private readonly HashSet<SplineEasing> _watchedEasings = [];
+    private readonly HashSet<Easing> _watchedEasings = [];
     private readonly ReactivePropertySlim<bool> _canStandAsOne = new();
     private readonly ReactivePropertySlim<bool> _isSeparated = new();
     private readonly ReactivePropertySlim<IKeyFrameAnimation?> _animation = new();
@@ -417,12 +417,10 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
     }
 
     private static bool SameEasing(Easing first, Easing second)
-        => first is SplineEasing a && second is SplineEasing b
-            ? a.X1 == b.X1 && a.Y1 == b.Y1 && a.X2 == b.X2 && a.Y2 == b.Y2
-            : first.GetType() == second.GetType();
+        => first.ValuesEqual(second);
 
     private static Easing CopyOf(Easing easing)
-        => easing is SplineEasing spline ? spline.Copy() : easing;
+        => easing.Copy();
 
     // The joined value of the properties' values, in the order of the properties.
     private static TValue Compose(T[] values)
@@ -567,26 +565,27 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
     // Moving a control point of an easing edits neither its key nor the property.
     private void WatchEasings()
     {
-        HashSet<SplineEasing> easings = [.. _properties.SelectMany(property => Easings(property.Animation))];
-        foreach (SplineEasing easing in _watchedEasings.Except(easings).ToArray())
+        HashSet<Easing> easings = [.. _properties.SelectMany(property => Easings(property.Animation))];
+        foreach (Easing easing in _watchedEasings.Except(easings).ToArray())
         {
             easing.Changed -= OnEasingChanged;
             _watchedEasings.Remove(easing);
         }
 
-        foreach (SplineEasing easing in easings)
+        foreach (Easing easing in easings)
         {
             if (_watchedEasings.Add(easing))
                 easing.Changed += OnEasingChanged;
         }
     }
 
-    private static IEnumerable<SplineEasing> Easings(KeyFrameAnimation<T>? animation)
-        => animation?.KeyFrames.Select(key => key.Easing.Value).OfType<SplineEasing>() ?? [];
+    private static IEnumerable<Easing> Easings(KeyFrameAnimation<T>? animation)
+        => animation?.KeyFrames.Select(key => key.Easing.Value)
+            .Where(easing => easing.ParameterNames.Count > 0) ?? [];
 
     private void OnEasingChanged(object? sender, EventArgs e)
     {
-        if (_syncing || sender is not SplineEasing source) return;
+        if (_syncing || sender is not Easing source) return;
 
         // The graph editor moves a control point of the easing a joined key has, which is the first property's.
         if (_animation.Value != null)
@@ -597,12 +596,16 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
 
                 for (int i = 1; i < link.Length; i++)
                 {
-                    if (link[i].Easing.Value is not SplineEasing target) continue;
+                    if (link[i].Easing.Value is not { } target) continue;
 
-                    if (target.X1 != source.X1) target.X1 = source.X1;
-                    if (target.Y1 != source.Y1) target.Y1 = source.Y1;
-                    if (target.X2 != source.X2) target.X2 = source.X2;
-                    if (target.Y2 != source.Y2) target.Y2 = source.Y2;
+                    foreach (string name in source.ParameterNames)
+                    {
+                        if (source.TryGetParameter(name, out float value)
+                            && (!target.TryGetParameter(name, out float current) || current != value))
+                        {
+                            target.TrySetParameter(name, value);
+                        }
+                    }
                 }
             }
         }

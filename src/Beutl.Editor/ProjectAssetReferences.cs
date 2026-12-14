@@ -100,6 +100,7 @@ internal sealed class ProjectAssetReferences
                     historyValues.Add(member.NewValue);
                     break;
                 case UpdateSplineEasingOperation:
+                case UpdateSpringEasingOperation:
                     break;
                 default:
                     result.Incomplete = true;

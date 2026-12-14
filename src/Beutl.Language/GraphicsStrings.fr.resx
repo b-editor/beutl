@@ -2927,6 +2927,21 @@
   <data name="SplineEasing" xml:space="preserve">
     <value>Spline</value>
   </data>
+  <data name="SpringEasing" xml:space="preserve">
+    <value>Ressort</value>
+  </data>
+  <data name="SpringEasing_Mass" xml:space="preserve">
+    <value>Masse</value>
+  </data>
+  <data name="SpringEasing_Stiffness" xml:space="preserve">
+    <value>Rigidité</value>
+  </data>
+  <data name="SpringEasing_Damping" xml:space="preserve">
+    <value>Amortissement</value>
+  </data>
+  <data name="SpringEasing_InitialVelocity" xml:space="preserve">
+    <value>Vitesse initiale</value>
+  </data>
   <data name="HoldEasing" xml:space="preserve">
     <value>Maintien</value>
   </data>

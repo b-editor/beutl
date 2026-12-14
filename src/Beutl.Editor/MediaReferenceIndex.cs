@@ -25,7 +25,7 @@ internal sealed class MediaReferenceIndex(Scene scene)
     public void Invalidate(ChangeOperation operation)
     {
         // An easing curve holds no media.
-        if (operation is not UpdateSplineEasingOperation) _stale.Add(operation);
+        if (operation is not (UpdateSplineEasingOperation or UpdateSpringEasingOperation)) _stale.Add(operation);
     }
 
     // The values a walk of the whole scene reports, in its order: a font family, or a source with a file URI. One

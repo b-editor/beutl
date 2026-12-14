@@ -181,6 +181,53 @@ public sealed class NodeGraphEdgeCaseTests
     }
 
     [Test]
+    public void Keyframe_entries_may_be_objects_with_a_spring_and_read_back_with_parameters()
+    {
+        using var scene = new NodeGraphTestScene();
+        var keyFrames = new JsonArray(
+            new JsonObject { ["t"] = 0, ["v"] = 0 },
+            new JsonObject
+            {
+                ["t"] = 1,
+                ["v"] = 1,
+                ["easing"] = new JsonObject
+                {
+                    ["$type"] = "[Beutl.Engine]Beutl.Animation.Easings:SpringEasing",
+                    ["Mass"] = 2,
+                    ["Stiffness"] = 250,
+                    ["Damping"] = 3,
+                    ["InitialVelocity"] = -1.5
+                }
+            });
+
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(OnePass(TintCode, new JsonObject { ["In.params.amount"] = new JsonObject { ["$kf"] = keyFrames } }));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        GraphNode pass = scene.Graph.Nodes.OfType<ShaderFullscreenPassNode>().Single();
+        var animation = (KeyFrameAnimation<float>)((IAnimatablePropertyAdapter)pass.Items.Single(item => item.Name.Value == "In.params.amount").Property!).Animation!;
+        var spring = (SpringEasing)animation.KeyFrames[1].Easing.Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(spring.Mass, Is.EqualTo(2f));
+            Assert.That(spring.Stiffness, Is.EqualTo(250f));
+            Assert.That(spring.Damping, Is.EqualTo(3f));
+            Assert.That(spring.InitialVelocity, Is.EqualTo(-1.5f));
+        });
+
+        ToolResult<ReadNodeGraphResponse> read = scene.Tools.ReadNodeGraph(scene.GraphId);
+        Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
+        JsonObject amount = read.Value!.Nodes!.Single(node => node.Id == pass.Id.Value.ToString())
+            .Members.Single(member => member.Name == "In.params.amount").Value!.AsObject();
+        JsonObject writtenEasing = amount["$kf"]![1]![2]!.AsObject();
+        Assert.Multiple(() =>
+        {
+            Assert.That(writtenEasing["$type"]!.GetValue<string>(), Does.Contain("SpringEasing"));
+            Assert.That(writtenEasing["Mass"]!.GetValue<float>(), Is.EqualTo(2f));
+            Assert.That(writtenEasing["Stiffness"]!.GetValue<float>(), Is.EqualTo(250f));
+        });
+    }
+
+    [Test]
     public void Read_shows_a_monitor_and_a_graph_model_id_reads_the_graph()
     {
         using var scene = new NodeGraphTestScene();

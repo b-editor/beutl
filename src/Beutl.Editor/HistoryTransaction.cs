@@ -109,6 +109,9 @@ public sealed class HistoryTransaction
             case UpdateSplineEasingOperation spline:
                 key = new MergeKey(spline.Easing, spline.PropertyPath, type);
                 return true;
+            case UpdateSpringEasingOperation spring:
+                key = new MergeKey(spring.Easing, spring.PropertyPath, type);
+                return true;
             case UpdateNodeMemberOperation node:
                 key = new MergeKey(node.NodeMember, node.PropertyPath, type);
                 return true;

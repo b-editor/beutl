@@ -2927,6 +2927,21 @@
   <data name="SplineEasing" xml:space="preserve">
     <value>Сплайн</value>
   </data>
+  <data name="SpringEasing" xml:space="preserve">
+    <value>Пружина</value>
+  </data>
+  <data name="SpringEasing_Mass" xml:space="preserve">
+    <value>Масса</value>
+  </data>
+  <data name="SpringEasing_Stiffness" xml:space="preserve">
+    <value>Жёсткость</value>
+  </data>
+  <data name="SpringEasing_Damping" xml:space="preserve">
+    <value>Демпфирование</value>
+  </data>
+  <data name="SpringEasing_InitialVelocity" xml:space="preserve">
+    <value>Начальная скорость</value>
+  </data>
   <data name="HoldEasing" xml:space="preserve">
     <value>Удержание</value>
   </data>

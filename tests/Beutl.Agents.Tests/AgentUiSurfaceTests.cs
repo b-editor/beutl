@@ -645,6 +645,7 @@ public sealed class AgentUiSurfaceTests
         {
             Assert.That(Errors(new AgentUiEasingNode("CubicEaseOut", Target: target)), Is.Empty);
             Assert.That(Errors(new AgentUiEasingNode("HoldEasing", Target: target with { KeyFrameIndex = null, KeyTimeSeconds = -1.5 })), Is.Empty);
+            Assert.That(Errors(new AgentUiEasingNode("SpringEasing", Target: target)), Is.Empty);
             Assert.That(Errors(new AgentUiEasingNode(Spline: [0, -2, 1, 3])), Is.Empty);
 
             // The curve: exactly one of a known preset or four spline numbers.

@@ -40,7 +40,7 @@ public sealed partial class EasingCurveEditor : Control
     // The vertical range follows the curve, so it is held still while a handle is dragged
     // or the plot would rescale under the pointer.
     private ValueRange? _frozenRange;
-    private SplineEasing? _observedSpline;
+    private Easing? _observedEasing;
     private bool _isAttached;
     private Cursor? _handCursor;
 
@@ -121,7 +121,7 @@ public sealed partial class EasingCurveEditor : Control
         {
             if (_isAttached)
             {
-                ObserveSpline(change.GetNewValue<Easing?>() as SplineEasing);
+                ObserveEasing(change.GetNewValue<Easing?>());
             }
 
             if (IsDragging && change.GetNewValue<Easing?>() is not SplineEasing)
@@ -143,14 +143,14 @@ public sealed partial class EasingCurveEditor : Control
     {
         base.OnAttachedToVisualTree(e);
         _isAttached = true;
-        ObserveSpline(Easing as SplineEasing);
+        ObserveEasing(Easing);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         _isAttached = false;
-        ObserveSpline(null);
+        ObserveEasing(null);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -422,23 +422,23 @@ public sealed partial class EasingCurveEditor : Control
         InvalidateVisual();
     }
 
-    private void ObserveSpline(SplineEasing? spline)
+    private void ObserveEasing(Easing? easing)
     {
-        if (ReferenceEquals(_observedSpline, spline)) return;
+        if (ReferenceEquals(_observedEasing, easing)) return;
 
-        if (_observedSpline != null)
+        if (_observedEasing != null)
         {
-            _observedSpline.Changed -= OnSplineChanged;
+            _observedEasing.Changed -= OnEasingChanged;
         }
 
-        _observedSpline = spline;
-        if (spline != null)
+        _observedEasing = easing;
+        if (easing != null)
         {
-            spline.Changed += OnSplineChanged;
+            easing.Changed += OnEasingChanged;
         }
     }
 
-    private void OnSplineChanged(object? sender, EventArgs e)
+    private void OnEasingChanged(object? sender, EventArgs e)
     {
         AnnounceToAutomation();
         InvalidateVisual();
@@ -628,6 +628,17 @@ public sealed partial class EasingCurveEditor : Control
 
         protected override string? GetHelpTextCore()
         {
+            if (owner.Easing is SpringEasing spring)
+            {
+                return string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0}: {1}, {2}: {3}, {4}: {5}, {6}: {7}",
+                    GraphicsStrings.SpringEasing_Mass, spring.Mass,
+                    GraphicsStrings.SpringEasing_Stiffness, spring.Stiffness,
+                    GraphicsStrings.SpringEasing_Damping, spring.Damping,
+                    GraphicsStrings.SpringEasing_InitialVelocity, spring.InitialVelocity);
+            }
+
             if (owner.Easing is not SplineEasing spline) return base.GetHelpTextCore();
 
             string points = string.Format(

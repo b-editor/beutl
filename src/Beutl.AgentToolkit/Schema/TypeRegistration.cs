@@ -142,6 +142,13 @@ public static class TypeRegistration
         Register<ElasticEaseOut>(KnownLibraryItemFormats.Easing);
         Register<ElasticEaseInOut>(KnownLibraryItemFormats.Easing);
         Register<SplineEasing>(KnownLibraryItemFormats.Easing);
+        Register<SpringEasing>(KnownLibraryItemFormats.Easing);
+        s_descriptions[typeof(SpringEasing)] =
+            "A spring easing: a damped harmonic oscillator answering the step to the new value, so it can overshoot and oscillate before settling. "
+            + "Give it by the bare name \"SpringEasing\" for the defaults (Mass 1, Stiffness 100, Damping 10, InitialVelocity 0), or as a parameterized object "
+            + "{\"$type\": \"[Beutl.Engine]Beutl.Animation.Easings:SpringEasing\", \"Mass\": 1, \"Stiffness\": 100, \"Damping\": 10, \"InitialVelocity\": 0} "
+            + "in a keyframe's Easing. Mass and Stiffness must be finite and greater than 0, Damping finite and 0 or more, and InitialVelocity finite; "
+            + "omitted parameters take their defaults. Lower Damping oscillates more; Stiffness/Mass sets how fast it settles.";
     }
 
     private static void RegisterEngineObjects()

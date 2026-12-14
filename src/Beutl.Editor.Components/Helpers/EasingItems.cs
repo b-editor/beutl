@@ -15,6 +15,7 @@ internal static class EasingItems
     [
         typeof(LinearEasing),
         typeof(SplineEasing),
+        typeof(SpringEasing),
         typeof(HoldEasing),
         typeof(SineEaseIn),
         typeof(SineEaseOut),

@@ -255,6 +255,111 @@ public sealed class EasingEditorTests
     }
 
     [AvaloniaTest]
+    public void Spring_panel_appears_only_for_a_spring()
+    {
+        var holder = new EasingHolder();
+        holder.Curve.Value = new SplineEasing(0.25f, 0.1f, 0.25f, 1f);
+        using var scope = new CurveEditorScope(holder, holder.Curve, height: 400);
+        EasingEditor editor = scope.Editor;
+        Window window = scope.Window;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            Panel panel = editor.GetVisualDescendants().OfType<Panel>()
+                .Single(candidate => candidate.Name == "PART_SpringPanel");
+            Assert.That(panel.IsVisible, Is.False, "A spline has no spring parameters to show.");
+
+            holder.Curve.Value = new SpringEasing(1f, 100f, 10f, 0f);
+            HeadlessTestHelpers.Settle();
+            NumberEditor<float> massEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Single(candidate => candidate.Name == "PART_SpringMassEditor");
+            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
+            Assert.Multiple(() =>
+            {
+                Assert.That(panel.IsVisible, Is.True);
+                Assert.That(massEditor.Value, Is.EqualTo(1f));
+                Assert.That(stiffnessEditor.Value, Is.EqualTo(100f));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void Spring_parameters_are_editable_from_the_easing_editor_and_undo_as_one_entry()
+    {
+        var holder = new EasingHolder();
+        var original = new SpringEasing(1f, 100f, 10f, 0f);
+        holder.Curve.Value = original;
+        using var scope = new CurveEditorScope(holder, holder.Curve, height: 400);
+        EasingEditor editor = scope.Editor;
+        Window window = scope.Window;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            Panel panel = editor.GetVisualDescendants().OfType<Panel>()
+                .Single(candidate => candidate.Name == "PART_SpringPanel");
+            NumberEditor<float> massEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Single(candidate => candidate.Name == "PART_SpringMassEditor");
+            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
+            Assert.Multiple(() =>
+            {
+                Assert.That(panel.IsVisible, Is.True);
+                Assert.That(massEditor.Value, Is.EqualTo(1f));
+                Assert.That(stiffnessEditor.Value, Is.EqualTo(100f));
+            });
+            HeadlessCapture.SaveIfRequested(window, nameof(EasingEditorTests), "spring-parameters");
+
+            // An out-of-range edit (a mass of 0) is not written and leaves no history.
+            massEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(0f, 1f, PropertyEditor.ValueChangedEvent));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(holder.Curve.Value, Is.SameAs(original));
+                Assert.That(massEditor.Value, Is.EqualTo(1f));
+                Assert.That(scope.History.UndoCount, Is.Zero);
+            });
+
+            massEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(2f, 1f, PropertyEditor.ValueChangedEvent));
+            var preview = (SpringEasing)holder.Curve.Value!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(preview, Is.Not.SameAs(original));
+                Assert.That(preview.Mass, Is.EqualTo(2f));
+                Assert.That(original.Mass, Is.EqualTo(1f), "The displayed spring must not be mutated.");
+                Assert.That(editor.GetVisualDescendants().OfType<EasingCurveEditor>().Single().Easing, Is.SameAs(preview));
+            });
+
+            stiffnessEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(250f, 100f, PropertyEditor.ValueChangedEvent));
+            var edited = (SpringEasing)holder.Curve.Value!;
+            massEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(2f, 1f, PropertyEditor.ValueConfirmedEvent));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(edited.Mass, Is.EqualTo(2f));
+                Assert.That(edited.Stiffness, Is.EqualTo(250f));
+                Assert.That(scope.History.UndoCount, Is.EqualTo(1));
+            });
+
+            Assert.That(scope.History.Undo(), Is.True);
+            HeadlessTestHelpers.Settle();
+            Assert.That(holder.Curve.Value, Is.SameAs(original));
+            Assert.That(scope.History.Redo(), Is.True);
+            Assert.That(holder.Curve.Value, Is.SameAs(edited));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public void Rejected_drag_steps_keep_showing_the_property_value()
     {
         var holder = new EasingHolder();

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Nodes;
 using Beutl.Language;
 
 namespace Beutl.Animation.Easings;
@@ -26,15 +27,13 @@ public class SplineEasing : Easing
         _internalKeySpline = new KeySpline();
     }
 
-    public event EventHandler? Changed;
-
     public float X1
     {
         get => _internalKeySpline.ControlPointX1;
         set
         {
             _internalKeySpline.ControlPointX1 = value;
-            Changed?.Invoke(this, EventArgs.Empty);
+            OnChanged();
         }
     }
 
@@ -44,7 +43,7 @@ public class SplineEasing : Easing
         set
         {
             _internalKeySpline.ControlPointY1 = value;
-            Changed?.Invoke(this, EventArgs.Empty);
+            OnChanged();
         }
     }
 
@@ -54,7 +53,7 @@ public class SplineEasing : Easing
         set
         {
             _internalKeySpline.ControlPointX2 = value;
-            Changed?.Invoke(this, EventArgs.Empty);
+            OnChanged();
         }
     }
 
@@ -64,14 +63,82 @@ public class SplineEasing : Easing
         set
         {
             _internalKeySpline.ControlPointY2 = value;
-            Changed?.Invoke(this, EventArgs.Empty);
+            OnChanged();
         }
     }
 
     private readonly KeySpline _internalKeySpline;
 
+    private static readonly string[] s_parameterNames = [nameof(X1), nameof(Y1), nameof(X2), nameof(Y2)];
+
+    public override IReadOnlyList<string> ParameterNames => s_parameterNames;
+
+    public override bool TryGetParameter(string name, out float value)
+    {
+        switch (name)
+        {
+            case nameof(X1): value = X1; return true;
+            case nameof(Y1): value = Y1; return true;
+            case nameof(X2): value = X2; return true;
+            case nameof(Y2): value = Y2; return true;
+            default: value = default; return false;
+        }
+    }
+
+    public override bool TrySetParameter(string name, float value)
+    {
+        switch (name)
+        {
+            case nameof(X1): X1 = value; return true;
+            case nameof(Y1): Y1 = value; return true;
+            case nameof(X2): X2 = value; return true;
+            case nameof(Y2): Y2 = value; return true;
+            default: return false;
+        }
+    }
+
     // A new easing with the same control points.
-    internal SplineEasing Copy() => new(X1, Y1, X2, Y2);
+    public override Easing Copy() => new SplineEasing(X1, Y1, X2, Y2);
+
+    public override bool ValuesEqual(Easing? other)
+        => other is SplineEasing spline
+           && X1.Equals(spline.X1) && Y1.Equals(spline.Y1)
+           && X2.Equals(spline.X2) && Y2.Equals(spline.Y2);
+
+    internal override bool TrySerializeParameters(JsonObject target)
+    {
+        target[nameof(X1)] = X1;
+        target[nameof(Y1)] = Y1;
+        target[nameof(X2)] = X2;
+        target[nameof(Y2)] = Y2;
+        return true;
+    }
+
+    internal override bool TryReadParameters(JsonObject source)
+    {
+        if (!TryReadPoint(source, nameof(X1), 0, out float x1)
+            || !TryReadPoint(source, nameof(Y1), 0, out float y1)
+            || !TryReadPoint(source, nameof(X2), 1, out float x2)
+            || !TryReadPoint(source, nameof(Y2), 1, out float y2)
+            || !float.IsFinite(y1) || !float.IsFinite(y2)
+            || x1 is < 0 or > 1 || x2 is < 0 or > 1)
+        {
+            return false;
+        }
+
+        X1 = x1;
+        Y1 = y1;
+        X2 = x2;
+        Y2 = y2;
+        return true;
+    }
+
+    private static bool TryReadPoint(JsonObject source, string name, float fallback, out float result)
+    {
+        result = fallback;
+        if (!source.TryGetPropertyValue(name, out JsonNode? node)) return true;
+        return node is JsonValue number && number.TryGetValue(out result);
+    }
 
     public override bool TryGetOutputRange(out float minimum, out float maximum)
     {

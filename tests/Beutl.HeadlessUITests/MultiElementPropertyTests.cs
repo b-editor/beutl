@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Controls;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -1290,6 +1291,25 @@ public class MultiElementPropertyTests
         => PropertyEditorTestHost.Flatten(tab.Items.SelectMany(item => item.Properties), includeGroups: false)
             .OfType<PropertyEditorViewModel>()
             .First(editor => editor.EditedProperties.Any(adapter => ReferenceEquals(adapter.GetEngineProperty(), property)));
+
+    [Test]
+    public void CopyValue_clones_a_spring_easing_so_replicated_elements_do_not_share_it()
+    {
+        var shown = new Element();
+        using var replicator = new MultiElementReplicator(
+            new MultiElementCorrespondence(shown), shown, [], _ => true, null);
+        var spring = new SpringEasing(2f, 250f, 3f, -1f);
+
+        var copy = (SpringEasing)replicator.CopyValue(spring, exact: true)!;
+        spring.Mass = 9f;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(copy, Is.Not.SameAs(spring));
+            Assert.That(copy.Mass, Is.EqualTo(2f));
+            Assert.That(copy.Stiffness, Is.EqualTo(250f));
+        });
+    }
 
     private static bool HasEditor(ElementPropertyTabViewModel tab, IProperty property)
         => PropertyEditorTestHost.Flatten(tab.Items.SelectMany(item => item.Properties), includeGroups: false)

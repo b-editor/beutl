@@ -96,8 +96,8 @@ public sealed class InlineEasingGraphControl : Control
                 Disposable.Create(() => item.Model.Edited -= OnKeyFrameEdited).DisposeWith(d);
                 // The graph editor moves the control points of an easing without replacing it.
                 item.Model.Easing.GetObservable()
-                    .Select(easing => easing is SplineEasing spline
-                        ? Observable.FromEventPattern(h => spline.Changed += h, h => spline.Changed -= h)
+                    .Select(easing => easing is Beutl.Animation.Easings.Easing parameterized
+                        ? Observable.FromEventPattern(h => parameterized.Changed += h, h => parameterized.Changed -= h)
                         : Observable.Never<System.Reactive.EventPattern<object>>())
                     .Switch()
                     .Subscribe(_ => InvalidateVisual())
