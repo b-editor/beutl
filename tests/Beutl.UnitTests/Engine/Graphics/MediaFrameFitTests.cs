@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Graphics;
@@ -25,6 +25,18 @@ public class MediaFrameFitTests
     private static readonly CornerRadius Radius = new(20);
 
     private readonly DecoderRegistry _decoders = TestMediaHelper.CreateRegistry();
+    private readonly List<string> _temporaryImagePaths = [];
+
+    [TearDown]
+    public void TearDown()
+    {
+        foreach (string path in _temporaryImagePaths)
+        {
+            File.Delete(path);
+        }
+
+        _temporaryImagePaths.Clear();
+    }
 
     // --- Layout math -------------------------------------------------------------------------------
 
@@ -235,6 +247,41 @@ public class MediaFrameFitTests
             Assert.That(nodes.OfType<RectClipRenderNode>(), Is.Empty);
             Assert.That(clip.Clip!.Value.Resource.Bounds.Size, Is.EqualTo(new Size(100, 100)));
         });
+    }
+
+    [Test]
+    public void SourceImage_Reconcile_ClearingCornerRadius_DropsRoundedClipAndRecreatesIt()
+    {
+        SourceImage image = CreateImage(MediaFitMode.Cover, 100, 100, RelativePoint.Center, new CornerRadius(30));
+        using var resource = (SourceImage.Resource)image.ToResource(new CompositionContext(MediaTime.Zero));
+
+        using (ContainerRenderNode root = Record(resource, out List<RenderNode> nodes))
+        {
+            Assert.That(nodes.OfType<GeometryClipRenderNode>().Count(), Is.EqualTo(1));
+        }
+
+        image.CornerRadius.Value = NoRadius;
+        bool versionBumped = false;
+        resource.Reconcile(image, new CompositionContext(MediaTime.Zero), ref versionBumped);
+
+        using (ContainerRenderNode root = Record(resource, out List<RenderNode> nodes))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(nodes.OfType<GeometryClipRenderNode>(), Is.Empty);
+                Assert.That(nodes.OfType<RectClipRenderNode>().Single().Clip,
+                    Is.EqualTo(new Rect(0, 0, 100, 100)));
+            });
+        }
+
+        image.CornerRadius.Value = Radius;
+        resource.Reconcile(image, new CompositionContext(MediaTime.Zero), ref versionBumped);
+
+        using (ContainerRenderNode root = Record(resource, out List<RenderNode> nodes))
+        {
+            GeometryClipRenderNode clip = nodes.OfType<GeometryClipRenderNode>().Single();
+            Assert.That(clip.Clip!.Value.Resource.Bounds.Size, Is.EqualTo(new Size(100, 100)));
+        }
     }
 
     [Test]
@@ -530,7 +577,7 @@ public class MediaFrameFitTests
 
     // --- Helpers ---------------------------------------------------------------------------------------
 
-    private static SourceImage CreateImage(
+    private SourceImage CreateImage(
         MediaFitMode fitMode, float frameWidth, float frameHeight, RelativePoint focal, CornerRadius radius)
     {
         var source = new ImageSource();
@@ -565,10 +612,11 @@ public class MediaFrameFitTests
         };
     }
 
-    private static Uri CreateHalfRedHalfBlueImageUri()
+    private Uri CreateHalfRedHalfBlueImageUri()
     {
         string path = Path.Combine(
             Path.GetTempPath(), $"media-frame-fit-{Guid.NewGuid():N}.png");
+        _temporaryImagePaths.Add(path);
         using var bitmap = new Bitmap(200, 100);
         Span<Bgra8888> pixels = bitmap.GetPixelSpan<Bgra8888>();
         for (int y = 0; y < 100; y++)

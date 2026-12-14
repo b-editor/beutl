@@ -1,4 +1,4 @@
-using Beutl.Composition;
+﻿using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
@@ -118,12 +118,13 @@ internal static class MediaFrameFit
 
 /// <summary>
 /// Owns the rounded-rectangle geometry a framed drawable clips to, the same way a shape owns its geometry:
-/// the geometry object is reconfigured from the evaluated frame size and corner radius on every reconcile,
-/// and its resource is kept alive for as long as the owning resource is.
+/// the geometry object is created and reconfigured from the evaluated frame size and corner radius only
+/// while a corner radius is set, and its resource is kept alive for as long as the owning resource is.
+/// Unrounded media needs no geometry at all: drawing falls back to a rectangular clip.
 /// </summary>
 internal sealed class MediaFrameClip : IDisposable
 {
-    private readonly RoundedRectGeometry _geometry = new();
+    private RoundedRectGeometry? _geometry;
     private Geometry.Resource? _resource;
 
     public Geometry.Resource? Resource => _resource;
@@ -131,6 +132,18 @@ internal sealed class MediaFrameClip : IDisposable
     /// <summary>Reconfigures the clip geometry; returns whether its resource changed.</summary>
     public bool Sync(Size frameSize, CornerRadius cornerRadius, CompositionContext context)
     {
+        if (cornerRadius == default)
+        {
+            // Nothing rounds the corners, so no geometry or resource is allocated; drawing clips
+            // to a plain rect instead. Drop any geometry left over from a previous rounded frame.
+            bool hadClip = _resource is not null;
+            _resource?.Dispose();
+            _resource = null;
+            _geometry = null;
+            return hadClip;
+        }
+
+        _geometry ??= new RoundedRectGeometry();
         _geometry.Width.Value = Math.Max(frameSize.Width, 0);
         _geometry.Height.Value = Math.Max(frameSize.Height, 0);
         _geometry.CornerRadius.Value = cornerRadius;
@@ -144,5 +157,6 @@ internal sealed class MediaFrameClip : IDisposable
     {
         _resource?.Dispose();
         _resource = null;
+        _geometry = null;
     }
 }
