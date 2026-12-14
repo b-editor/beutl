@@ -67,6 +67,10 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
             lock (_elementIndexLock) _transitionElements.Remove(item);
         };
         Edited += (_, _) => { lock (_elementIndexLock) _elementIndex?.InvalidateTransitions(); };
+        // A parameter declaration or default is part of every instance's frame, so its edits
+        // re-render like an element edit (Layers' flag-only rule does not apply: every
+        // parameter can bind a rendered property or feed an expression).
+        Parameters.Edited += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
         // An added group is applied to the lookup as it arrives, so the groups a split adds after every cut do
         // not rebuild it. Any other change drops it until the next lookup.
         Groups.Attached += OnGroupAttached;
@@ -154,6 +158,10 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
         => scene is not null ? IFrameRateSource.Normalize(scene.FrameRate.Value) : IFrameRateSource.DefaultFrameRate;
 
     Rational IFrameRateSource.GetFrameRate() => ReadFrameRate(this);
+
+    // The parameters instances of this scene may override; see SceneParameter. Saved with the
+    // scene like Layers, so a referenced scene carries its declarations with it.
+    public IListProperty<SceneParameter> Parameters { get; } = new ListProperty<SceneParameter>();
 
     // Serialize and Deserialize write and read the elements, groups and markers themselves.
     [NotAutoSerialized]

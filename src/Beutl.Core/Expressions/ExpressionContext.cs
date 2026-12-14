@@ -25,7 +25,9 @@ public class ExpressionContext : EvaluationContext
     {
         return new ExpressionContext(time, CurrentProperty, PropertyLookup, _evaluationStack)
         {
-            PreviewTimeRange = PreviewTimeRange
+            PreviewTimeRange = PreviewTimeRange,
+            ParameterValues = ParameterValues,
+            PropertyOverrides = PropertyOverrides
         };
     }
 
@@ -37,6 +39,29 @@ public class ExpressionContext : EvaluationContext
     public bool TryGetPropertyValue<T>(Guid objectId, string propertyName, out T? value)
     {
         return PropertyLookup.TryGetPropertyValue(objectId, propertyName, this, out value);
+    }
+
+    // The effective scene parameter value of this name, converted to T. Exact names match
+    // first; a differently cased name still finds its parameter.
+    public bool TryGetParameterValue<T>(string name, out T? value)
+    {
+        value = default;
+        if (string.IsNullOrEmpty(name) || ParameterValues is not { } values)
+            return false;
+
+        if (values.TryGetValue(name, out object? raw))
+            return PropertyOverrideConverter.TryConvert(raw, out value!);
+
+        foreach ((string key, object? candidate) in values)
+        {
+            if (string.Equals(key, name, StringComparison.OrdinalIgnoreCase)
+                && PropertyOverrideConverter.TryConvert(candidate, out value!))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public bool IsEvaluating(IProperty property)

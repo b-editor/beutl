@@ -374,6 +374,10 @@ public sealed partial class SchemaGenerator
             hints.Add(
                 $"{propertyName} references an existing {type.Name} in the project and is set through the Expressions form, not as a direct value. Find the target Id via read_document/list tools, then set Expressions.{propertyName} = {{\"ObjectId\": \"<guid>\"}}. A direct value on {propertyName} is rejected.");
         }
+        else if (ownerType == typeof(SceneDrawable) && propertyName == nameof(SceneDrawable.ParameterOverrides))
+        {
+            hints.Add("Per-instance values for the referenced scene's declared parameters (its Parameters list, shown by read_document on that scene). Each entry sets ParameterName and Kind (String, Number, Bool or Color) plus the matching slot (StringValue, NumberValue, BoolValue or ColorValue). A parameter bound to a target object property in the referenced scene replaces that property only while this SceneDrawable evaluates; other instances and the referenced scene keep the parameter default. Parameters without a target are read from expressions with GetProp(\"name\").");
+        }
         else if (ownerType == typeof(PortalObject) && propertyName == nameof(PortalObject.Count))
         {
             hints.Add("Portal flow intake. A PortalObject immediately before an IFlowOperator in Element.Objects pulls every active timeline Element in the inclusive ZIndex span portalZIndex+1..portalZIndex+Count (rows below the portal's Element) out of normal composition and feeds its output to the operator, preserving each source's Start/Length. Prefer these source layers or upstream Element.Objects over directly populating the operator's Children. Count is a layer span, not an object count; empty rows contribute nothing. Count=0 pulls no timeline rows and preserves earlier same-Element flow when Clear=false; put same-Element sources before the portal. Update Count when moving source layers. Pulled drawables render ungrouped when the operator's Element is inactive; Object3D sources are not drawn without an active Scene3D. See get_examples insert-camera-rig-portal and insert-camera-rig-push-in.");

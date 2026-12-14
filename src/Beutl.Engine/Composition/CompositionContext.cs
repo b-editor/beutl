@@ -132,6 +132,32 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     {
         if (property == null)
             throw new ArgumentNullException(nameof(property));
-        return property is IExpressionProperty<T> expressionProperty ? expressionProperty.Evaluate(this) : property.Value;
+        if (property is IExpressionProperty<T> expressionProperty)
+        {
+            // An expression property applies a bound scene parameter in its own Evaluate.
+            return expressionProperty.Evaluate(this);
+        }
+
+        // A value-only property has no Evaluate, so a parameter bound to it applies here.
+        return PropertyOverrideConverter.TryGetOverride(this, property, out T overrideValue)
+            ? overrideValue
+            : property.Value;
+    }
+
+    /// <summary>Carries a copy of this context evaluating the given scene parameters.</summary>
+    /// <remarks>
+    /// The copy shares this context's conditions; a nested scene evaluation inherits the
+    /// parameters from it while the caller's own evaluation keeps its values.
+    /// </remarks>
+    public CompositionContext WithParameterValues(
+        IReadOnlyDictionary<string, object?> parameterValues,
+        IReadOnlyDictionary<(Guid ObjectId, string PropertyName), object?> propertyOverrides)
+    {
+        ArgumentNullException.ThrowIfNull(parameterValues);
+        ArgumentNullException.ThrowIfNull(propertyOverrides);
+        var result = (CompositionContext)MemberwiseClone();
+        result.ParameterValues = parameterValues;
+        result.PropertyOverrides = propertyOverrides;
+        return result;
     }
 }

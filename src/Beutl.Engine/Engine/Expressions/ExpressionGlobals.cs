@@ -29,6 +29,24 @@ public class ExpressionGlobals
 
     public double PI => Math.PI;
 
+    /// <summary>Returns the effective value of the scene parameter named <paramref name="name"/> for this evaluation.</summary>
+    /// <remarks>
+    /// A SceneDrawable supplies its overrides over the referenced scene's parameter defaults.
+    /// A name no parameter declares, or a value that does not convert to <typeparamref name="T"/>,
+    /// gives <c>default</c>, as <see cref="GetProperty{T}(string)"/> does for a missing property.
+    /// </remarks>
+    public T GetProp<T>(string name)
+    {
+        if (_context.TryGetParameterValue(name, out T? value))
+        {
+            return value!;
+        }
+        return default!;
+    }
+
+    /// <summary>Returns the effective scene parameter value named <paramref name="name"/> as an object, or null.</summary>
+    public object? GetProp(string name) => _context.TryGetParameterValue(name, out object? value) ? value : null;
+
     public T GetProperty<T>(string path)
     {
         if (_context.TryGetPropertyValue<T>(path, out var value))

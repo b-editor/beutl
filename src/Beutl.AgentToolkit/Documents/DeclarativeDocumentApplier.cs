@@ -225,7 +225,28 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             }
         }
 
-        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers)];
+        // Parameters is an auto-serialized list, so read_document writes it, but ApplyScene's
+        // registered-property pass only applies base fields (a list is not one unless the
+        // scene makes it one, as Layers is). Reconcile it by Id like Markers below.
+        JsonArray? parametersArray = null;
+        if (desired.TryGetPropertyValue(nameof(Scene.Parameters), out JsonNode? parametersNode))
+        {
+            parametersArray = RequireArrayMember(parametersNode, nameof(Scene.Parameters));
+            for (int index = 0; index < parametersArray.Count; index++)
+            {
+                if (parametersArray[index] is not JsonObject)
+                {
+                    string entryPath = CreateIdentityListItemPath(nameof(Scene.Parameters), index);
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"List entry at '{entryPath}' is not an object.",
+                        entryPath,
+                        "Each Parameters member must be a JSON object; remove null/primitive entries."));
+                }
+            }
+        }
+
+        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers), nameof(Scene.Parameters)];
         if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
             && IsUnchangedDocumentTime(durationNode, MediaTimeJsonConverter.LengthToWrite(scene.Start.Value, scene.Duration.Value)))
         {
@@ -285,6 +306,15 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         else
         {
             scene.Markers.Clear();
+        }
+
+        if (parametersArray is not null)
+        {
+            ApplyIdentityList(scene.Parameters, typeof(SceneParameter), nameof(Scene.Parameters), parametersArray, scene);
+        }
+        else
+        {
+            scene.Parameters.Clear();
         }
     }
 

@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.ComponentModel.DataAnnotations;
+using Beutl.Collections;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -23,6 +24,12 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_OffsetPosition), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<MediaTime> OffsetPosition { get; } = Property.CreateExpression<MediaTime>();
+
+    // This instance's values for the referenced scene's parameters, by parameter name.
+    // Two SceneDrawables of one scene evaluate with their own overrides side by side; the
+    // referenced scene itself is never written to.
+    [Display(Name = "Parameter Overrides")]
+    public IListProperty<SceneParameterOverride> ParameterOverrides { get; } = new ListProperty<SceneParameterOverride>();
 
     IExpressionProperty<float>? ITimeMappedSource.Speed => null;
 
@@ -116,10 +123,19 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
             {
                 SceneCompositor.Refresh(ref _compositor, scene, obj, context);
                 CapturedCompositionFrame? oldFrame = Frame != null ? new CapturedCompositionFrame(Frame.Value) : null;
+                // This instance's parameter values (its overrides over the scene's defaults) scope the
+                // nested evaluation only, so another instance of the same scene keeps its own values.
+                CompositionContext nestedContext = context;
+                if (scene != null)
+                {
+                    var (values, bindings) = SceneParameterResolver.Resolve(scene, obj.ParameterOverrides);
+                    nestedContext = context.WithParameterValues(values, bindings);
+                }
+
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
                 Frame = scene != null
-                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
+                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), nestedContext)
                     : null;
                 context.ContainsScene3D |= Frame?.ContainsScene3D == true;
 

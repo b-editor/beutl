@@ -174,6 +174,11 @@ public sealed partial class SceneCompositor : ICompositor
             Conditions = conditions.Conditions with { TargetDomain = TargetDomain, EvaluationServices = EvaluationServices };
             DisableResourceShare |= conditions.DisableResourceShare;
             InputBoundaries = conditions.InputBoundaries;
+            // The caller's scene parameter scope, when it carries one (a SceneDrawable's values
+            // for the scene being entered); SeedSceneParameters fills a missing scope with this
+            // scene's own defaults.
+            ParameterValues = conditions.ParameterValues;
+            PropertyOverrides = conditions.PropertyOverrides;
         }
 
         public IList<Element> CurrentElements { get; set; }
@@ -249,6 +254,17 @@ public sealed partial class SceneCompositor : ICompositor
     internal CompositionFrame EvaluateGraphicsWithContext(MediaTime time, CompositionContext conditions)
         => EvaluateGraphics(time, null, null, conditions);
 
+    // A frame evaluated without a caller's parameter scope (the scene on its own, a layer
+    // query, an audio mix) evaluates with this scene's parameter defaults. A SceneDrawable
+    // entering the scene carries its instance's values instead, and they win.
+    private void SeedSceneParameters(CompositorContext context)
+    {
+        if (context.ParameterValues is not null || context.PropertyOverrides is not null) return;
+        var (values, bindings) = SceneParameterResolver.ResolveDefaults(Scene);
+        context.ParameterValues = values;
+        context.PropertyOverrides = bindings;
+    }
+
     internal CompositionFrame EvaluateGraphicsWithBypassedFilterEffect(MediaTime time, FilterEffect effect)
         => EvaluateGraphics(time, null, null, bypassedFilterEffect: effect);
 
@@ -271,6 +287,7 @@ public sealed partial class SceneCompositor : ICompositor
         using var allResources = new PooledList<EngineObject.Resource>();
         var ctx = new CompositorContext(time, this, flow, currentElements, CompositionTarget.Graphics);
         ctx.InheritConditions(conditions);
+        SeedSceneParameters(ctx);
         if (bypassedFilterEffect is not null)
             ctx.Conditions = ctx.Conditions with { BypassedFilterEffect = bypassedFilterEffect };
         if (conditions is null)
@@ -343,6 +360,7 @@ public sealed partial class SceneCompositor : ICompositor
         var ctx = new CompositorContext(timeRange.Start, this, flow, currentElements, CompositionTarget.Audio,
             conditions?.EvaluationServices as EvaluationServices);
         ctx.InheritConditions(conditions);
+        SeedSceneParameters(ctx);
 
         // 途中でcurrentElementsが変わる可能性があるのでforループで回す
         for (int index = 0; index < currentElements.Count; index++)
@@ -377,6 +395,7 @@ public sealed partial class SceneCompositor : ICompositor
         using var objects = new PooledList<EngineObject>();
         using var flow = new PooledList<EngineObject.Resource>();
         var context = new CompositorContext(timeRange.Start, this, flow, currentElements, CompositionTarget.Audio);
+        SeedSceneParameters(context);
         CollectResourcesFromElement(element, context, objects);
         return new CompositionFrame([.. flow], timeRange, Scene.FrameSize.Value,
             new CompositionEligibility(flow.Select(resource => resource.RequireOriginal())));

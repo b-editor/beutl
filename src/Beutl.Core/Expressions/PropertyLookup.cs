@@ -45,9 +45,13 @@ public class PropertyLookup(ICoreObject root)
 
         if (property is IProperty<T> typedProperty)
         {
+            // An expression property applies a bound scene parameter in its own Evaluate; a
+            // value-only property has no Evaluate, so apply it here.
             value = typedProperty is IExpressionProperty<T> expressionProperty
                 ? expressionProperty.Evaluate(context)
-                : typedProperty.Value;
+                : PropertyOverrideConverter.TryGetOverride(context, typedProperty, out T overrideValue)
+                    ? overrideValue
+                    : typedProperty.Value;
             return true;
         }
 

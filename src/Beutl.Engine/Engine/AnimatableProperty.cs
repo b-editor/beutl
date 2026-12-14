@@ -149,6 +149,12 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
 
     public T Evaluate(EvaluationContext context)
     {
+        // A scene parameter bound to this property replaces its animation and value for this evaluation only.
+        if (PropertyOverrideConverter.TryGetOverride(context, this, out T overrideValue))
+        {
+            return ValidateAndCoerce(overrideValue);
+        }
+
         T value;
 
         // Keyframes on top are evaluated without an ExpressionContext.
