@@ -26,6 +26,8 @@ public sealed partial class Project : Hierarchical
     private static readonly AsyncLocal<LegacyProjectRates?> s_legacyRates = new();
     private LegacyProjectRates? _unpersistedLegacyRates;
 
+    internal ProjectFileGuard? FileGuard { get; set; }
+
     public Project()
     {
         // The dictionary is a value rather than a default, as its CoreProperty form had no default.

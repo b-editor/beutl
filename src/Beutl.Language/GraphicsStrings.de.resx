@@ -1,0 +1,3023 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BlendEffect" xml:space="preserve">
+    <value>Überblenden</value>
+  </data>
+  <data name="BlendEffect_BlendMode" xml:space="preserve">
+    <value>Mischmodus</value>
+  </data>
+  <data name="BlendMode_Clear" xml:space="preserve">
+    <value>Löschen</value>
+  </data>
+  <data name="BlendMode_Clear_Description" xml:space="preserve">
+    <value>Löscht den Inhalt zu Transparenz.</value>
+  </data>
+  <data name="BlendMode_Color" xml:space="preserve">
+    <value>Farbe</value>
+  </data>
+  <data name="BlendMode_ColorBurn" xml:space="preserve">
+    <value>Farbig nachbelichten</value>
+  </data>
+  <data name="BlendMode_ColorBurn_Description" xml:space="preserve">
+    <value>Dunkelt den Hintergrund ab, indem er mit der Vordergrundfarbe nachbelichtet wird.</value>
+  </data>
+  <data name="BlendMode_ColorDodge" xml:space="preserve">
+    <value>Farbig abwedeln</value>
+  </data>
+  <data name="BlendMode_ColorDodge_Description" xml:space="preserve">
+    <value>Hellt den Hintergrund auf, indem die Vordergrundfarbe hinzugefügt wird.</value>
+  </data>
+  <data name="BlendMode_Color_Description" xml:space="preserve">
+    <value>Wendet Farbton und Sättigung des Vordergrunds auf die Luminanz des Hintergrunds an.</value>
+  </data>
+  <data name="BlendMode_Darken" xml:space="preserve">
+    <value>Abdunkeln</value>
+  </data>
+  <data name="BlendMode_Darken_Description" xml:space="preserve">
+    <value>Behält die dunklere Farbe von Vorder- oder Hintergrund bei.</value>
+  </data>
+  <data name="BlendMode_Difference" xml:space="preserve">
+    <value>Differenz</value>
+  </data>
+  <data name="BlendMode_Difference_Description" xml:space="preserve">
+    <value>Betont die absoluten Farbunterschiede.</value>
+  </data>
+  <data name="BlendMode_Dst" xml:space="preserve">
+    <value>Original beibehalten</value>
+  </data>
+  <data name="BlendMode_DstATop" xml:space="preserve">
+    <value>Hintergrund oben</value>
+  </data>
+  <data name="BlendMode_DstATop_Description" xml:space="preserve">
+    <value>Legt den Hintergrund nach oben und behält den Vordergrund außerhalb bei.</value>
+  </data>
+  <data name="BlendMode_DstIn" xml:space="preserve">
+    <value>Hintergrund innen</value>
+  </data>
+  <data name="BlendMode_DstIn_Description" xml:space="preserve">
+    <value>Beschneidet den Hintergrund auf die Form des Vordergrunds.</value>
+  </data>
+  <data name="BlendMode_DstOut" xml:space="preserve">
+    <value>Hintergrund außen</value>
+  </data>
+  <data name="BlendMode_DstOut_Description" xml:space="preserve">
+    <value>Behält für den Hintergrund den Bereich außerhalb des Vordergrunds bei.</value>
+  </data>
+  <data name="BlendMode_DstOver" xml:space="preserve">
+    <value>Hintergrund darüber</value>
+  </data>
+  <data name="BlendMode_DstOver_Description" xml:space="preserve">
+    <value>Legt den Hintergrund unter den Vordergrund.</value>
+  </data>
+  <data name="BlendMode_Dst_Description" xml:space="preserve">
+    <value>Lässt den ursprünglichen Inhalt unverändert.</value>
+  </data>
+  <data name="BlendMode_Exclusion" xml:space="preserve">
+    <value>Ausschluss</value>
+  </data>
+  <data name="BlendMode_Exclusion_Description" xml:space="preserve">
+    <value>Erzeugt einen weicheren Differenzeffekt.</value>
+  </data>
+  <data name="BlendMode_HardLight" xml:space="preserve">
+    <value>Hartes Licht</value>
+  </data>
+  <data name="BlendMode_HardLight_Description" xml:space="preserve">
+    <value>Simuliert einen harten Scheinwerfer, um den Kontrast zu verstärken.</value>
+  </data>
+  <data name="BlendMode_Hue" xml:space="preserve">
+    <value>Farbton</value>
+  </data>
+  <data name="BlendMode_Hue_Description" xml:space="preserve">
+    <value>Wendet den Farbton des Vordergrunds auf Luminanz und Sättigung des Hintergrunds an.</value>
+  </data>
+  <data name="BlendMode_Lighten" xml:space="preserve">
+    <value>Aufhellen</value>
+  </data>
+  <data name="BlendMode_Lighten_Description" xml:space="preserve">
+    <value>Behält die hellere Farbe von Vorder- oder Hintergrund bei.</value>
+  </data>
+  <data name="BlendMode_Luminosity" xml:space="preserve">
+    <value>Luminanz</value>
+  </data>
+  <data name="BlendMode_Luminosity_Description" xml:space="preserve">
+    <value>Wendet die Luminanz des Vordergrunds auf Farbton und Sättigung des Hintergrunds an.</value>
+  </data>
+  <data name="BlendMode_Modulate" xml:space="preserve">
+    <value>Nach Deckkraft mischen</value>
+  </data>
+  <data name="BlendMode_Modulate_Description" xml:space="preserve">
+    <value>Kombiniert die Farben von Vorder- und Hintergrund anhand ihrer Transparenz (Alphawerte).</value>
+  </data>
+  <data name="BlendMode_Multiply" xml:space="preserve">
+    <value>Farben multiplizieren</value>
+  </data>
+  <data name="BlendMode_Multiply_Description" xml:space="preserve">
+    <value>Multipliziert die RGB-Farbwerte von Vorder- und Hintergrund und erzeugt so einen dunkleren Effekt.</value>
+  </data>
+  <data name="BlendMode_Overlay" xml:space="preserve">
+    <value>Ineinanderkopieren</value>
+  </data>
+  <data name="BlendMode_Overlay_Description" xml:space="preserve">
+    <value>Kombiniert Vorder- und Hintergrund, um den Kontrast zu verstärken.</value>
+  </data>
+  <data name="BlendMode_Plus" xml:space="preserve">
+    <value>Addieren</value>
+  </data>
+  <data name="BlendMode_Plus_Description" xml:space="preserve">
+    <value>Addiert die Farben von Vorder- und Hintergrund.</value>
+  </data>
+  <data name="BlendMode_Saturation" xml:space="preserve">
+    <value>Sättigung</value>
+  </data>
+  <data name="BlendMode_Saturation_Description" xml:space="preserve">
+    <value>Wendet die Sättigung des Vordergrunds auf Farbton und Luminanz des Hintergrunds an.</value>
+  </data>
+  <data name="BlendMode_Screen" xml:space="preserve">
+    <value>Negativ multiplizieren</value>
+  </data>
+  <data name="BlendMode_Screen_Description" xml:space="preserve">
+    <value>Multipliziert die invertierten Farben von Vorder- und Hintergrund und erzeugt so einen helleren Effekt.</value>
+  </data>
+  <data name="BlendMode_SoftLight" xml:space="preserve">
+    <value>Weiches Licht</value>
+  </data>
+  <data name="BlendMode_SoftLight_Description" xml:space="preserve">
+    <value>Simuliert einen diffusen Scheinwerfer für weichere Lichteffekte.</value>
+  </data>
+  <data name="BlendMode_Src" xml:space="preserve">
+    <value>Überschreiben</value>
+  </data>
+  <data name="BlendMode_SrcATop" xml:space="preserve">
+    <value>Vordergrund oben</value>
+  </data>
+  <data name="BlendMode_SrcATop_Description" xml:space="preserve">
+    <value>Legt den Vordergrund nach oben und behält den Hintergrund außerhalb bei.</value>
+  </data>
+  <data name="BlendMode_SrcIn" xml:space="preserve">
+    <value>Vordergrund innen</value>
+  </data>
+  <data name="BlendMode_SrcIn_Description" xml:space="preserve">
+    <value>Beschneidet den Vordergrund auf die Form des Hintergrunds.</value>
+  </data>
+  <data name="BlendMode_SrcOut" xml:space="preserve">
+    <value>Vordergrund außen</value>
+  </data>
+  <data name="BlendMode_SrcOut_Description" xml:space="preserve">
+    <value>Behält für den Vordergrund den Bereich außerhalb des Hintergrunds bei.</value>
+  </data>
+  <data name="BlendMode_SrcOver" xml:space="preserve">
+    <value>Vordergrund darüber</value>
+  </data>
+  <data name="BlendMode_SrcOver_Description" xml:space="preserve">
+    <value>Legt den Vordergrund über den Hintergrund.</value>
+  </data>
+  <data name="BlendMode_Src_Description" xml:space="preserve">
+    <value>Übermalt den vorhandenen Inhalt.</value>
+  </data>
+  <data name="BlendMode_Xor" xml:space="preserve">
+    <value>Exklusiv mischen</value>
+  </data>
+  <data name="BlendMode_Xor_Description" xml:space="preserve">
+    <value>Macht überlappende Bereiche transparent und behält nicht überlappende Bereiche bei.</value>
+  </data>
+  <data name="Blur" xml:space="preserve">
+    <value>Weichzeichner</value>
+  </data>
+  <data name="Sharpen" xml:space="preserve">
+    <value>Schärfen</value>
+  </data>
+  <data name="Sharpen_Threshold" xml:space="preserve">
+    <value>Schwellenwert</value>
+  </data>
+  <data name="Sharpen_Threshold_Description" xml:space="preserve">
+    <value>Kleinere Unterschiede bleiben unberührt, damit Rauschen nicht hervortritt.</value>
+  </data>
+  <data name="FilmGrain" xml:space="preserve">
+    <value>Filmkorn</value>
+  </data>
+  <data name="FilmGrain_Size" xml:space="preserve">
+    <value>Größe</value>
+  </data>
+  <data name="FilmGrain_Size_Description" xml:space="preserve">
+    <value>Die Größe jeder Kornzelle in logischen Pixeln.</value>
+  </data>
+  <data name="FilmGrain_Softness" xml:space="preserve">
+    <value>Weichheit</value>
+  </data>
+  <data name="FilmGrain_Softness_Description" xml:space="preserve">
+    <value>Höhere Werte glätten die Übergänge zwischen den Kornzellen.</value>
+  </data>
+  <data name="FilmGrain_Color" xml:space="preserve">
+    <value>Farbe</value>
+  </data>
+  <data name="FilmGrain_Color_Description" xml:space="preserve">
+    <value>Bei 0 % teilen sich alle Kanäle dasselbe Korn. Bei 100 % hat jeder Kanal sein eigenes Korn.</value>
+  </data>
+  <data name="FilmGrain_Seed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="FilmGrain_Animate" xml:space="preserve">
+    <value>Animieren</value>
+  </data>
+  <data name="FilmGrain_Animate_Description" xml:space="preserve">
+    <value>Ändert das Kornmuster in jedem Frame.</value>
+  </data>
+  <data name="Brightness" xml:space="preserve">
+    <value>Helligkeit</value>
+  </data>
+  <data name="OpacityEffect" xml:space="preserve">
+    <value>Deckkraft</value>
+  </data>
+  <data name="ChromaKey" xml:space="preserve">
+    <value>Chroma-Key</value>
+  </data>
+  <data name="ChromaKey_Boundary" xml:space="preserve">
+    <value>Randkorrektur</value>
+  </data>
+  <data name="ChromaKey_HueRange" xml:space="preserve">
+    <value>Farbtonbereich</value>
+  </data>
+  <data name="ChromaKey_SaturationRange" xml:space="preserve">
+    <value>Sättigungsbereich</value>
+  </data>
+  <data name="ChromaKey_SpillSuppression" xml:space="preserve">
+    <value>Spill-Unterdrückung</value>
+  </data>
+  <data name="LumaKey" xml:space="preserve">
+    <value>Luma-Key</value>
+  </data>
+  <data name="LumaKey_Lower" xml:space="preserve">
+    <value>Untere Grenze (%)</value>
+  </data>
+  <data name="LumaKey_Upper" xml:space="preserve">
+    <value>Obere Grenze (%)</value>
+  </data>
+  <data name="LumaKey_Softness" xml:space="preserve">
+    <value>Weichheit (%)</value>
+  </data>
+  <data name="Clipping" xml:space="preserve">
+    <value>Beschneiden</value>
+  </data>
+  <data name="Clipping_AutoCenter" xml:space="preserve">
+    <value>Automatisch zentrieren</value>
+  </data>
+  <data name="Clipping_AutoClip" xml:space="preserve">
+    <value>Transparenten Bereich beschneiden</value>
+  </data>
+  <data name="Clipping_Bottom" xml:space="preserve">
+    <value>Unten</value>
+  </data>
+  <data name="Clipping_Left" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="Clipping_Right" xml:space="preserve">
+    <value>Rechts</value>
+  </data>
+  <data name="Clipping_Top" xml:space="preserve">
+    <value>Oben</value>
+  </data>
+  <data name="DiagonalClipping" xml:space="preserve">
+    <value>Diagonal beschneiden</value>
+  </data>
+  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
+    <value>0 beschneidet eine Seite. Positive Werte beschneiden außerhalb des Bandes, negative Werte innerhalb. Der Absolutwert legt die Breite des Bandes fest.</value>
+  </data>
+  <data name="ColorGrading" xml:space="preserve">
+    <value>Color Grading</value>
+  </data>
+  <data name="ColorGrading_Contrast" xml:space="preserve">
+    <value>Kontrast</value>
+  </data>
+  <data name="ColorGrading_ContrastPivot" xml:space="preserve">
+    <value>Kontrast-Pivot</value>
+  </data>
+  <data name="ColorGrading_Exposure" xml:space="preserve">
+    <value>Belichtung</value>
+  </data>
+  <data name="ColorGrading_Gain" xml:space="preserve">
+    <value>Gain</value>
+  </data>
+  <data name="ColorGrading_Gamma" xml:space="preserve">
+    <value>Gamma</value>
+  </data>
+  <data name="ColorGrading_HighRange" xml:space="preserve">
+    <value>Hoher Bereich</value>
+  </data>
+  <data name="ColorGrading_Highlights" xml:space="preserve">
+    <value>Lichter</value>
+  </data>
+  <data name="ColorGrading_Hue" xml:space="preserve">
+    <value>Farbton</value>
+  </data>
+  <data name="ColorGrading_Lift" xml:space="preserve">
+    <value>Lift</value>
+  </data>
+  <data name="ColorGrading_LowRange" xml:space="preserve">
+    <value>Niedriger Bereich</value>
+  </data>
+  <data name="ColorGrading_Midtones" xml:space="preserve">
+    <value>Mitteltöne</value>
+  </data>
+  <data name="ColorGrading_Offset" xml:space="preserve">
+    <value>Offset</value>
+  </data>
+  <data name="ColorGrading_Saturation" xml:space="preserve">
+    <value>Sättigung</value>
+  </data>
+  <data name="ColorGrading_Shadows" xml:space="preserve">
+    <value>Schatten</value>
+  </data>
+  <data name="ColorGrading_Temperature" xml:space="preserve">
+    <value>Temperatur</value>
+  </data>
+  <data name="ColorGrading_Tint" xml:space="preserve">
+    <value>Tönung</value>
+  </data>
+  <data name="ColorGrading_Vibrance" xml:space="preserve">
+    <value>Dynamik</value>
+  </data>
+  <data name="ColorKey" xml:space="preserve">
+    <value>Color-Key</value>
+  </data>
+  <data name="ColorKey_Boundary" xml:space="preserve">
+    <value>Randkorrektur</value>
+  </data>
+  <data name="ColorKey_Range" xml:space="preserve">
+    <value>Helligkeitsbereich</value>
+  </data>
+  <data name="ColorShift" xml:space="preserve">
+    <value>Farbverschiebung</value>
+  </data>
+  <data name="ColorShift_AlphaOffset" xml:space="preserve">
+    <value>Alpha-Offset</value>
+  </data>
+  <data name="ColorShift_BlueOffset" xml:space="preserve">
+    <value>Blau-Offset</value>
+  </data>
+  <data name="ColorShift_GreenOffset" xml:space="preserve">
+    <value>Grün-Offset</value>
+  </data>
+  <data name="ColorShift_RedOffset" xml:space="preserve">
+    <value>Rot-Offset</value>
+  </data>
+  <data name="LensChromaticAberration" xml:space="preserve">
+    <value>Chromatische Aberration</value>
+  </data>
+  <data name="LensChromaticAberration_Amount_Description" xml:space="preserve">
+    <value>Skaliert den Rotkanal um die Mitte mit (1 + Betrag/100) und den Blaukanal mit (1 - Betrag/100). Der Grünkanal bleibt an seinem Platz. Negative Werte vertauschen die Farben der Säume.</value>
+  </data>
+  <data name="LensChromaticAberration_RepeatEdgePixels" xml:space="preserve">
+    <value>Randpixel wiederholen</value>
+  </data>
+  <data name="LensChromaticAberration_RepeatEdgePixels_Description" xml:space="preserve">
+    <value>Liest ein Kanal über den Bildrand hinaus, werden die Randpixel wiederholt. So behalten die Ränder ihre Farben und das Ergebnis bleibt innerhalb des Bildes. Wenn deaktiviert, breiten sich die Säume über das Bild hinaus aus, was sich für ein Objekt auf transparentem Hintergrund eignet.</value>
+  </data>
+  <data name="Curves" xml:space="preserve">
+    <value>Kurven</value>
+  </data>
+  <data name="Curves_BlueCurve" xml:space="preserve">
+    <value>Blaukurve</value>
+  </data>
+  <data name="Curves_GreenCurve" xml:space="preserve">
+    <value>Grünkurve</value>
+  </data>
+  <data name="Curves_HueVsHue" xml:space="preserve">
+    <value>Farbton vs. Farbton</value>
+  </data>
+  <data name="Curves_HueVsLuminance" xml:space="preserve">
+    <value>Farbton vs. Luminanz</value>
+  </data>
+  <data name="Curves_HueVsSaturation" xml:space="preserve">
+    <value>Farbton vs. Sättigung</value>
+  </data>
+  <data name="Curves_LuminanceVsSaturation" xml:space="preserve">
+    <value>Luminanz vs. Sättigung</value>
+  </data>
+  <data name="Curves_MasterCurve" xml:space="preserve">
+    <value>Benutzerdefiniert (RGB)</value>
+  </data>
+  <data name="Curves_RedCurve" xml:space="preserve">
+    <value>Rotkurve</value>
+  </data>
+  <data name="Curves_SaturationVsSaturation" xml:space="preserve">
+    <value>Sättigung vs. Sättigung</value>
+  </data>
+  <data name="Vignette" xml:space="preserve">
+    <value>Vignette</value>
+  </data>
+  <data name="Vignette_Amount_Description" xml:space="preserve">
+    <value>Positive Werte dunkeln die Ränder ab. Negative Werte hellen die Ränder auf.</value>
+  </data>
+  <data name="Vignette_Midpoint" xml:space="preserve">
+    <value>Mittelpunkt</value>
+  </data>
+  <data name="Vignette_Roundness" xml:space="preserve">
+    <value>Rundheit</value>
+  </data>
+  <data name="Vignette_Feather" xml:space="preserve">
+    <value>Weiche Kante</value>
+  </data>
+  <data name="DelayAnimationEffect" xml:space="preserve">
+    <value>Verzögerte Animation</value>
+  </data>
+  <data name="DelayAnimationEffect_Delay" xml:space="preserve">
+    <value>Verzögerung</value>
+  </data>
+  <data name="DelayAnimationEffect_Effect" xml:space="preserve">
+    <value>Filtereffekt</value>
+  </data>
+  <data name="DelayAnimationEffect_Order" xml:space="preserve">
+    <value>Reihenfolge</value>
+  </data>
+  <data name="DelayAnimationEffect_Order_Description" xml:space="preserve">
+    <value>Welcher Teil zuerst startet. Bei Positionsreihenfolgen rückt die Reihenfolge pro Verzögerungsschritt um eine typische Teilgröße vor. „Von der Mitte“ verwendet den Abstand zur Mitte der gemeinsamen Begrenzung. Teile mit gleichem Abstand entlang der Bewegung starten gemeinsam.</value>
+  </data>
+  <data name="DelayAnimationEffect_DelayMode" xml:space="preserve">
+    <value>Verzögerungsmodus</value>
+  </data>
+  <data name="DelayAnimationEffect_DelayMode_Description" xml:space="preserve">
+    <value>„Pro Schritt“ verwendet die Verzögerung für jeden Schritt in Millisekunden. „Gesamt“ verwendet die Verzögerung für die Zeit vom Start des ersten bis zum Start des letzten Teils.</value>
+  </data>
+  <data name="TextAnimationUnit" xml:space="preserve">
+    <value>Einheit</value>
+  </data>
+  <data name="TextAnimationUnit_Characters" xml:space="preserve">
+    <value>Zeichen</value>
+  </data>
+  <data name="TextAnimationUnit_Words" xml:space="preserve">
+    <value>Wörter</value>
+  </data>
+  <data name="TextAnimationUnit_Lines" xml:space="preserve">
+    <value>Zeilen</value>
+  </data>
+  <data name="DelayAnimationMode_PerStep" xml:space="preserve">
+    <value>Pro Schritt</value>
+  </data>
+  <data name="DelayAnimationMode_Total" xml:space="preserve">
+    <value>Gesamt</value>
+  </data>
+  <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
+    <value>Zufalls-Seed</value>
+  </data>
+  <data name="DelayAnimationOrder_Forward" xml:space="preserve">
+    <value>Vorwärts</value>
+  </data>
+  <data name="DelayAnimationOrder_Reverse" xml:space="preserve">
+    <value>Rückwärts</value>
+  </data>
+  <data name="DelayAnimationOrder_FromCenter" xml:space="preserve">
+    <value>Von der Mitte</value>
+  </data>
+  <data name="DelayAnimationOrder_Random" xml:space="preserve">
+    <value>Zufällig</value>
+  </data>
+  <data name="DelayAnimationOrder_LeftToRight" xml:space="preserve">
+    <value>Von links nach rechts</value>
+  </data>
+  <data name="DelayAnimationOrder_RightToLeft" xml:space="preserve">
+    <value>Von rechts nach links</value>
+  </data>
+  <data name="DelayAnimationOrder_TopToBottom" xml:space="preserve">
+    <value>Von oben nach unten</value>
+  </data>
+  <data name="DelayAnimationOrder_BottomToTop" xml:space="preserve">
+    <value>Von unten nach oben</value>
+  </data>
+  <data name="Dilate" xml:space="preserve">
+    <value>Dilatation</value>
+  </data>
+  <data name="Dilate_RadiusX" xml:space="preserve">
+    <value>Radius X</value>
+  </data>
+  <data name="Dilate_RadiusY" xml:space="preserve">
+    <value>Radius Y</value>
+  </data>
+  <data name="DisplacementMapEffect" xml:space="preserve">
+    <value>Verschiebungsmap</value>
+  </data>
+  <data name="DisplacementMapEffect_DisplacementMap" xml:space="preserve">
+    <value>Verschiebungsmap</value>
+  </data>
+  <data name="DisplacementMapEffect_ShowDisplacementMap" xml:space="preserve">
+    <value>Verschiebungsmap anzeigen</value>
+  </data>
+  <data name="DisplacementMapEffect_Channel" xml:space="preserve">
+    <value>Kanal</value>
+  </data>
+  <data name="DisplacementMapEffect_Signed" xml:space="preserve">
+    <value>Vorzeichenbehaftet</value>
+  </data>
+  <data name="DisplacementMapEffect_SpreadMethod" xml:space="preserve">
+    <value>Ausbreitungsmethode</value>
+  </data>
+  <data name="PixelSortEffect" xml:space="preserve">
+    <value>Pixel sortieren</value>
+  </data>
+  <data name="PixelSortEffect_Direction" xml:space="preserve">
+    <value>Sortierrichtung</value>
+  </data>
+  <data name="PixelSortEffect_SortKey" xml:space="preserve">
+    <value>Sortierschlüssel</value>
+  </data>
+  <data name="PixelSortEffect_ThresholdMin" xml:space="preserve">
+    <value>Schwellenwert min.</value>
+  </data>
+  <data name="PixelSortEffect_ThresholdMax" xml:space="preserve">
+    <value>Schwellenwert max.</value>
+  </data>
+  <data name="PixelSortEffect_Ascending" xml:space="preserve">
+    <value>Aufsteigend</value>
+  </data>
+  <data name="DrawableDecorator" xml:space="preserve">
+    <value>Decorator</value>
+  </data>
+  <data name="DrawableTimeController" xml:space="preserve">
+    <value>Zeitsteuerung</value>
+  </data>
+  <data name="DrawableTimeController_AdjustTimeRange" xml:space="preserve">
+    <value>Zeitbereich anpassen</value>
+  </data>
+  <data name="DrawableTimeController_FrameRate" xml:space="preserve">
+    <value>Bildrate</value>
+  </data>
+  <data name="DrawableTimeController_HoldFirstFrame" xml:space="preserve">
+    <value>Ersten Frame halten</value>
+  </data>
+  <data name="DrawableTimeController_HoldLastFrame" xml:space="preserve">
+    <value>Letzten Frame halten</value>
+  </data>
+  <data name="DrawableTimeController_Loop" xml:space="preserve">
+    <value>Schleife</value>
+  </data>
+  <data name="DrawableTimeController_OffsetPosition" xml:space="preserve">
+    <value>Positionsversatz</value>
+  </data>
+  <data name="DrawableTimeController_Reverse" xml:space="preserve">
+    <value>Umkehren</value>
+  </data>
+  <data name="Drawable_AlignmentX" xml:space="preserve">
+    <value>Ausrichtung X</value>
+  </data>
+  <data name="Drawable_AlignmentY" xml:space="preserve">
+    <value>Ausrichtung Y</value>
+  </data>
+  <data name="Drawable_BlendMode" xml:space="preserve">
+    <value>Mischmodus</value>
+  </data>
+  <data name="DropShadow" xml:space="preserve">
+    <value>Schlagschatten</value>
+  </data>
+  <data name="EllipseShape" xml:space="preserve">
+    <value>Ellipse</value>
+  </data>
+  <data name="Erode" xml:space="preserve">
+    <value>Erosion</value>
+  </data>
+  <data name="Erode_RadiusX" xml:space="preserve">
+    <value>Radius X</value>
+  </data>
+  <data name="Erode_RadiusY" xml:space="preserve">
+    <value>Radius Y</value>
+  </data>
+  <data name="EdgeDetection" xml:space="preserve">
+    <value>Kantenerkennung</value>
+  </data>
+  <data name="EdgeDetection_Target" xml:space="preserve">
+    <value>Erkennen</value>
+  </data>
+  <data name="EdgeDetectionTarget_Luminance" xml:space="preserve">
+    <value>Luminanz</value>
+  </data>
+  <data name="EdgeDetectionTarget_Alpha" xml:space="preserve">
+    <value>Transparenz</value>
+  </data>
+  <data name="EdgeDetectionTarget_Color" xml:space="preserve">
+    <value>Farbe</value>
+  </data>
+  <data name="EdgeDetection_Thickness" xml:space="preserve">
+    <value>Stärke</value>
+  </data>
+  <data name="EdgeDetection_Threshold" xml:space="preserve">
+    <value>Schwellenwert</value>
+  </data>
+  <data name="EdgeDetection_Threshold_Description" xml:space="preserve">
+    <value>Kleinere Änderungen zeichnen keine Linie.</value>
+  </data>
+  <data name="EdgeDetection_Strength_Description" xml:space="preserve">
+    <value>Wie dunkel eine Änderung über dem Schwellenwert ihre Linie zeichnet. Bei 100 % ist die Linie ab einer Änderung von 10 Punkten über dem Schwellenwert deckend, bei 50 % ab 20 Punkten und bei 20 % ab 50 Punkten.</value>
+  </data>
+  <data name="EdgeDetection_Original" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="EdgeDetectionOriginal_Hidden" xml:space="preserve">
+    <value>Ausgeblendet</value>
+  </data>
+  <data name="EdgeDetectionOriginal_Behind" xml:space="preserve">
+    <value>Dahinter</value>
+  </data>
+  <data name="EdgeDetectionOriginal_InFront" xml:space="preserve">
+    <value>Davor</value>
+  </data>
+  <data name="FlatShadow" xml:space="preserve">
+    <value>Flacher Schatten</value>
+  </data>
+  <data name="FlatShadow_Length" xml:space="preserve">
+    <value>Länge</value>
+  </data>
+  <data name="SKSLScriptEffect" xml:space="preserve">
+    <value>SKSL-Skript</value>
+  </data>
+  <data name="GLSLScriptEffect" xml:space="preserve">
+    <value>GLSL-Skript</value>
+  </data>
+  <data name="CSharpScriptEffect" xml:space="preserve">
+    <value>C#-Skript</value>
+  </data>
+  <data name="Gamma" xml:space="preserve">
+    <value>Gamma</value>
+  </data>
+  <data name="GeometryShape" xml:space="preserve">
+    <value>Geometrie</value>
+  </data>
+  <data name="GeometryShapeNode" xml:space="preserve">
+    <value>Form</value>
+  </data>
+  <data name="Geometry" xml:space="preserve">
+    <value>Geometrie</value>
+  </data>
+  <data name="GeometryShape_Data" xml:space="preserve">
+    <value>Daten</value>
+  </data>
+  <data name="HighContrast" xml:space="preserve">
+    <value>Hoher Kontrast</value>
+  </data>
+  <data name="HighContrast_Contrast" xml:space="preserve">
+    <value>Kontrast</value>
+  </data>
+  <data name="HighContrast_Grayscale" xml:space="preserve">
+    <value>Graustufen</value>
+  </data>
+  <data name="HighContrast_InvertStyle" xml:space="preserve">
+    <value>Invertierungsstil</value>
+  </data>
+  <data name="HueRotate" xml:space="preserve">
+    <value>Farbton drehen</value>
+  </data>
+  <data name="InnerShadow" xml:space="preserve">
+    <value>Schatten nach innen</value>
+  </data>
+  <data name="Invert" xml:space="preserve">
+    <value>Invertieren</value>
+  </data>
+  <data name="Invert_ExcludeAlphaChannel" xml:space="preserve">
+    <value>Alphakanal ausschließen</value>
+  </data>
+  <data name="LayerEffect" xml:space="preserve">
+    <value>Ebene</value>
+  </data>
+  <data name="Lighting" xml:space="preserve">
+    <value>Beleuchtung</value>
+  </data>
+  <data name="Lighting_Add" xml:space="preserve">
+    <value>Addition</value>
+  </data>
+  <data name="Lighting_Multiply" xml:space="preserve">
+    <value>Multiplikation</value>
+  </data>
+  <data name="LumaColor" xml:space="preserve">
+    <value>Luma-Farbe</value>
+  </data>
+  <data name="LutEffect" xml:space="preserve">
+    <value>LUT (Cube-Datei)</value>
+  </data>
+  <data name="MatrixTransform" xml:space="preserve">
+    <value>Matrix-Transformation</value>
+  </data>
+  <data name="MatrixTransform_Matrix" xml:space="preserve">
+    <value>Matrix</value>
+  </data>
+  <data name="MosaicEffect" xml:space="preserve">
+    <value>Mosaik</value>
+  </data>
+  <data name="MosaicEffect_Origin" xml:space="preserve">
+    <value>Ursprung</value>
+  </data>
+  <data name="MosaicEffect_TileSize" xml:space="preserve">
+    <value>Kachelgröße</value>
+  </data>
+  <data name="Negaposi" xml:space="preserve">
+    <value>Negaposi</value>
+  </data>
+  <data name="Negaposi_Blue" xml:space="preserve">
+    <value>Blau</value>
+  </data>
+  <data name="Negaposi_Green" xml:space="preserve">
+    <value>Grün</value>
+  </data>
+  <data name="Negaposi_Red" xml:space="preserve">
+    <value>Rot</value>
+  </data>
+  <data name="ParticleEmitter" xml:space="preserve">
+    <value>Partikelemitter</value>
+  </data>
+  <data name="ParticleEmitter_AirResistance" xml:space="preserve">
+    <value>Luftwiderstand</value>
+  </data>
+  <data name="ParticleEmitter_AngularVelocity" xml:space="preserve">
+    <value>Winkelgeschwindigkeit</value>
+  </data>
+  <data name="ParticleEmitter_EmissionGroup" xml:space="preserve">
+    <value>Emission</value>
+  </data>
+  <data name="ParticleEmitter_EmissionRate" xml:space="preserve">
+    <value>Emissionsrate</value>
+  </data>
+  <data name="ParticleEmitter_EmitterGroup" xml:space="preserve">
+    <value>Emitter</value>
+  </data>
+  <data name="ParticleEmitter_EmitterHeight" xml:space="preserve">
+    <value>Emitterhöhe</value>
+  </data>
+  <data name="ParticleEmitter_EmitterShape" xml:space="preserve">
+    <value>Emitterform</value>
+  </data>
+  <data name="ParticleEmitter_EmitterWidth" xml:space="preserve">
+    <value>Emitterbreite</value>
+  </data>
+  <data name="ParticleEmitter_EmitterSize" xml:space="preserve">
+    <value>Emittergröße</value>
+  </data>
+  <data name="ParticleEmitter_EndColor" xml:space="preserve">
+    <value>Endfarbe</value>
+  </data>
+  <data name="ParticleEmitter_EndOpacityMultiplier" xml:space="preserve">
+    <value>Multiplikator der Enddeckkraft</value>
+  </data>
+  <data name="ParticleEmitter_EndSizeMultiplier" xml:space="preserve">
+    <value>Multiplikator der Endgröße</value>
+  </data>
+  <data name="ParticleEmitter_Gravity" xml:space="preserve">
+    <value>Schwerkraft</value>
+  </data>
+  <data name="ParticleEmitter_InitialRotation" xml:space="preserve">
+    <value>Anfangsrotation</value>
+  </data>
+  <data name="ParticleEmitter_InitialRotationRandom" xml:space="preserve">
+    <value>Zufall der Anfangsrotation</value>
+  </data>
+  <data name="ParticleEmitter_Lifetime" xml:space="preserve">
+    <value>Lebensdauer</value>
+  </data>
+  <data name="ParticleEmitter_LifetimeRandom" xml:space="preserve">
+    <value>Zufall der Lebensdauer</value>
+  </data>
+  <data name="ParticleEmitter_MaxParticles" xml:space="preserve">
+    <value>Max. Partikel</value>
+  </data>
+  <data name="ParticleEmitter_OverLifeGroup" xml:space="preserve">
+    <value>Über die Lebensdauer</value>
+  </data>
+  <data name="ParticleEmitter_ParticleDrawable" xml:space="preserve">
+    <value>Partikel-Drawable</value>
+  </data>
+  <data name="ParticleEmitter_ParticleOpacity" xml:space="preserve">
+    <value>Partikeldeckkraft</value>
+  </data>
+  <data name="ParticleEmitter_ParticleSize" xml:space="preserve">
+    <value>Partikelgröße</value>
+  </data>
+  <data name="ParticleEmitter_PhysicsGroup" xml:space="preserve">
+    <value>Physik</value>
+  </data>
+  <data name="ParticleEmitter_PrewarmDuration" xml:space="preserve">
+    <value>Vorlaufdauer</value>
+  </data>
+  <data name="ParticleEmitter_Seed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="ParticleEmitter_SizeRandom" xml:space="preserve">
+    <value>Zufall der Größe</value>
+  </data>
+  <data name="ParticleEmitter_SpeedRandom" xml:space="preserve">
+    <value>Zufall der Geschwindigkeit</value>
+  </data>
+  <data name="ParticleEmitter_Spread" xml:space="preserve">
+    <value>Streuung</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceScale" xml:space="preserve">
+    <value>Turbulenzskalierung</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceSpeed" xml:space="preserve">
+    <value>Turbulenzgeschwindigkeit</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceStrength" xml:space="preserve">
+    <value>Turbulenzstärke</value>
+  </data>
+  <data name="ParticleEmitter_UseEndColor" xml:space="preserve">
+    <value>Endfarbe verwenden</value>
+  </data>
+  <data name="ParticleEmitter_VelocityGroup" xml:space="preserve">
+    <value>Geschwindigkeit</value>
+  </data>
+  <data name="ParticleEmitter_VisualGroup" xml:space="preserve">
+    <value>Darstellung</value>
+  </data>
+  <data name="PartsSplitEffect" xml:space="preserve">
+    <value>Nach Teilen aufteilen</value>
+  </data>
+  <data name="PathFollowEffect" xml:space="preserve">
+    <value>Pfadfolge</value>
+  </data>
+  <data name="PathFollowEffect_FollowRotation" xml:space="preserve">
+    <value>Rotation folgen</value>
+  </data>
+  <data name="PathFollowEffect_Geometry" xml:space="preserve">
+    <value>Geometrie</value>
+  </data>
+  <data name="PathFollowEffect_Progress" xml:space="preserve">
+    <value>Fortschritt</value>
+  </data>
+  <data name="RectShape" xml:space="preserve">
+    <value>Rechteck</value>
+  </data>
+  <data name="Rotation3DTransform" xml:space="preserve">
+    <value>Rotation 3D</value>
+  </data>
+  <data name="Rotation3DTransform_CenterZ" xml:space="preserve">
+    <value>Mitte Z</value>
+  </data>
+  <data name="Rotation3DTransform_RotationX" xml:space="preserve">
+    <value>Rotation X</value>
+  </data>
+  <data name="Rotation3DTransform_RotationY" xml:space="preserve">
+    <value>Rotation Y</value>
+  </data>
+  <data name="Rotation3DTransform_RotationZ" xml:space="preserve">
+    <value>Rotation Z</value>
+  </data>
+  <data name="RoundedRectShape" xml:space="preserve">
+    <value>Abgerundetes Rechteck</value>
+  </data>
+  <data name="RoundedRectShape_CornerRadius" xml:space="preserve">
+    <value>Eckenradius</value>
+  </data>
+  <data name="Saturate" xml:space="preserve">
+    <value>Sättigen</value>
+  </data>
+  <data name="ScaleTransform_ScaleX" xml:space="preserve">
+    <value>Skalierung X</value>
+  </data>
+  <data name="ScaleTransform_ScaleY" xml:space="preserve">
+    <value>Skalierung Y</value>
+  </data>
+  <data name="ScaleTransform_ScaleXY" xml:space="preserve">
+    <value>Skalierung XY</value>
+  </data>
+  <data name="ShakeEffect" xml:space="preserve">
+    <value>Wackeln</value>
+  </data>
+  <data name="ShakeEffect_StrengthX" xml:space="preserve">
+    <value>Stärke X</value>
+  </data>
+  <data name="ShakeEffect_StrengthY" xml:space="preserve">
+    <value>Stärke Y</value>
+  </data>
+  <data name="Fill" xml:space="preserve">
+    <value>Füllung</value>
+  </data>
+  <data name="SkewTransform" xml:space="preserve">
+    <value>Neigung</value>
+  </data>
+  <data name="SkewTransform_SkewX" xml:space="preserve">
+    <value>Neigung X</value>
+  </data>
+  <data name="SkewTransform_SkewY" xml:space="preserve">
+    <value>Neigung Y</value>
+  </data>
+  <data name="SourceBackdrop" xml:space="preserve">
+    <value>Hintergrund</value>
+  </data>
+  <data name="SourceBackdrop_Clear" xml:space="preserve">
+    <value>Puffer leeren</value>
+  </data>
+  <data name="SourceImage" xml:space="preserve">
+    <value>Bild</value>
+  </data>
+  <data name="SourceVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="SourceVideo_IsLoop" xml:space="preserve">
+    <value>Schleife</value>
+  </data>
+  <data name="SourceVideo_Deinterlace" xml:space="preserve">
+    <value>Deinterlacing</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceFieldOrder" xml:space="preserve">
+    <value>Halbbildreihenfolge</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceMethod" xml:space="preserve">
+    <value>Methode</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceFrameRate" xml:space="preserve">
+    <value>Bildrate</value>
+  </data>
+  <data name="VideoDeinterlace_Off" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="VideoDeinterlace_Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="VideoDeinterlace_On" xml:space="preserve">
+    <value>Ein</value>
+  </data>
+  <data name="VideoDeinterlace_TopFieldFirst" xml:space="preserve">
+    <value>Oberes Halbbild zuerst (TFF)</value>
+  </data>
+  <data name="VideoDeinterlace_BottomFieldFirst" xml:space="preserve">
+    <value>Unteres Halbbild zuerst (BFF)</value>
+  </data>
+  <data name="VideoDeinterlace_Bwdif" xml:space="preserve">
+    <value>BWDIF</value>
+  </data>
+  <data name="VideoDeinterlace_Yadif" xml:space="preserve">
+    <value>YADIF</value>
+  </data>
+  <data name="VideoDeinterlace_Frame" xml:space="preserve">
+    <value>Frame (1×)</value>
+  </data>
+  <data name="VideoDeinterlace_Field" xml:space="preserve">
+    <value>Halbbild (2×)</value>
+  </data>
+  <data name="VideoDeinterlace_Progressive" xml:space="preserve">
+    <value>Progressiv</value>
+  </data>
+  <data name="VideoDeinterlace_Mixed" xml:space="preserve">
+    <value>Gemischte Abtastung</value>
+  </data>
+  <data name="VideoDeinterlace_ProgressiveNoProcessing" xml:space="preserve">
+    <value>Progressiv · Kein Deinterlacing nötig</value>
+  </data>
+  <data name="VideoDeinterlace_Automatic" xml:space="preserve">
+    <value>Jeder Frame wird geprüft</value>
+  </data>
+  <data name="VideoDeinterlace_Applied" xml:space="preserve">
+    <value>Deinterlacing angewendet</value>
+  </data>
+  <data name="VideoDeinterlace_Unsupported" xml:space="preserve">
+    <value>Der Decoder unterstützt kein Deinterlacing</value>
+  </data>
+  <data name="SourceVideo_TransferInterpretation" xml:space="preserve">
+    <value>Übertragungskurve</value>
+  </data>
+  <data name="VideoTransfer_Auto" xml:space="preserve">
+    <value>Auto (Tags folgen)</value>
+  </data>
+  <data name="VideoTransfer_QuickTime" xml:space="preserve">
+    <value>QuickTime</value>
+  </data>
+  <data name="VideoTransfer_Bt1886" xml:space="preserve">
+    <value>BT.1886</value>
+  </data>
+  <data name="VideoTransfer_Srgb" xml:space="preserve">
+    <value>sRGB</value>
+  </data>
+  <data name="VideoTransfer_Bt709Scene" xml:space="preserve">
+    <value>BT.709 (Szene)</value>
+  </data>
+  <data name="SourceVideo_OffsetPosition" xml:space="preserve">
+    <value>Positionsversatz</value>
+  </data>
+  <data name="SplitEffect" xml:space="preserve">
+    <value>Gleichmäßig teilen</value>
+  </data>
+  <data name="SplitEffect_HorizontalDivisions" xml:space="preserve">
+    <value>Horizontale Teilungen</value>
+  </data>
+  <data name="SplitEffect_HorizontalSpacing" xml:space="preserve">
+    <value>Horizontaler Abstand</value>
+  </data>
+  <data name="SplitEffect_VerticalDivisions" xml:space="preserve">
+    <value>Vertikale Teilungen</value>
+  </data>
+  <data name="SplitEffect_VerticalSpacing" xml:space="preserve">
+    <value>Vertikaler Abstand</value>
+  </data>
+  <data name="RepeatEffect" xml:space="preserve">
+    <value>Wiederholen</value>
+  </data>
+  <data name="RepeatEffect_Columns" xml:space="preserve">
+    <value>Spalten</value>
+  </data>
+  <data name="RepeatEffect_Rows" xml:space="preserve">
+    <value>Zeilen</value>
+  </data>
+  <data name="RepeatEffect_Spacing" xml:space="preserve">
+    <value>Abstand</value>
+  </data>
+  <data name="RepeatEffect_Spacing_Description" xml:space="preserve">
+    <value>Der Abstand zwischen den Kopien. Bei 0 berühren sie sich.</value>
+  </data>
+  <data name="RepeatEffect_Offset_Description" xml:space="preserve">
+    <value>Verschiebt die Kopien innerhalb des Rasters. Eine Kopie, die an einem Ende hinausragt, kehrt am anderen zurück, sodass eine Animation dieses Werts endlos scrollt.</value>
+  </data>
+  <data name="RepeatEffect_Mirror" xml:space="preserve">
+    <value>Spiegeln</value>
+  </data>
+  <data name="RepeatEffectMirror_None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="RepeatEffectMirror_Columns" xml:space="preserve">
+    <value>Jede zweite Spalte</value>
+  </data>
+  <data name="RepeatEffectMirror_Rows" xml:space="preserve">
+    <value>Jede zweite Zeile</value>
+  </data>
+  <data name="RepeatEffectMirror_Both" xml:space="preserve">
+    <value>Beides</value>
+  </data>
+  <data name="TextAlignment_Center" xml:space="preserve">
+    <value>Zentriert</value>
+  </data>
+  <data name="TextAlignment_Left" xml:space="preserve">
+    <value>Linksbündig</value>
+  </data>
+  <data name="TextAlignment_Right" xml:space="preserve">
+    <value>Rechtsbündig</value>
+  </data>
+  <data name="TextBlock" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="TextBlock_FontFamily" xml:space="preserve">
+    <value>Schriftfamilie</value>
+  </data>
+  <data name="TextBlock_FontStyle" xml:space="preserve">
+    <value>Schriftstil</value>
+  </data>
+  <data name="TextBlock_FontWeight" xml:space="preserve">
+    <value>Schriftstärke</value>
+  </data>
+  <data name="TextBlock_Size" xml:space="preserve">
+    <value>Größe</value>
+  </data>
+  <data name="TextBlock_Spacing" xml:space="preserve">
+    <value>Zeichenabstand</value>
+  </data>
+  <data name="TextBlock_SplitByCharacters" xml:space="preserve">
+    <value>Nach Zeichen aufteilen</value>
+  </data>
+  <data name="TextBlock_Text" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="TextBlock_TextAlignment" xml:space="preserve">
+    <value>Textausrichtung</value>
+  </data>
+  <data name="Threshold" xml:space="preserve">
+    <value>Schwellenwert</value>
+  </data>
+  <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
+    <value>Bitmap-Interpolationsmodus</value>
+  </data>
+  <data name="TranslateTransform" xml:space="preserve">
+    <value>Verschiebung</value>
+  </data>
+  <data name="TranslateTransform_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="TranslateTransform_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="ArcSegment" xml:space="preserve">
+    <value>Elliptischer Bogen</value>
+  </data>
+  <data name="ArcSegment_IsLargeArc" xml:space="preserve">
+    <value>Großer Bogen</value>
+  </data>
+  <data name="ArcSegment_Point" xml:space="preserve">
+    <value>Punkt</value>
+  </data>
+  <data name="ArcSegment_RotationAngle" xml:space="preserve">
+    <value>Drehwinkel</value>
+  </data>
+  <data name="ArcSegment_SweepClockwise" xml:space="preserve">
+    <value>Im Uhrzeigersinn</value>
+  </data>
+  <data name="BasicMaterial" xml:space="preserve">
+    <value>Basismaterial</value>
+  </data>
+  <data name="BasicMaterial_AmbientColor" xml:space="preserve">
+    <value>Umgebungsfarbe</value>
+  </data>
+  <data name="BasicMaterial_DiffuseColor" xml:space="preserve">
+    <value>Diffuse Farbe</value>
+  </data>
+  <data name="BasicMaterial_DiffuseMap" xml:space="preserve">
+    <value>Diffuse Map</value>
+  </data>
+  <data name="BasicMaterial_Shininess" xml:space="preserve">
+    <value>Glanz</value>
+  </data>
+  <data name="BasicMaterial_SpecularColor" xml:space="preserve">
+    <value>Glanzfarbe</value>
+  </data>
+  <data name="Camera3D_FarPlane" xml:space="preserve">
+    <value>Hintere Clipping-Ebene</value>
+  </data>
+  <data name="Camera3D_NearPlane" xml:space="preserve">
+    <value>Vordere Clipping-Ebene</value>
+  </data>
+  <data name="Camera3D_Up" xml:space="preserve">
+    <value>Oben</value>
+  </data>
+  <data name="ConicGradientBrush" xml:space="preserve">
+    <value>Kegelförmiger Verlauf</value>
+  </data>
+  <data name="ConicGradientBrush_Center" xml:space="preserve">
+    <value>Mitte</value>
+  </data>
+  <data name="ConicSegment" xml:space="preserve">
+    <value>Kegelschnitt</value>
+  </data>
+  <data name="ConicSegment_ControlPoint" xml:space="preserve">
+    <value>Kontrollpunkt</value>
+  </data>
+  <data name="ConicSegment_Weight" xml:space="preserve">
+    <value>Gewicht</value>
+  </data>
+  <data name="Cube3D" xml:space="preserve">
+    <value>Würfel</value>
+  </data>
+  <data name="CubeMesh" xml:space="preserve">
+    <value>Würfel-Mesh</value>
+  </data>
+  <data name="CubicBezierSegment" xml:space="preserve">
+    <value>Kubische Bézierkurve</value>
+  </data>
+  <data name="CubicBezierSegment_ControlPoint1" xml:space="preserve">
+    <value>Kontrollpunkt 1</value>
+  </data>
+  <data name="CubicBezierSegment_ControlPoint2" xml:space="preserve">
+    <value>Kontrollpunkt 2</value>
+  </data>
+  <data name="DirectionalLight3D" xml:space="preserve">
+    <value>Gerichtetes Licht</value>
+  </data>
+  <data name="DirectionalLight3D_ShadowDistance" xml:space="preserve">
+    <value>Schattenentfernung</value>
+  </data>
+  <data name="DirectionalLight3D_ShadowMapSize" xml:space="preserve">
+    <value>Größe der Shadow Map</value>
+  </data>
+  <data name="DrawableTextureSource" xml:space="preserve">
+    <value>Drawable-Textur</value>
+  </data>
+  <data name="DrawableTextureSource_TextureHeight" xml:space="preserve">
+    <value>Texturhöhe</value>
+  </data>
+  <data name="DrawableTextureSource_TextureWidth" xml:space="preserve">
+    <value>Texturbreite</value>
+  </data>
+  <data name="DrawableTextureSource_TextureSize" xml:space="preserve">
+    <value>Texturgröße</value>
+  </data>
+  <data name="EllipseGeometry" xml:space="preserve">
+    <value>Ellipse</value>
+  </data>
+  <data name="Geometry_FillType" xml:space="preserve">
+    <value>Füllart</value>
+  </data>
+  <data name="GradientBrush_GradientStops" xml:space="preserve">
+    <value>Stopps</value>
+  </data>
+  <data name="GradientBrush_SpreadMethod" xml:space="preserve">
+    <value>Ausbreitungsmethode</value>
+  </data>
+  <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
+    <value>Interpolation</value>
+  </data>
+  <data name="GradientBrush_InterpolatePremultiplied" xml:space="preserve">
+    <value>Prämultipliziert interpolieren</value>
+  </data>
+  <data name="GradientInterpolationSpace_LinearSrgb" xml:space="preserve">
+    <value>Lineares sRGB</value>
+  </data>
+  <data name="GradientInterpolationSpace_Srgb" xml:space="preserve">
+    <value>sRGB</value>
+  </data>
+  <data name="GradientInterpolationSpace_Oklab" xml:space="preserve">
+    <value>OKLab</value>
+  </data>
+  <data name="Children" xml:space="preserve">
+    <value>Untergeordnete</value>
+  </data>
+  <data name="ImageTextureSource" xml:space="preserve">
+    <value>Bildtextur</value>
+  </data>
+  <data name="Light3D_CastsShadow" xml:space="preserve">
+    <value>Wirft Schatten</value>
+  </data>
+  <data name="Light3D_Intensity" xml:space="preserve">
+    <value>Intensität</value>
+  </data>
+  <data name="Light3D_ShadowBias" xml:space="preserve">
+    <value>Schatten-Bias</value>
+  </data>
+  <data name="Light3D_ShadowNormalBias" xml:space="preserve">
+    <value>Schatten-Normalen-Bias</value>
+  </data>
+  <data name="Light3D_ShadowStrength" xml:space="preserve">
+    <value>Schattenstärke</value>
+  </data>
+  <data name="LineSegment" xml:space="preserve">
+    <value>Linie</value>
+  </data>
+  <data name="LineSegment_Point" xml:space="preserve">
+    <value>Punkt</value>
+  </data>
+  <data name="LinearGradientBrush" xml:space="preserve">
+    <value>Linearer Verlauf</value>
+  </data>
+  <data name="LinearGradientBrush_StartPoint" xml:space="preserve">
+    <value>Startpunkt</value>
+  </data>
+  <data name="MeshObject3D" xml:space="preserve">
+    <value>Mesh-Objekt</value>
+  </data>
+  <data name="MeshObject3D_Mesh" xml:space="preserve">
+    <value>Mesh</value>
+  </data>
+  <data name="Model3D" xml:space="preserve">
+    <value>Modell</value>
+  </data>
+  <data name="ModelMesh" xml:space="preserve">
+    <value>Modell-Mesh</value>
+  </data>
+  <data name="ModelMesh_Indices" xml:space="preserve">
+    <value>Indizes</value>
+  </data>
+  <data name="ModelMesh_Vertices" xml:space="preserve">
+    <value>Vertices</value>
+  </data>
+  <data name="Object3D_CastShadows" xml:space="preserve">
+    <value>Schatten werfen</value>
+  </data>
+  <data name="Object3D_Material" xml:space="preserve">
+    <value>Material</value>
+  </data>
+  <data name="Object3D_ReceiveShadows" xml:space="preserve">
+    <value>Schatten empfangen</value>
+  </data>
+  <data name="OrthographicCamera" xml:space="preserve">
+    <value>Orthografische Kamera</value>
+  </data>
+  <data name="PBRMaterial" xml:space="preserve">
+    <value>PBR-Material</value>
+  </data>
+  <data name="PBRMaterial_AOMap" xml:space="preserve">
+    <value>AO-Map</value>
+  </data>
+  <data name="PBRMaterial_Albedo" xml:space="preserve">
+    <value>Albedo</value>
+  </data>
+  <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
+    <value>Albedo-Map</value>
+  </data>
+  <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
+    <value>Ambient Occlusion</value>
+  </data>
+  <data name="PBRMaterial_Emissive" xml:space="preserve">
+    <value>Emission</value>
+  </data>
+  <data name="PBRMaterial_EmissiveIntensity" xml:space="preserve">
+    <value>Emissionsintensität</value>
+  </data>
+  <data name="PBRMaterial_EmissiveMap" xml:space="preserve">
+    <value>Emissions-Map</value>
+  </data>
+  <data name="PBRMaterial_Metallic" xml:space="preserve">
+    <value>Metallisch</value>
+  </data>
+  <data name="PBRMaterial_MetallicRoughnessMap" xml:space="preserve">
+    <value>Metallisch-/Rauheits-Map</value>
+  </data>
+  <data name="PBRMaterial_NormalMap" xml:space="preserve">
+    <value>Normal-Map</value>
+  </data>
+  <data name="PBRMaterial_NormalMapStrength" xml:space="preserve">
+    <value>Stärke der Normal-Map</value>
+  </data>
+  <data name="PBRMaterial_Roughness" xml:space="preserve">
+    <value>Rauheit</value>
+  </data>
+  <data name="PathFigure" xml:space="preserve">
+    <value>Figur</value>
+  </data>
+  <data name="PathFigure_IsClosed" xml:space="preserve">
+    <value>Geschlossen</value>
+  </data>
+  <data name="PathFigure_StartPoint" xml:space="preserve">
+    <value>Startpunkt</value>
+  </data>
+  <data name="PathGeometry" xml:space="preserve">
+    <value>Geometrie</value>
+  </data>
+  <data name="Pen_DashArray" xml:space="preserve">
+    <value>Striche und Lücken</value>
+  </data>
+  <data name="Pen_DashOffset" xml:space="preserve">
+    <value>Strichversatz</value>
+  </data>
+  <data name="Pen_MiterLimit" xml:space="preserve">
+    <value>Gehrungsgrenze</value>
+  </data>
+  <data name="Pen_StrokeAlignment" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="Pen_StrokeOrder" xml:space="preserve">
+    <value>Konturreihenfolge</value>
+  </data>
+  <data name="Pen_StrokeCap" xml:space="preserve">
+    <value>Linienende</value>
+  </data>
+  <data name="Pen_StrokeJoin" xml:space="preserve">
+    <value>Eckenform</value>
+  </data>
+  <data name="Pen_Thickness" xml:space="preserve">
+    <value>Stärke</value>
+  </data>
+  <data name="Pen_TrimEnd" xml:space="preserve">
+    <value>Ende kürzen</value>
+  </data>
+  <data name="Pen_TrimOffset" xml:space="preserve">
+    <value>Kürzungsversatz</value>
+  </data>
+  <data name="Pen_TrimStart" xml:space="preserve">
+    <value>Anfang kürzen</value>
+  </data>
+  <data name="Pen_Offset" xml:space="preserve">
+    <value>Versatz</value>
+  </data>
+  <data name="PerlinNoiseBrush" xml:space="preserve">
+    <value>Perlin-Rauschen</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
+    <value>Basisfrequenz X</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
+    <value>Basisfrequenz Y</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
+    <value>Basisfrequenz</value>
+  </data>
+  <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
+    <value>Oktaven</value>
+  </data>
+  <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
+    <value>Rauschtyp</value>
+  </data>
+  <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="PerspectiveCamera" xml:space="preserve">
+    <value>Perspektivische Kamera</value>
+  </data>
+  <data name="PerspectiveCamera_FieldOfView" xml:space="preserve">
+    <value>Sichtfeld</value>
+  </data>
+  <data name="Plane3D" xml:space="preserve">
+    <value>Ebene</value>
+  </data>
+  <data name="Plane3D_HeightSegments" xml:space="preserve">
+    <value>Höhensegmente</value>
+  </data>
+  <data name="Plane3D_WidthSegments" xml:space="preserve">
+    <value>Breitensegmente</value>
+  </data>
+  <data name="PlaneMesh" xml:space="preserve">
+    <value>Ebenen-Mesh</value>
+  </data>
+  <data name="PlaneMesh_HeightSegments" xml:space="preserve">
+    <value>Höhensegmente</value>
+  </data>
+  <data name="PlaneMesh_WidthSegments" xml:space="preserve">
+    <value>Breitensegmente</value>
+  </data>
+  <data name="PointLight3D" xml:space="preserve">
+    <value>Punktlicht</value>
+  </data>
+  <data name="PointLight3D_ConstantAttenuation" xml:space="preserve">
+    <value>Konstante Abschwächung</value>
+  </data>
+  <data name="PointLight3D_LinearAttenuation" xml:space="preserve">
+    <value>Lineare Abschwächung</value>
+  </data>
+  <data name="PointLight3D_QuadraticAttenuation" xml:space="preserve">
+    <value>Quadratische Abschwächung</value>
+  </data>
+  <data name="PointLight3D_Range" xml:space="preserve">
+    <value>Reichweite</value>
+  </data>
+  <data name="QuadraticBezierSegment" xml:space="preserve">
+    <value>Quadratische Bézierkurve</value>
+  </data>
+  <data name="QuadraticBezierSegment_ControlPoint" xml:space="preserve">
+    <value>Kontrollpunkt</value>
+  </data>
+  <data name="RadialGradientBrush" xml:space="preserve">
+    <value>Radialer Verlauf</value>
+  </data>
+  <data name="RadialGradientBrush_Center" xml:space="preserve">
+    <value>Mitte</value>
+  </data>
+  <data name="RadialGradientBrush_GradientOrigin" xml:space="preserve">
+    <value>Verlaufsursprung</value>
+  </data>
+  <data name="RectGeometry" xml:space="preserve">
+    <value>Rechteck</value>
+  </data>
+  <data name="RoundedRectGeometry" xml:space="preserve">
+    <value>Abgerundetes Rechteck</value>
+  </data>
+  <data name="RoundedRectGeometry_CornerRadius" xml:space="preserve">
+    <value>Eckenradius</value>
+  </data>
+  <data name="Scene3D" xml:space="preserve">
+    <value>3D-Szene</value>
+  </data>
+  <data name="LibraryGroup3D" xml:space="preserve">
+    <value>3D (Experimentell)</value>
+  </data>
+  <data name="Scene3D_AmbientColor" xml:space="preserve">
+    <value>Umgebungsfarbe</value>
+  </data>
+  <data name="Scene3D_AmbientIntensity" xml:space="preserve">
+    <value>Umgebungsintensität</value>
+  </data>
+  <data name="Scene3D_BackgroundColor" xml:space="preserve">
+    <value>Hintergrundfarbe</value>
+  </data>
+  <data name="Scene3D_Skybox" xml:space="preserve">
+    <value>Skybox</value>
+  </data>
+  <data name="Skybox3D_Tint" xml:space="preserve">
+    <value>Tönung</value>
+  </data>
+  <data name="Skybox3D_Intensity" xml:space="preserve">
+    <value>Intensität</value>
+  </data>
+  <data name="EquirectangularSkybox" xml:space="preserve">
+    <value>Equirektangulare Skybox</value>
+  </data>
+  <data name="EquirectangularSkybox_Texture" xml:space="preserve">
+    <value>Panoramatextur</value>
+  </data>
+  <data name="CubemapSkybox" xml:space="preserve">
+    <value>Cubemap-Skybox</value>
+  </data>
+  <data name="CubemapSkybox_PositiveX" xml:space="preserve">
+    <value>+X-Seite</value>
+  </data>
+  <data name="CubemapSkybox_NegativeX" xml:space="preserve">
+    <value>−X-Seite</value>
+  </data>
+  <data name="CubemapSkybox_PositiveY" xml:space="preserve">
+    <value>+Y-Seite</value>
+  </data>
+  <data name="CubemapSkybox_NegativeY" xml:space="preserve">
+    <value>−Y-Seite</value>
+  </data>
+  <data name="CubemapSkybox_PositiveZ" xml:space="preserve">
+    <value>+Z-Seite</value>
+  </data>
+  <data name="CubemapSkybox_NegativeZ" xml:space="preserve">
+    <value>−Z-Seite</value>
+  </data>
+  <data name="ProceduralSkybox" xml:space="preserve">
+    <value>Prozedurale Skybox</value>
+  </data>
+  <data name="ProceduralSkybox_SkyColor" xml:space="preserve">
+    <value>Himmelsfarbe</value>
+  </data>
+  <data name="ProceduralSkybox_HorizonColor" xml:space="preserve">
+    <value>Horizontfarbe</value>
+  </data>
+  <data name="ProceduralSkybox_GroundColor" xml:space="preserve">
+    <value>Bodenfarbe</value>
+  </data>
+  <data name="ProceduralSkybox_HorizonExponent" xml:space="preserve">
+    <value>Horizont-Exponent</value>
+  </data>
+  <data name="ProceduralSkybox_SunDirection" xml:space="preserve">
+    <value>Sonnenrichtung</value>
+  </data>
+  <data name="ProceduralSkybox_SunColor" xml:space="preserve">
+    <value>Sonnenfarbe</value>
+  </data>
+  <data name="ProceduralSkybox_SunSize" xml:space="preserve">
+    <value>Winkelradius der Sonne</value>
+  </data>
+  <data name="ProceduralSkybox_SunIntensity" xml:space="preserve">
+    <value>Sonnenintensität</value>
+  </data>
+  <data name="Scene3D_Camera" xml:space="preserve">
+    <value>Kamera</value>
+  </data>
+  <data name="Scene3D_Lights" xml:space="preserve">
+    <value>Lichter</value>
+  </data>
+  <data name="Scene3D_Objects" xml:space="preserve">
+    <value>Objekte</value>
+  </data>
+  <data name="Scene3D_RenderHeight" xml:space="preserve">
+    <value>Renderhöhe</value>
+  </data>
+  <data name="Scene3D_RenderWidth" xml:space="preserve">
+    <value>Renderbreite</value>
+  </data>
+  <data name="Scene3D_RenderSize" xml:space="preserve">
+    <value>Rendergröße</value>
+  </data>
+  <data name="Scene3D_AntiAliasing" xml:space="preserve">
+    <value>Kantenglättung</value>
+  </data>
+  <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
+    <value>Glättet die Kanten von 3D-Objekten. Mehr Samples sehen glatter aus, benötigen aber mehr GPU-Speicher und Zeit.</value>
+  </data>
+  <data name="AntiAliasingMode_Off" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa2x" xml:space="preserve">
+    <value>2x</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa4x" xml:space="preserve">
+    <value>4x</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa8x" xml:space="preserve">
+    <value>8x</value>
+  </data>
+  <data name="SolidColorBrush" xml:space="preserve">
+    <value>Einfarbig</value>
+  </data>
+  <data name="Sphere3D" xml:space="preserve">
+    <value>Kugel</value>
+  </data>
+  <data name="Sphere3D_Rings" xml:space="preserve">
+    <value>Ringe</value>
+  </data>
+  <data name="Sphere3D_Segments" xml:space="preserve">
+    <value>Segmente</value>
+  </data>
+  <data name="SphereMesh" xml:space="preserve">
+    <value>Kugel-Mesh</value>
+  </data>
+  <data name="SphereMesh_Rings" xml:space="preserve">
+    <value>Ringe</value>
+  </data>
+  <data name="SphereMesh_Segments" xml:space="preserve">
+    <value>Segmente</value>
+  </data>
+  <data name="Cylinder3D" xml:space="preserve">
+    <value>Zylinder</value>
+  </data>
+  <data name="CylinderMesh" xml:space="preserve">
+    <value>Zylinder-Mesh</value>
+  </data>
+  <data name="Cone3D" xml:space="preserve">
+    <value>Kegel</value>
+  </data>
+  <data name="ConeMesh" xml:space="preserve">
+    <value>Kegel-Mesh</value>
+  </data>
+  <data name="Torus3D" xml:space="preserve">
+    <value>Torus</value>
+  </data>
+  <data name="TorusMesh" xml:space="preserve">
+    <value>Torus-Mesh</value>
+  </data>
+  <data name="Capsule3D" xml:space="preserve">
+    <value>Kapsel</value>
+  </data>
+  <data name="CapsuleMesh" xml:space="preserve">
+    <value>Kapsel-Mesh</value>
+  </data>
+  <data name="SpotLight3D" xml:space="preserve">
+    <value>Spotlicht</value>
+  </data>
+  <data name="SpotLight3D_ConstantAttenuation" xml:space="preserve">
+    <value>Konstante Abschwächung</value>
+  </data>
+  <data name="SpotLight3D_InnerConeAngle" xml:space="preserve">
+    <value>Innerer Kegelwinkel</value>
+  </data>
+  <data name="SpotLight3D_LinearAttenuation" xml:space="preserve">
+    <value>Lineare Abschwächung</value>
+  </data>
+  <data name="SpotLight3D_OuterConeAngle" xml:space="preserve">
+    <value>Äußerer Kegelwinkel</value>
+  </data>
+  <data name="SpotLight3D_QuadraticAttenuation" xml:space="preserve">
+    <value>Quadratische Abschwächung</value>
+  </data>
+  <data name="SpotLight3D_Range" xml:space="preserve">
+    <value>Reichweite</value>
+  </data>
+  <data name="StrokeAlignment_Center" xml:space="preserve">
+    <value>Mitte</value>
+  </data>
+  <data name="StrokeAlignment_Inside" xml:space="preserve">
+    <value>Innen</value>
+  </data>
+  <data name="StrokeAlignment_Outside" xml:space="preserve">
+    <value>Außen</value>
+  </data>
+  <data name="StrokeOrder_AboveFill" xml:space="preserve">
+    <value>Über der Füllung</value>
+  </data>
+  <data name="StrokeOrder_BelowFill" xml:space="preserve">
+    <value>Unter der Füllung</value>
+  </data>
+  <data name="StrokeCap_Flat" xml:space="preserve">
+    <value>Flach</value>
+  </data>
+  <data name="StrokeCap_Round" xml:space="preserve">
+    <value>Rund</value>
+  </data>
+  <data name="StrokeCap_Square" xml:space="preserve">
+    <value>Quadratisch</value>
+  </data>
+  <data name="StrokeJoin_Bevel" xml:space="preserve">
+    <value>Abgeschrägte Ecke</value>
+  </data>
+  <data name="StrokeJoin_Miter" xml:space="preserve">
+    <value>Spitze Ecke</value>
+  </data>
+  <data name="StrokeJoin_Round" xml:space="preserve">
+    <value>Runde Ecke</value>
+  </data>
+  <data name="TileBrush_AlignmentX" xml:space="preserve">
+    <value>Ausrichtung X</value>
+  </data>
+  <data name="TileBrush_AlignmentY" xml:space="preserve">
+    <value>Ausrichtung Y</value>
+  </data>
+  <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
+    <value>Bitmap-Interpolationsmodus</value>
+  </data>
+  <data name="TileBrush_SourceRect" xml:space="preserve">
+    <value>Quelle</value>
+  </data>
+  <data name="TileBrush_DestinationRect" xml:space="preserve">
+    <value>Ziel</value>
+  </data>
+  <data name="TileBrush_Stretch" xml:space="preserve">
+    <value>Dehnung</value>
+  </data>
+  <data name="TileBrush_TileMode" xml:space="preserve">
+    <value>Kachelmodus</value>
+  </data>
+  <data name="TransparentMaterial" xml:space="preserve">
+    <value>Transparentes Material</value>
+  </data>
+  <data name="TransparentMaterial_ColorMap" xml:space="preserve">
+    <value>Farb-Map</value>
+  </data>
+  <data name="TransparentMaterial_IndexOfRefraction" xml:space="preserve">
+    <value>Brechungsindex</value>
+  </data>
+  <data name="TransparentMaterial_Roughness" xml:space="preserve">
+    <value>Rauheit</value>
+  </data>
+  <data name="UnlitMaterial" xml:space="preserve">
+    <value>Unbeleuchtetes Material</value>
+  </data>
+  <data name="UnlitMaterial_ColorMap" xml:space="preserve">
+    <value>Farb-Map</value>
+  </data>
+  <data name="DrawableObject3D" xml:space="preserve">
+    <value>2D-Drawable</value>
+  </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>Extrusion</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>Seitenmaterial</value>
+  </data>
+  <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
+    <value>2D-Zeichnung auf Vorder- und Rückseite anzeigen</value>
+  </data>
+  <data name="Extrusion3D_ShowPaintOnSides" xml:space="preserve">
+    <value>2D-Kantenfarben auf den Seiten anzeigen</value>
+  </data>
+  <data name="Extrusion3D_BevelSize" xml:space="preserve">
+    <value>Fasengröße</value>
+  </data>
+  <data name="Extrusion3D_BevelDepth" xml:space="preserve">
+    <value>Fasentiefe</value>
+  </data>
+  <data name="Extrusion3D_BevelProfile" xml:space="preserve">
+    <value>Fasenprofil</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Chamfer" xml:space="preserve">
+    <value>Fase</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
+    <value>Rund</value>
+  </data>
+  <data name="Extrusion3D_OutlineSource" xml:space="preserve">
+    <value>Umrissquelle</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Shapes" xml:space="preserve">
+    <value>Formen</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Pixels" xml:space="preserve">
+    <value>Pixel</value>
+  </data>
+  <data name="Amount" xml:space="preserve">
+    <value>Betrag</value>
+  </data>
+  <data name="Angle" xml:space="preserve">
+    <value>Winkel</value>
+  </data>
+  <data name="Brush" xml:space="preserve">
+    <value>Pinsel</value>
+  </data>
+  <data name="CenterX" xml:space="preserve">
+    <value>Mitte X</value>
+  </data>
+  <data name="CenterY" xml:space="preserve">
+    <value>Mitte Y</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>Mitte</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Farbe</value>
+  </data>
+  <data name="Depth" xml:space="preserve">
+    <value>Tiefe</value>
+  </data>
+  <data name="Direction" xml:space="preserve">
+    <value>Richtung</value>
+  </data>
+  <data name="Drawable" xml:space="preserve">
+    <value>Drawable</value>
+  </data>
+  <data name="DrawableBrushNode" xml:space="preserve">
+    <value>Drawable als Pinsel</value>
+  </data>
+  <data name="EndPoint" xml:space="preserve">
+    <value>Endpunkt</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>Gruppe</value>
+  </data>
+  <data name="Height" xml:space="preserve">
+    <value>Höhe</value>
+  </data>
+  <data name="Offset" xml:space="preserve">
+    <value>Versatz</value>
+  </data>
+  <data name="Opacity" xml:space="preserve">
+    <value>Deckkraft</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="Presenter" xml:space="preserve">
+    <value>Presenter</value>
+  </data>
+  <data name="Radius" xml:space="preserve">
+    <value>Radius</value>
+  </data>
+  <data name="Capped" xml:space="preserve">
+    <value>Enden schließen</value>
+  </data>
+  <data name="Rings" xml:space="preserve">
+    <value>Ringe</value>
+  </data>
+  <data name="Segments" xml:space="preserve">
+    <value>Segmente</value>
+  </data>
+  <data name="TubeRadius" xml:space="preserve">
+    <value>Röhrenradius</value>
+  </data>
+  <data name="TubeSegments" xml:space="preserve">
+    <value>Röhrensegmente</value>
+  </data>
+  <data name="Rotation" xml:space="preserve">
+    <value>Rotation</value>
+  </data>
+  <data name="Scale" xml:space="preserve">
+    <value>Skalierung</value>
+  </data>
+  <data name="Script" xml:space="preserve">
+    <value>Skript</value>
+  </data>
+  <data name="ShadowOnly" xml:space="preserve">
+    <value>Nur Schatten</value>
+  </data>
+  <data name="Sigma" xml:space="preserve">
+    <value>Sigma</value>
+  </data>
+  <data name="Smoothing" xml:space="preserve">
+    <value>Glättung</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Quelle</value>
+  </data>
+  <data name="Speed" xml:space="preserve">
+    <value>Geschwindigkeit</value>
+  </data>
+  <data name="Strength" xml:space="preserve">
+    <value>Stärke</value>
+  </data>
+  <data name="Stroke" xml:space="preserve">
+    <value>Kontur</value>
+  </data>
+  <data name="Pen" xml:space="preserve">
+    <value>Stift</value>
+  </data>
+  <data name="StrokeEffect" xml:space="preserve">
+    <value>Umriss</value>
+  </data>
+  <data name="Target" xml:space="preserve">
+    <value>Ziel</value>
+  </data>
+  <data name="Transform" xml:space="preserve">
+    <value>Transformation</value>
+  </data>
+  <data name="TransformOrigin" xml:space="preserve">
+    <value>Transformationsursprung</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>Breite</value>
+  </data>
+  <data name="NodeGraphDrawable" xml:space="preserve">
+    <value>Knotengraph (Video)</value>
+  </data>
+  <data name="NodeGraphFilterEffect" xml:space="preserve">
+    <value>Knotengraph (Effekt)</value>
+  </data>
+  <data name="SceneDrawable" xml:space="preserve">
+    <value>Szenenreferenz (Video)</value>
+  </data>
+  <data name="SceneDrawable_ReferencedScene" xml:space="preserve">
+    <value>Referenzierte Szene</value>
+  </data>
+  <data name="FilterEffect" xml:space="preserve">
+    <value>Filtereffekt</value>
+  </data>
+  <data name="AudioVisualizer" xml:space="preserve">
+    <value>Audio-Visualisierung</value>
+  </data>
+  <data name="AudioWaveform" xml:space="preserve">
+    <value>Audio-Wellenform</value>
+  </data>
+  <data name="AudioSpectrum" xml:space="preserve">
+    <value>Audiospektrum</value>
+  </data>
+  <data name="AudioSpectrogram" xml:space="preserve">
+    <value>Audio-Spektrogramm</value>
+  </data>
+  <data name="AudioVisualizer_BarCount" xml:space="preserve">
+    <value>Balkenanzahl</value>
+  </data>
+  <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
+    <value>Fenster (Sekunden)</value>
+  </data>
+  <data name="AudioVisualizer_FftSize" xml:space="preserve">
+    <value>FFT-Größe</value>
+  </data>
+  <data name="AudioVisualizer_FrequencyScale" xml:space="preserve">
+    <value>Frequenzskala</value>
+  </data>
+  <data name="AudioVisualizer_FloorDb" xml:space="preserve">
+    <value>Grundrauschen (dB)</value>
+  </data>
+  <data name="AudioVisualizer_TimeColumns" xml:space="preserve">
+    <value>Zeitspalten</value>
+  </data>
+  <data name="AudioVisualizer_Gain" xml:space="preserve">
+    <value>Gain</value>
+  </data>
+  <data name="AudioVisualizer_Smoothing" xml:space="preserve">
+    <value>Glättung</value>
+  </data>
+  <data name="AudioVisualizer_Shape" xml:space="preserve">
+    <value>Form</value>
+  </data>
+  <data name="SpectrumShape_Bar" xml:space="preserve">
+    <value>Balken</value>
+  </data>
+  <data name="SpectrumShape_Line" xml:space="preserve">
+    <value>Linie</value>
+  </data>
+  <data name="SpectrumShape_FilledArea" xml:space="preserve">
+    <value>Gefüllte Fläche</value>
+  </data>
+  <data name="SpectrumShape_MirroredBars" xml:space="preserve">
+    <value>Gespiegelte Balken</value>
+  </data>
+  <data name="SpectrumShape_Radial" xml:space="preserve">
+    <value>Radial</value>
+  </data>
+  <data name="SpectrumShape_CornerRadius" xml:space="preserve">
+    <value>Eckenradius</value>
+  </data>
+  <data name="SpectrumShape_Thickness" xml:space="preserve">
+    <value>Stärke</value>
+  </data>
+  <data name="SpectrumShape_Smoothness" xml:space="preserve">
+    <value>Glätte</value>
+  </data>
+  <data name="SpectrumShape_InnerRadius" xml:space="preserve">
+    <value>Innenradius</value>
+  </data>
+  <data name="SpectrumShape_StartAngle" xml:space="preserve">
+    <value>Startwinkel</value>
+  </data>
+  <data name="SpectrumShape_BarWidth" xml:space="preserve">
+    <value>Balkenbreite</value>
+  </data>
+  <data name="SpectrumShape_Direction" xml:space="preserve">
+    <value>Richtung</value>
+  </data>
+  <data name="WaveformShape_MinMaxBar" xml:space="preserve">
+    <value>MinMax-Balken</value>
+  </data>
+  <data name="WaveformShape_Line" xml:space="preserve">
+    <value>Linie</value>
+  </data>
+  <data name="WaveformShape_FilledMirror" xml:space="preserve">
+    <value>Gefüllt gespiegelt</value>
+  </data>
+  <data name="WaveformShape_FilledEnvelope" xml:space="preserve">
+    <value>Gefüllte Hüllkurve</value>
+  </data>
+  <data name="WaveformShape_Block" xml:space="preserve">
+    <value>Block</value>
+  </data>
+  <data name="WaveformShape_Dots" xml:space="preserve">
+    <value>Punkte</value>
+  </data>
+  <data name="WaveformShape_Radial" xml:space="preserve">
+    <value>Radial</value>
+  </data>
+  <data name="WaveformShape_BlockCount" xml:space="preserve">
+    <value>Blockanzahl</value>
+  </data>
+  <data name="WaveformShape_BlockGap" xml:space="preserve">
+    <value>Blockabstand</value>
+  </data>
+  <data name="WaveformShape_Mirrored" xml:space="preserve">
+    <value>Gespiegelt</value>
+  </data>
+  <data name="WaveformShape_Symmetric" xml:space="preserve">
+    <value>Symmetrisch</value>
+  </data>
+  <data name="WaveformShape_DotRadius" xml:space="preserve">
+    <value>Punktradius</value>
+  </data>
+  <data name="WaveformShape_DotMode" xml:space="preserve">
+    <value>Punktmodus</value>
+  </data>
+  <data name="TransformEffect_ApplyToTarget" xml:space="preserve">
+    <value>Auf Ziel anwenden</value>
+  </data>
+  <data name="ClipTransition" xml:space="preserve">
+    <value>Übergang</value>
+  </data>
+  <data name="ClipTransitionCategory_FadesAndDissolves" xml:space="preserve">
+    <value>Ein-/Ausblendungen &amp; Überblendungen</value>
+  </data>
+  <data name="ClipTransitionCategory_Wipes" xml:space="preserve">
+    <value>Wischblenden</value>
+  </data>
+  <data name="ClipTransitionCategory_Motion" xml:space="preserve">
+    <value>Bewegung</value>
+  </data>
+  <data name="ClipTransitionCategory_Stylized" xml:space="preserve">
+    <value>Stilisiert</value>
+  </data>
+  <data name="ClipTransition_Duration" xml:space="preserve">
+    <value>Dauer</value>
+  </data>
+  <data name="ClipTransition_Easing" xml:space="preserve">
+    <value>Easing</value>
+  </data>
+  <data name="CrossDissolveTransition" xml:space="preserve">
+    <value>Überblendung</value>
+  </data>
+  <data name="FadeTransition" xml:space="preserve">
+    <value>Ausblenden</value>
+  </data>
+  <data name="WipeTransition" xml:space="preserve">
+    <value>Wischblende</value>
+  </data>
+  <data name="DipToColorTransition" xml:space="preserve">
+    <value>Abblende zu Farbe</value>
+  </data>
+  <data name="ClipTransitionDirection_LeftToRight" xml:space="preserve">
+    <value>Von links nach rechts</value>
+  </data>
+  <data name="ClipTransitionDirection_RightToLeft" xml:space="preserve">
+    <value>Von rechts nach links</value>
+  </data>
+  <data name="ClipTransitionDirection_TopToBottom" xml:space="preserve">
+    <value>Von oben nach unten</value>
+  </data>
+  <data name="ClipTransitionDirection_BottomToTop" xml:space="preserve">
+    <value>Von unten nach oben</value>
+  </data>
+  <data name="PushTransition" xml:space="preserve">
+    <value>Schieben</value>
+  </data>
+  <data name="SlideTransition" xml:space="preserve">
+    <value>Gleiten</value>
+  </data>
+  <data name="ZoomTransition" xml:space="preserve">
+    <value>Zoom-Überblendung</value>
+  </data>
+  <data name="IrisTransition" xml:space="preserve">
+    <value>Irisblende</value>
+  </data>
+  <data name="SplitTransition" xml:space="preserve">
+    <value>Teilen</value>
+  </data>
+  <data name="BlindsTransition" xml:space="preserve">
+    <value>Jalousie</value>
+  </data>
+  <data name="BlindsTransition_Count" xml:space="preserve">
+    <value>Lamellen</value>
+  </data>
+  <data name="CheckerboardTransition" xml:space="preserve">
+    <value>Schachbrett</value>
+  </data>
+  <data name="CheckerboardTransition_Columns" xml:space="preserve">
+    <value>Spalten</value>
+  </data>
+  <data name="CheckerboardTransition_Rows" xml:space="preserve">
+    <value>Zeilen</value>
+  </data>
+  <data name="WipeTransition_Shape" xml:space="preserve">
+    <value>Form</value>
+  </data>
+  <data name="WipeTransition_LinearDirection" xml:space="preserve">
+    <value>Lineare Richtung</value>
+  </data>
+  <data name="WipeTransition_Clockwise" xml:space="preserve">
+    <value>Im Uhrzeigersinn (Uhrenblende)</value>
+  </data>
+  <data name="WipeTransitionShape_Linear" xml:space="preserve">
+    <value>Linear</value>
+  </data>
+  <data name="WipeTransitionShape_Box" xml:space="preserve">
+    <value>Rechteck</value>
+  </data>
+  <data name="WipeTransitionShape_Diamond" xml:space="preserve">
+    <value>Raute</value>
+  </data>
+  <data name="WipeTransitionShape_Clock" xml:space="preserve">
+    <value>Uhr</value>
+  </data>
+  <data name="IrisTransitionDirection_In" xml:space="preserve">
+    <value>Irisblende einwärts (öffnen)</value>
+  </data>
+  <data name="IrisTransitionDirection_Out" xml:space="preserve">
+    <value>Irisblende auswärts (schließen)</value>
+  </data>
+  <data name="ZoomTransitionDirection_In" xml:space="preserve">
+    <value>Hineinzoomen</value>
+  </data>
+  <data name="ZoomTransitionDirection_Out" xml:space="preserve">
+    <value>Herauszoomen</value>
+  </data>
+  <data name="ZoomBlurTransition" xml:space="preserve">
+    <value>Zoom-Unschärfe</value>
+  </data>
+  <data name="WhipPanTransition" xml:space="preserve">
+    <value>Whip Pan</value>
+  </data>
+  <data name="GlitchTransition" xml:space="preserve">
+    <value>Glitch</value>
+  </data>
+  <data name="LightLeakTransition" xml:space="preserve">
+    <value>Light Leak</value>
+  </data>
+  <data name="ClipTransition_Strength" xml:space="preserve">
+    <value>Stärke (%)</value>
+  </data>
+  <data name="ClipTransition_Orientation" xml:space="preserve">
+    <value>Ausrichtung</value>
+  </data>
+  <data name="ClipTransitionOrientation_Horizontal" xml:space="preserve">
+    <value>Horizontal</value>
+  </data>
+  <data name="ClipTransitionOrientation_Vertical" xml:space="preserve">
+    <value>Vertikal</value>
+  </data>
+  <data name="RadialBlur" xml:space="preserve">
+    <value>Radialer Weichzeichner</value>
+  </data>
+  <data name="RadialBlur_Mode" xml:space="preserve">
+    <value>Modus</value>
+  </data>
+  <data name="RadialBlur_Center" xml:space="preserve">
+    <value>Mitte</value>
+  </data>
+  <data name="RadialBlur_Amount" xml:space="preserve">
+    <value>Betrag</value>
+  </data>
+  <data name="RadialBlur_Amount_Description" xml:space="preserve">
+    <value>Zoom-Ausdehnung in Prozent oder der gesamte Drehwinkel in Grad.</value>
+  </data>
+  <data name="RadialBlur_Samples" xml:space="preserve">
+    <value>Samples</value>
+  </data>
+  <data name="Bokeh" xml:space="preserve">
+    <value>Bokeh</value>
+  </data>
+  <data name="Bokeh_Shape" xml:space="preserve">
+    <value>Blendenform</value>
+  </data>
+  <data name="BokehShape_Circle" xml:space="preserve">
+    <value>Kreis</value>
+  </data>
+  <data name="BokehShape_Polygon" xml:space="preserve">
+    <value>Polygon</value>
+  </data>
+  <data name="Bokeh_Sides" xml:space="preserve">
+    <value>Seiten</value>
+  </data>
+  <data name="Bokeh_Rotation" xml:space="preserve">
+    <value>Rotation</value>
+  </data>
+  <data name="Bokeh_Highlight" xml:space="preserve">
+    <value>Lichterverstärkung</value>
+  </data>
+  <data name="Bokeh_Highlight_Description" xml:space="preserve">
+    <value>Macht die hellen Bereiche heller, bevor sie sich ausbreiten, sodass sie als Formen hervortreten. 100 % ist doppelt so hell.</value>
+  </data>
+  <data name="Bokeh_Quality" xml:space="preserve">
+    <value>Qualität</value>
+  </data>
+  <data name="Bokeh_Quality_Description" xml:space="preserve">
+    <value>Mehr Samples zeichnen die Form sauberer und dauern länger. „Hoch“ dauert etwa dreimal so lange wie „Niedrig“.</value>
+  </data>
+  <data name="BokehQuality_Low" xml:space="preserve">
+    <value>Niedrig</value>
+  </data>
+  <data name="BokehQuality_Medium" xml:space="preserve">
+    <value>Mittel</value>
+  </data>
+  <data name="BokehQuality_High" xml:space="preserve">
+    <value>Hoch</value>
+  </data>
+  <data name="RadialBlurMode_Zoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="RadialBlurMode_Spin" xml:space="preserve">
+    <value>Drehung</value>
+  </data>
+  <data name="Bloom" xml:space="preserve">
+    <value>Bloom</value>
+  </data>
+  <data name="Bloom_Threshold" xml:space="preserve">
+    <value>Schwellenwert</value>
+  </data>
+  <data name="Bloom_SoftKnee" xml:space="preserve">
+    <value>Weichheit (%)</value>
+  </data>
+  <data name="Bloom_SoftKnee_Description" xml:space="preserve">
+    <value>Glättet den Helligkeitsschwellenwert. 0 % behält eine harte Grenze bei; 100 % verteilt den Übergang von null bis zum Doppelten des Schwellenwerts.</value>
+  </data>
+  <data name="Bloom_Radius_Description" xml:space="preserve">
+    <value>Leuchtradius in Kompositionseinheiten.</value>
+  </data>
+  <data name="Bloom_Threshold_Description" xml:space="preserve">
+    <value>Helligkeit, mit der Lichter in linearem Licht ausgewählt werden. 1 ist Referenzweiß.</value>
+  </data>
+  <data name="Bloom_Intensity_Description" xml:space="preserve">
+    <value>Multiplikator der Leuchtstärke. 0 deaktiviert das Leuchten; 1 ist die normale Stärke.</value>
+  </data>
+  <data name="Bloom_Intensity" xml:space="preserve">
+    <value>Intensität</value>
+  </data>
+  <data name="Bloom_PreserveAlpha" xml:space="preserve">
+    <value>Alpha beibehalten</value>
+  </data>
+  <data name="PolarCoordinates" xml:space="preserve">
+    <value>Polarkoordinaten</value>
+  </data>
+  <data name="PolarCoordinates_Direction" xml:space="preserve">
+    <value>Richtung</value>
+  </data>
+  <data name="PolarCoordinates_Amount" xml:space="preserve">
+    <value>Betrag</value>
+  </data>
+  <data name="PolarCoordinatesDirection_RectangularToPolar" xml:space="preserve">
+    <value>Rechteckig zu polar</value>
+  </data>
+  <data name="PolarCoordinatesDirection_PolarToRectangular" xml:space="preserve">
+    <value>Polar zu rechteckig</value>
+  </data>
+  <data name="PolarCoordinates_InnerRadius" xml:space="preserve">
+    <value>Innenradius</value>
+  </data>
+  <data name="PolarCoordinates_Swirl" xml:space="preserve">
+    <value>Wirbel</value>
+  </data>
+  <data name="PolarCoordinates_InvertRadius" xml:space="preserve">
+    <value>Radius invertieren</value>
+  </data>
+  <data name="PolarCoordinates_ReverseAngle" xml:space="preserve">
+    <value>Winkel umkehren</value>
+  </data>
+  <data name="PolarCoordinates_Repeat" xml:space="preserve">
+    <value>Wiederholen</value>
+  </data>
+  <data name="PolarCoordinates_Mirror" xml:space="preserve">
+    <value>Spiegeln</value>
+  </data>
+  <data name="PolarCoordinates_SweepAngle" xml:space="preserve">
+    <value>Überstreichwinkel</value>
+  </data>
+  <data name="PolarCoordinates_EdgeMode" xml:space="preserve">
+    <value>Randmodus</value>
+  </data>
+  <data name="PolarCoordinates_ClipToBounds" xml:space="preserve">
+    <value>Auf ursprüngliche Begrenzung beschneiden</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Transparent" xml:space="preserve">
+    <value>Transparent</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Clamp" xml:space="preserve">
+    <value>Begrenzen</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Repeat" xml:space="preserve">
+    <value>Wiederholen</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Mirror" xml:space="preserve">
+    <value>Spiegeln</value>
+  </data>
+  <data name="WaveRefraction" xml:space="preserve">
+    <value>Wellenbrechung</value>
+  </data>
+  <data name="WaveRefraction_Amount" xml:space="preserve">
+    <value>Verschiebung</value>
+  </data>
+  <data name="WaveRefraction_Wavelength" xml:space="preserve">
+    <value>Wellenlänge</value>
+  </data>
+  <data name="WaveRefraction_Phase" xml:space="preserve">
+    <value>Phase (Grad)</value>
+  </data>
+  <data name="LightRays" xml:space="preserve">
+    <value>Lichtstrahlen</value>
+  </data>
+  <data name="LightRays_Center_Description" xml:space="preserve">
+    <value>Relativ zum gesamten Eingabebild. Die Mitte kann auch außerhalb des Bildes liegen.</value>
+  </data>
+  <data name="LightRays_Length" xml:space="preserve">
+    <value>Länge (%)</value>
+  </data>
+  <data name="LightRays_Length_Description" xml:space="preserve">
+    <value>Ausdehnung nach außen relativ zum Abstand von der Mitte. 100 % verdoppelt diesen Abstand; 0 deaktiviert die Strahlen.</value>
+  </data>
+  <data name="LightRays_Decay" xml:space="preserve">
+    <value>Abklingen (%)</value>
+  </data>
+  <data name="LightRays_Decay_Description" xml:space="preserve">
+    <value>Lässt das Licht entlang jedes Strahls ausblenden. 0 % behält eine gleichmäßige Stärke bei; höhere Werte blenden schneller aus.</value>
+  </data>
+  <data name="TextBlock_WritingMode" xml:space="preserve">
+    <value>Schreibrichtung</value>
+  </data>
+  <data name="WritingMode_HorizontalTb" xml:space="preserve">
+    <value>Horizontal</value>
+  </data>
+  <data name="WritingMode_VerticalRl" xml:space="preserve">
+    <value>Vertikal</value>
+  </data>
+  <data name="MotionBlur" xml:space="preserve">
+    <value>Bewegungsunschärfe</value>
+  </data>
+  <data name="MotionBlur_Description" xml:space="preserve">
+    <value>Tastet dieses Drawable, seine Transformationen, die Deckkraft und vorhergehende Effekte zu festgelegten Zeitpunkten ab. Nachfolgende Effekte werden einmal auf den Mittelwert in übergeordneten Koordinaten angewendet.</value>
+  </data>
+  <data name="MotionBlur_ShutterAngle" xml:space="preserve">
+    <value>Verschlusswinkel (°)</value>
+  </data>
+  <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
+    <value>Belichtung relativ zu einem Frame: 180° ist ein halber Frame, 360° einer, 720° zwei. Unterstützt bis zu 3600° (10 Frames). 0° deaktiviert die zeitliche Abtastung.</value>
+  </data>
+  <data name="MotionBlur_ShutterPosition" xml:space="preserve">
+    <value>Belichtungsreferenz</value>
+  </data>
+  <data name="MotionBlur_ShutterPosition_Description" xml:space="preserve">
+    <value>Legt den aktuellen Frame an den Anfang, die Mitte oder das Ende des Belichtungsintervalls.</value>
+  </data>
+  <data name="MotionBlur_Samples" xml:space="preserve">
+    <value>Samples</value>
+  </data>
+  <data name="MotionBlur_Samples_Description" xml:space="preserve">
+    <value>1–64 Samples über die Belichtung. Mehr Samples verringern Lücken, erhöhen aber Renderzeit und Speicherverbrauch. 1 zeichnet nur die aktuelle Zeit.</value>
+  </data>
+  <data name="MotionBlur_SourceMix" xml:space="preserve">
+    <value>Quellmischung (%)</value>
+  </data>
+  <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
+    <value>Mischt das Bild der aktuellen Zeit ein: 0 % ist nur Bewegungsunschärfe, 100 % nur das Original. Statische Inhalte behalten ihre Deckkraft.</value>
+  </data>
+  <data name="MotionBlur_Center" xml:space="preserve">
+    <value>Mitte</value>
+  </data>
+  <data name="MotionBlur_Start" xml:space="preserve">
+    <value>Anfang</value>
+  </data>
+  <data name="MotionBlur_End" xml:space="preserve">
+    <value>Ende</value>
+  </data>
+  <data name="Echo" xml:space="preserve">
+    <value>Echo</value>
+  </data>
+  <data name="Echo_Description" xml:space="preserve">
+    <value>Zeichnet Kopien des Objekts zu früheren oder späteren Zeitpunkten mit abnehmender Deckkraft. Nachfolgende Effekte werden einmal auf das kombinierte Ergebnis angewendet.</value>
+  </data>
+  <data name="Echo_Interval" xml:space="preserve">
+    <value>Intervall (s)</value>
+  </data>
+  <data name="Echo_Interval_Description" xml:space="preserve">
+    <value>Zeit zwischen den Kopien in Sekunden. Negative Werte tasten frühere Zeiten ab, positive spätere, und null wiederholt die aktuelle Zeit.</value>
+  </data>
+  <data name="Echo_Count" xml:space="preserve">
+    <value>Anzahl</value>
+  </data>
+  <data name="Echo_Count_Description" xml:space="preserve">
+    <value>Gesamtzahl der Kopien einschließlich der aktuellen Zeit (1–64). Mehr Kopien benötigen mehr Renderzeit und Speicher.</value>
+  </data>
+  <data name="Echo_StartingIntensity" xml:space="preserve">
+    <value>Anfangsintensität</value>
+  </data>
+  <data name="Echo_StartingIntensity_Description" xml:space="preserve">
+    <value>Deckkraft der Kopie zur aktuellen Zeit. Bei 0 % sind alle Kopien transparent.</value>
+  </data>
+  <data name="Echo_Decay" xml:space="preserve">
+    <value>Abklingen</value>
+  </data>
+  <data name="Echo_Decay_Description" xml:space="preserve">
+    <value>Prozentsatz der Deckkraft, den jede weitere Kopie behält. Bei 0 % wird nur die Kopie zur aktuellen Zeit gezeichnet. Bei 100 % haben alle Kopien dieselbe Deckkraft.</value>
+  </data>
+  <data name="Echo_BlendMode" xml:space="preserve">
+    <value>Mischmodus</value>
+  </data>
+  <data name="Echo_BlendMode_Description" xml:space="preserve">
+    <value>Die zeitlich neueste Kopie oben zeichnen oder die Farben addieren, wo sich Kopien überlappen.</value>
+  </data>
+  <data name="EchoBlendMode_NewestOnTop" xml:space="preserve">
+    <value>Neueste oben</value>
+  </data>
+  <data name="EchoBlendMode_Add" xml:space="preserve">
+    <value>Addieren</value>
+  </data>
+  <data name="SteppedMotion" xml:space="preserve">
+    <value>Gestufte Bewegung</value>
+  </data>
+  <data name="SteppedMotion_Description" xml:space="preserve">
+    <value>Hält jeden abgetasteten Frame bis zum nächsten, wobei die Zeit ab dem Beginn des Elements gemessen wird.</value>
+  </data>
+  <data name="SteppedMotion_FrameRate" xml:space="preserve">
+    <value>Rate (fps)</value>
+  </data>
+  <data name="SteppedMotion_FrameRate_Description" xml:space="preserve">
+    <value>Die Anzahl der Samples pro Sekunde. Niedrigere Werte halten jeden Frame länger. Um die Rate im Zeitverlauf zu ändern, verwenden Sie Keyframes: Eine Rate aus einem Ausdruck gilt für die gesamte Zeit seit dem Start.</value>
+  </data>
+  <data name="AlphaMode" xml:space="preserve">
+    <value>Alphamodus</value>
+  </data>
+  <data name="AlphaMode_Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="AlphaMode_Opaque" xml:space="preserve">
+    <value>Deckend</value>
+  </data>
+  <data name="AlphaMode_Mask" xml:space="preserve">
+    <value>Maske</value>
+  </data>
+  <data name="AlphaMode_Blend" xml:space="preserve">
+    <value>Mischen</value>
+  </data>
+  <data name="UnlitMaterial_AlphaCutoff" xml:space="preserve">
+    <value>Alpha-Schwellenwert</value>
+  </data>
+  <data name="MeshWarp" xml:space="preserve">
+    <value>Mesh-Verzerrung</value>
+  </data>
+  <data name="MeshWarp_Rows" xml:space="preserve">
+    <value>Zeilen</value>
+  </data>
+  <data name="MeshWarp_Columns" xml:space="preserve">
+    <value>Spalten</value>
+  </data>
+  <data name="MeshWarp_Interpolation" xml:space="preserve">
+    <value>Interpolation</value>
+  </data>
+  <data name="MeshWarp_Smooth" xml:space="preserve">
+    <value>Glatt</value>
+  </data>
+  <data name="MeshWarp_Mesh" xml:space="preserve">
+    <value>Mesh</value>
+  </data>
+  <data name="MeshWarp_Mesh_Description" xml:space="preserve">
+    <value>Ziehen Sie die Kontrollpunkte in der Vorschau. Die Griffe zeigen bei jeder Stärke das gesamte Mesh.</value>
+  </data>
+  <data name="MeshWarp_Reset" xml:space="preserve">
+    <value>Mesh zurücksetzen</value>
+  </data>
+  <data name="MeshWarp_Point" xml:space="preserve">
+    <value>Mesh-Punkt {0}, {1}</value>
+  </data>
+  <data name="MeshWarp_EditingPreviewHint" xml:space="preserve">
+    <value>Mesh-Punkte werden bearbeitet. Spätere Effekte sind in der Vorschau ausgeblendet.</value>
+  </data>
+  <data name="CornerPin" xml:space="preserve">
+    <value>Eckpunkte fixieren</value>
+  </data>
+  <data name="CornerPin_TopLeft" xml:space="preserve">
+    <value>Oben links</value>
+  </data>
+  <data name="CornerPin_TopRight" xml:space="preserve">
+    <value>Oben rechts</value>
+  </data>
+  <data name="CornerPin_BottomRight" xml:space="preserve">
+    <value>Unten rechts</value>
+  </data>
+  <data name="CornerPin_BottomLeft" xml:space="preserve">
+    <value>Unten links</value>
+  </data>
+  <data name="CornerPin_EditingPreviewHint" xml:space="preserve">
+    <value>Ziehen Sie die Ecken, um die Perspektive anzupassen. Spätere Effekte sind in der Vorschau ausgeblendet.</value>
+  </data>
+  <data name="Puppet" xml:space="preserve">
+    <value>Puppet</value>
+  </data>
+  <data name="Puppet_Pins" xml:space="preserve">
+    <value>Pins</value>
+  </data>
+  <data name="Puppet_Pin" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="Puppet_AddPin" xml:space="preserve">
+    <value>Pin hinzufügen</value>
+  </data>
+  <data name="Puppet_FinishPlacement" xml:space="preserve">
+    <value>Platzierung beenden</value>
+  </data>
+  <data name="Puppet_PlacementHint" xml:space="preserve">
+    <value>Klicken Sie auf das Bild, um Pins zu setzen. Esc beendet.</value>
+  </data>
+  <data name="Puppet_EditingPreviewHint" xml:space="preserve">
+    <value>Puppet-Pins werden bearbeitet. Spätere Effekte sind in der Vorschau ausgeblendet.</value>
+  </data>
+  <data name="Puppet_PreparingPlacement" xml:space="preserve">
+    <value>Pin-Platzierung wird vorbereitet…</value>
+  </data>
+  <data name="Puppet_PlacementUnavailable" xml:space="preserve">
+    <value>In diesem Frame gibt es kein sichtbares Bild, auf dem Pins gesetzt werden könnten.</value>
+  </data>
+  <data name="Puppet_RemovePin" xml:space="preserve">
+    <value>Ausgewählten Pin entfernen</value>
+  </data>
+  <data name="Puppet_PositionDescription" xml:space="preserve">
+    <value>Bildrelative Koordinaten. Die obere linke Ecke ist (0, 0), die untere rechte Ecke (1, 1).</value>
+  </data>
+  <data name="Puppet_LibraryDescription" xml:space="preserve">
+    <value>Verbiegt ein Bild, indem Pins gesetzt und bewegt werden (Puppet-Pin, Puppet-Werkzeug, Verformen / puppet pin, puppet tool, deform).</value>
+  </data>
+  <data name="EllipseShape_LibraryDescription" xml:space="preserve">
+    <value>Zeichnet einen Kreis oder eine Ellipse, die auch als Matte dienen kann (Ellipse, Form, Volltonfläche, Maske, Track-Matte / ellipse, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="RectShape_LibraryDescription" xml:space="preserve">
+    <value>Zeichnet ein Rechteck, das auch als Matte dienen kann (Rechteck, Form, Volltonfläche, Maske, Track-Matte / rectangle, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="RoundedRectShape_LibraryDescription" xml:space="preserve">
+    <value>Zeichnet ein abgerundetes Rechteck, das auch als Matte dienen kann (abgerundetes Rechteck, Form, Volltonfläche, Maske, Track-Matte / rounded rectangle, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="GeometryShape_LibraryDescription" xml:space="preserve">
+    <value>Zeichnet eine benutzerdefinierte Form aus einem Vektorpfad für Grafiken oder Maskierung (Vektorpfad, benutzerdefinierte Form, Ebenenmaske, Track-Matte / vector path, custom shape, layer mask, track matte).</value>
+  </data>
+  <data name="TextBlock_LibraryDescription" xml:space="preserve">
+    <value>Fügt der Szene formatierten Text hinzu (Titel, Einblendung, Untertitel / title, caption, subtitle).</value>
+  </data>
+  <data name="SourceVideo_LibraryDescription" xml:space="preserve">
+    <value>Spielt eine Videodatei in der Szene ab (Videoclip, Filmmaterial / video clip, footage).</value>
+  </data>
+  <data name="SourceImage_LibraryDescription" xml:space="preserve">
+    <value>Zeigt ein Standbild aus einer Datei an (Standbild, Bildebene / still image, image layer).</value>
+  </data>
+  <data name="SourceBackdrop_LibraryDescription" xml:space="preserve">
+    <value>Wendet Effekte auf alles darunter an (Einstellungsebene / adjustment layer).</value>
+  </data>
+  <data name="Scene3D_LibraryDescription" xml:space="preserve">
+    <value>Rendert 3D-Objekte und Lichter durch eine Kamera (3D-Komposition, 3D-Szene / 3D composition, 3D scene).</value>
+  </data>
+  <data name="Cube3D_LibraryDescription" xml:space="preserve">
+    <value>Fügt einen Quader mit einstellbarer Breite, Höhe und Tiefe hinzu (3D-Quader, Würfel-Primitiv / 3D box, cube primitive).</value>
+  </data>
+  <data name="Sphere3D_LibraryDescription" xml:space="preserve">
+    <value>Fügt eine Kugel mit einstellbarem Radius und Detailgrad hinzu (3D-Kugel, Kugel-Primitiv / 3D sphere, sphere primitive).</value>
+  </data>
+  <data name="Plane3D_LibraryDescription" xml:space="preserve">
+    <value>Fügt eine ebene rechteckige Fläche im 3D-Raum hinzu (3D-Ebene, Flächen-Primitiv / 3D plane, surface primitive).</value>
+  </data>
+  <data name="Cylinder3D_LibraryDescription" xml:space="preserve">
+    <value>Fügt einen Zylinder mit einstellbarem Radius und einstellbarer Höhe hinzu, der auch als offene Röhre belassen werden kann (3D-Zylinder, Röhre, Zylinder-Primitiv / 3D cylinder, tube, cylinder primitive).</value>
+  </data>
+  <data name="Cone3D_LibraryDescription" xml:space="preserve">
+    <value>Fügt einen Kegel mit einstellbarem Radius und einstellbarer Höhe hinzu (3D-Kegel, Kegel-Primitiv / 3D cone, cone primitive).</value>
+  </data>
+  <data name="Torus3D_LibraryDescription" xml:space="preserve">
+    <value>Fügt einen ringförmigen Torus hinzu, der zur Kamera zeigt, mit einstellbarem Ring- und Röhrenradius (3D-Torus, Ring, Donut-Primitiv / 3D torus, ring, donut primitive).</value>
+  </data>
+  <data name="Capsule3D_LibraryDescription" xml:space="preserve">
+    <value>Fügt eine Kapsel hinzu, einen Zylinder mit abgerundeten Enden, mit einstellbarem Radius und einstellbarer Höhe (3D-Kapsel, Pille, Kapsel-Primitiv / 3D capsule, pill, capsule primitive).</value>
+  </data>
+  <data name="Model3D_LibraryDescription" xml:space="preserve">
+    <value>Lädt ein 3D-Modell aus einer Datei in die Szene (3D-Modellimport, Mesh-Import / 3D model import, mesh import).</value>
+  </data>
+  <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
+    <value>Platziert 2D-Inhalte auf einer flachen Karte in einer 3D-Szene (3D-Ebene, Bildebene, 2,5D / 3D layer, image plane, 2.5D).</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>Extrudiert den Umriss der davor liegenden 2D-Formen und Texte zu einem Körper mit Tiefe (3D-Text, Extrusion, Logo / 3D text, extrude, logo).</value>
+  </data>
+  <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
+    <value>Beleuchtet eine 3D-Szene mit parallelen Strahlen wie Sonnenlicht (Sonnenlicht, paralleles Licht / sun light, parallel light).</value>
+  </data>
+  <data name="PointLight3D_LibraryDescription" xml:space="preserve">
+    <value>Strahlt von einem Punkt in einer 3D-Szene Licht in alle Richtungen aus (Punktlicht, Omni-Licht / point light, omni light).</value>
+  </data>
+  <data name="SpotLight3D_LibraryDescription" xml:space="preserve">
+    <value>Wirft einen Lichtkegel in eine 3D-Szene (Spotlicht, Kegellicht / spotlight, cone light).</value>
+  </data>
+  <data name="ParticleEmitter_LibraryDescription" xml:space="preserve">
+    <value>Emittiert und animiert viele kleine Objekte wie Funken oder Schnee (Partikelsystem, Partikelgenerator / particle system, particle generator).</value>
+  </data>
+  <data name="NodeGraphDrawable_LibraryDescription" xml:space="preserve">
+    <value>Erzeugt Bilder aus einem Graphen verbundener Knoten (knotenbasierte Grafik, prozedurale Grafik / node-based graphics, procedural graphics).</value>
+  </data>
+  <data name="SceneDrawable_LibraryDescription" xml:space="preserve">
+    <value>Zeigt eine andere Szene als einzelne visuelle Ebene an (Precomp, Vorkomposition, verschachtelte Sequenz, zusammengesetzter Clip / precomp, pre-compose, nested sequence, compound clip).</value>
+  </data>
+  <data name="DrawableDecorator_LibraryDescription" xml:space="preserve">
+    <value>Wendet Transformationen, Deckkraft, Mischung und Effekte getrennt auf jedes untergeordnete Element an, mit dessen eigener Begrenzung und eigenem Transformationsursprung (Effektgruppe / effect group).</value>
+  </data>
+  <data name="DrawableGroup_LibraryDescription" xml:space="preserve">
+    <value>Transformiert untergeordnete Elemente um einen gemeinsamen Ursprung. Deckkraft und Mischung gelten für die ganze Gruppe, und Effekte können deren Begrenzung nutzen (Eltern, Null-Objekt / parent, null object).</value>
+  </data>
+  <data name="DrawableTimeController_LibraryDescription" xml:space="preserve">
+    <value>Ändert Abspielposition und Geschwindigkeit. Die Bildrate legt die Zeitschritte für die Auswertung des Objekts fest (Zeitumkehr, Geschwindigkeitsrampe, Standbild / time remap, speed ramp, freeze frame).</value>
+  </data>
+  <data name="AudioWaveformDrawable_LibraryDescription" xml:space="preserve">
+    <value>Zeichnet die Amplitude von Audio über die Zeit (Audio-Wellenform, Wellenform-Visualisierung / audio waveform, waveform visualizer).</value>
+  </data>
+  <data name="AudioSpectrumDrawable_LibraryDescription" xml:space="preserve">
+    <value>Zeigt den Pegel verschiedener Frequenzen im Audio (Audiospektrum, Spektrumanalysator / audio spectrum, spectrum analyzer).</value>
+  </data>
+  <data name="AudioSpectrogramDrawable_LibraryDescription" xml:space="preserve">
+    <value>Zeigt mit Farbe, wie sich Audiofrequenzen über die Zeit verändern (Spektrogramm, Frequenz-Heatmap / spectrogram, frequency heatmap).</value>
+  </data>
+  <data name="TranslateTransform_LibraryDescription" xml:space="preserve">
+    <value>Bewegt ein Objekt horizontal und vertikal (Position, Verschiebung / position, translation).</value>
+  </data>
+  <data name="SkewTransform_LibraryDescription" xml:space="preserve">
+    <value>Neigt ein Objekt, indem seine Seiten geschrägt werden (Neigung, Scherung / skew, shear).</value>
+  </data>
+  <data name="ScaleTransform_LibraryDescription" xml:space="preserve">
+    <value>Ändert die Größe eines Objekts horizontal und vertikal (Skalierung, Größe ändern / scale, resize).</value>
+  </data>
+  <data name="RotationTransform_LibraryDescription" xml:space="preserve">
+    <value>Dreht ein Objekt in der Bildebene um seinen Drehpunkt (Rotation, 2D-Drehung / rotation, 2D rotate).</value>
+  </data>
+  <data name="Rotation3DTransform_LibraryDescription" xml:space="preserve">
+    <value>Kippt und dreht ein flaches Objekt perspektivisch (3D-Rotation, Perspektivtransformation / 3D rotation, perspective transform).</value>
+  </data>
+  <data name="Blur_LibraryDescription" xml:space="preserve">
+    <value>Macht das Bild mit einem gaußschen Weichzeichner weicher (Gaußscher Weichzeichner, Weichzeichnung / Gaussian blur, soft focus).</value>
+  </data>
+  <data name="Sharpen_LibraryDescription" xml:space="preserve">
+    <value>Lässt Details hervortreten, indem der Kontrast um Kanten erhöht wird (Unscharf maskieren, Details schärfen / unsharp mask, sharpen details).</value>
+  </data>
+  <data name="RadialBlur_LibraryDescription" xml:space="preserve">
+    <value>Verwischt das Bild, als würde es um einen Punkt gezoomt oder gedreht (Zoom-Unschärfe, Dreh-Unschärfe / zoom blur, spin blur).</value>
+  </data>
+  <data name="MotionBlur_LibraryDescription" xml:space="preserve">
+    <value>Mittelt das Erscheinungsbild des Objekts über ein Verschlussintervall und verwischt dadurch Bewegung (Verschlussunschärfe / shutter blur).</value>
+  </data>
+  <data name="Echo_LibraryDescription" xml:space="preserve">
+    <value>Schichtet Kopien aus früheren oder späteren Zeitpunkten in festen Abständen mit einstellbarer Abblendung (Nachbild, Geisterspur, Bewegungsspuren / afterimage, ghost trail, motion trails).</value>
+  </data>
+  <data name="SteppedMotion_LibraryDescription" xml:space="preserve">
+    <value>Hält jeden abgetasteten Frame bis zum nächsten Sample. Spätere Effekte können weiter animieren (Frame halten, Stop-Motion, niedrige Bildrate, Zeit posterisieren / frame hold, stop motion, low frame rate, posterize time).</value>
+  </data>
+  <data name="Bokeh_LibraryDescription" xml:space="preserve">
+    <value>Macht das Bild mit der Form einer Objektivblende weicher (Linsenunschärfe, Defokussierung / lens blur, defocus).</value>
+  </data>
+  <data name="Bloom_LibraryDescription" xml:space="preserve">
+    <value>Lässt helle Bereiche in ihre Umgebung leuchten (Glühen, Bloom / glow, bloom).</value>
+  </data>
+  <data name="LightRays_LibraryDescription" xml:space="preserve">
+    <value>Zieht Lichter zu Strahlen, die von einem Punkt ausgehen (Gottesstrahlen, volumetrisches Licht / god rays, volumetric light).</value>
+  </data>
+  <data name="WaveRefraction_LibraryDescription" xml:space="preserve">
+    <value>Verzerrt das Bild wie Licht, das sich in bewegtem Wasser bricht (Kräuselung, Wellenverzerrung / ripple, wave distortion).</value>
+  </data>
+  <data name="PolarCoordinates_LibraryDescription" xml:space="preserve">
+    <value>Wickelt ein flaches Bild um eine Mitte oder rollt es wieder zu einem Streifen ab (rechteckig zu polar, polar zu rechteckig / rectangular to polar, polar to rectangular).</value>
+  </data>
+  <data name="DropShadow_LibraryDescription" xml:space="preserve">
+    <value>Wirft einen versetzten Schatten hinter das Objekt (Schlagschatten, Schattenwurf / drop shadow, cast shadow).</value>
+  </data>
+  <data name="InnerShadow_LibraryDescription" xml:space="preserve">
+    <value>Dunkelt die Innenkanten ab, um dem Objekt Tiefe zu geben (Schatten nach innen, eingelassener Schatten / inner shadow, inset shadow).</value>
+  </data>
+  <data name="FlatShadow_LibraryDescription" xml:space="preserve">
+    <value>Zieht einen einfarbigen Schatten vom Objekt in eine Richtung (langer Schatten, flacher Schatten / long shadow, flat shadow).</value>
+  </data>
+  <data name="StrokeEffect_LibraryDescription" xml:space="preserve">
+    <value>Zeichnet eine Linie entlang der Silhouette des Objekts (Umriss, Rahmen, Kontur / outline, border, stroke).</value>
+  </data>
+  <data name="Clipping_LibraryDescription" xml:space="preserve">
+    <value>Beschneidet das Bild von seinen vier Seiten nach innen (Zuschneiden, Kürzen, Maske / crop, trim, mask).</value>
+  </data>
+  <data name="DiagonalClipping_LibraryDescription" xml:space="preserve">
+    <value>Beschneidet das Bild entlang einer schrägen Kante oder eines schrägen Streifens (Zuschneiden, Kürzen, Maske, diagonale Wischblende / crop, trim, mask, diagonal wipe).</value>
+  </data>
+  <data name="Dilate_LibraryDescription" xml:space="preserve">
+    <value>Erweitert die hellen oder deckenden Bereiche des Bildes (Erweitern, Matte vergrößern, Matte-Choker / expand, grow matte, matte choker).</value>
+  </data>
+  <data name="Erode_LibraryDescription" xml:space="preserve">
+    <value>Verkleinert die hellen oder deckenden Bereiche des Bildes (Verkleinern, Zusammenziehen, Matte-Choker / shrink, choke, matte choker).</value>
+  </data>
+  <data name="HighContrast_LibraryDescription" xml:space="preserve">
+    <value>Passt den Bildkontrast an, optional mit Graustufen und Invertierung (Kontrastverstärkung, Schwarzweiß / contrast boost, black and white).</value>
+  </data>
+  <data name="HueRotate_LibraryDescription" xml:space="preserve">
+    <value>Verschiebt Farben auf dem Farbkreis (Farbtonverschiebung, Farbtonversatz / hue shift, hue offset).</value>
+  </data>
+  <data name="Lighting_LibraryDescription" xml:space="preserve">
+    <value>Wendet einen Farbmultiplikator und -versatz auf das Bild an (Farbe multiplizieren, Farbe addieren / color multiply, color add).</value>
+  </data>
+  <data name="LumaColor_LibraryDescription" xml:space="preserve">
+    <value>Wandelt die Luminanz des Bildes in Transparenz um (Luma zu Alpha, Luminanzmatte / luma to alpha, luminance matte).</value>
+  </data>
+  <data name="Saturate_LibraryDescription" xml:space="preserve">
+    <value>Macht Farben lebendiger oder weniger intensiv (Sättigung, Entsättigen / saturation, desaturate).</value>
+  </data>
+  <data name="Threshold_LibraryDescription" xml:space="preserve">
+    <value>Teilt das Bild an einer Helligkeitsgrenze in helle und dunkle Bereiche (Binarisieren, Schwarzweiß-Schwellenwert / binarize, black and white threshold).</value>
+  </data>
+  <data name="EdgeDetection_LibraryDescription" xml:space="preserve">
+    <value>Zeichnet Linien dort, wo sich Helligkeit, Farbe oder Transparenz ändern (Kanten finden, Kontur / find edges, contour).</value>
+  </data>
+  <data name="Brightness_LibraryDescription" xml:space="preserve">
+    <value>Hellt das gesamte Bild auf oder dunkelt es ab (Aufhellen, Abdunkeln / brighten, darken).</value>
+  </data>
+  <data name="OpacityEffect_LibraryDescription" xml:space="preserve">
+    <value>Ändert die Transparenz an dieser Stelle des Effektstapels. Verwenden Sie für eine Gesamtblende die Deckkraft des Objekts (Alpha, Transparenz / alpha, transparency).</value>
+  </data>
+  <data name="Gamma_LibraryDescription" xml:space="preserve">
+    <value>Hellt Mitteltöne auf oder dunkelt sie ab, um die Tonwertbalance anzupassen (Gammakorrektur, Mitteltöne / gamma correction, midtones).</value>
+  </data>
+  <data name="ColorGrading_LibraryDescription" xml:space="preserve">
+    <value>Passt die Gesamtfarben und Töne des Bildes an (Farbkorrektur, Weißabgleich, Grading / color correction, white balance, grading).</value>
+  </data>
+  <data name="Curves_LibraryDescription" xml:space="preserve">
+    <value>Ordnet Helligkeit und einzelne Farbkanäle mit Kurven neu zu (Tonwertkurve, RGB-Kurven / tone curve, RGB curves).</value>
+  </data>
+  <data name="FilmGrain_LibraryDescription" xml:space="preserve">
+    <value>Fügt ein feines Rauschmuster hinzu, das wie Filmkorn aussieht (Rauschen, Korn / noise, grain).</value>
+  </data>
+  <data name="Vignette_LibraryDescription" xml:space="preserve">
+    <value>Dunkelt die Bildränder um eine wählbare Mitte ab oder hellt sie mit einem negativen Wert auf (Objektivvignettierung, Randabdunklung / lens vignette, edge darkening).</value>
+  </data>
+  <data name="Invert_LibraryDescription" xml:space="preserve">
+    <value>Invertiert die Bildfarben und kann auch den Alphakanal invertieren (Farben invertieren / invert colors).</value>
+  </data>
+  <data name="LutEffect_LibraryDescription" xml:space="preserve">
+    <value>Ordnet Farben mithilfe einer Lookup-Tabelle neu zu (Farbnachschlagetabelle, LUT, Color Grading / color lookup, LUT, color grading).</value>
+  </data>
+  <data name="BlendEffect_LibraryDescription" xml:space="preserve">
+    <value>Mischt einen Pinsel mit dem Bild. Um mit darunterliegenden Ebenen zu mischen, verwenden Sie den Mischmodus des Objekts (Farbüberlagerung, Tönung / color overlay, tint).</value>
+  </data>
+  <data name="Negaposi_LibraryDescription" xml:space="preserve">
+    <value>Zieht die Bildfarben von einer RGB-Referenzfarbe ab. Mit den Standardeinstellungen erscheint das Bild schwarz (Farbnegativ / color negative).</value>
+  </data>
+  <data name="ChromaKey_LibraryDescription" xml:space="preserve">
+    <value>Entfernt einen Hintergrund anhand von Farbton und Sättigung und unterdrückt die auf das Motiv abfärbende Key-Farbe (Greenscreen, Bluescreen, Keylight, Despill, Spill-Unterdrückung / green screen, blue screen, keylight, despill, spill suppressor).</value>
+  </data>
+  <data name="ColorKey_LibraryDescription" xml:space="preserve">
+    <value>Macht Pixel nahe einer gewählten Farbe transparent (Keying, Color-Key, Farbmatte / keying, color key, color matte).</value>
+  </data>
+  <data name="LumaKey_LibraryDescription" xml:space="preserve">
+    <value>Macht Teile des Bildes je nach Helligkeit transparent (Keying, Luma-Key, Luma-Matte / keying, luminance key, luma matte).</value>
+  </data>
+  <data name="SplitEffect_LibraryDescription" xml:space="preserve">
+    <value>Teilt das Bild in ein Raster aus Stücken, die auseinandergerückt werden können (Rasterteilung, Aufschneiden / grid split, slice).</value>
+  </data>
+  <data name="PartsSplitEffect_LibraryDescription" xml:space="preserve">
+    <value>Trennt nicht zusammenhängende sichtbare Teile des Bildes in einzelne Stücke (Nach Alpha teilen, Inseln trennen / split by alpha, separate islands).</value>
+  </data>
+  <data name="RepeatEffect_LibraryDescription" xml:space="preserve">
+    <value>Erzeugt Kopien des Bildes in Zeilen und Spalten (Kacheln, Motion-Kachel, Repeater / tile, motion tile, repeater).</value>
+  </data>
+  <data name="TransformEffect_LibraryDescription" xml:space="preserve">
+    <value>Verschiebt, skaliert oder dreht das Bild im Effektstapel (Position, Skalierung, Rotation / position, scale, rotation).</value>
+  </data>
+  <data name="MosaicEffect_LibraryDescription" xml:space="preserve">
+    <value>Ersetzt Bilddetails durch Farbblöcke (Verpixeln, Zensieren / pixelate, censor).</value>
+  </data>
+  <data name="ColorShift_LibraryDescription" xml:space="preserve">
+    <value>Verschiebt Rot, Grün, Blau und Alpha mit getrennten horizontalen und vertikalen Versätzen (RGB-Split, Kanalverschiebung / RGB split, channel shift).</value>
+  </data>
+  <data name="LensChromaticAberration_LibraryDescription" xml:space="preserve">
+    <value>Skaliert Rot und Blau um eine Mitte, vergrößert das eine und verkleinert das andere, um Farbsäume eines Objektivs nachzuahmen (chromatische Aberration / chromatic aberration).</value>
+  </data>
+  <data name="ShakeEffect_LibraryDescription" xml:space="preserve">
+    <value>Lässt das Bild mit einstellbarer Geschwindigkeit und Stärke wackeln (Wiggle, Kamerawackeln / wiggle, camera shake).</value>
+  </data>
+  <data name="DisplacementMapEffect_LibraryDescription" xml:space="preserve">
+    <value>Verzerrt das Bild, indem Pixel gemäß einer Verschiebungsmap bewegt werden (Verzerren, Warp, Verschiebungsmap / distort, warp, displacement map).</value>
+  </data>
+  <data name="MeshWarp_LibraryDescription" xml:space="preserve">
+    <value>Verformt das Bild, indem Kontrollpunkte auf einem Raster bewegt werden (Mesh-Verzerrung, Rasterverzerrung / mesh distortion, grid warp).</value>
+  </data>
+  <data name="CornerPin_LibraryDescription" xml:space="preserve">
+    <value>Bildet das Bild auf vier bewegliche Ecken ab (Perspektivverzerrung, Vierpunkt-Transformation, CC Power Pin / perspective warp, four-point transform, CC Power Pin).</value>
+  </data>
+  <data name="PathFollowEffect_LibraryDescription" xml:space="preserve">
+    <value>Bewegt ein Objekt entlang eines Pfades und kann es so drehen, dass es dem Pfad folgt (Bewegungspfad, Pfadanimation / motion path, path animation).</value>
+  </data>
+  <data name="LayerEffect_LibraryDescription" xml:space="preserve">
+    <value>Kombiniert getrennte Effektausgaben zu einem einzigen Bild (Reduzieren, Ebenen zusammenführen / flatten, merge layers).</value>
+  </data>
+  <data name="DelayAnimationEffect_LibraryDescription" xml:space="preserve">
+    <value>Staffelt einen animierten Effekt über Kopien, Teile oder Textzeichen, sodass sie nacheinander animiert werden (Staffelung, Zeitversatz, Textanimator / stagger, time offset, text animator).</value>
+  </data>
+  <data name="PixelSortEffect_LibraryDescription" xml:space="preserve">
+    <value>Sortiert Pixelreihen nach Helligkeit oder Farbe, um Schlieren zu erzeugen (Pixel sortieren, Schlieren-Glitch / pixel sorting, streak glitch).</value>
+  </data>
+  <data name="NodeGraphFilterEffect_LibraryDescription" xml:space="preserve">
+    <value>Verarbeitet das Bild über einen Graphen verbundener Effektknoten (knotenbasiertes Compositing, Knoteneffekt / node-based compositing, node effect).</value>
+  </data>
+  <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Führt ein C#-Skript aus, um einen benutzerdefinierten Effekt anzuwenden (C#-Skripting, skriptbasierter Effekt / C# scripting, scripted effect).</value>
+  </data>
+  <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Verarbeitet das Bild mit einem benutzerdefinierten Skia-Shader in SkSL (Skia-Shader, benutzerdefinierter Shader / Skia shader, custom shader).</value>
+  </data>
+  <data name="GLSLScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Verarbeitet das Bild mit einem GLSL-Fragment-Shader (Fragment-Shader, benutzerdefinierter Shader / fragment shader, custom shader).</value>
+  </data>
+  <data name="CrossDissolveTransition_LibraryDescription" xml:space="preserve">
+    <value>Blendet den ausgehenden Clip in den eingehenden Clip über, während sich ihre Deckkraft gemeinsam ändert (Überblendung, Auflösen / crossfade, dissolve).</value>
+  </data>
+  <data name="FadeTransition_LibraryDescription" xml:space="preserve">
+    <value>Blendet den ausgehenden Clip bis zur Transparenz aus, bevor der eingehende Clip eingeblendet wird (Einblenden, Ausblenden / fade in, fade out).</value>
+  </data>
+  <data name="WipeTransition_LibraryDescription" xml:space="preserve">
+    <value>Enthüllt den eingehenden Clip hinter einer wandernden Kante oder einer wachsenden Form (lineare Wischblende, Uhrenblende / linear wipe, clock wipe).</value>
+  </data>
+  <data name="DipToColorTransition_LibraryDescription" xml:space="preserve">
+    <value>Blendet den ausgehenden Clip zu einer einfarbigen Fläche ab, bevor der eingehende Clip erscheint (Abblende durch Farbe, Abblende zu Schwarz / fade through color, dip to black).</value>
+  </data>
+  <data name="PushTransition_LibraryDescription" xml:space="preserve">
+    <value>Schiebt den eingehenden Clip ins Bild und drückt dabei den ausgehenden Clip hinaus (Schiebeblende, Gleitschieben / push wipe, slide push).</value>
+  </data>
+  <data name="SlideTransition_LibraryDescription" xml:space="preserve">
+    <value>Schiebt den eingehenden Clip über den ausgehenden Clip (Hereingleiten, Gleitblende / slide in, slide wipe).</value>
+  </data>
+  <data name="ZoomTransition_LibraryDescription" xml:space="preserve">
+    <value>Zoomt die Clips um die Bildmitte, während sie sich überblenden (Hineinzoomen, Herauszoomen, Zoom-Überblendung / zoom in, zoom out, zoom dissolve).</value>
+  </data>
+  <data name="IrisTransition_LibraryDescription" xml:space="preserve">
+    <value>Enthüllt oder verbirgt einen Clip durch eine Öffnung, die sich von der Mitte aus erweitert oder verengt (Irisblende, Kreisenthüllung / iris wipe, circle reveal).</value>
+  </data>
+  <data name="SplitTransition_LibraryDescription" xml:space="preserve">
+    <value>Teilt den ausgehenden Clip von der Mitte aus, um den eingehenden Clip zu enthüllen (Teilungsblende, Scheunentor / split wipe, barn doors).</value>
+  </data>
+  <data name="BlindsTransition_LibraryDescription" xml:space="preserve">
+    <value>Enthüllt den eingehenden Clip in parallelen Streifen, die sich wie eine Jalousie öffnen (Jalousie, Streifenblende / venetian blinds, strip wipe).</value>
+  </data>
+  <data name="CheckerboardTransition_LibraryDescription" xml:space="preserve">
+    <value>Enthüllt den eingehenden Clip, indem zuerst abwechselnde Schachbrettkacheln wachsen (Schachbrettblende, Kachelenthüllung / checker wipe, tile reveal).</value>
+  </data>
+  <data name="ZoomBlurTransition_LibraryDescription" xml:space="preserve">
+    <value>Zoomt das Bild und lässt die radiale Unschärfe am Schnitt ihren Höhepunkt erreichen (Zoom-Unschärfe, radialer Unschärfeübergang / zoom blur, radial blur transition).</value>
+  </data>
+  <data name="WhipPanTransition_LibraryDescription" xml:space="preserve">
+    <value>Fegt mit gerichteter Unschärfe wie ein schneller Kameraschwenk über den Schnitt (Reißschwenk, Schwenkunschärfe / swish pan, pan blur).</value>
+  </data>
+  <data name="GlitchTransition_LibraryDescription" xml:space="preserve">
+    <value>Bricht den Schnitt mit verschobenen horizontalen Bändern und getrennten Farben auf (digitaler Glitch, RGB-Split / digital glitch, RGB split).</value>
+  </data>
+  <data name="LightLeakTransition_LibraryDescription" xml:space="preserve">
+    <value>Lässt ein warmes Light Leak und einen Lichtreflex über den Schnitt streichen (Filmbrand, Lichtblitz / film burn, light flash).</value>
+  </data>
+  <data name="RangeAnimatorEffect" xml:space="preserve">
+    <value>Bereichsanimator</value>
+  </data>
+  <data name="RangeAnimatorEffect_LibraryDescription" xml:space="preserve">
+    <value>Animiert einen gewählten Bereich aufgeteilter Textzeichen oder von „Nach Teilen aufteilen“ erzeugter Teile.</value>
+  </data>
+  <data name="RangeAnimatorEffect_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="RangeAnimatorEffect_End" xml:space="preserve">
+    <value>Ende</value>
+  </data>
+  <data name="RangeAnimatorEffect_Shape" xml:space="preserve">
+    <value>Form</value>
+  </data>
+  <data name="RangeAnimatorEffect_Smoothness" xml:space="preserve">
+    <value>Weichheit</value>
+  </data>
+  <data name="RangeAnimatorEffect_Smoothness_Description" xml:space="preserve">
+    <value>Macht die Kanten der Form „Rechteck“ weicher. Bei 100 % erhält jedes Teil den vom Bereich abgedeckten Anteil seines Platzes. Bei 0 % entscheidet seine Mitte, ob es ausgewählt ist.</value>
+  </data>
+  <data name="RangeAnimatorEffect_ColorAmount" xml:space="preserve">
+    <value>Farbanteil</value>
+  </data>
+  <data name="RangeAnimatorShape_Square" xml:space="preserve">
+    <value>Rechteck</value>
+  </data>
+  <data name="RangeAnimatorShape_RampUp" xml:space="preserve">
+    <value>Ansteigend</value>
+  </data>
+  <data name="RangeAnimatorShape_RampDown" xml:space="preserve">
+    <value>Abfallend</value>
+  </data>
+  <data name="RangeAnimatorShape_Triangle" xml:space="preserve">
+    <value>Dreieck</value>
+  </data>
+  <data name="RangeAnimatorShape_Round" xml:space="preserve">
+    <value>Rund</value>
+  </data>
+  <data name="RangeAnimatorShape_Smooth" xml:space="preserve">
+    <value>Glatt</value>
+  </data>
+  <data name="FilterEffectCategory_BlurAndSharpen" xml:space="preserve">
+    <value>Weichzeichnen &amp; Schärfen</value>
+  </data>
+  <data name="FilterEffectCategory_ColorCorrection" xml:space="preserve">
+    <value>Farbkorrektur</value>
+  </data>
+  <data name="FilterEffectCategory_LightAndShadow" xml:space="preserve">
+    <value>Licht &amp; Schatten</value>
+  </data>
+  <data name="FilterEffectCategory_MaskingAndKeying" xml:space="preserve">
+    <value>Maskieren &amp; Keying</value>
+  </data>
+  <data name="FilterEffectCategory_TransformAndDistort" xml:space="preserve">
+    <value>Transformieren &amp; Verzerren</value>
+  </data>
+  <data name="FilterEffectCategory_TimeAndAnimation" xml:space="preserve">
+    <value>Zeit &amp; Animation</value>
+  </data>
+  <data name="FilterEffectCategory_Stylize" xml:space="preserve">
+    <value>Stilisieren</value>
+  </data>
+  <data name="FilterEffectCategory_Compositing" xml:space="preserve">
+    <value>Compositing</value>
+  </data>
+  <data name="FilterEffectCategory_ScriptAndNodes" xml:space="preserve">
+    <value>Skripte &amp; Knoten</value>
+  </data>
+  <data name="TextOnPathEffect" xml:space="preserve">
+    <value>Text auf Pfad</value>
+  </data>
+  <data name="TextOnPathEffect_Path" xml:space="preserve">
+    <value>Pfad</value>
+  </data>
+  <data name="TextOnPathEffect_PathOffset" xml:space="preserve">
+    <value>Pfadversatz (px)</value>
+  </data>
+  <data name="TextOnPathEffect_LibraryDescription" xml:space="preserve">
+    <value>Ordnet Text entlang eines Pfades an. Aktivieren Sie am Text „Nach Zeichen aufteilen“.</value>
+  </data>
+  <data name="LinearEasing" xml:space="preserve">
+    <value>Linear</value>
+  </data>
+  <data name="SplineEasing" xml:space="preserve">
+    <value>Spline</value>
+  </data>
+  <data name="HoldEasing" xml:space="preserve">
+    <value>Halten</value>
+  </data>
+  <data name="SineEaseIn" xml:space="preserve">
+    <value>Sinus · Ease in</value>
+  </data>
+  <data name="SineEaseOut" xml:space="preserve">
+    <value>Sinus · Ease out</value>
+  </data>
+  <data name="SineEaseInOut" xml:space="preserve">
+    <value>Sinus · Ease in-out</value>
+  </data>
+  <data name="QuadraticEaseIn" xml:space="preserve">
+    <value>Quadratisch · Ease in</value>
+  </data>
+  <data name="QuadraticEaseOut" xml:space="preserve">
+    <value>Quadratisch · Ease out</value>
+  </data>
+  <data name="QuadraticEaseInOut" xml:space="preserve">
+    <value>Quadratisch · Ease in-out</value>
+  </data>
+  <data name="CubicEaseIn" xml:space="preserve">
+    <value>Kubisch · Ease in</value>
+  </data>
+  <data name="CubicEaseOut" xml:space="preserve">
+    <value>Kubisch · Ease out</value>
+  </data>
+  <data name="CubicEaseInOut" xml:space="preserve">
+    <value>Kubisch · Ease in-out</value>
+  </data>
+  <data name="QuarticEaseIn" xml:space="preserve">
+    <value>Quartisch · Ease in</value>
+  </data>
+  <data name="QuarticEaseOut" xml:space="preserve">
+    <value>Quartisch · Ease out</value>
+  </data>
+  <data name="QuarticEaseInOut" xml:space="preserve">
+    <value>Quartisch · Ease in-out</value>
+  </data>
+  <data name="QuinticEaseIn" xml:space="preserve">
+    <value>Quintisch · Ease in</value>
+  </data>
+  <data name="QuinticEaseOut" xml:space="preserve">
+    <value>Quintisch · Ease out</value>
+  </data>
+  <data name="QuinticEaseInOut" xml:space="preserve">
+    <value>Quintisch · Ease in-out</value>
+  </data>
+  <data name="ExponentialEaseIn" xml:space="preserve">
+    <value>Exponentiell · Ease in</value>
+  </data>
+  <data name="ExponentialEaseOut" xml:space="preserve">
+    <value>Exponentiell · Ease out</value>
+  </data>
+  <data name="ExponentialEaseInOut" xml:space="preserve">
+    <value>Exponentiell · Ease in-out</value>
+  </data>
+  <data name="CircularEaseIn" xml:space="preserve">
+    <value>Kreisförmig · Ease in</value>
+  </data>
+  <data name="CircularEaseOut" xml:space="preserve">
+    <value>Kreisförmig · Ease out</value>
+  </data>
+  <data name="CircularEaseInOut" xml:space="preserve">
+    <value>Kreisförmig · Ease in-out</value>
+  </data>
+  <data name="BackEaseIn" xml:space="preserve">
+    <value>Zurück · Ease in</value>
+  </data>
+  <data name="BackEaseOut" xml:space="preserve">
+    <value>Zurück · Ease out</value>
+  </data>
+  <data name="BackEaseInOut" xml:space="preserve">
+    <value>Zurück · Ease in-out</value>
+  </data>
+  <data name="ElasticEaseIn" xml:space="preserve">
+    <value>Elastisch · Ease in</value>
+  </data>
+  <data name="ElasticEaseOut" xml:space="preserve">
+    <value>Elastisch · Ease out</value>
+  </data>
+  <data name="ElasticEaseInOut" xml:space="preserve">
+    <value>Elastisch · Ease in-out</value>
+  </data>
+  <data name="BounceEaseIn" xml:space="preserve">
+    <value>Federn · Ease in</value>
+  </data>
+  <data name="BounceEaseOut" xml:space="preserve">
+    <value>Federn · Ease out</value>
+  </data>
+  <data name="BounceEaseInOut" xml:space="preserve">
+    <value>Federn · Ease in-out</value>
+  </data>
+</root>

@@ -100,6 +100,8 @@ internal static class TestMediaHelper
 
 internal sealed class TestDecoderInfo : IDecoderInfo
 {
+    public Action<Bitmap>? PaintFrame { get; init; }
+
     public string Name => "Test Decoder";
 
     public MediaReader? Open(string file, MediaOptions options)
@@ -114,7 +116,7 @@ internal sealed class TestDecoderInfo : IDecoderInfo
             return null;
 
         var (width, height, frameRate, frameCount) = TestMediaHelper.ParseTestVideoPath(file);
-        return new TestMediaReader(new PixelSize(width, height), frameRate, frameCount);
+        return new TestMediaReader(new PixelSize(width, height), frameRate, frameCount) { PaintFrame = PaintFrame };
     }
 
     public bool IsSupported(string file)
@@ -135,6 +137,8 @@ internal sealed class TestMediaReader : MediaReader
     private readonly int _frameCount;
     private readonly VideoStreamInfo _videoInfo;
     private readonly AudioStreamInfo _audioInfo;
+
+    public Action<Bitmap>? PaintFrame { get; init; }
 
     public TestMediaReader(PixelSize frameSize, Rational frameRate, int frameCount)
     {
@@ -171,6 +175,7 @@ internal sealed class TestMediaReader : MediaReader
         var bitmap = new Bitmap(_frameSize.Width, _frameSize.Height);
         byte colorValue = (byte)((frame * 10) % 256);
         bitmap.GetPixelSpan<Bgra8888>().Fill(new Bgra8888(colorValue, colorValue, colorValue, 255));
+        PaintFrame?.Invoke(bitmap);
         image = Ref<Bitmap>.Create(bitmap);
         return true;
     }

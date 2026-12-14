@@ -168,6 +168,78 @@ public sealed class AiShellEntryPointTests
                         "字幕",
                         "任务",
                     ],
+                    "de" =>
+                    [
+                        "Bilderzeugung",
+                        "Bildbearbeitung",
+                        "Videoerzeugung",
+                        "Videobearbeitung",
+                        "Untertitel",
+                        "Aufträge",
+                    ],
+                    "fr" =>
+                    [
+                        "Génération d'images",
+                        "Retouche d'image",
+                        "Génération de vidéo",
+                        "Montage vidéo",
+                        "Sous-titres",
+                        "Tâches",
+                    ],
+                    "it" =>
+                    [
+                        "Generazione di immagini",
+                        "Modifica di immagini",
+                        "Generazione di video",
+                        "Modifica video",
+                        "Sottotitoli",
+                        "Attività",
+                    ],
+                    "pl" =>
+                    [
+                        "Generowanie obrazów",
+                        "Edycja obrazów",
+                        "Generowanie wideo",
+                        "Edycja wideo",
+                        "Napisy",
+                        "Zadania",
+                    ],
+                    "pt-BR" =>
+                    [
+                        "Geração de imagem",
+                        "Edição de imagem",
+                        "Geração de vídeo",
+                        "Edição de vídeo",
+                        "Legendas",
+                        "Tarefas",
+                    ],
+                    "ru" =>
+                    [
+                        "Генерация изображений",
+                        "Редактирование изображений",
+                        "Генерация видео",
+                        "Редактирование видео",
+                        "Субтитры",
+                        "Задания",
+                    ],
+                    "tr" =>
+                    [
+                        "Görsel oluşturma",
+                        "Görsel düzenleme",
+                        "Video oluşturma",
+                        "Video düzenleme",
+                        "Altyazılar",
+                        "İşler",
+                    ],
+                    "vi" =>
+                    [
+                        "Tạo ảnh",
+                        "Chỉnh sửa ảnh",
+                        "Tạo video",
+                        "Chỉnh sửa video",
+                        "Phụ đề",
+                        "Tác vụ",
+                    ],
                     _ => throw new InvalidOperationException($"Unexpected supported culture: {culture.Name}")
                 };
                 string[] actual = workspace.Sections.Select(section => section.DisplayName).ToArray();

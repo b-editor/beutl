@@ -1,0 +1,121 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Tài nguyên dự án</value>
+  </data>
+  <data name="MenuLabel" xml:space="preserve">
+    <value>Sắp xếp tài nguyên dự án</value>
+  </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Hãy mở một cảnh để dùng tab Tệp.</value>
+  </data>
+  <data name="Collect" xml:space="preserve">
+    <value>Gom tài nguyên</value>
+  </data>
+  <data name="Unused" xml:space="preserve">
+    <value>Tài nguyên không dùng</value>
+  </data>
+  <data name="Quarantined" xml:space="preserve">
+    <value>Đã dời sang một bên</value>
+  </data>
+  <data name="QuarantineFolder" xml:space="preserve">
+    <value>Thư mục lưu giữ của dự án</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Sao chép và liên kết lại</value>
+  </data>
+  <data name="MoveAside" xml:space="preserve">
+    <value>Dời sang một bên</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Khôi phục</value>
+  </data>
+  <data name="DeletePermanently" xml:space="preserve">
+    <value>Xóa vĩnh viễn</value>
+  </data>
+  <data name="DeleteConfirmation" xml:space="preserve">
+    <value>Xóa vĩnh viễn {0} tệp đã chọn?</value>
+  </data>
+  <data name="CurrentPath" xml:space="preserve">
+    <value>Từ {0}</value>
+  </data>
+  <data name="Destination" xml:space="preserve">
+    <value>Đến {0}</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>Đã chọn {0}/{1} · {2}</value>
+  </data>
+  <data name="BundleSize" xml:space="preserve">
+    <value>{0} tệp · {1}</value>
+  </data>
+  <data name="NoAssets" xml:space="preserve">
+    <value>Không có tệp nào để hiển thị.</value>
+  </data>
+  <data name="Scanning" xml:space="preserve">
+    <value>Đang kiểm tra các tham chiếu của dự án…</value>
+  </data>
+  <data name="Working" xml:space="preserve">
+    <value>Đang áp dụng thay đổi…</value>
+  </data>
+  <data name="Finished" xml:space="preserve">
+    <value>Thao tác đã hoàn tất.</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Thao tác đã bị hủy.</value>
+  </data>
+  <data name="DeleteCanceled" xml:space="preserve">
+    <value>Đã hủy xóa (đã xóa {0}).</value>
+  </data>
+  <data name="PlanChanged" xml:space="preserve">
+    <value>Dự án hoặc các tệp của nó đã thay đổi. Hãy xem lại danh sách đã làm mới trước khi áp dụng lần nữa.</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Tệp nguồn hoặc một phần phụ thuộc bị thiếu.</value>
+  </data>
+  <data name="ValidationFailed" xml:space="preserve">
+    <value>Không thể đọc bản sao của {0}.</value>
+  </data>
+  <data name="UnsafePath" xml:space="preserve">
+    <value>Không thể xác minh một đường dẫn nằm trong dự án.</value>
+  </data>
+  <data name="SharedReference" xml:space="preserve">
+    <value>Một dự án hoặc cảnh có thể dùng chung vị trí này.</value>
+  </data>
+  <data name="IncompleteReferences" xml:space="preserve">
+    <value>Không thể xác minh một số tham chiếu của dự án.</value>
+  </data>
+  <data name="EditHistory" xml:space="preserve">
+    <value>Tệp đang được giữ lại bởi hoàn tác hoặc làm lại.</value>
+  </data>
+  <data name="InUse" xml:space="preserve">
+    <value>Tệp đang được một dự án hoặc trình chỉnh sửa đang mở tham chiếu.</value>
+  </data>
+  <data name="DestinationExists" xml:space="preserve">
+    <value>Vị trí gốc đã bị chiếm.</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Không thể đọc tệp hoặc các phần phụ thuộc của nó.</value>
+  </data>
+  <data name="InvalidAction" xml:space="preserve">
+    <value>Hãy chọn gom, cách ly, khôi phục hoặc xóa.</value>
+  </data>
+  <data name="SelectAssetPaths" xml:space="preserve">
+    <value>Hãy chọn các đường dẫn tài nguyên từ inspect_project_assets đủ điều kiện cho thao tác này.</value>
+  </data>
+  <data name="ConfirmPermanentDelete" xml:space="preserve">
+    <value>Đặt confirmDelete thành true để xóa vĩnh viễn tệp đã chọn.</value>
+  </data>
+  <data name="DeleteOneAsset" xml:space="preserve">
+    <value>Xóa vĩnh viễn chỉ nhận một tệp đã cách ly cho mỗi lần gọi.</value>
+  </data>
+  <data name="InvalidSceneId" xml:space="preserve">
+    <value>Hãy cung cấp ID cảnh hợp lệ từ dự án đang mở trong trình chỉnh sửa, hoặc bỏ qua sceneId.</value>
+  </data>
+  <data name="SaveProjectBeforeCollecting" xml:space="preserve">
+    <value>Hãy gọi save_project để lưu các thay đổi dự án đang chờ trước khi gom tài nguyên.</value>
+  </data>
+</root>

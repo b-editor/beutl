@@ -215,6 +215,9 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>已从磁盘重新读取 {0}。</value>
   </data>
+  <data name="SaveBeforeProjectReload" xml:space="preserve">
+    <value>在从磁盘重新打开项目之前，请保存未保存的更改并等待正在进行的导出完成。</value>
+  </data>
   <data name="ReadAgainFromDisk" xml:space="preserve">
     <value>重新读取</value>
   </data>

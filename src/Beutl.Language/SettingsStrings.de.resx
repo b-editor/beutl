@@ -1,0 +1,1156 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SignOut" xml:space="preserve">
+    <value>Abmelden</value>
+  </data>
+  <data name="ChangeAccountSettings" xml:space="preserve">
+    <value>Kontoeinstellungen ändern</value>
+  </data>
+  <data name="SignIn" xml:space="preserve">
+    <value>Anmelden</value>
+  </data>
+  <data name="SignInWith" xml:space="preserve">
+    <value>Mit Ihren Social-Media-Konten anmelden</value>
+  </data>
+  <data name="SignInViaBrowser" xml:space="preserve">
+    <value>Über den Browser anmelden</value>
+  </data>
+  <data name="Editor_Extension_Priority" xml:space="preserve">
+    <value>Priorität der Editor-Erweiterungen</value>
+  </data>
+  <data name="Higher" xml:space="preserve">
+    <value>Höher</value>
+  </data>
+  <data name="Lower" xml:space="preserve">
+    <value>Niedriger</value>
+  </data>
+  <data name="All_Editor_Extensions" xml:space="preserve">
+    <value>Alle Editor-Erweiterungen</value>
+  </data>
+  <data name="Add_file_extension" xml:space="preserve">
+    <value>Dateierweiterung hinzufügen</value>
+  </data>
+  <data name="Theme_Tip" xml:space="preserve">
+    <value>Wählen Sie das Design der App, das angezeigt werden soll.</value>
+  </data>
+  <data name="Please_enter_a_file_extension" xml:space="preserve">
+    <value>Bitte geben Sie eine Dateierweiterung ein.</value>
+  </data>
+  <data name="The_following_characters_are_not_allowed" xml:space="preserve">
+    <value>Die folgenden Zeichen sind nicht zulässig (" &gt; &lt; | : ? * \ /)</value>
+  </data>
+  <data name="This_file_extension_already_exists" xml:space="preserve">
+    <value>Diese Dateierweiterung existiert bereits.</value>
+  </data>
+  <data name="CopyVersionInfo" xml:space="preserve">
+    <value>Versionsinformationen kopieren</value>
+  </data>
+  <data name="DeviceInformation" xml:space="preserve">
+    <value>Geräteinformationen</value>
+  </data>
+  <data name="DecoderPriority" xml:space="preserve">
+    <value>Decoder-Priorität</value>
+  </data>
+  <data name="DecoderPriority_Description" xml:space="preserve">
+    <value>Sie können die Prioritätsreihenfolge der Decoder ändern. Der obere Decoder hat Vorrang.</value>
+  </data>
+  <data name="AccentColor" xml:space="preserve">
+    <value>Akzentfarbe</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>Benutzerdefinierte Farbe</value>
+  </data>
+  <data name="UseCustomAccentColor" xml:space="preserve">
+    <value>Benutzerdefinierte Akzentfarbe verwenden</value>
+  </data>
+  <data name="UseNativeContextMenus" xml:space="preserve">
+    <value>Native Kontextmenüs verwenden</value>
+  </data>
+  <data name="UseNativeContextMenus_Description" xml:space="preserve">
+    <value>Zeigt Rechtsklick-Menüs als Standard-macOS-Menüs an.</value>
+  </data>
+  <data name="ReduceMotion" xml:space="preserve">
+    <value>Bewegung reduzieren</value>
+  </data>
+  <data name="ReduceMotion_Description" xml:space="preserve">
+    <value>Steuerelemente blenden an Ort und Stelle ein, statt zu gleiten, zu wachsen oder ihre Nachbarn beiseitezuschieben.</value>
+  </data>
+  <data name="Telemetry_Beutl_Application" xml:space="preserve">
+    <value>Anwendung</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
+    <value>Erfasst Sitzungsstarts und Laufzeit, Ergebnisse von Projekten und Exporten, verwendete Werkzeug-Tabs und Funktionen, übernommene Änderungen und Namen geänderter Eigenschaften sowie aktivierte Effekttypen. Die detaillierte Nutzung enthält keine Projekt- und Dateinamen, Pfade, URLs, Prompts, Suchbegriffe, Befehlsparameter, Eigenschaftswerte und Medieninhalte. Sie können diese Erfassung jederzeit beenden.</value>
+  </data>
+  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
+    <value>Paketverwaltung</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
+    <value>Erfasst die Dauer der Installation und des Ladens von Erweiterungen.</value>
+  </data>
+  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
+    <value>API-Client</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
+    <value>Erfasst die Dauer von API-Aufrufen für Funktionen des Erweiterungs-Stores und des Kontos.</value>
+  </data>
+  <data name="Telemetry" xml:space="preserve">
+    <value>Telemetrie</value>
+  </data>
+  <data name="Privacy" xml:space="preserve">
+    <value>Datenschutz</value>
+  </data>
+  <data name="AutoDownloadUpdates" xml:space="preserve">
+    <value>Updates automatisch herunterladen</value>
+  </data>
+  <data name="AutoDownloadUpdates_Description" xml:space="preserve">
+    <value>Lädt beim Start von Beutl im Hintergrund eine neue Version herunter. Sie entscheiden, wann sie installiert wird.</value>
+  </data>
+  <data name="Telemetry_Description" xml:space="preserve">
+    <value>Um Beutl zu verbessern, erfassen wir anonyme Nutzungsdaten. Diese Einstellungen werden nach einem Neustart der Anwendung wirksam. Weitere Informationen finden Sie auf den folgenden Seiten.</value>
+  </data>
+  <data name="AutoAdjustSceneDuration" xml:space="preserve">
+    <value>Szenendauer automatisch anpassen</value>
+  </data>
+  <data name="AutoAdjustSceneDuration_Description" xml:space="preserve">
+    <value>Wenn beim Hinzufügen von Elementen die Dauer der Szene angepasst werden muss, geschieht dies automatisch.</value>
+  </data>
+  <data name="AutoUnloadIdleProject" xml:space="preserve">
+    <value>Inaktive Projekte entladen</value>
+  </data>
+  <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
+    <value>Entlädt ein im Hintergrund geöffnetes Projekt, nachdem eine Weile nichts dafür gelaufen ist, und speichert zuvor seine Änderungen. Wenn Sie es erneut auswählen, wird es aus seiner Datei gelesen.</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
+    <value>Minuten, bevor ein inaktives Projekt entladen wird</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
+    <value>Wie lange ein Projekt im Hintergrund geladen bleibt, nachdem seine letzte Aktivität endet.</value>
+  </data>
+  <data name="EnablePointerLockInProperty" xml:space="preserve">
+    <value>Zeigersperre aktivieren</value>
+  </data>
+  <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
+    <value>Blendet den Cursor bei Ziehvorgängen im Eigenschaftseditor aus. (Nur Windows und macOS)</value>
+  </data>
+  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
+    <value>Protokollierung</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
+    <value>Es werden detailliertere Nutzungsinformationen erfasst. Die gesendeten Protokolle werden außerdem im Verzeichnis „.beutl/log“ gespeichert.</value>
+  </data>
+  <data name="ProxyMedia" xml:space="preserve">
+    <value>Proxy-Medien</value>
+  </data>
+  <data name="ProxyStoreRootPath" xml:space="preserve">
+    <value>Speicherort</value>
+  </data>
+  <data name="ProxyStoreRootPath_Description" xml:space="preserve">
+    <value>Proxy-Dateien werden in diesem Ordner gespeichert. Änderungen werden nach einem Neustart wirksam.</value>
+  </data>
+  <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
+    <value>Maximale Speichergröße</value>
+  </data>
+  <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
+    <value>Die am längsten nicht verwendeten Proxys werden entfernt, wenn der Speicher diese Größe überschreitet. Änderungen werden nach einem Neustart wirksam.</value>
+  </data>
+  <data name="ProxyDefaultPreset" xml:space="preserve">
+    <value>Standardvoreinstellung</value>
+  </data>
+  <data name="ProxyDefaultPreset_Description" xml:space="preserve">
+    <value>Voreinstellung, die im Werkzeug-Tab „Proxys“ standardmäßig ausgewählt ist.</value>
+  </data>
+  <data name="FrameCacheMaxSize" xml:space="preserve">
+    <value>Maximale Bytes</value>
+  </data>
+  <data name="FrameCacheMaxSize_Description" xml:space="preserve">
+    <value>Die Anzahl der Caches wird so angepasst, dass diese Bytezahl nicht überschritten wird.</value>
+  </data>
+  <data name="FrameCacheScale" xml:space="preserve">
+    <value>Skalierung</value>
+  </data>
+  <data name="FrameCacheScale_Original" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="FrameCacheScale_FitToPreviewer" xml:space="preserve">
+    <value>An Vorschaubereich anpassen</value>
+  </data>
+  <data name="FrameCacheScale_Half" xml:space="preserve">
+    <value>Halb</value>
+  </data>
+  <data name="FrameCacheScale_Quarter" xml:space="preserve">
+    <value>Viertel</value>
+  </data>
+  <data name="FrameCacheColorType" xml:space="preserve">
+    <value>Farbraum</value>
+  </data>
+  <data name="PropertyEditor" xml:space="preserve">
+    <value>Eigenschaftseditor</value>
+  </data>
+  <data name="EnableFrameCache" xml:space="preserve">
+    <value>Frame-Cache aktivieren</value>
+  </data>
+  <data name="NodeCache" xml:space="preserve">
+    <value>Knoten-Cache</value>
+  </data>
+  <data name="EnableNodeCache" xml:space="preserve">
+    <value>Knoten-Cache aktivieren</value>
+  </data>
+  <data name="NodeCacheMaxPixels" xml:space="preserve">
+    <value>Maximale Pixel</value>
+  </data>
+  <data name="NodeCacheMinPixels" xml:space="preserve">
+    <value>Minimale Pixel</value>
+  </data>
+  <data name="NodeCacheWarning" xml:space="preserve">
+    <value>Das Aktivieren des Knoten-Caches kann ändern, was die Vorschau rendert, und hilft bei animierten Inhalten selten – es kann das Rendern sogar verlangsamen. Der Export rendert immer ohne ihn, daher stimmt die Vorschau möglicherweise nicht mit dem exportierten Ergebnis überein.</value>
+  </data>
+  <data name="SwapTimelineScrollDirection" xml:space="preserve">
+    <value>Scrollrichtung der Zeitleiste vertauschen</value>
+  </data>
+  <data name="TimelineAutoScrollMode" xml:space="preserve">
+    <value>Automatisches Scrollen der Zeitleiste bei der Wiedergabe</value>
+  </data>
+  <data name="TimelineAutoScrollMode_Description" xml:space="preserve">
+    <value>Die Zeitleiste automatisch scrollen, damit sie der Abspielposition folgt</value>
+  </data>
+  <data name="TimelineAutoScrollMode_None" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="TimelineAutoScrollMode_AlwaysFollow" xml:space="preserve">
+    <value>Immer folgen</value>
+  </data>
+  <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
+    <value>Seitenweise scrollen</value>
+  </data>
+  <data name="TimeDisplayFormat" xml:space="preserve">
+    <value>Zeitanzeigeformat</value>
+  </data>
+  <data name="TimeDisplayFormat_Description" xml:space="preserve">
+    <value>Wie Zeiten in der Vorschau, der Zeitleiste und den Markerlisten angezeigt werden. Klicken Sie in der Vorschau mit der rechten Maustaste auf die Zeit, um sie dort umzuschalten.</value>
+  </data>
+  <data name="TimeDisplayFormat_Time" xml:space="preserve">
+    <value>Zeit (00:00:02.50)</value>
+  </data>
+  <data name="TimeDisplayFormat_Timecode" xml:space="preserve">
+    <value>Timecode (00:00:02:15)</value>
+  </data>
+  <data name="TimeDisplayFormat_Frames" xml:space="preserve">
+    <value>Frame-Nummer (75)</value>
+  </data>
+  <data name="ClampResizeToOriginalLength" xml:space="preserve">
+    <value>Größenänderung auf Originallänge der Medien begrenzen</value>
+  </data>
+  <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
+    <value>Verhindert, dass Zeitleistenelemente über die ursprüngliche Mediendauer hinaus verlängert werden</value>
+  </data>
+  <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
+    <value>Zeitleisten-Miniaturen standardmäßig anzeigen</value>
+  </data>
+  <data name="ShowTimelineThumbnailsByDefault_Description" xml:space="preserve">
+    <value>Zeigt Filmstreifen und Wellenformen auf Zeitleistenelementen an. Wenn deaktiviert, schalten Sie sie pro Element im Kontextmenü ein; so bleibt das Zoomen in einer Zeitleiste voller Medien flüssig.</value>
+  </data>
+  <data name="TimelineLayerSize" xml:space="preserve">
+    <value>Ebenenhöhe der Zeitleiste</value>
+  </data>
+  <data name="TimelineLayerSize_Small" xml:space="preserve">
+    <value>Klein</value>
+  </data>
+  <data name="TimelineLayerSize_Medium" xml:space="preserve">
+    <value>Mittel</value>
+  </data>
+  <data name="TimelineLayerSize_Large" xml:space="preserve">
+    <value>Groß</value>
+  </data>
+  <data name="SettingsScope_ApplyChangesTo" xml:space="preserve">
+    <value>Änderungen anwenden auf {0}</value>
+  </data>
+  <data name="SettingsScope_AllEnvironments" xml:space="preserve">
+    <value>Alle Umgebungen</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironment" xml:space="preserve">
+    <value>Diese Umgebung ({0})</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment" xml:space="preserve">
+    <value>Pro Umgebung</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
+    <value>Jede Umgebung behält ihren eigenen Wert dieser Einstellung. Eine Änderung hier gilt nur für diese Umgebung.</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_TipFor" xml:space="preserve">
+    <value>Jede Umgebung behält ihren eigenen Wert dieser Einstellung. Eine Änderung hier gilt nur für {0}.</value>
+  </data>
+  <data name="SettingsScope_OnlyOnItsEnvironment" xml:space="preserve">
+    <value>Diese Einstellung kann nur auf {0} geändert werden.</value>
+  </data>
+  <data name="SettingsScope_Differs" xml:space="preserve">
+    <value>Unterscheidet sich zwischen Umgebungen</value>
+  </data>
+  <data name="SettingsScope_Default" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="SettingsScope_Environment" xml:space="preserve">
+    <value>Umgebung</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironmentMark" xml:space="preserve">
+    <value>{0} (diese Umgebung)</value>
+  </data>
+  <data name="SettingsScope_UseDefault" xml:space="preserve">
+    <value>Standard in dieser Umgebung verwenden</value>
+  </data>
+  <data name="SettingsScope_UseDefaultOn" xml:space="preserve">
+    <value>Standard auf {0} verwenden</value>
+  </data>
+  <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
+    <value>Alle Umgebungen auf diesen Wert setzen</value>
+  </data>
+  <data name="SettingsScope_NotSet" xml:space="preserve">
+    <value>Nicht festgelegt</value>
+  </data>
+  <data name="Performance" xml:space="preserve">
+    <value>Leistung</value>
+  </data>
+  <data name="Graphics" xml:space="preserve">
+    <value>Grafik</value>
+  </data>
+  <data name="SelectedGpu" xml:space="preserve">
+    <value>GPU</value>
+  </data>
+  <data name="SelectedGpu_Description" xml:space="preserve">
+    <value>Wählen Sie die GPU, die für das Rendering verwendet werden soll. Änderungen werden nach einem Neustart wirksam.</value>
+  </data>
+  <data name="SelectedGpu_Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Konto</value>
+  </data>
+  <data name="ColorPalette" xml:space="preserve">
+    <value>Farbpalette</value>
+  </data>
+  <data name="AvailableGPUs" xml:space="preserve">
+    <value>Verfügbare GPUs</value>
+  </data>
+  <data name="AvailableMemory" xml:space="preserve">
+    <value>Verfügbarer Speicher</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Dunkel</value>
+  </data>
+  <data name="DarkClassic" xml:space="preserve">
+    <value>Dunkel (Klassisch)</value>
+  </data>
+  <data name="ExtensionsSettings" xml:space="preserve">
+    <value>Erweiterungseinstellungen</value>
+  </data>
+  <data name="Keymap" xml:space="preserve">
+    <value>Tastenbelegung</value>
+  </data>
+  <data name="Keymap_Search" xml:space="preserve">
+    <value>Tastenkürzel suchen</value>
+  </data>
+  <data name="Keymap_NoResults" xml:space="preserve">
+    <value>Keine passenden Tastenkürzel</value>
+  </data>
+  <data name="Keymap_Reset" xml:space="preserve">
+    <value>Auf Standard zurücksetzen</value>
+  </data>
+  <data name="Keymap_Conflict" xml:space="preserve">
+    <value>Kollidiert mit {0}</value>
+  </data>
+  <data name="Keymap_Unassigned" xml:space="preserve">
+    <value>Nicht zugewiesen</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="License" xml:space="preserve">
+    <value>Lizenz</value>
+  </data>
+  <data name="Links" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="PrivacyPolicy" xml:space="preserve">
+    <value>Datenschutzerklärung</value>
+  </data>
+  <data name="TermsOfService" xml:space="preserve">
+    <value>Nutzungsbedingungen</value>
+  </data>
+  <data name="Theme" xml:space="preserve">
+    <value>Design</value>
+  </data>
+  <data name="AppIcon" xml:space="preserve">
+    <value>App-Symbol</value>
+  </data>
+  <data name="AppIcon_Description" xml:space="preserve">
+    <value>Das Symbol, das Beutl für sich selbst anzeigt. „Design folgen“ verwendet bei einem hellen Design das helle Symbol, sonst das dunkle.</value>
+  </data>
+  <data name="AppIcon_FollowTheme" xml:space="preserve">
+    <value>Design folgen</value>
+  </data>
+  <data name="ThirdPartyLicenses" xml:space="preserve">
+    <value>Lizenzen von Drittanbietern</value>
+  </data>
+  <data name="VulkanVersion" xml:space="preserve">
+    <value>Vulkan-Version</value>
+  </data>
+  <data name="EnabledExtensions" xml:space="preserve">
+    <value>Aktivierte Erweiterungen</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Hell</value>
+  </data>
+  <data name="HighContrast" xml:space="preserve">
+    <value>Hoher Kontrast</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>System folgen</value>
+  </data>
+  <data name="SourceCode" xml:space="preserve">
+    <value>Quellcode</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Schriftart</value>
+  </data>
+  <data name="FontDirectories_Description" xml:space="preserve">
+    <value>Schriftarten werden aus diesen Ordnern geladen.</value>
+  </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>Tone Mapping</value>
+  </data>
+  <data name="ToneMappingMode" xml:space="preserve">
+    <value>Tone Mapping</value>
+  </data>
+  <data name="ToneMappingMode_Description" xml:space="preserve">
+    <value>Wählen Sie den Tone-Mapping-Operator für die Vorschau. „Auto“ arbeitet wie „An Anzeige anpassen“, solange sich die HDR-Vorschau auf einer Anzeige befindet, die HDR darstellt, und sonst wie „Keine“</value>
+  </data>
+  <data name="ToneMappingMode_Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="ToneMappingMode_None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="ToneMappingMode_Reinhard" xml:space="preserve">
+    <value>Reinhard</value>
+  </data>
+  <data name="ToneMappingMode_ACES" xml:space="preserve">
+    <value>ACES</value>
+  </data>
+  <data name="ToneMappingMode_Hable" xml:space="preserve">
+    <value>Hable</value>
+  </data>
+  <data name="ToneMappingMode_FitToDisplay" xml:space="preserve">
+    <value>An Anzeige anpassen</value>
+  </data>
+  <data name="ToneMappingExposure" xml:space="preserve">
+    <value>Belichtung</value>
+  </data>
+  <data name="ToneMappingExposure_Description" xml:space="preserve">
+    <value>Belichtungsstufe für das Tone Mapping anpassen</value>
+  </data>
+  <data name="UseHdrPreview" xml:space="preserve">
+    <value>HDR-Vorschau</value>
+  </data>
+  <data name="UseHdrPreview_Description" xml:space="preserve">
+    <value>HDR-Rendering für den Vorschau-Player verwenden</value>
+  </data>
+  <data name="DisplayPeakLuminance" xml:space="preserve">
+    <value>Spitzenhelligkeit der Anzeige (Nits)</value>
+  </data>
+  <data name="DisplayPeakLuminance_Description" xml:space="preserve">
+    <value>Die Spitze, in die „An Anzeige anpassen“ Lichter auf einer Windows-HDR-Anzeige ausklingen lässt. 0 verwendet den von Windows gemeldeten Wert.</value>
+  </data>
+  <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
+    <value>Diese Anzeige meldet eine Spitzenhelligkeit von {0:F0} Nits und einen SDR-Weißpegel von {1:F0} Nits.</value>
+  </data>
+  <data name="DisplayPeakLuminance_NotHdr" xml:space="preserve">
+    <value>Diese Anzeige befindet sich nicht im HDR-Modus.</value>
+  </data>
+  <data name="AiAgents" xml:space="preserve">
+    <value>KI-Agenten</value>
+  </data>
+  <data name="AiAgents_PageDescription" xml:space="preserve">
+    <value>Richten Sie KI-Coding-Agenten (wie Claude Code) für die Bearbeitung von Beutl-Projekten ein: Skills, Subagents und MCP-Server-Einträge werden in die Ordner des Agenten installiert.</value>
+  </data>
+  <data name="AiAgents_Target" xml:space="preserve">
+    <value>Installationsziel</value>
+  </data>
+  <data name="AiAgents_Components" xml:space="preserve">
+    <value>Komponenten</value>
+  </data>
+  <data name="AiAgents_Skills" xml:space="preserve">
+    <value>Skills</value>
+  </data>
+  <data name="AiAgents_Skills_Description" xml:space="preserve">
+    <value>Beutl-Bearbeitungswissen, das der Agent bei Bedarf lädt</value>
+  </data>
+  <data name="AiAgents_Subagents" xml:space="preserve">
+    <value>Subagents</value>
+  </data>
+  <data name="AiAgents_Subagents_Description" xml:space="preserve">
+    <value>Spezialisierte Agentendefinitionen für Zeitleisten-, Look- und Qualitätsprüfungsaufgaben</value>
+  </data>
+  <data name="AiAgents_Mcp" xml:space="preserve">
+    <value>MCP-Server</value>
+  </data>
+  <data name="AiAgents_Mcp_Description" xml:space="preserve">
+    <value>Empfohlen: Lässt den Agenten einen laufenden Beutl-Editor live bearbeiten, wenn er eine Instanz anspricht, sonst Projektdateien ohne Oberfläche</value>
+  </data>
+  <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
+    <value>Live-MCP-Änderungen verfolgen (experimentell)</value>
+  </data>
+  <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
+    <value>Bewegt den Editor zu jedem Element, das ein Live-MCP-Client bearbeitet – Auswahl, Abspielposition, Zeitleisten-Scrollposition und Eigenschaften – und zu jedem Frame, den er mit render_still rendert</value>
+  </data>
+  <data name="AiAgents_Advanced" xml:space="preserve">
+    <value>Erweitert</value>
+  </data>
+  <data name="AiAgents_Advanced_Description" xml:space="preserve">
+    <value>Überschreibungen für Ordnernamen und die MCP-Konfigurationsdatei sowie die Befehlszeile des MCP-Servers. Leere Felder verwenden die Standardwerte des ausgewählten Agenten</value>
+  </data>
+  <data name="AiAgents_SkillsDirectory" xml:space="preserve">
+    <value>Skills-Ordner</value>
+  </data>
+  <data name="AiAgents_SubagentsDirectory" xml:space="preserve">
+    <value>Subagents-Ordner</value>
+  </data>
+  <data name="AiAgents_McpConfigFileName" xml:space="preserve">
+    <value>MCP-Konfigurationsdatei</value>
+  </data>
+  <data name="AiAgents_McpServersPropertyName" xml:space="preserve">
+    <value>Server-Eigenschaft</value>
+  </data>
+  <data name="AiAgents_McpCommand" xml:space="preserve">
+    <value>Befehl</value>
+  </data>
+  <data name="AiAgents_McpArguments" xml:space="preserve">
+    <value>Argumente (eines pro Zeile)</value>
+  </data>
+  <data name="AiAgents_Install" xml:space="preserve">
+    <value>Installieren</value>
+  </data>
+  <data name="AiAgents_InstallCompleted" xml:space="preserve">
+    <value>{0} Datei(en) installiert.</value>
+  </data>
+  <data name="AiAgents_EditedFilesBackedUp" xml:space="preserve">
+    <value>{0} von Ihnen bearbeitete Datei(en) wurden vor dem Ersetzen als Sicherung (.bak) gespeichert.</value>
+  </data>
+  <data name="AiAgents_McpConfigHasComments" xml:space="preserve">
+    <value>{0} enthält Kommentare, und ein Neuschreiben würde sie entfernen, daher hat Beutl sie unverändert gelassen. Fügen Sie den folgenden Eintrag von Hand hinzu.</value>
+  </data>
+  <data name="AiAgents_McpConfigObsoleteEntries" xml:space="preserve">
+    <value>Entfernen Sie daraus außerdem diese Einträge: {0}.</value>
+  </data>
+  <data name="AiAgents_InstalledFiles" xml:space="preserve">
+    <value>Installierte Dateien</value>
+  </data>
+  <data name="AiAgents_Agent" xml:space="preserve">
+    <value>Agent</value>
+  </data>
+  <data name="AiAgents_Agent_Description" xml:space="preserve">
+    <value>Der KI-Coding-Agent, für den das Toolkit installiert werden soll (Ordnerkonventionen folgen dem jeweiligen Agenten)</value>
+  </data>
+  <data name="AiAgents_Agent_Custom" xml:space="preserve">
+    <value>Benutzerdefiniert (manuelle Pfade)</value>
+  </data>
+  <data name="AiAgents_Scope" xml:space="preserve">
+    <value>Installationsbereich</value>
+  </data>
+  <data name="AiAgents_Scope_Description" xml:space="preserve">
+    <value>„Projekt“ installiert in einen Projektordner; „Global“ installiert in Ihr Benutzerprofil</value>
+  </data>
+  <data name="AiAgents_Scope_Project" xml:space="preserve">
+    <value>Projekt</value>
+  </data>
+  <data name="AiAgents_Scope_Global" xml:space="preserve">
+    <value>Global (Benutzerprofil)</value>
+  </data>
+  <data name="AiAgents_ProjectFolder" xml:space="preserve">
+    <value>Projektordner</value>
+  </data>
+  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
+    <value>Repository oder Projektordner, in dem der Agent läuft</value>
+  </data>
+  <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
+    <value>Projektordner auswählen</value>
+  </data>
+  <data name="AiAgents_ProjectFolderMissing" xml:space="preserve">
+    <value>Wählen Sie zuerst einen Projektordner aus.</value>
+  </data>
+  <data name="AiAgents_Destinations" xml:space="preserve">
+    <value>Installationsziele</value>
+  </data>
+  <data name="AiAgents_Destinations_Description" xml:space="preserve">
+    <value>Wohin der ausgewählte Agent und Bereich jede Komponente legen</value>
+  </data>
+  <data name="AiAgents_NotSupported" xml:space="preserve">
+    <value>Von diesem Agenten nicht unterstützt</value>
+  </data>
+  <data name="AiAgents_McpManual" xml:space="preserve">
+    <value>Die MCP-Konfiguration dieses Agenten kann nicht automatisch geschrieben werden. Registrieren Sie den MCP-Server manuell in den eigenen Einstellungen des Agenten.</value>
+  </data>
+  <data name="AiAgents_CliFailed" xml:space="preserve">
+    <value>Die MCP-Registrierung über die CLI des Agenten ist fehlgeschlagen. Führen Sie den Befehl manuell aus:
+{0}</value>
+  </data>
+  <data name="AiAgents_McpMissing" xml:space="preserve">
+    <value>Die MCP-Server-Binärdatei wurde neben der App nicht gefunden. Geben Sie unter „Erweitert“ einen Befehl ein oder installieren Sie Beutl neu.</value>
+  </data>
+  <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
+    <value>KI-Agenten-Assets wurden aktualisiert</value>
+  </data>
+  <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
+    <value>Diese Version von Beutl enthält neuere Skills und Subagents als die von Ihnen installierten. Jetzt mit Ihren gespeicherten Einstellungen neu installieren? Von Hand im Ziel bearbeitete Dateien werden vor dem Ersetzen als Sicherung gespeichert.</value>
+  </data>
+  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
+    <value>Der Beutl-MCP-Server hat sich geändert</value>
+  </data>
+  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
+    <value>Beutl installiert jetzt einen einzigen MCP-Server „beutl-agent“: Er bearbeitet ein laufendes Beutl, wenn der Agent eine instanceId übergibt, und sonst Projektdateien ohne Oberfläche. Jetzt mit Ihren gespeicherten Einstellungen neu installieren? Der separate Eintrag „beutl-live“ und sein Token werden aus der Agentenkonfiguration entfernt, und von Hand im Ziel bearbeitete Dateien werden vor dem Ersetzen als Sicherung gespeichert.</value>
+  </data>
+  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
+    <value>Die Neuinstallation aktualisiert nur den in Einstellungen &gt; KI-Agenten ausgewählten Agenten. Diese Ziele enthalten noch einen früheren Eintrag; wählen Sie dort jedes einzeln aus und installieren Sie neu: {0}</value>
+  </data>
+  <data name="AiAgents_Reinstall" xml:space="preserve">
+    <value>Neu installieren</value>
+  </data>
+  <data name="VersionControl_EnableForNewProjects" xml:space="preserve">
+    <value>Neue Projekte standardmäßig verfolgen</value>
+  </data>
+  <data name="VersionControl_EnableForNewProjects_Description" xml:space="preserve">
+    <value>Die Git-Verlaufsverfolgung vorauswählen, nachdem die Git-Verfügbarkeit im Dialog für neue Projekte angezeigt wurde</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnSave" xml:space="preserve">
+    <value>Versionen beim Speichern aufzeichnen</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnSave_Description" xml:space="preserve">
+    <value>Nach ausdrücklichem Speichern des Projekts einen automatischen Git-Snapshot erstellen</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnClose" xml:space="preserve">
+    <value>Beim Schließen eine Version aufzeichnen</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnClose_Description" xml:space="preserve">
+    <value>Beim Schließen eines verfolgten Projekts einen abschließenden automatischen Git-Snapshot erstellen</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath" xml:space="preserve">
+    <value>Git-Programm</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath_Description" xml:space="preserve">
+    <value>Ein bestimmtes Git-Programm verwenden oder leer lassen, um Git automatisch zu erkennen</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath_Automatic" xml:space="preserve">
+    <value>Automatisch</value>
+  </data>
+  <data name="VersionControl_UseLfsWhenAvailable" xml:space="preserve">
+    <value>Git LFS verwenden, wenn verfügbar</value>
+  </data>
+  <data name="VersionControl_UseLfsWhenAvailable_Description" xml:space="preserve">
+    <value>Unterstützte Medienmuster für Git LFS konfigurieren, wenn Git LFS installiert ist</value>
+  </data>
+  <data name="VersionControl_LargeMediaWarningThresholdMb" xml:space="preserve">
+    <value>Schwellenwert für Warnung bei großen Medien (MB)</value>
+  </data>
+  <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
+    <value>Vor dem Committen von Medien ab dieser Größe ohne Git LFS warnen</value>
+  </data>
+  <data name="AiPlan" xml:space="preserve">
+    <value>KI-Tarif</value>
+  </data>
+  <data name="AiPlan_Plan" xml:space="preserve">
+    <value>Tarif</value>
+  </data>
+  <data name="AiPlan_Pro" xml:space="preserve">
+    <value>Pro</value>
+  </data>
+  <data name="AiPlan_Free" xml:space="preserve">
+    <value>Kostenlos</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus" xml:space="preserve">
+    <value>Abonnementstatus</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_Active" xml:space="preserve">
+    <value>Aktiv</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_Canceled" xml:space="preserve">
+    <value>Gekündigt</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_CancelScheduled" xml:space="preserve">
+    <value>Endet zum Ende des Zeitraums</value>
+  </data>
+  <data name="AiPlan_CancelScheduledNotice" xml:space="preserve">
+    <value>Ihre Kündigung ist vorgemerkt. Pro-Funktionen bleiben bis {0} verfügbar.</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_ActionRequired" xml:space="preserve">
+    <value>Zahlungsaktion erforderlich</value>
+  </data>
+  <data name="AiPlan_MonthlyUsage" xml:space="preserve">
+    <value>Monatliche Nutzung</value>
+  </data>
+  <data name="AiPlan_MonthlyRemaining" xml:space="preserve">
+    <value>Monatlich verbleibend</value>
+  </data>
+  <data name="AiPlan_AdditionalCredits" xml:space="preserve">
+    <value>Zusätzliche Credits</value>
+  </data>
+  <data name="AiPlan_AdditionalCreditDebt" xml:space="preserve">
+    <value>Credits mit ausstehender Verrechnung</value>
+  </data>
+  <data name="AiPlan_ManageAndTopUp" xml:space="preserve">
+    <value>Verwalten / aufladen</value>
+  </data>
+  <data name="AiPlan_JoinPro" xml:space="preserve">
+    <value>Pro abonnieren</value>
+  </data>
+  <data name="AiPlan_Manage_Description" xml:space="preserve">
+    <value>Zeigen Sie die monatliche KI-Nutzung an und verwalten Sie Ihren Tarif oder zusätzliche Credits.</value>
+  </data>
+  <data name="AiPlan_LoadFailed" xml:space="preserve">
+    <value>Die Informationen zum KI-Tarif konnten nicht geladen werden.</value>
+  </data>
+  <data name="AiPlan_Loading" xml:space="preserve">
+    <value>KI-Tarif wird geladen…</value>
+  </data>
+  <data name="RemoteControl" xml:space="preserve">
+    <value>Steuerung per Smartphone</value>
+  </data>
+  <data name="RemoteControl_Description" xml:space="preserve">
+    <value>Lassen Sie die Beutl-App auf einem Smartphone, das bei diesem Konto angemeldet ist, Beutl auf diesem Computer steuern. Jedes Smartphone braucht zuerst Ihre Genehmigung hier.</value>
+  </data>
+  <data name="RemoteControl_SignInRequired" xml:space="preserve">
+    <value>Melden Sie sich an, um dies zu nutzen.</value>
+  </data>
+  <data name="RemoteControl_Status_Off" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="RemoteControl_Status_Connecting" xml:space="preserve">
+    <value>Verbindung zu Beutl Web wird hergestellt…</value>
+  </data>
+  <data name="RemoteControl_Status_Online" xml:space="preserve">
+    <value>Bereit für Ihre Smartphones</value>
+  </data>
+  <data name="RemoteControl_Status_Retrying" xml:space="preserve">
+    <value>Beutl Web ist nicht erreichbar. Neuer Versuch…</value>
+  </data>
+  <data name="RemoteControl_ThisComputer" xml:space="preserve">
+    <value>Schlüssel dieses Computers: {0}</value>
+  </data>
+  <data name="RemoteControl_Pending" xml:space="preserve">
+    <value>Wartet auf Ihre Genehmigung</value>
+  </data>
+  <data name="RemoteControl_Devices" xml:space="preserve">
+    <value>Genehmigte Smartphones</value>
+  </data>
+  <data name="RemoteControl_NoDevices" xml:space="preserve">
+    <value>Noch kein Smartphone genehmigt.</value>
+  </data>
+  <data name="RemoteControl_DeviceKey" xml:space="preserve">
+    <value>Schlüssel: {0}</value>
+  </data>
+  <data name="RemoteControl_UnknownDevice" xml:space="preserve">
+    <value>Ein Smartphone</value>
+  </data>
+  <data name="RemoteControl_ApprovalTitle" xml:space="preserve">
+    <value>Steuerung durch {0} erlauben?</value>
+  </data>
+  <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
+    <value>{0} möchte Beutl auf diesem Computer steuern. Erlauben Sie es nur, wenn es Ihr Smartphone ist und sein Schlüssel übereinstimmt: {1}</value>
+  </data>
+  <data name="RemoteControl_Allow" xml:space="preserve">
+    <value>Erlauben</value>
+  </data>
+  <data name="RemoteControl_Deny" xml:space="preserve">
+    <value>Ablehnen</value>
+  </data>
+  <data name="RemoteControl_Remove" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="SettingsSync" xml:space="preserve">
+    <value>Einstellungssynchronisierung</value>
+  </data>
+  <data name="SettingsSync_Description" xml:space="preserve">
+    <value>Halten Sie Ihre Einstellungen in jeder Umgebung, in der Sie angemeldet sind, gleich.</value>
+  </data>
+  <data name="SettingsSync_SignInRequired" xml:space="preserve">
+    <value>Melden Sie sich an, um Ihre Einstellungen zwischen Umgebungen zu synchronisieren.</value>
+  </data>
+  <data name="SettingsSync_Unavailable" xml:space="preserve">
+    <value>Die Einstellungssynchronisierung ist nicht verfügbar, weil ihre Dateien im Beutl-Ordner nicht verwendet werden können.</value>
+  </data>
+  <data name="SettingsSync_TurnOn" xml:space="preserve">
+    <value>Synchronisierung einschalten</value>
+  </data>
+  <data name="SettingsSync_TurnOff" xml:space="preserve">
+    <value>Synchronisierung ausschalten</value>
+  </data>
+  <data name="SettingsSync_SyncNow" xml:space="preserve">
+    <value>Jetzt synchronisieren</value>
+  </data>
+  <data name="SettingsSync_UseCloud" xml:space="preserve">
+    <value>Einstellungen aus der Cloud verwenden</value>
+  </data>
+  <data name="SettingsSync_ReplaceCloud" xml:space="preserve">
+    <value>Cloud durch die Einstellungen dieser Umgebung ersetzen</value>
+  </data>
+  <data name="SettingsSync_ChoiceNote" xml:space="preserve">
+    <value>Andere Umgebungen behalten ihre eigenen Werte.</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData" xml:space="preserve">
+    <value>Synchronisierte Daten in der Cloud löschen</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
+    <value>Die synchronisierten Daten aus der Cloud löschen? Die Synchronisierung wird hier ausgeschaltet. Andere Umgebungen hören auf zu synchronisieren und behalten ihre Einstellungen.</value>
+  </data>
+  <data name="SettingsSync_ExportToFile" xml:space="preserve">
+    <value>In Datei exportieren…</value>
+  </data>
+  <data name="SettingsSync_ImportFromFile" xml:space="preserve">
+    <value>Aus Datei importieren…</value>
+  </data>
+  <data name="SettingsSync_FileType" xml:space="preserve">
+    <value>Beutl-Einstellungsdatei</value>
+  </data>
+  <data name="SettingsSync_Export_Done" xml:space="preserve">
+    <value>Die Einstellungen wurden nach {0} exportiert.</value>
+  </data>
+  <data name="SettingsSync_Export_Partial" xml:space="preserve">
+    <value>Die Einstellungen wurden nach {0} exportiert, ohne diese, die nicht gelesen werden konnten: {1}</value>
+  </data>
+  <data name="SettingsSync_Export_Failed" xml:space="preserve">
+    <value>Die Einstellungen konnten nicht nach {0} exportiert werden.</value>
+  </data>
+  <data name="SettingsSync_Import_Confirm" xml:space="preserve">
+    <value>Die Einstellungen aus {0} importieren? Die aktuellen Einstellungen werden überschrieben. Listen wie Voreinstellungen und Lesezeichen erhalten die Einträge der Datei und verlieren keine eigenen.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherEnvironment" xml:space="preserve">
+    <value>Die Datei stammt aus einer anderen Umgebung, daher werden die Einstellungen eines einzelnen PCs, etwa GPU und Cache-Größen, nicht importiert.</value>
+  </data>
+  <data name="SettingsSync_Import_SameEnvironment" xml:space="preserve">
+    <value>Die Datei stammt aus dieser Umgebung, daher werden auch die Einstellungen dieses PCs importiert, etwa GPU, Cache-Größen und der Standard-Berechtigungsmodus des KI-Agenten.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
+    <value>Die Datei wurde auf {0} exportiert, daher werden ihre Tastenkürzel nicht importiert.</value>
+  </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>Die Synchronisierung ist eingeschaltet, daher ändert sich durch den Import in den synchronisierten Kategorien auch Ihre Konfiguration in Ihren anderen Umgebungen.</value>
+  </data>
+  <data name="SettingsSync_Import_Done" xml:space="preserve">
+    <value>Die Einstellungen wurden aus {0} importiert.</value>
+  </data>
+  <data name="SettingsSync_Import_Partial" xml:space="preserve">
+    <value>Die Einstellungen wurden aus {0} importiert, außer diesen, die nicht geändert werden konnten: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>Die Sprache wurde geändert. Sie wird nach einem Neustart von Beutl wirksam.</value>
+  </data>
+  <data name="SettingsSync_Import_Failed" xml:space="preserve">
+    <value>Die Einstellungen konnten nicht aus {0} importiert werden.</value>
+  </data>
+  <data name="SettingsSync_Import_NotSettingsFile" xml:space="preserve">
+    <value>{0} ist keine Beutl-Einstellungsdatei. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SettingsSync_Import_NewerFormat" xml:space="preserve">
+    <value>{0} wurde von einer neueren Version von Beutl exportiert. Aktualisieren Sie Beutl, um sie zu importieren. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SettingsSync_Import_Malformed" xml:space="preserve">
+    <value>{0} ist beschädigt oder unvollständig und wurde daher nicht importiert. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SettingsSync_Import_TooLarge" xml:space="preserve">
+    <value>{0} ist zu groß für eine Einstellungsdatei. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SettingsSync_Import_Unreadable" xml:space="preserve">
+    <value>{0} konnte nicht gelesen werden. Es wurde nichts geändert.</value>
+  </data>
+  <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
+    <value>Dock-Layouts</value>
+  </data>
+  <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
+    <value>Export-Voreinstellungen</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>Was synchronisiert werden soll</value>
+  </data>
+  <data name="SettingsSync_PinnedItems" xml:space="preserve">
+    <value>Angeheftete Elemente</value>
+  </data>
+  <data name="SettingsSync_ExtensionSettings" xml:space="preserve">
+    <value>Erweiterungseinstellungen</value>
+  </data>
+  <data name="SettingsSync_Environments" xml:space="preserve">
+    <value>Umgebungen</value>
+  </data>
+  <data name="SettingsSync_ThisEnvironment" xml:space="preserve">
+    <value>Diese Umgebung</value>
+  </data>
+  <data name="SettingsSync_EnvironmentName" xml:space="preserve">
+    <value>Name der Umgebung</value>
+  </data>
+  <data name="SettingsSync_EnvironmentNameInvalid" xml:space="preserve">
+    <value>Geben Sie einen Namen mit 1 bis 80 Zeichen ein.</value>
+  </data>
+  <data name="SettingsSync_RemoveEnvironment_Confirm" xml:space="preserve">
+    <value>Diese Umgebung entfernen? Ihre eigenen Werte werden gelöscht, und dieser PC hört auf zu synchronisieren und fragt, ob die Synchronisierung erneut eingeschaltet werden soll.</value>
+  </data>
+  <data name="SettingsSync_LastSynced" xml:space="preserve">
+    <value>Zuletzt synchronisiert: {0}</value>
+  </data>
+  <data name="SettingsSync_NeverSynced" xml:space="preserve">
+    <value>Noch nicht synchronisiert</value>
+  </data>
+  <data name="SettingsSync_Status_Syncing" xml:space="preserve">
+    <value>Wird synchronisiert…</value>
+  </data>
+  <data name="SettingsSync_Status_SignedOut" xml:space="preserve">
+    <value>Die Synchronisierung ist pausiert, solange Sie abgemeldet sind. Melden Sie sich an, um fortzufahren; hier vorgenommene Änderungen werden dann hochgeladen.</value>
+  </data>
+  <data name="SettingsSync_Status_Offline" xml:space="preserve">
+    <value>Der Server ist nicht erreichbar. Die Synchronisierung versucht es bei der nächsten Änderung erneut.</value>
+  </data>
+  <data name="SettingsSync_Status_TooLarge" xml:space="preserve">
+    <value>{0} ist zu groß zum Synchronisieren und wurde daher ausgeschaltet.</value>
+  </data>
+  <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
+    <value>{0} konnte nicht zur Cloud hinzugefügt werden und wurde daher ausgeschaltet.</value>
+  </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>{0} zu groß zum Synchronisieren, nur in dieser Umgebung behalten: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>{0}, für die in der Cloud kein Platz ist, nur in dieser Umgebung behalten: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
+    <value>Die synchronisierten Daten wurden von einer neueren Version von Beutl geschrieben. Aktualisieren Sie Beutl, um zu synchronisieren.</value>
+  </data>
+  <data name="SettingsSync_Status_Failed" xml:space="preserve">
+    <value>Die Synchronisierung ist fehlgeschlagen. Sie versucht es bei der nächsten Änderung erneut.</value>
+  </data>
+  <data name="SettingsSync_Status_CloudDataDeleted" xml:space="preserve">
+    <value>Die Synchronisierung wurde gestoppt, weil die synchronisierten Daten in der Cloud gelöscht wurden. Schalten Sie die Synchronisierung erneut ein, um fortzufahren.</value>
+  </data>
+  <data name="SettingsSync_Status_EnvironmentRemoved" xml:space="preserve">
+    <value>Die Synchronisierung wurde gestoppt, weil eine andere Umgebung diese entfernt hat. Schalten Sie die Synchronisierung erneut ein, um fortzufahren.</value>
+  </data>
+  <data name="SettingsSync_Action_Offline" xml:space="preserve">
+    <value>Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</value>
+  </data>
+  <data name="SettingsSync_Action_Failed" xml:space="preserve">
+    <value>Der Vorgang konnte nicht abgeschlossen werden. Versuchen Sie es später erneut.</value>
+  </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>Die Synchronisierung hat die Sprache geändert. Sie wird nach einem Neustart von Beutl wirksam.</value>
+  </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>{0} Erweiterung(en) werden in Ihren anderen Umgebungen verwendet.</value>
+  </data>
+  <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
+    <value>Setzen Sie CODEX_HOME auf einen absoluten Pfad, bevor Sie Codex MCP installieren.</value>
+  </data>
+  <data name="ShowPreviewGuides" xml:space="preserve">
+    <value>Hilfslinien anzeigen</value>
+  </data>
+  <data name="ShowPreviewGuides_Description" xml:space="preserve">
+    <value>Sichere Bereiche und Kompositionshilfen über der Vorschau des Editors zeichnen. Sie erscheinen nie im exportierten Video.</value>
+  </data>
+  <data name="PreviewGuideKinds" xml:space="preserve">
+    <value>Anzuzeigende Hilfslinien</value>
+  </data>
+  <data name="SeekOnTimelineClick" xml:space="preserve">
+    <value>Abspielposition per Klick auf die Zeitleiste verschieben</value>
+  </data>
+  <data name="SeekOnTimelineClick_Description" xml:space="preserve">
+    <value>Wenn deaktiviert, bewegt sich die Abspielposition nur über das Lineal oder durch Ziehen ihrer Linie, und das Ziehen eines leeren Bereichs der Zeitleiste wählt Elemente ohne Zusatztaste aus.</value>
+  </data>
+  <data name="TerminalFollowApplication" xml:space="preserve">
+    <value>Beutl-Design verwenden</value>
+  </data>
+  <data name="TerminalDefaultFont" xml:space="preserve">
+    <value>Standard ({0})</value>
+  </data>
+  <data name="TerminalFontSize" xml:space="preserve">
+    <value>Schriftgröße (DIP)</value>
+  </data>
+  <data name="TerminalScrollback" xml:space="preserve">
+    <value>Scrollback-Zeilen</value>
+  </data>
+  <data name="TerminalShell" xml:space="preserve">
+    <value>Shell</value>
+  </data>
+  <data name="TerminalShellDescription" xml:space="preserve">
+    <value>Lassen Sie beide Felder leer, um die Standard-Shell und ihre Argumente zu verwenden. Änderungen gelten, wenn ein Terminal geöffnet oder neu gestartet wird.</value>
+  </data>
+  <data name="TerminalShellPath" xml:space="preserve">
+    <value>Programm</value>
+  </data>
+  <data name="TerminalShellArguments" xml:space="preserve">
+    <value>Argumente</value>
+  </data>
+  <data name="TerminalShellArgumentsDescription" xml:space="preserve">
+    <value>Geben Sie ein Argument pro Zeile ein. Leerzeichen innerhalb einer Zeile bleiben erhalten.</value>
+  </data>
+  <data name="ExtensionUpdates" xml:space="preserve">
+    <value>Zeitpunkt der Updates</value>
+  </data>
+  <data name="ExtensionUpdates_Description" xml:space="preserve">
+    <value>Automatische Updates werden beim nächsten Start wirksam, bevor ein Projekt geöffnet wird.</value>
+  </data>
+  <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
+    <value>Nur benachrichtigen</value>
+  </data>
+  <data name="ExtensionUpdates_WithAppUpdate" xml:space="preserve">
+    <value>Zusammen mit Beutl-Updates</value>
+  </data>
+  <data name="ExtensionUpdates_Always" xml:space="preserve">
+    <value>Immer automatisch aktualisieren</value>
+  </data>
+  <data name="AiAgents_Runtime" xml:space="preserve">
+    <value>Integrierte Agent-Laufzeit (AgentTab)</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve">
+    <value>Standardanbieter</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve">
+    <value>Standard-Berechtigungsmodus</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve">
+    <value>Standardmodell</value>
+  </data>
+  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve">
+    <value>Standard des Anbieters</value>
+  </data>
+  <data name="AiAgents_RuntimeAuto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="AiAgents_RuntimeRecheck" xml:space="preserve">
+    <value>Erneut prüfen</value>
+  </data>
+  <data name="AiAgents_RuntimeSelectExecutable" xml:space="preserve">
+    <value>Agent-Programm auswählen</value>
+  </data>
+  <data name="AiAgents_RuntimeChecking" xml:space="preserve">
+    <value>Wird geprüft…</value>
+  </data>
+  <data name="AiAgents_RuntimeAvailable" xml:space="preserve">
+    <value>Verfügbar · {0}</value>
+  </data>
+  <data name="AiAgents_RuntimeNotFound" xml:space="preserve">
+    <value>Nicht gefunden</value>
+  </data>
+  <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
+    <value>Das Programm konnte nicht geprüft werden</value>
+  </data>
+  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
+    <value>Installiert</value>
+  </data>
+  <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
+    <value>Nicht installiert</value>
+  </data>
+  <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
+    <value>Update erforderlich</value>
+  </data>
+  <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
+    <value>Prüfung nicht möglich</value>
+  </data>
+  <data name="AiAgents_RuntimeOutdatedDetail" xml:space="preserve">
+    <value>v{0} · v{1} oder neuer erforderlich · {2}</value>
+  </data>
+  <data name="AiAgents_RuntimeChooseExecutable" xml:space="preserve">
+    <value>Programm auswählen…</value>
+  </data>
+  <data name="AiAgents_RuntimeUseDetectedExecutable" xml:space="preserve">
+    <value>Erkanntes Programm verwenden</value>
+  </data>
+  <data name="AiAgents_RuntimeAddByCommand" xml:space="preserve">
+    <value>Per Befehl hinzufügen</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders" xml:space="preserve">
+    <value>Anbieter</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
+    <value>Fügen Sie einen Anbieter hinzu, um ihn im Agent-Tab zu verwenden. Beutl nutzt die vorhandene Anmeldung der CLI.</value>
+  </data>
+  <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
+    <value>Hinzufügen</value>
+  </data>
+  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
+    <value>Installationsbefehl kopieren</value>
+  </data>
+  <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
+    <value>Anbieter hinzufügen</value>
+  </data>
+  <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
+    <value>Fügen Sie einen Anbieter hinzu, dessen CLI noch installiert werden muss, oder einen beliebigen anderen per Befehl.</value>
+  </data>
+  <data name="AiAgents_RuntimeRemove" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="AiAgents_RuntimeId" xml:space="preserve">
+    <value>ID</value>
+  </data>
+  <data name="AiAgents_RuntimeDisplayName" xml:space="preserve">
+    <value>Anzeigename</value>
+  </data>
+  <data name="AiAgents_RuntimeCommand" xml:space="preserve">
+    <value>Befehl</value>
+  </data>
+  <data name="AiAgents_RuntimeArgumentsPlaceholder" xml:space="preserve">
+    <value>Ein Argument pro Zeile</value>
+  </data>
+  <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve">
+    <value>Geben Sie eine ID, einen Anzeigenamen und einen Befehl ein.</value>
+  </data>
+  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve">
+    <value>Ein Anbieter mit dieser ID existiert bereits.</value>
+  </data>
+  <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve">
+    <value>Die gespeicherten benutzerdefinierten Anbieter konnten nicht gelesen werden. Korrigieren Sie CustomRuntimeProvidersJson in der Beutl-Konfiguration, um sie hier zu bearbeiten.</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
+    <value>Sendetaste im Eingabefeld</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
+    <value>Enter</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyCtrlEnter" xml:space="preserve">
+    <value>Ctrl+Enter</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
+    <value>⌘+Enter</value>
+  </data>
+  <data name="AiAgents_Notifications" xml:space="preserve">
+    <value>Benachrichtigungen</value>
+  </data>
+  <data name="AiAgents_EnableNotifications" xml:space="preserve">
+    <value>Benachrichtigungen in der App</value>
+  </data>
+  <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
+    <value>Genehmigungen, Fragen und Rundenergebnisse aus Hintergrund-Threads anzeigen.</value>
+  </data>
+  <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
+    <value>Benachrichtigungston</value>
+  </data>
+  <data name="AiAgents_EnableNotificationSound_Description" xml:space="preserve">
+    <value>Einen Ton abspielen, wenn eine Benachrichtigung erscheint.</value>
+  </data>
+  <data name="AiAgents_RuntimeAvailableVersion" xml:space="preserve">
+    <value>v{0} · {1}</value>
+  </data>
+  <data name="AiAgents_RuntimeOutdated" xml:space="preserve">
+    <value>v{0} · Update erforderlich (v{1} oder neuer)
+{2}</value>
+  </data>
+</root>

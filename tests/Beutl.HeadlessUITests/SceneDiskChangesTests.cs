@@ -37,6 +37,95 @@ public sealed class SceneDiskChangesTests
         TestShell.Configuration.VersionControlConfig.AutoCommitOnClose.Value = _oldAutoCommitOnClose;
     }
 
+    [AvaloniaTest]
+    public async Task Save_all_and_project_saves_preserve_an_external_project_change_until_confirmed()
+    {
+        (string file, _, _) = await OpenProjectAsync("project-conflict");
+        Project project = TestShell.Project.CurrentProject.Value!;
+        using var notices = new NotificationCapture(TestShell.Notifications);
+        WriteOutside(file, "outside");
+
+        await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
+        HeadlessTestHelpers.Settle();
+        Assert.That(NameIn(file), Is.EqualTo("outside"));
+        Assert.That(await TestShell.Editor.SaveProjectFilesAsync(project, CancellationToken.None), Is.False);
+        Notification ask = notices.All.Single(note => note.Title == Strings.ChangedOnDisk);
+
+        if (HeadlessCapture.IsRequested)
+        {
+            var bar = new NotificationServiceHandler().BuildInfoBar(ask, new TaskCompletionSource(), () => { });
+            var window = new Avalonia.Controls.Window { Content = bar, Width = 380, Height = 200 };
+            try
+            {
+                window.Show();
+                await HeadlessTestHelpers.WaitUntilAsync(() => { HeadlessTestHelpers.Render(); return bar.Opacity == 1; });
+                HeadlessCapture.SaveIfRequested(window, nameof(SceneDiskChangesTests), "project-conflict");
+            }
+            finally { window.Close(); }
+        }
+
+        // The answer must not overwrite a subsequent edit that was never shown.
+        WriteOutside(file, "a second outside change");
+        ask.Actions!.Single(action => action.Text == Strings.OverwriteOnDisk).Callback();
+        HeadlessTestHelpers.Settle();
+        Assert.That(NameIn(file), Is.EqualTo("a second outside change"));
+        Notification next = notices.All.Last(note => note.Title == Strings.ChangedOnDisk);
+        Assert.That(next, Is.Not.SameAs(ask));
+        next.Actions!.Single(action => action.Text == Strings.OverwriteOnDisk).Callback();
+        await HeadlessTestHelpers.WaitUntilAsync(() => NameIn(file) == project.Name.Value);
+        Assert.That(await TestShell.Editor.SaveProjectFilesAsync(project, CancellationToken.None), Is.True);
+        Assert.That(await TestShell.Editor.SaveProjectFilesAsync(project, CancellationToken.None), Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task Reopening_a_changed_project_replaces_the_scene_list_and_tabs()
+    {
+        (string file, Scene scene, _) = await OpenProjectAsync("project-reload");
+        await ShowAnotherProjectAsync("project-reload-other");
+        // A separate file session in the same process can also be the other writer.
+        var other = CoreSerializer.RestoreFromUri<Project>(new Uri(file));
+        var added = new Scene(320, 180, "added outside");
+        CoreSerializer.StoreToUri(added, new Uri(Path.Combine(Path.GetDirectoryName(file)!, "added.scene")));
+        other.Items.Clear();
+        other.Items.Add(added);
+        CoreSerializer.StoreToUri(other, other.Uri!, CoreSerializationMode.Write);
+        using var notices = new NotificationCapture(TestShell.Notifications);
+
+        await TestShell.Project.OpenProject(file);
+        HeadlessTestHelpers.Settle();
+        var original = TestShell.Project.CurrentProject.Value!;
+        Assert.That(original.Items.Single(), Is.SameAs(scene));
+        Notification ask = notices.All.Single(note => note.Title == Strings.ChangedOnDisk);
+        ask.Actions!.Single(action => action.Text == Strings.ReadAgainFromDisk).Callback();
+        await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is { } current
+            && current != original && TestShell.Project.CurrentTransition is null);
+
+        Project reopened = TestShell.Project.CurrentProject.Value!;
+        Assert.That(reopened.Items.Single().Uri, Is.EqualTo(added.Uri));
+        Assert.That(TestShell.Editor.TabItems.Select(tab => tab.Context.Value.Object), Is.EqualTo(reopened.Items));
+        Assert.That(await TestShell.Editor.SaveProjectFilesAsync(reopened, CancellationToken.None), Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task Reading_the_project_again_cannot_discard_edits_made_after_the_notice()
+    {
+        (string file, Scene scene, EditViewModel editor) = await OpenProjectAsync("project-dirty");
+        Project project = TestShell.Project.CurrentProject.Value!;
+        using var notices = new NotificationCapture(TestShell.Notifications);
+        WriteOutside(file, "new on disk");
+        await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
+        HeadlessTestHelpers.Settle();
+        Notification ask = notices.All.Single(note => note.Title == Strings.ChangedOnDisk);
+        scene.Duration.Value = MediaTime.FromSeconds(91);
+        editor.HistoryManager.Commit();
+        ask.Actions!.Single(action => action.Text == Strings.ReadAgainFromDisk).Callback();
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(project));
+        Assert.That(editor.HasUnsavedSceneChanges, Is.True);
+        Assert.That(NameIn(file), Is.EqualTo("new on disk"));
+    }
+
     // A copy without unsaved edits reads the files again, as one edit that undo takes back.
     [AvaloniaTest]
     public async Task A_project_shown_again_reads_again_the_files_another_writer_saved()

@@ -175,6 +175,8 @@ public partial class MenuBarViewModel
             EditorTabItem[] tabs = workspace.TabItems;
             if (project != null)
             {
+                if (project.FileGuard?.Check() == false) return;
+
                 // Every scene of the project is written, so that leaves the UI thread, as a lifecycle save does. The
                 // list of them does not: it changes on this thread, and the project file must end up holding the last.
                 ProjectItem[] items = [.. project.Items];

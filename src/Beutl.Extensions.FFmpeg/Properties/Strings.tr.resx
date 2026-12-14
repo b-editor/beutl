@@ -1,0 +1,200 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  
+  <xs:schema id="root">
+    <xs:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xs:element name="root" ns1:IsDataSet="true">
+      <xs:complexType>
+        <xs:choice maxOccurs="unbounded">
+          <xs:element name="metadata">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" />
+              </xs:sequence>
+              <xs:attribute name="name" use="required" type="xsd:string" />
+              <xs:attribute name="type" type="xsd:string" />
+              <xs:attribute name="mimetype" type="xsd:string" />
+              <xs:attribute ref="xml:space" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="assembly">
+            <xs:complexType>
+              <xs:attribute name="alias" type="xsd:string" />
+              <xs:attribute name="name" type="xsd:string" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="data">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+                <xs:element name="comment" type="xsd:string" minOccurs="0" ns1:Ordinal="2" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" ns1:Ordinal="1" />
+              <xs:attribute name="type" type="xsd:string" ns1:Ordinal="3" />
+              <xs:attribute name="mimetype" type="xsd:string" ns1:Ordinal="4" />
+              <xs:attribute ref="xml:space" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="resheader">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" />
+            </xs:complexType>
+          </xs:element>
+        </xs:choice>
+      </xs:complexType>
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="FFmpegError" xml:space="preserve">
+    <value>FFmpeg hatası</value>
+  </data>
+  <data name="Make_sure_you_have_FFmpeg_installed" xml:space="preserve">
+    <value>FFmpeg'in kurulu olduğundan emin olun.</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Kur</value>
+  </data>
+  <data name="Install_FFmpeg" xml:space="preserve">
+    <value>FFmpeg'i kur</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>Hazırlanıyor...</value>
+  </data>
+  <data name="Fetching_release_information" xml:space="preserve">
+    <value>Sürüm bilgileri alınıyor...</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
+    <value>FFmpeg sürümü bulunamadı. Desteklenmeyen platform veya ağ hatası.</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
+    <value>GitHub istekleri sınırlıyor. Şu zamandan sonra yeniden deneyin: {0}.</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited_unknown" xml:space="preserve">
+    <value>GitHub istekleri sınırlıyor. Daha sonra yeniden deneyin.</value>
+  </data>
+  <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
+    <value>FFmpeg, Homebrew ile kuruluyor...</value>
+  </data>
+  <data name="Installation_failed" xml:space="preserve">
+    <value>Kurulum başarısız oldu: {0}</value>
+  </data>
+  <data name="Failed_to_run_Homebrew" xml:space="preserve">
+    <value>Homebrew çalıştırılamadı: {0}</value>
+  </data>
+  <data name="Download_FFmpeg_from_BtbN" xml:space="preserve">
+    <value>FFmpeg 8.0'ı BtbN/FFmpeg-Builds (GitHub) üzerinden indir</value>
+  </data>
+  <data name="Install_FFmpeg_using_Homebrew" xml:space="preserve">
+    <value>FFmpeg 8.0'ı Homebrew ile kur (brew install ffmpeg@8)</value>
+  </data>
+  <data name="Unknown_method" xml:space="preserve">
+    <value>Bilinmeyen yöntem</value>
+  </data>
+  <data name="Verifying_FFmpeg_installation" xml:space="preserve">
+    <value>FFmpeg kurulumu doğrulanıyor...</value>
+  </data>
+  <data name="FFmpeg_installation_successful" xml:space="preserve">
+    <value>FFmpeg başarıyla kuruldu.</value>
+  </data>
+  <data name="FFmpeg_verification_failed" xml:space="preserve">
+    <value>FFmpeg kurulumu tamamlandı ancak doğrulama başarısız oldu. Lütfen uygulamayı yeniden başlatın.</value>
+  </data>
+  <data name="Installing_Homebrew" xml:space="preserve">
+    <value>Homebrew kuruluyor...</value>
+  </data>
+  <data name="Homebrew_not_found_installing" xml:space="preserve">
+    <value>Homebrew bulunamadı. Homebrew kuruluyor...</value>
+  </data>
+  <data name="Homebrew_installation_failed" xml:space="preserve">
+    <value>Homebrew kurulumu başarısız oldu: {0}</value>
+  </data>
+  <data name="Homebrew_not_found_after_installation" xml:space="preserve">
+    <value>Homebrew kurulumdan sonra bulunamadı.</value>
+  </data>
+  <data name="Failed_to_install_Homebrew" xml:space="preserve">
+    <value>Homebrew kurulamadı: {0}</value>
+  </data>
+  <data name="FFmpegEncoder" xml:space="preserve">
+    <value>FFmpeg kodlayıcısı</value>
+  </data>
+  <data name="FFmpegDecoder" xml:space="preserve">
+    <value>FFmpeg kod çözücüsü</value>
+  </data>
+  <data name="EncoderOptionsHeader" xml:space="preserve">
+    <value>Kodlama seçenekleri</value>
+  </data>
+  <data name="EncoderOptionsLoading" xml:space="preserve">
+    <value>Kullanılabilir seçenekler yükleniyor…</value>
+  </data>
+  <data name="EncoderOptionsUnavailable" xml:space="preserve">
+    <value>Kodlayıcı seçenekleri yüklenemedi. Gelişmiş seçenekleri yine de düzenleyebilirsiniz.</value>
+  </data>
+  <data name="EncoderOptionInvalidValue" xml:space="preserve">
+    <value>{0}: “{1}” geçerli kodlayıcı veya piksel biçimi tarafından desteklenmiyor.</value>
+  </data>
+  <data name="EncoderOptionsBitrateUnusedWithCrf" xml:space="preserve">
+    <value>crf ayarlıyken H.264 ve H.265 onun kalitesinde kodlar ve bit hızını kullanmaz. Bit hızında dışa aktarmak için crf'i kaldırın.</value>
+  </data>
+  <data name="EncoderOptionsDuplicate" xml:space="preserve">
+    <value>Seçenek adları benzersiz olmalıdır.</value>
+  </data>
+  <data name="EncoderOptionsAdvanced" xml:space="preserve">
+    <value>Gelişmiş seçenekler</value>
+  </data>
+  <data name="EncoderOptionsOptionName" xml:space="preserve">
+    <value>Seçenek adı</value>
+  </data>
+  <data name="EncoderOptionsEmptyName" xml:space="preserve">
+    <value>Seçenek adı boş olamaz.</value>
+  </data>
+  <data name="EncoderOptionsAdd" xml:space="preserve">
+    <value>Ekle</value>
+  </data>
+  <data name="EncoderOptionsRemove" xml:space="preserve">
+    <value>Seçeneği kaldır</value>
+  </data>
+  <data name="EncoderOptionsAutomatic" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="EncoderOptionsPreset" xml:space="preserve">
+    <value>Hız ön ayarı</value>
+  </data>
+  <data name="EncoderOptionsProfile" xml:space="preserve">
+    <value>Profil</value>
+  </data>
+  <data name="EncoderOptionsQuality" xml:space="preserve">
+    <value>Kalite</value>
+  </data>
+  <data name="EncoderOptionsLevel" xml:space="preserve">
+    <value>Düzey</value>
+  </data>
+  <data name="EncoderOptionsTune" xml:space="preserve">
+    <value>İçeriğe göre ayarlama</value>
+  </data>
+  <data name="EncoderOptionsEnabled" xml:space="preserve">
+    <value>Etkin</value>
+  </data>
+  <data name="EncoderOptionsDisabled" xml:space="preserve">
+    <value>Devre dışı</value>
+  </data>
+  <data name="EncoderOptionsValue" xml:space="preserve">
+    <value>Değer</value>
+  </data>
+  <data name="CodecPicker_NoResults" xml:space="preserve">
+    <value>Eşleşen kodek yok</value>
+  </data>
+</root>

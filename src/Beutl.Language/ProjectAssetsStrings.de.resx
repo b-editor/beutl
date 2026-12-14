@@ -1,0 +1,121 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Projekt-Assets</value>
+  </data>
+  <data name="MenuLabel" xml:space="preserve">
+    <value>Projekt-Assets organisieren</value>
+  </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Öffnen Sie eine Szene, um den Tab „Dateien“ zu verwenden.</value>
+  </data>
+  <data name="Collect" xml:space="preserve">
+    <value>Assets sammeln</value>
+  </data>
+  <data name="Unused" xml:space="preserve">
+    <value>Nicht verwendete Assets</value>
+  </data>
+  <data name="Quarantined" xml:space="preserve">
+    <value>Beiseitegelegt</value>
+  </data>
+  <data name="QuarantineFolder" xml:space="preserve">
+    <value>Ablageordner des Projekts</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Kopieren und neu verknüpfen</value>
+  </data>
+  <data name="MoveAside" xml:space="preserve">
+    <value>Beiseitelegen</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Wiederherstellen</value>
+  </data>
+  <data name="DeletePermanently" xml:space="preserve">
+    <value>Endgültig löschen</value>
+  </data>
+  <data name="DeleteConfirmation" xml:space="preserve">
+    <value>Die {0} ausgewählten Dateien endgültig löschen?</value>
+  </data>
+  <data name="CurrentPath" xml:space="preserve">
+    <value>Von {0}</value>
+  </data>
+  <data name="Destination" xml:space="preserve">
+    <value>Nach {0}</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>{0}/{1} ausgewählt · {2}</value>
+  </data>
+  <data name="BundleSize" xml:space="preserve">
+    <value>{0} Dateien · {1}</value>
+  </data>
+  <data name="NoAssets" xml:space="preserve">
+    <value>Keine Dateien anzuzeigen.</value>
+  </data>
+  <data name="Scanning" xml:space="preserve">
+    <value>Projektverweise werden geprüft…</value>
+  </data>
+  <data name="Working" xml:space="preserve">
+    <value>Änderungen werden angewendet…</value>
+  </data>
+  <data name="Finished" xml:space="preserve">
+    <value>Vorgang abgeschlossen.</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Vorgang abgebrochen.</value>
+  </data>
+  <data name="DeleteCanceled" xml:space="preserve">
+    <value>Löschen abgebrochen ({0} gelöscht).</value>
+  </data>
+  <data name="PlanChanged" xml:space="preserve">
+    <value>Das Projekt oder seine Dateien haben sich geändert. Prüfen Sie die aktualisierte Liste, bevor Sie erneut anwenden.</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Die Quelldatei oder eine Abhängigkeit fehlt.</value>
+  </data>
+  <data name="ValidationFailed" xml:space="preserve">
+    <value>Die Kopie von {0} konnte nicht gelesen werden.</value>
+  </data>
+  <data name="UnsafePath" xml:space="preserve">
+    <value>Ein Pfad konnte nicht als innerhalb des Projekts liegend verifiziert werden.</value>
+  </data>
+  <data name="SharedReference" xml:space="preserve">
+    <value>Ein Projekt oder eine Szene nutzt diesen Ort möglicherweise gemeinsam.</value>
+  </data>
+  <data name="IncompleteReferences" xml:space="preserve">
+    <value>Einige Projektverweise konnten nicht verifiziert werden.</value>
+  </data>
+  <data name="EditHistory" xml:space="preserve">
+    <value>Die Datei wird durch Rückgängig oder Wiederholen noch benötigt.</value>
+  </data>
+  <data name="InUse" xml:space="preserve">
+    <value>Die Datei wird von einem geöffneten Projekt oder Editor referenziert.</value>
+  </data>
+  <data name="DestinationExists" xml:space="preserve">
+    <value>Der ursprüngliche Ort ist bereits belegt.</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Die Datei oder ihre Abhängigkeiten können nicht gelesen werden.</value>
+  </data>
+  <data name="InvalidAction" xml:space="preserve">
+    <value>Wählen Sie „collect“, „quarantine“, „restore“ oder „delete“.</value>
+  </data>
+  <data name="SelectAssetPaths" xml:space="preserve">
+    <value>Wählen Sie Asset-Pfade aus inspect_project_assets, die für diesen Vorgang infrage kommen.</value>
+  </data>
+  <data name="ConfirmPermanentDelete" xml:space="preserve">
+    <value>Setzen Sie confirmDelete auf true, um die ausgewählte Datei endgültig zu löschen.</value>
+  </data>
+  <data name="DeleteOneAsset" xml:space="preserve">
+    <value>Das endgültige Löschen akzeptiert pro Aufruf eine beiseitegelegte Datei.</value>
+  </data>
+  <data name="InvalidSceneId" xml:space="preserve">
+    <value>Geben Sie eine gültige Szenen-ID aus dem geöffneten Editorprojekt an oder lassen Sie sceneId weg.</value>
+  </data>
+  <data name="SaveProjectBeforeCollecting" xml:space="preserve">
+    <value>Rufen Sie save_project auf, um ausstehende Projektänderungen zu speichern, bevor Sie Assets sammeln.</value>
+  </data>
+</root>

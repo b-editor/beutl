@@ -88,6 +88,11 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         // The 2D intermediate can be 1 px wider, as covered by ASceneExactlyAtTheDeviceLimit_IsAKnownGap.
         if (context.Intent == RenderIntent.Preview)
         {
+            // Only execution reports the reduced sample count. A cached scene or an ancestor would
+            // hide that warning on subsequent previews, and a resize may restore the requested count.
+            if (scene.Renderer?.LastSampleAllocationFailure is not null)
+                context.DisableRenderCache();
+
             (int deviceWidth, int deviceHeight) = ResolveDeviceFootprint(bounds, workingScale);
             if (deviceWidth <= 0 || deviceHeight <= 0)
                 return;

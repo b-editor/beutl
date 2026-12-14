@@ -1,0 +1,3023 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BlendEffect" xml:space="preserve">
+    <value>Наложение</value>
+  </data>
+  <data name="BlendEffect_BlendMode" xml:space="preserve">
+    <value>Режим наложения</value>
+  </data>
+  <data name="BlendMode_Clear" xml:space="preserve">
+    <value>Очистка</value>
+  </data>
+  <data name="BlendMode_Clear_Description" xml:space="preserve">
+    <value>Очищает содержимое до прозрачного.</value>
+  </data>
+  <data name="BlendMode_Color" xml:space="preserve">
+    <value>Цветность</value>
+  </data>
+  <data name="BlendMode_ColorBurn" xml:space="preserve">
+    <value>Затемнение основы</value>
+  </data>
+  <data name="BlendMode_ColorBurn_Description" xml:space="preserve">
+    <value>Затемняет фон, «выжигая» его цветом переднего плана.</value>
+  </data>
+  <data name="BlendMode_ColorDodge" xml:space="preserve">
+    <value>Осветление основы</value>
+  </data>
+  <data name="BlendMode_ColorDodge_Description" xml:space="preserve">
+    <value>Осветляет фон, добавляя цвет переднего плана.</value>
+  </data>
+  <data name="BlendMode_Color_Description" xml:space="preserve">
+    <value>Применяет оттенок и насыщенность переднего плана к яркости фона.</value>
+  </data>
+  <data name="BlendMode_Darken" xml:space="preserve">
+    <value>Замена тёмным</value>
+  </data>
+  <data name="BlendMode_Darken_Description" xml:space="preserve">
+    <value>Оставляет более тёмный цвет из переднего плана и фона.</value>
+  </data>
+  <data name="BlendMode_Difference" xml:space="preserve">
+    <value>Разница</value>
+  </data>
+  <data name="BlendMode_Difference_Description" xml:space="preserve">
+    <value>Подчёркивает абсолютные различия цветов.</value>
+  </data>
+  <data name="BlendMode_Dst" xml:space="preserve">
+    <value>Оставить оригинал</value>
+  </data>
+  <data name="BlendMode_DstATop" xml:space="preserve">
+    <value>Фон сверху</value>
+  </data>
+  <data name="BlendMode_DstATop_Description" xml:space="preserve">
+    <value>Помещает фон сверху и сохраняет передний план вне его.</value>
+  </data>
+  <data name="BlendMode_DstIn" xml:space="preserve">
+    <value>Фон внутри</value>
+  </data>
+  <data name="BlendMode_DstIn_Description" xml:space="preserve">
+    <value>Обрезает фон по форме переднего плана.</value>
+  </data>
+  <data name="BlendMode_DstOut" xml:space="preserve">
+    <value>Фон снаружи</value>
+  </data>
+  <data name="BlendMode_DstOut_Description" xml:space="preserve">
+    <value>Оставляет для фона область вне переднего плана.</value>
+  </data>
+  <data name="BlendMode_DstOver" xml:space="preserve">
+    <value>Фон поверх</value>
+  </data>
+  <data name="BlendMode_DstOver_Description" xml:space="preserve">
+    <value>Помещает фон под передний план.</value>
+  </data>
+  <data name="BlendMode_Dst_Description" xml:space="preserve">
+    <value>Оставляет исходное содержимое без изменений.</value>
+  </data>
+  <data name="BlendMode_Exclusion" xml:space="preserve">
+    <value>Исключение</value>
+  </data>
+  <data name="BlendMode_Exclusion_Description" xml:space="preserve">
+    <value>Создаёт более мягкий эффект разницы.</value>
+  </data>
+  <data name="BlendMode_HardLight" xml:space="preserve">
+    <value>Жёсткий свет</value>
+  </data>
+  <data name="BlendMode_HardLight_Description" xml:space="preserve">
+    <value>Имитирует резкий прожектор для усиления контраста.</value>
+  </data>
+  <data name="BlendMode_Hue" xml:space="preserve">
+    <value>Оттенок</value>
+  </data>
+  <data name="BlendMode_Hue_Description" xml:space="preserve">
+    <value>Применяет оттенок переднего плана к яркости и насыщенности фона.</value>
+  </data>
+  <data name="BlendMode_Lighten" xml:space="preserve">
+    <value>Замена светлым</value>
+  </data>
+  <data name="BlendMode_Lighten_Description" xml:space="preserve">
+    <value>Оставляет более светлый цвет из переднего плана и фона.</value>
+  </data>
+  <data name="BlendMode_Luminosity" xml:space="preserve">
+    <value>Яркость</value>
+  </data>
+  <data name="BlendMode_Luminosity_Description" xml:space="preserve">
+    <value>Применяет яркость переднего плана к оттенку и насыщенности фона.</value>
+  </data>
+  <data name="BlendMode_Modulate" xml:space="preserve">
+    <value>Наложение по непрозрачности</value>
+  </data>
+  <data name="BlendMode_Modulate_Description" xml:space="preserve">
+    <value>Смешивает цвета переднего плана и фона по их прозрачности (значениям альфа).</value>
+  </data>
+  <data name="BlendMode_Multiply" xml:space="preserve">
+    <value>Умножение цветов</value>
+  </data>
+  <data name="BlendMode_Multiply_Description" xml:space="preserve">
+    <value>Перемножает значения RGB переднего плана и фона, создавая более тёмный эффект.</value>
+  </data>
+  <data name="BlendMode_Overlay" xml:space="preserve">
+    <value>Перекрытие</value>
+  </data>
+  <data name="BlendMode_Overlay_Description" xml:space="preserve">
+    <value>Объединяет передний план и фон, усиливая контраст.</value>
+  </data>
+  <data name="BlendMode_Plus" xml:space="preserve">
+    <value>Сложение</value>
+  </data>
+  <data name="BlendMode_Plus_Description" xml:space="preserve">
+    <value>Складывает цвета переднего плана и фона.</value>
+  </data>
+  <data name="BlendMode_Saturation" xml:space="preserve">
+    <value>Насыщенность</value>
+  </data>
+  <data name="BlendMode_Saturation_Description" xml:space="preserve">
+    <value>Применяет насыщенность переднего плана к оттенку и яркости фона.</value>
+  </data>
+  <data name="BlendMode_Screen" xml:space="preserve">
+    <value>Экран</value>
+  </data>
+  <data name="BlendMode_Screen_Description" xml:space="preserve">
+    <value>Перемножает инвертированные цвета переднего плана и фона, создавая более светлый эффект.</value>
+  </data>
+  <data name="BlendMode_SoftLight" xml:space="preserve">
+    <value>Мягкий свет</value>
+  </data>
+  <data name="BlendMode_SoftLight_Description" xml:space="preserve">
+    <value>Имитирует рассеянный прожектор для более мягкого освещения.</value>
+  </data>
+  <data name="BlendMode_Src" xml:space="preserve">
+    <value>Перезапись</value>
+  </data>
+  <data name="BlendMode_SrcATop" xml:space="preserve">
+    <value>Передний план сверху</value>
+  </data>
+  <data name="BlendMode_SrcATop_Description" xml:space="preserve">
+    <value>Помещает передний план сверху и сохраняет фон вне его.</value>
+  </data>
+  <data name="BlendMode_SrcIn" xml:space="preserve">
+    <value>Передний план внутри</value>
+  </data>
+  <data name="BlendMode_SrcIn_Description" xml:space="preserve">
+    <value>Обрезает передний план по форме фона.</value>
+  </data>
+  <data name="BlendMode_SrcOut" xml:space="preserve">
+    <value>Передний план снаружи</value>
+  </data>
+  <data name="BlendMode_SrcOut_Description" xml:space="preserve">
+    <value>Оставляет для переднего плана область вне фона.</value>
+  </data>
+  <data name="BlendMode_SrcOver" xml:space="preserve">
+    <value>Передний план поверх</value>
+  </data>
+  <data name="BlendMode_SrcOver_Description" xml:space="preserve">
+    <value>Помещает передний план поверх фона.</value>
+  </data>
+  <data name="BlendMode_Src_Description" xml:space="preserve">
+    <value>Закрашивает существующее содержимое.</value>
+  </data>
+  <data name="BlendMode_Xor" xml:space="preserve">
+    <value>Исключающее наложение</value>
+  </data>
+  <data name="BlendMode_Xor_Description" xml:space="preserve">
+    <value>Делает перекрывающиеся области прозрачными, оставляя неперекрывающиеся.</value>
+  </data>
+  <data name="Blur" xml:space="preserve">
+    <value>Размытие</value>
+  </data>
+  <data name="Sharpen" xml:space="preserve">
+    <value>Резкость</value>
+  </data>
+  <data name="Sharpen_Threshold" xml:space="preserve">
+    <value>Порог</value>
+  </data>
+  <data name="Sharpen_Threshold_Description" xml:space="preserve">
+    <value>Различия меньше этого значения остаются без изменений, поэтому шум не бросается в глаза.</value>
+  </data>
+  <data name="FilmGrain" xml:space="preserve">
+    <value>Плёночное зерно</value>
+  </data>
+  <data name="FilmGrain_Size" xml:space="preserve">
+    <value>Размер</value>
+  </data>
+  <data name="FilmGrain_Size_Description" xml:space="preserve">
+    <value>Размер каждой ячейки зерна в логических пикселях.</value>
+  </data>
+  <data name="FilmGrain_Softness" xml:space="preserve">
+    <value>Мягкость</value>
+  </data>
+  <data name="FilmGrain_Softness_Description" xml:space="preserve">
+    <value>Чем выше значение, тем плавнее переходы между ячейками зерна.</value>
+  </data>
+  <data name="FilmGrain_Color" xml:space="preserve">
+    <value>Цвет</value>
+  </data>
+  <data name="FilmGrain_Color_Description" xml:space="preserve">
+    <value>При 0% у всех каналов одинаковое зерно. При 100% у каждого канала своё зерно.</value>
+  </data>
+  <data name="FilmGrain_Seed" xml:space="preserve">
+    <value>Зерно</value>
+  </data>
+  <data name="FilmGrain_Animate" xml:space="preserve">
+    <value>Анимировать</value>
+  </data>
+  <data name="FilmGrain_Animate_Description" xml:space="preserve">
+    <value>Меняет узор зерна в каждом кадре.</value>
+  </data>
+  <data name="Brightness" xml:space="preserve">
+    <value>Яркость</value>
+  </data>
+  <data name="OpacityEffect" xml:space="preserve">
+    <value>Непрозрачность</value>
+  </data>
+  <data name="ChromaKey" xml:space="preserve">
+    <value>Хромакей</value>
+  </data>
+  <data name="ChromaKey_Boundary" xml:space="preserve">
+    <value>Коррекция границ</value>
+  </data>
+  <data name="ChromaKey_HueRange" xml:space="preserve">
+    <value>Диапазон оттенков</value>
+  </data>
+  <data name="ChromaKey_SaturationRange" xml:space="preserve">
+    <value>Диапазон насыщенности</value>
+  </data>
+  <data name="ChromaKey_SpillSuppression" xml:space="preserve">
+    <value>Подавление ореола</value>
+  </data>
+  <data name="LumaKey" xml:space="preserve">
+    <value>Люма-кей</value>
+  </data>
+  <data name="LumaKey_Lower" xml:space="preserve">
+    <value>Нижний предел (%)</value>
+  </data>
+  <data name="LumaKey_Upper" xml:space="preserve">
+    <value>Верхний предел (%)</value>
+  </data>
+  <data name="LumaKey_Softness" xml:space="preserve">
+    <value>Мягкость (%)</value>
+  </data>
+  <data name="Clipping" xml:space="preserve">
+    <value>Обрезка</value>
+  </data>
+  <data name="Clipping_AutoCenter" xml:space="preserve">
+    <value>Автоцентрирование</value>
+  </data>
+  <data name="Clipping_AutoClip" xml:space="preserve">
+    <value>Обрезать прозрачную область</value>
+  </data>
+  <data name="Clipping_Bottom" xml:space="preserve">
+    <value>Снизу</value>
+  </data>
+  <data name="Clipping_Left" xml:space="preserve">
+    <value>Слева</value>
+  </data>
+  <data name="Clipping_Right" xml:space="preserve">
+    <value>Справа</value>
+  </data>
+  <data name="Clipping_Top" xml:space="preserve">
+    <value>Сверху</value>
+  </data>
+  <data name="DiagonalClipping" xml:space="preserve">
+    <value>Диагональная обрезка</value>
+  </data>
+  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
+    <value>0 обрезает одну сторону. Положительные значения обрезают снаружи полосы, отрицательные — внутри неё. Абсолютное значение задаёт ширину полосы.</value>
+  </data>
+  <data name="ColorGrading" xml:space="preserve">
+    <value>Цветокоррекция</value>
+  </data>
+  <data name="ColorGrading_Contrast" xml:space="preserve">
+    <value>Контраст</value>
+  </data>
+  <data name="ColorGrading_ContrastPivot" xml:space="preserve">
+    <value>Опорная точка контраста</value>
+  </data>
+  <data name="ColorGrading_Exposure" xml:space="preserve">
+    <value>Экспозиция</value>
+  </data>
+  <data name="ColorGrading_Gain" xml:space="preserve">
+    <value>Усиление</value>
+  </data>
+  <data name="ColorGrading_Gamma" xml:space="preserve">
+    <value>Гамма</value>
+  </data>
+  <data name="ColorGrading_HighRange" xml:space="preserve">
+    <value>Верхний диапазон</value>
+  </data>
+  <data name="ColorGrading_Highlights" xml:space="preserve">
+    <value>Света</value>
+  </data>
+  <data name="ColorGrading_Hue" xml:space="preserve">
+    <value>Оттенок</value>
+  </data>
+  <data name="ColorGrading_Lift" xml:space="preserve">
+    <value>Подъём</value>
+  </data>
+  <data name="ColorGrading_LowRange" xml:space="preserve">
+    <value>Нижний диапазон</value>
+  </data>
+  <data name="ColorGrading_Midtones" xml:space="preserve">
+    <value>Средние тона</value>
+  </data>
+  <data name="ColorGrading_Offset" xml:space="preserve">
+    <value>Смещение</value>
+  </data>
+  <data name="ColorGrading_Saturation" xml:space="preserve">
+    <value>Насыщенность</value>
+  </data>
+  <data name="ColorGrading_Shadows" xml:space="preserve">
+    <value>Тени</value>
+  </data>
+  <data name="ColorGrading_Temperature" xml:space="preserve">
+    <value>Температура</value>
+  </data>
+  <data name="ColorGrading_Tint" xml:space="preserve">
+    <value>Оттенок (Tint)</value>
+  </data>
+  <data name="ColorGrading_Vibrance" xml:space="preserve">
+    <value>Красочность</value>
+  </data>
+  <data name="ColorKey" xml:space="preserve">
+    <value>Цветовой ключ</value>
+  </data>
+  <data name="ColorKey_Boundary" xml:space="preserve">
+    <value>Коррекция границ</value>
+  </data>
+  <data name="ColorKey_Range" xml:space="preserve">
+    <value>Диапазон яркости</value>
+  </data>
+  <data name="ColorShift" xml:space="preserve">
+    <value>Сдвиг цвета</value>
+  </data>
+  <data name="ColorShift_AlphaOffset" xml:space="preserve">
+    <value>Смещение альфы</value>
+  </data>
+  <data name="ColorShift_BlueOffset" xml:space="preserve">
+    <value>Смещение синего</value>
+  </data>
+  <data name="ColorShift_GreenOffset" xml:space="preserve">
+    <value>Смещение зелёного</value>
+  </data>
+  <data name="ColorShift_RedOffset" xml:space="preserve">
+    <value>Смещение красного</value>
+  </data>
+  <data name="LensChromaticAberration" xml:space="preserve">
+    <value>Хроматическая аберрация объектива</value>
+  </data>
+  <data name="LensChromaticAberration_Amount_Description" xml:space="preserve">
+    <value>Масштабирует красный канал на (1 + Amount/100), а синий — на (1 - Amount/100) относительно центра. Зелёный канал остаётся на месте. Отрицательные значения меняют цвета каёмок местами.</value>
+  </data>
+  <data name="LensChromaticAberration_RepeatEdgePixels" xml:space="preserve">
+    <value>Повторять краевые пиксели</value>
+  </data>
+  <data name="LensChromaticAberration_RepeatEdgePixels_Description" xml:space="preserve">
+    <value>Когда канал считывается за краем изображения, он повторяет краевые пиксели, поэтому края сохраняют цвета, а результат остаётся в пределах изображения. Когда выключено, каёмки выходят за пределы изображения, что подходит для объекта на прозрачном фоне.</value>
+  </data>
+  <data name="Curves" xml:space="preserve">
+    <value>Кривые</value>
+  </data>
+  <data name="Curves_BlueCurve" xml:space="preserve">
+    <value>Синяя кривая</value>
+  </data>
+  <data name="Curves_GreenCurve" xml:space="preserve">
+    <value>Зелёная кривая</value>
+  </data>
+  <data name="Curves_HueVsHue" xml:space="preserve">
+    <value>Оттенок и оттенок</value>
+  </data>
+  <data name="Curves_HueVsLuminance" xml:space="preserve">
+    <value>Оттенок и яркость</value>
+  </data>
+  <data name="Curves_HueVsSaturation" xml:space="preserve">
+    <value>Оттенок и насыщенность</value>
+  </data>
+  <data name="Curves_LuminanceVsSaturation" xml:space="preserve">
+    <value>Яркость и насыщенность</value>
+  </data>
+  <data name="Curves_MasterCurve" xml:space="preserve">
+    <value>Пользовательская (RGB)</value>
+  </data>
+  <data name="Curves_RedCurve" xml:space="preserve">
+    <value>Красная кривая</value>
+  </data>
+  <data name="Curves_SaturationVsSaturation" xml:space="preserve">
+    <value>Насыщенность и насыщенность</value>
+  </data>
+  <data name="Vignette" xml:space="preserve">
+    <value>Виньетка</value>
+  </data>
+  <data name="Vignette_Amount_Description" xml:space="preserve">
+    <value>Положительные значения затемняют края. Отрицательные — осветляют.</value>
+  </data>
+  <data name="Vignette_Midpoint" xml:space="preserve">
+    <value>Середина</value>
+  </data>
+  <data name="Vignette_Roundness" xml:space="preserve">
+    <value>Округлость</value>
+  </data>
+  <data name="Vignette_Feather" xml:space="preserve">
+    <value>Растушёвка</value>
+  </data>
+  <data name="DelayAnimationEffect" xml:space="preserve">
+    <value>Задержка анимации</value>
+  </data>
+  <data name="DelayAnimationEffect_Delay" xml:space="preserve">
+    <value>Задержка</value>
+  </data>
+  <data name="DelayAnimationEffect_Effect" xml:space="preserve">
+    <value>Эффект-фильтр</value>
+  </data>
+  <data name="DelayAnimationEffect_Order" xml:space="preserve">
+    <value>Порядок</value>
+  </data>
+  <data name="DelayAnimationEffect_Order_Description" xml:space="preserve">
+    <value>Какая часть начинается первой. В порядках по положению каждый шаг задержки сдвигает старт на размер типичной части. «От центра» использует расстояние до центра объединённых границ. Части на одном расстоянии вдоль прохода начинаются вместе.</value>
+  </data>
+  <data name="DelayAnimationEffect_DelayMode" xml:space="preserve">
+    <value>Режим задержки</value>
+  </data>
+  <data name="DelayAnimationEffect_DelayMode_Description" xml:space="preserve">
+    <value>«По шагам» использует задержку для каждого шага в миллисекундах. «Всего» использует задержку как время от начала первой части до начала последней.</value>
+  </data>
+  <data name="TextAnimationUnit" xml:space="preserve">
+    <value>Единица</value>
+  </data>
+  <data name="TextAnimationUnit_Characters" xml:space="preserve">
+    <value>Символы</value>
+  </data>
+  <data name="TextAnimationUnit_Words" xml:space="preserve">
+    <value>Слова</value>
+  </data>
+  <data name="TextAnimationUnit_Lines" xml:space="preserve">
+    <value>Строки</value>
+  </data>
+  <data name="DelayAnimationMode_PerStep" xml:space="preserve">
+    <value>По шагам</value>
+  </data>
+  <data name="DelayAnimationMode_Total" xml:space="preserve">
+    <value>Всего</value>
+  </data>
+  <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
+    <value>Случайное зерно</value>
+  </data>
+  <data name="DelayAnimationOrder_Forward" xml:space="preserve">
+    <value>Вперёд</value>
+  </data>
+  <data name="DelayAnimationOrder_Reverse" xml:space="preserve">
+    <value>Назад</value>
+  </data>
+  <data name="DelayAnimationOrder_FromCenter" xml:space="preserve">
+    <value>От центра</value>
+  </data>
+  <data name="DelayAnimationOrder_Random" xml:space="preserve">
+    <value>Случайно</value>
+  </data>
+  <data name="DelayAnimationOrder_LeftToRight" xml:space="preserve">
+    <value>Слева направо</value>
+  </data>
+  <data name="DelayAnimationOrder_RightToLeft" xml:space="preserve">
+    <value>Справа налево</value>
+  </data>
+  <data name="DelayAnimationOrder_TopToBottom" xml:space="preserve">
+    <value>Сверху вниз</value>
+  </data>
+  <data name="DelayAnimationOrder_BottomToTop" xml:space="preserve">
+    <value>Снизу вверх</value>
+  </data>
+  <data name="Dilate" xml:space="preserve">
+    <value>Расширение</value>
+  </data>
+  <data name="Dilate_RadiusX" xml:space="preserve">
+    <value>Радиус по X</value>
+  </data>
+  <data name="Dilate_RadiusY" xml:space="preserve">
+    <value>Радиус по Y</value>
+  </data>
+  <data name="DisplacementMapEffect" xml:space="preserve">
+    <value>Карта смещения</value>
+  </data>
+  <data name="DisplacementMapEffect_DisplacementMap" xml:space="preserve">
+    <value>Карта смещения</value>
+  </data>
+  <data name="DisplacementMapEffect_ShowDisplacementMap" xml:space="preserve">
+    <value>Показать карту смещения</value>
+  </data>
+  <data name="DisplacementMapEffect_Channel" xml:space="preserve">
+    <value>Канал</value>
+  </data>
+  <data name="DisplacementMapEffect_Signed" xml:space="preserve">
+    <value>Со знаком</value>
+  </data>
+  <data name="DisplacementMapEffect_SpreadMethod" xml:space="preserve">
+    <value>Метод распространения</value>
+  </data>
+  <data name="PixelSortEffect" xml:space="preserve">
+    <value>Сортировка пикселей</value>
+  </data>
+  <data name="PixelSortEffect_Direction" xml:space="preserve">
+    <value>Направление сортировки</value>
+  </data>
+  <data name="PixelSortEffect_SortKey" xml:space="preserve">
+    <value>Ключ сортировки</value>
+  </data>
+  <data name="PixelSortEffect_ThresholdMin" xml:space="preserve">
+    <value>Минимальный порог</value>
+  </data>
+  <data name="PixelSortEffect_ThresholdMax" xml:space="preserve">
+    <value>Максимальный порог</value>
+  </data>
+  <data name="PixelSortEffect_Ascending" xml:space="preserve">
+    <value>По возрастанию</value>
+  </data>
+  <data name="DrawableDecorator" xml:space="preserve">
+    <value>Декоратор</value>
+  </data>
+  <data name="DrawableTimeController" xml:space="preserve">
+    <value>Управление временем</value>
+  </data>
+  <data name="DrawableTimeController_AdjustTimeRange" xml:space="preserve">
+    <value>Настроить диапазон времени</value>
+  </data>
+  <data name="DrawableTimeController_FrameRate" xml:space="preserve">
+    <value>Частота кадров</value>
+  </data>
+  <data name="DrawableTimeController_HoldFirstFrame" xml:space="preserve">
+    <value>Удерживать первый кадр</value>
+  </data>
+  <data name="DrawableTimeController_HoldLastFrame" xml:space="preserve">
+    <value>Удерживать последний кадр</value>
+  </data>
+  <data name="DrawableTimeController_Loop" xml:space="preserve">
+    <value>Цикл</value>
+  </data>
+  <data name="DrawableTimeController_OffsetPosition" xml:space="preserve">
+    <value>Смещение позиции</value>
+  </data>
+  <data name="DrawableTimeController_Reverse" xml:space="preserve">
+    <value>Обратный порядок</value>
+  </data>
+  <data name="Drawable_AlignmentX" xml:space="preserve">
+    <value>Выравнивание по X</value>
+  </data>
+  <data name="Drawable_AlignmentY" xml:space="preserve">
+    <value>Выравнивание по Y</value>
+  </data>
+  <data name="Drawable_BlendMode" xml:space="preserve">
+    <value>Режим наложения</value>
+  </data>
+  <data name="DropShadow" xml:space="preserve">
+    <value>Тень</value>
+  </data>
+  <data name="EllipseShape" xml:space="preserve">
+    <value>Эллипс</value>
+  </data>
+  <data name="Erode" xml:space="preserve">
+    <value>Сужение</value>
+  </data>
+  <data name="Erode_RadiusX" xml:space="preserve">
+    <value>Радиус по X</value>
+  </data>
+  <data name="Erode_RadiusY" xml:space="preserve">
+    <value>Радиус по Y</value>
+  </data>
+  <data name="EdgeDetection" xml:space="preserve">
+    <value>Выделение краёв</value>
+  </data>
+  <data name="EdgeDetection_Target" xml:space="preserve">
+    <value>Обнаружение</value>
+  </data>
+  <data name="EdgeDetectionTarget_Luminance" xml:space="preserve">
+    <value>Яркость</value>
+  </data>
+  <data name="EdgeDetectionTarget_Alpha" xml:space="preserve">
+    <value>Прозрачность</value>
+  </data>
+  <data name="EdgeDetectionTarget_Color" xml:space="preserve">
+    <value>Цвет</value>
+  </data>
+  <data name="EdgeDetection_Thickness" xml:space="preserve">
+    <value>Толщина</value>
+  </data>
+  <data name="EdgeDetection_Threshold" xml:space="preserve">
+    <value>Порог</value>
+  </data>
+  <data name="EdgeDetection_Threshold_Description" xml:space="preserve">
+    <value>Изменения меньше этого значения не рисуют линию.</value>
+  </data>
+  <data name="EdgeDetection_Strength_Description" xml:space="preserve">
+    <value>Насколько тёмной будет линия для изменения за порогом. При 100% линия сплошная при изменении на 10 пунктов выше порога, при 50% — на 20 пунктов выше, при 20% — на 50 пунктов выше.</value>
+  </data>
+  <data name="EdgeDetection_Original" xml:space="preserve">
+    <value>Оригинал</value>
+  </data>
+  <data name="EdgeDetectionOriginal_Hidden" xml:space="preserve">
+    <value>Скрыто</value>
+  </data>
+  <data name="EdgeDetectionOriginal_Behind" xml:space="preserve">
+    <value>Сзади</value>
+  </data>
+  <data name="EdgeDetectionOriginal_InFront" xml:space="preserve">
+    <value>Спереди</value>
+  </data>
+  <data name="FlatShadow" xml:space="preserve">
+    <value>Плоская тень</value>
+  </data>
+  <data name="FlatShadow_Length" xml:space="preserve">
+    <value>Длина</value>
+  </data>
+  <data name="SKSLScriptEffect" xml:space="preserve">
+    <value>Скрипт SKSL</value>
+  </data>
+  <data name="GLSLScriptEffect" xml:space="preserve">
+    <value>Скрипт GLSL</value>
+  </data>
+  <data name="CSharpScriptEffect" xml:space="preserve">
+    <value>Скрипт C#</value>
+  </data>
+  <data name="Gamma" xml:space="preserve">
+    <value>Гамма</value>
+  </data>
+  <data name="GeometryShape" xml:space="preserve">
+    <value>Геометрия</value>
+  </data>
+  <data name="GeometryShapeNode" xml:space="preserve">
+    <value>Фигура</value>
+  </data>
+  <data name="Geometry" xml:space="preserve">
+    <value>Геометрия</value>
+  </data>
+  <data name="GeometryShape_Data" xml:space="preserve">
+    <value>Данные</value>
+  </data>
+  <data name="HighContrast" xml:space="preserve">
+    <value>Высокая контрастность</value>
+  </data>
+  <data name="HighContrast_Contrast" xml:space="preserve">
+    <value>Контраст</value>
+  </data>
+  <data name="HighContrast_Grayscale" xml:space="preserve">
+    <value>Оттенки серого</value>
+  </data>
+  <data name="HighContrast_InvertStyle" xml:space="preserve">
+    <value>Инвертировать стиль</value>
+  </data>
+  <data name="HueRotate" xml:space="preserve">
+    <value>Поворот оттенка</value>
+  </data>
+  <data name="InnerShadow" xml:space="preserve">
+    <value>Внутренняя тень</value>
+  </data>
+  <data name="Invert" xml:space="preserve">
+    <value>Инверсия</value>
+  </data>
+  <data name="Invert_ExcludeAlphaChannel" xml:space="preserve">
+    <value>Исключить альфа-канал</value>
+  </data>
+  <data name="LayerEffect" xml:space="preserve">
+    <value>Слой</value>
+  </data>
+  <data name="Lighting" xml:space="preserve">
+    <value>Освещение</value>
+  </data>
+  <data name="Lighting_Add" xml:space="preserve">
+    <value>Сложение</value>
+  </data>
+  <data name="Lighting_Multiply" xml:space="preserve">
+    <value>Умножение</value>
+  </data>
+  <data name="LumaColor" xml:space="preserve">
+    <value>Цвет яркости</value>
+  </data>
+  <data name="LutEffect" xml:space="preserve">
+    <value>LUT (файл Cube)</value>
+  </data>
+  <data name="MatrixTransform" xml:space="preserve">
+    <value>Матричная трансформация</value>
+  </data>
+  <data name="MatrixTransform_Matrix" xml:space="preserve">
+    <value>Матрица</value>
+  </data>
+  <data name="MosaicEffect" xml:space="preserve">
+    <value>Мозаика</value>
+  </data>
+  <data name="MosaicEffect_Origin" xml:space="preserve">
+    <value>Начало отсчёта</value>
+  </data>
+  <data name="MosaicEffect_TileSize" xml:space="preserve">
+    <value>Размер плитки</value>
+  </data>
+  <data name="Negaposi" xml:space="preserve">
+    <value>Негатив/позитив</value>
+  </data>
+  <data name="Negaposi_Blue" xml:space="preserve">
+    <value>Синий</value>
+  </data>
+  <data name="Negaposi_Green" xml:space="preserve">
+    <value>Зелёный</value>
+  </data>
+  <data name="Negaposi_Red" xml:space="preserve">
+    <value>Красный</value>
+  </data>
+  <data name="ParticleEmitter" xml:space="preserve">
+    <value>Эмиттер частиц</value>
+  </data>
+  <data name="ParticleEmitter_AirResistance" xml:space="preserve">
+    <value>Сопротивление воздуха</value>
+  </data>
+  <data name="ParticleEmitter_AngularVelocity" xml:space="preserve">
+    <value>Угловая скорость</value>
+  </data>
+  <data name="ParticleEmitter_EmissionGroup" xml:space="preserve">
+    <value>Излучение</value>
+  </data>
+  <data name="ParticleEmitter_EmissionRate" xml:space="preserve">
+    <value>Скорость излучения</value>
+  </data>
+  <data name="ParticleEmitter_EmitterGroup" xml:space="preserve">
+    <value>Эмиттер</value>
+  </data>
+  <data name="ParticleEmitter_EmitterHeight" xml:space="preserve">
+    <value>Высота эмиттера</value>
+  </data>
+  <data name="ParticleEmitter_EmitterShape" xml:space="preserve">
+    <value>Форма эмиттера</value>
+  </data>
+  <data name="ParticleEmitter_EmitterWidth" xml:space="preserve">
+    <value>Ширина эмиттера</value>
+  </data>
+  <data name="ParticleEmitter_EmitterSize" xml:space="preserve">
+    <value>Размер эмиттера</value>
+  </data>
+  <data name="ParticleEmitter_EndColor" xml:space="preserve">
+    <value>Конечный цвет</value>
+  </data>
+  <data name="ParticleEmitter_EndOpacityMultiplier" xml:space="preserve">
+    <value>Множитель конечной непрозрачности</value>
+  </data>
+  <data name="ParticleEmitter_EndSizeMultiplier" xml:space="preserve">
+    <value>Множитель конечного размера</value>
+  </data>
+  <data name="ParticleEmitter_Gravity" xml:space="preserve">
+    <value>Гравитация</value>
+  </data>
+  <data name="ParticleEmitter_InitialRotation" xml:space="preserve">
+    <value>Начальный поворот</value>
+  </data>
+  <data name="ParticleEmitter_InitialRotationRandom" xml:space="preserve">
+    <value>Случайность начального поворота</value>
+  </data>
+  <data name="ParticleEmitter_Lifetime" xml:space="preserve">
+    <value>Время жизни</value>
+  </data>
+  <data name="ParticleEmitter_LifetimeRandom" xml:space="preserve">
+    <value>Случайность времени жизни</value>
+  </data>
+  <data name="ParticleEmitter_MaxParticles" xml:space="preserve">
+    <value>Макс. число частиц</value>
+  </data>
+  <data name="ParticleEmitter_OverLifeGroup" xml:space="preserve">
+    <value>За время жизни</value>
+  </data>
+  <data name="ParticleEmitter_ParticleDrawable" xml:space="preserve">
+    <value>Объект отрисовки частицы</value>
+  </data>
+  <data name="ParticleEmitter_ParticleOpacity" xml:space="preserve">
+    <value>Непрозрачность частиц</value>
+  </data>
+  <data name="ParticleEmitter_ParticleSize" xml:space="preserve">
+    <value>Размер частиц</value>
+  </data>
+  <data name="ParticleEmitter_PhysicsGroup" xml:space="preserve">
+    <value>Физика</value>
+  </data>
+  <data name="ParticleEmitter_PrewarmDuration" xml:space="preserve">
+    <value>Длительность прогрева</value>
+  </data>
+  <data name="ParticleEmitter_Seed" xml:space="preserve">
+    <value>Зерно</value>
+  </data>
+  <data name="ParticleEmitter_SizeRandom" xml:space="preserve">
+    <value>Случайность размера</value>
+  </data>
+  <data name="ParticleEmitter_SpeedRandom" xml:space="preserve">
+    <value>Случайность скорости</value>
+  </data>
+  <data name="ParticleEmitter_Spread" xml:space="preserve">
+    <value>Разброс</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceScale" xml:space="preserve">
+    <value>Масштаб турбулентности</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceSpeed" xml:space="preserve">
+    <value>Скорость турбулентности</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceStrength" xml:space="preserve">
+    <value>Сила турбулентности</value>
+  </data>
+  <data name="ParticleEmitter_UseEndColor" xml:space="preserve">
+    <value>Использовать конечный цвет</value>
+  </data>
+  <data name="ParticleEmitter_VelocityGroup" xml:space="preserve">
+    <value>Скорость</value>
+  </data>
+  <data name="ParticleEmitter_VisualGroup" xml:space="preserve">
+    <value>Внешний вид</value>
+  </data>
+  <data name="PartsSplitEffect" xml:space="preserve">
+    <value>Разделить по частям</value>
+  </data>
+  <data name="PathFollowEffect" xml:space="preserve">
+    <value>Следование по контуру</value>
+  </data>
+  <data name="PathFollowEffect_FollowRotation" xml:space="preserve">
+    <value>Следовать повороту</value>
+  </data>
+  <data name="PathFollowEffect_Geometry" xml:space="preserve">
+    <value>Геометрия</value>
+  </data>
+  <data name="PathFollowEffect_Progress" xml:space="preserve">
+    <value>Ход</value>
+  </data>
+  <data name="RectShape" xml:space="preserve">
+    <value>Прямоугольник</value>
+  </data>
+  <data name="Rotation3DTransform" xml:space="preserve">
+    <value>Поворот 3D</value>
+  </data>
+  <data name="Rotation3DTransform_CenterZ" xml:space="preserve">
+    <value>Центр по Z</value>
+  </data>
+  <data name="Rotation3DTransform_RotationX" xml:space="preserve">
+    <value>Поворот по X</value>
+  </data>
+  <data name="Rotation3DTransform_RotationY" xml:space="preserve">
+    <value>Поворот по Y</value>
+  </data>
+  <data name="Rotation3DTransform_RotationZ" xml:space="preserve">
+    <value>Поворот по Z</value>
+  </data>
+  <data name="RoundedRectShape" xml:space="preserve">
+    <value>Скруглённый прямоугольник</value>
+  </data>
+  <data name="RoundedRectShape_CornerRadius" xml:space="preserve">
+    <value>Радиус скругления</value>
+  </data>
+  <data name="Saturate" xml:space="preserve">
+    <value>Насыщение</value>
+  </data>
+  <data name="ScaleTransform_ScaleX" xml:space="preserve">
+    <value>Масштаб по X</value>
+  </data>
+  <data name="ScaleTransform_ScaleY" xml:space="preserve">
+    <value>Масштаб по Y</value>
+  </data>
+  <data name="ScaleTransform_ScaleXY" xml:space="preserve">
+    <value>Масштаб по XY</value>
+  </data>
+  <data name="ShakeEffect" xml:space="preserve">
+    <value>Тряска</value>
+  </data>
+  <data name="ShakeEffect_StrengthX" xml:space="preserve">
+    <value>Сила по X</value>
+  </data>
+  <data name="ShakeEffect_StrengthY" xml:space="preserve">
+    <value>Сила по Y</value>
+  </data>
+  <data name="Fill" xml:space="preserve">
+    <value>Заливка</value>
+  </data>
+  <data name="SkewTransform" xml:space="preserve">
+    <value>Наклон</value>
+  </data>
+  <data name="SkewTransform_SkewX" xml:space="preserve">
+    <value>Наклон по X</value>
+  </data>
+  <data name="SkewTransform_SkewY" xml:space="preserve">
+    <value>Наклон по Y</value>
+  </data>
+  <data name="SourceBackdrop" xml:space="preserve">
+    <value>Подложка</value>
+  </data>
+  <data name="SourceBackdrop_Clear" xml:space="preserve">
+    <value>Очищать буфер</value>
+  </data>
+  <data name="SourceImage" xml:space="preserve">
+    <value>Изображение</value>
+  </data>
+  <data name="SourceVideo" xml:space="preserve">
+    <value>Видео</value>
+  </data>
+  <data name="SourceVideo_IsLoop" xml:space="preserve">
+    <value>Цикл</value>
+  </data>
+  <data name="SourceVideo_Deinterlace" xml:space="preserve">
+    <value>Деинтерлейсинг</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceFieldOrder" xml:space="preserve">
+    <value>Порядок полей</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceMethod" xml:space="preserve">
+    <value>Метод</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceFrameRate" xml:space="preserve">
+    <value>Частота кадров</value>
+  </data>
+  <data name="VideoDeinterlace_Off" xml:space="preserve">
+    <value>Выкл.</value>
+  </data>
+  <data name="VideoDeinterlace_Auto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="VideoDeinterlace_On" xml:space="preserve">
+    <value>Вкл.</value>
+  </data>
+  <data name="VideoDeinterlace_TopFieldFirst" xml:space="preserve">
+    <value>Верхнее поле первым (TFF)</value>
+  </data>
+  <data name="VideoDeinterlace_BottomFieldFirst" xml:space="preserve">
+    <value>Нижнее поле первым (BFF)</value>
+  </data>
+  <data name="VideoDeinterlace_Bwdif" xml:space="preserve">
+    <value>BWDIF</value>
+  </data>
+  <data name="VideoDeinterlace_Yadif" xml:space="preserve">
+    <value>YADIF</value>
+  </data>
+  <data name="VideoDeinterlace_Frame" xml:space="preserve">
+    <value>Кадр (1×)</value>
+  </data>
+  <data name="VideoDeinterlace_Field" xml:space="preserve">
+    <value>Поле (2×)</value>
+  </data>
+  <data name="VideoDeinterlace_Progressive" xml:space="preserve">
+    <value>Прогрессивная</value>
+  </data>
+  <data name="VideoDeinterlace_Mixed" xml:space="preserve">
+    <value>Смешанная развёртка</value>
+  </data>
+  <data name="VideoDeinterlace_ProgressiveNoProcessing" xml:space="preserve">
+    <value>Прогрессивная · деинтерлейсинг не нужен</value>
+  </data>
+  <data name="VideoDeinterlace_Automatic" xml:space="preserve">
+    <value>Проверка каждого кадра</value>
+  </data>
+  <data name="VideoDeinterlace_Applied" xml:space="preserve">
+    <value>Деинтерлейсинг применён</value>
+  </data>
+  <data name="VideoDeinterlace_Unsupported" xml:space="preserve">
+    <value>Декодер не поддерживает деинтерлейсинг</value>
+  </data>
+  <data name="SourceVideo_TransferInterpretation" xml:space="preserve">
+    <value>Передаточная кривая</value>
+  </data>
+  <data name="VideoTransfer_Auto" xml:space="preserve">
+    <value>Авто (по тегам)</value>
+  </data>
+  <data name="VideoTransfer_QuickTime" xml:space="preserve">
+    <value>QuickTime</value>
+  </data>
+  <data name="VideoTransfer_Bt1886" xml:space="preserve">
+    <value>BT.1886</value>
+  </data>
+  <data name="VideoTransfer_Srgb" xml:space="preserve">
+    <value>sRGB</value>
+  </data>
+  <data name="VideoTransfer_Bt709Scene" xml:space="preserve">
+    <value>BT.709 (сцена)</value>
+  </data>
+  <data name="SourceVideo_OffsetPosition" xml:space="preserve">
+    <value>Смещение позиции</value>
+  </data>
+  <data name="SplitEffect" xml:space="preserve">
+    <value>Разделить поровну</value>
+  </data>
+  <data name="SplitEffect_HorizontalDivisions" xml:space="preserve">
+    <value>Делений по горизонтали</value>
+  </data>
+  <data name="SplitEffect_HorizontalSpacing" xml:space="preserve">
+    <value>Интервал по горизонтали</value>
+  </data>
+  <data name="SplitEffect_VerticalDivisions" xml:space="preserve">
+    <value>Делений по вертикали</value>
+  </data>
+  <data name="SplitEffect_VerticalSpacing" xml:space="preserve">
+    <value>Интервал по вертикали</value>
+  </data>
+  <data name="RepeatEffect" xml:space="preserve">
+    <value>Повтор</value>
+  </data>
+  <data name="RepeatEffect_Columns" xml:space="preserve">
+    <value>Столбцы</value>
+  </data>
+  <data name="RepeatEffect_Rows" xml:space="preserve">
+    <value>Строки</value>
+  </data>
+  <data name="RepeatEffect_Spacing" xml:space="preserve">
+    <value>Интервал</value>
+  </data>
+  <data name="RepeatEffect_Spacing_Description" xml:space="preserve">
+    <value>Промежуток между копиями. При 0 они соприкасаются.</value>
+  </data>
+  <data name="RepeatEffect_Offset_Description" xml:space="preserve">
+    <value>Сдвигает копии внутри сетки. Копия, вышедшая с одного конца, возвращается с другого, поэтому анимация этого значения создаёт бесконечную прокрутку.</value>
+  </data>
+  <data name="RepeatEffect_Mirror" xml:space="preserve">
+    <value>Зеркало</value>
+  </data>
+  <data name="RepeatEffectMirror_None" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="RepeatEffectMirror_Columns" xml:space="preserve">
+    <value>Через столбец</value>
+  </data>
+  <data name="RepeatEffectMirror_Rows" xml:space="preserve">
+    <value>Через строку</value>
+  </data>
+  <data name="RepeatEffectMirror_Both" xml:space="preserve">
+    <value>Оба</value>
+  </data>
+  <data name="TextAlignment_Center" xml:space="preserve">
+    <value>По центру</value>
+  </data>
+  <data name="TextAlignment_Left" xml:space="preserve">
+    <value>По левому краю</value>
+  </data>
+  <data name="TextAlignment_Right" xml:space="preserve">
+    <value>По правому краю</value>
+  </data>
+  <data name="TextBlock" xml:space="preserve">
+    <value>Текст</value>
+  </data>
+  <data name="TextBlock_FontFamily" xml:space="preserve">
+    <value>Семейство шрифта</value>
+  </data>
+  <data name="TextBlock_FontStyle" xml:space="preserve">
+    <value>Начертание шрифта</value>
+  </data>
+  <data name="TextBlock_FontWeight" xml:space="preserve">
+    <value>Насыщенность шрифта</value>
+  </data>
+  <data name="TextBlock_Size" xml:space="preserve">
+    <value>Размер</value>
+  </data>
+  <data name="TextBlock_Spacing" xml:space="preserve">
+    <value>Межсимвольный интервал</value>
+  </data>
+  <data name="TextBlock_SplitByCharacters" xml:space="preserve">
+    <value>Разделить по символам</value>
+  </data>
+  <data name="TextBlock_Text" xml:space="preserve">
+    <value>Текст</value>
+  </data>
+  <data name="TextBlock_TextAlignment" xml:space="preserve">
+    <value>Выравнивание текста</value>
+  </data>
+  <data name="Threshold" xml:space="preserve">
+    <value>Порог</value>
+  </data>
+  <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
+    <value>Режим интерполяции растра</value>
+  </data>
+  <data name="TranslateTransform" xml:space="preserve">
+    <value>Перемещение</value>
+  </data>
+  <data name="TranslateTransform_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="TranslateTransform_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="ArcSegment" xml:space="preserve">
+    <value>Эллиптическая дуга</value>
+  </data>
+  <data name="ArcSegment_IsLargeArc" xml:space="preserve">
+    <value>Большая дуга</value>
+  </data>
+  <data name="ArcSegment_Point" xml:space="preserve">
+    <value>Точка</value>
+  </data>
+  <data name="ArcSegment_RotationAngle" xml:space="preserve">
+    <value>Угол поворота</value>
+  </data>
+  <data name="ArcSegment_SweepClockwise" xml:space="preserve">
+    <value>По часовой стрелке</value>
+  </data>
+  <data name="BasicMaterial" xml:space="preserve">
+    <value>Базовый материал</value>
+  </data>
+  <data name="BasicMaterial_AmbientColor" xml:space="preserve">
+    <value>Цвет окружающего света</value>
+  </data>
+  <data name="BasicMaterial_DiffuseColor" xml:space="preserve">
+    <value>Диффузный цвет</value>
+  </data>
+  <data name="BasicMaterial_DiffuseMap" xml:space="preserve">
+    <value>Диффузная карта</value>
+  </data>
+  <data name="BasicMaterial_Shininess" xml:space="preserve">
+    <value>Глянцевитость</value>
+  </data>
+  <data name="BasicMaterial_SpecularColor" xml:space="preserve">
+    <value>Зеркальный цвет</value>
+  </data>
+  <data name="Camera3D_FarPlane" xml:space="preserve">
+    <value>Дальняя плоскость</value>
+  </data>
+  <data name="Camera3D_NearPlane" xml:space="preserve">
+    <value>Ближняя плоскость</value>
+  </data>
+  <data name="Camera3D_Up" xml:space="preserve">
+    <value>Вверх</value>
+  </data>
+  <data name="ConicGradientBrush" xml:space="preserve">
+    <value>Конический градиент</value>
+  </data>
+  <data name="ConicGradientBrush_Center" xml:space="preserve">
+    <value>Центр</value>
+  </data>
+  <data name="ConicSegment" xml:space="preserve">
+    <value>Конус</value>
+  </data>
+  <data name="ConicSegment_ControlPoint" xml:space="preserve">
+    <value>Контрольная точка</value>
+  </data>
+  <data name="ConicSegment_Weight" xml:space="preserve">
+    <value>Вес</value>
+  </data>
+  <data name="Cube3D" xml:space="preserve">
+    <value>Куб</value>
+  </data>
+  <data name="CubeMesh" xml:space="preserve">
+    <value>Меш куба</value>
+  </data>
+  <data name="CubicBezierSegment" xml:space="preserve">
+    <value>Кубическая кривая Безье</value>
+  </data>
+  <data name="CubicBezierSegment_ControlPoint1" xml:space="preserve">
+    <value>Контрольная точка 1</value>
+  </data>
+  <data name="CubicBezierSegment_ControlPoint2" xml:space="preserve">
+    <value>Контрольная точка 2</value>
+  </data>
+  <data name="DirectionalLight3D" xml:space="preserve">
+    <value>Направленный свет</value>
+  </data>
+  <data name="DirectionalLight3D_ShadowDistance" xml:space="preserve">
+    <value>Дальность теней</value>
+  </data>
+  <data name="DirectionalLight3D_ShadowMapSize" xml:space="preserve">
+    <value>Размер карты теней</value>
+  </data>
+  <data name="DrawableTextureSource" xml:space="preserve">
+    <value>Текстура объекта отрисовки</value>
+  </data>
+  <data name="DrawableTextureSource_TextureHeight" xml:space="preserve">
+    <value>Высота текстуры</value>
+  </data>
+  <data name="DrawableTextureSource_TextureWidth" xml:space="preserve">
+    <value>Ширина текстуры</value>
+  </data>
+  <data name="DrawableTextureSource_TextureSize" xml:space="preserve">
+    <value>Размер текстуры</value>
+  </data>
+  <data name="EllipseGeometry" xml:space="preserve">
+    <value>Эллипс</value>
+  </data>
+  <data name="Geometry_FillType" xml:space="preserve">
+    <value>Тип заливки</value>
+  </data>
+  <data name="GradientBrush_GradientStops" xml:space="preserve">
+    <value>Опорные точки</value>
+  </data>
+  <data name="GradientBrush_SpreadMethod" xml:space="preserve">
+    <value>Метод распространения</value>
+  </data>
+  <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
+    <value>Интерполяция</value>
+  </data>
+  <data name="GradientBrush_InterpolatePremultiplied" xml:space="preserve">
+    <value>Интерполировать с предумножением</value>
+  </data>
+  <data name="GradientInterpolationSpace_LinearSrgb" xml:space="preserve">
+    <value>Линейный sRGB</value>
+  </data>
+  <data name="GradientInterpolationSpace_Srgb" xml:space="preserve">
+    <value>sRGB</value>
+  </data>
+  <data name="GradientInterpolationSpace_Oklab" xml:space="preserve">
+    <value>OKLab</value>
+  </data>
+  <data name="Children" xml:space="preserve">
+    <value>Дочерние</value>
+  </data>
+  <data name="ImageTextureSource" xml:space="preserve">
+    <value>Текстура изображения</value>
+  </data>
+  <data name="Light3D_CastsShadow" xml:space="preserve">
+    <value>Отбрасывает тень</value>
+  </data>
+  <data name="Light3D_Intensity" xml:space="preserve">
+    <value>Интенсивность</value>
+  </data>
+  <data name="Light3D_ShadowBias" xml:space="preserve">
+    <value>Смещение тени</value>
+  </data>
+  <data name="Light3D_ShadowNormalBias" xml:space="preserve">
+    <value>Смещение нормали тени</value>
+  </data>
+  <data name="Light3D_ShadowStrength" xml:space="preserve">
+    <value>Сила тени</value>
+  </data>
+  <data name="LineSegment" xml:space="preserve">
+    <value>Линия</value>
+  </data>
+  <data name="LineSegment_Point" xml:space="preserve">
+    <value>Точка</value>
+  </data>
+  <data name="LinearGradientBrush" xml:space="preserve">
+    <value>Линейный градиент</value>
+  </data>
+  <data name="LinearGradientBrush_StartPoint" xml:space="preserve">
+    <value>Начальная точка</value>
+  </data>
+  <data name="MeshObject3D" xml:space="preserve">
+    <value>Объект-меш</value>
+  </data>
+  <data name="MeshObject3D_Mesh" xml:space="preserve">
+    <value>Меш</value>
+  </data>
+  <data name="Model3D" xml:space="preserve">
+    <value>Модель</value>
+  </data>
+  <data name="ModelMesh" xml:space="preserve">
+    <value>Меш модели</value>
+  </data>
+  <data name="ModelMesh_Indices" xml:space="preserve">
+    <value>Индексы</value>
+  </data>
+  <data name="ModelMesh_Vertices" xml:space="preserve">
+    <value>Вершины</value>
+  </data>
+  <data name="Object3D_CastShadows" xml:space="preserve">
+    <value>Отбрасывать тени</value>
+  </data>
+  <data name="Object3D_Material" xml:space="preserve">
+    <value>Материал</value>
+  </data>
+  <data name="Object3D_ReceiveShadows" xml:space="preserve">
+    <value>Принимать тени</value>
+  </data>
+  <data name="OrthographicCamera" xml:space="preserve">
+    <value>Ортографическая камера</value>
+  </data>
+  <data name="PBRMaterial" xml:space="preserve">
+    <value>PBR-материал</value>
+  </data>
+  <data name="PBRMaterial_AOMap" xml:space="preserve">
+    <value>Карта AO</value>
+  </data>
+  <data name="PBRMaterial_Albedo" xml:space="preserve">
+    <value>Альбедо</value>
+  </data>
+  <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
+    <value>Карта альбедо</value>
+  </data>
+  <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
+    <value>Окружающая окклюзия</value>
+  </data>
+  <data name="PBRMaterial_Emissive" xml:space="preserve">
+    <value>Свечение</value>
+  </data>
+  <data name="PBRMaterial_EmissiveIntensity" xml:space="preserve">
+    <value>Интенсивность свечения</value>
+  </data>
+  <data name="PBRMaterial_EmissiveMap" xml:space="preserve">
+    <value>Карта свечения</value>
+  </data>
+  <data name="PBRMaterial_Metallic" xml:space="preserve">
+    <value>Металличность</value>
+  </data>
+  <data name="PBRMaterial_MetallicRoughnessMap" xml:space="preserve">
+    <value>Карта металличности/шероховатости</value>
+  </data>
+  <data name="PBRMaterial_NormalMap" xml:space="preserve">
+    <value>Карта нормалей</value>
+  </data>
+  <data name="PBRMaterial_NormalMapStrength" xml:space="preserve">
+    <value>Сила карты нормалей</value>
+  </data>
+  <data name="PBRMaterial_Roughness" xml:space="preserve">
+    <value>Шероховатость</value>
+  </data>
+  <data name="PathFigure" xml:space="preserve">
+    <value>Фигура</value>
+  </data>
+  <data name="PathFigure_IsClosed" xml:space="preserve">
+    <value>Замкнута</value>
+  </data>
+  <data name="PathFigure_StartPoint" xml:space="preserve">
+    <value>Начальная точка</value>
+  </data>
+  <data name="PathGeometry" xml:space="preserve">
+    <value>Геометрия</value>
+  </data>
+  <data name="Pen_DashArray" xml:space="preserve">
+    <value>Штрихи и промежутки</value>
+  </data>
+  <data name="Pen_DashOffset" xml:space="preserve">
+    <value>Смещение штриха</value>
+  </data>
+  <data name="Pen_MiterLimit" xml:space="preserve">
+    <value>Предел острого угла</value>
+  </data>
+  <data name="Pen_StrokeAlignment" xml:space="preserve">
+    <value>Расположение</value>
+  </data>
+  <data name="Pen_StrokeOrder" xml:space="preserve">
+    <value>Порядок обводки</value>
+  </data>
+  <data name="Pen_StrokeCap" xml:space="preserve">
+    <value>Стиль концов</value>
+  </data>
+  <data name="Pen_StrokeJoin" xml:space="preserve">
+    <value>Стиль соединений</value>
+  </data>
+  <data name="Pen_Thickness" xml:space="preserve">
+    <value>Толщина</value>
+  </data>
+  <data name="Pen_TrimEnd" xml:space="preserve">
+    <value>Обрезка конца</value>
+  </data>
+  <data name="Pen_TrimOffset" xml:space="preserve">
+    <value>Смещение обрезки</value>
+  </data>
+  <data name="Pen_TrimStart" xml:space="preserve">
+    <value>Обрезка начала</value>
+  </data>
+  <data name="Pen_Offset" xml:space="preserve">
+    <value>Смещение</value>
+  </data>
+  <data name="PerlinNoiseBrush" xml:space="preserve">
+    <value>Шум Перлина</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
+    <value>Базовая частота по X</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
+    <value>Базовая частота по Y</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
+    <value>Базовая частота</value>
+  </data>
+  <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
+    <value>Октавы</value>
+  </data>
+  <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
+    <value>Тип шума</value>
+  </data>
+  <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
+    <value>Зерно</value>
+  </data>
+  <data name="PerspectiveCamera" xml:space="preserve">
+    <value>Перспективная камера</value>
+  </data>
+  <data name="PerspectiveCamera_FieldOfView" xml:space="preserve">
+    <value>Угол обзора</value>
+  </data>
+  <data name="Plane3D" xml:space="preserve">
+    <value>Плоскость</value>
+  </data>
+  <data name="Plane3D_HeightSegments" xml:space="preserve">
+    <value>Сегментов по высоте</value>
+  </data>
+  <data name="Plane3D_WidthSegments" xml:space="preserve">
+    <value>Сегментов по ширине</value>
+  </data>
+  <data name="PlaneMesh" xml:space="preserve">
+    <value>Меш плоскости</value>
+  </data>
+  <data name="PlaneMesh_HeightSegments" xml:space="preserve">
+    <value>Сегментов по высоте</value>
+  </data>
+  <data name="PlaneMesh_WidthSegments" xml:space="preserve">
+    <value>Сегментов по ширине</value>
+  </data>
+  <data name="PointLight3D" xml:space="preserve">
+    <value>Точечный свет</value>
+  </data>
+  <data name="PointLight3D_ConstantAttenuation" xml:space="preserve">
+    <value>Постоянное затухание</value>
+  </data>
+  <data name="PointLight3D_LinearAttenuation" xml:space="preserve">
+    <value>Линейное затухание</value>
+  </data>
+  <data name="PointLight3D_QuadraticAttenuation" xml:space="preserve">
+    <value>Квадратичное затухание</value>
+  </data>
+  <data name="PointLight3D_Range" xml:space="preserve">
+    <value>Дальность</value>
+  </data>
+  <data name="QuadraticBezierSegment" xml:space="preserve">
+    <value>Квадратичная кривая Безье</value>
+  </data>
+  <data name="QuadraticBezierSegment_ControlPoint" xml:space="preserve">
+    <value>Контрольная точка</value>
+  </data>
+  <data name="RadialGradientBrush" xml:space="preserve">
+    <value>Радиальный градиент</value>
+  </data>
+  <data name="RadialGradientBrush_Center" xml:space="preserve">
+    <value>Центр</value>
+  </data>
+  <data name="RadialGradientBrush_GradientOrigin" xml:space="preserve">
+    <value>Начало градиента</value>
+  </data>
+  <data name="RectGeometry" xml:space="preserve">
+    <value>Прямоугольник</value>
+  </data>
+  <data name="RoundedRectGeometry" xml:space="preserve">
+    <value>Скруглённый прямоугольник</value>
+  </data>
+  <data name="RoundedRectGeometry_CornerRadius" xml:space="preserve">
+    <value>Радиус скругления</value>
+  </data>
+  <data name="Scene3D" xml:space="preserve">
+    <value>3D-сцена</value>
+  </data>
+  <data name="LibraryGroup3D" xml:space="preserve">
+    <value>3D (экспериментально)</value>
+  </data>
+  <data name="Scene3D_AmbientColor" xml:space="preserve">
+    <value>Цвет окружающего света</value>
+  </data>
+  <data name="Scene3D_AmbientIntensity" xml:space="preserve">
+    <value>Интенсивность окружающего света</value>
+  </data>
+  <data name="Scene3D_BackgroundColor" xml:space="preserve">
+    <value>Цвет фона</value>
+  </data>
+  <data name="Scene3D_Skybox" xml:space="preserve">
+    <value>Скайбокс</value>
+  </data>
+  <data name="Skybox3D_Tint" xml:space="preserve">
+    <value>Оттенок</value>
+  </data>
+  <data name="Skybox3D_Intensity" xml:space="preserve">
+    <value>Интенсивность</value>
+  </data>
+  <data name="EquirectangularSkybox" xml:space="preserve">
+    <value>Эквидистантный скайбокс</value>
+  </data>
+  <data name="EquirectangularSkybox_Texture" xml:space="preserve">
+    <value>Текстура панорамы</value>
+  </data>
+  <data name="CubemapSkybox" xml:space="preserve">
+    <value>Кубический скайбокс</value>
+  </data>
+  <data name="CubemapSkybox_PositiveX" xml:space="preserve">
+    <value>Грань +X</value>
+  </data>
+  <data name="CubemapSkybox_NegativeX" xml:space="preserve">
+    <value>Грань −X</value>
+  </data>
+  <data name="CubemapSkybox_PositiveY" xml:space="preserve">
+    <value>Грань +Y</value>
+  </data>
+  <data name="CubemapSkybox_NegativeY" xml:space="preserve">
+    <value>Грань −Y</value>
+  </data>
+  <data name="CubemapSkybox_PositiveZ" xml:space="preserve">
+    <value>Грань +Z</value>
+  </data>
+  <data name="CubemapSkybox_NegativeZ" xml:space="preserve">
+    <value>Грань −Z</value>
+  </data>
+  <data name="ProceduralSkybox" xml:space="preserve">
+    <value>Процедурный скайбокс</value>
+  </data>
+  <data name="ProceduralSkybox_SkyColor" xml:space="preserve">
+    <value>Цвет неба</value>
+  </data>
+  <data name="ProceduralSkybox_HorizonColor" xml:space="preserve">
+    <value>Цвет горизонта</value>
+  </data>
+  <data name="ProceduralSkybox_GroundColor" xml:space="preserve">
+    <value>Цвет земли</value>
+  </data>
+  <data name="ProceduralSkybox_HorizonExponent" xml:space="preserve">
+    <value>Показатель горизонта</value>
+  </data>
+  <data name="ProceduralSkybox_SunDirection" xml:space="preserve">
+    <value>Направление солнца</value>
+  </data>
+  <data name="ProceduralSkybox_SunColor" xml:space="preserve">
+    <value>Цвет солнца</value>
+  </data>
+  <data name="ProceduralSkybox_SunSize" xml:space="preserve">
+    <value>Угловой радиус солнца</value>
+  </data>
+  <data name="ProceduralSkybox_SunIntensity" xml:space="preserve">
+    <value>Интенсивность солнца</value>
+  </data>
+  <data name="Scene3D_Camera" xml:space="preserve">
+    <value>Камера</value>
+  </data>
+  <data name="Scene3D_Lights" xml:space="preserve">
+    <value>Источники света</value>
+  </data>
+  <data name="Scene3D_Objects" xml:space="preserve">
+    <value>Объекты</value>
+  </data>
+  <data name="Scene3D_RenderHeight" xml:space="preserve">
+    <value>Высота рендеринга</value>
+  </data>
+  <data name="Scene3D_RenderWidth" xml:space="preserve">
+    <value>Ширина рендеринга</value>
+  </data>
+  <data name="Scene3D_RenderSize" xml:space="preserve">
+    <value>Размер рендеринга</value>
+  </data>
+  <data name="Scene3D_AntiAliasing" xml:space="preserve">
+    <value>Сглаживание</value>
+  </data>
+  <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
+    <value>Сглаживает края 3D-объектов. Чем больше выборок, тем глаже, но тем больше расходуется памяти GPU и времени.</value>
+  </data>
+  <data name="AntiAliasingMode_Off" xml:space="preserve">
+    <value>Выкл.</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa2x" xml:space="preserve">
+    <value>2x</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa4x" xml:space="preserve">
+    <value>4x</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa8x" xml:space="preserve">
+    <value>8x</value>
+  </data>
+  <data name="SolidColorBrush" xml:space="preserve">
+    <value>Сплошной</value>
+  </data>
+  <data name="Sphere3D" xml:space="preserve">
+    <value>Сфера</value>
+  </data>
+  <data name="Sphere3D_Rings" xml:space="preserve">
+    <value>Кольца</value>
+  </data>
+  <data name="Sphere3D_Segments" xml:space="preserve">
+    <value>Сегменты</value>
+  </data>
+  <data name="SphereMesh" xml:space="preserve">
+    <value>Меш сферы</value>
+  </data>
+  <data name="SphereMesh_Rings" xml:space="preserve">
+    <value>Кольца</value>
+  </data>
+  <data name="SphereMesh_Segments" xml:space="preserve">
+    <value>Сегменты</value>
+  </data>
+  <data name="Cylinder3D" xml:space="preserve">
+    <value>Цилиндр</value>
+  </data>
+  <data name="CylinderMesh" xml:space="preserve">
+    <value>Меш цилиндра</value>
+  </data>
+  <data name="Cone3D" xml:space="preserve">
+    <value>Конус</value>
+  </data>
+  <data name="ConeMesh" xml:space="preserve">
+    <value>Меш конуса</value>
+  </data>
+  <data name="Torus3D" xml:space="preserve">
+    <value>Тор</value>
+  </data>
+  <data name="TorusMesh" xml:space="preserve">
+    <value>Меш тора</value>
+  </data>
+  <data name="Capsule3D" xml:space="preserve">
+    <value>Капсула</value>
+  </data>
+  <data name="CapsuleMesh" xml:space="preserve">
+    <value>Меш капсулы</value>
+  </data>
+  <data name="SpotLight3D" xml:space="preserve">
+    <value>Прожектор</value>
+  </data>
+  <data name="SpotLight3D_ConstantAttenuation" xml:space="preserve">
+    <value>Постоянное затухание</value>
+  </data>
+  <data name="SpotLight3D_InnerConeAngle" xml:space="preserve">
+    <value>Внутренний угол конуса</value>
+  </data>
+  <data name="SpotLight3D_LinearAttenuation" xml:space="preserve">
+    <value>Линейное затухание</value>
+  </data>
+  <data name="SpotLight3D_OuterConeAngle" xml:space="preserve">
+    <value>Внешний угол конуса</value>
+  </data>
+  <data name="SpotLight3D_QuadraticAttenuation" xml:space="preserve">
+    <value>Квадратичное затухание</value>
+  </data>
+  <data name="SpotLight3D_Range" xml:space="preserve">
+    <value>Дальность</value>
+  </data>
+  <data name="StrokeAlignment_Center" xml:space="preserve">
+    <value>По центру</value>
+  </data>
+  <data name="StrokeAlignment_Inside" xml:space="preserve">
+    <value>Внутри</value>
+  </data>
+  <data name="StrokeAlignment_Outside" xml:space="preserve">
+    <value>Снаружи</value>
+  </data>
+  <data name="StrokeOrder_AboveFill" xml:space="preserve">
+    <value>Над заливкой</value>
+  </data>
+  <data name="StrokeOrder_BelowFill" xml:space="preserve">
+    <value>Под заливкой</value>
+  </data>
+  <data name="StrokeCap_Flat" xml:space="preserve">
+    <value>Плоский</value>
+  </data>
+  <data name="StrokeCap_Round" xml:space="preserve">
+    <value>Скруглённый</value>
+  </data>
+  <data name="StrokeCap_Square" xml:space="preserve">
+    <value>Квадратный</value>
+  </data>
+  <data name="StrokeJoin_Bevel" xml:space="preserve">
+    <value>Скошенное соединение</value>
+  </data>
+  <data name="StrokeJoin_Miter" xml:space="preserve">
+    <value>Острое соединение</value>
+  </data>
+  <data name="StrokeJoin_Round" xml:space="preserve">
+    <value>Круглое соединение</value>
+  </data>
+  <data name="TileBrush_AlignmentX" xml:space="preserve">
+    <value>Выравнивание по X</value>
+  </data>
+  <data name="TileBrush_AlignmentY" xml:space="preserve">
+    <value>Выравнивание по Y</value>
+  </data>
+  <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
+    <value>Режим интерполяции растра</value>
+  </data>
+  <data name="TileBrush_SourceRect" xml:space="preserve">
+    <value>Источник</value>
+  </data>
+  <data name="TileBrush_DestinationRect" xml:space="preserve">
+    <value>Назначение</value>
+  </data>
+  <data name="TileBrush_Stretch" xml:space="preserve">
+    <value>Растяжение</value>
+  </data>
+  <data name="TileBrush_TileMode" xml:space="preserve">
+    <value>Режим замощения</value>
+  </data>
+  <data name="TransparentMaterial" xml:space="preserve">
+    <value>Прозрачный материал</value>
+  </data>
+  <data name="TransparentMaterial_ColorMap" xml:space="preserve">
+    <value>Карта цвета</value>
+  </data>
+  <data name="TransparentMaterial_IndexOfRefraction" xml:space="preserve">
+    <value>Показатель преломления</value>
+  </data>
+  <data name="TransparentMaterial_Roughness" xml:space="preserve">
+    <value>Шероховатость</value>
+  </data>
+  <data name="UnlitMaterial" xml:space="preserve">
+    <value>Неосвещаемый материал</value>
+  </data>
+  <data name="UnlitMaterial_ColorMap" xml:space="preserve">
+    <value>Карта цвета</value>
+  </data>
+  <data name="DrawableObject3D" xml:space="preserve">
+    <value>2D-объект отрисовки</value>
+  </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>Выдавливание</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>Материал боковых граней</value>
+  </data>
+  <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
+    <value>Показывать 2D-рисунок спереди и сзади</value>
+  </data>
+  <data name="Extrusion3D_ShowPaintOnSides" xml:space="preserve">
+    <value>Показывать цвета краёв 2D на боковых гранях</value>
+  </data>
+  <data name="Extrusion3D_BevelSize" xml:space="preserve">
+    <value>Размер фаски</value>
+  </data>
+  <data name="Extrusion3D_BevelDepth" xml:space="preserve">
+    <value>Глубина фаски</value>
+  </data>
+  <data name="Extrusion3D_BevelProfile" xml:space="preserve">
+    <value>Профиль фаски</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Chamfer" xml:space="preserve">
+    <value>Срез</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
+    <value>Скругление</value>
+  </data>
+  <data name="Extrusion3D_OutlineSource" xml:space="preserve">
+    <value>Источник контура</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Shapes" xml:space="preserve">
+    <value>Фигуры</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Pixels" xml:space="preserve">
+    <value>Пиксели</value>
+  </data>
+  <data name="Amount" xml:space="preserve">
+    <value>Количество</value>
+  </data>
+  <data name="Angle" xml:space="preserve">
+    <value>Угол</value>
+  </data>
+  <data name="Brush" xml:space="preserve">
+    <value>Кисть</value>
+  </data>
+  <data name="CenterX" xml:space="preserve">
+    <value>Центр по X</value>
+  </data>
+  <data name="CenterY" xml:space="preserve">
+    <value>Центр по Y</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>Центр</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Цвет</value>
+  </data>
+  <data name="Depth" xml:space="preserve">
+    <value>Глубина</value>
+  </data>
+  <data name="Direction" xml:space="preserve">
+    <value>Направление</value>
+  </data>
+  <data name="Drawable" xml:space="preserve">
+    <value>Объект отрисовки</value>
+  </data>
+  <data name="DrawableBrushNode" xml:space="preserve">
+    <value>Объект отрисовки как кисть</value>
+  </data>
+  <data name="EndPoint" xml:space="preserve">
+    <value>Конечная точка</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>Группа</value>
+  </data>
+  <data name="Height" xml:space="preserve">
+    <value>Высота</value>
+  </data>
+  <data name="Offset" xml:space="preserve">
+    <value>Смещение</value>
+  </data>
+  <data name="Opacity" xml:space="preserve">
+    <value>Непрозрачность</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>Позиция</value>
+  </data>
+  <data name="Presenter" xml:space="preserve">
+    <value>Презентер</value>
+  </data>
+  <data name="Radius" xml:space="preserve">
+    <value>Радиус</value>
+  </data>
+  <data name="Capped" xml:space="preserve">
+    <value>Закрыть концы</value>
+  </data>
+  <data name="Rings" xml:space="preserve">
+    <value>Кольца</value>
+  </data>
+  <data name="Segments" xml:space="preserve">
+    <value>Сегменты</value>
+  </data>
+  <data name="TubeRadius" xml:space="preserve">
+    <value>Радиус трубки</value>
+  </data>
+  <data name="TubeSegments" xml:space="preserve">
+    <value>Сегменты трубки</value>
+  </data>
+  <data name="Rotation" xml:space="preserve">
+    <value>Поворот</value>
+  </data>
+  <data name="Scale" xml:space="preserve">
+    <value>Масштаб</value>
+  </data>
+  <data name="Script" xml:space="preserve">
+    <value>Скрипт</value>
+  </data>
+  <data name="ShadowOnly" xml:space="preserve">
+    <value>Только тень</value>
+  </data>
+  <data name="Sigma" xml:space="preserve">
+    <value>Сигма</value>
+  </data>
+  <data name="Smoothing" xml:space="preserve">
+    <value>Сглаживание</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Источник</value>
+  </data>
+  <data name="Speed" xml:space="preserve">
+    <value>Скорость</value>
+  </data>
+  <data name="Strength" xml:space="preserve">
+    <value>Сила</value>
+  </data>
+  <data name="Stroke" xml:space="preserve">
+    <value>Обводка</value>
+  </data>
+  <data name="Pen" xml:space="preserve">
+    <value>Перо</value>
+  </data>
+  <data name="StrokeEffect" xml:space="preserve">
+    <value>Контур</value>
+  </data>
+  <data name="Target" xml:space="preserve">
+    <value>Цель</value>
+  </data>
+  <data name="Transform" xml:space="preserve">
+    <value>Трансформация</value>
+  </data>
+  <data name="TransformOrigin" xml:space="preserve">
+    <value>Центр трансформации</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>Ширина</value>
+  </data>
+  <data name="NodeGraphDrawable" xml:space="preserve">
+    <value>Граф узлов (видео)</value>
+  </data>
+  <data name="NodeGraphFilterEffect" xml:space="preserve">
+    <value>Граф узлов (эффект)</value>
+  </data>
+  <data name="SceneDrawable" xml:space="preserve">
+    <value>Ссылка на сцену (видео)</value>
+  </data>
+  <data name="SceneDrawable_ReferencedScene" xml:space="preserve">
+    <value>Связанная сцена</value>
+  </data>
+  <data name="FilterEffect" xml:space="preserve">
+    <value>Эффект-фильтр</value>
+  </data>
+  <data name="AudioVisualizer" xml:space="preserve">
+    <value>Аудиовизуализатор</value>
+  </data>
+  <data name="AudioWaveform" xml:space="preserve">
+    <value>Форма звукового сигнала</value>
+  </data>
+  <data name="AudioSpectrum" xml:space="preserve">
+    <value>Звуковой спектр</value>
+  </data>
+  <data name="AudioSpectrogram" xml:space="preserve">
+    <value>Звуковая спектрограмма</value>
+  </data>
+  <data name="AudioVisualizer_BarCount" xml:space="preserve">
+    <value>Число столбцов</value>
+  </data>
+  <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
+    <value>Окно (секунды)</value>
+  </data>
+  <data name="AudioVisualizer_FftSize" xml:space="preserve">
+    <value>Размер БПФ</value>
+  </data>
+  <data name="AudioVisualizer_FrequencyScale" xml:space="preserve">
+    <value>Шкала частот</value>
+  </data>
+  <data name="AudioVisualizer_FloorDb" xml:space="preserve">
+    <value>Нижний уровень (дБ)</value>
+  </data>
+  <data name="AudioVisualizer_TimeColumns" xml:space="preserve">
+    <value>Столбцы времени</value>
+  </data>
+  <data name="AudioVisualizer_Gain" xml:space="preserve">
+    <value>Усиление</value>
+  </data>
+  <data name="AudioVisualizer_Smoothing" xml:space="preserve">
+    <value>Сглаживание</value>
+  </data>
+  <data name="AudioVisualizer_Shape" xml:space="preserve">
+    <value>Форма</value>
+  </data>
+  <data name="SpectrumShape_Bar" xml:space="preserve">
+    <value>Столбцы</value>
+  </data>
+  <data name="SpectrumShape_Line" xml:space="preserve">
+    <value>Линия</value>
+  </data>
+  <data name="SpectrumShape_FilledArea" xml:space="preserve">
+    <value>Заливка области</value>
+  </data>
+  <data name="SpectrumShape_MirroredBars" xml:space="preserve">
+    <value>Зеркальные столбцы</value>
+  </data>
+  <data name="SpectrumShape_Radial" xml:space="preserve">
+    <value>Радиальный</value>
+  </data>
+  <data name="SpectrumShape_CornerRadius" xml:space="preserve">
+    <value>Радиус скругления</value>
+  </data>
+  <data name="SpectrumShape_Thickness" xml:space="preserve">
+    <value>Толщина</value>
+  </data>
+  <data name="SpectrumShape_Smoothness" xml:space="preserve">
+    <value>Плавность</value>
+  </data>
+  <data name="SpectrumShape_InnerRadius" xml:space="preserve">
+    <value>Внутренний радиус</value>
+  </data>
+  <data name="SpectrumShape_StartAngle" xml:space="preserve">
+    <value>Начальный угол</value>
+  </data>
+  <data name="SpectrumShape_BarWidth" xml:space="preserve">
+    <value>Ширина столбца</value>
+  </data>
+  <data name="SpectrumShape_Direction" xml:space="preserve">
+    <value>Направление</value>
+  </data>
+  <data name="WaveformShape_MinMaxBar" xml:space="preserve">
+    <value>Столбец мин./макс.</value>
+  </data>
+  <data name="WaveformShape_Line" xml:space="preserve">
+    <value>Линия</value>
+  </data>
+  <data name="WaveformShape_FilledMirror" xml:space="preserve">
+    <value>Зеркальная заливка</value>
+  </data>
+  <data name="WaveformShape_FilledEnvelope" xml:space="preserve">
+    <value>Огибающая с заливкой</value>
+  </data>
+  <data name="WaveformShape_Block" xml:space="preserve">
+    <value>Блоки</value>
+  </data>
+  <data name="WaveformShape_Dots" xml:space="preserve">
+    <value>Точки</value>
+  </data>
+  <data name="WaveformShape_Radial" xml:space="preserve">
+    <value>Радиальный</value>
+  </data>
+  <data name="WaveformShape_BlockCount" xml:space="preserve">
+    <value>Число блоков</value>
+  </data>
+  <data name="WaveformShape_BlockGap" xml:space="preserve">
+    <value>Промежуток между блоками</value>
+  </data>
+  <data name="WaveformShape_Mirrored" xml:space="preserve">
+    <value>Зеркально</value>
+  </data>
+  <data name="WaveformShape_Symmetric" xml:space="preserve">
+    <value>Симметрично</value>
+  </data>
+  <data name="WaveformShape_DotRadius" xml:space="preserve">
+    <value>Радиус точки</value>
+  </data>
+  <data name="WaveformShape_DotMode" xml:space="preserve">
+    <value>Режим точек</value>
+  </data>
+  <data name="TransformEffect_ApplyToTarget" xml:space="preserve">
+    <value>Применить к цели</value>
+  </data>
+  <data name="ClipTransition" xml:space="preserve">
+    <value>Переход</value>
+  </data>
+  <data name="ClipTransitionCategory_FadesAndDissolves" xml:space="preserve">
+    <value>Затухания и растворения</value>
+  </data>
+  <data name="ClipTransitionCategory_Wipes" xml:space="preserve">
+    <value>Вытеснения</value>
+  </data>
+  <data name="ClipTransitionCategory_Motion" xml:space="preserve">
+    <value>Движение</value>
+  </data>
+  <data name="ClipTransitionCategory_Stylized" xml:space="preserve">
+    <value>Стилизованные</value>
+  </data>
+  <data name="ClipTransition_Duration" xml:space="preserve">
+    <value>Длительность</value>
+  </data>
+  <data name="ClipTransition_Easing" xml:space="preserve">
+    <value>Плавность</value>
+  </data>
+  <data name="CrossDissolveTransition" xml:space="preserve">
+    <value>Перекрёстное растворение</value>
+  </data>
+  <data name="FadeTransition" xml:space="preserve">
+    <value>Затухание</value>
+  </data>
+  <data name="WipeTransition" xml:space="preserve">
+    <value>Вытеснение</value>
+  </data>
+  <data name="DipToColorTransition" xml:space="preserve">
+    <value>Погружение в цвет</value>
+  </data>
+  <data name="ClipTransitionDirection_LeftToRight" xml:space="preserve">
+    <value>Слева направо</value>
+  </data>
+  <data name="ClipTransitionDirection_RightToLeft" xml:space="preserve">
+    <value>Справа налево</value>
+  </data>
+  <data name="ClipTransitionDirection_TopToBottom" xml:space="preserve">
+    <value>Сверху вниз</value>
+  </data>
+  <data name="ClipTransitionDirection_BottomToTop" xml:space="preserve">
+    <value>Снизу вверх</value>
+  </data>
+  <data name="PushTransition" xml:space="preserve">
+    <value>Выталкивание</value>
+  </data>
+  <data name="SlideTransition" xml:space="preserve">
+    <value>Сдвиг</value>
+  </data>
+  <data name="ZoomTransition" xml:space="preserve">
+    <value>Перекрёстное масштабирование</value>
+  </data>
+  <data name="IrisTransition" xml:space="preserve">
+    <value>Ирис</value>
+  </data>
+  <data name="SplitTransition" xml:space="preserve">
+    <value>Разделение</value>
+  </data>
+  <data name="BlindsTransition" xml:space="preserve">
+    <value>Жалюзи</value>
+  </data>
+  <data name="BlindsTransition_Count" xml:space="preserve">
+    <value>Планки</value>
+  </data>
+  <data name="CheckerboardTransition" xml:space="preserve">
+    <value>Шахматная доска</value>
+  </data>
+  <data name="CheckerboardTransition_Columns" xml:space="preserve">
+    <value>Столбцы</value>
+  </data>
+  <data name="CheckerboardTransition_Rows" xml:space="preserve">
+    <value>Строки</value>
+  </data>
+  <data name="WipeTransition_Shape" xml:space="preserve">
+    <value>Форма</value>
+  </data>
+  <data name="WipeTransition_LinearDirection" xml:space="preserve">
+    <value>Линейное направление</value>
+  </data>
+  <data name="WipeTransition_Clockwise" xml:space="preserve">
+    <value>По часовой стрелке (часовое вытеснение)</value>
+  </data>
+  <data name="WipeTransitionShape_Linear" xml:space="preserve">
+    <value>Линейное</value>
+  </data>
+  <data name="WipeTransitionShape_Box" xml:space="preserve">
+    <value>Прямоугольник</value>
+  </data>
+  <data name="WipeTransitionShape_Diamond" xml:space="preserve">
+    <value>Ромб</value>
+  </data>
+  <data name="WipeTransitionShape_Clock" xml:space="preserve">
+    <value>Часы</value>
+  </data>
+  <data name="IrisTransitionDirection_In" xml:space="preserve">
+    <value>Ирис наружу (открытие)</value>
+  </data>
+  <data name="IrisTransitionDirection_Out" xml:space="preserve">
+    <value>Ирис внутрь (закрытие)</value>
+  </data>
+  <data name="ZoomTransitionDirection_In" xml:space="preserve">
+    <value>Приближение</value>
+  </data>
+  <data name="ZoomTransitionDirection_Out" xml:space="preserve">
+    <value>Отдаление</value>
+  </data>
+  <data name="ZoomBlurTransition" xml:space="preserve">
+    <value>Размытие масштабированием</value>
+  </data>
+  <data name="WhipPanTransition" xml:space="preserve">
+    <value>Резкая панорама</value>
+  </data>
+  <data name="GlitchTransition" xml:space="preserve">
+    <value>Глитч</value>
+  </data>
+  <data name="LightLeakTransition" xml:space="preserve">
+    <value>Засветка плёнки</value>
+  </data>
+  <data name="ClipTransition_Strength" xml:space="preserve">
+    <value>Сила (%)</value>
+  </data>
+  <data name="ClipTransition_Orientation" xml:space="preserve">
+    <value>Ориентация</value>
+  </data>
+  <data name="ClipTransitionOrientation_Horizontal" xml:space="preserve">
+    <value>Горизонтально</value>
+  </data>
+  <data name="ClipTransitionOrientation_Vertical" xml:space="preserve">
+    <value>Вертикально</value>
+  </data>
+  <data name="RadialBlur" xml:space="preserve">
+    <value>Радиальное размытие</value>
+  </data>
+  <data name="RadialBlur_Mode" xml:space="preserve">
+    <value>Режим</value>
+  </data>
+  <data name="RadialBlur_Center" xml:space="preserve">
+    <value>Центр</value>
+  </data>
+  <data name="RadialBlur_Amount" xml:space="preserve">
+    <value>Величина</value>
+  </data>
+  <data name="RadialBlur_Amount_Description" xml:space="preserve">
+    <value>Расширение масштаба в процентах или полный угол вращения в градусах.</value>
+  </data>
+  <data name="RadialBlur_Samples" xml:space="preserve">
+    <value>Выборки</value>
+  </data>
+  <data name="Bokeh" xml:space="preserve">
+    <value>Боке</value>
+  </data>
+  <data name="Bokeh_Shape" xml:space="preserve">
+    <value>Форма диафрагмы</value>
+  </data>
+  <data name="BokehShape_Circle" xml:space="preserve">
+    <value>Круг</value>
+  </data>
+  <data name="BokehShape_Polygon" xml:space="preserve">
+    <value>Многоугольник</value>
+  </data>
+  <data name="Bokeh_Sides" xml:space="preserve">
+    <value>Стороны</value>
+  </data>
+  <data name="Bokeh_Rotation" xml:space="preserve">
+    <value>Поворот</value>
+  </data>
+  <data name="Bokeh_Highlight" xml:space="preserve">
+    <value>Усиление бликов</value>
+  </data>
+  <data name="Bokeh_Highlight_Description" xml:space="preserve">
+    <value>Делает яркие участки ярче до их расплывания, чтобы они выделялись как формы. 100% означает вдвое ярче.</value>
+  </data>
+  <data name="Bokeh_Quality" xml:space="preserve">
+    <value>Качество</value>
+  </data>
+  <data name="Bokeh_Quality_Description" xml:space="preserve">
+    <value>Чем больше выборок, тем чище прорисована форма и тем дольше обработка. Высокое занимает примерно втрое больше времени, чем низкое.</value>
+  </data>
+  <data name="BokehQuality_Low" xml:space="preserve">
+    <value>Низкое</value>
+  </data>
+  <data name="BokehQuality_Medium" xml:space="preserve">
+    <value>Среднее</value>
+  </data>
+  <data name="BokehQuality_High" xml:space="preserve">
+    <value>Высокое</value>
+  </data>
+  <data name="RadialBlurMode_Zoom" xml:space="preserve">
+    <value>Масштабирование</value>
+  </data>
+  <data name="RadialBlurMode_Spin" xml:space="preserve">
+    <value>Вращение</value>
+  </data>
+  <data name="Bloom" xml:space="preserve">
+    <value>Свечение</value>
+  </data>
+  <data name="Bloom_Threshold" xml:space="preserve">
+    <value>Порог</value>
+  </data>
+  <data name="Bloom_SoftKnee" xml:space="preserve">
+    <value>Мягкость (%)</value>
+  </data>
+  <data name="Bloom_SoftKnee_Description" xml:space="preserve">
+    <value>Смягчает порог яркости. 0% оставляет резкую границу; 100% растягивает переход от нуля до удвоенного порога.</value>
+  </data>
+  <data name="Bloom_Radius_Description" xml:space="preserve">
+    <value>Радиус свечения в единицах композиции.</value>
+  </data>
+  <data name="Bloom_Threshold_Description" xml:space="preserve">
+    <value>Яркость для выбора бликов в линейном свете. 1 — опорный белый.</value>
+  </data>
+  <data name="Bloom_Intensity_Description" xml:space="preserve">
+    <value>Множитель силы свечения. 0 отключает свечение; 1 — обычная сила.</value>
+  </data>
+  <data name="Bloom_Intensity" xml:space="preserve">
+    <value>Интенсивность</value>
+  </data>
+  <data name="Bloom_PreserveAlpha" xml:space="preserve">
+    <value>Сохранять альфа-канал</value>
+  </data>
+  <data name="PolarCoordinates" xml:space="preserve">
+    <value>Полярные координаты</value>
+  </data>
+  <data name="PolarCoordinates_Direction" xml:space="preserve">
+    <value>Направление</value>
+  </data>
+  <data name="PolarCoordinates_Amount" xml:space="preserve">
+    <value>Величина</value>
+  </data>
+  <data name="PolarCoordinatesDirection_RectangularToPolar" xml:space="preserve">
+    <value>Из прямоугольных в полярные</value>
+  </data>
+  <data name="PolarCoordinatesDirection_PolarToRectangular" xml:space="preserve">
+    <value>Из полярных в прямоугольные</value>
+  </data>
+  <data name="PolarCoordinates_InnerRadius" xml:space="preserve">
+    <value>Внутренний радиус</value>
+  </data>
+  <data name="PolarCoordinates_Swirl" xml:space="preserve">
+    <value>Вихрь</value>
+  </data>
+  <data name="PolarCoordinates_InvertRadius" xml:space="preserve">
+    <value>Инвертировать радиус</value>
+  </data>
+  <data name="PolarCoordinates_ReverseAngle" xml:space="preserve">
+    <value>Обратить угол</value>
+  </data>
+  <data name="PolarCoordinates_Repeat" xml:space="preserve">
+    <value>Повтор</value>
+  </data>
+  <data name="PolarCoordinates_Mirror" xml:space="preserve">
+    <value>Зеркало</value>
+  </data>
+  <data name="PolarCoordinates_SweepAngle" xml:space="preserve">
+    <value>Угол развёртки</value>
+  </data>
+  <data name="PolarCoordinates_EdgeMode" xml:space="preserve">
+    <value>Режим краёв</value>
+  </data>
+  <data name="PolarCoordinates_ClipToBounds" xml:space="preserve">
+    <value>Обрезать по исходным границам</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Transparent" xml:space="preserve">
+    <value>Прозрачность</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Clamp" xml:space="preserve">
+    <value>Фиксация</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Repeat" xml:space="preserve">
+    <value>Повтор</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Mirror" xml:space="preserve">
+    <value>Зеркало</value>
+  </data>
+  <data name="WaveRefraction" xml:space="preserve">
+    <value>Волновое преломление</value>
+  </data>
+  <data name="WaveRefraction_Amount" xml:space="preserve">
+    <value>Смещение</value>
+  </data>
+  <data name="WaveRefraction_Wavelength" xml:space="preserve">
+    <value>Длина волны</value>
+  </data>
+  <data name="WaveRefraction_Phase" xml:space="preserve">
+    <value>Фаза (градусы)</value>
+  </data>
+  <data name="LightRays" xml:space="preserve">
+    <value>Лучи света</value>
+  </data>
+  <data name="LightRays_Center_Description" xml:space="preserve">
+    <value>Относительно всего входного изображения. Центр можно поместить и за пределами изображения.</value>
+  </data>
+  <data name="LightRays_Length" xml:space="preserve">
+    <value>Длина (%)</value>
+  </data>
+  <data name="LightRays_Length_Description" xml:space="preserve">
+    <value>Вынос наружу относительно расстояния от центра. 100% удваивает это расстояние; 0 отключает лучи.</value>
+  </data>
+  <data name="LightRays_Decay" xml:space="preserve">
+    <value>Затухание (%)</value>
+  </data>
+  <data name="LightRays_Decay_Description" xml:space="preserve">
+    <value>Ослабляет свет вдоль каждого луча. 0% сохраняет ровную силу; чем выше значение, тем быстрее затухание.</value>
+  </data>
+  <data name="TextBlock_WritingMode" xml:space="preserve">
+    <value>Направление письма</value>
+  </data>
+  <data name="WritingMode_HorizontalTb" xml:space="preserve">
+    <value>Горизонтально</value>
+  </data>
+  <data name="WritingMode_VerticalRl" xml:space="preserve">
+    <value>Вертикально</value>
+  </data>
+  <data name="MotionBlur" xml:space="preserve">
+    <value>Размытие в движении</value>
+  </data>
+  <data name="MotionBlur_Description" xml:space="preserve">
+    <value>Сэмплирует этот объект отрисовки, его трансформации, непрозрачность и предыдущие эффекты в заданные моменты времени. Последующие эффекты применяются один раз к усреднённому результату в родительских координатах.</value>
+  </data>
+  <data name="MotionBlur_ShutterAngle" xml:space="preserve">
+    <value>Угол затвора (°)</value>
+  </data>
+  <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
+    <value>Экспозиция относительно одного кадра: 180° — полкадра, 360° — один, 720° — два. Поддерживается до 3600° (10 кадров). 0° отключает временную выборку.</value>
+  </data>
+  <data name="MotionBlur_ShutterPosition" xml:space="preserve">
+    <value>Опорная точка экспозиции</value>
+  </data>
+  <data name="MotionBlur_ShutterPosition_Description" xml:space="preserve">
+    <value>Помещает текущий кадр в начало, середину или конец интервала экспозиции.</value>
+  </data>
+  <data name="MotionBlur_Samples" xml:space="preserve">
+    <value>Выборки</value>
+  </data>
+  <data name="MotionBlur_Samples_Description" xml:space="preserve">
+    <value>От 1 до 64 выборок на экспозицию. Чем их больше, тем меньше пропусков, но выше время рендеринга и расход памяти. 1 рисует только текущий момент.</value>
+  </data>
+  <data name="MotionBlur_SourceMix" xml:space="preserve">
+    <value>Доля исходника (%)</value>
+  </data>
+  <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
+    <value>Подмешивает изображение текущего момента: 0% — только размытие в движении, 100% — только оригинал. Неподвижное содержимое сохраняет свою непрозрачность.</value>
+  </data>
+  <data name="MotionBlur_Center" xml:space="preserve">
+    <value>Центр</value>
+  </data>
+  <data name="MotionBlur_Start" xml:space="preserve">
+    <value>Начало</value>
+  </data>
+  <data name="MotionBlur_End" xml:space="preserve">
+    <value>Конец</value>
+  </data>
+  <data name="Echo" xml:space="preserve">
+    <value>Эхо</value>
+  </data>
+  <data name="Echo_Description" xml:space="preserve">
+    <value>Рисует копии объекта в более ранние или поздние моменты с убывающей непрозрачностью. Последующие эффекты применяются один раз к общему результату.</value>
+  </data>
+  <data name="Echo_Interval" xml:space="preserve">
+    <value>Интервал (с)</value>
+  </data>
+  <data name="Echo_Interval_Description" xml:space="preserve">
+    <value>Время между копиями в секундах. Отрицательные значения берут более ранние моменты, положительные — более поздние, ноль повторяет текущий момент.</value>
+  </data>
+  <data name="Echo_Count" xml:space="preserve">
+    <value>Количество</value>
+  </data>
+  <data name="Echo_Count_Description" xml:space="preserve">
+    <value>Общее число копий, включая текущий момент (от 1 до 64). Чем больше копий, тем больше времени рендеринга и памяти.</value>
+  </data>
+  <data name="Echo_StartingIntensity" xml:space="preserve">
+    <value>Начальная интенсивность</value>
+  </data>
+  <data name="Echo_StartingIntensity_Description" xml:space="preserve">
+    <value>Непрозрачность копии текущего момента. При 0% все копии прозрачны.</value>
+  </data>
+  <data name="Echo_Decay" xml:space="preserve">
+    <value>Затухание</value>
+  </data>
+  <data name="Echo_Decay_Description" xml:space="preserve">
+    <value>Доля непрозрачности, сохраняемая каждой следующей копией. При 0% рисуется только копия текущего момента. При 100% у всех копий одинаковая непрозрачность.</value>
+  </data>
+  <data name="Echo_BlendMode" xml:space="preserve">
+    <value>Режим наложения</value>
+  </data>
+  <data name="Echo_BlendMode_Description" xml:space="preserve">
+    <value>Рисовать самую новую по времени копию сверху или складывать цвета там, где копии перекрываются.</value>
+  </data>
+  <data name="EchoBlendMode_NewestOnTop" xml:space="preserve">
+    <value>Новейшая сверху</value>
+  </data>
+  <data name="EchoBlendMode_Add" xml:space="preserve">
+    <value>Сложение</value>
+  </data>
+  <data name="SteppedMotion" xml:space="preserve">
+    <value>Пошаговое движение</value>
+  </data>
+  <data name="SteppedMotion_Description" xml:space="preserve">
+    <value>Удерживает каждый выбранный кадр до следующего; время отсчитывается от начала элемента.</value>
+  </data>
+  <data name="SteppedMotion_FrameRate" xml:space="preserve">
+    <value>Частота (fps)</value>
+  </data>
+  <data name="SteppedMotion_FrameRate_Description" xml:space="preserve">
+    <value>Число выборок в секунду. Чем ниже значение, тем дольше удерживается каждый кадр. Чтобы менять частоту со временем, используйте ключевые кадры: частота из выражения применяется ко всему времени с начала.</value>
+  </data>
+  <data name="AlphaMode" xml:space="preserve">
+    <value>Режим альфа-канала</value>
+  </data>
+  <data name="AlphaMode_Auto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="AlphaMode_Opaque" xml:space="preserve">
+    <value>Непрозрачный</value>
+  </data>
+  <data name="AlphaMode_Mask" xml:space="preserve">
+    <value>Маска</value>
+  </data>
+  <data name="AlphaMode_Blend" xml:space="preserve">
+    <value>Наложение</value>
+  </data>
+  <data name="UnlitMaterial_AlphaCutoff" xml:space="preserve">
+    <value>Порог альфы</value>
+  </data>
+  <data name="MeshWarp" xml:space="preserve">
+    <value>Деформация сетки</value>
+  </data>
+  <data name="MeshWarp_Rows" xml:space="preserve">
+    <value>Строки</value>
+  </data>
+  <data name="MeshWarp_Columns" xml:space="preserve">
+    <value>Столбцы</value>
+  </data>
+  <data name="MeshWarp_Interpolation" xml:space="preserve">
+    <value>Интерполяция</value>
+  </data>
+  <data name="MeshWarp_Smooth" xml:space="preserve">
+    <value>Плавная</value>
+  </data>
+  <data name="MeshWarp_Mesh" xml:space="preserve">
+    <value>Сетка</value>
+  </data>
+  <data name="MeshWarp_Mesh_Description" xml:space="preserve">
+    <value>Перетаскивайте контрольные точки в предпросмотре. Маркеры показывают всю сетку при любой силе.</value>
+  </data>
+  <data name="MeshWarp_Reset" xml:space="preserve">
+    <value>Сбросить сетку</value>
+  </data>
+  <data name="MeshWarp_Point" xml:space="preserve">
+    <value>Точка сетки {0}, {1}</value>
+  </data>
+  <data name="MeshWarp_EditingPreviewHint" xml:space="preserve">
+    <value>Редактирование точек сетки. Последующие эффекты скрыты в предпросмотре.</value>
+  </data>
+  <data name="CornerPin" xml:space="preserve">
+    <value>Угловая привязка</value>
+  </data>
+  <data name="CornerPin_TopLeft" xml:space="preserve">
+    <value>Вверху слева</value>
+  </data>
+  <data name="CornerPin_TopRight" xml:space="preserve">
+    <value>Вверху справа</value>
+  </data>
+  <data name="CornerPin_BottomRight" xml:space="preserve">
+    <value>Внизу справа</value>
+  </data>
+  <data name="CornerPin_BottomLeft" xml:space="preserve">
+    <value>Внизу слева</value>
+  </data>
+  <data name="CornerPin_EditingPreviewHint" xml:space="preserve">
+    <value>Перетаскивайте углы, чтобы изменить перспективу. Последующие эффекты скрыты в предпросмотре.</value>
+  </data>
+  <data name="Puppet" xml:space="preserve">
+    <value>Марионетка</value>
+  </data>
+  <data name="Puppet_Pins" xml:space="preserve">
+    <value>Булавки</value>
+  </data>
+  <data name="Puppet_Pin" xml:space="preserve">
+    <value>Булавка</value>
+  </data>
+  <data name="Puppet_AddPin" xml:space="preserve">
+    <value>Добавить булавку</value>
+  </data>
+  <data name="Puppet_FinishPlacement" xml:space="preserve">
+    <value>Завершить расстановку</value>
+  </data>
+  <data name="Puppet_PlacementHint" xml:space="preserve">
+    <value>Щёлкайте по изображению, чтобы поставить булавки. Esc — завершить.</value>
+  </data>
+  <data name="Puppet_EditingPreviewHint" xml:space="preserve">
+    <value>Редактирование булавок марионетки. Последующие эффекты скрыты в предпросмотре.</value>
+  </data>
+  <data name="Puppet_PreparingPlacement" xml:space="preserve">
+    <value>Подготовка к расстановке булавок…</value>
+  </data>
+  <data name="Puppet_PlacementUnavailable" xml:space="preserve">
+    <value>В этом кадре нет видимого изображения для расстановки булавок.</value>
+  </data>
+  <data name="Puppet_RemovePin" xml:space="preserve">
+    <value>Удалить выбранную булавку</value>
+  </data>
+  <data name="Puppet_PositionDescription" xml:space="preserve">
+    <value>Координаты относительно изображения. Левый верхний угол — (0, 0), правый нижний — (1, 1).</value>
+  </data>
+  <data name="Puppet_LibraryDescription" xml:space="preserve">
+    <value>Изгибает изображение с помощью булавок, которые можно ставить и двигать (булавка марионетки, инструмент «Марионетка», деформация / puppet pin, puppet tool, deform).</value>
+  </data>
+  <data name="EllipseShape_LibraryDescription" xml:space="preserve">
+    <value>Рисует круг или эллипс, который также может служить маской-матом (эллипс, фигура, сплошной слой, маска, трекинг-маска / ellipse, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="RectShape_LibraryDescription" xml:space="preserve">
+    <value>Рисует прямоугольник, который также может служить маской-матом (прямоугольник, фигура, сплошной слой, маска, трекинг-маска / rectangle, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="RoundedRectShape_LibraryDescription" xml:space="preserve">
+    <value>Рисует скруглённый прямоугольник, который также может служить маской-матом (скруглённый прямоугольник, фигура, сплошной слой, маска, трекинг-маска / rounded rectangle, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="GeometryShape_LibraryDescription" xml:space="preserve">
+    <value>Рисует произвольную фигуру по векторному контуру для оформления или маскирования (векторный контур, произвольная фигура, маска слоя, трекинг-маска / vector path, custom shape, layer mask, track matte).</value>
+  </data>
+  <data name="TextBlock_LibraryDescription" xml:space="preserve">
+    <value>Добавляет в сцену текст с оформлением (заголовок, подпись, субтитры / title, caption, subtitle).</value>
+  </data>
+  <data name="SourceVideo_LibraryDescription" xml:space="preserve">
+    <value>Воспроизводит видеофайл в сцене (видеоклип, футаж / video clip, footage).</value>
+  </data>
+  <data name="SourceImage_LibraryDescription" xml:space="preserve">
+    <value>Показывает неподвижное изображение из файла (статичное изображение, слой-изображение / still image, image layer).</value>
+  </data>
+  <data name="SourceBackdrop_LibraryDescription" xml:space="preserve">
+    <value>Применяет эффекты ко всему, что находится ниже (корректирующий слой / adjustment layer).</value>
+  </data>
+  <data name="Scene3D_LibraryDescription" xml:space="preserve">
+    <value>Рендерит 3D-объекты и источники света через камеру (3D-композиция, 3D-сцена / 3D composition, 3D scene).</value>
+  </data>
+  <data name="Cube3D_LibraryDescription" xml:space="preserve">
+    <value>Добавляет параллелепипед с настраиваемыми шириной, высотой и глубиной (3D-коробка, куб, примитив / 3D box, cube primitive).</value>
+  </data>
+  <data name="Sphere3D_LibraryDescription" xml:space="preserve">
+    <value>Добавляет сферу с настраиваемыми радиусом и детализацией (3D-сфера, примитив сферы / 3D sphere, sphere primitive).</value>
+  </data>
+  <data name="Plane3D_LibraryDescription" xml:space="preserve">
+    <value>Добавляет плоскую прямоугольную поверхность в 3D-пространстве (3D-плоскость, примитив поверхности / 3D plane, surface primitive).</value>
+  </data>
+  <data name="Cylinder3D_LibraryDescription" xml:space="preserve">
+    <value>Добавляет цилиндр с настраиваемыми радиусом и высотой, который можно оставить открытым как трубу (3D-цилиндр, труба, примитив цилиндра / 3D cylinder, tube, cylinder primitive).</value>
+  </data>
+  <data name="Cone3D_LibraryDescription" xml:space="preserve">
+    <value>Добавляет конус с настраиваемыми радиусом и высотой (3D-конус, примитив конуса / 3D cone, cone primitive).</value>
+  </data>
+  <data name="Torus3D_LibraryDescription" xml:space="preserve">
+    <value>Добавляет тор в форме кольца, обращённый к камере, с настраиваемыми радиусами кольца и трубки (3D-тор, кольцо, бублик, примитив / 3D torus, ring, donut primitive).</value>
+  </data>
+  <data name="Capsule3D_LibraryDescription" xml:space="preserve">
+    <value>Добавляет капсулу — цилиндр со скруглёнными концами — с настраиваемыми радиусом и высотой (3D-капсула, таблетка, примитив капсулы / 3D capsule, pill, capsule primitive).</value>
+  </data>
+  <data name="Model3D_LibraryDescription" xml:space="preserve">
+    <value>Загружает в сцену 3D-модель из файла (импорт 3D-модели, импорт меша / 3D model import, mesh import).</value>
+  </data>
+  <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
+    <value>Помещает 2D-содержимое на плоскую карточку в 3D-сцене (3D-слой, плоскость с изображением, 2.5D / 3D layer, image plane, 2.5D).</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>Выдавливает контур предшествующих 2D-фигур и текста в объёмное тело (3D-текст, выдавливание, логотип / 3D text, extrude, logo).</value>
+  </data>
+  <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
+    <value>Освещает 3D-сцену параллельными лучами, как солнце (солнечный свет, параллельный свет / sun light, parallel light).</value>
+  </data>
+  <data name="PointLight3D_LibraryDescription" xml:space="preserve">
+    <value>Излучает свет во все стороны из одной точки 3D-сцены (точечный свет, всенаправленный свет / point light, omni light).</value>
+  </data>
+  <data name="SpotLight3D_LibraryDescription" xml:space="preserve">
+    <value>Создаёт в 3D-сцене конус света (прожектор, конусный свет / spotlight, cone light).</value>
+  </data>
+  <data name="ParticleEmitter_LibraryDescription" xml:space="preserve">
+    <value>Излучает и анимирует множество мелких объектов, например искры или снег (система частиц, генератор частиц / particle system, particle generator).</value>
+  </data>
+  <data name="NodeGraphDrawable_LibraryDescription" xml:space="preserve">
+    <value>Создаёт изображение по графу соединённых узлов (графика на узлах, процедурная графика / node-based graphics, procedural graphics).</value>
+  </data>
+  <data name="SceneDrawable_LibraryDescription" xml:space="preserve">
+    <value>Показывает другую сцену как один визуальный слой (предкомпозиция, вложенная последовательность, составной клип / precomp, pre-compose, nested sequence, compound clip).</value>
+  </data>
+  <data name="DrawableDecorator_LibraryDescription" xml:space="preserve">
+    <value>Применяет трансформации, непрозрачность, наложение и эффекты к каждому дочернему элементу отдельно, используя его собственные границы и центр трансформации (группа эффектов / effect group).</value>
+  </data>
+  <data name="DrawableGroup_LibraryDescription" xml:space="preserve">
+    <value>Трансформирует дочерние объекты вокруг общего центра. Непрозрачность и наложение применяются ко всей группе, а эффекты могут использовать её границы (родитель, нулевой объект / parent, null object).</value>
+  </data>
+  <data name="DrawableTimeController_LibraryDescription" xml:space="preserve">
+    <value>Меняет позицию и скорость воспроизведения. Частота кадров задаёт шаг времени для вычисления объекта (ремап времени, скоростная кривая, стоп-кадр / time remap, speed ramp, freeze frame).</value>
+  </data>
+  <data name="AudioWaveformDrawable_LibraryDescription" xml:space="preserve">
+    <value>Рисует амплитуду звука во времени (форма звуковой волны, визуализатор волны / audio waveform, waveform visualizer).</value>
+  </data>
+  <data name="AudioSpectrumDrawable_LibraryDescription" xml:space="preserve">
+    <value>Показывает уровень разных частот звука (звуковой спектр, анализатор спектра / audio spectrum, spectrum analyzer).</value>
+  </data>
+  <data name="AudioSpectrogramDrawable_LibraryDescription" xml:space="preserve">
+    <value>Показывает цветом, как частоты звука меняются со временем (спектрограмма, тепловая карта частот / spectrogram, frequency heatmap).</value>
+  </data>
+  <data name="TranslateTransform_LibraryDescription" xml:space="preserve">
+    <value>Перемещает объект по горизонтали и вертикали (позиция, перемещение / position, translation).</value>
+  </data>
+  <data name="SkewTransform_LibraryDescription" xml:space="preserve">
+    <value>Наклоняет объект, скашивая его стороны (скос, сдвиг / skew, shear).</value>
+  </data>
+  <data name="ScaleTransform_LibraryDescription" xml:space="preserve">
+    <value>Изменяет размер объекта по горизонтали и вертикали (масштаб, изменение размера / scale, resize).</value>
+  </data>
+  <data name="RotationTransform_LibraryDescription" xml:space="preserve">
+    <value>Поворачивает объект вокруг опорной точки в плоскости изображения (поворот, 2D-поворот / rotation, 2D rotate).</value>
+  </data>
+  <data name="Rotation3DTransform_LibraryDescription" xml:space="preserve">
+    <value>Наклоняет и поворачивает плоский объект в перспективе (3D-поворот, перспективная трансформация / 3D rotation, perspective transform).</value>
+  </data>
+  <data name="Blur_LibraryDescription" xml:space="preserve">
+    <value>Смягчает изображение размытием по Гауссу (размытие по Гауссу, мягкий фокус / Gaussian blur, soft focus).</value>
+  </data>
+  <data name="Sharpen_LibraryDescription" xml:space="preserve">
+    <value>Выделяет детали, повышая контраст вокруг краёв (нерезкая маска, резкость деталей / unsharp mask, sharpen details).</value>
+  </data>
+  <data name="RadialBlur_LibraryDescription" xml:space="preserve">
+    <value>Размывает изображение так, будто оно приближается или вращается вокруг точки (размытие масштабированием, радиальное размытие / zoom blur, spin blur).</value>
+  </data>
+  <data name="MotionBlur_LibraryDescription" xml:space="preserve">
+    <value>Усредняет вид объекта за интервал затвора, размывая движение (размытие затвора / shutter blur).</value>
+  </data>
+  <data name="Echo_LibraryDescription" xml:space="preserve">
+    <value>Накладывает копии из более ранних или поздних моментов через заданные интервалы с настраиваемым затуханием (послеизображение, призрачный след, следы движения / afterimage, ghost trail, motion trails).</value>
+  </data>
+  <data name="SteppedMotion_LibraryDescription" xml:space="preserve">
+    <value>Удерживает каждый выбранный кадр до следующей выборки. Последующие эффекты могут продолжать анимироваться (удержание кадра, стоп-моушн, низкая частота кадров, постеризация времени / frame hold, stop motion, low frame rate, posterize time).</value>
+  </data>
+  <data name="Bokeh_LibraryDescription" xml:space="preserve">
+    <value>Смягчает изображение по форме апертуры объектива (размытие объектива, расфокусировка / lens blur, defocus).</value>
+  </data>
+  <data name="Bloom_LibraryDescription" xml:space="preserve">
+    <value>Заставляет яркие области светиться в окружающее пространство (свечение, блум / glow, bloom).</value>
+  </data>
+  <data name="LightRays_LibraryDescription" xml:space="preserve">
+    <value>Растягивает блики в лучи, расходящиеся из точки (божественные лучи, объёмный свет / god rays, volumetric light).</value>
+  </data>
+  <data name="WaveRefraction_LibraryDescription" xml:space="preserve">
+    <value>Искажает изображение, как свет, преломляющийся в волнующейся воде (рябь, волновое искажение / ripple, wave distortion).</value>
+  </data>
+  <data name="PolarCoordinates_LibraryDescription" xml:space="preserve">
+    <value>Оборачивает плоское изображение вокруг центра или разворачивает обратно в полосу (из прямоугольных в полярные, из полярных в прямоугольные / rectangular to polar, polar to rectangular).</value>
+  </data>
+  <data name="DropShadow_LibraryDescription" xml:space="preserve">
+    <value>Отбрасывает смещённую тень позади объекта (тень, отбрасываемая тень / drop shadow, cast shadow).</value>
+  </data>
+  <data name="InnerShadow_LibraryDescription" xml:space="preserve">
+    <value>Затемняет внутренние края, придавая объекту глубину (внутренняя тень, вдавленная тень / inner shadow, inset shadow).</value>
+  </data>
+  <data name="FlatShadow_LibraryDescription" xml:space="preserve">
+    <value>Тянет сплошную тень от объекта в одном направлении (длинная тень, плоская тень / long shadow, flat shadow).</value>
+  </data>
+  <data name="StrokeEffect_LibraryDescription" xml:space="preserve">
+    <value>Рисует линию по силуэту объекта (контур, рамка, обводка / outline, border, stroke).</value>
+  </data>
+  <data name="Clipping_LibraryDescription" xml:space="preserve">
+    <value>Обрезает изображение внутрь с четырёх сторон (кадрирование, обрезка, маска / crop, trim, mask).</value>
+  </data>
+  <data name="DiagonalClipping_LibraryDescription" xml:space="preserve">
+    <value>Обрезает изображение по наклонному краю или полосе (кадрирование, обрезка, маска, диагональное вытеснение / crop, trim, mask, diagonal wipe).</value>
+  </data>
+  <data name="Dilate_LibraryDescription" xml:space="preserve">
+    <value>Расширяет светлые или непрозрачные части изображения (расширение, рост маски, расширение матта / expand, grow matte, matte choker).</value>
+  </data>
+  <data name="Erode_LibraryDescription" xml:space="preserve">
+    <value>Сжимает светлые или непрозрачные части изображения (сжатие, сужение маски, сужение матта / shrink, choke, matte choker).</value>
+  </data>
+  <data name="HighContrast_LibraryDescription" xml:space="preserve">
+    <value>Регулирует контраст изображения с возможностью оттенков серого и инверсии (усиление контраста, чёрно-белое / contrast boost, black and white).</value>
+  </data>
+  <data name="HueRotate_LibraryDescription" xml:space="preserve">
+    <value>Сдвигает цвета по цветовому кругу (сдвиг оттенка, смещение оттенка / hue shift, hue offset).</value>
+  </data>
+  <data name="Lighting_LibraryDescription" xml:space="preserve">
+    <value>Применяет к изображению множитель и смещение цвета (умножение цвета, добавление цвета / color multiply, color add).</value>
+  </data>
+  <data name="LumaColor_LibraryDescription" xml:space="preserve">
+    <value>Преобразует яркость изображения в прозрачность (яркость в альфу, матт по яркости / luma to alpha, luminance matte).</value>
+  </data>
+  <data name="Saturate_LibraryDescription" xml:space="preserve">
+    <value>Делает цвета ярче или менее интенсивными (насыщенность, обесцвечивание / saturation, desaturate).</value>
+  </data>
+  <data name="Threshold_LibraryDescription" xml:space="preserve">
+    <value>Делит изображение на светлые и тёмные области по порогу яркости (бинаризация, чёрно-белый порог / binarize, black and white threshold).</value>
+  </data>
+  <data name="EdgeDetection_LibraryDescription" xml:space="preserve">
+    <value>Рисует линии там, где меняются яркость, цвет или прозрачность (поиск краёв, контур / find edges, contour).</value>
+  </data>
+  <data name="Brightness_LibraryDescription" xml:space="preserve">
+    <value>Осветляет или затемняет всё изображение (повышение яркости, затемнение / brighten, darken).</value>
+  </data>
+  <data name="OpacityEffect_LibraryDescription" xml:space="preserve">
+    <value>Меняет прозрачность в этой точке стека эффектов. Для общего затухания используйте непрозрачность объекта (альфа, прозрачность / alpha, transparency).</value>
+  </data>
+  <data name="Gamma_LibraryDescription" xml:space="preserve">
+    <value>Осветляет или затемняет средние тона для настройки тонального баланса (гамма-коррекция, средние тона / gamma correction, midtones).</value>
+  </data>
+  <data name="ColorGrading_LibraryDescription" xml:space="preserve">
+    <value>Регулирует общие цвета и тона изображения (цветокоррекция, баланс белого, грейдинг / color correction, white balance, grading).</value>
+  </data>
+  <data name="Curves_LibraryDescription" xml:space="preserve">
+    <value>Переназначает яркость и отдельные цветовые каналы с помощью кривых (тоновая кривая, кривые RGB / tone curve, RGB curves).</value>
+  </data>
+  <data name="FilmGrain_LibraryDescription" xml:space="preserve">
+    <value>Добавляет мелкий шумовой рисунок, похожий на плёночное зерно (шум, зерно / noise, grain).</value>
+  </data>
+  <data name="Vignette_LibraryDescription" xml:space="preserve">
+    <value>Затемняет края изображения вокруг выбранного центра или осветляет их при отрицательной величине (виньетирование объектива, затемнение краёв / lens vignette, edge darkening).</value>
+  </data>
+  <data name="Invert_LibraryDescription" xml:space="preserve">
+    <value>Инвертирует цвета изображения, при желании и альфа-канал (инверсия цветов / invert colors).</value>
+  </data>
+  <data name="LutEffect_LibraryDescription" xml:space="preserve">
+    <value>Переназначает цвета по таблице соответствия (цветовая таблица, LUT, цветокоррекция / color lookup, LUT, color grading).</value>
+  </data>
+  <data name="BlendEffect_LibraryDescription" xml:space="preserve">
+    <value>Смешивает кисть с изображением. Чтобы смешивать со слоями ниже, используйте режим наложения объекта (цветовое наложение, тонирование / color overlay, tint).</value>
+  </data>
+  <data name="Negaposi_LibraryDescription" xml:space="preserve">
+    <value>Вычитает цвета изображения из опорного цвета RGB. При настройках по умолчанию изображение становится чёрным (цветовой негатив / color negative).</value>
+  </data>
+  <data name="ChromaKey_LibraryDescription" xml:space="preserve">
+    <value>Убирает фон по оттенку и насыщенности и подавляет отражение ключевого цвета на объекте (зелёный экран, синий экран, кейлайт, подавление ореола / green screen, blue screen, keylight, despill, spill suppressor).</value>
+  </data>
+  <data name="ColorKey_LibraryDescription" xml:space="preserve">
+    <value>Делает прозрачными пиксели, близкие к выбранному цвету (кеинг, цветовой ключ, цветовой матт / keying, color key, color matte).</value>
+  </data>
+  <data name="LumaKey_LibraryDescription" xml:space="preserve">
+    <value>Делает части изображения прозрачными в зависимости от их яркости (кеинг, ключ по яркости, матт по яркости / keying, luminance key, luma matte).</value>
+  </data>
+  <data name="SplitEffect_LibraryDescription" xml:space="preserve">
+    <value>Делит изображение на сетку фрагментов, между которыми можно задать промежутки (разделение на сетку, нарезка / grid split, slice).</value>
+  </data>
+  <data name="PartsSplitEffect_LibraryDescription" xml:space="preserve">
+    <value>Разделяет несвязанные видимые части изображения на фрагменты (разделение по альфе, отделение островов / split by alpha, separate islands).</value>
+  </data>
+  <data name="RepeatEffect_LibraryDescription" xml:space="preserve">
+    <value>Создаёт копии изображения в строках и столбцах (плитка, движущаяся плитка, повторитель / tile, motion tile, repeater).</value>
+  </data>
+  <data name="TransformEffect_LibraryDescription" xml:space="preserve">
+    <value>Перемещает, масштабирует или поворачивает изображение внутри стека эффектов (позиция, масштаб, поворот / position, scale, rotation).</value>
+  </data>
+  <data name="MosaicEffect_LibraryDescription" xml:space="preserve">
+    <value>Заменяет детали изображения блоками цвета (пикселизация, цензура / pixelate, censor).</value>
+  </data>
+  <data name="ColorShift_LibraryDescription" xml:space="preserve">
+    <value>Сдвигает красный, зелёный, синий и альфа-каналы на отдельные смещения по горизонтали и вертикали (разделение RGB, сдвиг каналов / RGB split, channel shift).</value>
+  </data>
+  <data name="LensChromaticAberration_LibraryDescription" xml:space="preserve">
+    <value>Масштабирует красный и синий каналы вокруг центра: один увеличивает, другой уменьшает, имитируя цветную кайму объектива (хроматическая аберрация / chromatic aberration).</value>
+  </data>
+  <data name="ShakeEffect_LibraryDescription" xml:space="preserve">
+    <value>Трясёт изображение с настраиваемыми скоростью и силой (дрожание, тряска камеры / wiggle, camera shake).</value>
+  </data>
+  <data name="DisplacementMapEffect_LibraryDescription" xml:space="preserve">
+    <value>Искажает изображение, смещая пиксели по карте смещения (искажение, деформация, карта смещения / distort, warp, displacement map).</value>
+  </data>
+  <data name="MeshWarp_LibraryDescription" xml:space="preserve">
+    <value>Деформирует изображение перемещением контрольных точек на сетке (искажение сетки, деформация по сетке / mesh distortion, grid warp).</value>
+  </data>
+  <data name="CornerPin_LibraryDescription" xml:space="preserve">
+    <value>Привязывает изображение к четырём подвижным углам (перспективная деформация, четырёхточечная трансформация, CC Power Pin / perspective warp, four-point transform, CC Power Pin).</value>
+  </data>
+  <data name="PathFollowEffect_LibraryDescription" xml:space="preserve">
+    <value>Перемещает объект вдоль контура и может поворачивать его по контуру (траектория движения, анимация по контуру / motion path, path animation).</value>
+  </data>
+  <data name="LayerEffect_LibraryDescription" xml:space="preserve">
+    <value>Объединяет раздельные результаты эффектов в одно изображение (сведение, слияние слоёв / flatten, merge layers).</value>
+  </data>
+  <data name="DelayAnimationEffect_LibraryDescription" xml:space="preserve">
+    <value>Распределяет анимированный эффект по копиям, фрагментам или символам текста, чтобы они анимировались по очереди (последовательная задержка, сдвиг времени, аниматор текста / stagger, time offset, text animator).</value>
+  </data>
+  <data name="PixelSortEffect_LibraryDescription" xml:space="preserve">
+    <value>Сортирует последовательности пикселей по яркости или цвету, создавая полосы (сортировка пикселей, полосовой глитч / pixel sorting, streak glitch).</value>
+  </data>
+  <data name="NodeGraphFilterEffect_LibraryDescription" xml:space="preserve">
+    <value>Обрабатывает изображение через граф соединённых узлов эффектов (композитинг на узлах, узловой эффект / node-based compositing, node effect).</value>
+  </data>
+  <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Запускает скрипт C#, чтобы применить собственный эффект (скрипты C#, скриптовый эффект / C# scripting, scripted effect).</value>
+  </data>
+  <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Обрабатывает изображение собственным шейдером Skia на SkSL (шейдер Skia, пользовательский шейдер / Skia shader, custom shader).</value>
+  </data>
+  <data name="GLSLScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Обрабатывает изображение фрагментным шейдером GLSL (фрагментный шейдер, пользовательский шейдер / fragment shader, custom shader).</value>
+  </data>
+  <data name="CrossDissolveTransition_LibraryDescription" xml:space="preserve">
+    <value>Вмешивает уходящий клип в приходящий, пока их непрозрачности меняются вместе (перекрёстное затухание, растворение / crossfade, dissolve).</value>
+  </data>
+  <data name="FadeTransition_LibraryDescription" xml:space="preserve">
+    <value>Гасит уходящий клип до прозрачности, а затем проявляет приходящий (появление, исчезновение / fade in, fade out).</value>
+  </data>
+  <data name="WipeTransition_LibraryDescription" xml:space="preserve">
+    <value>Открывает приходящий клип за движущимся краем или растущей фигурой (линейное вытеснение, часовое вытеснение / linear wipe, clock wipe).</value>
+  </data>
+  <data name="DipToColorTransition_LibraryDescription" xml:space="preserve">
+    <value>Гасит уходящий клип до сплошного цвета, а затем открывает приходящий (затухание через цвет, погружение в чёрное / fade through color, dip to black).</value>
+  </data>
+  <data name="PushTransition_LibraryDescription" xml:space="preserve">
+    <value>Вдвигает приходящий клип в кадр, выталкивая уходящий (вытеснение сдвигом, выталкивание / push wipe, slide push).</value>
+  </data>
+  <data name="SlideTransition_LibraryDescription" xml:space="preserve">
+    <value>Сдвигает приходящий клип поверх уходящего (выезд, вытеснение сдвигом / slide in, slide wipe).</value>
+  </data>
+  <data name="ZoomTransition_LibraryDescription" xml:space="preserve">
+    <value>Масштабирует клипы вокруг центра кадра во время растворения (приближение, отдаление, растворение с масштабом / zoom in, zoom out, zoom dissolve).</value>
+  </data>
+  <data name="IrisTransition_LibraryDescription" xml:space="preserve">
+    <value>Открывает или скрывает клип через отверстие, расширяющееся или сжимающееся от центра (вытеснение ирисом, круговое раскрытие / iris wipe, circle reveal).</value>
+  </data>
+  <data name="SplitTransition_LibraryDescription" xml:space="preserve">
+    <value>Раздвигает уходящий клип от центра, открывая приходящий (раздвижное вытеснение, створки / split wipe, barn doors).</value>
+  </data>
+  <data name="BlindsTransition_LibraryDescription" xml:space="preserve">
+    <value>Открывает приходящий клип параллельными полосами, раскрывающимися как жалюзи (жалюзи, полосовое вытеснение / venetian blinds, strip wipe).</value>
+  </data>
+  <data name="CheckerboardTransition_LibraryDescription" xml:space="preserve">
+    <value>Открывает приходящий клип, сначала расширяя чередующиеся плитки шахматной доски (шахматное вытеснение, раскрытие плиток / checker wipe, tile reveal).</value>
+  </data>
+  <data name="ZoomBlurTransition_LibraryDescription" xml:space="preserve">
+    <value>Увеличивает изображение и доводит радиальное размытие до пика на склейке (размытие масштабированием, радиальное размытие перехода / zoom blur, radial blur transition).</value>
+  </data>
+  <data name="WhipPanTransition_LibraryDescription" xml:space="preserve">
+    <value>Проносится через склейку с направленным размытием, как быстрая панорама камеры (резкая панорама, размытие панорамы / swish pan, pan blur).</value>
+  </data>
+  <data name="GlitchTransition_LibraryDescription" xml:space="preserve">
+    <value>Разрушает склейку смещающимися горизонтальными полосами и расщеплением цветов (цифровой глитч, разделение RGB / digital glitch, RGB split).</value>
+  </data>
+  <data name="LightLeakTransition_LibraryDescription" xml:space="preserve">
+    <value>Проводит через склейку тёплую засветку и блик (выгорание плёнки, вспышка света / film burn, light flash).</value>
+  </data>
+  <data name="RangeAnimatorEffect" xml:space="preserve">
+    <value>Аниматор диапазона</value>
+  </data>
+  <data name="RangeAnimatorEffect_LibraryDescription" xml:space="preserve">
+    <value>Анимирует выбранный диапазон символов разделённого текста или частей, созданных при разделении по частям.</value>
+  </data>
+  <data name="RangeAnimatorEffect_Start" xml:space="preserve">
+    <value>Начало</value>
+  </data>
+  <data name="RangeAnimatorEffect_End" xml:space="preserve">
+    <value>Конец</value>
+  </data>
+  <data name="RangeAnimatorEffect_Shape" xml:space="preserve">
+    <value>Форма</value>
+  </data>
+  <data name="RangeAnimatorEffect_Smoothness" xml:space="preserve">
+    <value>Плавность</value>
+  </data>
+  <data name="RangeAnimatorEffect_Smoothness_Description" xml:space="preserve">
+    <value>Смягчает края формы «Квадрат». При 100% каждая часть получает долю своего слота, покрытую диапазоном. При 0% выбрана ли часть, решает её центр.</value>
+  </data>
+  <data name="RangeAnimatorEffect_ColorAmount" xml:space="preserve">
+    <value>Количество цвета</value>
+  </data>
+  <data name="RangeAnimatorShape_Square" xml:space="preserve">
+    <value>Квадрат</value>
+  </data>
+  <data name="RangeAnimatorShape_RampUp" xml:space="preserve">
+    <value>Нарастание</value>
+  </data>
+  <data name="RangeAnimatorShape_RampDown" xml:space="preserve">
+    <value>Спад</value>
+  </data>
+  <data name="RangeAnimatorShape_Triangle" xml:space="preserve">
+    <value>Треугольник</value>
+  </data>
+  <data name="RangeAnimatorShape_Round" xml:space="preserve">
+    <value>Круг</value>
+  </data>
+  <data name="RangeAnimatorShape_Smooth" xml:space="preserve">
+    <value>Плавная</value>
+  </data>
+  <data name="FilterEffectCategory_BlurAndSharpen" xml:space="preserve">
+    <value>Размытие и резкость</value>
+  </data>
+  <data name="FilterEffectCategory_ColorCorrection" xml:space="preserve">
+    <value>Цветокоррекция</value>
+  </data>
+  <data name="FilterEffectCategory_LightAndShadow" xml:space="preserve">
+    <value>Свет и тень</value>
+  </data>
+  <data name="FilterEffectCategory_MaskingAndKeying" xml:space="preserve">
+    <value>Маскирование и кеинг</value>
+  </data>
+  <data name="FilterEffectCategory_TransformAndDistort" xml:space="preserve">
+    <value>Трансформация и искажение</value>
+  </data>
+  <data name="FilterEffectCategory_TimeAndAnimation" xml:space="preserve">
+    <value>Время и анимация</value>
+  </data>
+  <data name="FilterEffectCategory_Stylize" xml:space="preserve">
+    <value>Стилизация</value>
+  </data>
+  <data name="FilterEffectCategory_Compositing" xml:space="preserve">
+    <value>Композитинг</value>
+  </data>
+  <data name="FilterEffectCategory_ScriptAndNodes" xml:space="preserve">
+    <value>Скрипты и узлы</value>
+  </data>
+  <data name="TextOnPathEffect" xml:space="preserve">
+    <value>Текст по контуру</value>
+  </data>
+  <data name="TextOnPathEffect_Path" xml:space="preserve">
+    <value>Контур</value>
+  </data>
+  <data name="TextOnPathEffect_PathOffset" xml:space="preserve">
+    <value>Смещение по контуру (px)</value>
+  </data>
+  <data name="TextOnPathEffect_LibraryDescription" xml:space="preserve">
+    <value>Размещает текст вдоль контура. Включите для текста «Разделить по символам».</value>
+  </data>
+  <data name="LinearEasing" xml:space="preserve">
+    <value>Линейная</value>
+  </data>
+  <data name="SplineEasing" xml:space="preserve">
+    <value>Сплайн</value>
+  </data>
+  <data name="HoldEasing" xml:space="preserve">
+    <value>Удержание</value>
+  </data>
+  <data name="SineEaseIn" xml:space="preserve">
+    <value>Синус · плавное ускорение</value>
+  </data>
+  <data name="SineEaseOut" xml:space="preserve">
+    <value>Синус · плавное замедление</value>
+  </data>
+  <data name="SineEaseInOut" xml:space="preserve">
+    <value>Синус · плавное ускорение и замедление</value>
+  </data>
+  <data name="QuadraticEaseIn" xml:space="preserve">
+    <value>Квадратичная · плавное ускорение</value>
+  </data>
+  <data name="QuadraticEaseOut" xml:space="preserve">
+    <value>Квадратичная · плавное замедление</value>
+  </data>
+  <data name="QuadraticEaseInOut" xml:space="preserve">
+    <value>Квадратичная · плавное ускорение и замедление</value>
+  </data>
+  <data name="CubicEaseIn" xml:space="preserve">
+    <value>Кубическая · плавное ускорение</value>
+  </data>
+  <data name="CubicEaseOut" xml:space="preserve">
+    <value>Кубическая · плавное замедление</value>
+  </data>
+  <data name="CubicEaseInOut" xml:space="preserve">
+    <value>Кубическая · плавное ускорение и замедление</value>
+  </data>
+  <data name="QuarticEaseIn" xml:space="preserve">
+    <value>Четвёртой степени · плавное ускорение</value>
+  </data>
+  <data name="QuarticEaseOut" xml:space="preserve">
+    <value>Четвёртой степени · плавное замедление</value>
+  </data>
+  <data name="QuarticEaseInOut" xml:space="preserve">
+    <value>Четвёртой степени · плавное ускорение и замедление</value>
+  </data>
+  <data name="QuinticEaseIn" xml:space="preserve">
+    <value>Пятой степени · плавное ускорение</value>
+  </data>
+  <data name="QuinticEaseOut" xml:space="preserve">
+    <value>Пятой степени · плавное замедление</value>
+  </data>
+  <data name="QuinticEaseInOut" xml:space="preserve">
+    <value>Пятой степени · плавное ускорение и замедление</value>
+  </data>
+  <data name="ExponentialEaseIn" xml:space="preserve">
+    <value>Экспоненциальная · плавное ускорение</value>
+  </data>
+  <data name="ExponentialEaseOut" xml:space="preserve">
+    <value>Экспоненциальная · плавное замедление</value>
+  </data>
+  <data name="ExponentialEaseInOut" xml:space="preserve">
+    <value>Экспоненциальная · плавное ускорение и замедление</value>
+  </data>
+  <data name="CircularEaseIn" xml:space="preserve">
+    <value>Круговая · плавное ускорение</value>
+  </data>
+  <data name="CircularEaseOut" xml:space="preserve">
+    <value>Круговая · плавное замедление</value>
+  </data>
+  <data name="CircularEaseInOut" xml:space="preserve">
+    <value>Круговая · плавное ускорение и замедление</value>
+  </data>
+  <data name="BackEaseIn" xml:space="preserve">
+    <value>С отскоком назад · плавное ускорение</value>
+  </data>
+  <data name="BackEaseOut" xml:space="preserve">
+    <value>С отскоком назад · плавное замедление</value>
+  </data>
+  <data name="BackEaseInOut" xml:space="preserve">
+    <value>С отскоком назад · плавное ускорение и замедление</value>
+  </data>
+  <data name="ElasticEaseIn" xml:space="preserve">
+    <value>Упругая · плавное ускорение</value>
+  </data>
+  <data name="ElasticEaseOut" xml:space="preserve">
+    <value>Упругая · плавное замедление</value>
+  </data>
+  <data name="ElasticEaseInOut" xml:space="preserve">
+    <value>Упругая · плавное ускорение и замедление</value>
+  </data>
+  <data name="BounceEaseIn" xml:space="preserve">
+    <value>Отскок · плавное ускорение</value>
+  </data>
+  <data name="BounceEaseOut" xml:space="preserve">
+    <value>Отскок · плавное замедление</value>
+  </data>
+  <data name="BounceEaseInOut" xml:space="preserve">
+    <value>Отскок · плавное ускорение и замедление</value>
+  </data>
+</root>

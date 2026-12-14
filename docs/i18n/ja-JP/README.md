@@ -1,6 +1,6 @@
 # 🎬 Beutl
 
-[English](README.md) / __Japanese__ / [Türkçe](README.tr.md)
+[English](../../../README.md) / __日本語__ / [简体中文](../zh-CN/README.md) / [한국어](../ko-KR/README.md) / [Español](../es/README.md) / [Deutsch](../de/README.md) / [Français](../fr/README.md) / [Italiano](../it/README.md) / [Polski](../pl/README.md) / [Português (Brasil)](../pt-BR/README.md) / [Русский](../ru/README.md) / [Türkçe](../tr/README.md) / [Tiếng Việt](../vi/README.md)
 
 ![](https://img.shields.io/github/issues/b-editor/beutl)
 ![](https://img.shields.io/github/forks/b-editor/beutl)
@@ -24,7 +24,7 @@ _Beutlの編集画面。制作途中のタイポグラフィにクリッピン�
 
 ## 📖 機能
 
-![タイポグラフィのプレビューとレイヤーを並べたタイムラインが見えるBeutlの編集画面](assets/screenshots/screenshot-light-dark.png)
+![タイポグラフィのプレビューとレイヤーを並べたタイムラインが見えるBeutlの編集画面](../../../assets/screenshots/screenshot-light-dark.png)
 
 _Beutlで制作したタイポグラフィ。画像は開発中のバージョンです。_
 

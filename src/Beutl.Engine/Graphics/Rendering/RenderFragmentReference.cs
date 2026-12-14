@@ -137,9 +137,8 @@ internal sealed class RenderFragmentReference
     /// below a custom effect covers, so the effect's input identity does not vouch for it.
     /// </summary>
     /// <remarks>
-    /// Marked under any cache policy. A node recorded inside another commits fragments that have no id yet, which
-    /// <see cref="RenderRequest.DisableCacheForOutputs"/> passes over. Inputs handed to a node come from outside its
-    /// children, which is all such a stamp walks.
+    /// Marked under any cache policy. Inputs handed to a node come from outside its children, which is all
+    /// such a stamp walks.
     /// </remarks>
     public bool IsUndetermined { get; private set; }
 

@@ -1,0 +1,1156 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SignOut" xml:space="preserve">
+    <value>Đăng xuất</value>
+  </data>
+  <data name="ChangeAccountSettings" xml:space="preserve">
+    <value>Đổi cài đặt tài khoản</value>
+  </data>
+  <data name="SignIn" xml:space="preserve">
+    <value>Đăng nhập</value>
+  </data>
+  <data name="SignInWith" xml:space="preserve">
+    <value>Đăng nhập bằng tài khoản mạng xã hội</value>
+  </data>
+  <data name="SignInViaBrowser" xml:space="preserve">
+    <value>Đăng nhập qua trình duyệt</value>
+  </data>
+  <data name="Editor_Extension_Priority" xml:space="preserve">
+    <value>Mức ưu tiên của tiện ích mở rộng trình chỉnh sửa</value>
+  </data>
+  <data name="Higher" xml:space="preserve">
+    <value>Cao hơn</value>
+  </data>
+  <data name="Lower" xml:space="preserve">
+    <value>Thấp hơn</value>
+  </data>
+  <data name="All_Editor_Extensions" xml:space="preserve">
+    <value>Tất cả tiện ích mở rộng trình chỉnh sửa</value>
+  </data>
+  <data name="Add_file_extension" xml:space="preserve">
+    <value>Thêm đuôi tệp</value>
+  </data>
+  <data name="Theme_Tip" xml:space="preserve">
+    <value>Chọn giao diện của ứng dụng mà bạn muốn hiển thị.</value>
+  </data>
+  <data name="Please_enter_a_file_extension" xml:space="preserve">
+    <value>Vui lòng nhập đuôi tệp.</value>
+  </data>
+  <data name="The_following_characters_are_not_allowed" xml:space="preserve">
+    <value>Không được dùng các ký tự sau (" &gt; &lt; | : ? * \ /)</value>
+  </data>
+  <data name="This_file_extension_already_exists" xml:space="preserve">
+    <value>Đuôi tệp này đã tồn tại.</value>
+  </data>
+  <data name="CopyVersionInfo" xml:space="preserve">
+    <value>Sao chép thông tin phiên bản</value>
+  </data>
+  <data name="DeviceInformation" xml:space="preserve">
+    <value>Thông tin thiết bị</value>
+  </data>
+  <data name="DecoderPriority" xml:space="preserve">
+    <value>Mức ưu tiên của bộ giải mã</value>
+  </data>
+  <data name="DecoderPriority_Description" xml:space="preserve">
+    <value>Bạn có thể đổi thứ tự ưu tiên của các bộ giải mã. Bộ giải mã ở trên được ưu tiên.</value>
+  </data>
+  <data name="AccentColor" xml:space="preserve">
+    <value>Màu nhấn</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>Màu tùy chỉnh</value>
+  </data>
+  <data name="UseCustomAccentColor" xml:space="preserve">
+    <value>Dùng màu nhấn tùy chỉnh</value>
+  </data>
+  <data name="UseNativeContextMenus" xml:space="preserve">
+    <value>Dùng menu ngữ cảnh gốc</value>
+  </data>
+  <data name="UseNativeContextMenus_Description" xml:space="preserve">
+    <value>Hiển thị menu nhấp chuột phải dưới dạng menu macOS chuẩn.</value>
+  </data>
+  <data name="ReduceMotion" xml:space="preserve">
+    <value>Giảm chuyển động</value>
+  </data>
+  <data name="ReduceMotion_Description" xml:space="preserve">
+    <value>Các điều khiển sẽ mờ dần tại chỗ thay vì trượt, mở rộng hoặc đẩy các phần tử lân cận sang một bên.</value>
+  </data>
+  <data name="Telemetry_Beutl_Application" xml:space="preserve">
+    <value>Ứng dụng</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
+    <value>Thu thập thời điểm bắt đầu phiên và thời gian chạy, kết quả của dự án và lần xuất, các tab công cụ và tính năng đã dùng, các chỉnh sửa đã xác nhận và tên thuộc tính đã chỉnh, cùng các loại hiệu ứng đã bật. Dữ liệu sử dụng chi tiết không bao gồm tên dự án/tệp, đường dẫn, URL, câu lệnh, cụm từ tìm kiếm, tham số lệnh, giá trị thuộc tính và nội dung phương tiện. Bạn có thể dừng việc thu thập này bất cứ lúc nào.</value>
+  </data>
+  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
+    <value>Quản lý gói</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
+    <value>Thu thập thời gian cài đặt và tải các tiện ích mở rộng.</value>
+  </data>
+  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
+    <value>Máy khách API</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
+    <value>Thu thập thời gian gọi API được dùng bởi cửa hàng tiện ích mở rộng và các chức năng tài khoản.</value>
+  </data>
+  <data name="Telemetry" xml:space="preserve">
+    <value>Telemetry</value>
+  </data>
+  <data name="Privacy" xml:space="preserve">
+    <value>Quyền riêng tư</value>
+  </data>
+  <data name="AutoDownloadUpdates" xml:space="preserve">
+    <value>Tự động tải bản cập nhật</value>
+  </data>
+  <data name="AutoDownloadUpdates_Description" xml:space="preserve">
+    <value>Tải phiên bản mới ở chế độ nền khi Beutl khởi động. Bạn chọn thời điểm cài đặt.</value>
+  </data>
+  <data name="Telemetry_Description" xml:space="preserve">
+    <value>Để cải thiện Beutl, chúng tôi thu thập dữ liệu sử dụng ẩn danh. Các cài đặt này sẽ được áp dụng sau khi ứng dụng khởi động lại. Để biết thêm thông tin, vui lòng xem các trang sau.</value>
+  </data>
+  <data name="AutoAdjustSceneDuration" xml:space="preserve">
+    <value>Tự động điều chỉnh thời lượng cảnh</value>
+  </data>
+  <data name="AutoAdjustSceneDuration_Description" xml:space="preserve">
+    <value>Khi thêm phần tử, nếu cần điều chỉnh thời lượng của cảnh thì sẽ tự động thực hiện.</value>
+  </data>
+  <data name="AutoUnloadIdleProject" xml:space="preserve">
+    <value>Gỡ tải dự án nhàn rỗi</value>
+  </data>
+  <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
+    <value>Gỡ tải một dự án đang mở ở nền khi không có gì chạy cho nó trong một thời gian, sau khi lưu các chỉnh sửa. Chọn lại nó sẽ đọc lại từ tệp.</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
+    <value>Số phút trước khi gỡ tải dự án nhàn rỗi</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
+    <value>Thời gian một dự án ở nền vẫn được tải sau khi hoạt động cuối cùng của nó kết thúc.</value>
+  </data>
+  <data name="EnablePointerLockInProperty" xml:space="preserve">
+    <value>Bật khóa con trỏ</value>
+  </data>
+  <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
+    <value>Ẩn con trỏ trong khi kéo ở trình chỉnh sửa thuộc tính. (Chỉ Windows và macOS)</value>
+  </data>
+  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
+    <value>Ghi nhật ký</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
+    <value>Thu thập thông tin sử dụng chi tiết hơn. Các nhật ký đã gửi cũng được lưu trong thư mục ".beutl/log".</value>
+  </data>
+  <data name="ProxyMedia" xml:space="preserve">
+    <value>Phương tiện proxy</value>
+  </data>
+  <data name="ProxyStoreRootPath" xml:space="preserve">
+    <value>Vị trí lưu trữ</value>
+  </data>
+  <data name="ProxyStoreRootPath_Description" xml:space="preserve">
+    <value>Các tệp proxy được lưu trong thư mục này. Thay đổi có hiệu lực sau khi khởi động lại.</value>
+  </data>
+  <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
+    <value>Dung lượng lưu trữ tối đa</value>
+  </data>
+  <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
+    <value>Các proxy ít dùng gần đây nhất sẽ bị xóa khi kho vượt quá dung lượng này. Thay đổi có hiệu lực sau khi khởi động lại.</value>
+  </data>
+  <data name="ProxyDefaultPreset" xml:space="preserve">
+    <value>Cài đặt sẵn mặc định</value>
+  </data>
+  <data name="ProxyDefaultPreset_Description" xml:space="preserve">
+    <value>Cài đặt sẵn được chọn mặc định trong tab công cụ Proxy.</value>
+  </data>
+  <data name="FrameCacheMaxSize" xml:space="preserve">
+    <value>Số byte tối đa</value>
+  </data>
+  <data name="FrameCacheMaxSize_Description" xml:space="preserve">
+    <value>Số lượng bộ nhớ đệm sẽ được điều chỉnh để không vượt quá số byte này.</value>
+  </data>
+  <data name="FrameCacheScale" xml:space="preserve">
+    <value>Tỷ lệ</value>
+  </data>
+  <data name="FrameCacheScale_Original" xml:space="preserve">
+    <value>Gốc</value>
+  </data>
+  <data name="FrameCacheScale_FitToPreviewer" xml:space="preserve">
+    <value>Vừa với màn hình xem trước</value>
+  </data>
+  <data name="FrameCacheScale_Half" xml:space="preserve">
+    <value>Một nửa</value>
+  </data>
+  <data name="FrameCacheScale_Quarter" xml:space="preserve">
+    <value>Một phần tư</value>
+  </data>
+  <data name="FrameCacheColorType" xml:space="preserve">
+    <value>Không gian màu</value>
+  </data>
+  <data name="PropertyEditor" xml:space="preserve">
+    <value>Trình chỉnh sửa thuộc tính</value>
+  </data>
+  <data name="EnableFrameCache" xml:space="preserve">
+    <value>Bật bộ nhớ đệm khung hình</value>
+  </data>
+  <data name="NodeCache" xml:space="preserve">
+    <value>Bộ nhớ đệm nút</value>
+  </data>
+  <data name="EnableNodeCache" xml:space="preserve">
+    <value>Bật bộ nhớ đệm nút</value>
+  </data>
+  <data name="NodeCacheMaxPixels" xml:space="preserve">
+    <value>Số pixel tối đa</value>
+  </data>
+  <data name="NodeCacheMinPixels" xml:space="preserve">
+    <value>Số pixel tối thiểu</value>
+  </data>
+  <data name="NodeCacheWarning" xml:space="preserve">
+    <value>Bật bộ nhớ đệm nút có thể làm thay đổi những gì bản xem trước kết xuất, và hiếm khi hữu ích khi nội dung đang chuyển động — nó có thể làm kết xuất chậm đi. Khi xuất luôn kết xuất mà không dùng nó, nên bản xem trước có thể không khớp với kết quả đã xuất.</value>
+  </data>
+  <data name="SwapTimelineScrollDirection" xml:space="preserve">
+    <value>Đổi hướng cuộn của timeline</value>
+  </data>
+  <data name="TimelineAutoScrollMode" xml:space="preserve">
+    <value>Tự động cuộn timeline khi phát</value>
+  </data>
+  <data name="TimelineAutoScrollMode_Description" xml:space="preserve">
+    <value>Tự động cuộn timeline để theo vị trí phát lại</value>
+  </data>
+  <data name="TimelineAutoScrollMode_None" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="TimelineAutoScrollMode_AlwaysFollow" xml:space="preserve">
+    <value>Luôn theo dõi</value>
+  </data>
+  <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
+    <value>Cuộn theo trang</value>
+  </data>
+  <data name="TimeDisplayFormat" xml:space="preserve">
+    <value>Định dạng hiển thị thời gian</value>
+  </data>
+  <data name="TimeDisplayFormat_Description" xml:space="preserve">
+    <value>Cách hiển thị thời gian trong bản xem trước, timeline và danh sách điểm đánh dấu. Nhấp chuột phải vào thời gian trong bản xem trước để đổi ngay tại đó.</value>
+  </data>
+  <data name="TimeDisplayFormat_Time" xml:space="preserve">
+    <value>Thời gian (00:00:02.50)</value>
+  </data>
+  <data name="TimeDisplayFormat_Timecode" xml:space="preserve">
+    <value>Timecode (00:00:02:15)</value>
+  </data>
+  <data name="TimeDisplayFormat_Frames" xml:space="preserve">
+    <value>Số khung hình (75)</value>
+  </data>
+  <data name="ClampResizeToOriginalLength" xml:space="preserve">
+    <value>Giới hạn đổi kích thước theo độ dài phương tiện gốc</value>
+  </data>
+  <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
+    <value>Ngăn các phần tử timeline bị kéo dài quá thời lượng phương tiện gốc</value>
+  </data>
+  <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
+    <value>Mặc định hiện hình thu nhỏ trên timeline</value>
+  </data>
+  <data name="ShowTimelineThumbnailsByDefault_Description" xml:space="preserve">
+    <value>Hiện dải phim và dạng sóng trên các phần tử timeline. Khi tắt, hãy bật cho từng phần tử từ menu ngữ cảnh; điều này giúp việc thu phóng một timeline đầy phương tiện luôn mượt.</value>
+  </data>
+  <data name="TimelineLayerSize" xml:space="preserve">
+    <value>Chiều cao lớp timeline</value>
+  </data>
+  <data name="TimelineLayerSize_Small" xml:space="preserve">
+    <value>Nhỏ</value>
+  </data>
+  <data name="TimelineLayerSize_Medium" xml:space="preserve">
+    <value>Vừa</value>
+  </data>
+  <data name="TimelineLayerSize_Large" xml:space="preserve">
+    <value>Lớn</value>
+  </data>
+  <data name="SettingsScope_ApplyChangesTo" xml:space="preserve">
+    <value>Áp dụng thay đổi cho {0}</value>
+  </data>
+  <data name="SettingsScope_AllEnvironments" xml:space="preserve">
+    <value>Tất cả môi trường</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironment" xml:space="preserve">
+    <value>Môi trường này ({0})</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment" xml:space="preserve">
+    <value>Theo từng môi trường</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
+    <value>Mỗi môi trường giữ giá trị riêng của cài đặt này. Thay đổi ở đây chỉ áp dụng cho môi trường này.</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_TipFor" xml:space="preserve">
+    <value>Mỗi môi trường giữ giá trị riêng của cài đặt này. Thay đổi ở đây chỉ áp dụng cho {0}.</value>
+  </data>
+  <data name="SettingsScope_OnlyOnItsEnvironment" xml:space="preserve">
+    <value>Cài đặt này chỉ có thể thay đổi trên {0}.</value>
+  </data>
+  <data name="SettingsScope_Differs" xml:space="preserve">
+    <value>Khác nhau giữa các môi trường</value>
+  </data>
+  <data name="SettingsScope_Default" xml:space="preserve">
+    <value>Mặc định</value>
+  </data>
+  <data name="SettingsScope_Environment" xml:space="preserve">
+    <value>Môi trường</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironmentMark" xml:space="preserve">
+    <value>{0} (môi trường này)</value>
+  </data>
+  <data name="SettingsScope_UseDefault" xml:space="preserve">
+    <value>Dùng mặc định trên môi trường này</value>
+  </data>
+  <data name="SettingsScope_UseDefaultOn" xml:space="preserve">
+    <value>Dùng mặc định trên {0}</value>
+  </data>
+  <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
+    <value>Đặt mọi môi trường về giá trị này</value>
+  </data>
+  <data name="SettingsScope_NotSet" xml:space="preserve">
+    <value>Chưa đặt</value>
+  </data>
+  <data name="Performance" xml:space="preserve">
+    <value>Hiệu năng</value>
+  </data>
+  <data name="Graphics" xml:space="preserve">
+    <value>Đồ họa</value>
+  </data>
+  <data name="SelectedGpu" xml:space="preserve">
+    <value>GPU</value>
+  </data>
+  <data name="SelectedGpu_Description" xml:space="preserve">
+    <value>Chọn GPU dùng để kết xuất. Thay đổi có hiệu lực sau khi khởi động lại.</value>
+  </data>
+  <data name="SelectedGpu_Auto" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Tài khoản</value>
+  </data>
+  <data name="ColorPalette" xml:space="preserve">
+    <value>Bảng màu</value>
+  </data>
+  <data name="AvailableGPUs" xml:space="preserve">
+    <value>GPU khả dụng</value>
+  </data>
+  <data name="AvailableMemory" xml:space="preserve">
+    <value>Bộ nhớ khả dụng</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Tối</value>
+  </data>
+  <data name="DarkClassic" xml:space="preserve">
+    <value>Tối (Cổ điển)</value>
+  </data>
+  <data name="ExtensionsSettings" xml:space="preserve">
+    <value>Cài đặt tiện ích mở rộng</value>
+  </data>
+  <data name="Keymap" xml:space="preserve">
+    <value>Phím tắt</value>
+  </data>
+  <data name="Keymap_Search" xml:space="preserve">
+    <value>Tìm phím tắt</value>
+  </data>
+  <data name="Keymap_NoResults" xml:space="preserve">
+    <value>Không có phím tắt phù hợp</value>
+  </data>
+  <data name="Keymap_Reset" xml:space="preserve">
+    <value>Đặt lại về mặc định</value>
+  </data>
+  <data name="Keymap_Conflict" xml:space="preserve">
+    <value>Xung đột với {0}</value>
+  </data>
+  <data name="Keymap_Unassigned" xml:space="preserve">
+    <value>Chưa gán</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Ngôn ngữ</value>
+  </data>
+  <data name="License" xml:space="preserve">
+    <value>Giấy phép</value>
+  </data>
+  <data name="Links" xml:space="preserve">
+    <value>Liên kết</value>
+  </data>
+  <data name="PrivacyPolicy" xml:space="preserve">
+    <value>Chính sách quyền riêng tư</value>
+  </data>
+  <data name="TermsOfService" xml:space="preserve">
+    <value>Điều khoản dịch vụ</value>
+  </data>
+  <data name="Theme" xml:space="preserve">
+    <value>Giao diện</value>
+  </data>
+  <data name="AppIcon" xml:space="preserve">
+    <value>Biểu tượng ứng dụng</value>
+  </data>
+  <data name="AppIcon_Description" xml:space="preserve">
+    <value>Biểu tượng mà Beutl hiển thị cho chính nó. Theo giao diện sẽ dùng biểu tượng sáng với giao diện sáng và biểu tượng tối trong các trường hợp còn lại.</value>
+  </data>
+  <data name="AppIcon_FollowTheme" xml:space="preserve">
+    <value>Theo giao diện</value>
+  </data>
+  <data name="ThirdPartyLicenses" xml:space="preserve">
+    <value>Giấy phép của bên thứ ba</value>
+  </data>
+  <data name="VulkanVersion" xml:space="preserve">
+    <value>Phiên bản Vulkan</value>
+  </data>
+  <data name="EnabledExtensions" xml:space="preserve">
+    <value>Tiện ích mở rộng đã bật</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Sáng</value>
+  </data>
+  <data name="HighContrast" xml:space="preserve">
+    <value>Tương phản cao</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>Theo hệ thống</value>
+  </data>
+  <data name="SourceCode" xml:space="preserve">
+    <value>Mã nguồn</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Phông chữ</value>
+  </data>
+  <data name="FontDirectories_Description" xml:space="preserve">
+    <value>Phông chữ được tải từ các thư mục này.</value>
+  </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>Tone mapping</value>
+  </data>
+  <data name="ToneMappingMode" xml:space="preserve">
+    <value>Tone mapping</value>
+  </data>
+  <data name="ToneMappingMode_Description" xml:space="preserve">
+    <value>Chọn toán tử tone mapping cho bản xem trước. Tự động hoạt động như Vừa với màn hình khi bản xem trước HDR đang ở trên màn hình hiển thị được HDR, và như Không có trong các trường hợp còn lại</value>
+  </data>
+  <data name="ToneMappingMode_Auto" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="ToneMappingMode_None" xml:space="preserve">
+    <value>Không có</value>
+  </data>
+  <data name="ToneMappingMode_Reinhard" xml:space="preserve">
+    <value>Reinhard</value>
+  </data>
+  <data name="ToneMappingMode_ACES" xml:space="preserve">
+    <value>ACES</value>
+  </data>
+  <data name="ToneMappingMode_Hable" xml:space="preserve">
+    <value>Hable</value>
+  </data>
+  <data name="ToneMappingMode_FitToDisplay" xml:space="preserve">
+    <value>Vừa với màn hình</value>
+  </data>
+  <data name="ToneMappingExposure" xml:space="preserve">
+    <value>Độ phơi sáng</value>
+  </data>
+  <data name="ToneMappingExposure_Description" xml:space="preserve">
+    <value>Điều chỉnh mức phơi sáng cho tone mapping</value>
+  </data>
+  <data name="UseHdrPreview" xml:space="preserve">
+    <value>Xem trước HDR</value>
+  </data>
+  <data name="UseHdrPreview_Description" xml:space="preserve">
+    <value>Dùng kết xuất HDR cho trình phát xem trước</value>
+  </data>
+  <data name="DisplayPeakLuminance" xml:space="preserve">
+    <value>Độ chói đỉnh của màn hình (nit)</value>
+  </data>
+  <data name="DisplayPeakLuminance_Description" xml:space="preserve">
+    <value>Đỉnh mà "Vừa với màn hình" dồn các vùng sáng vào trên màn hình HDR của Windows. 0 dùng giá trị mà Windows báo cáo.</value>
+  </data>
+  <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
+    <value>Màn hình này báo đỉnh {0:F0} nit và mức trắng SDR {1:F0} nit.</value>
+  </data>
+  <data name="DisplayPeakLuminance_NotHdr" xml:space="preserve">
+    <value>Màn hình này không ở chế độ HDR.</value>
+  </data>
+  <data name="AiAgents" xml:space="preserve">
+    <value>Tác nhân AI</value>
+  </data>
+  <data name="AiAgents_PageDescription" xml:space="preserve">
+    <value>Thiết lập các tác nhân lập trình AI (như Claude Code) để chỉnh sửa dự án Beutl: cài các skill, tác nhân phụ và mục máy chủ MCP vào thư mục của tác nhân.</value>
+  </data>
+  <data name="AiAgents_Target" xml:space="preserve">
+    <value>Đích cài đặt</value>
+  </data>
+  <data name="AiAgents_Components" xml:space="preserve">
+    <value>Thành phần</value>
+  </data>
+  <data name="AiAgents_Skills" xml:space="preserve">
+    <value>Skill</value>
+  </data>
+  <data name="AiAgents_Skills_Description" xml:space="preserve">
+    <value>Kiến thức chỉnh sửa Beutl mà tác nhân tải khi cần</value>
+  </data>
+  <data name="AiAgents_Subagents" xml:space="preserve">
+    <value>Tác nhân phụ</value>
+  </data>
+  <data name="AiAgents_Subagents_Description" xml:space="preserve">
+    <value>Các định nghĩa tác nhân chuyên biệt cho tác vụ timeline, diện mạo và kiểm tra chất lượng</value>
+  </data>
+  <data name="AiAgents_Mcp" xml:space="preserve">
+    <value>Máy chủ MCP</value>
+  </data>
+  <data name="AiAgents_Mcp_Description" xml:space="preserve">
+    <value>Khuyến nghị: cho phép tác nhân chỉnh sửa trực tiếp một trình chỉnh sửa Beutl đang chạy khi nhắm vào một phiên bản, hoặc chỉnh các tệp dự án không giao diện trong trường hợp còn lại</value>
+  </data>
+  <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
+    <value>Theo dõi chỉnh sửa MCP trực tiếp (thử nghiệm)</value>
+  </data>
+  <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
+    <value>Đưa trình chỉnh sửa đến từng phần tử mà máy khách MCP trực tiếp chỉnh sửa — vùng chọn, đầu phát, cuộn timeline và thuộc tính — và đến từng khung hình mà nó kết xuất bằng render_still</value>
+  </data>
+  <data name="AiAgents_Advanced" xml:space="preserve">
+    <value>Nâng cao</value>
+  </data>
+  <data name="AiAgents_Advanced_Description" xml:space="preserve">
+    <value>Ghi đè tên thư mục và tệp cấu hình MCP, cùng dòng lệnh của máy chủ MCP. Các trường để trống dùng mặc định của tác nhân đã chọn</value>
+  </data>
+  <data name="AiAgents_SkillsDirectory" xml:space="preserve">
+    <value>Thư mục skill</value>
+  </data>
+  <data name="AiAgents_SubagentsDirectory" xml:space="preserve">
+    <value>Thư mục tác nhân phụ</value>
+  </data>
+  <data name="AiAgents_McpConfigFileName" xml:space="preserve">
+    <value>Tệp cấu hình MCP</value>
+  </data>
+  <data name="AiAgents_McpServersPropertyName" xml:space="preserve">
+    <value>Thuộc tính máy chủ</value>
+  </data>
+  <data name="AiAgents_McpCommand" xml:space="preserve">
+    <value>Lệnh</value>
+  </data>
+  <data name="AiAgents_McpArguments" xml:space="preserve">
+    <value>Tham số (mỗi dòng một tham số)</value>
+  </data>
+  <data name="AiAgents_Install" xml:space="preserve">
+    <value>Cài đặt</value>
+  </data>
+  <data name="AiAgents_InstallCompleted" xml:space="preserve">
+    <value>Đã cài đặt {0} tệp.</value>
+  </data>
+  <data name="AiAgents_EditedFilesBackedUp" xml:space="preserve">
+    <value>{0} tệp mà bạn đã chỉnh sửa đã được lưu thành bản sao lưu (.bak) trước khi bị thay thế.</value>
+  </data>
+  <data name="AiAgents_McpConfigHasComments" xml:space="preserve">
+    <value>{0} có chứa chú thích, và việc ghi lại sẽ làm mất chúng, nên Beutl để nguyên. Hãy tự thêm mục bên dưới vào đó.</value>
+  </data>
+  <data name="AiAgents_McpConfigObsoleteEntries" xml:space="preserve">
+    <value>Đồng thời hãy xóa các mục này khỏi đó: {0}.</value>
+  </data>
+  <data name="AiAgents_InstalledFiles" xml:space="preserve">
+    <value>Tệp đã cài đặt</value>
+  </data>
+  <data name="AiAgents_Agent" xml:space="preserve">
+    <value>Tác nhân</value>
+  </data>
+  <data name="AiAgents_Agent_Description" xml:space="preserve">
+    <value>Tác nhân lập trình AI cần cài bộ công cụ (quy ước thư mục theo từng tác nhân)</value>
+  </data>
+  <data name="AiAgents_Agent_Custom" xml:space="preserve">
+    <value>Tùy chỉnh (đường dẫn thủ công)</value>
+  </data>
+  <data name="AiAgents_Scope" xml:space="preserve">
+    <value>Phạm vi cài đặt</value>
+  </data>
+  <data name="AiAgents_Scope_Description" xml:space="preserve">
+    <value>Dự án cài vào thư mục dự án; Toàn cục cài vào hồ sơ người dùng của bạn</value>
+  </data>
+  <data name="AiAgents_Scope_Project" xml:space="preserve">
+    <value>Dự án</value>
+  </data>
+  <data name="AiAgents_Scope_Global" xml:space="preserve">
+    <value>Toàn cục (hồ sơ người dùng)</value>
+  </data>
+  <data name="AiAgents_ProjectFolder" xml:space="preserve">
+    <value>Thư mục dự án</value>
+  </data>
+  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
+    <value>Kho lưu trữ hoặc thư mục dự án mà tác nhân chạy trong đó</value>
+  </data>
+  <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
+    <value>Chọn thư mục dự án</value>
+  </data>
+  <data name="AiAgents_ProjectFolderMissing" xml:space="preserve">
+    <value>Hãy chọn thư mục dự án trước.</value>
+  </data>
+  <data name="AiAgents_Destinations" xml:space="preserve">
+    <value>Nơi cài đặt</value>
+  </data>
+  <data name="AiAgents_Destinations_Description" xml:space="preserve">
+    <value>Nơi tác nhân và phạm vi đã chọn đặt từng thành phần</value>
+  </data>
+  <data name="AiAgents_NotSupported" xml:space="preserve">
+    <value>Tác nhân này không hỗ trợ</value>
+  </data>
+  <data name="AiAgents_McpManual" xml:space="preserve">
+    <value>Không thể tự động ghi cấu hình MCP của tác nhân này. Hãy đăng ký máy chủ MCP thủ công trong cài đặt riêng của tác nhân.</value>
+  </data>
+  <data name="AiAgents_CliFailed" xml:space="preserve">
+    <value>Đăng ký MCP qua CLI của tác nhân không thành công. Hãy chạy lệnh thủ công:
+{0}</value>
+  </data>
+  <data name="AiAgents_McpMissing" xml:space="preserve">
+    <value>Không tìm thấy tệp nhị phân máy chủ MCP bên cạnh ứng dụng. Hãy nhập một lệnh trong mục Nâng cao, hoặc cài đặt lại Beutl.</value>
+  </data>
+  <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
+    <value>Tài nguyên tác nhân AI đã được cập nhật</value>
+  </data>
+  <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
+    <value>Phiên bản Beutl này đi kèm các skill và tác nhân phụ mới hơn những gì bạn đã cài. Cài đặt lại chúng bây giờ với cài đặt đã lưu của bạn? Các tệp bạn đã tự chỉnh sửa ở đích sẽ được lưu thành bản sao lưu trước khi bị thay thế.</value>
+  </data>
+  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
+    <value>Máy chủ MCP của Beutl đã thay đổi</value>
+  </data>
+  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
+    <value>Beutl hiện cài một máy chủ MCP duy nhất "beutl-agent": nó chỉnh sửa Beutl đang chạy khi tác nhân truyền instanceId, và chỉnh các tệp dự án không giao diện trong trường hợp còn lại. Cài đặt lại ngay với cài đặt đã lưu của bạn? Mục "beutl-live" riêng và token của nó sẽ bị xóa khỏi cấu hình tác nhân, và các tệp bạn đã tự chỉnh sửa ở đích sẽ được lưu thành bản sao lưu trước khi bị thay thế.</value>
+  </data>
+  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
+    <value>Cài đặt lại chỉ cập nhật tác nhân được chọn trong Cài đặt &gt; Tác nhân AI. Các đích này vẫn giữ một mục cũ hơn; hãy chọn từng đích ở đó và cài đặt lại: {0}</value>
+  </data>
+  <data name="AiAgents_Reinstall" xml:space="preserve">
+    <value>Cài đặt lại</value>
+  </data>
+  <data name="VersionControl_EnableForNewProjects" xml:space="preserve">
+    <value>Mặc định theo dõi dự án mới</value>
+  </data>
+  <data name="VersionControl_EnableForNewProjects_Description" xml:space="preserve">
+    <value>Chọn sẵn theo dõi lịch sử bằng Git sau khi tình trạng khả dụng của Git được hiển thị trong hộp thoại dự án mới</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnSave" xml:space="preserve">
+    <value>Ghi phiên bản khi lưu</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnSave_Description" xml:space="preserve">
+    <value>Tạo bản chụp Git tự động sau khi lưu dự án một cách rõ ràng</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnClose" xml:space="preserve">
+    <value>Ghi phiên bản khi đóng</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnClose_Description" xml:space="preserve">
+    <value>Tạo bản chụp Git tự động cuối cùng khi một dự án được theo dõi đóng lại</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath" xml:space="preserve">
+    <value>Tệp thực thi Git</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath_Description" xml:space="preserve">
+    <value>Dùng một tệp thực thi Git cụ thể, hoặc để trống để tự động phát hiện Git</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath_Automatic" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="VersionControl_UseLfsWhenAvailable" xml:space="preserve">
+    <value>Dùng Git LFS khi có</value>
+  </data>
+  <data name="VersionControl_UseLfsWhenAvailable_Description" xml:space="preserve">
+    <value>Cấu hình các mẫu phương tiện được hỗ trợ cho Git LFS khi đã cài Git LFS</value>
+  </data>
+  <data name="VersionControl_LargeMediaWarningThresholdMb" xml:space="preserve">
+    <value>Ngưỡng cảnh báo phương tiện lớn (MB)</value>
+  </data>
+  <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
+    <value>Cảnh báo trước khi commit phương tiện có dung lượng bằng hoặc lớn hơn mức này mà không có Git LFS</value>
+  </data>
+  <data name="AiPlan" xml:space="preserve">
+    <value>Gói AI</value>
+  </data>
+  <data name="AiPlan_Plan" xml:space="preserve">
+    <value>Gói</value>
+  </data>
+  <data name="AiPlan_Pro" xml:space="preserve">
+    <value>Pro</value>
+  </data>
+  <data name="AiPlan_Free" xml:space="preserve">
+    <value>Miễn phí</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus" xml:space="preserve">
+    <value>Trạng thái đăng ký</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_Active" xml:space="preserve">
+    <value>Đang hoạt động</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_Canceled" xml:space="preserve">
+    <value>Đã hủy</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_CancelScheduled" xml:space="preserve">
+    <value>Hủy vào cuối kỳ</value>
+  </data>
+  <data name="AiPlan_CancelScheduledNotice" xml:space="preserve">
+    <value>Đã lên lịch hủy đăng ký của bạn. Các tính năng Pro vẫn khả dụng cho đến {0}.</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_ActionRequired" xml:space="preserve">
+    <value>Cần xử lý thanh toán</value>
+  </data>
+  <data name="AiPlan_MonthlyUsage" xml:space="preserve">
+    <value>Mức dùng hằng tháng</value>
+  </data>
+  <data name="AiPlan_MonthlyRemaining" xml:space="preserve">
+    <value>Còn lại trong tháng</value>
+  </data>
+  <data name="AiPlan_AdditionalCredits" xml:space="preserve">
+    <value>Credit bổ sung</value>
+  </data>
+  <data name="AiPlan_AdditionalCreditDebt" xml:space="preserve">
+    <value>Credit đang chờ quyết toán</value>
+  </data>
+  <data name="AiPlan_ManageAndTopUp" xml:space="preserve">
+    <value>Quản lý / nạp thêm</value>
+  </data>
+  <data name="AiPlan_JoinPro" xml:space="preserve">
+    <value>Tham gia Pro</value>
+  </data>
+  <data name="AiPlan_Manage_Description" xml:space="preserve">
+    <value>Xem mức dùng AI hằng tháng và quản lý gói hoặc credit bổ sung của bạn.</value>
+  </data>
+  <data name="AiPlan_LoadFailed" xml:space="preserve">
+    <value>Không thể tải thông tin gói AI.</value>
+  </data>
+  <data name="AiPlan_Loading" xml:space="preserve">
+    <value>Đang tải gói AI…</value>
+  </data>
+  <data name="RemoteControl" xml:space="preserve">
+    <value>Điều khiển từ điện thoại</value>
+  </data>
+  <data name="RemoteControl_Description" xml:space="preserve">
+    <value>Cho phép ứng dụng Beutl trên điện thoại đã đăng nhập tài khoản này điều khiển Beutl trên máy tính này. Mỗi điện thoại cần được bạn phê duyệt tại đây trước.</value>
+  </data>
+  <data name="RemoteControl_SignInRequired" xml:space="preserve">
+    <value>Hãy đăng nhập để dùng tính năng này.</value>
+  </data>
+  <data name="RemoteControl_Status_Off" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="RemoteControl_Status_Connecting" xml:space="preserve">
+    <value>Đang kết nối đến Beutl Web…</value>
+  </data>
+  <data name="RemoteControl_Status_Online" xml:space="preserve">
+    <value>Sẵn sàng cho điện thoại của bạn</value>
+  </data>
+  <data name="RemoteControl_Status_Retrying" xml:space="preserve">
+    <value>Không thể kết nối đến Beutl Web. Đang thử lại…</value>
+  </data>
+  <data name="RemoteControl_ThisComputer" xml:space="preserve">
+    <value>Khóa của máy tính này: {0}</value>
+  </data>
+  <data name="RemoteControl_Pending" xml:space="preserve">
+    <value>Đang chờ bạn phê duyệt</value>
+  </data>
+  <data name="RemoteControl_Devices" xml:space="preserve">
+    <value>Điện thoại đã phê duyệt</value>
+  </data>
+  <data name="RemoteControl_NoDevices" xml:space="preserve">
+    <value>Chưa có điện thoại nào được phê duyệt.</value>
+  </data>
+  <data name="RemoteControl_DeviceKey" xml:space="preserve">
+    <value>Khóa: {0}</value>
+  </data>
+  <data name="RemoteControl_UnknownDevice" xml:space="preserve">
+    <value>Một điện thoại</value>
+  </data>
+  <data name="RemoteControl_ApprovalTitle" xml:space="preserve">
+    <value>Cho phép điều khiển từ {0}?</value>
+  </data>
+  <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
+    <value>{0} yêu cầu điều khiển Beutl trên máy tính này. Chỉ cho phép nếu đó là điện thoại của bạn và khóa của nó khớp với: {1}</value>
+  </data>
+  <data name="RemoteControl_Allow" xml:space="preserve">
+    <value>Cho phép</value>
+  </data>
+  <data name="RemoteControl_Deny" xml:space="preserve">
+    <value>Từ chối</value>
+  </data>
+  <data name="RemoteControl_Remove" xml:space="preserve">
+    <value>Gỡ bỏ</value>
+  </data>
+  <data name="SettingsSync" xml:space="preserve">
+    <value>Đồng bộ cài đặt</value>
+  </data>
+  <data name="SettingsSync_Description" xml:space="preserve">
+    <value>Giữ cài đặt của bạn giống nhau ở mọi môi trường bạn đăng nhập.</value>
+  </data>
+  <data name="SettingsSync_SignInRequired" xml:space="preserve">
+    <value>Hãy đăng nhập để đồng bộ cài đặt giữa các môi trường.</value>
+  </data>
+  <data name="SettingsSync_Unavailable" xml:space="preserve">
+    <value>Đồng bộ cài đặt không khả dụng vì không thể dùng các tệp của nó trong thư mục Beutl.</value>
+  </data>
+  <data name="SettingsSync_TurnOn" xml:space="preserve">
+    <value>Bật đồng bộ</value>
+  </data>
+  <data name="SettingsSync_TurnOff" xml:space="preserve">
+    <value>Tắt đồng bộ</value>
+  </data>
+  <data name="SettingsSync_SyncNow" xml:space="preserve">
+    <value>Đồng bộ ngay</value>
+  </data>
+  <data name="SettingsSync_UseCloud" xml:space="preserve">
+    <value>Dùng cài đặt trên đám mây</value>
+  </data>
+  <data name="SettingsSync_ReplaceCloud" xml:space="preserve">
+    <value>Thay đám mây bằng cài đặt của môi trường này</value>
+  </data>
+  <data name="SettingsSync_ChoiceNote" xml:space="preserve">
+    <value>Các môi trường khác giữ giá trị riêng của chúng.</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData" xml:space="preserve">
+    <value>Xóa dữ liệu đã đồng bộ trên đám mây</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
+    <value>Xóa dữ liệu đã đồng bộ khỏi đám mây? Đồng bộ sẽ tắt ở đây. Các môi trường khác ngừng đồng bộ và giữ cài đặt của chúng.</value>
+  </data>
+  <data name="SettingsSync_ExportToFile" xml:space="preserve">
+    <value>Xuất ra tệp…</value>
+  </data>
+  <data name="SettingsSync_ImportFromFile" xml:space="preserve">
+    <value>Nhập từ tệp…</value>
+  </data>
+  <data name="SettingsSync_FileType" xml:space="preserve">
+    <value>Tệp cài đặt Beutl</value>
+  </data>
+  <data name="SettingsSync_Export_Done" xml:space="preserve">
+    <value>Đã xuất cài đặt ra {0}.</value>
+  </data>
+  <data name="SettingsSync_Export_Partial" xml:space="preserve">
+    <value>Đã xuất cài đặt ra {0}, không gồm những mục sau vì không đọc được: {1}</value>
+  </data>
+  <data name="SettingsSync_Export_Failed" xml:space="preserve">
+    <value>Không thể xuất cài đặt ra {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Confirm" xml:space="preserve">
+    <value>Nhập cài đặt từ {0}? Các cài đặt hiện tại sẽ bị ghi đè. Các danh sách như cài đặt sẵn và dấu trang sẽ được thêm các mục của tệp và không mất mục nào của chính chúng.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherEnvironment" xml:space="preserve">
+    <value>Tệp này đến từ môi trường khác nên các cài đặt riêng của một máy tính, như GPU và dung lượng bộ nhớ đệm, không được nhập.</value>
+  </data>
+  <data name="SettingsSync_Import_SameEnvironment" xml:space="preserve">
+    <value>Tệp này đến từ môi trường này nên các cài đặt của máy tính này, như GPU, dung lượng bộ nhớ đệm và chế độ quyền mặc định của tác nhân AI, cũng được nhập.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
+    <value>Tệp được xuất trên {0} nên các phím tắt của nó không được nhập.</value>
+  </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>Đồng bộ đang bật nên những gì việc nhập thay đổi trong các danh mục được đồng bộ cũng sẽ thay đổi ở các môi trường khác của bạn.</value>
+  </data>
+  <data name="SettingsSync_Import_Done" xml:space="preserve">
+    <value>Đã nhập cài đặt từ {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Partial" xml:space="preserve">
+    <value>Đã nhập cài đặt từ {0}, trừ những mục sau không thể thay đổi: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>Ngôn ngữ đã thay đổi. Thay đổi có hiệu lực sau khi bạn khởi động lại Beutl.</value>
+  </data>
+  <data name="SettingsSync_Import_Failed" xml:space="preserve">
+    <value>Không thể nhập cài đặt từ {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_NotSettingsFile" xml:space="preserve">
+    <value>{0} không phải tệp cài đặt Beutl. Không có gì được thay đổi.</value>
+  </data>
+  <data name="SettingsSync_Import_NewerFormat" xml:space="preserve">
+    <value>{0} được xuất bởi phiên bản Beutl mới hơn. Hãy cập nhật Beutl để nhập nó. Không có gì được thay đổi.</value>
+  </data>
+  <data name="SettingsSync_Import_Malformed" xml:space="preserve">
+    <value>{0} bị hỏng hoặc chưa đầy đủ nên không được nhập. Không có gì được thay đổi.</value>
+  </data>
+  <data name="SettingsSync_Import_TooLarge" xml:space="preserve">
+    <value>{0} quá lớn để là tệp cài đặt. Không có gì được thay đổi.</value>
+  </data>
+  <data name="SettingsSync_Import_Unreadable" xml:space="preserve">
+    <value>Không thể đọc {0}. Không có gì được thay đổi.</value>
+  </data>
+  <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
+    <value>Bố cục dock</value>
+  </data>
+  <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
+    <value>Cài đặt sẵn xuất</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>Nội dung đồng bộ</value>
+  </data>
+  <data name="SettingsSync_PinnedItems" xml:space="preserve">
+    <value>Mục đã ghim</value>
+  </data>
+  <data name="SettingsSync_ExtensionSettings" xml:space="preserve">
+    <value>Cài đặt tiện ích mở rộng</value>
+  </data>
+  <data name="SettingsSync_Environments" xml:space="preserve">
+    <value>Môi trường</value>
+  </data>
+  <data name="SettingsSync_ThisEnvironment" xml:space="preserve">
+    <value>Môi trường này</value>
+  </data>
+  <data name="SettingsSync_EnvironmentName" xml:space="preserve">
+    <value>Tên môi trường</value>
+  </data>
+  <data name="SettingsSync_EnvironmentNameInvalid" xml:space="preserve">
+    <value>Hãy nhập tên dài từ 1 đến 80 ký tự.</value>
+  </data>
+  <data name="SettingsSync_RemoveEnvironment_Confirm" xml:space="preserve">
+    <value>Gỡ môi trường này? Các giá trị riêng của nó sẽ bị xóa, và máy tính đó ngừng đồng bộ và sẽ hỏi bật lại đồng bộ.</value>
+  </data>
+  <data name="SettingsSync_LastSynced" xml:space="preserve">
+    <value>Đồng bộ lần cuối: {0}</value>
+  </data>
+  <data name="SettingsSync_NeverSynced" xml:space="preserve">
+    <value>Chưa đồng bộ</value>
+  </data>
+  <data name="SettingsSync_Status_Syncing" xml:space="preserve">
+    <value>Đang đồng bộ…</value>
+  </data>
+  <data name="SettingsSync_Status_SignedOut" xml:space="preserve">
+    <value>Đồng bộ bị tạm dừng khi bạn đã đăng xuất. Hãy đăng nhập để tiếp tục; các thay đổi thực hiện ở đây sẽ được tải lên khi đó.</value>
+  </data>
+  <data name="SettingsSync_Status_Offline" xml:space="preserve">
+    <value>Không thể kết nối đến máy chủ. Đồng bộ sẽ thử lại ở thay đổi tiếp theo.</value>
+  </data>
+  <data name="SettingsSync_Status_TooLarge" xml:space="preserve">
+    <value>{0} quá lớn để đồng bộ nên đã bị tắt.</value>
+  </data>
+  <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
+    <value>Không thể thêm {0} vào đám mây nên đã bị tắt.</value>
+  </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>{0} quá lớn để đồng bộ, chỉ được giữ trong môi trường này: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>{0} mà đám mây không còn chỗ chứa, chỉ được giữ trong môi trường này: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
+    <value>Dữ liệu đồng bộ được ghi bởi Beutl mới hơn. Hãy cập nhật Beutl để đồng bộ.</value>
+  </data>
+  <data name="SettingsSync_Status_Failed" xml:space="preserve">
+    <value>Đồng bộ không thành công. Nó sẽ thử lại ở thay đổi tiếp theo.</value>
+  </data>
+  <data name="SettingsSync_Status_CloudDataDeleted" xml:space="preserve">
+    <value>Đồng bộ đã dừng vì dữ liệu đã đồng bộ trên đám mây đã bị xóa. Hãy bật lại đồng bộ để tiếp tục.</value>
+  </data>
+  <data name="SettingsSync_Status_EnvironmentRemoved" xml:space="preserve">
+    <value>Đồng bộ đã dừng vì một môi trường khác đã gỡ môi trường này. Hãy bật lại đồng bộ để tiếp tục.</value>
+  </data>
+  <data name="SettingsSync_Action_Offline" xml:space="preserve">
+    <value>Không thể kết nối đến máy chủ. Hãy kiểm tra kết nối rồi thử lại.</value>
+  </data>
+  <data name="SettingsSync_Action_Failed" xml:space="preserve">
+    <value>Không thể hoàn tất. Hãy thử lại sau.</value>
+  </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>Đồng bộ đã đổi ngôn ngữ. Thay đổi có hiệu lực sau khi bạn khởi động lại Beutl.</value>
+  </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>{0} tiện ích mở rộng đang được dùng ở các môi trường khác của bạn.</value>
+  </data>
+  <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
+    <value>Hãy đặt CODEX_HOME thành đường dẫn tuyệt đối trước khi cài Codex MCP.</value>
+  </data>
+  <data name="ShowPreviewGuides" xml:space="preserve">
+    <value>Hiện đường dẫn hướng</value>
+  </data>
+  <data name="ShowPreviewGuides_Description" xml:space="preserve">
+    <value>Vẽ vùng an toàn và các đường dẫn hướng bố cục lên bản xem trước của trình chỉnh sửa. Chúng không bao giờ xuất hiện trong video đã xuất.</value>
+  </data>
+  <data name="PreviewGuideKinds" xml:space="preserve">
+    <value>Đường dẫn hướng cần hiện</value>
+  </data>
+  <data name="SeekOnTimelineClick" xml:space="preserve">
+    <value>Di chuyển đầu phát bằng cách nhấp vào timeline</value>
+  </data>
+  <data name="SeekOnTimelineClick_Description" xml:space="preserve">
+    <value>Khi tắt, đầu phát chỉ di chuyển từ thước đo hoặc bằng cách kéo đường của nó, và kéo vào vùng trống của timeline sẽ chọn các phần tử mà không cần phím bổ trợ.</value>
+  </data>
+  <data name="TerminalFollowApplication" xml:space="preserve">
+    <value>Dùng giao diện của Beutl</value>
+  </data>
+  <data name="TerminalDefaultFont" xml:space="preserve">
+    <value>Mặc định ({0})</value>
+  </data>
+  <data name="TerminalFontSize" xml:space="preserve">
+    <value>Cỡ chữ (DIP)</value>
+  </data>
+  <data name="TerminalScrollback" xml:space="preserve">
+    <value>Số dòng cuộn lại</value>
+  </data>
+  <data name="TerminalShell" xml:space="preserve">
+    <value>Shell</value>
+  </data>
+  <data name="TerminalShellDescription" xml:space="preserve">
+    <value>Để trống cả hai trường để dùng shell mặc định và tham số của nó. Thay đổi có hiệu lực khi một terminal mở hoặc khởi động lại.</value>
+  </data>
+  <data name="TerminalShellPath" xml:space="preserve">
+    <value>Tệp thực thi</value>
+  </data>
+  <data name="TerminalShellArguments" xml:space="preserve">
+    <value>Tham số</value>
+  </data>
+  <data name="TerminalShellArgumentsDescription" xml:space="preserve">
+    <value>Nhập mỗi dòng một tham số. Khoảng trắng trong một dòng được giữ nguyên.</value>
+  </data>
+  <data name="ExtensionUpdates" xml:space="preserve">
+    <value>Thời điểm cập nhật</value>
+  </data>
+  <data name="ExtensionUpdates_Description" xml:space="preserve">
+    <value>Cập nhật tự động có hiệu lực trước khi mở dự án ở lần khởi chạy tiếp theo.</value>
+  </data>
+  <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
+    <value>Chỉ thông báo</value>
+  </data>
+  <data name="ExtensionUpdates_WithAppUpdate" xml:space="preserve">
+    <value>Cùng với bản cập nhật Beutl</value>
+  </data>
+  <data name="ExtensionUpdates_Always" xml:space="preserve">
+    <value>Luôn tự động cập nhật</value>
+  </data>
+  <data name="AiAgents_Runtime" xml:space="preserve">
+    <value>Môi trường chạy tác nhân tích hợp (AgentTab)</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve">
+    <value>Nhà cung cấp mặc định</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve">
+    <value>Chế độ quyền mặc định</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve">
+    <value>Mô hình mặc định</value>
+  </data>
+  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve">
+    <value>Mặc định của nhà cung cấp</value>
+  </data>
+  <data name="AiAgents_RuntimeAuto" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="AiAgents_RuntimeRecheck" xml:space="preserve">
+    <value>Kiểm tra lại</value>
+  </data>
+  <data name="AiAgents_RuntimeSelectExecutable" xml:space="preserve">
+    <value>Chọn tệp thực thi của tác nhân</value>
+  </data>
+  <data name="AiAgents_RuntimeChecking" xml:space="preserve">
+    <value>Đang kiểm tra…</value>
+  </data>
+  <data name="AiAgents_RuntimeAvailable" xml:space="preserve">
+    <value>Khả dụng · {0}</value>
+  </data>
+  <data name="AiAgents_RuntimeNotFound" xml:space="preserve">
+    <value>Không tìm thấy</value>
+  </data>
+  <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
+    <value>Không thể kiểm tra tệp thực thi</value>
+  </data>
+  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
+    <value>Đã cài đặt</value>
+  </data>
+  <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
+    <value>Chưa cài đặt</value>
+  </data>
+  <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
+    <value>Cần cập nhật</value>
+  </data>
+  <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
+    <value>Không thể kiểm tra</value>
+  </data>
+  <data name="AiAgents_RuntimeOutdatedDetail" xml:space="preserve">
+    <value>v{0} · cần v{1} trở lên · {2}</value>
+  </data>
+  <data name="AiAgents_RuntimeChooseExecutable" xml:space="preserve">
+    <value>Chọn tệp thực thi…</value>
+  </data>
+  <data name="AiAgents_RuntimeUseDetectedExecutable" xml:space="preserve">
+    <value>Dùng tệp thực thi đã phát hiện</value>
+  </data>
+  <data name="AiAgents_RuntimeAddByCommand" xml:space="preserve">
+    <value>Thêm bằng lệnh</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders" xml:space="preserve">
+    <value>Nhà cung cấp</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
+    <value>Thêm một nhà cung cấp để dùng trong tab Tác nhân. Beutl dùng phiên đăng nhập sẵn có của CLI.</value>
+  </data>
+  <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
+    <value>Thêm</value>
+  </data>
+  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
+    <value>Sao chép lệnh cài đặt</value>
+  </data>
+  <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
+    <value>Thêm nhà cung cấp</value>
+  </data>
+  <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
+    <value>Thêm một nhà cung cấp có CLI vẫn cần cài đặt, hoặc bất kỳ nhà cung cấp nào khác bằng lệnh của nó.</value>
+  </data>
+  <data name="AiAgents_RuntimeRemove" xml:space="preserve">
+    <value>Gỡ bỏ</value>
+  </data>
+  <data name="AiAgents_RuntimeId" xml:space="preserve">
+    <value>ID</value>
+  </data>
+  <data name="AiAgents_RuntimeDisplayName" xml:space="preserve">
+    <value>Tên hiển thị</value>
+  </data>
+  <data name="AiAgents_RuntimeCommand" xml:space="preserve">
+    <value>Lệnh</value>
+  </data>
+  <data name="AiAgents_RuntimeArgumentsPlaceholder" xml:space="preserve">
+    <value>Mỗi dòng một tham số</value>
+  </data>
+  <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve">
+    <value>Hãy nhập ID, tên hiển thị và lệnh.</value>
+  </data>
+  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve">
+    <value>Đã có một nhà cung cấp với ID này.</value>
+  </data>
+  <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve">
+    <value>Không thể đọc các nhà cung cấp tùy chỉnh đã lưu. Hãy sửa CustomRuntimeProvidersJson trong cấu hình Beutl để chỉnh chúng tại đây.</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
+    <value>Phím gửi trong ô soạn thảo</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
+    <value>Enter</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyCtrlEnter" xml:space="preserve">
+    <value>Ctrl+Enter</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
+    <value>⌘+Enter</value>
+  </data>
+  <data name="AiAgents_Notifications" xml:space="preserve">
+    <value>Thông báo</value>
+  </data>
+  <data name="AiAgents_EnableNotifications" xml:space="preserve">
+    <value>Thông báo trong ứng dụng</value>
+  </data>
+  <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
+    <value>Hiện các phê duyệt, câu hỏi và kết quả lượt từ các cuộc trò chuyện chạy nền.</value>
+  </data>
+  <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
+    <value>Âm thanh thông báo</value>
+  </data>
+  <data name="AiAgents_EnableNotificationSound_Description" xml:space="preserve">
+    <value>Phát âm thanh khi có thông báo xuất hiện.</value>
+  </data>
+  <data name="AiAgents_RuntimeAvailableVersion" xml:space="preserve">
+    <value>v{0} · {1}</value>
+  </data>
+  <data name="AiAgents_RuntimeOutdated" xml:space="preserve">
+    <value>v{0} · Cần cập nhật (v{1} trở lên)
+{2}</value>
+  </data>
+</root>

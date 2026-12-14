@@ -1,0 +1,106 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Восстановление отсутствующих медиа</value>
+  </data>
+  <data name="NotificationMessage" xml:space="preserve">
+    <value>{0}: не найдено ссылок на медиа: {1}. Откройте средство восстановления, чтобы указать их заново.</value>
+  </data>
+  <data name="OpenRepairTool" xml:space="preserve">
+    <value>Открыть средство восстановления</value>
+  </data>
+  <data name="NoMissingMedia" xml:space="preserve">
+    <value>Нет отсутствующих медиа.</value>
+  </data>
+  <data name="EmptyDescription" xml:space="preserve">
+    <value>Если медиафайлы были перемещены и их не удаётся найти, здесь можно восстановить ссылки на них.</value>
+  </data>
+  <data name="PanelTitle" xml:space="preserve">
+    <value>Отсутствующие медиа</value>
+  </data>
+  <data name="Candidate" xml:space="preserve">
+    <value>Кандидат</value>
+  </data>
+  <data name="FoundCandidate" xml:space="preserve">
+    <value>Найден подходящий файл</value>
+  </data>
+  <data name="UseCandidate" xml:space="preserve">
+    <value>Использовать этого кандидата</value>
+  </data>
+  <data name="UseAllCandidates" xml:space="preserve">
+    <value>Использовать всех кандидатов</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>Отсутствует: {0} · готово: {1} · кандидатов: {2} · проигнорировано: {3}</value>
+  </data>
+  <data name="MediaActions" xml:space="preserve">
+    <value>Действия с медиа</value>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Не в сети</value>
+  </data>
+  <data name="NeedsAttention" xml:space="preserve">
+    <value>Проверить файл</value>
+  </data>
+  <data name="OriginalReference" xml:space="preserve">
+    <value>Исходная ссылка</value>
+  </data>
+  <data name="ReplacementFile" xml:space="preserve">
+    <value>Файл-замена</value>
+  </data>
+  <data name="UsedBy" xml:space="preserve">
+    <value>Используется в</value>
+  </data>
+  <data name="Replace" xml:space="preserve">
+    <value>Заменить…</value>
+  </data>
+  <data name="ReplaceAction" xml:space="preserve">
+    <value>Заменить файл</value>
+  </data>
+  <data name="KeepOffline" xml:space="preserve">
+    <value>Оставить не в сети</value>
+  </data>
+  <data name="ApplyAndSave" xml:space="preserve">
+    <value>Применить и сохранить</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Отсутствует</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Готово к восстановлению ссылки</value>
+  </data>
+  <data name="Unrecognized" xml:space="preserve">
+    <value>Не удаётся прочитать файл — выберите другой файл или оставьте не в сети.</value>
+  </data>
+  <data name="NoUniqueMatch" xml:space="preserve">
+    <value>Нет однозначного совпадения — выберите файл или оставьте не в сети.</value>
+  </data>
+  <data name="FontCopyFailed" xml:space="preserve">
+    <value>Не удалось сохранить выбранный шрифт в проекте.</value>
+  </data>
+  <data name="Video" xml:space="preserve">
+    <value>Видео</value>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>Аудио</value>
+  </data>
+  <data name="Image" xml:space="preserve">
+    <value>Изображение</value>
+  </data>
+  <data name="Model" xml:space="preserve">
+    <value>3D-модель</value>
+  </data>
+  <data name="Cube" xml:space="preserve">
+    <value>LUT</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Шрифт</value>
+  </data>
+  <data name="SceneChanged" xml:space="preserve">
+    <value>Сцена изменилась, поэтому ничего не применено. Проверьте список и повторите попытку.</value>
+  </data>
+</root>

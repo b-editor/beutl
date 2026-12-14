@@ -1,0 +1,197 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TutorialStep" xml:space="preserve">
+    <value>Etapa {0} de {1}</value>
+  </data>
+  <data name="TutorialNext" xml:space="preserve">
+    <value>Avançar</value>
+  </data>
+  <data name="TutorialPrevious" xml:space="preserve">
+    <value>Voltar</value>
+  </data>
+  <data name="TutorialFinish" xml:space="preserve">
+    <value>Concluir</value>
+  </data>
+  <data name="TutorialSkip" xml:space="preserve">
+    <value>Pular tutorial</value>
+  </data>
+  <data name="LearnBeutlBasics" xml:space="preserve">
+    <value>Aprenda o básico do Beutl</value>
+  </data>
+  <data name="NoTutorialsAvailable" xml:space="preserve">
+    <value>Nenhum tutorial disponível</value>
+  </data>
+  <data name="Tutorial_Welcome_Title" xml:space="preserve">
+    <value>Boas-vindas ao Beutl</value>
+  </data>
+  <data name="Tutorial_Welcome_Content" xml:space="preserve">
+    <value>O Beutl é um editor de vídeo multiplataforma. Este tutorial vai guiar você pelo básico.</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Title" xml:space="preserve">
+    <value>Barra de menus</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Content" xml:space="preserve">
+    <value>A barra de menus contém opções de gerenciamento de arquivos, edição e muito mais.</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Title" xml:space="preserve">
+    <value>Criar novo</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Content" xml:space="preserve">
+    <value>Clique aqui para criar um novo projeto e começar a editar.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Title" xml:space="preserve">
+    <value>Noções básicas de edição de cena</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Description" xml:space="preserve">
+    <value>Aprenda a adicionar elementos, editar propriedades e criar animações</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Title" xml:space="preserve">
+    <value>Adicionar uma elipse</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Content" xml:space="preserve">
+    <value>Clique com o botão direito na linha do tempo e adicione um elemento de elipse. Você também pode arrastar e soltar a partir da biblioteca.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Title" xml:space="preserve">
+    <value>Selecionar o elemento</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Content" xml:space="preserve">
+    <value>Clique na linha do tempo no elemento que você acabou de adicionar para selecioná-lo.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Title" xml:space="preserve">
+    <value>Propriedades</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Content" xml:space="preserve">
+    <value>Esta é a aba de propriedades. Aqui você pode ver e editar as propriedades do elemento selecionado.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Title" xml:space="preserve">
+    <value>Ativar a animação</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Content" xml:space="preserve">
+    <value>Encontre a propriedade Largura e clique no ícone de menu ao lado dela para ativar a animação. Você pode ativá-la com "Editar animação" ou "Editar animação na exibição embutida"</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Title" xml:space="preserve">
+    <value>Adicionar um quadro-chave</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Content" xml:space="preserve">
+    <value>A posição de reprodução foi avançada. Clique no ícone de losango para adicionar um quadro-chave nesta posição.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Title" xml:space="preserve">
+    <value>Alterar o valor</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Content" xml:space="preserve">
+    <value>O valor de Largura foi alterado para 300. Isso cria uma animação de 100 a 300 ao longo do tempo.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Title" xml:space="preserve">
+    <value>Pré-visualizar a animação</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Content" xml:space="preserve">
+    <value>Pressione o botão Reproduzir no player para pré-visualizar sua animação.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Title" xml:space="preserve">
+    <value>Tutorial concluído!</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Content" xml:space="preserve">
+    <value>Parabéns! Você aprendeu a adicionar elementos, editar propriedades e criar animações. Explore mais recursos por conta própria!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Title" xml:space="preserve">
+    <value>Edição de animação</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Description" xml:space="preserve">
+    <value>Aprenda a edição avançada de animações usando o editor de gráfico</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Title" xml:space="preserve">
+    <value>Selecionar um objeto</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Content" xml:space="preserve">
+    <value>Selecione na linha do tempo o elemento que você quer animar.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Title" xml:space="preserve">
+    <value>Adicionar Translação</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Content" xml:space="preserve">
+    <value>Clique no botão + da propriedade Transformação e adicione "Translação".</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Title" xml:space="preserve">
+    <value>Ativar a animação de X</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Content" xml:space="preserve">
+    <value>Clique no ícone de menu da propriedade X e selecione "Editar animação".</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Title" xml:space="preserve">
+    <value>Adicionar um quadro-chave</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Content" xml:space="preserve">
+    <value>A posição de reprodução foi avançada. Clique no ícone de losango para adicionar um quadro-chave nesta posição.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Title" xml:space="preserve">
+    <value>Aplicar suavização</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Content" xml:space="preserve">
+    <value>Arrastar uma função de suavização do painel Biblioteca (aba Suavizações) e soltá-la no editor de gráfico adiciona quadros-chave usando essa função de suavização. Soltá-la na mesma posição de um quadro-chave existente altera a função de suavização desse quadro-chave.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Title" xml:space="preserve">
+    <value>Visão geral do editor de gráfico</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Content" xml:space="preserve">
+    <value>No editor de gráfico, os ícones redondos representam os pontos de controle da suavização. Mova-os para a esquerda ou para a direita para revelar os ícones de losango (quadros-chave) abaixo.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Title" xml:space="preserve">
+    <value>Mover quadros-chave</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Content" xml:space="preserve">
+    <value>Você pode arrastar os ícones de losango para alterar o tempo e o valor dos quadros-chave.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Title" xml:space="preserve">
+    <value>Pré-visualizar a animação</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Content" xml:space="preserve">
+    <value>Pressione o botão Reproduzir para pré-visualizar sua animação.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Title" xml:space="preserve">
+    <value>Copiar a animação</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Content" xml:space="preserve">
+    <value>Clique com o botão direito no fundo do editor de gráfico e selecione "Copiar tudo" para copiar todos os quadros-chave.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Title" xml:space="preserve">
+    <value>Ativar a animação de Y</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Content" xml:space="preserve">
+    <value>Clique no ícone de menu da propriedade Y e selecione "Editar animação".</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Title" xml:space="preserve">
+    <value>Colar a animação</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Content" xml:space="preserve">
+    <value>Clique com o botão direito no editor de gráfico da propriedade Y e selecione "Colar" para aplicar a animação copiada.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Title" xml:space="preserve">
+    <value>Pré-visualização final</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Content" xml:space="preserve">
+    <value>Pressione o botão Reproduzir novamente para verificar se as animações de X e Y funcionam juntas.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Title" xml:space="preserve">
+    <value>Tutorial concluído!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Content" xml:space="preserve">
+    <value>Você aprendeu a edição avançada de animações usando o editor de gráfico, a aplicação de funções de suavização e a cópia e colagem de animações. Explore mais recursos por conta própria!</value>
+  </data>
+</root>

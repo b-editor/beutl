@@ -1,0 +1,244 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ExtensionFailed" xml:space="preserve">
+    <value>{0} hata verdi</value>
+  </data>
+  <data name="ExtensionTurnedOff" xml:space="preserve">
+    <value>Beutl yeniden başlatılana kadar kapalı. Paket: {0}</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Kur</value>
+  </data>
+  <data name="Update" xml:space="preserve">
+    <value>Güncelle</value>
+  </data>
+  <data name="Uninstall" xml:space="preserve">
+    <value>Kaldır</value>
+  </data>
+  <data name="Package_LatestRelease" xml:space="preserve">
+    <value>Son sürüm</value>
+  </data>
+  <data name="Package_Id" xml:space="preserve">
+    <value>Paket kimliği</value>
+  </data>
+  <data name="Package_Tags" xml:space="preserve">
+    <value>Etiketler</value>
+  </data>
+  <data name="Package_LatestVersion" xml:space="preserve">
+    <value>En son sürüm</value>
+  </data>
+  <data name="Package_InstalledVersion" xml:space="preserve">
+    <value>Kurulu sürüm</value>
+  </data>
+  <data name="OpenUrl_Title" xml:space="preserve">
+    <value>URL açılsın mı?</value>
+  </data>
+  <data name="OpenUrl_Content" xml:space="preserve">
+    <value>'{0}' adresini açmaya çalışıyorsunuz.
+URL şüpheliyse açmamanızı öneririz.</value>
+  </data>
+  <data name="Search_Packages" xml:space="preserve">
+    <value>Paketler</value>
+  </data>
+  <data name="Profile_PublishedPackages" xml:space="preserve">
+    <value>Yayımlanan paketler</value>
+  </data>
+  <data name="RemoveFromLibrary" xml:space="preserve">
+    <value>Kitaplıktan kaldır</value>
+  </data>
+  <data name="CheckUpdate" xml:space="preserve">
+    <value>Güncellemeyi denetle</value>
+  </data>
+  <data name="LocalPackages" xml:space="preserve">
+    <value>Yerel paketler</value>
+  </data>
+  <data name="LocalPackage" xml:space="preserve">
+    <value>Yerel paket</value>
+  </data>
+  <data name="Could_not_find_a_package_from_remote" xml:space="preserve">
+    <value>'{0}' uzak depoda bulunamadı.</value>
+  </data>
+  <data name="PackageInstaller" xml:space="preserve">
+    <value>Paket yükleyici</value>
+  </data>
+  <data name="PackageInstaller_Installed" xml:space="preserve">
+    <value>'{0}' başarıyla kuruldu.</value>
+  </data>
+  <data name="DevelopmentBuild_Reloaded" xml:space="preserve">
+    <value>'{0}' derlemesinden yeniden yüklendi.</value>
+  </data>
+  <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
+    <value>'{0}' derlemesinden yeniden yüklendi. Onu kullanan sahnelerin geri alma geçmişi temizlendi.</value>
+  </data>
+  <data name="DevelopmentBuilds" xml:space="preserve">
+    <value>Geliştirme derlemeleri</value>
+  </data>
+  <data name="DevelopmentBuilds_Description" xml:space="preserve">
+    <value>Hazırlanırken derleme klasörlerinden yüklenen eklentiler. Siz kaldırana kadar her biri Beutl başladığında yüklenir.</value>
+  </data>
+  <data name="DevelopmentBuild_Removed" xml:space="preserve">
+    <value>'{0}' kaldırıldı ve artık Beutl başladığında yüklenmiyor.</value>
+  </data>
+  <data name="DevelopmentBuild_RemovedHistoryCleared" xml:space="preserve">
+    <value>'{0}' kaldırıldı ve artık Beutl başladığında yüklenmiyor. Nesneleri yer tutucu olarak kalır ve onu kullanan sahnelerin geri alma geçmişi temizlendi.</value>
+  </data>
+  <data name="DevelopmentBuild_RemoveFailed" xml:space="preserve">
+    <value>'{0}' kaldırılamadı: {1}</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
+    <value>'{0}' derlemesi yüklenemedi: {1} Bir derleme yüklenene kadar nesneleri yer tutucu olarak kalır ve onu kullanan sahnelerin geri alma geçmişi temizlendi.</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
+    <value>'{0}' derlemesi yüklenemedi: {1} Bir derleme yüklenene kadar nesneleri yer tutucu olarak kalır.</value>
+  </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>Eklentiyi yayımla</value>
+  </data>
+  <data name="Publish_Published" xml:space="preserve">
+    <value>{0} {1}, Beutl Mağazası üzerinde yayımlandı.</value>
+  </data>
+  <data name="StoreProject_Title" xml:space="preserve">
+    <value>Beutl Mağazası projesi</value>
+  </data>
+  <data name="StoreProject_Created" xml:space="preserve">
+    <value>{0}, Beutl Mağazası üzerinde oluşturuldu. Herkese açık yapılana kadar gizli kalır.</value>
+  </data>
+  <data name="StoreProject_ListingUpdated" xml:space="preserve">
+    <value>{0} Mağaza girdisi güncellendi.</value>
+  </data>
+  <data name="StoreProject_MadePublic" xml:space="preserve">
+    <value>{0} artık Beutl Mağazası üzerinde herkese açık.</value>
+  </data>
+  <data name="StoreProject_MadeHidden" xml:space="preserve">
+    <value>{0} artık Beutl Mağazası üzerinde gizli.</value>
+  </data>
+  <data name="StoreProject_ReleaseUpdated" xml:space="preserve">
+    <value>{0} paketinin {1} sürümü güncellendi.</value>
+  </data>
+  <data name="StoreProject_ReleaseDeleted" xml:space="preserve">
+    <value>{0} paketinin {1} sürümü Beutl Mağazası üzerinden silindi.</value>
+  </data>
+  <data name="StoreProject_Deleted" xml:space="preserve">
+    <value>{0} Beutl Mağazası üzerinden silindi.</value>
+  </data>
+  <data name="StoreProject_OpenDashboard" xml:space="preserve">
+    <value>Gösterge panelini aç</value>
+  </data>
+  <data name="PackageInstaller_Updated" xml:space="preserve">
+    <value>'{0}' başarıyla güncellendi.</value>
+  </data>
+  <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
+    <value>Otomatik eklenti güncellemesi tamamlandı</value>
+  </data>
+  <data name="PackageInstaller_Uninstalled" xml:space="preserve">
+    <value>'{0}' başarıyla kaldırıldı.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledInstallation" xml:space="preserve">
+    <value>'{0}' kurulumu zamanlandı.
+Paket değişikliklerini uygulamak için Beutl'dan çıkın.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledUpdate" xml:space="preserve">
+    <value>'{0}' güncellemesi zamanlandı.
+Paket değişikliklerini uygulamak için Beutl'dan çıkın.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledUninstallation" xml:space="preserve">
+    <value>'{0}' kaldırılması zamanlandı.
+Paket değişikliklerini uygulamak için Beutl'dan çıkın.</value>
+  </data>
+  <data name="PackageInstaller_CloseProjectConfirmation" xml:space="preserve">
+    <value>Şu anda bir proje açık. Paketleri değiştirmeden önce kapatılması gerekiyor. Kapatmak istiyor musunuz?</value>
+  </data>
+  <data name="PackageInstaller_ProjectsOfOtherWindows" xml:space="preserve">
+    <value>Diğer pencerelerdeki şu projeler de kaydedilip kapatılacak:</value>
+  </data>
+  <data name="PackageInstaller_SaveAndClose" xml:space="preserve">
+    <value>Kaydet ve kapat</value>
+  </data>
+  <data name="May_not_work_correctly_when_downgrading" xml:space="preserve">
+    <value>Sürüm düşürülürken düzgün çalışmayabilir</value>
+  </data>
+  <data name="Package_SelectedRelease" xml:space="preserve">
+    <value>Seçili sürüm</value>
+  </data>
+  <data name="Release_TargetVersion" xml:space="preserve">
+    <value>Hedef sürüm</value>
+  </data>
+  <data name="This_extension_does_not_support_your_Beutl_version" xml:space="preserve">
+    <value>Bu eklenti Beutl sürümünüzü desteklemiyor.
+Kurulumu zorlamak için CLI aracını kullanın.</value>
+  </data>
+  <data name="Installing" xml:space="preserve">
+    <value>Kuruluyor...</value>
+  </data>
+  <data name="Updating" xml:space="preserve">
+    <value>Güncelleniyor...</value>
+  </data>
+  <data name="Uninstalling" xml:space="preserve">
+    <value>Kaldırılıyor...</value>
+  </data>
+  <data name="RemoveFromLibrary_Title" xml:space="preserve">
+    <value>Kitaplıktan kaldır</value>
+  </data>
+  <data name="RemoveFromLibrary_PaidConfirmation" xml:space="preserve">
+    <value>Bu ücretli bir pakettir ({0}). Kitaplığınızdan kaldırırsanız yeniden edinmek için tekrar satın almanız gerekir. Emin misiniz?</value>
+  </data>
+  <data name="PackageKind_All" xml:space="preserve">
+    <value>Tümü</value>
+  </data>
+  <data name="PackageKind_Extensions" xml:space="preserve">
+    <value>Eklentiler</value>
+  </data>
+  <data name="PackageKind_Materials" xml:space="preserve">
+    <value>Malzemeler</value>
+  </data>
+  <data name="PackageKind_Templates" xml:space="preserve">
+    <value>Şablonlar</value>
+  </data>
+  <data name="PackageKind_Extension" xml:space="preserve">
+    <value>Eklenti</value>
+  </data>
+  <data name="PackageKind_Material" xml:space="preserve">
+    <value>Malzeme</value>
+  </data>
+  <data name="PackageKind_Template" xml:space="preserve">
+    <value>Şablon</value>
+  </data>
+  <data name="PackageKind_Both" xml:space="preserve">
+    <value>Malzeme + Şablon</value>
+  </data>
+  <data name="RequestedVersionUnavailable" xml:space="preserve">
+    <value>{0} sürümü artık mevcut değil. Devam etmek için mevcut bir sürüm seçin.</value>
+  </data>
+  <data name="PackageNotLoaded" xml:space="preserve">
+    <value>{0} yüklenmedi</value>
+  </data>
+  <data name="PackageNotInstalled" xml:space="preserve">
+    <value>{0} kurulmadı</value>
+  </data>
+  <data name="PackageNotUpdated" xml:space="preserve">
+    <value>{0} güncellenmedi</value>
+  </data>
+  <data name="PackageUsesMissingApisForVersion" xml:space="preserve">
+    <value>Beutl {0} için derlenmiş ve Beutl {2} sürümünde bulunmayan {1} API kullanıyor; örneğin: {3}.</value>
+  </data>
+  <data name="PackageUsesMissingApis" xml:space="preserve">
+    <value>Beutl {1} sürümünde bulunmayan {0} API kullanıyor; örneğin: {2}.</value>
+  </data>
+</root>

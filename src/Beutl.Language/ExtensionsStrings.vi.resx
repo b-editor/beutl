@@ -1,0 +1,244 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ExtensionFailed" xml:space="preserve">
+    <value>{0} gặp lỗi</value>
+  </data>
+  <data name="ExtensionTurnedOff" xml:space="preserve">
+    <value>Nó bị tắt cho đến khi Beutl khởi động lại. Gói: {0}</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Cài đặt</value>
+  </data>
+  <data name="Update" xml:space="preserve">
+    <value>Cập nhật</value>
+  </data>
+  <data name="Uninstall" xml:space="preserve">
+    <value>Gỡ cài đặt</value>
+  </data>
+  <data name="Package_LatestRelease" xml:space="preserve">
+    <value>Bản phát hành mới nhất</value>
+  </data>
+  <data name="Package_Id" xml:space="preserve">
+    <value>ID gói</value>
+  </data>
+  <data name="Package_Tags" xml:space="preserve">
+    <value>Thẻ</value>
+  </data>
+  <data name="Package_LatestVersion" xml:space="preserve">
+    <value>Phiên bản mới nhất</value>
+  </data>
+  <data name="Package_InstalledVersion" xml:space="preserve">
+    <value>Phiên bản đã cài đặt</value>
+  </data>
+  <data name="OpenUrl_Title" xml:space="preserve">
+    <value>Mở URL?</value>
+  </data>
+  <data name="OpenUrl_Content" xml:space="preserve">
+    <value>Bạn đang cố mở '{0}'.
+Nếu URL đáng ngờ, chúng tôi khuyên bạn không nên mở.</value>
+  </data>
+  <data name="Search_Packages" xml:space="preserve">
+    <value>Gói</value>
+  </data>
+  <data name="Profile_PublishedPackages" xml:space="preserve">
+    <value>Các gói đã xuất bản</value>
+  </data>
+  <data name="RemoveFromLibrary" xml:space="preserve">
+    <value>Gỡ khỏi thư viện</value>
+  </data>
+  <data name="CheckUpdate" xml:space="preserve">
+    <value>Kiểm tra cập nhật</value>
+  </data>
+  <data name="LocalPackages" xml:space="preserve">
+    <value>Gói cục bộ</value>
+  </data>
+  <data name="LocalPackage" xml:space="preserve">
+    <value>Gói cục bộ</value>
+  </data>
+  <data name="Could_not_find_a_package_from_remote" xml:space="preserve">
+    <value>Không tìm thấy '{0}' trên máy chủ.</value>
+  </data>
+  <data name="PackageInstaller" xml:space="preserve">
+    <value>Trình cài đặt gói</value>
+  </data>
+  <data name="PackageInstaller_Installed" xml:space="preserve">
+    <value>Đã cài đặt '{0}' thành công.</value>
+  </data>
+  <data name="DevelopmentBuild_Reloaded" xml:space="preserve">
+    <value>Đã tải lại '{0}' từ bản dựng của nó.</value>
+  </data>
+  <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
+    <value>Đã tải lại '{0}' từ bản dựng của nó. Lịch sử hoàn tác của các cảnh dùng nó đã bị xóa.</value>
+  </data>
+  <data name="DevelopmentBuilds" xml:space="preserve">
+    <value>Bản dựng phát triển</value>
+  </data>
+  <data name="DevelopmentBuilds_Description" xml:space="preserve">
+    <value>Các tiện ích mở rộng được tải từ thư mục bản dựng của chúng trong khi đang phát triển. Mỗi tiện ích được tải khi Beutl khởi động cho đến khi bạn gỡ nó.</value>
+  </data>
+  <data name="DevelopmentBuild_Removed" xml:space="preserve">
+    <value>Đã gỡ '{0}' và nó không còn được tải khi Beutl khởi động.</value>
+  </data>
+  <data name="DevelopmentBuild_RemovedHistoryCleared" xml:space="preserve">
+    <value>Đã gỡ '{0}' và nó không còn được tải khi Beutl khởi động. Các đối tượng của nó được giữ ở dạng giữ chỗ, và lịch sử hoàn tác của các cảnh dùng nó đã bị xóa.</value>
+  </data>
+  <data name="DevelopmentBuild_RemoveFailed" xml:space="preserve">
+    <value>Không thể gỡ '{0}': {1}</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
+    <value>Không thể tải bản dựng của '{0}': {1} Các đối tượng của nó được giữ ở dạng giữ chỗ cho đến khi có bản dựng được tải, và lịch sử hoàn tác của các cảnh dùng nó đã bị xóa.</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
+    <value>Không thể tải bản dựng của '{0}': {1} Các đối tượng của nó được giữ ở dạng giữ chỗ cho đến khi có bản dựng được tải.</value>
+  </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>Xuất bản tiện ích mở rộng</value>
+  </data>
+  <data name="Publish_Published" xml:space="preserve">
+    <value>{0} {1} đã được xuất bản lên Beutl Store.</value>
+  </data>
+  <data name="StoreProject_Title" xml:space="preserve">
+    <value>Dự án Beutl Store</value>
+  </data>
+  <data name="StoreProject_Created" xml:space="preserve">
+    <value>{0} đã được tạo trong Beutl Store. Nó vẫn bị ẩn cho đến khi được đặt công khai.</value>
+  </data>
+  <data name="StoreProject_ListingUpdated" xml:space="preserve">
+    <value>Trang Store của {0} đã được cập nhật.</value>
+  </data>
+  <data name="StoreProject_MadePublic" xml:space="preserve">
+    <value>{0} hiện đã công khai trong Beutl Store.</value>
+  </data>
+  <data name="StoreProject_MadeHidden" xml:space="preserve">
+    <value>{0} hiện đã bị ẩn trong Beutl Store.</value>
+  </data>
+  <data name="StoreProject_ReleaseUpdated" xml:space="preserve">
+    <value>Bản phát hành {1} của {0} đã được cập nhật.</value>
+  </data>
+  <data name="StoreProject_ReleaseDeleted" xml:space="preserve">
+    <value>Bản phát hành {1} của {0} đã bị xóa khỏi Beutl Store.</value>
+  </data>
+  <data name="StoreProject_Deleted" xml:space="preserve">
+    <value>{0} đã bị xóa khỏi Beutl Store.</value>
+  </data>
+  <data name="StoreProject_OpenDashboard" xml:space="preserve">
+    <value>Mở bảng điều khiển</value>
+  </data>
+  <data name="PackageInstaller_Updated" xml:space="preserve">
+    <value>Đã cập nhật '{0}' thành công.</value>
+  </data>
+  <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
+    <value>Đã hoàn tất cập nhật tự động tiện ích mở rộng</value>
+  </data>
+  <data name="PackageInstaller_Uninstalled" xml:space="preserve">
+    <value>Đã gỡ cài đặt '{0}' thành công.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledInstallation" xml:space="preserve">
+    <value>Đã lên lịch cài đặt '{0}'.
+Để áp dụng các thay đổi về gói, hãy thoát Beutl.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledUpdate" xml:space="preserve">
+    <value>Đã lên lịch cập nhật '{0}'.
+Để áp dụng các thay đổi về gói, hãy thoát Beutl.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledUninstallation" xml:space="preserve">
+    <value>Đã lên lịch gỡ cài đặt '{0}'.
+Để áp dụng các thay đổi về gói, hãy thoát Beutl.</value>
+  </data>
+  <data name="PackageInstaller_CloseProjectConfirmation" xml:space="preserve">
+    <value>Hiện đang mở một dự án. Cần đóng nó trước khi thay đổi các gói. Bạn có muốn đóng nó không?</value>
+  </data>
+  <data name="PackageInstaller_ProjectsOfOtherWindows" xml:space="preserve">
+    <value>Các dự án này trong những cửa sổ khác cũng sẽ được lưu và đóng:</value>
+  </data>
+  <data name="PackageInstaller_SaveAndClose" xml:space="preserve">
+    <value>Lưu và đóng</value>
+  </data>
+  <data name="May_not_work_correctly_when_downgrading" xml:space="preserve">
+    <value>Có thể không hoạt động đúng khi hạ cấp</value>
+  </data>
+  <data name="Package_SelectedRelease" xml:space="preserve">
+    <value>Bản phát hành đã chọn</value>
+  </data>
+  <data name="Release_TargetVersion" xml:space="preserve">
+    <value>Phiên bản đích</value>
+  </data>
+  <data name="This_extension_does_not_support_your_Beutl_version" xml:space="preserve">
+    <value>Tiện ích mở rộng này không hỗ trợ phiên bản Beutl của bạn.
+Để buộc cài đặt, hãy dùng công cụ CLI.</value>
+  </data>
+  <data name="Installing" xml:space="preserve">
+    <value>Đang cài đặt...</value>
+  </data>
+  <data name="Updating" xml:space="preserve">
+    <value>Đang cập nhật...</value>
+  </data>
+  <data name="Uninstalling" xml:space="preserve">
+    <value>Đang gỡ cài đặt...</value>
+  </data>
+  <data name="RemoveFromLibrary_Title" xml:space="preserve">
+    <value>Gỡ khỏi thư viện</value>
+  </data>
+  <data name="RemoveFromLibrary_PaidConfirmation" xml:space="preserve">
+    <value>Đây là gói có tính phí ({0}). Nếu gỡ khỏi thư viện, bạn sẽ phải mua lại để có lại nó. Bạn có chắc không?</value>
+  </data>
+  <data name="PackageKind_All" xml:space="preserve">
+    <value>Tất cả</value>
+  </data>
+  <data name="PackageKind_Extensions" xml:space="preserve">
+    <value>Tiện ích mở rộng</value>
+  </data>
+  <data name="PackageKind_Materials" xml:space="preserve">
+    <value>Tài nguyên</value>
+  </data>
+  <data name="PackageKind_Templates" xml:space="preserve">
+    <value>Mẫu</value>
+  </data>
+  <data name="PackageKind_Extension" xml:space="preserve">
+    <value>Tiện ích mở rộng</value>
+  </data>
+  <data name="PackageKind_Material" xml:space="preserve">
+    <value>Tài nguyên</value>
+  </data>
+  <data name="PackageKind_Template" xml:space="preserve">
+    <value>Mẫu</value>
+  </data>
+  <data name="PackageKind_Both" xml:space="preserve">
+    <value>Tài nguyên + Mẫu</value>
+  </data>
+  <data name="RequestedVersionUnavailable" xml:space="preserve">
+    <value>Phiên bản {0} không còn khả dụng. Hãy chọn một phiên bản khả dụng để tiếp tục.</value>
+  </data>
+  <data name="PackageNotLoaded" xml:space="preserve">
+    <value>{0} chưa được tải</value>
+  </data>
+  <data name="PackageNotInstalled" xml:space="preserve">
+    <value>{0} chưa được cài đặt</value>
+  </data>
+  <data name="PackageNotUpdated" xml:space="preserve">
+    <value>{0} chưa được cập nhật</value>
+  </data>
+  <data name="PackageUsesMissingApisForVersion" xml:space="preserve">
+    <value>Nó được xây dựng cho Beutl {0} và dùng {1} API mà Beutl {2} không có, chẳng hạn như {3}.</value>
+  </data>
+  <data name="PackageUsesMissingApis" xml:space="preserve">
+    <value>Nó dùng {0} API mà Beutl {1} không có, chẳng hạn như {2}.</value>
+  </data>
+</root>

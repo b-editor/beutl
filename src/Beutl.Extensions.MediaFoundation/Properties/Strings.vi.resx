@@ -1,0 +1,85 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+      <xs:complexType>
+        <xs:choice maxOccurs="unbounded">
+          <xs:element name="data">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+                <xs:element name="comment" type="xsd:string" minOccurs="0" ns1:Ordinal="2" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" ns1:Ordinal="1" />
+              <xs:attribute name="type" type="xsd:string" ns1:Ordinal="3" />
+              <xs:attribute name="mimetype" type="xsd:string" ns1:Ordinal="4" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="resheader">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" />
+            </xs:complexType>
+          </xs:element>
+        </xs:choice>
+      </xs:complexType>
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DecodingName" xml:space="preserve">
+    <value>Giải mã Media Foundation</value>
+  </data>
+  <data name="SeekThresholdInVideoStream" xml:space="preserve">
+    <value>Ngưỡng tua trong luồng video</value>
+  </data>
+  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
+    <value>Nếu phải đọc các khung hình xa hơn số khung hình này thì sẽ thực hiện tua.</value>
+  </data>
+  <data name="MaxVideoBufferSize" xml:space="preserve">
+    <value>Số khung hình lưu đệm</value>
+  </data>
+  <data name="Cache" xml:space="preserve">
+    <value>Bộ nhớ đệm</value>
+  </data>
+  <data name="EncodingName" xml:space="preserve">
+    <value>Mã hóa Media Foundation</value>
+  </data>
+  <data name="UseHardwareAcceleration" xml:space="preserve">
+    <value>Dùng tăng tốc phần cứng</value>
+  </data>
+  <data name="Codec" xml:space="preserve">
+    <value>Codec</value>
+  </data>
+  <data name="AutoByExtension" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="DisableStream" xml:space="preserve">
+    <value>Đã tắt</value>
+  </data>
+  <data name="VideoCodecDescription" xml:space="preserve">
+    <value>Tự động chọn codec theo đuôi tệp. HEVC cần bộ mã hóa Windows tương thích. Các tệp chỉ có âm thanh sẽ bỏ video. AVI dùng RGB32 không nén.</value>
+  </data>
+  <data name="AudioCodecDescription" xml:space="preserve">
+    <value>Tự động chọn codec theo đuôi tệp. Âm thanh nén dùng tốc độ bit được hỗ trợ gần nhất; âm thanh lossless và PCM bỏ qua tốc độ bit.</value>
+  </data>
+  <data name="BitDepth" xml:space="preserve">
+    <value>Độ sâu bit</value>
+  </data>
+  <data name="BitDepthDescription" xml:space="preserve">
+    <value>Dùng cho PCM, FLAC và ALAC. Các độ sâu khả dụng phụ thuộc vào bộ mã hóa. PCM dấu phẩy động luôn dùng 32 bit.</value>
+  </data>
+</root>

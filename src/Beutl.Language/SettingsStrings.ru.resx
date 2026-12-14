@@ -1,0 +1,1156 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SignOut" xml:space="preserve">
+    <value>Выйти</value>
+  </data>
+  <data name="ChangeAccountSettings" xml:space="preserve">
+    <value>Изменить настройки аккаунта</value>
+  </data>
+  <data name="SignIn" xml:space="preserve">
+    <value>Войти</value>
+  </data>
+  <data name="SignInWith" xml:space="preserve">
+    <value>Войдите через свои социальные аккаунты</value>
+  </data>
+  <data name="SignInViaBrowser" xml:space="preserve">
+    <value>Войти через браузер</value>
+  </data>
+  <data name="Editor_Extension_Priority" xml:space="preserve">
+    <value>Приоритет расширений редактора</value>
+  </data>
+  <data name="Higher" xml:space="preserve">
+    <value>Выше</value>
+  </data>
+  <data name="Lower" xml:space="preserve">
+    <value>Ниже</value>
+  </data>
+  <data name="All_Editor_Extensions" xml:space="preserve">
+    <value>Все расширения редактора</value>
+  </data>
+  <data name="Add_file_extension" xml:space="preserve">
+    <value>Добавить расширение файла</value>
+  </data>
+  <data name="Theme_Tip" xml:space="preserve">
+    <value>Выберите тему приложения, которую хотите использовать.</value>
+  </data>
+  <data name="Please_enter_a_file_extension" xml:space="preserve">
+    <value>Введите расширение файла.</value>
+  </data>
+  <data name="The_following_characters_are_not_allowed" xml:space="preserve">
+    <value>Следующие символы не допускаются (" &gt; &lt; | : ? * \ /)</value>
+  </data>
+  <data name="This_file_extension_already_exists" xml:space="preserve">
+    <value>Такое расширение файла уже существует.</value>
+  </data>
+  <data name="CopyVersionInfo" xml:space="preserve">
+    <value>Копировать сведения о версии</value>
+  </data>
+  <data name="DeviceInformation" xml:space="preserve">
+    <value>Сведения об устройстве</value>
+  </data>
+  <data name="DecoderPriority" xml:space="preserve">
+    <value>Приоритет декодеров</value>
+  </data>
+  <data name="DecoderPriority_Description" xml:space="preserve">
+    <value>Здесь можно изменить порядок приоритета декодеров. Декодер выше в списке имеет приоритет.</value>
+  </data>
+  <data name="AccentColor" xml:space="preserve">
+    <value>Акцентный цвет</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>Свой цвет</value>
+  </data>
+  <data name="UseCustomAccentColor" xml:space="preserve">
+    <value>Использовать свой акцентный цвет</value>
+  </data>
+  <data name="UseNativeContextMenus" xml:space="preserve">
+    <value>Использовать системные контекстные меню</value>
+  </data>
+  <data name="UseNativeContextMenus_Description" xml:space="preserve">
+    <value>Показывает меню правой кнопки как стандартные меню macOS.</value>
+  </data>
+  <data name="ReduceMotion" xml:space="preserve">
+    <value>Уменьшить анимацию</value>
+  </data>
+  <data name="ReduceMotion_Description" xml:space="preserve">
+    <value>Элементы управления плавно появляются на месте, а не выезжают, не увеличиваются и не раздвигают соседние элементы.</value>
+  </data>
+  <data name="Telemetry_Beutl_Application" xml:space="preserve">
+    <value>Приложение</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
+    <value>Собираются сведения о запусках сеансов и времени работы, результатах проектов и экспорта, использованных вкладках инструментов и функциях, внесённых правках и именах изменённых свойств, а также о включённых типах эффектов. Подробные сведения об использовании не включают имена проектов и файлов, пути, URL, запросы, поисковые запросы, параметры команд, значения свойств и содержимое медиа. Сбор можно остановить в любой момент.</value>
+  </data>
+  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
+    <value>Управление пакетами</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
+    <value>Собирать время установки и загрузки расширений.</value>
+  </data>
+  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
+    <value>Клиент API</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
+    <value>Собирать время вызовов API, используемых функциями магазина расширений и аккаунта.</value>
+  </data>
+  <data name="Telemetry" xml:space="preserve">
+    <value>Телеметрия</value>
+  </data>
+  <data name="Privacy" xml:space="preserve">
+    <value>Конфиденциальность</value>
+  </data>
+  <data name="AutoDownloadUpdates" xml:space="preserve">
+    <value>Скачивать обновления автоматически</value>
+  </data>
+  <data name="AutoDownloadUpdates_Description" xml:space="preserve">
+    <value>Скачивает новую версию в фоне при запуске Beutl. Когда устанавливать, решаете вы.</value>
+  </data>
+  <data name="Telemetry_Description" xml:space="preserve">
+    <value>Чтобы улучшать Beutl, мы собираем анонимные данные об использовании. Эти настройки применятся после перезапуска приложения. Подробнее см. на следующих страницах.</value>
+  </data>
+  <data name="AutoAdjustSceneDuration" xml:space="preserve">
+    <value>Автоматически подбирать длительность сцены</value>
+  </data>
+  <data name="AutoAdjustSceneDuration_Description" xml:space="preserve">
+    <value>При добавлении элементов длительность сцены будет автоматически скорректирована, если это необходимо.</value>
+  </data>
+  <data name="AutoUnloadIdleProject" xml:space="preserve">
+    <value>Выгружать неактивные проекты</value>
+  </data>
+  <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
+    <value>Выгружает проект, открытый в фоне, если с ним долго ничего не происходило, предварительно сохранив его правки. При повторном выборе он читается из файла.</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
+    <value>Минут до выгрузки неактивного проекта</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
+    <value>Как долго проект в фоне остаётся загруженным после завершения его последней активности.</value>
+  </data>
+  <data name="EnablePointerLockInProperty" xml:space="preserve">
+    <value>Включить захват указателя</value>
+  </data>
+  <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
+    <value>Скрывает курсор при перетаскивании в редакторе свойств. (Только Windows и macOS)</value>
+  </data>
+  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
+    <value>Журналирование</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
+    <value>Собирается более подробная информация об использовании. Отправляемые журналы также сохраняются в каталоге «.beutl/log».</value>
+  </data>
+  <data name="ProxyMedia" xml:space="preserve">
+    <value>Прокси-медиа</value>
+  </data>
+  <data name="ProxyStoreRootPath" xml:space="preserve">
+    <value>Папка хранения</value>
+  </data>
+  <data name="ProxyStoreRootPath_Description" xml:space="preserve">
+    <value>Файлы прокси хранятся в этой папке. Изменения вступят в силу после перезапуска.</value>
+  </data>
+  <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
+    <value>Максимальный размер хранилища</value>
+  </data>
+  <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
+    <value>Когда хранилище превышает этот размер, наименее недавно использованные прокси удаляются. Изменения вступят в силу после перезапуска.</value>
+  </data>
+  <data name="ProxyDefaultPreset" xml:space="preserve">
+    <value>Пресет по умолчанию</value>
+  </data>
+  <data name="ProxyDefaultPreset_Description" xml:space="preserve">
+    <value>Пресет, выбранный по умолчанию на вкладке инструментов «Прокси».</value>
+  </data>
+  <data name="FrameCacheMaxSize" xml:space="preserve">
+    <value>Максимум байт</value>
+  </data>
+  <data name="FrameCacheMaxSize_Description" xml:space="preserve">
+    <value>Число кэшей будет подстраиваться так, чтобы не превышать это число байт.</value>
+  </data>
+  <data name="FrameCacheScale" xml:space="preserve">
+    <value>Масштаб</value>
+  </data>
+  <data name="FrameCacheScale_Original" xml:space="preserve">
+    <value>Оригинал</value>
+  </data>
+  <data name="FrameCacheScale_FitToPreviewer" xml:space="preserve">
+    <value>По размеру окна предпросмотра</value>
+  </data>
+  <data name="FrameCacheScale_Half" xml:space="preserve">
+    <value>Половина</value>
+  </data>
+  <data name="FrameCacheScale_Quarter" xml:space="preserve">
+    <value>Четверть</value>
+  </data>
+  <data name="FrameCacheColorType" xml:space="preserve">
+    <value>Цветовое пространство</value>
+  </data>
+  <data name="PropertyEditor" xml:space="preserve">
+    <value>Редактор свойств</value>
+  </data>
+  <data name="EnableFrameCache" xml:space="preserve">
+    <value>Включить кэш кадров</value>
+  </data>
+  <data name="NodeCache" xml:space="preserve">
+    <value>Кэш узлов</value>
+  </data>
+  <data name="EnableNodeCache" xml:space="preserve">
+    <value>Включить кэш узлов</value>
+  </data>
+  <data name="NodeCacheMaxPixels" xml:space="preserve">
+    <value>Максимум пикселей</value>
+  </data>
+  <data name="NodeCacheMinPixels" xml:space="preserve">
+    <value>Минимум пикселей</value>
+  </data>
+  <data name="NodeCacheWarning" xml:space="preserve">
+    <value>Включение кэша узлов может изменить то, что рендерится в предпросмотре, и редко помогает, пока содержимое анимируется — рендеринг может даже замедлиться. Экспорт всегда рендерится без него, поэтому предпросмотр может не совпадать с результатом экспорта.</value>
+  </data>
+  <data name="SwapTimelineScrollDirection" xml:space="preserve">
+    <value>Поменять направление прокрутки таймлайна</value>
+  </data>
+  <data name="TimelineAutoScrollMode" xml:space="preserve">
+    <value>Автопрокрутка таймлайна при воспроизведении</value>
+  </data>
+  <data name="TimelineAutoScrollMode_Description" xml:space="preserve">
+    <value>Автоматически прокручивать таймлайн вслед за позицией воспроизведения</value>
+  </data>
+  <data name="TimelineAutoScrollMode_None" xml:space="preserve">
+    <value>Выкл.</value>
+  </data>
+  <data name="TimelineAutoScrollMode_AlwaysFollow" xml:space="preserve">
+    <value>Всегда следовать</value>
+  </data>
+  <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
+    <value>Постраничная прокрутка</value>
+  </data>
+  <data name="TimeDisplayFormat" xml:space="preserve">
+    <value>Формат отображения времени</value>
+  </data>
+  <data name="TimeDisplayFormat_Description" xml:space="preserve">
+    <value>Как время показывается в предпросмотре, на таймлайне и в списках маркеров. Щёлкните время в предпросмотре правой кнопкой мыши, чтобы переключить формат там.</value>
+  </data>
+  <data name="TimeDisplayFormat_Time" xml:space="preserve">
+    <value>Время (00:00:02.50)</value>
+  </data>
+  <data name="TimeDisplayFormat_Timecode" xml:space="preserve">
+    <value>Таймкод (00:00:02:15)</value>
+  </data>
+  <data name="TimeDisplayFormat_Frames" xml:space="preserve">
+    <value>Номер кадра (75)</value>
+  </data>
+  <data name="ClampResizeToOriginalLength" xml:space="preserve">
+    <value>Ограничивать изменение размера исходной длиной медиа</value>
+  </data>
+  <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
+    <value>Не позволять растягивать элементы таймлайна сверх исходной длительности медиа</value>
+  </data>
+  <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
+    <value>Показывать миниатюры на таймлайне по умолчанию</value>
+  </data>
+  <data name="ShowTimelineThumbnailsByDefault_Description" xml:space="preserve">
+    <value>Показывать киноленту и форму сигнала на элементах таймлайна. Если выключено, включайте их для отдельных элементов в контекстном меню; так масштабирование таймлайна, полного медиа, остаётся быстрым.</value>
+  </data>
+  <data name="TimelineLayerSize" xml:space="preserve">
+    <value>Высота слоя на таймлайне</value>
+  </data>
+  <data name="TimelineLayerSize_Small" xml:space="preserve">
+    <value>Малая</value>
+  </data>
+  <data name="TimelineLayerSize_Medium" xml:space="preserve">
+    <value>Средняя</value>
+  </data>
+  <data name="TimelineLayerSize_Large" xml:space="preserve">
+    <value>Большая</value>
+  </data>
+  <data name="SettingsScope_ApplyChangesTo" xml:space="preserve">
+    <value>Применить изменения к: {0}</value>
+  </data>
+  <data name="SettingsScope_AllEnvironments" xml:space="preserve">
+    <value>Все окружения</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironment" xml:space="preserve">
+    <value>Это окружение ({0})</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment" xml:space="preserve">
+    <value>Для каждого окружения</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
+    <value>У каждого окружения своё значение этого параметра. Изменение здесь применяется только к этому окружению.</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_TipFor" xml:space="preserve">
+    <value>У каждого окружения своё значение этого параметра. Изменение здесь применяется только к: {0}.</value>
+  </data>
+  <data name="SettingsScope_OnlyOnItsEnvironment" xml:space="preserve">
+    <value>Этот параметр можно изменить только на: {0}.</value>
+  </data>
+  <data name="SettingsScope_Differs" xml:space="preserve">
+    <value>Различается между окружениями</value>
+  </data>
+  <data name="SettingsScope_Default" xml:space="preserve">
+    <value>По умолчанию</value>
+  </data>
+  <data name="SettingsScope_Environment" xml:space="preserve">
+    <value>Окружение</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironmentMark" xml:space="preserve">
+    <value>{0} (это окружение)</value>
+  </data>
+  <data name="SettingsScope_UseDefault" xml:space="preserve">
+    <value>Использовать значение по умолчанию в этом окружении</value>
+  </data>
+  <data name="SettingsScope_UseDefaultOn" xml:space="preserve">
+    <value>Использовать значение по умолчанию на: {0}</value>
+  </data>
+  <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
+    <value>Задать это значение для всех окружений</value>
+  </data>
+  <data name="SettingsScope_NotSet" xml:space="preserve">
+    <value>Не задано</value>
+  </data>
+  <data name="Performance" xml:space="preserve">
+    <value>Производительность</value>
+  </data>
+  <data name="Graphics" xml:space="preserve">
+    <value>Графика</value>
+  </data>
+  <data name="SelectedGpu" xml:space="preserve">
+    <value>GPU</value>
+  </data>
+  <data name="SelectedGpu_Description" xml:space="preserve">
+    <value>Выберите GPU для рендеринга. Изменения вступят в силу после перезапуска.</value>
+  </data>
+  <data name="SelectedGpu_Auto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Аккаунт</value>
+  </data>
+  <data name="ColorPalette" xml:space="preserve">
+    <value>Цветовая палитра</value>
+  </data>
+  <data name="AvailableGPUs" xml:space="preserve">
+    <value>Доступные GPU</value>
+  </data>
+  <data name="AvailableMemory" xml:space="preserve">
+    <value>Доступная память</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Тёмная</value>
+  </data>
+  <data name="DarkClassic" xml:space="preserve">
+    <value>Тёмная (классическая)</value>
+  </data>
+  <data name="ExtensionsSettings" xml:space="preserve">
+    <value>Настройки расширений</value>
+  </data>
+  <data name="Keymap" xml:space="preserve">
+    <value>Раскладка клавиш</value>
+  </data>
+  <data name="Keymap_Search" xml:space="preserve">
+    <value>Поиск сочетаний клавиш</value>
+  </data>
+  <data name="Keymap_NoResults" xml:space="preserve">
+    <value>Нет подходящих сочетаний клавиш</value>
+  </data>
+  <data name="Keymap_Reset" xml:space="preserve">
+    <value>Сбросить по умолчанию</value>
+  </data>
+  <data name="Keymap_Conflict" xml:space="preserve">
+    <value>Конфликтует с: {0}</value>
+  </data>
+  <data name="Keymap_Unassigned" xml:space="preserve">
+    <value>Не назначено</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Язык</value>
+  </data>
+  <data name="License" xml:space="preserve">
+    <value>Лицензия</value>
+  </data>
+  <data name="Links" xml:space="preserve">
+    <value>Ссылки</value>
+  </data>
+  <data name="PrivacyPolicy" xml:space="preserve">
+    <value>Политика конфиденциальности</value>
+  </data>
+  <data name="TermsOfService" xml:space="preserve">
+    <value>Условия использования</value>
+  </data>
+  <data name="Theme" xml:space="preserve">
+    <value>Тема</value>
+  </data>
+  <data name="AppIcon" xml:space="preserve">
+    <value>Значок приложения</value>
+  </data>
+  <data name="AppIcon_Description" xml:space="preserve">
+    <value>Значок, который Beutl показывает для себя. «Как в теме» использует светлый значок при светлой теме и тёмный в остальных случаях.</value>
+  </data>
+  <data name="AppIcon_FollowTheme" xml:space="preserve">
+    <value>Как в теме</value>
+  </data>
+  <data name="ThirdPartyLicenses" xml:space="preserve">
+    <value>Лицензии сторонних компонентов</value>
+  </data>
+  <data name="VulkanVersion" xml:space="preserve">
+    <value>Версия Vulkan</value>
+  </data>
+  <data name="EnabledExtensions" xml:space="preserve">
+    <value>Включённые расширения</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Светлая</value>
+  </data>
+  <data name="HighContrast" xml:space="preserve">
+    <value>Высокая контрастность</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>Как в системе</value>
+  </data>
+  <data name="SourceCode" xml:space="preserve">
+    <value>Исходный код</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Шрифт</value>
+  </data>
+  <data name="FontDirectories_Description" xml:space="preserve">
+    <value>Шрифты загружаются из этих папок.</value>
+  </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>Тональное отображение</value>
+  </data>
+  <data name="ToneMappingMode" xml:space="preserve">
+    <value>Тональное отображение</value>
+  </data>
+  <data name="ToneMappingMode_Description" xml:space="preserve">
+    <value>Выберите оператор тонального отображения для предпросмотра. «Авто» работает как «По дисплею», пока HDR-предпросмотр находится на дисплее с поддержкой HDR, а в остальных случаях — как «Нет»</value>
+  </data>
+  <data name="ToneMappingMode_Auto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="ToneMappingMode_None" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="ToneMappingMode_Reinhard" xml:space="preserve">
+    <value>Reinhard</value>
+  </data>
+  <data name="ToneMappingMode_ACES" xml:space="preserve">
+    <value>ACES</value>
+  </data>
+  <data name="ToneMappingMode_Hable" xml:space="preserve">
+    <value>Hable</value>
+  </data>
+  <data name="ToneMappingMode_FitToDisplay" xml:space="preserve">
+    <value>По дисплею</value>
+  </data>
+  <data name="ToneMappingExposure" xml:space="preserve">
+    <value>Экспозиция</value>
+  </data>
+  <data name="ToneMappingExposure_Description" xml:space="preserve">
+    <value>Настройте уровень экспозиции для тонального отображения</value>
+  </data>
+  <data name="UseHdrPreview" xml:space="preserve">
+    <value>HDR-предпросмотр</value>
+  </data>
+  <data name="UseHdrPreview_Description" xml:space="preserve">
+    <value>Использовать HDR-рендеринг в плеере предпросмотра</value>
+  </data>
+  <data name="DisplayPeakLuminance" xml:space="preserve">
+    <value>Пиковая яркость дисплея (нит)</value>
+  </data>
+  <data name="DisplayPeakLuminance_Description" xml:space="preserve">
+    <value>Пик, к которому «По дисплею» подтягивает света на HDR-дисплее Windows. Значение 0 использует то, что сообщает Windows.</value>
+  </data>
+  <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
+    <value>Этот дисплей сообщает пик {0:F0} нит и уровень белого SDR {1:F0} нит.</value>
+  </data>
+  <data name="DisplayPeakLuminance_NotHdr" xml:space="preserve">
+    <value>Этот дисплей не в режиме HDR.</value>
+  </data>
+  <data name="AiAgents" xml:space="preserve">
+    <value>ИИ-агенты</value>
+  </data>
+  <data name="AiAgents_PageDescription" xml:space="preserve">
+    <value>Настройте ИИ-агентов для программирования (например, Claude Code) для редактирования проектов Beutl: установите навыки, субагентов и записи сервера MCP в папки агента.</value>
+  </data>
+  <data name="AiAgents_Target" xml:space="preserve">
+    <value>Место установки</value>
+  </data>
+  <data name="AiAgents_Components" xml:space="preserve">
+    <value>Компоненты</value>
+  </data>
+  <data name="AiAgents_Skills" xml:space="preserve">
+    <value>Навыки</value>
+  </data>
+  <data name="AiAgents_Skills_Description" xml:space="preserve">
+    <value>Знания по редактированию в Beutl, которые агент загружает по требованию</value>
+  </data>
+  <data name="AiAgents_Subagents" xml:space="preserve">
+    <value>Субагенты</value>
+  </data>
+  <data name="AiAgents_Subagents_Description" xml:space="preserve">
+    <value>Специализированные определения агентов для задач таймлайна, внешнего вида и проверки качества</value>
+  </data>
+  <data name="AiAgents_Mcp" xml:space="preserve">
+    <value>Сервер MCP</value>
+  </data>
+  <data name="AiAgents_Mcp_Description" xml:space="preserve">
+    <value>Рекомендуется: позволяет агенту вживую править работающий редактор Beutl, если целью выбран экземпляр, а иначе — файлы проекта без интерфейса</value>
+  </data>
+  <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
+    <value>Следить за правками Live MCP (экспериментально)</value>
+  </data>
+  <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
+    <value>Перемещать редактор к каждому элементу, который правит клиент Live MCP — выделение, маркер воспроизведения, прокрутку таймлайна и свойства — и к каждому кадру, который он рендерит командой render_still</value>
+  </data>
+  <data name="AiAgents_Advanced" xml:space="preserve">
+    <value>Дополнительно</value>
+  </data>
+  <data name="AiAgents_Advanced_Description" xml:space="preserve">
+    <value>Переопределения имён папок, файла конфигурации MCP и командной строки сервера MCP. Пустые поля используют значения по умолчанию выбранного агента</value>
+  </data>
+  <data name="AiAgents_SkillsDirectory" xml:space="preserve">
+    <value>Папка навыков</value>
+  </data>
+  <data name="AiAgents_SubagentsDirectory" xml:space="preserve">
+    <value>Папка субагентов</value>
+  </data>
+  <data name="AiAgents_McpConfigFileName" xml:space="preserve">
+    <value>Файл конфигурации MCP</value>
+  </data>
+  <data name="AiAgents_McpServersPropertyName" xml:space="preserve">
+    <value>Свойство серверов</value>
+  </data>
+  <data name="AiAgents_McpCommand" xml:space="preserve">
+    <value>Команда</value>
+  </data>
+  <data name="AiAgents_McpArguments" xml:space="preserve">
+    <value>Аргументы (по одному в строке)</value>
+  </data>
+  <data name="AiAgents_Install" xml:space="preserve">
+    <value>Установить</value>
+  </data>
+  <data name="AiAgents_InstallCompleted" xml:space="preserve">
+    <value>Установлено файлов: {0}.</value>
+  </data>
+  <data name="AiAgents_EditedFilesBackedUp" xml:space="preserve">
+    <value>Файлы, которые вы изменяли (их число: {0}), сохранены как резервные копии (.bak) перед заменой.</value>
+  </data>
+  <data name="AiAgents_McpConfigHasComments" xml:space="preserve">
+    <value>Файл {0} содержит комментарии, а его перезапись их удалила бы, поэтому Beutl оставил его без изменений. Добавьте в него приведённую ниже запись вручную.</value>
+  </data>
+  <data name="AiAgents_McpConfigObsoleteEntries" xml:space="preserve">
+    <value>Также удалите из него эти записи: {0}.</value>
+  </data>
+  <data name="AiAgents_InstalledFiles" xml:space="preserve">
+    <value>Установленные файлы</value>
+  </data>
+  <data name="AiAgents_Agent" xml:space="preserve">
+    <value>Агент</value>
+  </data>
+  <data name="AiAgents_Agent_Description" xml:space="preserve">
+    <value>ИИ-агент для программирования, для которого устанавливается набор (соглашения о папках зависят от агента)</value>
+  </data>
+  <data name="AiAgents_Agent_Custom" xml:space="preserve">
+    <value>Свой вариант (пути вручную)</value>
+  </data>
+  <data name="AiAgents_Scope" xml:space="preserve">
+    <value>Область установки</value>
+  </data>
+  <data name="AiAgents_Scope_Description" xml:space="preserve">
+    <value>«Проект» устанавливает в папку проекта; «Глобально» — в ваш профиль пользователя</value>
+  </data>
+  <data name="AiAgents_Scope_Project" xml:space="preserve">
+    <value>Проект</value>
+  </data>
+  <data name="AiAgents_Scope_Global" xml:space="preserve">
+    <value>Глобально (профиль пользователя)</value>
+  </data>
+  <data name="AiAgents_ProjectFolder" xml:space="preserve">
+    <value>Папка проекта</value>
+  </data>
+  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
+    <value>Репозиторий или папка проекта, в которой работает агент</value>
+  </data>
+  <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
+    <value>Выберите папку проекта</value>
+  </data>
+  <data name="AiAgents_ProjectFolderMissing" xml:space="preserve">
+    <value>Сначала выберите папку проекта.</value>
+  </data>
+  <data name="AiAgents_Destinations" xml:space="preserve">
+    <value>Места установки</value>
+  </data>
+  <data name="AiAgents_Destinations_Description" xml:space="preserve">
+    <value>Куда выбранный агент и область помещают каждый компонент</value>
+  </data>
+  <data name="AiAgents_NotSupported" xml:space="preserve">
+    <value>Этот агент не поддерживает</value>
+  </data>
+  <data name="AiAgents_McpManual" xml:space="preserve">
+    <value>Конфигурацию MCP этого агента нельзя записать автоматически. Зарегистрируйте сервер MCP вручную в собственных настройках агента.</value>
+  </data>
+  <data name="AiAgents_CliFailed" xml:space="preserve">
+    <value>Не удалось зарегистрировать MCP через CLI агента. Выполните команду вручную:
+{0}</value>
+  </data>
+  <data name="AiAgents_McpMissing" xml:space="preserve">
+    <value>Бинарный файл сервера MCP не найден рядом с приложением. Введите команду в разделе «Дополнительно» или переустановите Beutl.</value>
+  </data>
+  <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
+    <value>Ресурсы ИИ-агентов обновлены</value>
+  </data>
+  <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
+    <value>В этой версии Beutl встроены более новые навыки и субагенты, чем установленные у вас. Переустановить их сейчас с сохранёнными настройками? Файлы, которые вы изменили вручную в папке назначения, будут сохранены как резервные копии перед заменой.</value>
+  </data>
+  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
+    <value>Сервер Beutl MCP изменился</value>
+  </data>
+  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
+    <value>Теперь Beutl устанавливает единый сервер MCP «beutl-agent»: он правит запущенный Beutl, если агент передаёт instanceId, а иначе правит файлы проекта без интерфейса. Переустановить сейчас с сохранёнными настройками? Отдельная запись «beutl-live» и её токен будут удалены из конфигурации агента, а файлы, которые вы изменили вручную в папке назначения, будут сохранены как резервные копии перед заменой.</value>
+  </data>
+  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
+    <value>Переустановка обновляет только агента, выбранного в «Настройки» &gt; «ИИ-агенты». В этих целях всё ещё остаётся прежняя запись; выберите каждую из них там и переустановите: {0}</value>
+  </data>
+  <data name="AiAgents_Reinstall" xml:space="preserve">
+    <value>Переустановить</value>
+  </data>
+  <data name="VersionControl_EnableForNewProjects" xml:space="preserve">
+    <value>Отслеживать новые проекты по умолчанию</value>
+  </data>
+  <data name="VersionControl_EnableForNewProjects_Description" xml:space="preserve">
+    <value>Заранее выбирать отслеживание истории в Git в диалоге нового проекта, когда показана доступность Git</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnSave" xml:space="preserve">
+    <value>Записывать версии при сохранении</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnSave_Description" xml:space="preserve">
+    <value>Создавать автоматический снимок Git после явного сохранения проекта</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnClose" xml:space="preserve">
+    <value>Записывать версию при закрытии</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnClose_Description" xml:space="preserve">
+    <value>Создавать итоговый автоматический снимок Git при закрытии отслеживаемого проекта</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath" xml:space="preserve">
+    <value>Исполняемый файл Git</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath_Description" xml:space="preserve">
+    <value>Использовать конкретный исполняемый файл Git или оставить пустым для автоматического определения</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath_Automatic" xml:space="preserve">
+    <value>Автоматически</value>
+  </data>
+  <data name="VersionControl_UseLfsWhenAvailable" xml:space="preserve">
+    <value>Использовать Git LFS, если доступен</value>
+  </data>
+  <data name="VersionControl_UseLfsWhenAvailable_Description" xml:space="preserve">
+    <value>Настраивать поддерживаемые шаблоны медиа для Git LFS, если Git LFS установлен</value>
+  </data>
+  <data name="VersionControl_LargeMediaWarningThresholdMb" xml:space="preserve">
+    <value>Порог предупреждения о крупных медиа (МБ)</value>
+  </data>
+  <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
+    <value>Предупреждать перед фиксацией медиа такого размера и больше без Git LFS</value>
+  </data>
+  <data name="AiPlan" xml:space="preserve">
+    <value>План ИИ</value>
+  </data>
+  <data name="AiPlan_Plan" xml:space="preserve">
+    <value>План</value>
+  </data>
+  <data name="AiPlan_Pro" xml:space="preserve">
+    <value>Pro</value>
+  </data>
+  <data name="AiPlan_Free" xml:space="preserve">
+    <value>Бесплатный</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus" xml:space="preserve">
+    <value>Состояние подписки</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_Active" xml:space="preserve">
+    <value>Активна</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_Canceled" xml:space="preserve">
+    <value>Отменена</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_CancelScheduled" xml:space="preserve">
+    <value>Отменяется в конце периода</value>
+  </data>
+  <data name="AiPlan_CancelScheduledNotice" xml:space="preserve">
+    <value>Отмена запланирована. Функции Pro остаются доступными до {0}.</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_ActionRequired" xml:space="preserve">
+    <value>Требуется действие по оплате</value>
+  </data>
+  <data name="AiPlan_MonthlyUsage" xml:space="preserve">
+    <value>Использование за месяц</value>
+  </data>
+  <data name="AiPlan_MonthlyRemaining" xml:space="preserve">
+    <value>Остаток за месяц</value>
+  </data>
+  <data name="AiPlan_AdditionalCredits" xml:space="preserve">
+    <value>Дополнительные кредиты</value>
+  </data>
+  <data name="AiPlan_AdditionalCreditDebt" xml:space="preserve">
+    <value>Кредиты в ожидании расчёта</value>
+  </data>
+  <data name="AiPlan_ManageAndTopUp" xml:space="preserve">
+    <value>Управление / пополнение</value>
+  </data>
+  <data name="AiPlan_JoinPro" xml:space="preserve">
+    <value>Подключить Pro</value>
+  </data>
+  <data name="AiPlan_Manage_Description" xml:space="preserve">
+    <value>Просматривайте месячное использование ИИ и управляйте планом или дополнительными кредитами.</value>
+  </data>
+  <data name="AiPlan_LoadFailed" xml:space="preserve">
+    <value>Не удалось загрузить сведения о плане ИИ.</value>
+  </data>
+  <data name="AiPlan_Loading" xml:space="preserve">
+    <value>Загрузка плана ИИ…</value>
+  </data>
+  <data name="RemoteControl" xml:space="preserve">
+    <value>Управление с телефона</value>
+  </data>
+  <data name="RemoteControl_Description" xml:space="preserve">
+    <value>Позвольте приложению Beutl на телефоне, где выполнен вход в этот аккаунт, управлять Beutl на этом компьютере. Каждый телефон сначала нужно одобрить здесь.</value>
+  </data>
+  <data name="RemoteControl_SignInRequired" xml:space="preserve">
+    <value>Войдите, чтобы пользоваться этим.</value>
+  </data>
+  <data name="RemoteControl_Status_Off" xml:space="preserve">
+    <value>Выкл.</value>
+  </data>
+  <data name="RemoteControl_Status_Connecting" xml:space="preserve">
+    <value>Подключение к Beutl Web…</value>
+  </data>
+  <data name="RemoteControl_Status_Online" xml:space="preserve">
+    <value>Готово к подключению телефонов</value>
+  </data>
+  <data name="RemoteControl_Status_Retrying" xml:space="preserve">
+    <value>Не удаётся связаться с Beutl Web. Повторная попытка…</value>
+  </data>
+  <data name="RemoteControl_ThisComputer" xml:space="preserve">
+    <value>Ключ этого компьютера: {0}</value>
+  </data>
+  <data name="RemoteControl_Pending" xml:space="preserve">
+    <value>Ожидание вашего одобрения</value>
+  </data>
+  <data name="RemoteControl_Devices" xml:space="preserve">
+    <value>Одобренные телефоны</value>
+  </data>
+  <data name="RemoteControl_NoDevices" xml:space="preserve">
+    <value>Ни один телефон ещё не одобрен.</value>
+  </data>
+  <data name="RemoteControl_DeviceKey" xml:space="preserve">
+    <value>Ключ: {0}</value>
+  </data>
+  <data name="RemoteControl_UnknownDevice" xml:space="preserve">
+    <value>Телефон</value>
+  </data>
+  <data name="RemoteControl_ApprovalTitle" xml:space="preserve">
+    <value>Разрешить управление с «{0}»?</value>
+  </data>
+  <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
+    <value>«{0}» просит разрешения управлять Beutl на этом компьютере. Разрешайте, только если это ваш телефон и его ключ совпадает: {1}</value>
+  </data>
+  <data name="RemoteControl_Allow" xml:space="preserve">
+    <value>Разрешить</value>
+  </data>
+  <data name="RemoteControl_Deny" xml:space="preserve">
+    <value>Запретить</value>
+  </data>
+  <data name="RemoteControl_Remove" xml:space="preserve">
+    <value>Убрать</value>
+  </data>
+  <data name="SettingsSync" xml:space="preserve">
+    <value>Синхронизация настроек</value>
+  </data>
+  <data name="SettingsSync_Description" xml:space="preserve">
+    <value>Сохраняйте одинаковые настройки во всех окружениях, в которые вы входите.</value>
+  </data>
+  <data name="SettingsSync_SignInRequired" xml:space="preserve">
+    <value>Войдите, чтобы синхронизировать настройки между окружениями.</value>
+  </data>
+  <data name="SettingsSync_Unavailable" xml:space="preserve">
+    <value>Синхронизация настроек недоступна, потому что её файлы в папке Beutl нельзя использовать.</value>
+  </data>
+  <data name="SettingsSync_TurnOn" xml:space="preserve">
+    <value>Включить синхронизацию</value>
+  </data>
+  <data name="SettingsSync_TurnOff" xml:space="preserve">
+    <value>Выключить синхронизацию</value>
+  </data>
+  <data name="SettingsSync_SyncNow" xml:space="preserve">
+    <value>Синхронизировать сейчас</value>
+  </data>
+  <data name="SettingsSync_UseCloud" xml:space="preserve">
+    <value>Использовать настройки из облака</value>
+  </data>
+  <data name="SettingsSync_ReplaceCloud" xml:space="preserve">
+    <value>Заменить облако настройками этого окружения</value>
+  </data>
+  <data name="SettingsSync_ChoiceNote" xml:space="preserve">
+    <value>Другие окружения сохраняют собственные значения.</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData" xml:space="preserve">
+    <value>Удалить синхронизированные данные в облаке</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
+    <value>Удалить синхронизированные данные из облака? Синхронизация здесь отключится. Другие окружения перестанут синхронизироваться и сохранят свои настройки.</value>
+  </data>
+  <data name="SettingsSync_ExportToFile" xml:space="preserve">
+    <value>Экспорт в файл…</value>
+  </data>
+  <data name="SettingsSync_ImportFromFile" xml:space="preserve">
+    <value>Импорт из файла…</value>
+  </data>
+  <data name="SettingsSync_FileType" xml:space="preserve">
+    <value>Файл настроек Beutl</value>
+  </data>
+  <data name="SettingsSync_Export_Done" xml:space="preserve">
+    <value>Настройки экспортированы в {0}.</value>
+  </data>
+  <data name="SettingsSync_Export_Partial" xml:space="preserve">
+    <value>Настройки экспортированы в {0}, кроме следующих, которые не удалось прочитать: {1}</value>
+  </data>
+  <data name="SettingsSync_Export_Failed" xml:space="preserve">
+    <value>Не удалось экспортировать настройки в {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Confirm" xml:space="preserve">
+    <value>Импортировать настройки из {0}? Текущие настройки будут перезаписаны. Списки, такие как пресеты и закладки, получат элементы из файла и не потеряют собственные.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherEnvironment" xml:space="preserve">
+    <value>Файл получен из другого окружения, поэтому настройки отдельного компьютера, такие как GPU и размеры кэшей, не импортируются.</value>
+  </data>
+  <data name="SettingsSync_Import_SameEnvironment" xml:space="preserve">
+    <value>Файл получен из этого окружения, поэтому настройки этого компьютера, такие как GPU, размеры кэшей и режим разрешений ИИ-агента по умолчанию, тоже импортируются.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
+    <value>Файл экспортирован на {0}, поэтому его сочетания клавиш не импортируются.</value>
+  </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>Синхронизация включена, поэтому то, что импорт меняет в синхронизируемых категориях, меняется и в других ваших окружениях.</value>
+  </data>
+  <data name="SettingsSync_Import_Done" xml:space="preserve">
+    <value>Настройки импортированы из {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Partial" xml:space="preserve">
+    <value>Настройки импортированы из {0}, кроме следующих, которые не удалось изменить: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>Язык изменился. Он применится после перезапуска Beutl.</value>
+  </data>
+  <data name="SettingsSync_Import_Failed" xml:space="preserve">
+    <value>Не удалось импортировать настройки из {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_NotSettingsFile" xml:space="preserve">
+    <value>Файл {0} не является файлом настроек Beutl. Ничего не изменено.</value>
+  </data>
+  <data name="SettingsSync_Import_NewerFormat" xml:space="preserve">
+    <value>Файл {0} экспортирован более новой версией Beutl. Обновите Beutl, чтобы его импортировать. Ничего не изменено.</value>
+  </data>
+  <data name="SettingsSync_Import_Malformed" xml:space="preserve">
+    <value>Файл {0} повреждён или неполон, поэтому не был импортирован. Ничего не изменено.</value>
+  </data>
+  <data name="SettingsSync_Import_TooLarge" xml:space="preserve">
+    <value>Файл {0} слишком велик для файла настроек. Ничего не изменено.</value>
+  </data>
+  <data name="SettingsSync_Import_Unreadable" xml:space="preserve">
+    <value>Не удалось прочитать {0}. Ничего не изменено.</value>
+  </data>
+  <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
+    <value>Раскладки панелей</value>
+  </data>
+  <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
+    <value>Пресеты экспорта</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>Что синхронизировать</value>
+  </data>
+  <data name="SettingsSync_PinnedItems" xml:space="preserve">
+    <value>Закреплённые элементы</value>
+  </data>
+  <data name="SettingsSync_ExtensionSettings" xml:space="preserve">
+    <value>Настройки расширений</value>
+  </data>
+  <data name="SettingsSync_Environments" xml:space="preserve">
+    <value>Окружения</value>
+  </data>
+  <data name="SettingsSync_ThisEnvironment" xml:space="preserve">
+    <value>Это окружение</value>
+  </data>
+  <data name="SettingsSync_EnvironmentName" xml:space="preserve">
+    <value>Название окружения</value>
+  </data>
+  <data name="SettingsSync_EnvironmentNameInvalid" xml:space="preserve">
+    <value>Введите название длиной от 1 до 80 символов.</value>
+  </data>
+  <data name="SettingsSync_RemoveEnvironment_Confirm" xml:space="preserve">
+    <value>Убрать это окружение? Его собственные значения будут удалены, а этот компьютер перестанет синхронизироваться и снова предложит включить синхронизацию.</value>
+  </data>
+  <data name="SettingsSync_LastSynced" xml:space="preserve">
+    <value>Последняя синхронизация: {0}</value>
+  </data>
+  <data name="SettingsSync_NeverSynced" xml:space="preserve">
+    <value>Ещё не синхронизировано</value>
+  </data>
+  <data name="SettingsSync_Status_Syncing" xml:space="preserve">
+    <value>Синхронизация…</value>
+  </data>
+  <data name="SettingsSync_Status_SignedOut" xml:space="preserve">
+    <value>Синхронизация приостановлена, пока вы не вошли в аккаунт. Войдите, чтобы возобновить; сделанные здесь изменения будут тогда загружены.</value>
+  </data>
+  <data name="SettingsSync_Status_Offline" xml:space="preserve">
+    <value>Не удалось связаться с сервером. Синхронизация повторится при следующем изменении.</value>
+  </data>
+  <data name="SettingsSync_Status_TooLarge" xml:space="preserve">
+    <value>«{0}» слишком велик для синхронизации, поэтому выключен.</value>
+  </data>
+  <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
+    <value>«{0}» не удалось добавить в облако, поэтому он выключен.</value>
+  </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>{0} — слишком велики для синхронизации, остаются только в этом окружении: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>{0} — не хватает места в облаке, остаются только в этом окружении: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
+    <value>Синхронизированные данные записаны более новым Beutl. Обновите Beutl, чтобы синхронизировать.</value>
+  </data>
+  <data name="SettingsSync_Status_Failed" xml:space="preserve">
+    <value>Синхронизация не удалась. Она повторится при следующем изменении.</value>
+  </data>
+  <data name="SettingsSync_Status_CloudDataDeleted" xml:space="preserve">
+    <value>Синхронизация остановлена, так как синхронизированные данные в облаке были удалены. Включите синхронизацию снова, чтобы возобновить.</value>
+  </data>
+  <data name="SettingsSync_Status_EnvironmentRemoved" xml:space="preserve">
+    <value>Синхронизация остановлена, так как другое окружение убрало это. Включите синхронизацию снова, чтобы возобновить.</value>
+  </data>
+  <data name="SettingsSync_Action_Offline" xml:space="preserve">
+    <value>Не удалось связаться с сервером. Проверьте подключение и повторите попытку.</value>
+  </data>
+  <data name="SettingsSync_Action_Failed" xml:space="preserve">
+    <value>Не удалось завершить. Повторите попытку позже.</value>
+  </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>Синхронизация изменила язык. Он применится после перезапуска Beutl.</value>
+  </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>Расширений, используемых в других ваших окружениях: {0}.</value>
+  </data>
+  <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
+    <value>Задайте для CODEX_HOME абсолютный путь, прежде чем устанавливать Codex MCP.</value>
+  </data>
+  <data name="ShowPreviewGuides" xml:space="preserve">
+    <value>Показывать направляющие</value>
+  </data>
+  <data name="ShowPreviewGuides_Description" xml:space="preserve">
+    <value>Рисовать безопасные зоны и направляющие композиции поверх предпросмотра в редакторе. В экспортируемом видео они не появляются.</value>
+  </data>
+  <data name="PreviewGuideKinds" xml:space="preserve">
+    <value>Какие направляющие показывать</value>
+  </data>
+  <data name="SeekOnTimelineClick" xml:space="preserve">
+    <value>Перемещать маркер воспроизведения щелчком по таймлайну</value>
+  </data>
+  <data name="SeekOnTimelineClick_Description" xml:space="preserve">
+    <value>Когда выключено, маркер воспроизведения перемещается только по линейке или перетаскиванием его линии, а перетаскивание пустой части таймлайна выделяет элементы без клавиши-модификатора.</value>
+  </data>
+  <data name="TerminalFollowApplication" xml:space="preserve">
+    <value>Использовать тему Beutl</value>
+  </data>
+  <data name="TerminalDefaultFont" xml:space="preserve">
+    <value>По умолчанию ({0})</value>
+  </data>
+  <data name="TerminalFontSize" xml:space="preserve">
+    <value>Размер шрифта (DIP)</value>
+  </data>
+  <data name="TerminalScrollback" xml:space="preserve">
+    <value>Строк истории прокрутки</value>
+  </data>
+  <data name="TerminalShell" xml:space="preserve">
+    <value>Оболочка</value>
+  </data>
+  <data name="TerminalShellDescription" xml:space="preserve">
+    <value>Оставьте оба поля пустыми, чтобы использовать оболочку по умолчанию и её аргументы. Изменения применяются при открытии или перезапуске терминала.</value>
+  </data>
+  <data name="TerminalShellPath" xml:space="preserve">
+    <value>Исполняемый файл</value>
+  </data>
+  <data name="TerminalShellArguments" xml:space="preserve">
+    <value>Аргументы</value>
+  </data>
+  <data name="TerminalShellArgumentsDescription" xml:space="preserve">
+    <value>Вводите по одному аргументу в строке. Пробелы внутри строки сохраняются.</value>
+  </data>
+  <data name="ExtensionUpdates" xml:space="preserve">
+    <value>Время обновления</value>
+  </data>
+  <data name="ExtensionUpdates_Description" xml:space="preserve">
+    <value>Автоматические обновления вступают в силу перед открытием проекта при следующем запуске.</value>
+  </data>
+  <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
+    <value>Только уведомлять</value>
+  </data>
+  <data name="ExtensionUpdates_WithAppUpdate" xml:space="preserve">
+    <value>Вместе с обновлениями Beutl</value>
+  </data>
+  <data name="ExtensionUpdates_Always" xml:space="preserve">
+    <value>Всегда обновлять автоматически</value>
+  </data>
+  <data name="AiAgents_Runtime" xml:space="preserve">
+    <value>Встроенная среда агента (AgentTab)</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve">
+    <value>Провайдер по умолчанию</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve">
+    <value>Режим разрешений по умолчанию</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve">
+    <value>Модель по умолчанию</value>
+  </data>
+  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve">
+    <value>По умолчанию у провайдера</value>
+  </data>
+  <data name="AiAgents_RuntimeAuto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="AiAgents_RuntimeRecheck" xml:space="preserve">
+    <value>Проверить снова</value>
+  </data>
+  <data name="AiAgents_RuntimeSelectExecutable" xml:space="preserve">
+    <value>Выберите исполняемый файл агента</value>
+  </data>
+  <data name="AiAgents_RuntimeChecking" xml:space="preserve">
+    <value>Проверка…</value>
+  </data>
+  <data name="AiAgents_RuntimeAvailable" xml:space="preserve">
+    <value>Доступно · {0}</value>
+  </data>
+  <data name="AiAgents_RuntimeNotFound" xml:space="preserve">
+    <value>Не найдено</value>
+  </data>
+  <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
+    <value>Не удалось проверить исполняемый файл</value>
+  </data>
+  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
+    <value>Установлено</value>
+  </data>
+  <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
+    <value>Не установлено</value>
+  </data>
+  <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
+    <value>Требуется обновление</value>
+  </data>
+  <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
+    <value>Не удалось проверить</value>
+  </data>
+  <data name="AiAgents_RuntimeOutdatedDetail" xml:space="preserve">
+    <value>v{0} · требуется v{1} или новее · {2}</value>
+  </data>
+  <data name="AiAgents_RuntimeChooseExecutable" xml:space="preserve">
+    <value>Выбрать исполняемый файл…</value>
+  </data>
+  <data name="AiAgents_RuntimeUseDetectedExecutable" xml:space="preserve">
+    <value>Использовать найденный исполняемый файл</value>
+  </data>
+  <data name="AiAgents_RuntimeAddByCommand" xml:space="preserve">
+    <value>Добавить по команде</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders" xml:space="preserve">
+    <value>Провайдеры</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
+    <value>Добавьте провайдера, чтобы использовать его на вкладке «Агент». Beutl использует уже выполненный вход в CLI.</value>
+  </data>
+  <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
+    <value>Добавить</value>
+  </data>
+  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
+    <value>Копировать команду установки</value>
+  </data>
+  <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
+    <value>Добавить провайдера</value>
+  </data>
+  <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
+    <value>Добавьте провайдера, CLI которого ещё нужно установить, или любого другого по его команде.</value>
+  </data>
+  <data name="AiAgents_RuntimeRemove" xml:space="preserve">
+    <value>Убрать</value>
+  </data>
+  <data name="AiAgents_RuntimeId" xml:space="preserve">
+    <value>ID</value>
+  </data>
+  <data name="AiAgents_RuntimeDisplayName" xml:space="preserve">
+    <value>Отображаемое имя</value>
+  </data>
+  <data name="AiAgents_RuntimeCommand" xml:space="preserve">
+    <value>Команда</value>
+  </data>
+  <data name="AiAgents_RuntimeArgumentsPlaceholder" xml:space="preserve">
+    <value>По одному аргументу в строке</value>
+  </data>
+  <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve">
+    <value>Введите ID, отображаемое имя и команду.</value>
+  </data>
+  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve">
+    <value>Провайдер с таким ID уже существует.</value>
+  </data>
+  <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve">
+    <value>Не удалось прочитать сохранённых пользовательских провайдеров. Исправьте CustomRuntimeProvidersJson в конфигурации Beutl, чтобы изменить их здесь.</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
+    <value>Клавиша отправки в поле ввода</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
+    <value>Enter</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyCtrlEnter" xml:space="preserve">
+    <value>Ctrl+Enter</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
+    <value>⌘+Enter</value>
+  </data>
+  <data name="AiAgents_Notifications" xml:space="preserve">
+    <value>Уведомления</value>
+  </data>
+  <data name="AiAgents_EnableNotifications" xml:space="preserve">
+    <value>Уведомления в приложении</value>
+  </data>
+  <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
+    <value>Показывать подтверждения, вопросы и результаты ходов из фоновых диалогов.</value>
+  </data>
+  <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
+    <value>Звук уведомления</value>
+  </data>
+  <data name="AiAgents_EnableNotificationSound_Description" xml:space="preserve">
+    <value>Воспроизводить звук при появлении уведомления.</value>
+  </data>
+  <data name="AiAgents_RuntimeAvailableVersion" xml:space="preserve">
+    <value>v{0} · {1}</value>
+  </data>
+  <data name="AiAgents_RuntimeOutdated" xml:space="preserve">
+    <value>v{0} · Требуется обновление (v{1} или новее)
+{2}</value>
+  </data>
+</root>

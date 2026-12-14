@@ -212,7 +212,7 @@ public static partial class CoreSerializer
             WriteVersionFields(json, BeutlApplication.Version, required);
             WriteJsonAtomically(
                 path,
-                isCompatibilityGate: true,
+                project,
                 writer => json.WriteTo(writer, JsonHelper.SerializerOptions));
             RootFileVersions.RecordAppVersion(project, BeutlApplication.Version);
             RememberProjectFile(project, path, required);

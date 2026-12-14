@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Text;
 using System.Text.Json;
+using Beutl.Configuration;
 
 namespace Beutl.Editor.Components.WebBrowserTab;
 
@@ -22,7 +23,6 @@ internal sealed class BrowserAdBlockFilterStore
     private readonly HttpClient _client;
     private readonly Func<string, CancellationToken, Task<BrowserAdBlockRules>> _parseRules;
     private readonly TimeProvider _time;
-    private readonly SemaphoreSlim _updateLock = new(1, 1);
     private readonly object _stateLock = new();
     private LoadRequest? _request;
     private LoadRequest? _refreshing;
@@ -189,7 +189,7 @@ internal sealed class BrowserAdBlockFilterStore
         return age >= AutoUpdateInterval || age < TimeSpan.Zero;
     }
 
-    private async Task<PublishedFilters?> ReadCacheAsync(LoadRequest request, CancellationToken cancellationToken)
+    private async Task<PublishedFilters?> ReadCacheAsync(LoadRequest request, CancellationToken cancellationToken, bool freshOnly = false)
     {
         try
         {
@@ -197,7 +197,7 @@ internal sealed class BrowserAdBlockFilterStore
             {
                 Cache? cache = JsonSerializer.Deserialize<Cache>(await File.ReadAllTextAsync(_cachePath, cancellationToken).ConfigureAwait(false));
                 if (cache is { Version: 1, Text: { Length: > 0 and <= MaximumDownloadBytes } }
-                    && SourcesMatch(cache.Urls, request.Urls))
+                    && SourcesMatch(cache.Urls, request.Urls) && (!freshOnly || !IsStale(cache.UpdatedAt)))
                 {
                     EnsureCurrent(request, cancellationToken);
                     BrowserAdBlockRules rules = await _parseRules(cache.Text, cancellationToken).ConfigureAwait(false);
@@ -214,14 +214,23 @@ internal sealed class BrowserAdBlockFilterStore
     {
         // A superseded request must not start a download.
         EnsureCurrent(request, cancellationToken);
-        await _updateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         string temporary = _cachePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            EnsureCurrent(request, cancellationToken);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(90));
             cancellationToken = timeout.Token;
+            Directory.CreateDirectory(Path.GetDirectoryName(_cachePath)!);
+            // Serialize downloads through publication across all instances sharing this home. Another
+            // instance may already have refreshed the stale rules while we waited.
+            using var held = await ConfigurationFileLock.AcquireAsync(_cachePath, cancellationToken).ConfigureAwait(false);
+            EnsureCurrent(request, cancellationToken);
+            if (replaceGeneration && await ReadCacheAsync(request, cancellationToken, freshOnly: true).ConfigureAwait(false) is { } fresh)
+            {
+                Publish(request, fresh, null, cancellationToken, replaceGeneration: true);
+                return fresh;
+            }
+
             var text = new StringBuilder();
             int bytesRead = 0;
             foreach (string url in request.Urls)
@@ -256,7 +265,6 @@ internal sealed class BrowserAdBlockFilterStore
             if (rules.SupportedCount == 0) throw new InvalidDataException(Strings.BrowserAdBlockInvalidList);
             EnsureCurrent(request, cancellationToken);
             DateTimeOffset now = _time.GetUtcNow();
-            Directory.CreateDirectory(Path.GetDirectoryName(_cachePath)!);
             await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(new Cache(1, request.Urls, now, combined)), cancellationToken).ConfigureAwait(false);
             var filters = new PublishedFilters(request.Urls, rules, now);
             Publish(request, filters, temporary, cancellationToken, replaceGeneration);
@@ -264,8 +272,7 @@ internal sealed class BrowserAdBlockFilterStore
         }
         finally
         {
-            try { if (File.Exists(temporary)) File.Delete(temporary); }
-            finally { _updateLock.Release(); }
+            if (File.Exists(temporary)) File.Delete(temporary);
         }
     }
 

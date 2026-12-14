@@ -1,0 +1,104 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Nicht darstellbare Daten</value>
+  </data>
+  <data name="WholeProject" xml:space="preserve">
+    <value>Gesamtes Projekt</value>
+  </data>
+  <data name="CurrentScene" xml:space="preserve">
+    <value>Aktuelle Szene</value>
+  </data>
+  <data name="Scope" xml:space="preserve">
+    <value>Prüfbereich</value>
+  </data>
+  <data name="NoIssues" xml:space="preserve">
+    <value>Keine nicht darstellbaren Daten gefunden</value>
+  </data>
+  <data name="EmptyDescription" xml:space="preserve">
+    <value>Fehlende Typen und Daten, die der Editor nicht darstellen kann, erscheinen hier.</value>
+  </data>
+  <data name="Locate" xml:space="preserve">
+    <value>Suchen</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>Details anzeigen</value>
+  </data>
+  <data name="TypeNotFound" xml:space="preserve">
+    <value>Fehlender Typ</value>
+  </data>
+  <data name="DeserializationFailed" xml:space="preserve">
+    <value>Laden fehlgeschlagen</value>
+  </data>
+  <data name="UnreadableElement" xml:space="preserve">
+    <value>Nicht lesbare Clip-Datei</value>
+  </data>
+  <data name="LegacyNodeTree" xml:space="preserve">
+    <value>Beutl-1.x-Knotenbaum</value>
+  </data>
+  <data name="LegacyOperator" xml:space="preserve">
+    <value>Beutl-1.x-Operator</value>
+  </data>
+  <data name="UnknownMembers" xml:space="preserve">
+    <value>Unbekannte Member</value>
+  </data>
+  <data name="UnknownAnimations" xml:space="preserve">
+    <value>Unbekannte Animationen</value>
+  </data>
+  <data name="UnknownExpressions" xml:space="preserve">
+    <value>Unbekannte Ausdrücke</value>
+  </data>
+  <data name="LossyEasing" xml:space="preserve">
+    <value>Ersetztes Easing</value>
+  </data>
+  <data name="DroppedValue" xml:space="preserve">
+    <value>Verworfener Wert</value>
+  </data>
+  <data name="TypeName" xml:space="preserve">
+    <value>Serialisierter Typ ($type)</value>
+  </data>
+  <data name="UnknownKeys" xml:space="preserve">
+    <value>Unbekannte Schlüssel</value>
+  </data>
+  <data name="JsonPreview" xml:space="preserve">
+    <value>Original-JSON</value>
+  </data>
+  <data name="OriginalFileContents" xml:space="preserve">
+    <value>Ursprünglicher Dateiinhalt</value>
+  </data>
+  <data name="RecoveryProtected" xml:space="preserve">
+    <value>Wiederherstellung geschützt</value>
+  </data>
+  <data name="ClipLocation" xml:space="preserve">
+    <value>{0} ({1}, {2}–{3})</value>
+  </data>
+  <data name="LayerLocation" xml:space="preserve">
+    <value>Ebene {0}</value>
+  </data>
+  <data name="Marker" xml:space="preserve">
+    <value>Marker</value>
+  </data>
+  <data name="MarkerLocation" xml:space="preserve">
+    <value>{0} bei {1}</value>
+  </data>
+  <data name="KeyframeLocation" xml:space="preserve">
+    <value>Keyframe bei {0}</value>
+  </data>
+  <data name="ClipIssueSummary" xml:space="preserve">
+    <value>Nicht darstellbare Daten in diesem Clip
+{0}</value>
+  </data>
+  <data name="IssueCount" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="ScanFailed" xml:space="preserve">
+    <value>Die Suche nach nicht darstellbaren Daten ist fehlgeschlagen.</value>
+  </data>
+  <data name="LegacyContent" xml:space="preserve">
+    <value>Nicht migrierte Beutl-1.x-Inhalte</value>
+  </data>
+</root>

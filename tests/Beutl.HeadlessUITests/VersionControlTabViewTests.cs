@@ -805,7 +805,9 @@ public class VersionControlTabViewTests
             viewModel.CommitMessage.Value = "first line";
             HeadlessTestHelpers.Settle();
             commitMessageTextBox.CaretIndex = commitMessageTextBox.Text!.Length;
-            await File.AppendAllTextAsync(project.Uri!.LocalPath, "\n");
+            await File.WriteAllTextAsync(
+                Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "dirty.txt"),
+                "dirty\n");
             WorkspaceStatus statusBeforeEnter = await trackedService.GetStatusAsync(
                 CancellationToken.None);
             string[] revisionsBeforeEnter = (await trackedService.GetHistoryAsync(

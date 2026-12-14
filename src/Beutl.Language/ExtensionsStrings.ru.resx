@@ -1,0 +1,244 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ExtensionFailed" xml:space="preserve">
+    <value>В {0} произошла ошибка</value>
+  </data>
+  <data name="ExtensionTurnedOff" xml:space="preserve">
+    <value>Отключено до перезапуска Beutl. Пакет: {0}</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Установить</value>
+  </data>
+  <data name="Update" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="Uninstall" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="Package_LatestRelease" xml:space="preserve">
+    <value>Последний выпуск</value>
+  </data>
+  <data name="Package_Id" xml:space="preserve">
+    <value>ID пакета</value>
+  </data>
+  <data name="Package_Tags" xml:space="preserve">
+    <value>Теги</value>
+  </data>
+  <data name="Package_LatestVersion" xml:space="preserve">
+    <value>Последняя версия</value>
+  </data>
+  <data name="Package_InstalledVersion" xml:space="preserve">
+    <value>Установленная версия</value>
+  </data>
+  <data name="OpenUrl_Title" xml:space="preserve">
+    <value>Открыть URL?</value>
+  </data>
+  <data name="OpenUrl_Content" xml:space="preserve">
+    <value>Вы пытаетесь открыть «{0}».
+Если URL вызывает подозрения, рекомендуем его не открывать.</value>
+  </data>
+  <data name="Search_Packages" xml:space="preserve">
+    <value>Пакеты</value>
+  </data>
+  <data name="Profile_PublishedPackages" xml:space="preserve">
+    <value>Опубликованные пакеты</value>
+  </data>
+  <data name="RemoveFromLibrary" xml:space="preserve">
+    <value>Убрать из библиотеки</value>
+  </data>
+  <data name="CheckUpdate" xml:space="preserve">
+    <value>Проверить обновления</value>
+  </data>
+  <data name="LocalPackages" xml:space="preserve">
+    <value>Локальные пакеты</value>
+  </data>
+  <data name="LocalPackage" xml:space="preserve">
+    <value>Локальный пакет</value>
+  </data>
+  <data name="Could_not_find_a_package_from_remote" xml:space="preserve">
+    <value>Не удалось найти «{0}» на удалённом сервере.</value>
+  </data>
+  <data name="PackageInstaller" xml:space="preserve">
+    <value>Установщик пакетов</value>
+  </data>
+  <data name="PackageInstaller_Installed" xml:space="preserve">
+    <value>«{0}» успешно установлен.</value>
+  </data>
+  <data name="DevelopmentBuild_Reloaded" xml:space="preserve">
+    <value>«{0}» перезагружен из своей сборки.</value>
+  </data>
+  <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
+    <value>«{0}» перезагружен из своей сборки. История отмены сцен, которые его используют, очищена.</value>
+  </data>
+  <data name="DevelopmentBuilds" xml:space="preserve">
+    <value>Сборки для разработки</value>
+  </data>
+  <data name="DevelopmentBuilds_Description" xml:space="preserve">
+    <value>Расширения, загружаемые из папок сборки, пока они разрабатываются. Каждое загружается при запуске Beutl, пока вы его не уберёте.</value>
+  </data>
+  <data name="DevelopmentBuild_Removed" xml:space="preserve">
+    <value>«{0}» убран и больше не загружается при запуске Beutl.</value>
+  </data>
+  <data name="DevelopmentBuild_RemovedHistoryCleared" xml:space="preserve">
+    <value>«{0}» убран и больше не загружается при запуске Beutl. Его объекты остаются заглушками, а история отмены сцен, которые его используют, очищена.</value>
+  </data>
+  <data name="DevelopmentBuild_RemoveFailed" xml:space="preserve">
+    <value>Не удалось убрать «{0}»: {1}</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
+    <value>Не удалось загрузить сборку «{0}»: {1} Его объекты остаются заглушками, пока сборка не загрузится, а история отмены сцен, которые его используют, очищена.</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
+    <value>Не удалось загрузить сборку «{0}»: {1} Его объекты остаются заглушками, пока сборка не загрузится.</value>
+  </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>Опубликовать расширение</value>
+  </data>
+  <data name="Publish_Published" xml:space="preserve">
+    <value>{0} {1} опубликовано в Beutl Store.</value>
+  </data>
+  <data name="StoreProject_Title" xml:space="preserve">
+    <value>Проект Beutl Store</value>
+  </data>
+  <data name="StoreProject_Created" xml:space="preserve">
+    <value>{0} создан в Beutl Store. Он остаётся скрытым, пока не будет сделан общедоступным.</value>
+  </data>
+  <data name="StoreProject_ListingUpdated" xml:space="preserve">
+    <value>Страница {0} в Store обновлена.</value>
+  </data>
+  <data name="StoreProject_MadePublic" xml:space="preserve">
+    <value>{0} теперь общедоступно в Beutl Store.</value>
+  </data>
+  <data name="StoreProject_MadeHidden" xml:space="preserve">
+    <value>{0} теперь скрыто в Beutl Store.</value>
+  </data>
+  <data name="StoreProject_ReleaseUpdated" xml:space="preserve">
+    <value>Выпуск {1} для {0} обновлён.</value>
+  </data>
+  <data name="StoreProject_ReleaseDeleted" xml:space="preserve">
+    <value>Выпуск {1} для {0} удалён из Beutl Store.</value>
+  </data>
+  <data name="StoreProject_Deleted" xml:space="preserve">
+    <value>{0} удалено из Beutl Store.</value>
+  </data>
+  <data name="StoreProject_OpenDashboard" xml:space="preserve">
+    <value>Открыть панель управления</value>
+  </data>
+  <data name="PackageInstaller_Updated" xml:space="preserve">
+    <value>«{0}» успешно обновлён.</value>
+  </data>
+  <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
+    <value>Автоматическое обновление расширений завершено</value>
+  </data>
+  <data name="PackageInstaller_Uninstalled" xml:space="preserve">
+    <value>«{0}» успешно удалён.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledInstallation" xml:space="preserve">
+    <value>Установка «{0}» запланирована.
+Чтобы применить изменения пакетов, закройте Beutl.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledUpdate" xml:space="preserve">
+    <value>Обновление «{0}» запланировано.
+Чтобы применить изменения пакетов, закройте Beutl.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledUninstallation" xml:space="preserve">
+    <value>Удаление «{0}» запланировано.
+Чтобы применить изменения пакетов, закройте Beutl.</value>
+  </data>
+  <data name="PackageInstaller_CloseProjectConfirmation" xml:space="preserve">
+    <value>Сейчас открыт проект. Перед изменением пакетов его нужно закрыть. Закрыть его?</value>
+  </data>
+  <data name="PackageInstaller_ProjectsOfOtherWindows" xml:space="preserve">
+    <value>Эти проекты в других окнах тоже будут сохранены и закрыты:</value>
+  </data>
+  <data name="PackageInstaller_SaveAndClose" xml:space="preserve">
+    <value>Сохранить и закрыть</value>
+  </data>
+  <data name="May_not_work_correctly_when_downgrading" xml:space="preserve">
+    <value>При переходе на старую версию может работать неправильно</value>
+  </data>
+  <data name="Package_SelectedRelease" xml:space="preserve">
+    <value>Выбранный выпуск</value>
+  </data>
+  <data name="Release_TargetVersion" xml:space="preserve">
+    <value>Целевая версия</value>
+  </data>
+  <data name="This_extension_does_not_support_your_Beutl_version" xml:space="preserve">
+    <value>Это расширение не поддерживает вашу версию Beutl.
+Чтобы установить принудительно, используйте CLI-инструмент.</value>
+  </data>
+  <data name="Installing" xml:space="preserve">
+    <value>Установка...</value>
+  </data>
+  <data name="Updating" xml:space="preserve">
+    <value>Обновление...</value>
+  </data>
+  <data name="Uninstalling" xml:space="preserve">
+    <value>Удаление...</value>
+  </data>
+  <data name="RemoveFromLibrary_Title" xml:space="preserve">
+    <value>Убрать из библиотеки</value>
+  </data>
+  <data name="RemoveFromLibrary_PaidConfirmation" xml:space="preserve">
+    <value>Это платный пакет ({0}). Если убрать его из библиотеки, для повторного получения его придётся купить заново. Вы уверены?</value>
+  </data>
+  <data name="PackageKind_All" xml:space="preserve">
+    <value>Все</value>
+  </data>
+  <data name="PackageKind_Extensions" xml:space="preserve">
+    <value>Расширения</value>
+  </data>
+  <data name="PackageKind_Materials" xml:space="preserve">
+    <value>Материалы</value>
+  </data>
+  <data name="PackageKind_Templates" xml:space="preserve">
+    <value>Шаблоны</value>
+  </data>
+  <data name="PackageKind_Extension" xml:space="preserve">
+    <value>Расширение</value>
+  </data>
+  <data name="PackageKind_Material" xml:space="preserve">
+    <value>Материал</value>
+  </data>
+  <data name="PackageKind_Template" xml:space="preserve">
+    <value>Шаблон</value>
+  </data>
+  <data name="PackageKind_Both" xml:space="preserve">
+    <value>Материал + шаблон</value>
+  </data>
+  <data name="RequestedVersionUnavailable" xml:space="preserve">
+    <value>Версия {0} больше недоступна. Выберите доступную версию, чтобы продолжить.</value>
+  </data>
+  <data name="PackageNotLoaded" xml:space="preserve">
+    <value>{0} не загружено</value>
+  </data>
+  <data name="PackageNotInstalled" xml:space="preserve">
+    <value>{0} не установлено</value>
+  </data>
+  <data name="PackageNotUpdated" xml:space="preserve">
+    <value>{0} не обновлено</value>
+  </data>
+  <data name="PackageUsesMissingApisForVersion" xml:space="preserve">
+    <value>Оно собрано для Beutl {0} и использует API ({1}), которых нет в Beutl {2}, например {3}.</value>
+  </data>
+  <data name="PackageUsesMissingApis" xml:space="preserve">
+    <value>Оно использует API ({0}), которых нет в Beutl {1}, например {2}.</value>
+  </data>
+</root>

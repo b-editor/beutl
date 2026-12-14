@@ -73,7 +73,9 @@ public sealed class VideoSourceRenderNode(
             return;
 
         int frame = Frame;
-        VideoSource.Resource source = sourceSnapshot.Resource;
+        VideoSource.Resource source = context.RequireVideoAlpha
+            ? sourceSnapshot.Resource.ForAlphaTrace()
+            : sourceSnapshot.Resource;
         Brush.Resource? fill = Fill?.Resource;
         Pen.Resource? pen = Pen?.Resource;
         float supplyDensity = source.SupplyDensity;

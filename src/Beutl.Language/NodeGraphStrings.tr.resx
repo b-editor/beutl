@@ -1,0 +1,960 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="GraphInputs" xml:space="preserve">
+    <value>Grafik girdileri</value>
+  </data>
+  <data name="GraphOutput" xml:space="preserve">
+    <value>Grafik çıktısı</value>
+  </data>
+  <data name="EffectInput" xml:space="preserve">
+    <value>Efekt girdisi</value>
+  </data>
+  <data name="InputAndOutput" xml:space="preserve">
+    <value>Girdi ve çıktı</value>
+  </data>
+  <data name="Drawing" xml:space="preserve">
+    <value>Çizim</value>
+  </data>
+  <data name="Geometry" xml:space="preserve">
+    <value>Geometri</value>
+  </data>
+  <data name="OtherEffects" xml:space="preserve">
+    <value>Diğer</value>
+  </data>
+  <data name="Groups" xml:space="preserve">
+    <value>Gruplar</value>
+  </data>
+  <data name="GroupInputs" xml:space="preserve">
+    <value>Grup girdileri</value>
+  </data>
+  <data name="GroupOutputs" xml:space="preserve">
+    <value>Grup çıktıları</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>Grup</value>
+  </data>
+  <data name="Shaders" xml:space="preserve">
+    <value>Gölgelendiriciler</value>
+  </data>
+  <data name="ShaderCategory_Resources" xml:space="preserve">
+    <value>Kaynaklar</value>
+  </data>
+  <data name="ShaderCategory_Operations" xml:space="preserve">
+    <value>İşlemler</value>
+  </data>
+  <data name="ShaderCategory_Loops" xml:space="preserve">
+    <value>Döngüler</value>
+  </data>
+  <data name="ShaderCategory_Inputs" xml:space="preserve">
+    <value>Geçiş girdileri</value>
+  </data>
+  <data name="ShaderCategory_PassSettings" xml:space="preserve">
+    <value>Geçiş ayarları</value>
+  </data>
+  <data name="ShaderFullscreenPassNode" xml:space="preserve">
+    <value>Tam ekran geçişi (GLSL)</value>
+  </data>
+  <data name="ShaderComputePassNode" xml:space="preserve">
+    <value>Hesaplama geçişi (GLSL)</value>
+  </data>
+  <data name="ShaderRenderPassNode" xml:space="preserve">
+    <value>İşleme geçişi (GLSL)</value>
+  </data>
+  <data name="ShaderExtendedRenderPassNode" xml:space="preserve">
+    <value>Geometri ve tessellation içeren işleme geçişi (GLSL)</value>
+  </data>
+  <data name="ShaderImageNode" xml:space="preserve">
+    <value>Görsel</value>
+  </data>
+  <data name="ShaderFixedImageNode" xml:space="preserve">
+    <value>Sabit boyutlu görsel</value>
+  </data>
+  <data name="ShaderImageViewNode" xml:space="preserve">
+    <value>Görsel görünümü</value>
+  </data>
+  <data name="ShaderBufferNode" xml:space="preserve">
+    <value>Arabellek</value>
+  </data>
+  <data name="ShaderDataNode" xml:space="preserve">
+    <value>Metinden veri</value>
+  </data>
+  <data name="ShaderPackNode" xml:space="preserve">
+    <value>Değerleri paketle</value>
+  </data>
+  <data name="ShaderClearImageNode" xml:space="preserve">
+    <value>Görseli temizle</value>
+  </data>
+  <data name="ShaderClearBufferNode" xml:space="preserve">
+    <value>Arabelleği temizle</value>
+  </data>
+  <data name="ShaderCopyImageNode" xml:space="preserve">
+    <value>Görseli kopyala</value>
+  </data>
+  <data name="ShaderCopyBufferNode" xml:space="preserve">
+    <value>Arabelleği kopyala</value>
+  </data>
+  <data name="ShaderGenerateMipmapsNode" xml:space="preserve">
+    <value>Mipmap oluştur</value>
+  </data>
+  <data name="ShaderConvertColorNode" xml:space="preserve">
+    <value>Renk kodlamasını dönüştür</value>
+  </data>
+  <data name="ShaderRepeatNode" xml:space="preserve">
+    <value>Tekrarla</value>
+  </data>
+  <data name="ShaderReplayNode" xml:space="preserve">
+    <value>Benzetimi yeniden oynat</value>
+  </data>
+  <data name="ShaderLoopInfoNode" xml:space="preserve">
+    <value>Yineleme bilgisi</value>
+  </data>
+  <data name="ShaderSamplerNode" xml:space="preserve">
+    <value>Örnekleme</value>
+  </data>
+  <data name="ShaderInputRegionNode" xml:space="preserve">
+    <value>Girdi bölgesi</value>
+  </data>
+  <data name="ShaderImageParametersNode" xml:space="preserve">
+    <value>Görsel parametreleri</value>
+  </data>
+  <data name="ShaderVectorNode" xml:space="preserve">
+    <value>Vektör</value>
+  </data>
+  <data name="ShaderColorNode" xml:space="preserve">
+    <value>Renk (vec4 olarak)</value>
+  </data>
+  <data name="ShaderBlendNode" xml:space="preserve">
+    <value>Karıştırma</value>
+  </data>
+  <data name="ShaderDrawNode" xml:space="preserve">
+    <value>Çizim</value>
+  </data>
+  <data name="ShaderDispatchNode" xml:space="preserve">
+    <value>Dispatch</value>
+  </data>
+  <data name="ShaderRasterizerNode" xml:space="preserve">
+    <value>Rasterleştirici</value>
+  </data>
+  <data name="ShaderDepthNode" xml:space="preserve">
+    <value>Derinlik ve stencil</value>
+  </data>
+  <data name="ShaderStencilNode" xml:space="preserve">
+    <value>Stencil yüzü</value>
+  </data>
+  <data name="ShaderVertexBufferNode" xml:space="preserve">
+    <value>Vertex arabelleği</value>
+  </data>
+  <data name="ShaderVertexAttributeNode" xml:space="preserve">
+    <value>Vertex özniteliği</value>
+  </data>
+  <data name="ShaderIndexBufferNode" xml:space="preserve">
+    <value>Dizin arabelleği</value>
+  </data>
+  <data name="ShaderLoadNode" xml:space="preserve">
+    <value>Çıktının başlangıç içeriği</value>
+  </data>
+  <data name="ShaderLoopInput" xml:space="preserve">
+    <value>Döngü girdileri</value>
+  </data>
+  <data name="ShaderLoopOutput" xml:space="preserve">
+    <value>Döngü çıktıları</value>
+  </data>
+  <data name="ShaderPartialRenderingNode" xml:space="preserve">
+    <value>Kısmi işleme</value>
+  </data>
+  <data name="ShaderPartialImagesNode" xml:space="preserve">
+    <value>Kısmi görseller</value>
+  </data>
+  <data name="ShaderDrawMode_Vertices" xml:space="preserve">
+    <value>Köşe noktaları</value>
+  </data>
+  <data name="ShaderDrawMode_Indexed" xml:space="preserve">
+    <value>Dizinli</value>
+  </data>
+  <data name="ShaderDrawMode_Indirect" xml:space="preserve">
+    <value>Dolaylı</value>
+  </data>
+  <data name="ShaderDrawMode_IndexedIndirect" xml:space="preserve">
+    <value>Dizinli dolaylı</value>
+  </data>
+  <data name="ShaderDispatchMode_Image" xml:space="preserve">
+    <value>Bir görselin her pikseli</value>
+  </data>
+  <data name="ShaderDispatchMode_Workgroups" xml:space="preserve">
+    <value>İş grupları</value>
+  </data>
+  <data name="ShaderDispatchMode_Invocations" xml:space="preserve">
+    <value>Çağrılar</value>
+  </data>
+  <data name="ShaderDispatchMode_Indirect" xml:space="preserve">
+    <value>Dolaylı</value>
+  </data>
+  <data name="ShaderDataType_HexBytes" xml:space="preserve">
+    <value>Onaltılı baytlar</value>
+  </data>
+  <data name="ShaderPort_AddressU" xml:space="preserve">
+    <value>Adres U</value>
+  </data>
+  <data name="ShaderPort_AddressV" xml:space="preserve">
+    <value>Adres V</value>
+  </data>
+  <data name="ShaderPort_AddressW" xml:space="preserve">
+    <value>Adres W</value>
+  </data>
+  <data name="ShaderPort_AlphaOperation" xml:space="preserve">
+    <value>Alfa işlemi</value>
+  </data>
+  <data name="ShaderPort_ArrayLayers" xml:space="preserve">
+    <value>Dizi katmanları</value>
+  </data>
+  <data name="ShaderPort_Attributes" xml:space="preserve">
+    <value>Öznitelikler</value>
+  </data>
+  <data name="ShaderPort_BaseLayer" xml:space="preserve">
+    <value>İlk katman</value>
+  </data>
+  <data name="ShaderPort_BaseMip" xml:space="preserve">
+    <value>İlk mip düzeyi</value>
+  </data>
+  <data name="ShaderPort_Binding" xml:space="preserve">
+    <value>Bağlama</value>
+  </data>
+  <data name="ShaderPort_Bounds" xml:space="preserve">
+    <value>Sınırlar</value>
+  </data>
+  <data name="ShaderPort_Buffer" xml:space="preserve">
+    <value>Arabellek</value>
+  </data>
+  <data name="ShaderPort_ClearDepth" xml:space="preserve">
+    <value>Derinliği temizle</value>
+  </data>
+  <data name="ShaderPort_ClearStencil" xml:space="preserve">
+    <value>Stencil'i temizle</value>
+  </data>
+  <data name="ShaderPort_Code" xml:space="preserve">
+    <value>Kod</value>
+  </data>
+  <data name="ShaderPort_Color" xml:space="preserve">
+    <value>Renk</value>
+  </data>
+  <data name="ShaderPort_ColorOperation" xml:space="preserve">
+    <value>Renk işlemi</value>
+  </data>
+  <data name="ShaderPort_Commands" xml:space="preserve">
+    <value>Komutlar</value>
+  </data>
+  <data name="ShaderPort_Compare" xml:space="preserve">
+    <value>Karşılaştır</value>
+  </data>
+  <data name="ShaderPort_CompareMask" xml:space="preserve">
+    <value>Karşılaştırma maskesi</value>
+  </data>
+  <data name="ShaderPort_Count" xml:space="preserve">
+    <value>Sayı</value>
+  </data>
+  <data name="ShaderPort_Cull" xml:space="preserve">
+    <value>Yüz ayıklama (culling)</value>
+  </data>
+  <data name="ShaderPort_Data" xml:space="preserve">
+    <value>Veri</value>
+  </data>
+  <data name="ShaderPort_DataType" xml:space="preserve">
+    <value>Veri türü</value>
+  </data>
+  <data name="ShaderPort_Delta" xml:space="preserve">
+    <value>Zaman adımı</value>
+  </data>
+  <data name="ShaderPort_DepthOutput" xml:space="preserve">
+    <value>Derinlik</value>
+  </data>
+  <data name="ShaderPort_DepthTest" xml:space="preserve">
+    <value>Derinlik testi</value>
+  </data>
+  <data name="ShaderPort_DepthWrite" xml:space="preserve">
+    <value>Derinlik yazma</value>
+  </data>
+  <data name="ShaderPort_Destination" xml:space="preserve">
+    <value>Hedef</value>
+  </data>
+  <data name="ShaderPort_DestinationAlpha" xml:space="preserve">
+    <value>Hedef alfa</value>
+  </data>
+  <data name="ShaderPort_DestinationColor" xml:space="preserve">
+    <value>Hedef rengi</value>
+  </data>
+  <data name="ShaderPort_DrawCount" xml:space="preserve">
+    <value>Çizim sayısı</value>
+  </data>
+  <data name="ShaderPort_ElementCount" xml:space="preserve">
+    <value>Öğe sayısı</value>
+  </data>
+  <data name="ShaderPort_Filter" xml:space="preserve">
+    <value>Filtre</value>
+  </data>
+  <data name="ShaderPort_FirstIndex" xml:space="preserve">
+    <value>İlk dizin</value>
+  </data>
+  <data name="ShaderPort_FirstInstance" xml:space="preserve">
+    <value>İlk örnek</value>
+  </data>
+  <data name="ShaderPort_FirstVertex" xml:space="preserve">
+    <value>İlk köşe noktası</value>
+  </data>
+  <data name="ShaderPort_Format" xml:space="preserve">
+    <value>Biçim</value>
+  </data>
+  <data name="ShaderPort_FragmentCode" xml:space="preserve">
+    <value>Fragment gölgelendirici</value>
+  </data>
+  <data name="ShaderPort_From" xml:space="preserve">
+    <value>Başlangıç</value>
+  </data>
+  <data name="ShaderPort_Front" xml:space="preserve">
+    <value>Ön yüz</value>
+  </data>
+  <data name="ShaderPort_GeometryCode" xml:space="preserve">
+    <value>Geometri gölgelendirici</value>
+  </data>
+  <data name="ShaderPort_Image" xml:space="preserve">
+    <value>Görsel</value>
+  </data>
+  <data name="ShaderPort_Index" xml:space="preserve">
+    <value>Yineleme</value>
+  </data>
+  <data name="ShaderPort_IndexCount" xml:space="preserve">
+    <value>Dizin sayısı</value>
+  </data>
+  <data name="ShaderPort_InstanceCount" xml:space="preserve">
+    <value>Örnek sayısı</value>
+  </data>
+  <data name="ShaderPort_Kind" xml:space="preserve">
+    <value>Tür</value>
+  </data>
+  <data name="ShaderPort_Like" xml:space="preserve">
+    <value>Şununla aynı boyutta</value>
+  </data>
+  <data name="ShaderPort_Load" xml:space="preserve">
+    <value>Başlangıç içeriği</value>
+  </data>
+  <data name="ShaderPort_Location" xml:space="preserve">
+    <value>Konum</value>
+  </data>
+  <data name="ShaderPort_MagFilter" xml:space="preserve">
+    <value>Büyütme filtresi</value>
+  </data>
+  <data name="ShaderPort_MaxLod" xml:space="preserve">
+    <value>En büyük LOD</value>
+  </data>
+  <data name="ShaderPort_MinFilter" xml:space="preserve">
+    <value>Küçültme filtresi</value>
+  </data>
+  <data name="ShaderPort_MinLod" xml:space="preserve">
+    <value>En küçük LOD</value>
+  </data>
+  <data name="ShaderPort_MipLevels" xml:space="preserve">
+    <value>Mip düzeyleri</value>
+  </data>
+  <data name="ShaderPort_MipmapFilter" xml:space="preserve">
+    <value>Mipmap filtresi</value>
+  </data>
+  <data name="ShaderPort_Mode" xml:space="preserve">
+    <value>Mod</value>
+  </data>
+  <data name="ShaderPort_Offset" xml:space="preserve">
+    <value>Kaydırma</value>
+  </data>
+  <data name="ShaderPort_Padding" xml:space="preserve">
+    <value>Dolgu</value>
+  </data>
+  <data name="ShaderPort_PatchControlPoints" xml:space="preserve">
+    <value>Yama kontrol noktaları</value>
+  </data>
+  <data name="ShaderPort_Rate" xml:space="preserve">
+    <value>Adım hızı</value>
+  </data>
+  <data name="ShaderPort_Reference" xml:space="preserve">
+    <value>Başvuru</value>
+  </data>
+  <data name="ShaderPort_ResetTime" xml:space="preserve">
+    <value>Başlangıç zamanı (saniye)</value>
+  </data>
+  <data name="ShaderPort_ResolutionScale" xml:space="preserve">
+    <value>Çözünürlük ölçeği</value>
+  </data>
+  <data name="ShaderPort_Settings" xml:space="preserve">
+    <value>Ayarlar</value>
+  </data>
+  <data name="ShaderPort_Source" xml:space="preserve">
+    <value>Kaynak</value>
+  </data>
+  <data name="ShaderPort_SourceAlpha" xml:space="preserve">
+    <value>Kaynak alfa</value>
+  </data>
+  <data name="ShaderPort_SourceColor" xml:space="preserve">
+    <value>Kaynak rengi</value>
+  </data>
+  <data name="ShaderPort_Stencil" xml:space="preserve">
+    <value>Stencil</value>
+  </data>
+  <data name="ShaderPort_StencilBack" xml:space="preserve">
+    <value>Stencil (arka)</value>
+  </data>
+  <data name="ShaderPort_StencilDepthFail" xml:space="preserve">
+    <value>Derinlik başarısızlığında</value>
+  </data>
+  <data name="ShaderPort_StencilFail" xml:space="preserve">
+    <value>Stencil başarısızlığında</value>
+  </data>
+  <data name="ShaderPort_StencilFront" xml:space="preserve">
+    <value>Stencil (ön)</value>
+  </data>
+  <data name="ShaderPort_StencilPass" xml:space="preserve">
+    <value>Başarıda</value>
+  </data>
+  <data name="ShaderPort_StepsPerSecond" xml:space="preserve">
+    <value>Saniye başına adım</value>
+  </data>
+  <data name="ShaderPort_Stride" xml:space="preserve">
+    <value>Adım aralığı (stride)</value>
+  </data>
+  <data name="ShaderPort_Targets" xml:space="preserve">
+    <value>İşleme hedefleri</value>
+  </data>
+  <data name="ShaderPort_TessellationControlCode" xml:space="preserve">
+    <value>Tessellation kontrol gölgelendiricisi</value>
+  </data>
+  <data name="ShaderPort_TessellationEvaluationCode" xml:space="preserve">
+    <value>Tessellation değerlendirme gölgelendiricisi</value>
+  </data>
+  <data name="ShaderPort_Text" xml:space="preserve">
+    <value>Değerler</value>
+  </data>
+  <data name="ShaderPort_To" xml:space="preserve">
+    <value>Bitiş</value>
+  </data>
+  <data name="ShaderPort_Topology" xml:space="preserve">
+    <value>Topoloji</value>
+  </data>
+  <data name="ShaderPort_Transform" xml:space="preserve">
+    <value>Dönüşüm</value>
+  </data>
+  <data name="ShaderPort_UseCompare" xml:space="preserve">
+    <value>Derinlikle karşılaştır</value>
+  </data>
+  <data name="ShaderPort_Value" xml:space="preserve">
+    <value>Değer</value>
+  </data>
+  <data name="ShaderPort_Values" xml:space="preserve">
+    <value>Değerler</value>
+  </data>
+  <data name="ShaderPort_VertexCode" xml:space="preserve">
+    <value>Vertex gölgelendirici</value>
+  </data>
+  <data name="ShaderPort_VertexCount" xml:space="preserve">
+    <value>Köşe noktası sayısı</value>
+  </data>
+  <data name="ShaderPort_VertexOffset" xml:space="preserve">
+    <value>Köşe noktası kaydırması</value>
+  </data>
+  <data name="ShaderPort_Vec2" xml:space="preserve">
+    <value>vec2</value>
+  </data>
+  <data name="ShaderPort_Vec3" xml:space="preserve">
+    <value>vec3</value>
+  </data>
+  <data name="ShaderPort_Vec4" xml:space="preserve">
+    <value>vec4</value>
+  </data>
+  <data name="ShaderPort_W" xml:space="preserve">
+    <value>W</value>
+  </data>
+  <data name="ShaderPort_WriteMask" xml:space="preserve">
+    <value>Yazma maskesi</value>
+  </data>
+  <data name="ShaderPort_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="ShaderPort_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="ShaderPort_Z" xml:space="preserve">
+    <value>Z</value>
+  </data>
+  <data name="ShaderError_Cycle" xml:space="preserve">
+    <value>Gölgelendirici bağlantıları bir döngü oluşturuyor.</value>
+  </data>
+  <data name="ShaderError_DataSize" xml:space="preserve">
+    <value>'{0}' için {1} bayt gerekiyor ancak {2} bayt verildi.</value>
+  </data>
+  <data name="ShaderError_EmptyCode" xml:space="preserve">
+    <value>Gölgelendirici kodu boş.</value>
+  </data>
+  <data name="ShaderError_ImageParametersNeedUniformBlock" xml:space="preserve">
+    <value>Görsel parametreleri yalnızca bir uniform bloğunu doldurabilir.</value>
+  </data>
+  <data name="ShaderError_InvalidReplayTime" xml:space="preserve">
+    <value>Saniye başına adım pozitif olmalı ve zamanlar aralık içinde olmalıdır.</value>
+  </data>
+  <data name="ShaderError_NoDepthAttachment" xml:space="preserve">
+    <value>Bu geçişin derinlik görseli yok.</value>
+  </data>
+  <data name="ShaderError_NotConnected" xml:space="preserve">
+    <value>'{0}' bağlı olmalıdır.</value>
+  </data>
+  <data name="ShaderError_BufferTooLarge" xml:space="preserve">
+    <value>Bu arabellek {0} bayt kaplar; sınır {1} bayttır.</value>
+  </data>
+  <data name="ShaderError_TooManySteps" xml:space="preserve">
+    <value>Bu, {0} yineleme çalıştırır; sınır {1}'dir.</value>
+  </data>
+  <data name="ShaderError_ValueType" xml:space="preserve">
+    <value>'{0}' yanlış türde bir değer aldı.</value>
+  </data>
+  <data name="ToolsAndValues" xml:space="preserve">
+    <value>Araçlar ve değerler</value>
+  </data>
+  <data name="Math" xml:space="preserve">
+    <value>Matematik</value>
+  </data>
+  <data name="Values" xml:space="preserve">
+    <value>Değerler</value>
+  </data>
+  <data name="Debugging" xml:space="preserve">
+    <value>Hata ayıklama</value>
+  </data>
+  <data name="ConditionalSwitch" xml:space="preserve">
+    <value>Koşullu anahtar</value>
+  </data>
+  <data name="MeasureBounds" xml:space="preserve">
+    <value>Sınırları ölç</value>
+  </data>
+  <data name="ImagePreview" xml:space="preserve">
+    <value>Görsel ön izlemesi</value>
+  </data>
+  <data name="TimelineTime" xml:space="preserve">
+    <value>Zaman çizelgesi zamanı</value>
+  </data>
+  <data name="CSharpExpression" xml:space="preserve">
+    <value>C# ifadesi</value>
+  </data>
+  <data name="TransformMatrices" xml:space="preserve">
+    <value>Dönüşüm matrisleri</value>
+  </data>
+  <data name="TranslationMatrix" xml:space="preserve">
+    <value>Öteleme matrisi</value>
+  </data>
+  <data name="RotationMatrix" xml:space="preserve">
+    <value>Döndürme matrisi</value>
+  </data>
+  <data name="Rotation3DMatrix" xml:space="preserve">
+    <value>3B döndürme matrisi</value>
+  </data>
+  <data name="ScaleMatrix" xml:space="preserve">
+    <value>Ölçek matrisi</value>
+  </data>
+  <data name="SkewMatrix" xml:space="preserve">
+    <value>Eğim matrisi</value>
+  </data>
+  <data name="RandomNumbers" xml:space="preserve">
+    <value>Rastgele sayılar</value>
+  </data>
+  <data name="RandomFloat32" xml:space="preserve">
+    <value>Rastgele kayan nokta (32 bit)</value>
+  </data>
+  <data name="RandomFloat64" xml:space="preserve">
+    <value>Rastgele kayan nokta (64 bit)</value>
+  </data>
+  <data name="RandomInt32" xml:space="preserve">
+    <value>Rastgele tamsayı (32 bit)</value>
+  </data>
+  <data name="RandomInt64" xml:space="preserve">
+    <value>Rastgele tamsayı (64 bit)</value>
+  </data>
+  <data name="CoordinatesAndSizes" xml:space="preserve">
+    <value>Koordinatlar ve boyutlar</value>
+  </data>
+  <data name="Point" xml:space="preserve">
+    <value>Nokta</value>
+  </data>
+  <data name="Size" xml:space="preserve">
+    <value>Boyut</value>
+  </data>
+  <data name="Rectangle" xml:space="preserve">
+    <value>Dikdörtgen</value>
+  </data>
+  <data name="RelativePoint" xml:space="preserve">
+    <value>Göreli nokta</value>
+  </data>
+  <data name="RelativeRectangle" xml:space="preserve">
+    <value>Göreli dikdörtgen</value>
+  </data>
+  <data name="PixelPoint" xml:space="preserve">
+    <value>Piksel noktası</value>
+  </data>
+  <data name="PixelSize" xml:space="preserve">
+    <value>Piksel boyutu</value>
+  </data>
+  <data name="PixelRectangle" xml:space="preserve">
+    <value>Piksel dikdörtgeni</value>
+  </data>
+  <data name="Port_CenterX" xml:space="preserve">
+    <value>Merkez X</value>
+  </data>
+  <data name="Port_CenterY" xml:space="preserve">
+    <value>Merkez Y</value>
+  </data>
+  <data name="Port_CenterZ" xml:space="preserve">
+    <value>Merkez Z</value>
+  </data>
+  <data name="Port_Depth" xml:space="preserve">
+    <value>Derinlik</value>
+  </data>
+  <data name="Port_Duration" xml:space="preserve">
+    <value>Süre</value>
+  </data>
+  <data name="Port_Error" xml:space="preserve">
+    <value>Hata</value>
+  </data>
+  <data name="Port_Expression" xml:space="preserve">
+    <value>İfade</value>
+  </data>
+  <data name="Port_False" xml:space="preserve">
+    <value>Yanlış</value>
+  </data>
+  <data name="Port_Fill" xml:space="preserve">
+    <value>Dolgu</value>
+  </data>
+  <data name="Port_Geometry" xml:space="preserve">
+    <value>Geometri</value>
+  </data>
+  <data name="Port_Height" xml:space="preserve">
+    <value>Yükseklik</value>
+  </data>
+  <data name="Port_Input" xml:space="preserve">
+    <value>Girdi</value>
+  </data>
+  <data name="Port_Inputs" xml:space="preserve">
+    <value>Girdiler</value>
+  </data>
+  <data name="Port_Matrix" xml:space="preserve">
+    <value>Matris</value>
+  </data>
+  <data name="Port_Maximum" xml:space="preserve">
+    <value>En büyük</value>
+  </data>
+  <data name="Port_Minimum" xml:space="preserve">
+    <value>En küçük</value>
+  </data>
+  <data name="Port_Output" xml:space="preserve">
+    <value>Çıktı</value>
+  </data>
+  <data name="Port_Pen" xml:space="preserve">
+    <value>Kalem</value>
+  </data>
+  <data name="Port_PixelPoint" xml:space="preserve">
+    <value>Piksel noktası</value>
+  </data>
+  <data name="Port_PixelRect" xml:space="preserve">
+    <value>Piksel dikdörtgeni</value>
+  </data>
+  <data name="Port_PixelSize" xml:space="preserve">
+    <value>Piksel boyutu</value>
+  </data>
+  <data name="Port_Point" xml:space="preserve">
+    <value>Nokta</value>
+  </data>
+  <data name="Port_Position" xml:space="preserve">
+    <value>Konum</value>
+  </data>
+  <data name="Port_Preview" xml:space="preserve">
+    <value>Ön izleme</value>
+  </data>
+  <data name="Port_Progress" xml:space="preserve">
+    <value>İlerleme</value>
+  </data>
+  <data name="Port_Rect" xml:space="preserve">
+    <value>Dikdörtgen</value>
+  </data>
+  <data name="Port_RelativePoint" xml:space="preserve">
+    <value>Göreli nokta</value>
+  </data>
+  <data name="Port_RelativeRect" xml:space="preserve">
+    <value>Göreli dikdörtgen</value>
+  </data>
+  <data name="Port_Rotation" xml:space="preserve">
+    <value>Döndürme</value>
+  </data>
+  <data name="Port_RotationX" xml:space="preserve">
+    <value>Döndürme X</value>
+  </data>
+  <data name="Port_RotationY" xml:space="preserve">
+    <value>Döndürme Y</value>
+  </data>
+  <data name="Port_RotationZ" xml:space="preserve">
+    <value>Döndürme Z</value>
+  </data>
+  <data name="Port_Scale" xml:space="preserve">
+    <value>Ölçek</value>
+  </data>
+  <data name="Port_ScaleX" xml:space="preserve">
+    <value>Ölçek X</value>
+  </data>
+  <data name="Port_ScaleY" xml:space="preserve">
+    <value>Ölçek Y</value>
+  </data>
+  <data name="Port_Size" xml:space="preserve">
+    <value>Boyut</value>
+  </data>
+  <data name="Port_SkewX" xml:space="preserve">
+    <value>Eğim X</value>
+  </data>
+  <data name="Port_SkewY" xml:space="preserve">
+    <value>Eğim Y</value>
+  </data>
+  <data name="Port_Source" xml:space="preserve">
+    <value>Kaynak</value>
+  </data>
+  <data name="Port_Start" xml:space="preserve">
+    <value>Başlangıç</value>
+  </data>
+  <data name="Port_Switch" xml:space="preserve">
+    <value>Anahtar</value>
+  </data>
+  <data name="Port_Time" xml:space="preserve">
+    <value>Zaman</value>
+  </data>
+  <data name="Port_TopLeft" xml:space="preserve">
+    <value>Sol üst</value>
+  </data>
+  <data name="Port_True" xml:space="preserve">
+    <value>Doğru</value>
+  </data>
+  <data name="Port_Unit" xml:space="preserve">
+    <value>Birim</value>
+  </data>
+  <data name="Port_Value" xml:space="preserve">
+    <value>Değer</value>
+  </data>
+  <data name="Port_Width" xml:space="preserve">
+    <value>Genişlik</value>
+  </data>
+  <data name="Port_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="Port_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="AiGeneration" xml:space="preserve">
+    <value>Yapay zekâ ile oluşturma</value>
+  </data>
+  <data name="AiImageGeneration" xml:space="preserve">
+    <value>Görsel oluştur</value>
+  </data>
+  <data name="Generative_Stale" xml:space="preserve">
+    <value>Girdiler değişti — yeniden oluşturmak için kuyruğa alın</value>
+  </data>
+  <data name="Generative_Queued" xml:space="preserve">
+    <value>Kuyrukta</value>
+  </data>
+  <data name="Generative_Running" xml:space="preserve">
+    <value>Oluşturuluyor…</value>
+  </data>
+  <data name="Generative_Failed" xml:space="preserve">
+    <value>Oluşturma başarısız oldu</value>
+  </data>
+  <data name="Generative_Blocked" xml:space="preserve">
+    <value>Üstteki bir oluşturma başarısız olduğundan atlandı</value>
+  </data>
+  <data name="Generative_Canceled" xml:space="preserve">
+    <value>İptal edildi</value>
+  </data>
+  <data name="Generative_InputRenderFailed" xml:space="preserve">
+    <value>Bir girdi görseli işlenemedi</value>
+  </data>
+  <data name="Generative_PromptRequired" xml:space="preserve">
+    <value>Bir istem girin</value>
+  </data>
+  <data name="Generative_CachedResult" xml:space="preserve">
+    <value>Güncel — önceki sonuç yeniden kullanıldı</value>
+  </data>
+  <data name="Port_Prompt" xml:space="preserve">
+    <value>İstem</value>
+  </data>
+  <data name="Port_Style" xml:space="preserve">
+    <value>Stil</value>
+  </data>
+  <data name="Port_Composition" xml:space="preserve">
+    <value>Kompozisyon</value>
+  </data>
+  <data name="Port_Exclusions" xml:space="preserve">
+    <value>Hariç tutulanlar</value>
+  </data>
+  <data name="Port_AspectRatio" xml:space="preserve">
+    <value>En boy oranı</value>
+  </data>
+  <data name="Port_Background" xml:space="preserve">
+    <value>Arka plan</value>
+  </data>
+  <data name="Port_Seed" xml:space="preserve">
+    <value>Tohum (seed)</value>
+  </data>
+  <data name="Port_SeedControl" xml:space="preserve">
+    <value>Oluşturmadan sonra tohum</value>
+  </data>
+  <data name="Port_Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Port_References" xml:space="preserve">
+    <value>Başvurular</value>
+  </data>
+  <data name="Port_Image" xml:space="preserve">
+    <value>Görsel</value>
+  </data>
+  <data name="Port_Status" xml:space="preserve">
+    <value>Durum</value>
+  </data>
+  <data name="Generative_RunQueue" xml:space="preserve">
+    <value>Yapay zekâ düğümlerini çalıştır</value>
+  </data>
+  <data name="Generative_StopQueue" xml:space="preserve">
+    <value>Durdur</value>
+  </data>
+  <data name="Generative_RegenerateNode" xml:space="preserve">
+    <value>Bu düğümü yeniden oluştur</value>
+  </data>
+  <data name="Generative_ExecutorUnavailable" xml:space="preserve">
+    <value>Yapay zekâ ile oluşturma bu pencerede kullanılamıyor</value>
+  </data>
+  <data name="AiPrompt" xml:space="preserve">
+    <value>İstem</value>
+  </data>
+  <data name="Generative_History" xml:space="preserve">
+    <value>Oluşturma geçmişi</value>
+  </data>
+  <data name="Generative_NoHistory" xml:space="preserve">
+    <value>Henüz oluşturma yok</value>
+  </data>
+  <data name="Generative_Pin" xml:space="preserve">
+    <value>Geçerli oluşturmayı sabitle</value>
+  </data>
+  <data name="Generative_Unpin" xml:space="preserve">
+    <value>Geçerli oluşturmanın sabitlemesini kaldır</value>
+  </data>
+  <data name="Generative_Pinned" xml:space="preserve">
+    <value>Sabitlendi</value>
+  </data>
+  <data name="Generative_PruneHistory" xml:space="preserve">
+    <value>Daha eski sabitlenmemiş oluşturmaları sil</value>
+  </data>
+  <data name="Generative_PromptLibrary" xml:space="preserve">
+    <value>İstem kitaplığı</value>
+  </data>
+  <data name="Generative_SaveTemplate" xml:space="preserve">
+    <value>Şablon olarak kaydet…</value>
+  </data>
+  <data name="Generative_Loading" xml:space="preserve">
+    <value>Yükleniyor...</value>
+  </data>
+  <data name="AiImageEdit" xml:space="preserve">
+    <value>Görseli düzenle</value>
+  </data>
+  <data name="Port_Task" xml:space="preserve">
+    <value>Görev</value>
+  </data>
+  <data name="Port_OutpaintExpansion" xml:space="preserve">
+    <value>Genişletme</value>
+  </data>
+  <data name="Port_Motion" xml:space="preserve">
+    <value>Hareket</value>
+  </data>
+  <data name="SeedControl_Fixed" xml:space="preserve">
+    <value>Sabit</value>
+  </data>
+  <data name="SeedControl_Increment" xml:space="preserve">
+    <value>Artan</value>
+  </data>
+  <data name="SeedControl_Randomize" xml:space="preserve">
+    <value>Rastgele</value>
+  </data>
+  <data name="SeedControl_ModelDefault" xml:space="preserve">
+    <value>Modelin seçmesine bırak</value>
+  </data>
+  <data name="AiVideoGeneration" xml:space="preserve">
+    <value>Video oluştur</value>
+  </data>
+  <data name="Port_Video" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="Port_Resolution" xml:space="preserve">
+    <value>Çözünürlük</value>
+  </data>
+  <data name="Port_GenerateAudio" xml:space="preserve">
+    <value>Ses oluştur</value>
+  </data>
+  <data name="Port_FirstFrame" xml:space="preserve">
+    <value>İlk kare</value>
+  </data>
+  <data name="Port_LastFrame" xml:space="preserve">
+    <value>Son kare</value>
+  </data>
+  <data name="Port_ImageReferences" xml:space="preserve">
+    <value>Başvuru görselleri</value>
+  </data>
+  <data name="Port_VideoReferences" xml:space="preserve">
+    <value>Başvuru videoları</value>
+  </data>
+  <data name="AiVideoEdit" xml:space="preserve">
+    <value>Videoyu düzenle</value>
+  </data>
+  <data name="Port_CharacterImage" xml:space="preserve">
+    <value>Karakter görseli</value>
+  </data>
+  <data name="Port_Orientation" xml:space="preserve">
+    <value>Yönelim</value>
+  </data>
+  <data name="Port_Quality" xml:space="preserve">
+    <value>Kalite</value>
+  </data>
+  <data name="Generative_ConfirmCancel" xml:space="preserve">
+    <value>İptal</value>
+  </data>
+  <data name="Generative_Variations" xml:space="preserve">
+    <value>Varyasyonlar oluştur</value>
+  </data>
+  <data name="Generative_VariationCount" xml:space="preserve">
+    <value>{0} varyasyon</value>
+  </data>
+  <data name="Generative_Compare" xml:space="preserve">
+    <value>Sonuçları karşılaştır…</value>
+  </data>
+  <data name="Generative_Adopt" xml:space="preserve">
+    <value>Bunu kullan</value>
+  </data>
+  <data name="Template_SaveAs" xml:space="preserve">
+    <value>Şablon olarak kaydet…</value>
+  </data>
+  <data name="Template_Templates" xml:space="preserve">
+    <value>Şablonlar</value>
+  </data>
+  <data name="Template_None" xml:space="preserve">
+    <value>Henüz şablon yok</value>
+  </data>
+  <data name="Template_SaveFailed" xml:space="preserve">
+    <value>Şablon kaydedilemedi</value>
+  </data>
+  <data name="Template_LoadFailed" xml:space="preserve">
+    <value>Şablon yüklenemedi</value>
+  </data>
+</root>

@@ -139,6 +139,9 @@ public sealed class EditorProjectSessionGateway(
                 throw new SessionUnavailableException();
             }
 
+            if (project.FileGuard?.Check() == false)
+                throw new ReconcileException(new ToolError(ErrorCode.ProjectConflict, "The project file changed on disk.", "project"));
+
             Scene scene;
             using (editorService.SuppressProjectItemActivation())
             {
@@ -147,6 +150,11 @@ public sealed class EditorProjectSessionGateway(
             try
             {
                 StoreAddedScene(project, scene);
+            }
+            catch (ProjectFileConflictException)
+            {
+                project.Items.Remove(scene);
+                throw new ReconcileException(new ToolError(ErrorCode.ProjectConflict, "The project file changed on disk.", "project"));
             }
             catch
             {

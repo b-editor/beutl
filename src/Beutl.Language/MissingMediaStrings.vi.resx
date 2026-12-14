@@ -1,0 +1,106 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Liên kết lại phương tiện bị thiếu</value>
+  </data>
+  <data name="NotificationMessage" xml:space="preserve">
+    <value>{0}: không tìm thấy {1} tham chiếu phương tiện. Hãy mở công cụ sửa chữa để liên kết lại.</value>
+  </data>
+  <data name="OpenRepairTool" xml:space="preserve">
+    <value>Mở công cụ sửa chữa</value>
+  </data>
+  <data name="NoMissingMedia" xml:space="preserve">
+    <value>Không có phương tiện bị thiếu.</value>
+  </data>
+  <data name="EmptyDescription" xml:space="preserve">
+    <value>Khi phương tiện bị di chuyển và không tìm thấy tệp, bạn có thể sửa các tham chiếu của chúng tại đây.</value>
+  </data>
+  <data name="PanelTitle" xml:space="preserve">
+    <value>Phương tiện bị thiếu</value>
+  </data>
+  <data name="Candidate" xml:space="preserve">
+    <value>Ứng viên</value>
+  </data>
+  <data name="FoundCandidate" xml:space="preserve">
+    <value>Đã tìm thấy tệp phù hợp</value>
+  </data>
+  <data name="UseCandidate" xml:space="preserve">
+    <value>Dùng ứng viên này</value>
+  </data>
+  <data name="UseAllCandidates" xml:space="preserve">
+    <value>Dùng tất cả ứng viên</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>{0} bị thiếu · {1} sẵn sàng · {2} ứng viên · {3} bị bỏ qua</value>
+  </data>
+  <data name="MediaActions" xml:space="preserve">
+    <value>Thao tác phương tiện</value>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Ngoại tuyến</value>
+  </data>
+  <data name="NeedsAttention" xml:space="preserve">
+    <value>Kiểm tra tệp</value>
+  </data>
+  <data name="OriginalReference" xml:space="preserve">
+    <value>Tham chiếu gốc</value>
+  </data>
+  <data name="ReplacementFile" xml:space="preserve">
+    <value>Tệp thay thế</value>
+  </data>
+  <data name="UsedBy" xml:space="preserve">
+    <value>Được dùng bởi</value>
+  </data>
+  <data name="Replace" xml:space="preserve">
+    <value>Thay thế…</value>
+  </data>
+  <data name="ReplaceAction" xml:space="preserve">
+    <value>Thay tệp</value>
+  </data>
+  <data name="KeepOffline" xml:space="preserve">
+    <value>Giữ ngoại tuyến</value>
+  </data>
+  <data name="ApplyAndSave" xml:space="preserve">
+    <value>Áp dụng và lưu</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Bị thiếu</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Sẵn sàng liên kết lại</value>
+  </data>
+  <data name="Unrecognized" xml:space="preserve">
+    <value>Không đọc được tệp — hãy chọn tệp khác hoặc giữ ngoại tuyến.</value>
+  </data>
+  <data name="NoUniqueMatch" xml:space="preserve">
+    <value>Không có kết quả khớp duy nhất — hãy chọn một tệp hoặc giữ ngoại tuyến.</value>
+  </data>
+  <data name="FontCopyFailed" xml:space="preserve">
+    <value>Không thể lưu phông chữ đã chọn vào dự án.</value>
+  </data>
+  <data name="Video" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>Âm thanh</value>
+  </data>
+  <data name="Image" xml:space="preserve">
+    <value>Hình ảnh</value>
+  </data>
+  <data name="Model" xml:space="preserve">
+    <value>Mô hình 3D</value>
+  </data>
+  <data name="Cube" xml:space="preserve">
+    <value>LUT</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Phông chữ</value>
+  </data>
+  <data name="SceneChanged" xml:space="preserve">
+    <value>Cảnh đã thay đổi nên chưa áp dụng gì. Hãy kiểm tra danh sách rồi thử lại.</value>
+  </data>
+</root>
