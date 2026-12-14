@@ -3121,4 +3121,34 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>深度を反転</value>
   </data>
+  <data name="MediaFrameFit_FitMode" xml:space="preserve">
+    <value>フィットモード</value>
+  </data>
+  <data name="MediaFrameFit_FrameWidth" xml:space="preserve">
+    <value>フレーム幅</value>
+  </data>
+  <data name="MediaFrameFit_FrameHeight" xml:space="preserve">
+    <value>フレーム高さ</value>
+  </data>
+  <data name="MediaFrameFit_FocalPoint" xml:space="preserve">
+    <value>焦点位置</value>
+  </data>
+  <data name="MediaFrameFit_CornerRadius" xml:space="preserve">
+    <value>角の半径</value>
+  </data>
+  <data name="MediaFitMode_None" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="MediaFitMode_Contain" xml:space="preserve">
+    <value>全体表示</value>
+  </data>
+  <data name="MediaFitMode_Cover" xml:space="preserve">
+    <value>全面表示</value>
+  </data>
+  <data name="MediaFitMode_Fill" xml:space="preserve">
+    <value>引き伸ばし</value>
+  </data>
+  <data name="MediaFitMode_ScaleDown" xml:space="preserve">
+    <value>縮小のみ</value>
+  </data>
 </root>

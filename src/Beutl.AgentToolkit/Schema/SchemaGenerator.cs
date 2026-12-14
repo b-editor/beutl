@@ -392,6 +392,13 @@ public sealed partial class SchemaGenerator
         {
             hints.Add("Euler angles in degrees as 'pitch,yaw,roll' (X=Pitch, Y=Yaw, Z=Roll), applied via CreateFromYawPitchRoll(Y, X, Z). Use read_scene3d or measure_object_bounds to inspect the resulting world orientation quaternion.");
         }
+        else if ((ownerType == typeof(SourceImage) || ownerType == typeof(SourceVideo))
+                 && propertyName is nameof(SourceImage.FitMode) or nameof(SourceImage.FrameWidth)
+                     or nameof(SourceImage.FrameHeight) or nameof(SourceImage.FocalPoint)
+                     or nameof(SourceImage.CornerRadius))
+        {
+            hints.Add("Frame fitting (CSS object-fit): set FrameWidth and FrameHeight to the target box, then FitMode Cover to fill it cropping the overflow, Contain to fit entirely inside with possible empty bands, Fill to stretch to the exact box, or ScaleDown to fit without enlarging past natural size. FitMode None (the default) keeps natural size and ignores the frame. FocalPoint is a RelativePoint like object-position: (0,0) keeps the top-left, (0.5,0.5) centres, (1,1) keeps the bottom-right. A non-zero CornerRadius clips the frame's corners to a rounded rect. The drawable measures as the frame size whenever a frame is active, so alignment centres the frame.");
+        }
 
         if (type == typeof(FontWeight))
         {

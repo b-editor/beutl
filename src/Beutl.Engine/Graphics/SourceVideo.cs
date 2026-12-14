@@ -48,6 +48,25 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     [Display(Name = nameof(GraphicsStrings.SourceVideo_IsLoop), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> IsLoop { get; } = Property.CreateAnimatable<bool>();
 
+    [Display(Name = nameof(GraphicsStrings.MediaFrameFit_FitMode), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<MediaFitMode> FitMode { get; } = Property.CreateAnimatable(MediaFitMode.None);
+
+    [Display(Name = nameof(GraphicsStrings.MediaFrameFit_FrameWidth), ResourceType = typeof(GraphicsStrings))]
+    [Range(0, float.MaxValue)]
+    [CombinedEditor(nameof(FrameHeight), Name = nameof(Strings.Size), ResourceType = typeof(Strings))]
+    public IExpressionProperty<float> FrameWidth { get; } = Property.CreateAnimatable<float>();
+
+    [Display(Name = nameof(GraphicsStrings.MediaFrameFit_FrameHeight), ResourceType = typeof(GraphicsStrings))]
+    [Range(0, float.MaxValue)]
+    public IExpressionProperty<float> FrameHeight { get; } = Property.CreateAnimatable<float>();
+
+    [Display(Name = nameof(GraphicsStrings.MediaFrameFit_FocalPoint), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<RelativePoint> FocalPoint { get; } = Property.CreateAnimatable(RelativePoint.Center);
+
+    [Display(Name = nameof(GraphicsStrings.MediaFrameFit_CornerRadius), ResourceType = typeof(GraphicsStrings))]
+    [Range(typeof(CornerRadius), "0", "max")]
+    public IExpressionProperty<CornerRadius> CornerRadius { get; } = Property.CreateAnimatable<CornerRadius>();
+
     public VideoDeinterlaceOptions GetDeinterlaceOptions()
         => new VideoDeinterlaceOptions(DeinterlaceMode.Value, DeinterlaceFieldOrder.Value,
             DeinterlaceMethod.Value, DeinterlaceFrameRateMode.Value).Normalize();
@@ -197,10 +216,16 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     public new partial class Resource : Drawable.Resource
     {
         internal readonly SpeedIntegrator _speedIntegrator = new();
+        private readonly MediaFrameClip _frameClip = new();
         private MediaTime _offsetPosition;
         private float _speed;
         private VideoTransferInterpretation _transferInterpretation;
         private bool _isLoop;
+        private MediaFitMode _fitMode;
+        private float _frameWidth;
+        private float _frameHeight;
+        private RelativePoint _focalPoint = RelativePoint.Center;
+        private CornerRadius _cornerRadius;
 
         public MediaTime OffsetPosition { get => _offsetPosition; set => _offsetPosition = value; }
 
@@ -211,6 +236,16 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         public VideoTransferInterpretation TransferInterpretation { get => _transferInterpretation; set => _transferInterpretation = value; }
 
         public bool IsLoop { get => _isLoop; set => _isLoop = value; }
+
+        public MediaFitMode FitMode { get => _fitMode; set => _fitMode = value; }
+
+        public float FrameWidth { get => _frameWidth; set => _frameWidth = value; }
+
+        public float FrameHeight { get => _frameHeight; set => _frameHeight = value; }
+
+        public RelativePoint FocalPoint { get => _focalPoint; set => _focalPoint = value; }
+
+        public CornerRadius CornerRadius { get => _cornerRadius; set => _cornerRadius = value; }
 
         public new SourceVideo? GetOriginal() => (SourceVideo?)base.GetOriginal();
 
@@ -224,7 +259,8 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         {
             if (Source?.IsDisposed == false)
             {
-                return Source.LogicalFrameSize.ToSize(1);
+                return MediaFrameFit.ResolveBounds(
+                    Source.LogicalFrameSize.ToSize(1), _fitMode, _frameWidth, _frameHeight);
             }
             else
             {
@@ -241,7 +277,25 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             {
                 MediaTime sourcePosition = previewSourcePosition ?? RequestedPosition + OffsetPosition;
                 int frame = Source.GetFrameIndex(sourcePosition);
-                context.DrawVideoSource(Source, frame, Brushes.Resource.White, null, TransferInterpretation);
+
+                Size natural = Source.LogicalFrameSize.ToSize(1);
+                MediaFrameFit.Layout layout = MediaFrameFit.Compute(
+                    natural, _fitMode, _frameWidth, _frameHeight, _focalPoint, _cornerRadius);
+                if (!layout.HasClip && layout.Transform.IsIdentity)
+                {
+                    context.DrawVideoSource(Source, frame, Brushes.Resource.White, null, TransferInterpretation);
+                }
+                else
+                {
+                    using (layout.HasClip
+                        ? MediaFrameFit.PushFrameClip(context, layout, _cornerRadius, _frameClip.Resource)
+                        : default(PushedState))
+                    using (layout.Transform.IsIdentity ? default(PushedState) : context.PushTransform(layout.Transform))
+                    {
+                        context.DrawVideoSource(Source, frame, Brushes.Resource.White, null, TransferInterpretation);
+                    }
+                }
+
                 RenderedPosition = previewSourcePosition.HasValue ? sourcePosition - OffsetPosition : RequestedPosition;
             }
         }
@@ -252,6 +306,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             {
                 Source?.Dispose();
                 Source = null;
+                _frameClip.Dispose();
             }
 
             _speedIntegrator.Dispose();
@@ -266,6 +321,11 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             ResourceReconciler.ReconcileValue(this, context, video.Speed, ref _speed, ref versionBumped);
             ResourceReconciler.ReconcileValue(this, context, video.TransferInterpretation, ref _transferInterpretation, ref versionBumped);
             ResourceReconciler.ReconcileValue(this, context, video.IsLoop, ref _isLoop, ref versionBumped);
+            ResourceReconciler.ReconcileValue(this, context, video.FitMode, ref _fitMode, ref versionBumped);
+            ResourceReconciler.ReconcileValue(this, context, video.FrameWidth, ref _frameWidth, ref versionBumped);
+            ResourceReconciler.ReconcileValue(this, context, video.FrameHeight, ref _frameHeight, ref versionBumped);
+            ResourceReconciler.ReconcileValue(this, context, video.FocalPoint, ref _focalPoint, ref versionBumped);
+            ResourceReconciler.ReconcileValue(this, context, video.CornerRadius, ref _cornerRadius, ref versionBumped);
 
             var source = context.Get(video.Source);
             VideoDeinterlaceOptions deinterlace = video.GetDeinterlaceOptions();
@@ -283,6 +343,12 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
                 if (sourceChanged)
                     BumpVersion(ref versionBumped);
             }
+
+            Size natural = Source?.IsDisposed == false ? Source.LogicalFrameSize.ToSize(1) : default;
+            MediaFrameFit.Layout layout = MediaFrameFit.Compute(
+                natural, _fitMode, _frameWidth, _frameHeight, _focalPoint, _cornerRadius);
+            if (_frameClip.Sync(layout.FrameSize, _cornerRadius, context))
+                BumpVersion(ref versionBumped);
 
             MediaTime start = context.GetPreviewTimeRange(video)?.Start ?? video.TimeRange.Value.Start;
             UpdatePosition(video, context.Time, start, context.ContinuesBeforeStart);

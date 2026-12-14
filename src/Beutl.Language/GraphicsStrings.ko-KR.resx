@@ -3125,4 +3125,34 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>깊이 반전</value>
   </data>
+  <data name="MediaFrameFit_FitMode" xml:space="preserve">
+    <value>맞춤 모드</value>
+  </data>
+  <data name="MediaFrameFit_FrameWidth" xml:space="preserve">
+    <value>프레임 너비</value>
+  </data>
+  <data name="MediaFrameFit_FrameHeight" xml:space="preserve">
+    <value>프레임 높이</value>
+  </data>
+  <data name="MediaFrameFit_FocalPoint" xml:space="preserve">
+    <value>초점</value>
+  </data>
+  <data name="MediaFrameFit_CornerRadius" xml:space="preserve">
+    <value>모서리 반경</value>
+  </data>
+  <data name="MediaFitMode_None" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="MediaFitMode_Contain" xml:space="preserve">
+    <value>포함</value>
+  </data>
+  <data name="MediaFitMode_Cover" xml:space="preserve">
+    <value>덮기</value>
+  </data>
+  <data name="MediaFitMode_Fill" xml:space="preserve">
+    <value>채우기</value>
+  </data>
+  <data name="MediaFitMode_ScaleDown" xml:space="preserve">
+    <value>축소</value>
+  </data>
 </root>

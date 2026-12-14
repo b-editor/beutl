@@ -3126,4 +3126,34 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>Invert Depth</value>
   </data>
+  <data name="MediaFrameFit_FitMode" xml:space="preserve">
+    <value>Fit Mode</value>
+  </data>
+  <data name="MediaFrameFit_FrameWidth" xml:space="preserve">
+    <value>Frame Width</value>
+  </data>
+  <data name="MediaFrameFit_FrameHeight" xml:space="preserve">
+    <value>Frame Height</value>
+  </data>
+  <data name="MediaFrameFit_FocalPoint" xml:space="preserve">
+    <value>Focal Point</value>
+  </data>
+  <data name="MediaFrameFit_CornerRadius" xml:space="preserve">
+    <value>Corner Radius</value>
+  </data>
+  <data name="MediaFitMode_None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="MediaFitMode_Contain" xml:space="preserve">
+    <value>Contain</value>
+  </data>
+  <data name="MediaFitMode_Cover" xml:space="preserve">
+    <value>Cover</value>
+  </data>
+  <data name="MediaFitMode_Fill" xml:space="preserve">
+    <value>Fill</value>
+  </data>
+  <data name="MediaFitMode_ScaleDown" xml:space="preserve">
+    <value>Scale Down</value>
+  </data>
 </root>

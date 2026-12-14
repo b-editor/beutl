@@ -76,6 +76,36 @@ public sealed class SchemaGenerationTests
         });
     }
 
+    // Frame fitting appears on both media drawables with its enum values, defaults and guidance.
+    [TestCase(typeof(SourceImage))]
+    [TestCase(typeof(SourceVideo))]
+    public void Frame_fitting_properties_are_exposed_with_enum_values_and_defaults(Type ownerType)
+    {
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: ownerType.Name, includeExamples: false);
+        IReadOnlyList<PropertyDescriptor> properties = schema.Types
+            .Single(type => type.Type == ownerType.FullName).Properties;
+        PropertyDescriptor Property(string name) => properties.Single(property => property.Name == name);
+
+        Assert.Multiple(() =>
+        {
+            PropertyDescriptor fitMode = Property(nameof(SourceImage.FitMode));
+            Assert.That(fitMode.ValueType, Is.EqualTo(typeof(MediaFitMode).FullName));
+            Assert.That(fitMode.Default, Is.EqualTo(MediaFitMode.None));
+            Assert.That(fitMode.Animatable, Is.True);
+            Assert.That(fitMode.EnumValues, Is.EquivalentTo(new[]
+            {
+                nameof(MediaFitMode.None), nameof(MediaFitMode.Contain), nameof(MediaFitMode.Cover),
+                nameof(MediaFitMode.Fill), nameof(MediaFitMode.ScaleDown),
+            }));
+            Assert.That(fitMode.UsageHint, Does.Contain("object-fit"));
+
+            Assert.That(Property(nameof(SourceImage.FrameWidth)).Default, Is.EqualTo(0f));
+            Assert.That(Property(nameof(SourceImage.FrameHeight)).Default, Is.EqualTo(0f));
+            Assert.That(Property(nameof(SourceImage.FocalPoint)).Default, Is.EqualTo(RelativePoint.Center));
+            Assert.That(Property(nameof(SourceImage.CornerRadius)).Default, Is.EqualTo(default(CornerRadius)));
+        });
+    }
+
     [Test]
     public void A_property_declared_as_a_base_class_names_the_types_that_fit()
     {

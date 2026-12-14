@@ -3125,4 +3125,34 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>Đảo ngược độ sâu</value>
   </data>
+  <data name="MediaFrameFit_FitMode" xml:space="preserve">
+    <value>Chế độ vừa</value>
+  </data>
+  <data name="MediaFrameFit_FrameWidth" xml:space="preserve">
+    <value>Chiều rộng khung</value>
+  </data>
+  <data name="MediaFrameFit_FrameHeight" xml:space="preserve">
+    <value>Chiều cao khung</value>
+  </data>
+  <data name="MediaFrameFit_FocalPoint" xml:space="preserve">
+    <value>Điểm tiêu</value>
+  </data>
+  <data name="MediaFrameFit_CornerRadius" xml:space="preserve">
+    <value>Bán kính góc</value>
+  </data>
+  <data name="MediaFitMode_None" xml:space="preserve">
+    <value>Không</value>
+  </data>
+  <data name="MediaFitMode_Contain" xml:space="preserve">
+    <value>Vừa chứa</value>
+  </data>
+  <data name="MediaFitMode_Cover" xml:space="preserve">
+    <value>Phủ đầy</value>
+  </data>
+  <data name="MediaFitMode_Fill" xml:space="preserve">
+    <value>Kéo giãn</value>
+  </data>
+  <data name="MediaFitMode_ScaleDown" xml:space="preserve">
+    <value>Thu nhỏ</value>
+  </data>
 </root>
