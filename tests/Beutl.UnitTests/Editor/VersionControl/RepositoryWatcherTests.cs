@@ -34,6 +34,133 @@ public class RepositoryWatcherTests
         Assert.That(RepositoryWatcher.ShouldExcludePath(_tempDirectory, path), Is.True);
     }
 
+    [Test]
+    public void Watcher_lists_the_project_ancestors_once_for_many_path_events()
+    {
+        string projectRoot = Path.Combine(_tempDirectory, "project");
+        string scenesDirectory = Path.Combine(projectRoot, "scenes");
+        Directory.CreateDirectory(scenesDirectory);
+        string clip = Path.Combine(scenesDirectory, "main.scene");
+        File.WriteAllText(clip, string.Empty);
+
+        var listedDirectories = new List<string>();
+        using var watcher = new RepositoryWatcher(
+            new RepositoryInfo(projectRoot, projectRoot),
+            new FakeTimeProvider(),
+            startWatching: false,
+            listDirectory: path =>
+            {
+                listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
+                return Directory.GetFileSystemEntries(path);
+            });
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.That(watcher.ShouldExcludeWatchedPath(clip), Is.False);
+        }
+
+        string parent = Path.TrimEndingDirectorySeparator(_tempDirectory);
+        AssertAncestorListingsNotRepeated(
+            listedDirectories,
+            parent,
+            "Ancestor listings belong to the one root resolution, not to each file event.");
+    }
+
+    [Test]
+    public void Watcher_reuses_ancestor_listings_when_a_reserved_directory_exists()
+    {
+        string projectRoot = Path.Combine(_tempDirectory, "project");
+        Directory.CreateDirectory(projectRoot);
+        Directory.CreateDirectory(Path.Combine(projectRoot, ".beutl"));
+        string clip = Path.Combine(projectRoot, "main.scene");
+        File.WriteAllText(clip, string.Empty);
+
+        var listedDirectories = new List<string>();
+        using var watcher = new RepositoryWatcher(
+            new RepositoryInfo(projectRoot, projectRoot),
+            new FakeTimeProvider(),
+            startWatching: false,
+            listDirectory: path =>
+            {
+                listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
+                return Directory.GetFileSystemEntries(path);
+            });
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.That(watcher.ShouldExcludeWatchedPath(clip), Is.False);
+        }
+
+        string parent = Path.TrimEndingDirectorySeparator(_tempDirectory);
+        AssertAncestorListingsNotRepeated(
+            listedDirectories,
+            parent,
+            "Child-path comparisons must not create a fresh resolution context per event.");
+    }
+
+    [Test]
+    public void Watcher_follows_a_renamed_reserved_directory()
+    {
+        string beutlDirectory = Path.Combine(_tempDirectory, ".beutl");
+        Directory.CreateDirectory(beutlDirectory);
+        string viewState = Path.Combine(beutlDirectory, "view-state.json");
+        File.WriteAllText(viewState, string.Empty);
+
+        using var watcher = new RepositoryWatcher(
+            new RepositoryInfo(_tempDirectory, _tempDirectory),
+            new FakeTimeProvider(),
+            startWatching: false);
+        Assert.That(watcher.ShouldExcludeWatchedPath(viewState), Is.True);
+
+        string renamed = Path.Combine(_tempDirectory, ".BEUTL");
+        try
+        {
+            Directory.Move(beutlDirectory, renamed);
+        }
+        catch (IOException)
+        {
+            Assert.Ignore("The volume does not allow a case-only rename.");
+        }
+
+        Assert.That(
+            FilePathComparison.TryAreSameChildPath(_tempDirectory, ".BEUTL", ".beutl", out bool sameVolumeNames),
+            Is.True);
+        Assert.That(
+            watcher.ShouldExcludeWatchedPath(Path.Combine(renamed, "view-state.json")),
+            Is.EqualTo(sameVolumeNames),
+            "A cached case variant must not keep excluding a renamed directory.");
+    }
+
+    [TestCase("scenes/main.scene", false)]
+    [TestCase(".git/index", true)]
+    [TestCase(".beutl/view-state.json", true)]
+    [TestCase("project.bep.abc.tmp", true)]
+    public void Watcher_keeps_the_exclusion_rules_with_a_cached_root(string relativePath, bool expected)
+    {
+        using var watcher = new RepositoryWatcher(
+            new RepositoryInfo(_tempDirectory, _tempDirectory),
+            new FakeTimeProvider(),
+            startWatching: false);
+        string path = Path.Combine(_tempDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
+
+        Assert.That(watcher.ShouldExcludeWatchedPath(path), Is.EqualTo(expected));
+    }
+
+    // macOS resolves one existing entry at a time, so a successful native lookup never calls the
+    // injected listing delegate. Elsewhere the ancestors are listed once while the root is resolved.
+    private static void AssertAncestorListingsNotRepeated(
+        IReadOnlyList<string> listedDirectories,
+        string parent,
+        string message)
+    {
+        int listings = listedDirectories.Count(path =>
+            string.Equals(path, parent, StringComparison.Ordinal));
+        Assert.That(
+            listings,
+            OperatingSystem.IsMacOS() ? Is.LessThanOrEqualTo(1) : Is.EqualTo(1),
+            message);
+    }
+
     [TestCase(false, nameof(RepositoryChangeKind.Worktree))]
     [TestCase(true, nameof(RepositoryChangeKind.All))]
     public async Task Debouncing_preserves_metadata_changes_in_a_worktree_burst(bool attributesChanged, string expectedKind)
