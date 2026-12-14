@@ -1,7 +1,9 @@
 ﻿using Beutl.Animation;
 using Beutl.Editor.Services;
 using Beutl.Editor.VersionControl.Changes;
+using Beutl.Extensibility;
 using Beutl.Media;
+using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.VersionControlTab.ViewModels;
@@ -153,8 +155,12 @@ internal static class VersionChangeLocationResolver
 
     private static (IKeyFrameAnimation, KeyFrame)? FindKeyFrame(CoreObject owner, string? propertyName, Guid keyFrameId)
     {
-        IProperty? property = owner.Properties.FirstOrDefault(property => property.Name == propertyName);
-        if (property?.GetKeyFrameAnimation() is not { } animation)
+        // A port's animation is not one of its properties: it is the one its adapter holds for the property it
+        // stands for, saved in the Setter wrapper the change is named by.
+        IKeyFrameAnimation? animation = (owner as INodeMember)?.Property is IAnimatablePropertyAdapter adapter
+            ? adapter.Animation
+            : owner.Properties.FirstOrDefault(property => property.Name == propertyName)?.GetKeyFrameAnimation();
+        if (animation is null)
         {
             return null;
         }

@@ -1,5 +1,8 @@
 ﻿using System.Globalization;
+using System.Text.Json.Nodes;
 using Beutl.Animation;
+using Beutl.Editor.Components.VersionControlTab.ViewModels;
+using Beutl.Editor.Services;
 using Beutl.Editor.VersionControl.Changes;
 using Beutl.Language;
 using Beutl.Media;
@@ -294,6 +297,88 @@ public class ProjectChangeDetectorGraphTests
             Assert.That(items[0].PropertyName, Is.EqualTo("Setter"));
             Assert.That(items[0].Path, Does.EndWith(portPath));
             Assert.That(items[0].Title, Is.EqualTo(string.Format(CultureInfo.CurrentCulture, Strings.VersionChange_ChangedFormat, port)));
+        });
+    }
+
+    // Animations of different types are a replaced animation, not edits to pair up by member.
+    [Test]
+    public void An_animation_of_a_different_type_on_a_port_is_one_change_of_the_port()
+    {
+        (Element element, _, _, LayerInputNode.LayerInputPort<float> source, string portPath)
+            = CreateAnimatedGraphElement();
+        AnimatePort(source, (0, 10), (1, 20));
+        byte[] before = ToBytes(element);
+
+        JsonObject after = ToJson(element);
+        RetypePortAnimation(after);
+
+        IReadOnlyList<ProjectChange> items = DetectItems(before, ToBytes(after));
+
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(items[0].Kind, Is.EqualTo(ProjectChangeKind.PropertyChanged));
+            Assert.That(items[0].PropertyName, Is.EqualTo("Setter"));
+            Assert.That(items[0].Path, Does.EndWith(portPath));
+        });
+    }
+
+    // Saved as KeyFrameAnimation<float>; rewriting its $type as the double one is a different animation type.
+    private static void RetypePortAnimation(JsonNode? node)
+    {
+        if (node is JsonObject obj)
+        {
+            if (obj["Animation"] is JsonObject { } animation
+                && PersistedJson.GetString(animation, PersistedJson.TypeKey) is { } type
+                && type.Contains("KeyFrameAnimation", StringComparison.Ordinal))
+            {
+                animation[PersistedJson.TypeKey] = type.Replace("System:Single", "System:Double");
+                return;
+            }
+
+            foreach (KeyValuePair<string, JsonNode?> member in obj)
+            {
+                RetypePortAnimation(member.Value);
+            }
+        }
+        else if (node is JsonArray array)
+        {
+            foreach (JsonNode? item in array)
+            {
+                RetypePortAnimation(item);
+            }
+        }
+    }
+
+    // A port key frame row opens the Graph Editor on the animation its adapter holds.
+    [Test]
+    public void A_port_key_frame_change_resolves_to_the_animations_key_frame()
+    {
+        (Element element, NodeGraphDrawable drawable, GraphModel graph, LayerInputNode.LayerInputPort<float> source, _)
+            = CreateAnimatedGraphElement();
+        KeyFrameAnimation<float> animation = AnimatePort(source, (0, 10), (1, 20), (2, 30));
+        GraphNode node = SourceNode(graph);
+        var keyFrame = (KeyFrame<float>)animation.KeyFrames[2];
+        var scene = new Scene(1920, 1080, "Main");
+        scene.Children.Add(element);
+        var changes = new ElementChanges(
+            element.Id.Value, ElementChangeStatus.Modified, element.Name.Value, "scene/clip.belm", 0,
+            element.Start.Value, element.Length.Value, element.AccentColor.Value, []);
+        var change = new ProjectChange(
+            ProjectChangeKind.KeyFrameAdded, "Added a keyframe", null, null, null, MediaTime.FromSeconds(4),
+            [drawable.Id.Value, graph.Id.Value, node.Id.Value, source.Id.Value], "Setter", KeyFrameId: keyFrame.Id.Value);
+
+        SceneLocation? location = VersionChangeLocationResolver.Resolve(
+            new VersionChangeTarget("scene/main.scene", changes, change),
+            [(scene, "scene/main.scene")],
+            StringComparison.Ordinal);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(location, Is.Not.Null);
+            Assert.That(location!.Animation, Is.SameAs(animation));
+            Assert.That(location.KeyFrame, Is.SameAs(keyFrame));
+            Assert.That(location.TargetObject, Is.SameAs(source));
         });
     }
 

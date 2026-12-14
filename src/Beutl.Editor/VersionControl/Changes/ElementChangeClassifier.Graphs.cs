@@ -160,6 +160,14 @@ internal sealed partial class ElementChangeClassifier
         var oldAnimation = (JsonObject)oldSetter[AnimationKey]!;
         var newAnimation = (JsonObject)newSetter[AnimationKey]!;
 
+        if (!PersistedType.Of(oldAnimation, null).IsSameAs(PersistedType.Of(newAnimation, null)))
+        {
+            // A different animation type replaces the animation, as CompareAnimations reports for a property;
+            // comparing members across types would pair up key frames of different kinds.
+            AddValueChange(frame, SetterKey, oldSetter, newSetter, ProjectChangeKind.PropertyChanged);
+            return;
+        }
+
         if (!PersistedValues.Match(
                 oldSetter[ValueKey], newSetter[ValueKey], GetNodeMemberValueType(frame.OwnerType)))
         {
