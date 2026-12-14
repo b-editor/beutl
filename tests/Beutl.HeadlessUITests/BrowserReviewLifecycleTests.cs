@@ -119,6 +119,47 @@ public class BrowserReviewLifecycleTests
     }
 
     [AvaloniaTest]
+    [TestCase("blob:https://safe.example/object")]
+    public void BlobNavigationWithoutARegisteredHandlerIsCanceledOnLinux(string address)
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        var safe = new Uri("https://safe.example/");
+        using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
+        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+            navigationStartedIncludesSubframes: true);
+        view.DataContext = vm;
+        var request = new WebViewNavigationStartingEventArgs { Request = new Uri(address) };
+
+        view.OnNavigationStarted(null, request);
+
+        Assert.Multiple(() =>
+        {
+            // No Linux handler is registered for the headless web view, so the registry lookup
+            // reports no adoption and the blob decision stays canceled.
+            Assert.That(request.Cancel, Is.True);
+            Assert.That(vm.CurrentUri, Is.EqualTo(safe));
+            Assert.That(LinuxBrowserDownloadHandler.IsGeneratedDownloadAdoptionAvailable(null), Is.False);
+            Assert.That(
+                LinuxBrowserDownloadHandler.IsGeneratedDownloadAdoptionAvailable(new NativeWebView()),
+                Is.False);
+        });
+    }
+
+    [AvaloniaTest]
+    public void AdoptionRequiresALiveNonWpeHandlerWithTheDownloadHookOnLinux()
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, true), Is.True);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(true, false, true), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, true, true), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, false), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(true, true, false), Is.False);
+        });
+    }
+
+    [AvaloniaTest]
     public void NavigationWithNoRequestIsLeftAloneWhenAdoptionIsAvailableOnLinux()
     {
         if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");

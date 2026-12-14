@@ -60,7 +60,11 @@ internal sealed partial class LinuxBrowserDownloadHandler : IDisposable
 
     // WPE installs no download-started hook, so it cannot adopt a generated download; leaving a
     // blob: policy decision undecided there would let WebKit save the file outside the app's flow.
-    internal bool CanAdoptGeneratedDownloads => !_disposed && !_api.IsWpe && _api.DownloadHookInstalled;
+    internal bool CanAdoptGeneratedDownloads
+        => IsAdoptionAvailable(_disposed, _api.IsWpe, _api.DownloadHookInstalled);
+
+    internal static bool IsAdoptionAvailable(bool disposed, bool isWpe, bool downloadHookInstalled)
+        => !disposed && !isWpe && downloadHookInstalled;
 
     internal static bool IsGeneratedDownloadAdoptionAvailable(NativeWebView? webView)
     {
