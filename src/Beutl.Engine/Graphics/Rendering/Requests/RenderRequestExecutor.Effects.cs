@@ -19,14 +19,24 @@ internal sealed partial class RenderRequestExecutor
                 throw new InvalidOperationException("An opacity mask requires exactly one input.");
 
             var payload = (OpacityMaskRenderFragmentPayload)fragment.Payload!;
-            _ = payload.Mask.Registry.Use(
-                payload.Mask,
-                mask =>
-                {
-                    using (destination.PushOpacityMask(mask, payload.BrushBounds, payload.Invert))
-                        Replay(fragment.Inputs[0], destination, callerScale);
-                    return true;
-                });
+            bool savedAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
+            if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
+                _activeLayerAllowsDepthlessCoverage = false;
+            try
+            {
+                _ = payload.Mask.Registry.Use(
+                    payload.Mask,
+                    mask =>
+                    {
+                        using (destination.PushOpacityMask(mask, payload.BrushBounds, payload.Invert))
+                            Replay(fragment.Inputs[0], destination, callerScale);
+                        return true;
+                    });
+            }
+            finally
+            {
+                _activeLayerAllowsDepthlessCoverage = savedAllowsDepthless;
+            }
         }
 
         private IReadOnlyList<MaterializedRenderValue> MaterializeOpacityComposite(

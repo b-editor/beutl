@@ -764,10 +764,15 @@ internal sealed partial class RenderRequestExecutor
             RenderFragmentReference child = fragment.Inputs.Single();
             Action<MaterializedRenderValue, ImmediateCanvas>? savedCollector = _activeLayerDepthCollector;
             Action? savedClear = _activeLayerDepthClear;
-            if (opacity <= 1e-4f)
+            float savedOpacity = _activeLayerOpacity;
+            if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
             {
-                _activeLayerDepthCollector = null;
-                _activeLayerDepthClear = null;
+                _activeLayerOpacity = savedOpacity * Math.Clamp(opacity, 0f, 1f);
+                if (_activeLayerOpacity <= 1e-4f)
+                {
+                    _activeLayerDepthCollector = null;
+                    _activeLayerDepthClear = null;
+                }
             }
             try
             {
@@ -784,11 +789,15 @@ internal sealed partial class RenderRequestExecutor
             {
                 _activeLayerDepthCollector = savedCollector;
                 _activeLayerDepthClear = savedClear;
+                _activeLayerOpacity = savedOpacity;
             }
         }
 
+        private SKCanvas? _activeLayerDepthCanvas;
         private Action<MaterializedRenderValue, ImmediateCanvas>? _activeLayerDepthCollector;
         private Action? _activeLayerDepthClear;
+        private float _activeLayerOpacity = 1f;
+        private bool _activeLayerAllowsDepthlessCoverage = true;
 
         private void ReplayBlend(
             RenderFragmentReference fragment,
@@ -798,28 +807,55 @@ internal sealed partial class RenderRequestExecutor
             BlendMode blendMode =
                 ((BlendRenderFragmentPayload)fragment.Payload!).BlendMode;
             RenderFragmentReference child = fragment.Inputs.Single();
-            if (blendMode == BlendMode.Src)
-                _activeLayerDepthClear?.Invoke();
-            // DstOut leaves the destination unchanged for a transparent source,
-            // so a replay-safe source can erase directly without a coverage-changing
-            // intermediate layer. Any other non-destructive mode can also draw directly
-            // when the child emits a single non-overlapping draw.
-            bool useDirect =
-                (blendMode == BlendMode.DstOut && CanReplayWithDirectDstOut(child))
-                || (blendMode != BlendMode.DstOut
-                    && !BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
-                    && destination.CanUseDirectBlendMode
-                    && !child.HasTargetEffects
-                    && CanReplayWithDirectOpacity(child));
-            using (useDirect
-                ? destination.PushDirectBlendMode(blendMode)
-                : destination.PushBlendMode(
-                    blendMode,
-                    BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
-                        ? null
-                        : ResolveSaveLayerBounds(fragment)))
+            Action<MaterializedRenderValue, ImmediateCanvas>? savedCollector = _activeLayerDepthCollector;
+            Action? savedClear = _activeLayerDepthClear;
+            bool savedAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
+            if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
             {
-                Replay(child, destination, callerScale);
+                if (blendMode == BlendMode.Src)
+                {
+                    _activeLayerDepthClear?.Invoke();
+                }
+                else if (blendMode is BlendMode.Dst or BlendMode.DstOver)
+                {
+                    _activeLayerDepthCollector = null;
+                    _activeLayerDepthClear = null;
+                }
+                else if (blendMode != BlendMode.SrcOver)
+                {
+                    _activeLayerAllowsDepthlessCoverage = false;
+                }
+            }
+
+            try
+            {
+                // DstOut leaves the destination unchanged for a transparent source,
+                // so a replay-safe source can erase directly without a coverage-changing
+                // intermediate layer. Any other non-destructive mode can also draw directly
+                // when the child emits a single non-overlapping draw.
+                bool useDirect =
+                    (blendMode == BlendMode.DstOut && CanReplayWithDirectDstOut(child))
+                    || (blendMode != BlendMode.DstOut
+                        && !BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
+                        && destination.CanUseDirectBlendMode
+                        && !child.HasTargetEffects
+                        && CanReplayWithDirectOpacity(child));
+                using (useDirect
+                    ? destination.PushDirectBlendMode(blendMode)
+                    : destination.PushBlendMode(
+                        blendMode,
+                        BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
+                            ? null
+                            : ResolveSaveLayerBounds(fragment)))
+                {
+                    Replay(child, destination, callerScale);
+                }
+            }
+            finally
+            {
+                _activeLayerDepthCollector = savedCollector;
+                _activeLayerDepthClear = savedClear;
+                _activeLayerAllowsDepthlessCoverage = savedAllowsDepthless;
             }
         }
 

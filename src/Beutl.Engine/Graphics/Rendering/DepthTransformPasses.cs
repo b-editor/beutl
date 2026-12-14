@@ -106,7 +106,8 @@ internal static class DepthTransformPasses
         ITexture2D? overColor,
         ShaderImageFrame overColorFrame,
         Matrix overTransform,
-        ShaderImageFrame destinationFrame)
+        ShaderImageFrame destinationFrame,
+        float overAlphaScale = 1f)
     {
         if (!overTransform.TryInvert(out Matrix inverseOver))
             return underDepth.AddRef();
@@ -136,6 +137,7 @@ internal static class DepthTransformPasses
             descriptors.UpdateTexture(1, overDepthTex, programs.NearestSampler);
             descriptors.UpdateTexture(2, colorTex, programs.NearestSampler);
 
+            float clampedAlphaScale = overColor is not null ? Math.Clamp(overAlphaScale, 0f, 1f) : 0f;
             var push = new CompositePushConstants
             {
                 InvOverCol0 = new Vector4(inverseOver.M11, inverseOver.M21, inverseOver.M31, 0f),
@@ -164,7 +166,7 @@ internal static class DepthTransformPasses
                     destinationFrame.RasterBounds.X,
                     destinationFrame.RasterBounds.Y,
                     destinationFrame.Scale,
-                    overColor is not null ? 1f : 0f),
+                    clampedAlphaScale),
             };
 
             Span<Color> clearColors = [Colors.Transparent];
@@ -478,12 +480,12 @@ internal static class DepthTransformPasses
         }
 
         float sampleCoverage(sampler2D tex, vec2 pos, vec4 raster) {
-            if (pc.dstRaster.w < 0.5 || raster.z <= 0.0 || raster.w <= 0.0)
+            if (pc.dstRaster.w <= 0.0 || raster.z <= 0.0 || raster.w <= 0.0)
                 return 0.0;
             vec2 uv = (pos - raster.xy) / raster.zw;
             if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)
                 return 0.0;
-            return texture(tex, uv).a;
+            return texture(tex, uv).a * pc.dstRaster.w;
         }
 
         void main() {
@@ -498,7 +500,7 @@ internal static class DepthTransformPasses
                 pos.x * pc.invOverCol0.x + pos.y * pc.invOverCol0.y + pc.invOverCol0.z,
                 pos.x * pc.invOverCol1.x + pos.y * pc.invOverCol1.y + pc.invOverCol1.z) / w;
             float alphaB = sampleCoverage(colorB, posB, pc.colorRasterB);
-            if (pc.dstRaster.w >= 0.5 && alphaB <= 1e-4) {
+            if (pc.dstRaster.w > 0.0 && alphaB <= 1e-4) {
                 // Invisible over-layer (e.g. PushOpacity(0) or transparent background): preserve underlying depth.
                 outDepth = da;
                 return;

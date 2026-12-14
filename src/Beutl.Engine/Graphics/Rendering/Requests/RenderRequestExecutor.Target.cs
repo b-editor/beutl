@@ -626,8 +626,11 @@ internal sealed partial class RenderRequestExecutor
                         int backdropSourceCount = _backdropSources?.Count ?? 0;
                         if (backdropSourceCount != 0)
                             _backdropSources!.Add(currentTarget);
+                        SKCanvas? previousDepthCanvas = _activeLayerDepthCanvas;
                         Action<MaterializedRenderValue, ImmediateCanvas>? previousDepthCollector = _activeLayerDepthCollector;
                         Action? previousDepthClear = _activeLayerDepthClear;
+                        float previousLayerOpacity = _activeLayerOpacity;
+                        bool previousAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
                         try
                         {
                             Backend.IGraphicsContext? gfx = collectDepth ? Backend.GraphicsContextFactory.SharedContext : null;
@@ -635,6 +638,9 @@ internal sealed partial class RenderRequestExecutor
                             {
                                 Matrix baseLayerTransform = canvas.Transform;
                                 bool hasInverseBase = baseLayerTransform.TryInvert(out Matrix invBaseLayerTransform);
+                                _activeLayerDepthCanvas = canvas.Canvas;
+                                _activeLayerOpacity = 1f;
+                                _activeLayerAllowsDepthlessCoverage = true;
                                 _activeLayerDepthClear = () =>
                                 {
                                     accumulatedDepth?.Dispose();
@@ -667,6 +673,9 @@ internal sealed partial class RenderRequestExecutor
                                     }
                                     else
                                     {
+                                        if (inputDepth is null && (!_activeLayerAllowsDepthlessCoverage || _activeLayerOpacity < 0.5f))
+                                            return;
+
                                         Backend.ITexture2D? colorTex = inputVal.Target.Texture;
                                         if (inputDepth is null && colorTex is null)
                                             return;
@@ -685,7 +694,8 @@ internal sealed partial class RenderRequestExecutor
                                             colorTex,
                                             colorFrame,
                                             relativeTransform,
-                                            dstFrame);
+                                            dstFrame,
+                                            _activeLayerOpacity);
                                         if (composited is not null)
                                         {
                                             accumulatedDepth.Dispose();
@@ -696,8 +706,11 @@ internal sealed partial class RenderRequestExecutor
                             }
                             else
                             {
+                                _activeLayerDepthCanvas = null;
                                 _activeLayerDepthCollector = null;
                                 _activeLayerDepthClear = null;
+                                _activeLayerOpacity = 1f;
+                                _activeLayerAllowsDepthlessCoverage = true;
                             }
 
                             foreach (RenderFragmentReference input in fragment.Inputs)
@@ -707,8 +720,11 @@ internal sealed partial class RenderRequestExecutor
                         }
                         finally
                         {
+                            _activeLayerDepthCanvas = previousDepthCanvas;
                             _activeLayerDepthCollector = previousDepthCollector;
                             _activeLayerDepthClear = previousDepthClear;
+                            _activeLayerOpacity = previousLayerOpacity;
+                            _activeLayerAllowsDepthlessCoverage = previousAllowsDepthless;
                             RemoveBackdropSources(backdropSourceCount);
                         }
                     }
