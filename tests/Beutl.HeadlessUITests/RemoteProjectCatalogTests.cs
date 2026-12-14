@@ -138,6 +138,21 @@ public sealed class RemoteProjectCatalogTests
     }
 
     [Test]
+    public async Task A_cancelled_lookup_stops_before_the_recent_list_is_read()
+    {
+        var sources = new FakeSources();
+        string project = WriteProject("Opening", Guid.NewGuid());
+        sources.Recent.Add(project);
+        using var catalog = new RemoteProjectCatalog(sources);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.CatchAsync<OperationCanceledException>(() =>
+            catalog.GetFileAsync(Guid.NewGuid().ToString("D"), cts.Token));
+        Assert.That(sources.RecentReads, Is.Zero, "no UI-thread read is queued for a cancelled lookup");
+    }
+
+    [Test]
     public async Task Changes_after_a_list_are_sent_once_per_burst()
     {
         var sources = new FakeSources();
@@ -423,6 +438,7 @@ public sealed class RemoteProjectCatalogTests
         public List<string> Open { get; } = [];
         public List<AgentThreadActivity> Active { get; } = [];
         public Dictionary<string, AgentThreadMetadata[]> Threads { get; } = [];
+        public int RecentReads { get; private set; }
         public int StateReads { get; private set; }
         public int ThreadListReads { get; private set; }
         public int ThumbnailReads { get; private set; }
@@ -431,7 +447,11 @@ public sealed class RemoteProjectCatalogTests
 
         public void Raise(string? file) => Changed?.Invoke(file);
 
-        public Task<IReadOnlyList<string>> GetRecentProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([.. Recent]);
+        public Task<IReadOnlyList<string>> GetRecentProjectsAsync()
+        {
+            RecentReads++;
+            return Task.FromResult<IReadOnlyList<string>>([.. Recent]);
+        }
 
         public Task<IReadOnlyList<string>> GetOpenProjectsAsync()
         {
