@@ -11,6 +11,7 @@ using Beutl.Graphics3D.Gizmo;
 using Beutl.Graphics3D.Meshes;
 using Beutl.Language;
 using Beutl.ProjectSystem;
+using Beutl.Utilities;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -347,9 +348,14 @@ public partial class PlayerViewModel
 
     private Vector3 ComputeCurrentPivotFallback(CompositionContext context)
     {
-        if (_active3DScene is not null && TryGetRenderSelectionContext(_active3DScene, _selected3DObjects, context, out RenderSelectionSnapshot snapshot))
+        if (_active3DScene is not null)
         {
-            return snapshot.Pivot;
+            if (TryGetRenderSelectionContext(_active3DScene, _selected3DObjects, context, out RenderSelectionSnapshot snapshot))
+            {
+                return snapshot.Pivot;
+            }
+
+            return BuildFallbackSelectionSnapshot(_active3DScene, context).Pivot;
         }
 
         Vector3 sum = Vector3.Zero;
@@ -405,7 +411,7 @@ public partial class PlayerViewModel
         // Multi-select batch transform around shared pivot.
         if (!TryGetRenderSelectionContext(scene, _selected3DObjects, context, out RenderSelectionSnapshot snapshot))
         {
-            snapshot = BuildFallbackSelectionSnapshot(context);
+            snapshot = BuildFallbackSelectionSnapshot(scene, context);
         }
 
         if (snapshot.Items.Count == 0)
@@ -571,25 +577,37 @@ public partial class PlayerViewModel
         else if (camera is OrthographicCamera ortho)
         {
             float near = ortho.NearPlane.Evaluate(context);
+            float far = ortho.FarPlane.Evaluate(context);
             float currentWidth = ortho.Width.Evaluate(context);
             (Vector3 newPos, Vector3 newTarget, float newWidth) = Viewport3DTransformMath.ComputeFramedOrthographicCamera(
                 bounds,
                 forward,
                 currentUp,
                 aspect,
-                near);
+                near,
+                farPlane: far);
+
+            float radius = Vector3.Distance(bounds.Min, bounds.Max) * 0.5f;
+            if (!float.IsFinite(radius) || radius < 1e-3f)
+                radius = Viewport3DTransformMath.DefaultEmptyBoundsRadius;
+            float requiredFar = Vector3.Distance(newPos, newTarget) + radius * 1.2f;
+            float newFar = MathF.Max(far, requiredFar);
 
             if (isOverride)
             {
                 ortho.Position.Value = newPos;
                 ortho.Target.Value = newTarget;
                 ortho.Width.Value = newWidth;
+                if (newFar > far)
+                    ortho.FarPlane.Value = newFar;
             }
             else
             {
                 ApplyVector3Delta(ortho.Position, newPos - currentPos, currentPos);
                 ApplyVector3Delta(ortho.Target, newTarget - currentTarget, currentTarget);
                 ApplyScalarDelta(ortho.Width, newWidth - currentWidth, currentWidth);
+                if (newFar > far)
+                    ApplyScalarDelta(ortho.FarPlane, newFar - far, far);
                 EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
             }
         }
@@ -886,20 +904,60 @@ public partial class PlayerViewModel
         Quaternion GizmoOrientation,
         List<SelectionTransformItem> Items);
 
-    private RenderSelectionSnapshot BuildFallbackSelectionSnapshot(CompositionContext context)
+    private RenderSelectionSnapshot BuildFallbackSelectionSnapshot(Scene3D scene, CompositionContext context)
     {
+        var selectedSet = new HashSet<Object3D>(_selected3DObjects, ReferenceEqualityComparer.Instance);
         var items = new List<SelectionTransformItem>(_selected3DObjects.Count);
         Vector3 sum = Vector3.Zero;
         Quaternion primaryOrientation = Quaternion.Identity;
-        foreach (Object3D obj in _selected3DObjects)
+        bool foundPrimary = false;
+
+        void Visit(IList<Object3D> objects, Matrix4x4 parentWorld, bool ancestorSelected)
         {
-            Vector3 pos = obj.Position.Evaluate(context);
-            Quaternion rot = Viewport3DTransformMath.EulerDegreesToQuaternion(obj.Rotation.Evaluate(context));
-            items.Add(new SelectionTransformItem(obj, pos, rot, Matrix4x4.Identity, Quaternion.Identity));
-            sum += pos;
-            if (ReferenceEquals(obj, _primarySelected3DObject))
-                primaryOrientation = rot;
+            foreach (Object3D obj in objects)
+            {
+                Vector3 localPos = obj.Position.Evaluate(context);
+                Vector3 localRotDeg = obj.Rotation.Evaluate(context);
+                Vector3 localScale = obj.Scale.Evaluate(context);
+                Matrix4x4 localMat =
+                    Matrix4x4.CreateScale(localScale)
+                    * Matrix4x4.CreateFromYawPitchRoll(
+                        MathUtilities.Deg2Rad(localRotDeg.Y),
+                        MathUtilities.Deg2Rad(localRotDeg.X),
+                        MathUtilities.Deg2Rad(localRotDeg.Z))
+                    * Matrix4x4.CreateTranslation(localPos);
+                Matrix4x4 worldMat = localMat * parentWorld;
+                Quaternion worldRot = Renderer3D.GetRotation(worldMat);
+                Vector3 worldPos = Vector3.Transform(localPos, parentWorld);
+
+                bool isSelected = selectedSet.Contains(obj);
+                if (ReferenceEquals(obj, _primarySelected3DObject))
+                {
+                    primaryOrientation = worldRot;
+                    foundPrimary = true;
+                }
+
+                if (isSelected && !ancestorSelected)
+                {
+                    if (!Matrix4x4.Invert(parentWorld, out Matrix4x4 invParentMat))
+                        invParentMat = Matrix4x4.Identity;
+                    Quaternion parentRot = Renderer3D.GetRotation(parentWorld);
+                    Quaternion invParentRot = Quaternion.Inverse(parentRot);
+                    items.Add(new SelectionTransformItem(obj, worldPos, worldRot, invParentMat, invParentRot));
+                    sum += worldPos;
+                }
+
+                if (obj is Group3D group && group.Children.Count > 0)
+                {
+                    Visit(group.Children, worldMat, ancestorSelected || isSelected);
+                }
+            }
         }
+
+        Visit(scene.Objects, Matrix4x4.Identity, ancestorSelected: false);
+
+        if (!foundPrimary && items.Count > 0)
+            primaryOrientation = items[^1].WorldOrientation;
 
         Vector3 pivot = items.Count > 0 ? sum / items.Count : Vector3.Zero;
         return new RenderSelectionSnapshot(pivot, primaryOrientation, items);

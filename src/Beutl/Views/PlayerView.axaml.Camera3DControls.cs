@@ -11,6 +11,9 @@ namespace Beutl.Views;
 public partial class PlayerView
 {
     private bool _updatingCamera3DTextBoxes;
+    private string _syncedGizmoHudXText = "";
+    private string _syncedGizmoHudYText = "";
+    private string _syncedGizmoHudZText = "";
 
     private void SetupCamera3DControls()
     {
@@ -43,11 +46,20 @@ public partial class PlayerView
         try
         {
             if (!gizmoHudXBox.IsFocused)
-                gizmoHudXBox.Text = FormatHudNumber(vm.GizmoHudX.Value);
+            {
+                _syncedGizmoHudXText = FormatHudNumber(vm.GizmoHudX.Value);
+                gizmoHudXBox.Text = _syncedGizmoHudXText;
+            }
             if (!gizmoHudYBox.IsFocused)
-                gizmoHudYBox.Text = FormatHudNumber(vm.GizmoHudY.Value);
+            {
+                _syncedGizmoHudYText = FormatHudNumber(vm.GizmoHudY.Value);
+                gizmoHudYBox.Text = _syncedGizmoHudYText;
+            }
             if (!gizmoHudZBox.IsFocused)
-                gizmoHudZBox.Text = FormatHudNumber(vm.GizmoHudZ.Value);
+            {
+                _syncedGizmoHudZText = FormatHudNumber(vm.GizmoHudZ.Value);
+                gizmoHudZBox.Text = _syncedGizmoHudZText;
+            }
         }
         finally
         {
@@ -152,9 +164,26 @@ public partial class PlayerView
 
     private void CommitGizmoHudBoxes(PlayerViewModel vm)
     {
-        bool xOk = TryParseHudNumber(gizmoHudXBox.Text, out float x);
-        bool yOk = TryParseHudNumber(gizmoHudYBox.Text, out float y);
-        bool zOk = TryParseHudNumber(gizmoHudZBox.Text, out float z);
+        string xText = gizmoHudXBox.Text?.Trim() ?? "";
+        string yText = gizmoHudYBox.Text?.Trim() ?? "";
+        string zText = gizmoHudZBox.Text?.Trim() ?? "";
+
+        bool xEdited = !string.Equals(xText, _syncedGizmoHudXText, StringComparison.Ordinal);
+        bool yEdited = !string.Equals(yText, _syncedGizmoHudYText, StringComparison.Ordinal);
+        bool zEdited = !string.Equals(zText, _syncedGizmoHudZText, StringComparison.Ordinal);
+
+        if (!xEdited && !yEdited && !zEdited)
+        {
+            SyncGizmoHudTextBoxesForce(vm);
+            return;
+        }
+
+        float x = vm.GizmoHudX.Value;
+        float y = vm.GizmoHudY.Value;
+        float z = vm.GizmoHudZ.Value;
+        bool xOk = !xEdited || TryParseHudNumber(xText, out x);
+        bool yOk = !yEdited || TryParseHudNumber(yText, out y);
+        bool zOk = !zEdited || TryParseHudNumber(zText, out z);
 
         if (xOk && yOk && zOk)
         {
@@ -169,9 +198,12 @@ public partial class PlayerView
         _updatingCamera3DTextBoxes = true;
         try
         {
-            gizmoHudXBox.Text = FormatHudNumber(vm.GizmoHudX.Value);
-            gizmoHudYBox.Text = FormatHudNumber(vm.GizmoHudY.Value);
-            gizmoHudZBox.Text = FormatHudNumber(vm.GizmoHudZ.Value);
+            _syncedGizmoHudXText = FormatHudNumber(vm.GizmoHudX.Value);
+            _syncedGizmoHudYText = FormatHudNumber(vm.GizmoHudY.Value);
+            _syncedGizmoHudZText = FormatHudNumber(vm.GizmoHudZ.Value);
+            gizmoHudXBox.Text = _syncedGizmoHudXText;
+            gizmoHudYBox.Text = _syncedGizmoHudYText;
+            gizmoHudZBox.Text = _syncedGizmoHudZText;
         }
         finally
         {

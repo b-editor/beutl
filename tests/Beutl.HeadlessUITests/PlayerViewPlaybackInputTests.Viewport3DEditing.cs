@@ -222,4 +222,54 @@ public partial class PlayerViewPlaybackInputTests
             window.Close();
         }
     }
+
+    [AvaloniaTest]
+    public async Task NumericHud_PreservesUneditedPrecision_OnBlurAndSingleAxisEdit()
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        var cube = (Cube3D)scene.Objects.Single();
+        cube.Position.Value = new Vector3(12.3456f, 20f, 30.9876f);
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            await PreparePreview(view, window);
+            editor.Player.SelectPreviewTool(PreviewTool.Camera3D);
+            editor.Player.Set3DSelection(scene, [cube], primary: cube);
+
+            TextBox xBox = view.FindControl<TextBox>("gizmoHudXBox")!;
+            TextBox yBox = view.FindControl<TextBox>("gizmoHudYBox")!;
+
+            // Focus and blur X without editing: precision is preserved and no undo entry is created.
+            xBox.Focus();
+            view.Focus();
+            Assert.Multiple(() =>
+            {
+                Assert.That(cube.Position.Value.X, Is.EqualTo(12.3456f).Within(1e-5f));
+                Assert.That(cube.Position.Value.Z, Is.EqualTo(30.9876f).Within(1e-5f));
+                Assert.That(editor.HistoryManager.UndoCount, Is.Zero);
+            });
+
+            // Edit only Y and press Enter: X and Z keep their full unrounded values.
+            yBox.Focus();
+            yBox.Text = "55";
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cube.Position.Value.X, Is.EqualTo(12.3456f).Within(1e-5f));
+                Assert.That(cube.Position.Value.Y, Is.EqualTo(55f).Within(1e-5f));
+                Assert.That(cube.Position.Value.Z, Is.EqualTo(30.9876f).Within(1e-5f));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(1));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }

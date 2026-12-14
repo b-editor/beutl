@@ -13,7 +13,7 @@ namespace Beutl.Graphics3D.Gizmo;
 public static class Viewport3DTransformMath
 {
     public const float MinScaleComponent = 0.001f;
-    private const float DefaultEmptyBoundsRadius = 100f;
+    public const float DefaultEmptyBoundsRadius = 100f;
 
     public static float SnapValue(float value, float step)
     {
@@ -310,7 +310,8 @@ public static class Viewport3DTransformMath
         Vector3 cameraUp,
         float aspectRatio,
         float nearPlane,
-        float padding = 1.25f)
+        float padding = 1.25f,
+        float farPlane = 0f)
     {
         Vector3 forward = viewForward.LengthSquared() > 1e-8f
             ? Vector3.Normalize(viewForward)
@@ -347,7 +348,17 @@ public static class Viewport3DTransformMath
         float width = MathF.Max(projectedHalfWidth * 2f, projectedHalfHeight * 2f * safeAspect) * padding;
         width = MathF.Max(width, 1f);
 
-        float distance = MathF.Max(MathF.Max(radius * 4f, Camera3D.DefaultDistance), nearPlane * 2f);
+        float minDistance = MathF.Max(nearPlane + radius * 1.1f, nearPlane * 2f);
+        float desiredDistance = MathF.Max(MathF.Max(radius * 4f, Camera3D.DefaultDistance), minDistance);
+        float distance = desiredDistance;
+        if (farPlane > 0f && float.IsFinite(farPlane))
+        {
+            float maxDistance = farPlane - radius * 1.1f;
+            distance = maxDistance >= minDistance
+                ? Math.Clamp(desiredDistance, minDistance, maxDistance)
+                : minDistance;
+        }
+
         return (center - forward * distance, center, width);
     }
 

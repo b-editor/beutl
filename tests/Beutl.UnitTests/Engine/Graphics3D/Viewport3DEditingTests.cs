@@ -207,6 +207,26 @@ public sealed class Viewport3DEditingTests
     }
 
     [Test]
+    public void ComputeFramedOrthographicCamera_RespectsFarPlaneForLargeBounds()
+    {
+        var largeBounds = new BoundingBox(new Vector3(-2000, -2000, -2000), new Vector3(2000, 2000, 2000));
+        const float near = 1f;
+        const float far = 10000f;
+
+        (Vector3 pos, Vector3 target, float width) = Viewport3DTransformMath.ComputeFramedOrthographicCamera(
+            largeBounds, Vector3.UnitZ, -Vector3.UnitY, aspectRatio: 16f / 9f, nearPlane: near, farPlane: far);
+
+        float dist = Vector3.Distance(pos, target);
+        float halfDepth = 2000f;
+        Assert.Multiple(() =>
+        {
+            Assert.That(dist - halfDepth, Is.GreaterThan(near));
+            Assert.That(dist + halfDepth, Is.LessThan(far));
+            Assert.That(width, Is.GreaterThan(4000f));
+        });
+    }
+
+    [Test]
     public void NewGizmoAndPreviewCameraEditorState_IsNotSavedAndRecordsNoHistory()
     {
         var scene = new Scene3D();
