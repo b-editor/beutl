@@ -378,18 +378,24 @@ internal sealed class Renderer3D : IRenderer3D
                     secondaryMarkerPositions = new List<Vector3>(topmost.Count);
                     foreach (Object3D.Resource item in topmost)
                         secondaryMarkerPositions.Add(GetWorldPosition(objects, item));
+                    gizmoOrientation = GetWorldOrientation(objects, gizmoTarget!);
+                }
+                else if (topmost.Count == 1)
+                {
+                    gizmoPosition = GetWorldPosition(objects, topmost[0]);
+                    gizmoOrientation = GetWorldOrientation(objects, topmost[0]);
                 }
                 else
                 {
                     gizmoPosition = GetWorldPosition(objects, gizmoTarget!);
+                    gizmoOrientation = GetWorldOrientation(objects, gizmoTarget!);
                 }
             }
             else
             {
                 gizmoPosition = GetWorldPosition(objects, gizmoTarget!);
+                gizmoOrientation = GetWorldOrientation(objects, gizmoTarget!);
             }
-
-            gizmoOrientation = GetWorldOrientation(objects, gizmoTarget!);
 
             // Snapshot scene depth before GizmoPass clears Geometry.DepthTexture for its handles.
             try

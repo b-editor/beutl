@@ -10,6 +10,7 @@ using Beutl.Graphics3D.Meshes;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
+using Beutl.Utilities;
 
 namespace Beutl.UnitTests.Engine.Graphics3D;
 
@@ -183,6 +184,26 @@ public sealed class Viewport3DEditingTests
             Assert.That(Vector3.Distance(newPos, expectedPos), Is.LessThan(1e-3f));
             Assert.That(newRot.Y, Is.EqualTo(90f).Within(1e-2f));
         });
+    }
+
+    [Test]
+    public void ApplyWorldRotationAroundPivot_PreservesFullTurnsAcrossIncrementalUpdates()
+    {
+        Vector3 currentRot = Vector3.Zero;
+        foreach (float angleDeg in new[] { 90f, 170f, 190f, 270f, 360f, 400f })
+        {
+            Quaternion delta = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathUtilities.Deg2Rad(angleDeg));
+            (_, currentRot) = Viewport3DTransformMath.ApplyWorldRotationAroundPivot(
+                Vector3.Zero,
+                currentRot,
+                Vector3.Zero,
+                Quaternion.Identity,
+                Matrix4x4.Identity,
+                Quaternion.Identity,
+                Vector3.Zero,
+                delta);
+            Assert.That(currentRot.Z, Is.EqualTo(angleDeg).Within(1e-2f));
+        }
     }
 
     [Test]

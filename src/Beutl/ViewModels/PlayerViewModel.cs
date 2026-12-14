@@ -382,6 +382,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             return;
         }
 
+        if (IsCameraMode.Value && _selected3DObjects.Count > 0 && _gizmoHudSession is null && !IsDragging3DGizmo)
+        {
+            RefreshGizmoHud();
+        }
+
         // IsPlaying and the onion-skin config are read here, at handling time, so the off-thread
         // post observes current state rather than whatever was live when the edit was raised.
         if (e is ElementEditedEventArgs elementEdited

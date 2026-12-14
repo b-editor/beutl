@@ -81,6 +81,8 @@ public partial class PlayerViewModel
 
     internal Object3D? PrimarySelected3DObject => _primarySelected3DObject;
 
+    internal bool IsDragging3DGizmo { get; set; }
+
     private void InitializeCamera3D(EditorConfig editorConfig)
     {
         IsViewport3DSnapEnabled = SettingBinding.Bind(editorConfig.IsViewport3DSnapEnabled, _disposables);
@@ -489,9 +491,10 @@ public partial class PlayerViewModel
 
             foreach ((SelectionTransformItem item, Vector3 startPos, Vector3 startRot, _) in _gizmoHudSession.Targets)
             {
+                Vector3 currentRot = item.Object.Rotation.Evaluate(context);
                 (Vector3 desiredPos, Vector3 desiredRot) = Viewport3DTransformMath.ApplyWorldRotationAroundPivot(
                     startPos,
-                    startRot,
+                    currentRot,
                     item.WorldPosition,
                     item.WorldOrientation,
                     item.InvParentWorldMatrix,
@@ -507,7 +510,6 @@ public partial class PlayerViewModel
                     changed = true;
                 }
 
-                Vector3 currentRot = item.Object.Rotation.Evaluate(context);
                 Vector3 rotDelta = desiredRot - currentRot;
                 if (rotDelta.LengthSquared() > 1e-10f)
                 {
@@ -1027,7 +1029,9 @@ public partial class PlayerViewModel
 
         Visit(scene.Objects, Matrix4x4.Identity, ancestorSelected: false);
 
-        if (!foundPrimary && items.Count > 0)
+        if (items.Count == 1)
+            primaryOrientation = items[0].WorldOrientation;
+        else if (!foundPrimary && items.Count > 0)
             primaryOrientation = items[^1].WorldOrientation;
 
         Vector3 pivot = items.Count > 0 ? sum / items.Count : Vector3.Zero;
@@ -1069,9 +1073,11 @@ public partial class PlayerViewModel
                 if (topmost.Count == 0)
                     topmost = matched;
 
-                Object3D.Resource primaryRes = (_primarySelected3DObject is not null
-                    ? FindObjectResourceById(sceneResource.Objects, _primarySelected3DObject.Id.Value)
-                    : null) ?? topmost[^1];
+                Object3D.Resource primaryRes = topmost.Count == 1
+                    ? topmost[0]
+                    : (_primarySelected3DObject is not null
+                        ? FindObjectResourceById(sceneResource.Objects, _primarySelected3DObject.Id.Value)
+                        : null) ?? topmost[^1];
                 Quaternion gizmoOrientation = Renderer3D.GetWorldOrientation(sceneResource.Objects, primaryRes);
 
                 var items = new List<SelectionTransformItem>(topmost.Count);

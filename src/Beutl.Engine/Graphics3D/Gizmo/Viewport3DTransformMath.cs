@@ -211,7 +211,7 @@ public static class Viewport3DTransformMath
     /// </summary>
     public static (Vector3 NewLocalPosition, Vector3 NewLocalRotationDegrees) ApplyWorldRotationAroundPivot(
         Vector3 startLocalPosition,
-        Vector3 startLocalRotationDegrees,
+        Vector3 referenceLocalRotationDegrees,
         Vector3 startWorldPosition,
         Quaternion startWorldOrientation,
         Matrix4x4 invParentWorldMatrix,
@@ -229,7 +229,7 @@ public static class Viewport3DTransformMath
         // Compose world orientation (startWorld first, then worldDelta) and bring back to parent space.
         Quaternion newWorldOrientation = Quaternion.Normalize(Quaternion.Concatenate(startWorldOrientation, worldDeltaRotation));
         Quaternion newLocalOrientation = Quaternion.Normalize(Quaternion.Concatenate(newWorldOrientation, invParentWorldRotation));
-        Vector3 newLocalRotation = QuaternionToEulerDegrees(newLocalOrientation, startLocalRotationDegrees);
+        Vector3 newLocalRotation = QuaternionToEulerDegrees(newLocalOrientation, referenceLocalRotationDegrees);
 
         return (newLocalPosition, newLocalRotation);
     }

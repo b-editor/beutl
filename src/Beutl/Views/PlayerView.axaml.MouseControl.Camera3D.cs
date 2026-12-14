@@ -180,6 +180,7 @@ public partial class PlayerView
                 {
                     // An answer the render thread did not give must not select or deselect anything.
                     s_logger.LogWarning(ex, "Skipped a 3D press: the render thread did not answer in time.");
+                    ViewModel.IsDragging3DGizmo = false;
                     _leftPressed = false;
                     e.Handled = true;
                 }
@@ -266,6 +267,7 @@ public partial class PlayerView
                             updated.Remove(hitObject);
                             ViewModel.Set3DSelection(_scene3D, updated);
                             // Removing an object from selection should not begin a drag.
+                            ViewModel.IsDragging3DGizmo = false;
                             _leftPressed = false;
                             e.Handled = true;
                             return;
@@ -400,8 +402,10 @@ public partial class PlayerView
                 primaryRes ??= topmost[^1];
                 Vector3 pivot = topmost.Count > 1
                     ? Renderer3D.ComputeSelectionPivot(sceneResource.Objects, topmost)
-                    : Renderer3D.GetWorldPosition(sceneResource.Objects, primaryRes);
-                Quaternion orientation = Renderer3D.GetWorldOrientation(sceneResource.Objects, primaryRes);
+                    : Renderer3D.GetWorldPosition(sceneResource.Objects, topmost[0]);
+                Quaternion orientation = Renderer3D.GetWorldOrientation(
+                    sceneResource.Objects,
+                    topmost.Count == 1 ? topmost[0] : primaryRes);
 
                 var items = new List<(Object3D Obj, Vector3 WorldPos, Quaternion WorldRot, Matrix4x4 InvParent, Quaternion InvParentRot)>(topmost.Count);
                 foreach (Object3D.Resource res in topmost)
@@ -545,6 +549,8 @@ public partial class PlayerView
                         e.Handled = true;
                         return;
                     }
+
+                    ViewModel.IsDragging3DGizmo = true;
                 }
 
                 // Ctrl temporarily inverts the 3D snap toggle during a drag.
@@ -694,7 +700,7 @@ public partial class PlayerView
             {
                 (Vector3 newLocalPos, Vector3 newLocalRot) = Viewport3DTransformMath.ApplyWorldRotationAroundPivot(
                     item.StartLocalPosition,
-                    item.StartLocalRotation,
+                    item.StartLocalRotation + item.AppliedRotDelta,
                     item.StartWorldPosition,
                     item.StartWorldOrientation,
                     item.InvParentWorldMatrix,
@@ -875,6 +881,7 @@ public partial class PlayerView
         public void EndInteraction()
         {
             bool commit = _hasMutatedDocument;
+            ViewModel.IsDragging3DGizmo = false;
             _leftPressed = false;
             _rightPressed = false;
             _hasMutatedDocument = false;

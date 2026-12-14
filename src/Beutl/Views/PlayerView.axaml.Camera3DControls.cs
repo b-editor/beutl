@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Graphics3D.Gizmo;
 using Beutl.Services.PrimitiveImpls;
@@ -32,6 +33,22 @@ public partial class PlayerView
         vm.GizmoHudY.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
         vm.GizmoHudZ.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
         vm.SelectedGizmoMode.Subscribe(mode => UpdateGizmoHudStepIncrements(mode)).DisposeWith(_disposables);
+        vm.EditViewModel.HistoryManager.StateChanged.Subscribe(_ =>
+        {
+            void Refresh()
+            {
+                if (!_editingGizmoHud && vm.IsCameraMode.Value && vm.HasSelected3DObject.Value)
+                {
+                    vm.RefreshGizmoHud();
+                    SyncGizmoHudEditorForce(vm);
+                }
+            }
+
+            if (Dispatcher.UIThread.CheckAccess())
+                Refresh();
+            else
+                Dispatcher.UIThread.Post(Refresh);
+        }).DisposeWith(_disposables);
 
         vm.Viewport3DTranslateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
         vm.Viewport3DRotateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
@@ -63,10 +80,15 @@ public partial class PlayerView
 
     private void SyncGizmoHudEditor(PlayerViewModel vm)
     {
-        if (_editingGizmoHud || gizmoHudEditor.IsKeyboardFocusWithin)
+        if (_editingGizmoHud)
             return;
 
-        SyncGizmoHudEditorForce(vm);
+        if (!gizmoHudEditor.Classes.Contains(":focus-1st-textbox"))
+            gizmoHudEditor.FirstValue = vm.GizmoHudX.Value;
+        if (!gizmoHudEditor.Classes.Contains(":focus-2nd-textbox"))
+            gizmoHudEditor.SecondValue = vm.GizmoHudY.Value;
+        if (!gizmoHudEditor.Classes.Contains(":focus-3rd-textbox"))
+            gizmoHudEditor.ThirdValue = vm.GizmoHudZ.Value;
     }
 
     private void SyncGizmoHudEditorForce(PlayerViewModel vm)

@@ -269,6 +269,19 @@ public partial class PlayerViewPlaybackInputTests
                 Assert.That(cube.Position.Value.Z, Is.EqualTo(30.9876f).Within(1e-5f));
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(1));
             });
+
+            // Undo refreshes the HUD so a subsequent edit on Z does not restore the undone Y value.
+            editor.HistoryManager.Undo();
+            TextBox zBox = editorControl.GetVisualDescendants().OfType<TextBox>().First(static tb => tb.Name == "PART_InnerThirdTextBox");
+            zBox.Focus();
+            zBox.Text = "77";
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cube.Position.Value.X, Is.EqualTo(12.3456f).Within(1e-5f));
+                Assert.That(cube.Position.Value.Y, Is.EqualTo(20f).Within(1e-5f));
+                Assert.That(cube.Position.Value.Z, Is.EqualTo(77f).Within(1e-5f));
+            });
         }
         finally
         {
