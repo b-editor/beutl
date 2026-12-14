@@ -2,6 +2,8 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Graphics3D.Gizmo;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
 using Reactive.Bindings.Extensions;
@@ -11,9 +13,7 @@ namespace Beutl.Views;
 public partial class PlayerView
 {
     private bool _updatingCamera3DTextBoxes;
-    private string _syncedGizmoHudXText = "";
-    private string _syncedGizmoHudYText = "";
-    private string _syncedGizmoHudZText = "";
+    private bool _editingGizmoHud;
 
     private void SetupCamera3DControls()
     {
@@ -28,43 +28,52 @@ public partial class PlayerView
 
     private void SubscribeCamera3DControls(PlayerViewModel vm)
     {
-        vm.GizmoHudX.Subscribe(_ => SyncGizmoHudTextBoxes(vm)).DisposeWith(_disposables);
-        vm.GizmoHudY.Subscribe(_ => SyncGizmoHudTextBoxes(vm)).DisposeWith(_disposables);
-        vm.GizmoHudZ.Subscribe(_ => SyncGizmoHudTextBoxes(vm)).DisposeWith(_disposables);
+        vm.GizmoHudX.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
+        vm.GizmoHudY.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
+        vm.GizmoHudZ.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
+        vm.SelectedGizmoMode.Subscribe(mode => UpdateGizmoHudStepIncrements(mode)).DisposeWith(_disposables);
 
         vm.Viewport3DTranslateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
         vm.Viewport3DRotateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
         vm.Viewport3DScaleSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
 
-        SyncGizmoHudTextBoxes(vm);
+        UpdateGizmoHudStepIncrements(vm.SelectedGizmoMode.Value);
+        SyncGizmoHudEditorForce(vm);
         SyncSnapStepTextBoxes(vm);
     }
 
-    private void SyncGizmoHudTextBoxes(PlayerViewModel vm)
+    private void UpdateGizmoHudStepIncrements(GizmoMode mode)
     {
-        _updatingCamera3DTextBoxes = true;
-        try
+        switch (mode)
         {
-            if (!gizmoHudXBox.IsFocused)
-            {
-                _syncedGizmoHudXText = FormatHudNumber(vm.GizmoHudX.Value);
-                gizmoHudXBox.Text = _syncedGizmoHudXText;
-            }
-            if (!gizmoHudYBox.IsFocused)
-            {
-                _syncedGizmoHudYText = FormatHudNumber(vm.GizmoHudY.Value);
-                gizmoHudYBox.Text = _syncedGizmoHudYText;
-            }
-            if (!gizmoHudZBox.IsFocused)
-            {
-                _syncedGizmoHudZText = FormatHudNumber(vm.GizmoHudZ.Value);
-                gizmoHudZBox.Text = _syncedGizmoHudZText;
-            }
+            case GizmoMode.Scale:
+                gizmoHudEditor.SmallChange = 0.01f;
+                gizmoHudEditor.LargeChange = 0.1f;
+                break;
+            case GizmoMode.Rotate:
+                gizmoHudEditor.SmallChange = 1f;
+                gizmoHudEditor.LargeChange = 15f;
+                break;
+            default:
+                gizmoHudEditor.SmallChange = 1f;
+                gizmoHudEditor.LargeChange = 10f;
+                break;
         }
-        finally
-        {
-            _updatingCamera3DTextBoxes = false;
-        }
+    }
+
+    private void SyncGizmoHudEditor(PlayerViewModel vm)
+    {
+        if (_editingGizmoHud || gizmoHudEditor.IsKeyboardFocusWithin)
+            return;
+
+        SyncGizmoHudEditorForce(vm);
+    }
+
+    private void SyncGizmoHudEditorForce(PlayerViewModel vm)
+    {
+        gizmoHudEditor.FirstValue = vm.GizmoHudX.Value;
+        gizmoHudEditor.SecondValue = vm.GizmoHudY.Value;
+        gizmoHudEditor.ThirdValue = vm.GizmoHudZ.Value;
     }
 
     private void SyncSnapStepTextBoxes(PlayerViewModel vm)
@@ -135,80 +144,46 @@ public partial class PlayerView
         }
     }
 
-    private void OnGizmoHudKeyDown(object? sender, KeyEventArgs e)
+    private void OnGizmoHudValueChanged(object? sender, PropertyEditorValueChangedEventArgs e)
     {
-        if (DataContext is not PlayerViewModel vm)
-            return;
-
-        if (e.Key == Key.Enter)
+        if (DataContext is not PlayerViewModel vm
+            || e is not PropertyEditorValueChangedEventArgs<(float, float, float)> args)
         {
-            CommitGizmoHudBoxes(vm);
-            framePanel.Focus();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape)
-        {
-            SyncGizmoHudTextBoxesForce(vm);
-            framePanel.Focus();
-            e.Handled = true;
-        }
-    }
-
-    private void OnGizmoHudLostFocus(object? sender, RoutedEventArgs e)
-    {
-        if (_updatingCamera3DTextBoxes || DataContext is not PlayerViewModel vm)
-            return;
-
-        CommitGizmoHudBoxes(vm);
-    }
-
-    private void CommitGizmoHudBoxes(PlayerViewModel vm)
-    {
-        string xText = gizmoHudXBox.Text?.Trim() ?? "";
-        string yText = gizmoHudYBox.Text?.Trim() ?? "";
-        string zText = gizmoHudZBox.Text?.Trim() ?? "";
-
-        bool xEdited = !string.Equals(xText, _syncedGizmoHudXText, StringComparison.Ordinal);
-        bool yEdited = !string.Equals(yText, _syncedGizmoHudYText, StringComparison.Ordinal);
-        bool zEdited = !string.Equals(zText, _syncedGizmoHudZText, StringComparison.Ordinal);
-
-        if (!xEdited && !yEdited && !zEdited)
-        {
-            SyncGizmoHudTextBoxesForce(vm);
             return;
         }
 
-        float x = vm.GizmoHudX.Value;
-        float y = vm.GizmoHudY.Value;
-        float z = vm.GizmoHudZ.Value;
-        bool xOk = !xEdited || TryParseHudNumber(xText, out x);
-        bool yOk = !yEdited || TryParseHudNumber(yText, out y);
-        bool zOk = !zEdited || TryParseHudNumber(zText, out z);
-
-        if (xOk && yOk && zOk)
-        {
-            vm.ApplyGizmoHudValues(x, y, z, scene => RefusesEdit(scene));
-        }
-
-        SyncGizmoHudTextBoxesForce(vm);
-    }
-
-    private void SyncGizmoHudTextBoxesForce(PlayerViewModel vm)
-    {
-        _updatingCamera3DTextBoxes = true;
+        _editingGizmoHud = true;
         try
         {
-            _syncedGizmoHudXText = FormatHudNumber(vm.GizmoHudX.Value);
-            _syncedGizmoHudYText = FormatHudNumber(vm.GizmoHudY.Value);
-            _syncedGizmoHudZText = FormatHudNumber(vm.GizmoHudZ.Value);
-            gizmoHudXBox.Text = _syncedGizmoHudXText;
-            gizmoHudYBox.Text = _syncedGizmoHudYText;
-            gizmoHudZBox.Text = _syncedGizmoHudZText;
+            (float x, float y, float z) = args.NewValue;
+            vm.PreviewGizmoHudValues(x, y, z, scene => RefusesEdit(scene));
         }
         finally
         {
-            _updatingCamera3DTextBoxes = false;
+            _editingGizmoHud = false;
         }
+    }
+
+    private void OnGizmoHudValueConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
+    {
+        if (DataContext is not PlayerViewModel vm
+            || e is not PropertyEditorValueChangedEventArgs<(float, float, float)> args)
+        {
+            return;
+        }
+
+        _editingGizmoHud = true;
+        try
+        {
+            (float x, float y, float z) = args.NewValue;
+            vm.ConfirmGizmoHudValues(x, y, z, scene => RefusesEdit(scene));
+        }
+        finally
+        {
+            _editingGizmoHud = false;
+        }
+
+        SyncGizmoHudEditorForce(vm);
     }
 
     private void OnSnapStepKeyDown(object? sender, KeyEventArgs e)

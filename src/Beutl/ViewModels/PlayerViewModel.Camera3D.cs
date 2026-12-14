@@ -34,6 +34,8 @@ public partial class PlayerViewModel
     private readonly List<Object3D> _selected3DObjects = [];
     private Object3D? _primarySelected3DObject;
     private Viewport3DViewPreset? _activeOrthoPreset;
+    private GizmoHudEditSession? _gizmoHudSession;
+    private bool _gizmoHudSessionMutated;
 
     public ReactivePropertySlim<GizmoSpace> SelectedGizmoSpace { get; } = new(GizmoSpace.World);
 
@@ -88,6 +90,7 @@ public partial class PlayerViewModel
 
         SelectedGizmoSpace.Subscribe(space =>
             {
+                ResetGizmoHudSession();
                 IsLocalGizmoSpace.Value = space == GizmoSpace.Local;
                 GizmoSpaceLabel.Value = space == GizmoSpace.Local
                     ? Strings.Gizmo_SpaceLocal
@@ -110,6 +113,7 @@ public partial class PlayerViewModel
 
         SelectedGizmoMode.Subscribe(_ =>
             {
+                ResetGizmoHudSession();
                 if (IsCameraMode.Value)
                 {
                     RefreshGizmoHud();
@@ -119,6 +123,7 @@ public partial class PlayerViewModel
 
         CurrentFrame.Subscribe(_ =>
             {
+                ResetGizmoHudSession();
                 if (IsCameraMode.Value && _selected3DObjects.Count > 0)
                 {
                     RefreshGizmoHud();
@@ -225,6 +230,7 @@ public partial class PlayerViewModel
 
     private void UpdateSelectionState()
     {
+        ResetGizmoHudSession();
         int count = _selected3DObjects.Count;
         Selected3DObjectCount.Value = count;
         HasSelected3DObject.Value = count > 0;
@@ -364,7 +370,13 @@ public partial class PlayerViewModel
         return _selected3DObjects.Count > 0 ? sum / _selected3DObjects.Count : Vector3.Zero;
     }
 
-    public bool ApplyGizmoHudValues(float x, float y, float z, Func<Scene3D, bool>? refusesEdit = null)
+    private void ResetGizmoHudSession()
+    {
+        _gizmoHudSession = null;
+        _gizmoHudSessionMutated = false;
+    }
+
+    public bool PreviewGizmoHudValues(float x, float y, float z, Func<Scene3D, bool>? refusesEdit = null)
     {
         if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
             return false;
@@ -377,11 +389,22 @@ public partial class PlayerViewModel
 
         var context = new CompositionContext(CurrentFrame.Value);
         GizmoMode mode = SelectedGizmoMode.Value;
+        GizmoSpace space = SelectedGizmoSpace.Value;
         var input = new Vector3(x, y, z);
 
         if (_selected3DObjects.Count == 1)
         {
             Object3D obj = _selected3DObjects[0];
+            if (_gizmoHudSession is null
+                || !ReferenceEquals(_gizmoHudSession.Scene, scene)
+                || _gizmoHudSession.Mode != mode
+                || _gizmoHudSession.Space != space
+                || !_gizmoHudSession.IsSingleObject)
+            {
+                _gizmoHudSession = new GizmoHudEditSession(scene, mode, space, null, [], IsSingleObject: true);
+                _gizmoHudSessionMutated = false;
+            }
+
             IExpressionProperty<Vector3> prop = mode switch
             {
                 GizmoMode.Rotate => obj.Rotation,
@@ -403,71 +426,94 @@ public partial class PlayerViewModel
                 return false;
 
             ApplyVector3Delta(prop, delta, current);
-            EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
-            RefreshGizmoHud();
+            _gizmoHudSessionMutated = true;
             return true;
         }
 
-        // Multi-select batch transform around shared pivot.
-        if (!TryGetRenderSelectionContext(scene, _selected3DObjects, context, out RenderSelectionSnapshot snapshot))
+        // Multi-select batch transform around shared pivot, evaluated cumulatively from the session start snapshot.
+        if (_gizmoHudSession is null
+            || !ReferenceEquals(_gizmoHudSession.Scene, scene)
+            || _gizmoHudSession.Mode != mode
+            || _gizmoHudSession.Space != space
+            || _gizmoHudSession.IsSingleObject
+            || _gizmoHudSession.MultiSnapshot is null)
         {
-            snapshot = BuildFallbackSelectionSnapshot(scene, context);
+            if (!TryGetRenderSelectionContext(scene, _selected3DObjects, context, out RenderSelectionSnapshot snapshot))
+            {
+                snapshot = BuildFallbackSelectionSnapshot(scene, context);
+            }
+
+            if (snapshot.Items.Count == 0)
+                return false;
+
+            var starts = new List<(SelectionTransformItem Item, Vector3 StartPos, Vector3 StartRot, Vector3 StartScale)>(snapshot.Items.Count);
+            foreach (SelectionTransformItem item in snapshot.Items)
+            {
+                starts.Add((
+                    item,
+                    item.Object.Position.Evaluate(context),
+                    item.Object.Rotation.Evaluate(context),
+                    item.Object.Scale.Evaluate(context)));
+            }
+
+            _gizmoHudSession = new GizmoHudEditSession(scene, mode, space, snapshot, starts, IsSingleObject: false);
+            _gizmoHudSessionMutated = false;
         }
 
-        if (snapshot.Items.Count == 0)
-            return false;
-
+        RenderSelectionSnapshot sessionSnapshot = _gizmoHudSession.MultiSnapshot!;
         bool changed = false;
         if (mode == GizmoMode.Translate)
         {
-            Vector3 worldDelta = input - snapshot.Pivot;
-            if (worldDelta.LengthSquared() < 1e-10f)
-                return false;
-
-            foreach (SelectionTransformItem item in snapshot.Items)
+            Vector3 worldDelta = input - sessionSnapshot.Pivot;
+            foreach ((SelectionTransformItem item, Vector3 startPos, _, _) in _gizmoHudSession.Targets)
             {
-                Vector3 localDelta = Vector3.TransformNormal(worldDelta, item.InvParentWorldMatrix);
+                Vector3 desiredPos = startPos + Vector3.TransformNormal(worldDelta, item.InvParentWorldMatrix);
                 Vector3 currentPos = item.Object.Position.Evaluate(context);
-                ApplyVector3Delta(item.Object.Position, localDelta, currentPos);
-                changed = true;
+                Vector3 posDelta = desiredPos - currentPos;
+                if (posDelta.LengthSquared() > 1e-10f)
+                {
+                    ApplyVector3Delta(item.Object.Position, posDelta, currentPos);
+                    changed = true;
+                }
             }
         }
         else if (mode == GizmoMode.Rotate)
         {
-            if (input.LengthSquared() < 1e-10f)
-                return false;
-
             Quaternion deltaLocal = Viewport3DTransformMath.EulerDegreesToQuaternion(input);
-            Quaternion worldDelta = SelectedGizmoSpace.Value == GizmoSpace.Local
+            Quaternion worldDelta = space == GizmoSpace.Local
                 ? Quaternion.Normalize(
                     Quaternion.Concatenate(
-                        Quaternion.Concatenate(Quaternion.Inverse(snapshot.GizmoOrientation), deltaLocal),
-                        snapshot.GizmoOrientation))
+                        Quaternion.Concatenate(Quaternion.Inverse(sessionSnapshot.GizmoOrientation), deltaLocal),
+                        sessionSnapshot.GizmoOrientation))
                 : deltaLocal;
 
-            foreach (SelectionTransformItem item in snapshot.Items)
+            foreach ((SelectionTransformItem item, Vector3 startPos, Vector3 startRot, _) in _gizmoHudSession.Targets)
             {
-                Vector3 startPos = item.Object.Position.Evaluate(context);
-                Vector3 startRot = item.Object.Rotation.Evaluate(context);
-                (Vector3 newPos, Vector3 newRot) = Viewport3DTransformMath.ApplyWorldRotationAroundPivot(
+                (Vector3 desiredPos, Vector3 desiredRot) = Viewport3DTransformMath.ApplyWorldRotationAroundPivot(
                     startPos,
                     startRot,
                     item.WorldPosition,
                     item.WorldOrientation,
                     item.InvParentWorldMatrix,
                     item.InvParentWorldRotation,
-                    snapshot.Pivot,
+                    sessionSnapshot.Pivot,
                     worldDelta);
 
-                Vector3 posDelta = newPos - startPos;
+                Vector3 currentPos = item.Object.Position.Evaluate(context);
+                Vector3 posDelta = desiredPos - currentPos;
                 if (posDelta.LengthSquared() > 1e-10f)
-                    ApplyVector3Delta(item.Object.Position, posDelta, startPos);
+                {
+                    ApplyVector3Delta(item.Object.Position, posDelta, currentPos);
+                    changed = true;
+                }
 
-                Vector3 rotDelta = newRot - startRot;
+                Vector3 currentRot = item.Object.Rotation.Evaluate(context);
+                Vector3 rotDelta = desiredRot - currentRot;
                 if (rotDelta.LengthSquared() > 1e-10f)
-                    ApplyVector3Delta(item.Object.Rotation, rotDelta, startRot);
-
-                changed = true;
+                {
+                    ApplyVector3Delta(item.Object.Rotation, rotDelta, currentRot);
+                    changed = true;
+                }
             }
         }
         else if (mode == GizmoMode.Scale)
@@ -476,43 +522,59 @@ public partial class PlayerViewModel
                 MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.X),
                 MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.Y),
                 MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.Z));
-            if ((multiplier - Vector3.One).LengthSquared() < 1e-10f)
-                return false;
 
-            foreach (SelectionTransformItem item in snapshot.Items)
+            foreach ((SelectionTransformItem item, Vector3 startPos, _, Vector3 startScale) in _gizmoHudSession.Targets)
             {
-                Vector3 startPos = item.Object.Position.Evaluate(context);
-                Vector3 startScale = item.Object.Scale.Evaluate(context);
-                (Vector3 newPos, Vector3 newScale) = Viewport3DTransformMath.ApplyScaleAroundPivot(
+                (Vector3 desiredPos, Vector3 desiredScale) = Viewport3DTransformMath.ApplyScaleAroundPivot(
                     startPos,
                     startScale,
                     item.WorldPosition,
                     item.InvParentWorldMatrix,
-                    snapshot.Pivot,
-                    snapshot.GizmoOrientation,
+                    sessionSnapshot.Pivot,
+                    sessionSnapshot.GizmoOrientation,
                     multiplier,
                     scalePivotOffset: true);
 
-                Vector3 posDelta = newPos - startPos;
+                Vector3 currentPos = item.Object.Position.Evaluate(context);
+                Vector3 posDelta = desiredPos - currentPos;
                 if (posDelta.LengthSquared() > 1e-10f)
-                    ApplyVector3Delta(item.Object.Position, posDelta, startPos);
+                {
+                    ApplyVector3Delta(item.Object.Position, posDelta, currentPos);
+                    changed = true;
+                }
 
-                Vector3 scaleDelta = newScale - startScale;
+                Vector3 currentScale = item.Object.Scale.Evaluate(context);
+                Vector3 scaleDelta = desiredScale - currentScale;
                 if (scaleDelta.LengthSquared() > 1e-10f)
-                    ApplyVector3Delta(item.Object.Scale, scaleDelta, startScale);
-
-                changed = true;
+                {
+                    ApplyVector3Delta(item.Object.Scale, scaleDelta, currentScale);
+                    changed = true;
+                }
             }
         }
 
         if (changed)
-        {
-            EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
-            RefreshGizmoHud();
-        }
+            _gizmoHudSessionMutated = true;
 
         return changed;
     }
+
+    public bool ConfirmGizmoHudValues(float x, float y, float z, Func<Scene3D, bool>? refusesEdit = null)
+    {
+        PreviewGizmoHudValues(x, y, z, refusesEdit);
+        bool committed = _gizmoHudSessionMutated;
+        ResetGizmoHudSession();
+        if (committed)
+        {
+            EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
+        }
+
+        RefreshGizmoHud();
+        return committed;
+    }
+
+    public bool ApplyGizmoHudValues(float x, float y, float z, Func<Scene3D, bool>? refusesEdit = null)
+        => ConfirmGizmoHudValues(x, y, z, refusesEdit);
 
     public bool FrameSelected3D(Func<Scene3D, bool>? refusesEdit = null)
     {
@@ -904,6 +966,14 @@ public partial class PlayerViewModel
         Quaternion GizmoOrientation,
         List<SelectionTransformItem> Items);
 
+    private sealed record GizmoHudEditSession(
+        Scene3D Scene,
+        GizmoMode Mode,
+        GizmoSpace Space,
+        RenderSelectionSnapshot? MultiSnapshot,
+        List<(SelectionTransformItem Item, Vector3 StartPos, Vector3 StartRot, Vector3 StartScale)> Targets,
+        bool IsSingleObject);
+
     private RenderSelectionSnapshot BuildFallbackSelectionSnapshot(Scene3D scene, CompositionContext context)
     {
         var selectedSet = new HashSet<Object3D>(_selected3DObjects, ReferenceEqualityComparer.Instance);
@@ -919,6 +989,7 @@ public partial class PlayerViewModel
                 Vector3 localPos = obj.Position.Evaluate(context);
                 Vector3 localRotDeg = obj.Rotation.Evaluate(context);
                 Vector3 localScale = obj.Scale.Evaluate(context);
+                Quaternion localRot = Viewport3DTransformMath.EulerDegreesToQuaternion(localRotDeg);
                 Matrix4x4 localMat =
                     Matrix4x4.CreateScale(localScale)
                     * Matrix4x4.CreateFromYawPitchRoll(
@@ -927,7 +998,8 @@ public partial class PlayerViewModel
                         MathUtilities.Deg2Rad(localRotDeg.Z))
                     * Matrix4x4.CreateTranslation(localPos);
                 Matrix4x4 worldMat = localMat * parentWorld;
-                Quaternion worldRot = Renderer3D.GetRotation(worldMat);
+                Quaternion parentRot = Renderer3D.GetRotation(parentWorld);
+                Quaternion worldRot = Quaternion.Normalize(Quaternion.Concatenate(localRot, parentRot));
                 Vector3 worldPos = Vector3.Transform(localPos, parentWorld);
 
                 bool isSelected = selectedSet.Contains(obj);
@@ -941,7 +1013,6 @@ public partial class PlayerViewModel
                 {
                     if (!Matrix4x4.Invert(parentWorld, out Matrix4x4 invParentMat))
                         invParentMat = Matrix4x4.Identity;
-                    Quaternion parentRot = Renderer3D.GetRotation(parentWorld);
                     Quaternion invParentRot = Quaternion.Inverse(parentRot);
                     items.Add(new SelectionTransformItem(obj, worldPos, worldRot, invParentMat, invParentRot));
                     sum += worldPos;

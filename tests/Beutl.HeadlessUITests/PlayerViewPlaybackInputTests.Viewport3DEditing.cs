@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Beutl.Configuration;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
@@ -241,13 +243,15 @@ public partial class PlayerViewPlaybackInputTests
             await PreparePreview(view, window);
             editor.Player.SelectPreviewTool(PreviewTool.Camera3D);
             editor.Player.Set3DSelection(scene, [cube], primary: cube);
+            await PreparePreview(view, window);
 
-            TextBox xBox = view.FindControl<TextBox>("gizmoHudXBox")!;
-            TextBox yBox = view.FindControl<TextBox>("gizmoHudYBox")!;
+            Vector3Editor<float> editorControl = view.FindControl<Vector3Editor<float>>("gizmoHudEditor")!;
+            TextBox xBox = editorControl.GetVisualDescendants().OfType<TextBox>().First(static tb => tb.Name == "PART_InnerFirstTextBox");
+            TextBox yBox = editorControl.GetVisualDescendants().OfType<TextBox>().First(static tb => tb.Name == "PART_InnerSecondTextBox");
 
             // Focus and blur X without editing: precision is preserved and no undo entry is created.
             xBox.Focus();
-            view.Focus();
+            yBox.Focus();
             Assert.Multiple(() =>
             {
                 Assert.That(cube.Position.Value.X, Is.EqualTo(12.3456f).Within(1e-5f));
@@ -256,7 +260,6 @@ public partial class PlayerViewPlaybackInputTests
             });
 
             // Edit only Y and press Enter: X and Z keep their full unrounded values.
-            yBox.Focus();
             yBox.Text = "55";
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Multiple(() =>

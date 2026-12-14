@@ -12,6 +12,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:models="using:Beutl.Models"
              xmlns:pathEditor="using:Beutl.Editor.Components.PathEditorTab.Views"
+             xmlns:pe="using:Beutl.Controls.PropertyEditors"
              xmlns:scaleConverters="using:Beutl.Editor.Components.Converters"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:vm="using:Beutl.ViewModels"
@@ -612,54 +613,19 @@
                         <Border Width="1"
                                 Margin="0,2"
                                 Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock VerticalAlignment="Center"
-                                       FontSize="11"
-                                       FontWeight="Bold"
-                                       Foreground="#E5484D"
-                                       Text="X" />
-                            <TextBox Name="gizmoHudXBox"
-                                     Width="68"
-                                     MinHeight="24"
-                                     Padding="5,2"
-                                     VerticalContentAlignment="Center"
-                                     FontSize="12"
-                                     AutomationProperties.Name="X"
-                                     KeyDown="OnGizmoHudKeyDown"
-                                     LostFocus="OnGizmoHudLostFocus" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock VerticalAlignment="Center"
-                                       FontSize="11"
-                                       FontWeight="Bold"
-                                       Foreground="#30A46C"
-                                       Text="Y" />
-                            <TextBox Name="gizmoHudYBox"
-                                     Width="68"
-                                     MinHeight="24"
-                                     Padding="5,2"
-                                     VerticalContentAlignment="Center"
-                                     FontSize="12"
-                                     AutomationProperties.Name="Y"
-                                     KeyDown="OnGizmoHudKeyDown"
-                                     LostFocus="OnGizmoHudLostFocus" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock VerticalAlignment="Center"
-                                       FontSize="11"
-                                       FontWeight="Bold"
-                                       Foreground="#3B82F6"
-                                       Text="Z" />
-                            <TextBox Name="gizmoHudZBox"
-                                     Width="68"
-                                     MinHeight="24"
-                                     Padding="5,2"
-                                     VerticalContentAlignment="Center"
-                                     FontSize="12"
-                                     AutomationProperties.Name="Z"
-                                     KeyDown="OnGizmoHudKeyDown"
-                                     LostFocus="OnGizmoHudLostFocus" />
-                        </StackPanel>
+                        <pe:Vector3Editor x:Name="gizmoHudEditor"
+                                          x:TypeArguments="x:Single"
+                                          Width="270"
+                                          VerticalAlignment="Center"
+                                          FirstHeader="X"
+                                          LargeChange="10"
+                                          NumberFormat="0.###"
+                                          SecondHeader="Y"
+                                          SmallChange="1"
+                                          Theme="{StaticResource HeaderlessVector3EditorTheme}"
+                                          ThirdHeader="Z"
+                                          ValueChanged="OnGizmoHudValueChanged"
+                                          ValueConfirmed="OnGizmoHudValueConfirmed" />
                         <TextBlock VerticalAlignment="Center"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
