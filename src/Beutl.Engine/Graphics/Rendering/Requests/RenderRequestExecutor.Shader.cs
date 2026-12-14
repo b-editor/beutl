@@ -88,6 +88,13 @@ internal sealed partial class RenderRequestExecutor
                                 ReleaseUnpublished(shaderInput);
                         }
 
+                        if (_depthRequiredFragments.Contains(fragment)
+                            && description.Kind == ShaderDescriptionKind.CurrentPixel
+                            && input.Depth is not null)
+                        {
+                            output.AttachDepthCopy(input.Depth);
+                        }
+
                         results.Add(output);
                         succeeded = true;
                     }

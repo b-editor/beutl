@@ -3020,4 +3020,109 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>Отскок · плавное ускорение и замедление</value>
   </data>
+  <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
+    <value>Глубина резкости</value>
+  </data>
+  <data name="PerspectiveCamera_FocusMode" xml:space="preserve">
+    <value>Режим фокуса</value>
+  </data>
+  <data name="CameraFocusMode_Target" xml:space="preserve">
+    <value>Цель</value>
+  </data>
+  <data name="CameraFocusMode_Distance" xml:space="preserve">
+    <value>Расстояние</value>
+  </data>
+  <data name="PerspectiveCamera_FocusDistance" xml:space="preserve">
+    <value>Дистанция фокусировки</value>
+  </data>
+  <data name="PerspectiveCamera_FocusRange" xml:space="preserve">
+    <value>Диапазон фокусировки</value>
+  </data>
+  <data name="PerspectiveCamera_BlurRadius" xml:space="preserve">
+    <value>Радиус размытия</value>
+  </data>
+  <data name="Bokeh_DepthOfField" xml:space="preserve">
+    <value>Глубина резкости</value>
+  </data>
+  <data name="Bokeh_DepthMode" xml:space="preserve">
+    <value>Режим глубины</value>
+  </data>
+  <data name="BokehDepthMode_Off" xml:space="preserve">
+    <value>Выкл.</value>
+  </data>
+  <data name="BokehDepthMode_SceneDepth" xml:space="preserve">
+    <value>Глубина 3D-сцены</value>
+  </data>
+  <data name="Bokeh_FocusMode" xml:space="preserve">
+    <value>Режим фокуса</value>
+  </data>
+  <data name="BokehFocusMode_Camera" xml:space="preserve">
+    <value>Камера</value>
+  </data>
+  <data name="BokehFocusMode_Manual" xml:space="preserve">
+    <value>Вручную</value>
+  </data>
+  <data name="Bloom_Depth" xml:space="preserve">
+    <value>Глубина</value>
+  </data>
+  <data name="Bloom_UseDepth" xml:space="preserve">
+    <value>Использовать глубину</value>
+  </data>
+  <data name="Bloom_DepthNear" xml:space="preserve">
+    <value>Ближнее расстояние</value>
+  </data>
+  <data name="Bloom_DepthFar" xml:space="preserve">
+    <value>Дальнее расстояние</value>
+  </data>
+  <data name="Bloom_DepthFalloff" xml:space="preserve">
+    <value>Спад глубины</value>
+  </data>
+  <data name="Bloom_InvertDepth" xml:space="preserve">
+    <value>Инвертировать глубину</value>
+  </data>
+  <data name="DepthMask" xml:space="preserve">
+    <value>Маска глубины</value>
+  </data>
+  <data name="DepthMask_LibraryDescription" xml:space="preserve">
+    <value>Маскирует 3D-сцену по расстоянию до камеры или выводит нормализованную карту глубины.</value>
+  </data>
+  <data name="DepthMask_NearDistance" xml:space="preserve">
+    <value>Ближнее расстояние</value>
+  </data>
+  <data name="DepthMask_FarDistance" xml:space="preserve">
+    <value>Дальнее расстояние</value>
+  </data>
+  <data name="DepthMask_Feather" xml:space="preserve">
+    <value>Растушевка</value>
+  </data>
+  <data name="DepthMask_Invert" xml:space="preserve">
+    <value>Инверсия</value>
+  </data>
+  <data name="DepthMask_OutputMode" xml:space="preserve">
+    <value>Режим вывода</value>
+  </data>
+  <data name="DepthMaskOutputMode_Mask" xml:space="preserve">
+    <value>Маска</value>
+  </data>
+  <data name="DepthMaskOutputMode_DepthMap" xml:space="preserve">
+    <value>Карта глубины</value>
+  </data>
+  <data name="DisplacementMapEffect_MapSource" xml:space="preserve">
+    <value>Источник карты</value>
+  </data>
+  <data name="DisplacementMapSource_Brush" xml:space="preserve">
+    <value>Кисть</value>
+  </data>
+  <data name="DisplacementMapSource_SceneDepth" xml:space="preserve">
+    <value>Глубина 3D-сцены</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthNear" xml:space="preserve">
+    <value>Ближняя глубина</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthFar" xml:space="preserve">
+    <value>Дальняя глубина</value>
+  </data>
+  <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
+    <value>Инвертировать глубину</value>
+  </data>
 </root>

@@ -30,7 +30,8 @@ internal sealed partial class RenderCacheResolver
         RegionAnalysis regions,
         IReadOnlyList<RenderFragmentReference> roots,
         RenderCacheResolutionContext context,
-        IRenderCacheLookup? lookup)
+        IRenderCacheLookup? lookup,
+        IReadOnlySet<RenderFragmentReference>? depthRequiredFragments = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(graph);
@@ -59,7 +60,7 @@ internal sealed partial class RenderCacheResolver
         }
 
         var index = new ResolverIndex(graph);
-        var lookupMemo = new LookupMemo(lookup);
+        var lookupMemo = new LookupMemo(lookup, depthRequiredFragments, graph);
         var planningBoundaries = new HashSet<RenderFragmentReference>(
             ReferenceEqualityComparer.Instance);
         RenderMaterializationDemandResolution? uncachedDemandResolution = null;
@@ -536,7 +537,10 @@ internal sealed partial class RenderCacheResolver
         Dictionary<RenderCacheCandidateId, HashSet<RenderCacheCandidateId>> Descendants,
         RenderCacheCandidate[] ParentFirst);
 
-    private sealed class LookupMemo(IRenderCacheLookup? lookup)
+    private sealed class LookupMemo(
+        IRenderCacheLookup? lookup,
+        IReadOnlySet<RenderFragmentReference>? depthRequiredFragments,
+        RecordedRenderGraph graph)
     {
         private readonly Dictionary<RenderCacheCandidateId,
             Dictionary<RenderOutputCacheIdentity, RenderCacheEntry?>> _entries = [];
@@ -567,6 +571,19 @@ internal sealed partial class RenderCacheResolver
             bool found = lookup.TryGet(candidate, identity, out RenderCacheEntry? candidateEntry)
                          && candidateEntry is not null
                          && candidateEntry.Identity.Equals(identity);
+            if (found
+                && depthRequiredFragments is { Count: > 0 }
+                && candidateEntry!.Payload is Cache.RenderNodeCachedOutput cachedOutput)
+            {
+                int fragIdx = checked((int)candidate.FragmentId.Value - 1);
+                if ((uint)fragIdx < (uint)graph.Fragments.Length
+                    && depthRequiredFragments.Contains(graph.Fragments[fragIdx])
+                    && cachedOutput.Values.Any(static v => v.Depth is null))
+                {
+                    found = false;
+                }
+            }
+
             entry = found ? candidateEntry : null;
             candidates.Add(identity, entry);
             return found;

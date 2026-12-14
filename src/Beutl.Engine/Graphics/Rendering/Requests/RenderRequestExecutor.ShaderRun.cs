@@ -94,6 +94,9 @@ internal sealed partial class RenderRequestExecutor
                         ReleaseUnpublished(shaderInput);
                 }
 
+                if (_depthRequiredFragments.Contains(outputFragment) && input.Depth is not null)
+                    output.AttachDepthCopy(input.Depth);
+
                 succeeded = true;
                 return [output];
             }

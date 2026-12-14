@@ -94,13 +94,33 @@ internal sealed partial class RenderRequestExecutor
                                 new(aligned.CompleteBounds, aligned.RasterBounds, aligned.DeviceBounds.Size, aligned.EffectiveScale.Value, referenceBounds));
                         }
 
+                        (ITexture2D Texture, ShaderImageFrame Frame)? sceneDepth = null;
+                        if (graph.UsesSceneDepth)
+                        {
+                            if (input.Depth is { } depthSnapshot)
+                            {
+                                depthSnapshot.Texture.PrepareForSampling();
+                                sceneDepth = (depthSnapshot.Texture, depthSnapshot.Frame);
+                            }
+                            else
+                            {
+                                IGraphicsContext? gfx = GraphicsContextFactory.SharedContext;
+                                if (gfx is not null)
+                                {
+                                    ITexture2D zeroDepth = DepthTransformPasses.GetFallbackZeroDepth(gfx);
+                                    sceneDepth = (zeroDepth, new ShaderImageFrame(
+                                        sourceValue.CompleteBounds, sourceValue.RasterBounds, new PixelSize(1, 1), 1f));
+                                }
+                            }
+                        }
+
                         ShaderGraphExecutionStatistics execution;
                         try
                         {
                             execution = ShaderGraphExecutor.Execute(graph, source,
                                 new(sourceValue.CompleteBounds, sourceValue.RasterBounds, sourceValue.DeviceBounds.Size, sourceValue.EffectiveScale.Value, referenceBounds),
                                 destination, density, _activeDeviceGridOffset, AcquireShaderGraphProgram, required,
-                                _programCaches.ShaderGraphImages, externalImages);
+                                _programCaches.ShaderGraphImages, externalImages, sceneDepth);
                             graph.ExecutionObserver?.Invoke(null);
                         }
                         catch (Exception ex) when (graph.ExecutionObserver is { } observer)
@@ -108,6 +128,9 @@ internal sealed partial class RenderRequestExecutor
                             observer(ex);
                             continue;
                         }
+
+                        if (_depthRequiredFragments.Contains(fragment) && graph.PreservesDepth && input.Depth is not null)
+                            output.AttachDepthCopy(input.Depth);
 
                         _programCacheHits += execution.ProgramCacheHits;
                         _shaderRunExecutions++;

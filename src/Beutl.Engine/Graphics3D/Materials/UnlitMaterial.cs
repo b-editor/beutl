@@ -63,6 +63,10 @@ public sealed partial class UnlitMaterial : Material3D
 
         private TextureSource.Resource? EffectiveColorMap => ContentMap ?? ColorMap;
 
+        internal TextureSource.Resource? ExportColorMap => EffectiveColorMap;
+
+        internal float ExportAlphaMultiplier => AlphaMode == Materials.AlphaMode.Opaque ? 1f : (Color.A / 255f) * Opacity;
+
         public override bool IsTransparent => true;
 
         protected internal override bool IsDoubleSided => ContentMap != null;

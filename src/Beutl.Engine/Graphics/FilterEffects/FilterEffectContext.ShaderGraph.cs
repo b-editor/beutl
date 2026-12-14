@@ -17,6 +17,8 @@ public sealed partial class FilterEffectContext
         ArgumentNullException.ThrowIfNull(description);
         if (description.ExternalImageCount > 0)
             throw new ArgumentException("A filter effect has no pictures to give a graph's external images.", nameof(description));
+        if (!description.PreservesDepth)
+            _depthMetadata = null;
         AppendDescription(new FEItem_ShaderGraph(description));
     }
 }

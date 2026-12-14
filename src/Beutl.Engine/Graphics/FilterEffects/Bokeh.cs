@@ -1,7 +1,9 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Numerics;
 using Beutl.Engine;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
+using Beutl.Graphics3D.Camera;
 using Beutl.Language;
 
 namespace Beutl.Graphics.Effects;
@@ -45,45 +47,66 @@ public sealed partial class Bokeh : FilterEffect
         ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<BokehQuality> Quality { get; } = Property.CreateExpression(BokehQuality.Medium);
 
+    [Display(Name = nameof(GraphicsStrings.Bokeh_DepthMode), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
+    public IExpressionProperty<BokehDepthMode> DepthMode { get; } = Property.CreateExpression(BokehDepthMode.Off);
+
+    [Display(Name = nameof(GraphicsStrings.Bokeh_FocusMode), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
+    public IExpressionProperty<BokehFocusMode> FocusMode { get; } = Property.CreateExpression(BokehFocusMode.Camera);
+
+    [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_FocusDistance), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
+    [Range(0.001f, float.MaxValue), NumberStep(10, 1)]
+    public IExpressionProperty<float> FocusDistance { get; } = Property.CreateAnimatable(Camera3D.DefaultDistance);
+
+    [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_FocusRange), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
+    [Range(0f, float.MaxValue), NumberStep(10, 1)]
+    public IExpressionProperty<float> FocusRange { get; } = Property.CreateAnimatable(0f);
+
+    // Rings around the middle, the last one on the outline of the shape. X and Y are where a sample is for a radius
+    // of 1, and Z is its weight: its share of the area around its ring, half of which lies outside for the last one.
+    internal static Vector4[] CreateSamples(BokehShape shape, int polygonSides, float rotation, int rings)
+    {
+        int clampedSides = Math.Clamp(polygonSides, 3, 12);
+        var samples = new List<Vector4> { new(0, 0, 1 / 3f, 0) };
+        float corner = rotation * (MathF.PI / 180) - MathF.PI / 2;
+        float sector = MathF.Tau / clampedSides;
+        for (int ring = 1; ring <= rings; ring++)
+        {
+            float distance = ring / (float)rings;
+            // About six more on each ring keeps them about as far apart along a ring as across the rings.
+            int perSide = shape == BokehShape.Polygon ? Math.Max(1, (int)MathF.Round(6f * ring / clampedSides)) : 6 * ring;
+            int sides = shape == BokehShape.Polygon ? clampedSides : 1;
+            int count = sides * perSide;
+            float weight = (ring == rings ? ring : 2 * ring) / (float)count;
+            for (int side = 0; side < sides; side++)
+            {
+                float angle = corner + side * sector;
+                var from = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                var to = new Vector2(MathF.Cos(angle + sector), MathF.Sin(angle + sector));
+                for (int i = 0; i < perSide; i++)
+                {
+                    float along = i / (float)perSide;
+                    Vector2 position = shape == BokehShape.Polygon
+                        ? Vector2.Lerp(from, to, along)
+                        : new Vector2(MathF.Cos(corner + along * MathF.Tau), MathF.Sin(corner + along * MathF.Tau));
+                    position *= distance;
+                    samples.Add(new Vector4(position, weight, 0));
+                }
+            }
+        }
+
+        return [.. samples];
+    }
+
     private readonly record struct EffectData(
         float Radius, BokehShape Shape, int Sides, float Rotation, float Highlight, BokehQuality Quality, float Density)
     {
         public int Rings => Quality switch { BokehQuality.Low => 3, BokehQuality.High => 8, _ => 5 };
 
-        // Rings around the middle, the last one on the outline of the shape. X and Y are where a sample is for a radius
-        // of 1, and Z is its weight: its share of the area around its ring, half of which lies outside for the last one.
-        public Vector4[] CreateSamples(int rings)
-        {
-            var samples = new List<Vector4> { new(0, 0, 1 / 3f, 0) };
-            float corner = Rotation * (MathF.PI / 180) - MathF.PI / 2;
-            float sector = MathF.Tau / Sides;
-            for (int ring = 1; ring <= rings; ring++)
-            {
-                float distance = ring / (float)rings;
-                // About six more on each ring keeps them about as far apart along a ring as across the rings.
-                int perSide = Shape == BokehShape.Polygon ? Math.Max(1, (int)MathF.Round(6f * ring / Sides)) : 6 * ring;
-                int sides = Shape == BokehShape.Polygon ? Sides : 1;
-                int count = sides * perSide;
-                float weight = (ring == rings ? ring : 2 * ring) / (float)count;
-                for (int side = 0; side < sides; side++)
-                {
-                    float angle = corner + side * sector;
-                    var from = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-                    var to = new Vector2(MathF.Cos(angle + sector), MathF.Sin(angle + sector));
-                    for (int i = 0; i < perSide; i++)
-                    {
-                        float along = i / (float)perSide;
-                        Vector2 position = Shape == BokehShape.Polygon
-                            ? Vector2.Lerp(from, to, along)
-                            : new Vector2(MathF.Cos(corner + along * MathF.Tau), MathF.Sin(corner + along * MathF.Tau));
-                        position *= distance;
-                        samples.Add(new Vector4(position, weight, 0));
-                    }
-                }
-            }
-
-            return [.. samples];
-        }
+        public Vector4[] CreateSamples(int rings) => Bokeh.CreateSamples(Shape, Sides, Rotation, rings);
     }
 
     public new partial class Resource
@@ -95,6 +118,28 @@ public sealed partial class Bokeh : FilterEffect
 
             // How many samples it takes depends on the pixels they land on. Without one density, count logical units.
             float density = context.TryGetWorkingScale(out float workingScale) ? workingScale : 1;
+            if (DepthMode == BokehDepthMode.SceneDepth && context.TryGetDepthMetadata(out SceneDepthMetadata depthMeta))
+            {
+                float focusDist = FocusMode == BokehFocusMode.Camera
+                    ? depthMeta.FocusDistance
+                    : (float.IsFinite(FocusDistance) && FocusDistance > 0f ? FocusDistance : depthMeta.FocusDistance);
+                float focusRange = float.IsFinite(FocusRange) && FocusRange > 0f ? FocusRange : 0f;
+                context.ShaderGraph(DepthOfFieldGraph.Build(new DepthOfFieldParameters(
+                    Radius,
+                    focusDist,
+                    focusRange,
+                    depthMeta.IsOrthographic,
+                    Shape,
+                    Sides,
+                    Rotation,
+                    Highlight / 100f,
+                    Quality,
+                    density,
+                    ClampToBounds: false,
+                    PreserveDepth: true)));
+                return;
+            }
+
             var data = new EffectData(Radius, Shape, Sides, Rotation, Highlight / 100, Quality, density);
             context.ShaderGraph(data, static (graph, values) =>
             {

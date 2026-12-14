@@ -131,8 +131,11 @@ public sealed class ShaderImage : ShaderResource
     /// <summary>The position among the pictures a render supplies besides the source, or -1.</summary>
     internal int ExternalIndex { get; init; } = -1;
 
+    /// <summary>Whether a render supplies the linear scene depth (<see cref="TextureFormat.R32Float"/>) for this image.</summary>
+    internal bool IsSceneDepth { get; init; }
+
     /// <summary>Whether a render supplies this image, so it has the source's position and no pass may write it.</summary>
-    internal bool IsInput => Id == 0 || ExternalIndex >= 0;
+    internal bool IsInput => Id == 0 || ExternalIndex >= 0 || IsSceneDepth;
     internal bool IsAttachment => Kind == ImageKind.Image2D && MipLevels == 1;
     internal bool IsPlanar => IsAttachment && !IsView;
     internal IEnumerable<(int Image, int Mip, int Layer, int Aspect)> Subresources

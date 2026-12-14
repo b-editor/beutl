@@ -3020,4 +3020,109 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>Bounce · Ease in-out</value>
   </data>
+  <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
+    <value>Độ sâu trường ảnh</value>
+  </data>
+  <data name="PerspectiveCamera_FocusMode" xml:space="preserve">
+    <value>Chế độ lấy nét</value>
+  </data>
+  <data name="CameraFocusMode_Target" xml:space="preserve">
+    <value>Đích</value>
+  </data>
+  <data name="CameraFocusMode_Distance" xml:space="preserve">
+    <value>Khoảng cách</value>
+  </data>
+  <data name="PerspectiveCamera_FocusDistance" xml:space="preserve">
+    <value>Khoảng cách lấy nét</value>
+  </data>
+  <data name="PerspectiveCamera_FocusRange" xml:space="preserve">
+    <value>Phạm vi lấy nét</value>
+  </data>
+  <data name="PerspectiveCamera_BlurRadius" xml:space="preserve">
+    <value>Bán kính làm mờ</value>
+  </data>
+  <data name="Bokeh_DepthOfField" xml:space="preserve">
+    <value>Độ sâu trường ảnh</value>
+  </data>
+  <data name="Bokeh_DepthMode" xml:space="preserve">
+    <value>Chế độ độ sâu</value>
+  </data>
+  <data name="BokehDepthMode_Off" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="BokehDepthMode_SceneDepth" xml:space="preserve">
+    <value>Độ sâu cảnh 3D</value>
+  </data>
+  <data name="Bokeh_FocusMode" xml:space="preserve">
+    <value>Chế độ lấy nét</value>
+  </data>
+  <data name="BokehFocusMode_Camera" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="BokehFocusMode_Manual" xml:space="preserve">
+    <value>Thủ công</value>
+  </data>
+  <data name="Bloom_Depth" xml:space="preserve">
+    <value>Độ sâu</value>
+  </data>
+  <data name="Bloom_UseDepth" xml:space="preserve">
+    <value>Dùng độ sâu</value>
+  </data>
+  <data name="Bloom_DepthNear" xml:space="preserve">
+    <value>Khoảng cách gần</value>
+  </data>
+  <data name="Bloom_DepthFar" xml:space="preserve">
+    <value>Khoảng cách xa</value>
+  </data>
+  <data name="Bloom_DepthFalloff" xml:space="preserve">
+    <value>Suy giảm độ sâu</value>
+  </data>
+  <data name="Bloom_InvertDepth" xml:space="preserve">
+    <value>Đảo ngược độ sâu</value>
+  </data>
+  <data name="DepthMask" xml:space="preserve">
+    <value>Mặt nạ độ sâu</value>
+  </data>
+  <data name="DepthMask_LibraryDescription" xml:space="preserve">
+    <value>Tạo mặt nạ cho cảnh 3D theo khoảng cách camera hoặc xuất bản đồ độ sâu chuẩn hóa.</value>
+  </data>
+  <data name="DepthMask_NearDistance" xml:space="preserve">
+    <value>Khoảng cách gần</value>
+  </data>
+  <data name="DepthMask_FarDistance" xml:space="preserve">
+    <value>Khoảng cách xa</value>
+  </data>
+  <data name="DepthMask_Feather" xml:space="preserve">
+    <value>Làm mềm viền</value>
+  </data>
+  <data name="DepthMask_Invert" xml:space="preserve">
+    <value>Đảo ngược</value>
+  </data>
+  <data name="DepthMask_OutputMode" xml:space="preserve">
+    <value>Chế độ đầu ra</value>
+  </data>
+  <data name="DepthMaskOutputMode_Mask" xml:space="preserve">
+    <value>Mặt nạ</value>
+  </data>
+  <data name="DepthMaskOutputMode_DepthMap" xml:space="preserve">
+    <value>Bản đồ độ sâu</value>
+  </data>
+  <data name="DisplacementMapEffect_MapSource" xml:space="preserve">
+    <value>Nguồn bản đồ</value>
+  </data>
+  <data name="DisplacementMapSource_Brush" xml:space="preserve">
+    <value>Cọ</value>
+  </data>
+  <data name="DisplacementMapSource_SceneDepth" xml:space="preserve">
+    <value>Độ sâu cảnh 3D</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthNear" xml:space="preserve">
+    <value>Độ sâu gần</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthFar" xml:space="preserve">
+    <value>Độ sâu xa</value>
+  </data>
+  <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
+    <value>Đảo ngược độ sâu</value>
+  </data>
 </root>

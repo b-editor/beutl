@@ -3016,4 +3016,109 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>バウンス · イーズインアウト</value>
   </data>
+  <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
+    <value>被写界深度</value>
+  </data>
+  <data name="PerspectiveCamera_FocusMode" xml:space="preserve">
+    <value>フォーカスモード</value>
+  </data>
+  <data name="CameraFocusMode_Target" xml:space="preserve">
+    <value>ターゲット</value>
+  </data>
+  <data name="CameraFocusMode_Distance" xml:space="preserve">
+    <value>距離</value>
+  </data>
+  <data name="PerspectiveCamera_FocusDistance" xml:space="preserve">
+    <value>フォーカス距離</value>
+  </data>
+  <data name="PerspectiveCamera_FocusRange" xml:space="preserve">
+    <value>合焦範囲</value>
+  </data>
+  <data name="PerspectiveCamera_BlurRadius" xml:space="preserve">
+    <value>ぼかし半径</value>
+  </data>
+  <data name="Bokeh_DepthOfField" xml:space="preserve">
+    <value>被写界深度</value>
+  </data>
+  <data name="Bokeh_DepthMode" xml:space="preserve">
+    <value>深度モード</value>
+  </data>
+  <data name="BokehDepthMode_Off" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="BokehDepthMode_SceneDepth" xml:space="preserve">
+    <value>3Dシーン深度</value>
+  </data>
+  <data name="Bokeh_FocusMode" xml:space="preserve">
+    <value>フォーカスモード</value>
+  </data>
+  <data name="BokehFocusMode_Camera" xml:space="preserve">
+    <value>カメラ</value>
+  </data>
+  <data name="BokehFocusMode_Manual" xml:space="preserve">
+    <value>手動</value>
+  </data>
+  <data name="Bloom_Depth" xml:space="preserve">
+    <value>深度</value>
+  </data>
+  <data name="Bloom_UseDepth" xml:space="preserve">
+    <value>深度を使用</value>
+  </data>
+  <data name="Bloom_DepthNear" xml:space="preserve">
+    <value>近距離</value>
+  </data>
+  <data name="Bloom_DepthFar" xml:space="preserve">
+    <value>遠距離</value>
+  </data>
+  <data name="Bloom_DepthFalloff" xml:space="preserve">
+    <value>深度フェード</value>
+  </data>
+  <data name="Bloom_InvertDepth" xml:space="preserve">
+    <value>深度を反転</value>
+  </data>
+  <data name="DepthMask" xml:space="preserve">
+    <value>深度マスク</value>
+  </data>
+  <data name="DepthMask_LibraryDescription" xml:space="preserve">
+    <value>3Dシーンをカメラからの距離でマスク、または正規化された深度マップを出力します。</value>
+  </data>
+  <data name="DepthMask_NearDistance" xml:space="preserve">
+    <value>近距離</value>
+  </data>
+  <data name="DepthMask_FarDistance" xml:space="preserve">
+    <value>遠距離</value>
+  </data>
+  <data name="DepthMask_Feather" xml:space="preserve">
+    <value>境界のぼかし</value>
+  </data>
+  <data name="DepthMask_Invert" xml:space="preserve">
+    <value>反転</value>
+  </data>
+  <data name="DepthMask_OutputMode" xml:space="preserve">
+    <value>出力モード</value>
+  </data>
+  <data name="DepthMaskOutputMode_Mask" xml:space="preserve">
+    <value>マスク</value>
+  </data>
+  <data name="DepthMaskOutputMode_DepthMap" xml:space="preserve">
+    <value>深度マップ</value>
+  </data>
+  <data name="DisplacementMapEffect_MapSource" xml:space="preserve">
+    <value>マップソース</value>
+  </data>
+  <data name="DisplacementMapSource_Brush" xml:space="preserve">
+    <value>ブラシ</value>
+  </data>
+  <data name="DisplacementMapSource_SceneDepth" xml:space="preserve">
+    <value>3Dシーン深度</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthNear" xml:space="preserve">
+    <value>深度(近)</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthFar" xml:space="preserve">
+    <value>深度(遠)</value>
+  </data>
+  <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
+    <value>深度を反転</value>
+  </data>
 </root>

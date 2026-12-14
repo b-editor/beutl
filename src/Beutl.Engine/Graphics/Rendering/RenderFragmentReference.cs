@@ -58,6 +58,8 @@ internal sealed class RenderFragmentReference
             || boundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain
             || Inputs.Any(static input => input.HasSymbolicBoundsDependency);
         Payload = payload;
+        DepthMetadata = ComputeDepthMetadata();
+        RequestsDepth = ComputeRequestsDepth();
         PotentiallyWritesTarget = ComputePotentiallyWritesTarget();
         HasSymbolicTargetWrite = ComputeHasSymbolicTargetWrite();
         ClearsTarget = ComputeClearsTarget();
@@ -120,6 +122,10 @@ internal sealed class RenderFragmentReference
             : Inputs;
 
     public object? Payload { get; private set; }
+
+    public SceneDepthMetadata? DepthMetadata { get; }
+
+    public bool RequestsDepth { get; }
 
     public RenderFragmentId? Id { get; private set; }
 
@@ -241,6 +247,48 @@ internal sealed class RenderFragmentReference
         RenderFragmentKind.Layer or RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture => false,
         _ => Inputs.Any(static input => input.ClearsTarget),
     };
+
+    private SceneDepthMetadata? ComputeDepthMetadata()
+    {
+        switch (Kind)
+        {
+            case RenderFragmentKind.OpaqueSource:
+                return Payload is OpaqueRenderFragmentPayload opaque ? opaque.Description.DepthMetadata : null;
+            case RenderFragmentKind.ContributeValues:
+            case RenderFragmentKind.Opacity:
+            case RenderFragmentKind.OpacityMask:
+            case RenderFragmentKind.Blend:
+                return Inputs.Length > 0 ? Inputs[0].DepthMetadata : null;
+            case RenderFragmentKind.Shader:
+                return Payload is ShaderRenderFragmentPayload { Description.Kind: Shaders.ShaderDescriptionKind.CurrentPixel }
+                    && Inputs.Length > 0
+                    ? Inputs[0].DepthMetadata
+                    : null;
+            case RenderFragmentKind.ShaderGraph:
+                return Payload is ShaderGraphRenderFragmentPayload { Description.PreservesDepth: true }
+                    && Inputs.Length > 0
+                    ? Inputs[0].DepthMetadata
+                    : null;
+            case RenderFragmentKind.TargetScope:
+                return Payload is TargetScopeRenderFragmentPayload { Description.IsValueReplayMap: true }
+                    && Inputs.Length > 0
+                    ? Inputs[0].DepthMetadata
+                    : null;
+            case RenderFragmentKind.Layer:
+                for (int i = 0; i < Inputs.Length; i++)
+                {
+                    if (Inputs[i].DepthMetadata is { } meta)
+                        return meta;
+                }
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    private bool ComputeRequestsDepth()
+        => Kind == RenderFragmentKind.ShaderGraph
+            && Payload is ShaderGraphRenderFragmentPayload { Description.UsesSceneDepth: true };
 
     private bool ComputePotentiallyWritesTarget()
     {

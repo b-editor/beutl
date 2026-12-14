@@ -1,6 +1,7 @@
 ﻿using System.Runtime.ExceptionServices;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering.Cache;
+using Beutl.Graphics.Shaders;
 using Beutl.Media;
 using SkiaSharp;
 
@@ -18,21 +19,83 @@ internal sealed partial class RenderRequestExecutor
             if (fragment.Inputs.Length != 1)
                 throw new InvalidOperationException("An opacity mask requires exactly one input.");
 
-            var payload = (OpacityMaskRenderFragmentPayload)fragment.Payload!;
-            _ = payload.Mask.Registry.Use(
-                payload.Mask,
-                mask =>
+            if (_activeLayerDepthCollector is not null
+                && ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas)
+                && fragment.Inputs[0].CanBeUsedAsValueInput
+                && fragment.Bounds.Width > 0
+                && fragment.Bounds.Height > 0)
+            {
+                Rect targetBounds = ResolveDepthMaskedTargetBounds(fragment, destination);
+                if (targetBounds.Width > 0 && targetBounds.Height > 0)
                 {
-                    using (destination.PushOpacityMask(mask, payload.BrushBounds, payload.Invert))
-                        Replay(fragment.Inputs[0], destination, callerScale);
-                    return true;
-                });
+                    // Materialize the masked result so depth collection sees the exact post-mask alpha coverage,
+                    // sized to the region required by the destination while keeping payload.BrushBounds intact.
+                    IReadOnlyList<MaterializedRenderValue> maskedValues = MaterializeOpacityComposite(
+                        fragment,
+                        destination,
+                        fragment.EffectiveScale.IsUnbounded ? callerScale : null,
+                        targetBounds);
+                    try
+                    {
+                        DrawValues(maskedValues, destination);
+                    }
+                    finally
+                    {
+                        foreach (MaterializedRenderValue masked in maskedValues)
+                            ReleaseUnpublished(masked);
+                    }
+                    return;
+                }
+            }
+
+            var payload = (OpacityMaskRenderFragmentPayload)fragment.Payload!;
+            bool savedAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
+            if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
+                _activeLayerAllowsDepthlessCoverage = false;
+            try
+            {
+                _ = payload.Mask.Registry.Use(
+                    payload.Mask,
+                    mask =>
+                    {
+                        using (destination.PushOpacityMask(mask, payload.BrushBounds, payload.Invert))
+                            Replay(fragment.Inputs[0], destination, callerScale);
+                        return true;
+                    });
+            }
+            finally
+            {
+                _activeLayerAllowsDepthlessCoverage = savedAllowsDepthless;
+            }
+        }
+
+        private Rect ResolveDepthMaskedTargetBounds(
+            RenderFragmentReference fragment,
+            ImmediateCanvas destination)
+        {
+            Rect bounds = fragment.Bounds;
+            Rect required = ResolveFragmentRequirement(fragment, fragment.Bounds);
+            if (RenderRectValidation.IsFiniteNonNegative(required) && required.Width > 0 && required.Height > 0)
+            {
+                bounds = bounds.Intersect(required);
+            }
+
+            SKRect localClip = destination.Canvas.LocalClipBounds;
+            if (localClip is { Width: > 0, Height: > 0 }
+                && float.IsFinite(localClip.Left) && float.IsFinite(localClip.Top)
+                && float.IsFinite(localClip.Right) && float.IsFinite(localClip.Bottom))
+            {
+                bounds = bounds.Intersect(new Rect(localClip.Left, localClip.Top, localClip.Width, localClip.Height));
+            }
+
+            return bounds;
         }
 
         private IReadOnlyList<MaterializedRenderValue> MaterializeOpacityComposite(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
+            EffectiveScale? requestedScale,
+            Rect? targetBoundsOverride = null)
         {
             if (fragment.Inputs.Length != 1)
             {
@@ -40,14 +103,15 @@ internal sealed partial class RenderRequestExecutor
                     ? "An opacity mask requires exactly one input."
                     : "An opacity fragment requires exactly one input.");
             }
-            if (fragment.Bounds.Width == 0 || fragment.Bounds.Height == 0)
+            Rect compositeBounds = targetBoundsOverride ?? fragment.Bounds;
+            if (compositeBounds.Width <= 0 || compositeBounds.Height <= 0)
             {
                 CompleteFragmentUse(fragment.Inputs[0]);
                 return [];
             }
 
             EffectiveScale scale = ClampToActiveDeviceGrid(
-                fragment.Bounds,
+                compositeBounds,
                 requestedScale ?? ResolveConcreteScale(fragment));
             RenderFragmentReference input = fragment.Inputs[0];
             IReadOnlyList<MaterializedRenderValue> values = Materialize(
@@ -57,7 +121,7 @@ internal sealed partial class RenderRequestExecutor
             try
             {
                 MaterializedRenderValue value = CreateOwnedValue(
-                    fragment.Bounds,
+                    compositeBounds,
                     scale,
                     allowPreviewDrop: _previewDropEligibleMaterializations.Contains(fragment));
                 // The composite occupies one animation slot, including when only one glyph remains visible.
@@ -66,7 +130,7 @@ internal sealed partial class RenderRequestExecutor
                 bool succeeded = false;
                 try
                 {
-                    using var canvas = CreateValueCanvas(value);
+                    using (var canvas = CreateValueCanvas(value))
                     using (canvas.PushTransform(value.RasterAlignmentTransform))
                     {
                         if (fragment.Payload is OpacityMaskRenderFragmentPayload mask)
@@ -77,6 +141,39 @@ internal sealed partial class RenderRequestExecutor
                         {
                             using (canvas.PushOpacity(((OpacityRenderFragmentPayload)fragment.Payload!).Opacity))
                                 DrawValues(values, canvas);
+                        }
+                    }
+
+                    if (_depthRequiredFragments.Contains(fragment) && values.Count == 1 && values[0].Depth is not null)
+                    {
+                        if (fragment.Payload is OpacityMaskRenderFragmentPayload)
+                        {
+                            Backend.IGraphicsContext? gfx = Backend.GraphicsContextFactory.SharedContext;
+                            Backend.ITexture2D? maskedColor = value.Target.Texture;
+                            if (gfx is not null && maskedColor is not null)
+                            {
+                                value.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
+                                ShaderImageFrame maskedFrame = new(
+                                    value.CompleteBounds,
+                                    value.RasterBounds,
+                                    value.DeviceBounds.Size,
+                                    value.EffectiveScale.Value);
+                                RenderDepthSnapshot? maskedDepth = DepthTransformPasses.CompositeOver(
+                                    gfx,
+                                    underDepth: null,
+                                    values[0].Depth,
+                                    maskedColor,
+                                    maskedFrame,
+                                    Matrix.Identity,
+                                    maskedFrame);
+                                if (maskedDepth is not null)
+                                    value.SetDepth(maskedDepth);
+                            }
+                        }
+                        else if (fragment.Payload is OpacityRenderFragmentPayload opacityPayload
+                            && opacityPayload.Opacity > 1e-4f)
+                        {
+                            value.AttachDepthCopy(values[0].Depth);
                         }
                     }
 
@@ -96,7 +193,7 @@ internal sealed partial class RenderRequestExecutor
         }
 
         // Kept out of MaterializeOpacityComposite so that only the mask path allocates the callback's closure.
-        private static void DrawMasked(
+        private void DrawMasked(
             OpacityMaskRenderFragmentPayload payload,
             IReadOnlyList<MaterializedRenderValue> values,
             ImmediateCanvas canvas)

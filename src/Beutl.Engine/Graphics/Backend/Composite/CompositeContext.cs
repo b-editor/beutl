@@ -1,5 +1,6 @@
 ﻿using Beutl.Graphics.Backend.Metal;
 using Beutl.Graphics.Backend.Vulkan;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Requests;
 using Beutl.Graphics3D;
 using Silk.NET.Vulkan;
@@ -240,6 +241,7 @@ internal sealed class CompositeContext : IGraphicsContext
         {
             // Programs that renderers share are keyed by the Metal context but built on the Vulkan device, so they
             // have to go before either is torn down.
+            DepthTransformPasses.RetireContextBeforeTeardown(this);
             RenderProgramCaches.RetireContextBeforeTeardown(Metal.SkiaContext);
         }
         finally

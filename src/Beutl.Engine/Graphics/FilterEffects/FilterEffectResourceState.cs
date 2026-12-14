@@ -14,9 +14,13 @@ internal sealed class FilterEffectResourceState
     {
         _renderContext = renderContext;
         IsPreviewFrame = renderContext is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame };
+        if (renderContext is not null && renderContext.TryGetInputDepthMetadata(out SceneDepthMetadata depth))
+            InputDepthMetadata = depth;
     }
 
     public bool IsPreviewFrame { get; }
+
+    public SceneDepthMetadata? InputDepthMetadata { get; }
 
     public int Count => _resources?.Count ?? 0;
 

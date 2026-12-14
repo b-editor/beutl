@@ -3020,4 +3020,109 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>Rebote · Entrada y salida</value>
   </data>
+  <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
+    <value>Profundidad de campo</value>
+  </data>
+  <data name="PerspectiveCamera_FocusMode" xml:space="preserve">
+    <value>Modo de enfoque</value>
+  </data>
+  <data name="CameraFocusMode_Target" xml:space="preserve">
+    <value>Objetivo</value>
+  </data>
+  <data name="CameraFocusMode_Distance" xml:space="preserve">
+    <value>Distancia</value>
+  </data>
+  <data name="PerspectiveCamera_FocusDistance" xml:space="preserve">
+    <value>Distancia de enfoque</value>
+  </data>
+  <data name="PerspectiveCamera_FocusRange" xml:space="preserve">
+    <value>Rango de enfoque</value>
+  </data>
+  <data name="PerspectiveCamera_BlurRadius" xml:space="preserve">
+    <value>Radio de desenfoque</value>
+  </data>
+  <data name="Bokeh_DepthOfField" xml:space="preserve">
+    <value>Profundidad de campo</value>
+  </data>
+  <data name="Bokeh_DepthMode" xml:space="preserve">
+    <value>Modo de profundidad</value>
+  </data>
+  <data name="BokehDepthMode_Off" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="BokehDepthMode_SceneDepth" xml:space="preserve">
+    <value>Profundidad de escena 3D</value>
+  </data>
+  <data name="Bokeh_FocusMode" xml:space="preserve">
+    <value>Modo de enfoque</value>
+  </data>
+  <data name="BokehFocusMode_Camera" xml:space="preserve">
+    <value>Cámara</value>
+  </data>
+  <data name="BokehFocusMode_Manual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="Bloom_Depth" xml:space="preserve">
+    <value>Profundidad</value>
+  </data>
+  <data name="Bloom_UseDepth" xml:space="preserve">
+    <value>Usar profundidad</value>
+  </data>
+  <data name="Bloom_DepthNear" xml:space="preserve">
+    <value>Distancia cercana</value>
+  </data>
+  <data name="Bloom_DepthFar" xml:space="preserve">
+    <value>Distancia lejana</value>
+  </data>
+  <data name="Bloom_DepthFalloff" xml:space="preserve">
+    <value>Atenuación de profundidad</value>
+  </data>
+  <data name="Bloom_InvertDepth" xml:space="preserve">
+    <value>Invertir profundidad</value>
+  </data>
+  <data name="DepthMask" xml:space="preserve">
+    <value>Máscara de profundidad</value>
+  </data>
+  <data name="DepthMask_LibraryDescription" xml:space="preserve">
+    <value>Enmascara una escena 3D por distancia de cámara o genera un mapa de profundidad normalizado.</value>
+  </data>
+  <data name="DepthMask_NearDistance" xml:space="preserve">
+    <value>Distancia cercana</value>
+  </data>
+  <data name="DepthMask_FarDistance" xml:space="preserve">
+    <value>Distancia lejana</value>
+  </data>
+  <data name="DepthMask_Feather" xml:space="preserve">
+    <value>Suavizado</value>
+  </data>
+  <data name="DepthMask_Invert" xml:space="preserve">
+    <value>Invertir</value>
+  </data>
+  <data name="DepthMask_OutputMode" xml:space="preserve">
+    <value>Modo de salida</value>
+  </data>
+  <data name="DepthMaskOutputMode_Mask" xml:space="preserve">
+    <value>Máscara</value>
+  </data>
+  <data name="DepthMaskOutputMode_DepthMap" xml:space="preserve">
+    <value>Mapa de profundidad</value>
+  </data>
+  <data name="DisplacementMapEffect_MapSource" xml:space="preserve">
+    <value>Origen del mapa</value>
+  </data>
+  <data name="DisplacementMapSource_Brush" xml:space="preserve">
+    <value>Pincel</value>
+  </data>
+  <data name="DisplacementMapSource_SceneDepth" xml:space="preserve">
+    <value>Profundidad de escena 3D</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthNear" xml:space="preserve">
+    <value>Profundidad cercana</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthFar" xml:space="preserve">
+    <value>Profundidad lejana</value>
+  </data>
+  <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
+    <value>Invertir profundidad</value>
+  </data>
 </root>

@@ -140,7 +140,10 @@ internal sealed class RenderNodeCache(RenderNode node) : IDisposable
     private static void DisposeStorage(CacheStorage storage)
     {
         for (int index = storage.Values.Length - 1; index >= 0; index--)
+        {
+            storage.Values[index].Depth?.Dispose();
             storage.Values[index].Target.Dispose();
+        }
     }
 
     private sealed record CacheStorage(

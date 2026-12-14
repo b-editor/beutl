@@ -9,6 +9,8 @@ public sealed class OpaqueRenderSession
     private readonly IReadOnlyList<RenderResourceBinding> _resourceBindings;
     private readonly Func<OpaqueRenderSession, Rect, float?, OpaqueRenderOutput> _createOutput;
     private readonly Action<OpaqueRenderOutput> _publish;
+    private readonly Action<OpaqueRenderOutput, Backend.IGraphicsContext, Backend.ITexture2D, SceneDepthMetadata>? _attachDepth;
+    private readonly bool _requiresDepth;
     private readonly IReadOnlyList<RenderExecutionInput> _inputs;
     private readonly IReadOnlyList<RenderExecutionInputRange> _inputRanges;
     private readonly Rect _outputBounds;
@@ -28,7 +30,9 @@ public sealed class OpaqueRenderSession
         RenderRequestOptions requestOptions,
         IReadOnlyList<RenderResourceBinding> resources,
         Func<OpaqueRenderSession, Rect, float?, OpaqueRenderOutput> createOutput,
-        Action<OpaqueRenderOutput> publish)
+        Action<OpaqueRenderOutput> publish,
+        bool requiresDepth = false,
+        Action<OpaqueRenderOutput, Backend.IGraphicsContext, Backend.ITexture2D, SceneDepthMetadata>? attachDepth = null)
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(inputs);
@@ -48,9 +52,17 @@ public sealed class OpaqueRenderSession
         _resourceBindings = resources;
         _createOutput = createOutput;
         _publish = publish;
+        _requiresDepth = requiresDepth;
+        _attachDepth = attachDepth;
     }
 
     internal RenderExecutionSessionToken Token => _token;
+
+    /// <summary>Gets whether any downstream consumer in the compiled request requires scene depth from this output.</summary>
+    internal bool RequiresDepth
+    {
+        get { _token.ThrowIfInactive(); return _requiresDepth; }
+    }
 
     public IReadOnlyList<RenderExecutionInput> Inputs
     {
@@ -133,6 +145,21 @@ public sealed class OpaqueRenderSession
         _token.ThrowIfInactive();
         ArgumentNullException.ThrowIfNull(output);
         output.Publish(this, _publish);
+    }
+
+    internal void AttachDepth(
+        OpaqueRenderOutput output,
+        Backend.IGraphicsContext graphicsContext,
+        Backend.ITexture2D sourceDepth,
+        SceneDepthMetadata metadata)
+    {
+        _token.ThrowIfInactive();
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(graphicsContext);
+        ArgumentNullException.ThrowIfNull(sourceDepth);
+        if (_attachDepth is null)
+            throw new InvalidOperationException("This opaque render session does not accept depth attachments.");
+        _attachDepth(output, graphicsContext, sourceDepth, metadata);
     }
 
     /// <summary>Uses the resource bound to a declared slot.</summary>
