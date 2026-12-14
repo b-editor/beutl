@@ -5103,4 +5103,16 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Kolor akcentu</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>Szukaj znaczników…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>Szukaj według nazwy lub notatki</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>Nie znaleziono znaczników.</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>Znacznik bez nazwy</value>
+  </data>
 </root>

@@ -5103,4 +5103,16 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Colore di accento</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>Cerca marcatori…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>Cerca per nome o nota</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>Nessun marcatore trovato.</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>Marcatore senza nome</value>
+  </data>
 </root>

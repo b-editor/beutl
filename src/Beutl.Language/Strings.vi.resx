@@ -5103,4 +5103,16 @@ khi bật ghi lịch sử.</value>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Màu nhấn</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>Tìm điểm đánh dấu…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>Tìm theo tên hoặc ghi chú</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>Không tìm thấy điểm đánh dấu.</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>Điểm đánh dấu chưa đặt tên</value>
+  </data>
 </root>

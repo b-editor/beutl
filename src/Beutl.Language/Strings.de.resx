@@ -5103,4 +5103,16 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Akzentfarbe</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>Marker suchen…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>Nach Name oder Notiz suchen</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>Keine Marker gefunden.</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>Unbenannter Marker</value>
+  </data>
 </root>

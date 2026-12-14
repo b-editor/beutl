@@ -412,8 +412,9 @@ public sealed class TimelineContextMenuTests
         using TimelineTestHost host = await CreateHostAsync();
         FAMenuFlyout menu = OpenMenu(host.Ruler, "ruler");
 
-        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => (item.Text, item.Command)), Is.EqualTo(new (string, ICommand)[]
+        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => (item.Text, item.Command)), Is.EqualTo(new (string, ICommand?)[]
         {
+            (Strings.MarkerSearch_Title, null),
             (Strings.DeleteAllCachedFrames, host.Model.DeleteAllFrameCache),
             (Strings.DeleteCachedFrameRange, host.Model.DeleteFrameCache),
             (Strings.LockCachedFrameRange, host.Model.LockFrameCache),

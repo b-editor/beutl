@@ -5104,4 +5104,16 @@ cuando el registro del historial está activado.</value>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Color de acento</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>Buscar marcadores…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>Buscar por nombre o nota</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>No se encontraron marcadores.</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>Marcador sin nombre</value>
+  </data>
 </root>

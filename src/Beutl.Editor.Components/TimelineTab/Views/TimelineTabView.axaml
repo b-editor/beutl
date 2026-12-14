@@ -68,6 +68,8 @@
                                Offset="{Binding #ContentScroll.Offset, Mode=OneWay}">
                 <ecv:TimelineScale.ContextFlyout>
                     <ui:FAMenuFlyout>
+                        <ui:FAMenuFlyoutItem Click="SearchMarkers_Click"
+                                             Text="{x:Static lang:Strings.MarkerSearch_Title}" />
                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.DeleteAllFrameCache"
                                              Command="{Binding DeleteAllFrameCache}"
                                              Text="{x:Static lang:Strings.DeleteAllCachedFrames}" />
@@ -175,6 +177,13 @@
                           StrokeLineCap="Round"
                           StrokeThickness="1" />
                 </ToggleButton>
+                <Button x:Name="SearchMarkersButton"
+                        Theme="{StaticResource TransparentButton}"
+                        Click="SearchMarkers_Click"
+                        AutomationProperties.Name="{x:Static lang:Strings.MarkerSearch_Title}"
+                        ToolTip.Tip="{x:Static lang:Strings.MarkerSearch_Title}">
+                    <icons:FluentIcon FontSize="16" Icon="Search" />
+                </Button>
             </controls:ToolTabBarPanel>
         </controls:ToolTabBar>
 

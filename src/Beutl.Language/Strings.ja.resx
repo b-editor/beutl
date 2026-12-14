@@ -5099,4 +5099,16 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="ElementAccentColor" xml:space="preserve">
     <value>アクセントカラー</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>マーカーを検索…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>名前またはメモで検索</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>マーカーが見つかりません。</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>名前のないマーカー</value>
+  </data>
 </root>
