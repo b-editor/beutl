@@ -478,10 +478,11 @@ public sealed partial class CompositionTemplateCatalog
 
     private static CompositionTransitionDescriptor[] CreateDefaultTransitions(CompositionMetadata metadata)
     {
-        int transitionFrames = Math.Clamp(metadata.Fps / 2, 8, 24);
+        int transitionFrames = Math.Min(Math.Clamp(metadata.Fps / 2, 8, 24), metadata.DurationInFrames);
+        int introStart = Math.Clamp(metadata.Fps - transitionFrames, 0, Math.Max(0, metadata.DurationInFrames - transitionFrames));
         return
         [
-            CreateTransition("intro-to-body", "opacity+translate", Math.Max(0, metadata.Fps - transitionFrames), transitionFrames, metadata, nameof(CubicEaseOut)),
+            CreateTransition("intro-to-body", "opacity+translate", introStart, transitionFrames, metadata, nameof(CubicEaseOut)),
             CreateTransition("body-to-outro", "opacity", Math.Max(0, metadata.DurationInFrames - transitionFrames), transitionFrames, metadata, nameof(SineEaseInOut))
         ];
     }

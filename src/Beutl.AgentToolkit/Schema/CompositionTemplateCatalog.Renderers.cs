@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+﻿using System.Globalization;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.Animation.Easings;
@@ -1092,7 +1093,7 @@ public sealed partial class CompositionTemplateCatalog
                 Intensity = { Value = 2.2f * intensity }
             }));
 
-        return CreateRender(context, elements);
+        return CreateRender(context, elements, includeDimensions: true);
     }
 
     private static CompositionRender RenderEditorialStrokeReveal(CompositionContext context)
@@ -1135,20 +1136,23 @@ public sealed partial class CompositionTemplateCatalog
                 })
         ];
 
+        float sx = context.Metadata.Width / 1920f;
+        float sy = context.Metadata.Height / 1080f;
+        static string F(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
         string[] strokePaths =
         [
-            "M 0 120 C 280 0, 560 220, 920 80 S 1340 10, 1560 130",
-            "M 0 0 L 1600 0 L 1600 840 L 0 840 Z",
-            "M 0 80 Q 340 0, 680 80 T 1360 80",
-            "M 0 160 C 260 20, 560 20, 820 160"
+            $"M 0 {F(120 * sy)} C {F(280 * sx)} 0, {F(560 * sx)} {F(220 * sy)}, {F(920 * sx)} {F(80 * sy)} S {F(1340 * sx)} {F(10 * sy)}, {F(1560 * sx)} {F(130 * sy)}",
+            $"M 0 0 L {F(1600 * sx)} 0 L {F(1600 * sx)} {F(840 * sy)} L 0 {F(840 * sy)} Z",
+            $"M 0 {F(80 * sy)} Q {F(340 * sx)} 0, {F(680 * sx)} {F(80 * sy)} T {F(1360 * sx)} {F(80 * sy)}",
+            $"M 0 {F(160 * sy)} C {F(260 * sx)} {F(20 * sy)}, {F(560 * sx)} {F(20 * sy)}, {F(820 * sx)} {F(160 * sy)}"
         ];
-        float[] strokeOffsetsY = [-310f, 0f, 300f, -240f];
+        float[] strokeOffsetsY = [-310f * sy, 0f, 300f * sy, -240f * sy];
         int strokeCount = Math.Clamp((int)MathF.Round(3 * density), 2, strokePaths.Length);
         for (int i = 0; i < strokeCount; i++)
         {
             string strokeColor = i % 2 == 0 ? palette.Accent : palette.SecondaryAccent;
             float thickness = i == 1 ? 3f : 6f + (i * 1.5f);
-            float offsetY = strokeOffsetsY[i] + (i == 1 ? 0f : context.Random.Range(-18, 18));
+            float offsetY = strokeOffsetsY[i] + (i == 1 ? 0f : context.Random.Range(-18, 18) * sy);
             var pen = CreatePen(strokeColor, thickness);
             pen.TrimStart.Value = 0f;
             pen.TrimEnd.Value = 0f;
@@ -1169,7 +1173,7 @@ public sealed partial class CompositionTemplateCatalog
                         {
                             Children =
                             {
-                                new TranslateTransform(i == 1 ? 0f : context.Random.Range(-40, 40), offsetY)
+                                new TranslateTransform(i == 1 ? 0f : context.Random.Range(-40, 40) * sx, offsetY)
                             }
                         }
                     }
@@ -1205,7 +1209,7 @@ public sealed partial class CompositionTemplateCatalog
             new GeometryShape
             {
                 Name = { Value = "Headline rule stroke" },
-                Data = { Value = PathGeometry.Parse("M 0 0 L 620 0") },
+                Data = { Value = PathGeometry.Parse($"M 0 0 L {F(620 * sx)} 0") },
                 Fill = { Value = null },
                 Pen = { Value = underlinePen },
                 Transform =
@@ -1333,7 +1337,7 @@ public sealed partial class CompositionTemplateCatalog
                 (edSubMoveEnd, 106, typeof(CubicEaseOut)));
         }));
 
-        return CreateRender(context, elements);
+        return CreateRender(context, elements, includeDimensions: true);
     }
 
     private static CompositionRender RenderShortformHookCaption(CompositionContext context)
@@ -1544,10 +1548,11 @@ public sealed partial class CompositionTemplateCatalog
                 (Math.Min(0.22, beat2Length * 0.35), 100f, typeof(CubicEaseOut)));
         }));
 
+        string hookEndLabel = hookEnd.ToString("0.#", CultureInfo.InvariantCulture);
         float captionY = MathF.Round(context.Metadata.Height * 0.23f);
         (string Name, string Caption, double Start, double End)[] captionCues =
         [
-            ("Caption cue 1", "Watch the first two seconds", 0.0, hookEnd),
+            ("Caption cue 1", $"Watch the opening {hookEndLabel}s", 0.0, hookEnd),
             ("Caption cue 2", subtitle, hookEnd, beat1End),
             ("Caption cue 3", "Every beat earns the next", beat1End, duration)
         ];
@@ -1591,7 +1596,7 @@ public sealed partial class CompositionTemplateCatalog
 
         SceneMarker[] markers =
         [
-            new(MediaTime.Zero, "Hook (0-2s)", Color.Parse(palette.Accent), "Open mid-action with an immediate visual question."),
+            new(MediaTime.Zero, $"Hook (0-{hookEndLabel}s)", Color.Parse(palette.Accent), "Open mid-action with an immediate visual question."),
             new(MediaTime.FromSeconds(hookEnd), "But — complication", Color.Parse(palette.SecondaryAccent), "Shift tension or introduce the twist."),
             new(MediaTime.FromSeconds(beat1End), "Therefore — resolution", Color.Parse(palette.Accent), "Deliver the concrete insight or visual payoff."),
             new(MediaTime.FromSeconds(payoffStart), "Payoff / loop", Color.Parse(palette.SecondaryAccent), "Land cleanly or loop back into the opening frame.")
