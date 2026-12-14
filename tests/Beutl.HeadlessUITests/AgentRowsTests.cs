@@ -2,6 +2,8 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.NUnit;
+using Beutl.Configuration;
+using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Testing.Headless;
 
@@ -155,6 +157,184 @@ public sealed class AgentRowsTests
                     list.Insert(index, added);
                     return [added.Height];
             }
+        }
+    }
+
+    // With motion reduced (#5274), a row that comes in is at its full height at once and still fades in,
+    // as UiMotion promises; the rows that were there stay at once, and rows shown at first fade not at all.
+    [AvaloniaTest]
+    public void ARowsThatComeInFadeInPlaceWhileMotionIsReduced()
+    {
+        var configuration = new GlobalConfiguration();
+        configuration.ViewConfig.ReduceMotion.Value = true;
+        ObservableCollection<object> items = [new Item(20, 0), new Item(20, 0)];
+        var rows = new AgentRows { ItemsSource = items };
+        var stack = new StackPanel();
+        stack.Children.Add(rows);
+        var timeline = new AgentTimelineView { Content = stack };
+        timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
+        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        ControlConfiguration.SetConfiguration(window, configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+            AgentRow[] shown = [.. rows.Children.Cast<AgentRow>()];
+            Assert.That(shown.Select(row => row.Opacity), Is.All.EqualTo(1d), "Rows shown at first are there at once.");
+
+            var added = new Item(20, 0);
+            items.Add(added);
+            clock.Advance(TimeSpan.FromMilliseconds(50));
+
+            AgentRow coming = rows.Children.Cast<AgentRow>().Single(row => Equals(row.DataContext, added));
+            Assert.Multiple(() =>
+            {
+                Assert.That(coming.Opacity, Is.InRange(0.02, 0.98), "The row that came in faded in.");
+                Assert.That(rows.Bounds.Height, Is.EqualTo(60).Within(0.01), "The room is its full height at once.");
+                Assert.That(shown.Select(row => row.Opacity), Is.All.EqualTo(1d));
+            });
+
+            clock.Advance(TimeSpan.FromMilliseconds(250));
+            HeadlessTestHelpers.Render(1);
+            Assert.Multiple(() =>
+            {
+                Assert.That(coming.Opacity, Is.EqualTo(1d), "The row finished fading in.");
+                Assert.That(coming.IsHitTestVisible, Is.True);
+                Assert.That(rows.Bounds.Height, Is.EqualTo(60).Within(0.01));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A reply whose turn finishes goes over from one list to the other in one update: with motion
+    // reduced it keeps its row and its opacity there instead of fading in again (#5274).
+    [AvaloniaTest]
+    public void AReplyHandedOverWhileMotionIsReducedDoesNotFadeAgain()
+    {
+        var configuration = new GlobalConfiguration();
+        configuration.ViewConfig.ReduceMotion.Value = true;
+        var reply = new Item(20, 0);
+        ObservableCollection<object>[] lists = [[reply], []];
+        AgentRows[] rows = [.. lists.Select(list => new AgentRows { ItemsSource = list })];
+        var stack = new StackPanel();
+        stack.Children.AddRange(rows);
+        var timeline = new AgentTimelineView { Content = stack };
+        timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
+        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        ControlConfiguration.SetConfiguration(window, configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+            Assert.That(rows[0].Children.Cast<AgentRow>().Single().Opacity, Is.EqualTo(1d));
+
+            lists[0].Remove(reply);
+            lists[1].Add(reply);
+            clock.Advance(TimeSpan.FromMilliseconds(50));
+
+            AgentRow handed = rows[1].Children.Cast<AgentRow>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(ReferenceEquals(handed.DataContext, reply), Is.True);
+                Assert.That(handed.Opacity, Is.EqualTo(1d), "The handed-over row did not fade again.");
+                Assert.That(handed.IsHitTestVisible, Is.True);
+                Assert.That(rows[0].Children, Is.Empty);
+                Assert.That(rows[1].Bounds.Height, Is.EqualTo(20).Within(0.01));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A row still fading in when it goes over to the other list goes on fading there instead of
+    // jumping to full opacity (#5274).
+    [AvaloniaTest]
+    public void ARowStillFadingInGoesOnFadingInTheListItIsHandedTo()
+    {
+        var configuration = new GlobalConfiguration();
+        configuration.ViewConfig.ReduceMotion.Value = true;
+        var reply = new Item(20, 0);
+        ObservableCollection<object>[] lists = [[], []];
+        AgentRows[] rows = [.. lists.Select(list => new AgentRows { ItemsSource = list })];
+        var stack = new StackPanel();
+        stack.Children.AddRange(rows);
+        var timeline = new AgentTimelineView { Content = stack };
+        timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
+        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        ControlConfiguration.SetConfiguration(window, configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+
+            lists[0].Add(reply);
+            clock.Advance(TimeSpan.FromMilliseconds(50));
+            AgentRow coming = rows[0].Children.Cast<AgentRow>().Single();
+            double before = coming.Opacity;
+            Assert.That(before, Is.InRange(0.02, 0.98), "The row was still fading in.");
+
+            lists[0].Remove(reply);
+            lists[1].Add(reply);
+            clock.NextFrame();
+
+            AgentRow handed = rows[1].Children.Cast<AgentRow>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(handed.Opacity, Is.LessThan(1d), "The handed-over row did not jump to full opacity.");
+                Assert.That(handed.Opacity, Is.GreaterThanOrEqualTo(before - 0.01), "Its fade went on from where it was.");
+            });
+
+            clock.Advance(TimeSpan.FromMilliseconds(250));
+            Assert.That(handed.Opacity, Is.EqualTo(1d), "The row finished fading in in its new list.");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Without a timeline above it there is no list to hand a leaving row to: with motion reduced it
+    // is still gone at once, leaving the rows that stay where they are.
+    [AvaloniaTest]
+    public void ARowRemovedWithoutATimelineGoesAtOnceWhileMotionIsReduced()
+    {
+        var configuration = new GlobalConfiguration();
+        configuration.ViewConfig.ReduceMotion.Value = true;
+        var gone = new Item(20, 0);
+        var kept = new Item(20, 0);
+        ObservableCollection<object> items = [gone, kept];
+        var rows = new AgentRows { ItemsSource = items };
+        var window = new Window { Content = rows, Width = 200, Height = 600 };
+        window.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
+        ControlConfiguration.SetConfiguration(window, configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+            Assert.That(rows.Children, Has.Count.EqualTo(2));
+
+            items.Remove(gone);
+            clock.Advance(TimeSpan.FromMilliseconds(50));
+
+            AgentRow left = rows.Children.Cast<AgentRow>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(ReferenceEquals(left.DataContext, kept), Is.True);
+                Assert.That(left.Opacity, Is.EqualTo(1d));
+            });
+        }
+        finally
+        {
+            window.Close();
         }
     }
 }

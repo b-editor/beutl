@@ -18,7 +18,8 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 /// Rows that come in rise out of the row above them and fade in. Rows that go fade out as the rest closes up. Rows that take
 /// the place of others fade in over them as the difference between their heights closes. All of it is layout, so the rest of
 /// the timeline and its scroll offset go along in every frame, and it follows the same spring as <see cref="SmoothHeight"/>
-/// and <see cref="RevealHost"/>, so what opens and what closes by as much leaves the rest where it is.
+/// and <see cref="RevealHost"/>, so what opens and what closes by as much leaves the rest where it is. Where motion is
+/// reduced, a row that comes in still fades in, at its full height; one that goes is gone at once.
 /// </para>
 /// <para>
 /// A row that goes over to another list of the same timeline in one update, as the reply does when its turn ends, stays the
@@ -55,8 +56,11 @@ internal sealed class AgentRows : Panel
     /// <summary>Raised in the layout in which all items gave way to others at once: see <see cref="ReplacesAtOnce"/>.</summary>
     public event Action? Replaced;
 
-    // Changes show at once while nobody has seen the list, or can see it now, and where motion is reduced.
+    // Height changes show at once while nobody has seen the list, or can see it now, and where motion is
+    // reduced; a row that comes in still fades there, as UiMotion promises.
     private bool CanMove => _laidOut && UiMotion.CanMove(this);
+
+    private bool CanFade => _laidOut && UiMotion.CanFade(this);
 
     protected override void OnAttachedToLogicalTree(LogicalTreeAttachmentEventArgs e)
     {
@@ -181,6 +185,12 @@ internal sealed class AgentRows : Panel
         Run? run = at < _runs.Count ? _runs[at] : null;
         if (moves)
             row.FadeIn(inPlace: run is { IsFresh: true, Leaving.Count: > 0 });
+        else if (!rests && CanFade)
+            // Where motion is reduced the room is already its own: the row fades in where it lands.
+            row.FadeIn(inPlace: false);
+        else if (taken is { IsComingIn: true })
+            // At rest but still coming in: its fade goes on here, so Show() would jump it to full opacity.
+            row.View.IsHitTestVisible = true;
         else
             row.Show();
 
@@ -250,10 +260,14 @@ internal sealed class AgentRows : Panel
         Row row = run.Rows[offset];
         if (!CanMove)
         {
+            // The room closes at once, but the row stays as leaving until the next frame, so a list it
+            // goes over to in the same update can take the same row at its full opacity, as with motion.
+            row.Top = run.Rows.Take(offset).Sum(other => other.Height);
             run.Rows.RemoveAt(offset);
-            Drop(row);
-            if (run is { Rows.Count: 0, Leaving.Count: 0 })
-                _runs.RemoveAt(at);
+            run.Leaving.Add(row);
+            row.View.IsHitTestVisible = false;
+            if (Timeline is { } owner)
+                owner.LeavingRows[row.Item] = this;
             return;
         }
 
@@ -377,7 +391,7 @@ internal sealed class AgentRows : Panel
             run.IsFresh = false;
             run.Shown = run.Height.ToPixels(target, scale);
             total += run.Shown;
-            moves |= run.Moves || run.Rows.Any(row => row.IsFading);
+            moves |= run.Moves || run.Leaving.Count > 0 || run.Rows.Any(row => row.IsFading);
         }
 
         if (moves)
@@ -404,7 +418,13 @@ internal sealed class AgentRows : Panel
                 ? run.Shown - run.Leaving.Max(row => row.Top + row.Height)
                 : 0;
             foreach (Row row in run.Leaving)
+            {
                 Arrange(row, top + slide + row.Top + row.Space);
+                // Where motion is reduced the room it had is already closed, so a leaving row kept
+                // only to hand over is not drawn over the rows that moved up.
+                if (!run.Moves)
+                    row.View.Clip = new RectangleGeometry(new Rect(0, 0, 0, 0));
+            }
 
             top += run.Shown;
 
@@ -415,7 +435,7 @@ internal sealed class AgentRows : Panel
                 double from = Math.Max(top - at, 0);
                 double to = Math.Min(top + run.Shown - at, height);
                 // Wide enough for what a row draws past its sides.
-                row.View.Clip = run.Moves && (from > 0 || to < height)
+                row.View.Clip = (run.Moves || run.Leaving.Count > 0) && (from > 0 || to < height)
                     ? new RectangleGeometry(new Rect(-20, from, finalSize.Width + 40, Math.Max(to - from, 0)))
                     : null;
             }
@@ -461,6 +481,12 @@ internal sealed class AgentRows : Panel
                     continue;
                 run.Leaving.Remove(row);
                 Drop(row);
+            }
+
+            if (run is { Moves: false, Rows.Count: 0, Leaving.Count: 0 })
+            {
+                _runs.RemoveAt(i);
+                continue;
             }
 
             if (!run.Moves)
