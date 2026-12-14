@@ -32,6 +32,7 @@ public abstract class Easing
         => other is not null && other.GetType() == GetType();
 
     /// <summary>The names of the easing's editable float parameters, in editor order.</summary>
+    [JsonIgnore]
     public virtual IReadOnlyList<string> ParameterNames => [];
 
     /// <summary>Reads one named parameter, or false when the easing has no such parameter.</summary>
@@ -83,6 +84,7 @@ public abstract class Easing
     /// How many panels an adaptive integrator should start from for this easing's curve.
     /// A rapidly oscillating easing needs more than the single panel a smooth curve does.
     /// </summary>
+    [JsonIgnore]
     public virtual int IntegrationPanels => 1;
 
     /// <summary>

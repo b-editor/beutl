@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Beutl.Language;
 
 namespace Beutl.Animation.Easings;
@@ -71,6 +72,7 @@ public class SplineEasing : Easing
 
     private static readonly string[] s_parameterNames = [nameof(X1), nameof(Y1), nameof(X2), nameof(Y2)];
 
+    [JsonIgnore]
     public override IReadOnlyList<string> ParameterNames => s_parameterNames;
 
     public override bool TryGetParameter(string name, out float value)
@@ -97,11 +99,14 @@ public class SplineEasing : Easing
         }
     }
 
-    // A new easing with the same control points.
-    public override Easing Copy() => new SplineEasing(X1, Y1, X2, Y2);
+    // A new easing with the same control points. Subclasses that override Ease without overriding
+    // Copy stay untouched so snapshots never downgrade them to a plain SplineEasing.
+    public override Easing Copy()
+        => GetType() == typeof(SplineEasing) ? new SplineEasing(X1, Y1, X2, Y2) : this;
 
     public override bool ValuesEqual(Easing? other)
         => other is SplineEasing spline
+           && other.GetType() == GetType()
            && X1.Equals(spline.X1) && Y1.Equals(spline.Y1)
            && X2.Equals(spline.X2) && Y2.Equals(spline.Y2);
 

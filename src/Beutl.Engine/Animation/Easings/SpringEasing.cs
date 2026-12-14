@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Threading;
 using Beutl.Language;
 
@@ -63,6 +64,7 @@ public sealed class SpringEasing : Easing
     private static readonly string[] s_parameterNames =
         [nameof(Mass), nameof(Stiffness), nameof(Damping), nameof(InitialVelocity)];
 
+    [JsonIgnore]
     public override IReadOnlyList<string> ParameterNames => s_parameterNames;
 
     public override bool TryGetParameter(string name, out float value)
@@ -192,6 +194,7 @@ public sealed class SpringEasing : Easing
         OnChanged();
     }
 
+    [JsonIgnore]
     public override int IntegrationPanels
     {
         get

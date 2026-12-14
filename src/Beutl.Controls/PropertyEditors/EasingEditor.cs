@@ -120,13 +120,13 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         if (Value is not SpringEasing spring || IsReadOnly) return;
         if (SpringParameterOf(sender) is not { } parameter) return;
 
-        _springEditOrigin ??= spring;
         if (!TryReplaceSpring(spring, parameter, args.NewValue, out SpringEasing? copy))
         {
-            _springEditOrigin = null;
             SyncSpringEditors();
             return;
         }
+
+        _springEditOrigin ??= spring;
 
         if (copy.ValuesEqual(spring)) return;
 
@@ -150,11 +150,16 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             if (!TryReplaceSpring(spring, parameter, args.NewValue, out SpringEasing? copy))
             {
                 SyncSpringEditors();
-                return;
+                if (spring.ValuesEqual(origin))
+                {
+                    return;
+                }
             }
-
-            spring = copy;
-            Value = copy;
+            else
+            {
+                spring = copy;
+                Value = copy;
+            }
         }
 
         if (spring.ValuesEqual(origin))
