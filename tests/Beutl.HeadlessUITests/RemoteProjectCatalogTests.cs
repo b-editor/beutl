@@ -138,6 +138,22 @@ public sealed class RemoteProjectCatalogTests
     }
 
     [Test]
+    public async Task A_lookup_does_not_depend_on_the_projects_scenes()
+    {
+        var sources = new FakeSources();
+        Guid id = Guid.NewGuid();
+        string project = WriteProject("Opening", id);
+        sources.Recent.Add(project);
+        string scenes = Path.Combine(_directory, "Opening", "Opening");
+        File.Delete(Path.Combine(scenes, "Main.scene"));
+        File.Delete(Path.Combine(scenes, "Ending.scene"));
+        using var catalog = new RemoteProjectCatalog(sources);
+
+        Assert.That(await catalog.GetFileAsync(id.ToString("D"), CancellationToken.None), Is.EqualTo(project),
+            "an ID lookup does not read a scene to answer");
+    }
+
+    [Test]
     public async Task A_cancelled_lookup_stops_before_the_recent_list_is_read()
     {
         var sources = new FakeSources();

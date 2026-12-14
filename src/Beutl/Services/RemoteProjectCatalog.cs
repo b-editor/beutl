@@ -118,7 +118,7 @@ internal sealed class RemoteProjectCatalog : IDisposable
             // Only each file's own ID is needed. Describing the project, counting its threads and stating its thumbnail is
             // the list's work, and a scrub asks for the file on every seek.
             var assigned = await AssignIdsAsync<string>(recent,
-                (file, ct) => new ValueTask<(string, string)>(Task.Run(() => (ReadFile(file).Id, file), ct)),
+                (file, ct) => new ValueTask<(string, string)>(Task.Run(() => (ReadId(file), file), ct)),
                 cancellationToken).ConfigureAwait(false);
             return assigned.FirstOrDefault(entry => entry.Id == id).File
                    ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
@@ -444,6 +444,39 @@ internal sealed class RemoteProjectCatalog : IDisposable
                 return new RemoteThumbnail(version, width, height, base64);
         }
         return null;
+    }
+
+    // A lookup needs only the project's ID. Unlike ReadFile this never reads a scene, and even a cache hit does not
+    // stat one; the stamp still covers the project file and its view state, as in ReadFile. _files is left alone, so
+    // the list still describes a project in full the first time it asks.
+    private string ReadId(string file)
+    {
+        var project = new FileInfo(file);
+        if (!project.Exists)
+            return PathId(file);
+
+        DateTime viewState = File.GetLastWriteTimeUtc(ProjectViewState.GetPath(file));
+        lock (_gate)
+        {
+            if (_files.TryGetValue(file, out var cached)
+                && cached.ProjectStamp == (project.LastWriteTimeUtc, project.Length, viewState))
+                return cached.Id;
+        }
+
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (JsonNode.Parse(stream) is JsonObject root
+                && root["Id"] is JsonValue idValue && idValue.TryGetValue(out string? text)
+                && Guid.TryParse(text, out Guid guid))
+                return guid.ToString("D");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException
+                                       or InvalidOperationException)
+        {
+            s_logger.LogDebug(ex, "Could not read the ID of {Project}.", file);
+        }
+        return PathId(file);
     }
 
     private FileDetails ReadFile(string file)
