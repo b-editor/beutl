@@ -13,6 +13,14 @@ public sealed class LocalizeService
         "zh-CN",
         "ko-KR",
         "es",
+        "de",
+        "fr",
+        "it",
+        "pl",
+        "pt-BR",
+        "ru",
+        "tr",
+        "vi",
     ];
 
     // The list mixes specific ("ja-JP") and neutral ("es") entries, so a specific culture such as

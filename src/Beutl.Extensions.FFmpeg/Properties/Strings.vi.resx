@@ -1,0 +1,200 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  
+  <xs:schema id="root">
+    <xs:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xs:element name="root" ns1:IsDataSet="true">
+      <xs:complexType>
+        <xs:choice maxOccurs="unbounded">
+          <xs:element name="metadata">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" />
+              </xs:sequence>
+              <xs:attribute name="name" use="required" type="xsd:string" />
+              <xs:attribute name="type" type="xsd:string" />
+              <xs:attribute name="mimetype" type="xsd:string" />
+              <xs:attribute ref="xml:space" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="assembly">
+            <xs:complexType>
+              <xs:attribute name="alias" type="xsd:string" />
+              <xs:attribute name="name" type="xsd:string" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="data">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+                <xs:element name="comment" type="xsd:string" minOccurs="0" ns1:Ordinal="2" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" ns1:Ordinal="1" />
+              <xs:attribute name="type" type="xsd:string" ns1:Ordinal="3" />
+              <xs:attribute name="mimetype" type="xsd:string" ns1:Ordinal="4" />
+              <xs:attribute ref="xml:space" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="resheader">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" />
+            </xs:complexType>
+          </xs:element>
+        </xs:choice>
+      </xs:complexType>
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="FFmpegError" xml:space="preserve">
+    <value>Lỗi FFmpeg</value>
+  </data>
+  <data name="Make_sure_you_have_FFmpeg_installed" xml:space="preserve">
+    <value>Hãy đảm bảo bạn đã cài đặt FFmpeg.</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Cài đặt</value>
+  </data>
+  <data name="Install_FFmpeg" xml:space="preserve">
+    <value>Cài đặt FFmpeg</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>Đang chuẩn bị...</value>
+  </data>
+  <data name="Fetching_release_information" xml:space="preserve">
+    <value>Đang lấy thông tin bản phát hành...</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
+    <value>Không tìm thấy bản phát hành FFmpeg. Nền tảng không được hỗ trợ hoặc lỗi mạng.</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
+    <value>GitHub đang giới hạn tốc độ yêu cầu. Hãy thử lại sau {0}.</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited_unknown" xml:space="preserve">
+    <value>GitHub đang giới hạn tốc độ yêu cầu. Hãy thử lại sau.</value>
+  </data>
+  <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
+    <value>Đang cài đặt FFmpeg qua Homebrew...</value>
+  </data>
+  <data name="Installation_failed" xml:space="preserve">
+    <value>Cài đặt không thành công: {0}</value>
+  </data>
+  <data name="Failed_to_run_Homebrew" xml:space="preserve">
+    <value>Không thể chạy Homebrew: {0}</value>
+  </data>
+  <data name="Download_FFmpeg_from_BtbN" xml:space="preserve">
+    <value>Tải FFmpeg 8.0 từ BtbN/FFmpeg-Builds (GitHub)</value>
+  </data>
+  <data name="Install_FFmpeg_using_Homebrew" xml:space="preserve">
+    <value>Cài đặt FFmpeg 8.0 bằng Homebrew (brew install ffmpeg@8)</value>
+  </data>
+  <data name="Unknown_method" xml:space="preserve">
+    <value>Phương thức không xác định</value>
+  </data>
+  <data name="Verifying_FFmpeg_installation" xml:space="preserve">
+    <value>Đang xác minh việc cài đặt FFmpeg...</value>
+  </data>
+  <data name="FFmpeg_installation_successful" xml:space="preserve">
+    <value>Đã cài đặt FFmpeg thành công.</value>
+  </data>
+  <data name="FFmpeg_verification_failed" xml:space="preserve">
+    <value>Cài đặt FFmpeg đã hoàn tất nhưng xác minh không thành công. Vui lòng khởi động lại ứng dụng.</value>
+  </data>
+  <data name="Installing_Homebrew" xml:space="preserve">
+    <value>Đang cài đặt Homebrew...</value>
+  </data>
+  <data name="Homebrew_not_found_installing" xml:space="preserve">
+    <value>Không tìm thấy Homebrew. Đang cài đặt Homebrew...</value>
+  </data>
+  <data name="Homebrew_installation_failed" xml:space="preserve">
+    <value>Cài đặt Homebrew không thành công: {0}</value>
+  </data>
+  <data name="Homebrew_not_found_after_installation" xml:space="preserve">
+    <value>Không tìm thấy Homebrew sau khi cài đặt.</value>
+  </data>
+  <data name="Failed_to_install_Homebrew" xml:space="preserve">
+    <value>Không thể cài đặt Homebrew: {0}</value>
+  </data>
+  <data name="FFmpegEncoder" xml:space="preserve">
+    <value>Bộ mã hóa FFmpeg</value>
+  </data>
+  <data name="FFmpegDecoder" xml:space="preserve">
+    <value>Bộ giải mã FFmpeg</value>
+  </data>
+  <data name="EncoderOptionsHeader" xml:space="preserve">
+    <value>Tùy chọn mã hóa</value>
+  </data>
+  <data name="EncoderOptionsLoading" xml:space="preserve">
+    <value>Đang tải các tùy chọn khả dụng…</value>
+  </data>
+  <data name="EncoderOptionsUnavailable" xml:space="preserve">
+    <value>Không thể tải các tùy chọn bộ mã hóa. Bạn vẫn có thể chỉnh các tùy chọn nâng cao.</value>
+  </data>
+  <data name="EncoderOptionInvalidValue" xml:space="preserve">
+    <value>{0}: “{1}” không được bộ mã hóa hoặc định dạng pixel hiện tại hỗ trợ.</value>
+  </data>
+  <data name="EncoderOptionsBitrateUnusedWithCrf" xml:space="preserve">
+    <value>Khi đã đặt crf, H.264 và H.265 mã hóa theo chất lượng của nó và không dùng tốc độ bit. Hãy bỏ crf để xuất theo tốc độ bit.</value>
+  </data>
+  <data name="EncoderOptionsDuplicate" xml:space="preserve">
+    <value>Tên tùy chọn phải là duy nhất.</value>
+  </data>
+  <data name="EncoderOptionsAdvanced" xml:space="preserve">
+    <value>Tùy chọn nâng cao</value>
+  </data>
+  <data name="EncoderOptionsOptionName" xml:space="preserve">
+    <value>Tên tùy chọn</value>
+  </data>
+  <data name="EncoderOptionsEmptyName" xml:space="preserve">
+    <value>Tên tùy chọn không được để trống.</value>
+  </data>
+  <data name="EncoderOptionsAdd" xml:space="preserve">
+    <value>Thêm</value>
+  </data>
+  <data name="EncoderOptionsRemove" xml:space="preserve">
+    <value>Gỡ tùy chọn</value>
+  </data>
+  <data name="EncoderOptionsAutomatic" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="EncoderOptionsPreset" xml:space="preserve">
+    <value>Cài đặt sẵn tốc độ</value>
+  </data>
+  <data name="EncoderOptionsProfile" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="EncoderOptionsQuality" xml:space="preserve">
+    <value>Chất lượng</value>
+  </data>
+  <data name="EncoderOptionsLevel" xml:space="preserve">
+    <value>Level</value>
+  </data>
+  <data name="EncoderOptionsTune" xml:space="preserve">
+    <value>Tinh chỉnh theo nội dung</value>
+  </data>
+  <data name="EncoderOptionsEnabled" xml:space="preserve">
+    <value>Bật</value>
+  </data>
+  <data name="EncoderOptionsDisabled" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="EncoderOptionsValue" xml:space="preserve">
+    <value>Giá trị</value>
+  </data>
+  <data name="CodecPicker_NoResults" xml:space="preserve">
+    <value>Không có codec phù hợp</value>
+  </data>
+</root>

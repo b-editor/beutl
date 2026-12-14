@@ -1,6 +1,6 @@
 # 贡献者公约行为准则
 
-[English](../../../CODE_OF_CONDUCT.md) / [日本語](../ja-JP/CODE_OF_CONDUCT.md) / __简体中文__ / [한국어](../ko-KR/CODE_OF_CONDUCT.md) / [Español](../es/CODE_OF_CONDUCT.md)
+[English](../../../CODE_OF_CONDUCT.md) / [日本語](../ja-JP/CODE_OF_CONDUCT.md) / __简体中文__ / [한국어](../ko-KR/CODE_OF_CONDUCT.md) / [Español](../es/CODE_OF_CONDUCT.md) / [Deutsch](../de/CODE_OF_CONDUCT.md) / [Français](../fr/CODE_OF_CONDUCT.md) / [Italiano](../it/CODE_OF_CONDUCT.md) / [Polski](../pl/CODE_OF_CONDUCT.md) / [Português (Brasil)](../pt-BR/CODE_OF_CONDUCT.md) / [Русский](../ru/CODE_OF_CONDUCT.md) / [Türkçe](../tr/CODE_OF_CONDUCT.md) / [Tiếng Việt](../vi/CODE_OF_CONDUCT.md)
 
 ## 我们的承诺
 

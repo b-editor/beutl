@@ -1,6 +1,6 @@
 # Código de Conducta convenido para Contribuyentes
 
-[English](../../../CODE_OF_CONDUCT.md) / [日本語](../ja-JP/CODE_OF_CONDUCT.md) / [简体中文](../zh-CN/CODE_OF_CONDUCT.md) / [한국어](../ko-KR/CODE_OF_CONDUCT.md) / __Español__
+[English](../../../CODE_OF_CONDUCT.md) / [日本語](../ja-JP/CODE_OF_CONDUCT.md) / [简体中文](../zh-CN/CODE_OF_CONDUCT.md) / [한국어](../ko-KR/CODE_OF_CONDUCT.md) / __Español__ / [Deutsch](../de/CODE_OF_CONDUCT.md) / [Français](../fr/CODE_OF_CONDUCT.md) / [Italiano](../it/CODE_OF_CONDUCT.md) / [Polski](../pl/CODE_OF_CONDUCT.md) / [Português (Brasil)](../pt-BR/CODE_OF_CONDUCT.md) / [Русский](../ru/CODE_OF_CONDUCT.md) / [Türkçe](../tr/CODE_OF_CONDUCT.md) / [Tiếng Việt](../vi/CODE_OF_CONDUCT.md)
 
 ## Nuestro compromiso
 

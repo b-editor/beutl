@@ -1,0 +1,121 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Ресурсы проекта</value>
+  </data>
+  <data name="MenuLabel" xml:space="preserve">
+    <value>Упорядочить ресурсы проекта</value>
+  </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Откройте сцену, чтобы пользоваться вкладкой «Файлы».</value>
+  </data>
+  <data name="Collect" xml:space="preserve">
+    <value>Собрать ресурсы</value>
+  </data>
+  <data name="Unused" xml:space="preserve">
+    <value>Неиспользуемые ресурсы</value>
+  </data>
+  <data name="Quarantined" xml:space="preserve">
+    <value>Отложено</value>
+  </data>
+  <data name="QuarantineFolder" xml:space="preserve">
+    <value>Папка временного хранения проекта</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Копировать и указать заново</value>
+  </data>
+  <data name="MoveAside" xml:space="preserve">
+    <value>Отложить</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Восстановить</value>
+  </data>
+  <data name="DeletePermanently" xml:space="preserve">
+    <value>Удалить безвозвратно</value>
+  </data>
+  <data name="DeleteConfirmation" xml:space="preserve">
+    <value>Безвозвратно удалить выбранные файлы ({0})?</value>
+  </data>
+  <data name="CurrentPath" xml:space="preserve">
+    <value>Из {0}</value>
+  </data>
+  <data name="Destination" xml:space="preserve">
+    <value>В {0}</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>Выбрано {0}/{1} · {2}</value>
+  </data>
+  <data name="BundleSize" xml:space="preserve">
+    <value>Файлов: {0} · {1}</value>
+  </data>
+  <data name="NoAssets" xml:space="preserve">
+    <value>Нет файлов для показа.</value>
+  </data>
+  <data name="Scanning" xml:space="preserve">
+    <value>Проверка ссылок проекта…</value>
+  </data>
+  <data name="Working" xml:space="preserve">
+    <value>Применение изменений…</value>
+  </data>
+  <data name="Finished" xml:space="preserve">
+    <value>Операция завершена.</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Операция отменена.</value>
+  </data>
+  <data name="DeleteCanceled" xml:space="preserve">
+    <value>Удаление отменено (удалено: {0}).</value>
+  </data>
+  <data name="PlanChanged" xml:space="preserve">
+    <value>Проект или его файлы изменились. Просмотрите обновлённый список, прежде чем применять снова.</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Исходный файл или зависимость отсутствует.</value>
+  </data>
+  <data name="ValidationFailed" xml:space="preserve">
+    <value>Не удалось прочитать копию {0}.</value>
+  </data>
+  <data name="UnsafePath" xml:space="preserve">
+    <value>Не удалось подтвердить, что путь находится внутри проекта.</value>
+  </data>
+  <data name="SharedReference" xml:space="preserve">
+    <value>Это расположение может использоваться проектом или сценой.</value>
+  </data>
+  <data name="IncompleteReferences" xml:space="preserve">
+    <value>Не удалось проверить некоторые ссылки проекта.</value>
+  </data>
+  <data name="EditHistory" xml:space="preserve">
+    <value>Файл удерживается отменой или повтором.</value>
+  </data>
+  <data name="InUse" xml:space="preserve">
+    <value>На файл ссылается открытый проект или редактор.</value>
+  </data>
+  <data name="DestinationExists" xml:space="preserve">
+    <value>Исходное расположение уже занято.</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Не удаётся прочитать файл или его зависимости.</value>
+  </data>
+  <data name="InvalidAction" xml:space="preserve">
+    <value>Выберите: собрать, отложить, восстановить или удалить.</value>
+  </data>
+  <data name="SelectAssetPaths" xml:space="preserve">
+    <value>Выберите пути ресурсов из inspect_project_assets, подходящие для этой операции.</value>
+  </data>
+  <data name="ConfirmPermanentDelete" xml:space="preserve">
+    <value>Задайте confirmDelete равным true, чтобы безвозвратно удалить выбранный файл.</value>
+  </data>
+  <data name="DeleteOneAsset" xml:space="preserve">
+    <value>Безвозвратное удаление принимает один отложенный файл за вызов.</value>
+  </data>
+  <data name="InvalidSceneId" xml:space="preserve">
+    <value>Укажите допустимый ID сцены из открытого проекта редактора или опустите sceneId.</value>
+  </data>
+  <data name="SaveProjectBeforeCollecting" xml:space="preserve">
+    <value>Вызовите save_project, чтобы сохранить ожидающие изменения проекта, прежде чем собирать ресурсы.</value>
+  </data>
+</root>

@@ -1,6 +1,6 @@
 ## Beutl 贡献指南
 
-[English](../../../CONTRIBUTING.md) / [日本語](../ja-JP/CONTRIBUTING.md) / __简体中文__ / [한국어](../ko-KR/CONTRIBUTING.md) / [Español](../es/CONTRIBUTING.md)
+[English](../../../CONTRIBUTING.md) / [日本語](../ja-JP/CONTRIBUTING.md) / __简体中文__ / [한국어](../ko-KR/CONTRIBUTING.md) / [Español](../es/CONTRIBUTING.md) / [Deutsch](../de/CONTRIBUTING.md) / [Français](../fr/CONTRIBUTING.md) / [Italiano](../it/CONTRIBUTING.md) / [Polski](../pl/CONTRIBUTING.md) / [Português (Brasil)](../pt-BR/CONTRIBUTING.md) / [Русский](../ru/CONTRIBUTING.md) / [Türkçe](../tr/CONTRIBUTING.md) / [Tiếng Việt](../vi/CONTRIBUTING.md)
 
 感谢你有兴趣为本项目做出贡献！本指南介绍如何在本地构建、如何测试和格式化你的改动，以及我们遵循的约定。
 

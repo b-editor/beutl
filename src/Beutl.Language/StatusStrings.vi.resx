@@ -1,0 +1,91 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Trạng thái</value>
+  </data>
+  <data name="Rendering" xml:space="preserve">
+    <value>Kết xuất</value>
+  </data>
+  <data name="Gpu" xml:space="preserve">
+    <value>GPU</value>
+  </data>
+  <data name="GraphicsApi" xml:space="preserve">
+    <value>API đồ họa</value>
+  </data>
+  <data name="VideoMemory" xml:space="preserve">
+    <value>Bộ nhớ video</value>
+  </data>
+  <data name="Rendering3D" xml:space="preserve">
+    <value>Kết xuất 3D</value>
+  </data>
+  <data name="MaxRenderBufferSize" xml:space="preserve">
+    <value>Kích thước bộ đệm kết xuất tối đa</value>
+  </data>
+  <data name="Available" xml:space="preserve">
+    <value>Khả dụng</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Không khả dụng</value>
+  </data>
+  <data name="GraphicsUnavailable" xml:space="preserve">
+    <value>Không thể khởi tạo backend kết xuất.</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Đang tải…</value>
+  </data>
+  <data name="Resources" xml:space="preserve">
+    <value>Mức dùng tài nguyên</value>
+  </data>
+  <data name="ProcessMemory" xml:space="preserve">
+    <value>Bộ nhớ của tiến trình</value>
+  </data>
+  <data name="ManagedHeap" xml:space="preserve">
+    <value>Managed heap</value>
+  </data>
+  <data name="FrameCacheUsage" xml:space="preserve">
+    <value>{0} (giới hạn {1} mỗi cảnh)</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>Đã tắt</value>
+  </data>
+  <data name="BackgroundTasks" xml:space="preserve">
+    <value>Tác vụ nền</value>
+  </data>
+  <data name="Startup" xml:space="preserve">
+    <value>Khởi động</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>Đang chạy</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Xong</value>
+  </data>
+  <data name="RunningCount" xml:space="preserve">
+    <value>{0} đang chạy</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Không có</value>
+  </data>
+  <data name="OpenAiJobs" xml:space="preserve">
+    <value>Mở tác vụ AI</value>
+  </data>
+  <data name="ConnectedServices" xml:space="preserve">
+    <value>Dịch vụ đã kết nối</value>
+  </data>
+  <data name="LiveMcp" xml:space="preserve">
+    <value>MCP trực tiếp</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Đã dừng</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Tài khoản Beutl</value>
+  </data>
+  <data name="NotSignedIn" xml:space="preserve">
+    <value>Chưa đăng nhập</value>
+  </data>
+</root>

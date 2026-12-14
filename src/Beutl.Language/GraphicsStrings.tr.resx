@@ -1,0 +1,3023 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BlendEffect" xml:space="preserve">
+    <value>Karıştır</value>
+  </data>
+  <data name="BlendEffect_BlendMode" xml:space="preserve">
+    <value>Karışım modu</value>
+  </data>
+  <data name="BlendMode_Clear" xml:space="preserve">
+    <value>Temizle</value>
+  </data>
+  <data name="BlendMode_Clear_Description" xml:space="preserve">
+    <value>İçeriği saydam olacak şekilde temizler.</value>
+  </data>
+  <data name="BlendMode_Color" xml:space="preserve">
+    <value>Renk</value>
+  </data>
+  <data name="BlendMode_ColorBurn" xml:space="preserve">
+    <value>Renk yakma</value>
+  </data>
+  <data name="BlendMode_ColorBurn_Description" xml:space="preserve">
+    <value>Arka planı ön plan rengiyle yakarak koyulaştırır.</value>
+  </data>
+  <data name="BlendMode_ColorDodge" xml:space="preserve">
+    <value>Renk soldurma</value>
+  </data>
+  <data name="BlendMode_ColorDodge_Description" xml:space="preserve">
+    <value>Ön plan rengini ekleyerek arka planı aydınlatır.</value>
+  </data>
+  <data name="BlendMode_Color_Description" xml:space="preserve">
+    <value>Ön planın tonunu ve doygunluğunu arka planın luminansına uygular.</value>
+  </data>
+  <data name="BlendMode_Darken" xml:space="preserve">
+    <value>Koyulaştır</value>
+  </data>
+  <data name="BlendMode_Darken_Description" xml:space="preserve">
+    <value>Ön plan veya arka planın daha koyu rengini korur.</value>
+  </data>
+  <data name="BlendMode_Difference" xml:space="preserve">
+    <value>Fark</value>
+  </data>
+  <data name="BlendMode_Difference_Description" xml:space="preserve">
+    <value>Mutlak renk farklarını vurgular.</value>
+  </data>
+  <data name="BlendMode_Dst" xml:space="preserve">
+    <value>Özgün hâli koru</value>
+  </data>
+  <data name="BlendMode_DstATop" xml:space="preserve">
+    <value>Arka plan üstte</value>
+  </data>
+  <data name="BlendMode_DstATop_Description" xml:space="preserve">
+    <value>Arka planı üste yerleştirir ve ön planı dışarıda tutar.</value>
+  </data>
+  <data name="BlendMode_DstIn" xml:space="preserve">
+    <value>Arka plan içeride</value>
+  </data>
+  <data name="BlendMode_DstIn_Description" xml:space="preserve">
+    <value>Arka planı ön planın şekline göre kırpar.</value>
+  </data>
+  <data name="BlendMode_DstOut" xml:space="preserve">
+    <value>Arka plan dışarıda</value>
+  </data>
+  <data name="BlendMode_DstOut_Description" xml:space="preserve">
+    <value>Ön planın dışındaki alanı arka plan için korur.</value>
+  </data>
+  <data name="BlendMode_DstOver" xml:space="preserve">
+    <value>Arka plan üzerinde</value>
+  </data>
+  <data name="BlendMode_DstOver_Description" xml:space="preserve">
+    <value>Arka planı ön planın altına yerleştirir.</value>
+  </data>
+  <data name="BlendMode_Dst_Description" xml:space="preserve">
+    <value>Özgün içeriği değiştirmeden korur.</value>
+  </data>
+  <data name="BlendMode_Exclusion" xml:space="preserve">
+    <value>Dışlama</value>
+  </data>
+  <data name="BlendMode_Exclusion_Description" xml:space="preserve">
+    <value>Daha yumuşak bir fark efekti oluşturur.</value>
+  </data>
+  <data name="BlendMode_HardLight" xml:space="preserve">
+    <value>Sert ışık</value>
+  </data>
+  <data name="BlendMode_HardLight_Description" xml:space="preserve">
+    <value>Karşıtlığı artırmak için sert bir spot ışığı efektini taklit eder.</value>
+  </data>
+  <data name="BlendMode_Hue" xml:space="preserve">
+    <value>Ton</value>
+  </data>
+  <data name="BlendMode_Hue_Description" xml:space="preserve">
+    <value>Ön planın tonunu arka planın luminansına ve doygunluğuna uygular.</value>
+  </data>
+  <data name="BlendMode_Lighten" xml:space="preserve">
+    <value>Açıklaştır</value>
+  </data>
+  <data name="BlendMode_Lighten_Description" xml:space="preserve">
+    <value>Ön plan veya arka planın daha açık rengini korur.</value>
+  </data>
+  <data name="BlendMode_Luminosity" xml:space="preserve">
+    <value>Aydınlık</value>
+  </data>
+  <data name="BlendMode_Luminosity_Description" xml:space="preserve">
+    <value>Ön planın luminansını arka planın tonuna ve doygunluğuna uygular.</value>
+  </data>
+  <data name="BlendMode_Modulate" xml:space="preserve">
+    <value>Opaklığa göre karıştır</value>
+  </data>
+  <data name="BlendMode_Modulate_Description" xml:space="preserve">
+    <value>Ön plan ve arka planın renklerini saydamlıklarına (alfa değerlerine) göre birleştirir.</value>
+  </data>
+  <data name="BlendMode_Multiply" xml:space="preserve">
+    <value>Renkleri çarp</value>
+  </data>
+  <data name="BlendMode_Multiply_Description" xml:space="preserve">
+    <value>Ön plan ve arka planın RGB renk değerlerini çarparak daha koyu bir efekt oluşturur.</value>
+  </data>
+  <data name="BlendMode_Overlay" xml:space="preserve">
+    <value>Kaplama</value>
+  </data>
+  <data name="BlendMode_Overlay_Description" xml:space="preserve">
+    <value>Karşıtlığı artırmak için ön planı ve arka planı birleştirir.</value>
+  </data>
+  <data name="BlendMode_Plus" xml:space="preserve">
+    <value>Toplamalı</value>
+  </data>
+  <data name="BlendMode_Plus_Description" xml:space="preserve">
+    <value>Ön plan ve arka planın renklerini toplar.</value>
+  </data>
+  <data name="BlendMode_Saturation" xml:space="preserve">
+    <value>Doygunluk</value>
+  </data>
+  <data name="BlendMode_Saturation_Description" xml:space="preserve">
+    <value>Ön planın doygunluğunu arka planın tonuna ve luminansına uygular.</value>
+  </data>
+  <data name="BlendMode_Screen" xml:space="preserve">
+    <value>Ekran</value>
+  </data>
+  <data name="BlendMode_Screen_Description" xml:space="preserve">
+    <value>Ön plan ve arka planın ters çevrilmiş renklerini çarparak daha açık bir efekt oluşturur.</value>
+  </data>
+  <data name="BlendMode_SoftLight" xml:space="preserve">
+    <value>Yumuşak ışık</value>
+  </data>
+  <data name="BlendMode_SoftLight_Description" xml:space="preserve">
+    <value>Daha pürüzsüz aydınlatma efektleri için dağınık bir spot ışığını taklit eder.</value>
+  </data>
+  <data name="BlendMode_Src" xml:space="preserve">
+    <value>Üzerine yaz</value>
+  </data>
+  <data name="BlendMode_SrcATop" xml:space="preserve">
+    <value>Ön plan üstte</value>
+  </data>
+  <data name="BlendMode_SrcATop_Description" xml:space="preserve">
+    <value>Ön planı üste yerleştirir ve arka planı dışarıda tutar.</value>
+  </data>
+  <data name="BlendMode_SrcIn" xml:space="preserve">
+    <value>Ön plan içeride</value>
+  </data>
+  <data name="BlendMode_SrcIn_Description" xml:space="preserve">
+    <value>Ön planı arka planın şekline göre kırpar.</value>
+  </data>
+  <data name="BlendMode_SrcOut" xml:space="preserve">
+    <value>Ön plan dışarıda</value>
+  </data>
+  <data name="BlendMode_SrcOut_Description" xml:space="preserve">
+    <value>Arka planın dışındaki alanı ön plan için korur.</value>
+  </data>
+  <data name="BlendMode_SrcOver" xml:space="preserve">
+    <value>Ön plan üzerinde</value>
+  </data>
+  <data name="BlendMode_SrcOver_Description" xml:space="preserve">
+    <value>Ön planı arka planın üzerine yerleştirir.</value>
+  </data>
+  <data name="BlendMode_Src_Description" xml:space="preserve">
+    <value>Mevcut içeriğin üzerine boyar.</value>
+  </data>
+  <data name="BlendMode_Xor" xml:space="preserve">
+    <value>Dışlayıcı karışım</value>
+  </data>
+  <data name="BlendMode_Xor_Description" xml:space="preserve">
+    <value>Çakışan alanları saydam yapar, çakışmayan alanları korur.</value>
+  </data>
+  <data name="Blur" xml:space="preserve">
+    <value>Bulanıklık</value>
+  </data>
+  <data name="Sharpen" xml:space="preserve">
+    <value>Keskinleştir</value>
+  </data>
+  <data name="Sharpen_Threshold" xml:space="preserve">
+    <value>Eşik</value>
+  </data>
+  <data name="Sharpen_Threshold_Description" xml:space="preserve">
+    <value>Bundan küçük farklara dokunulmaz; bu, gürültünün öne çıkmasını önler.</value>
+  </data>
+  <data name="FilmGrain" xml:space="preserve">
+    <value>Film greni</value>
+  </data>
+  <data name="FilmGrain_Size" xml:space="preserve">
+    <value>Boyut</value>
+  </data>
+  <data name="FilmGrain_Size_Description" xml:space="preserve">
+    <value>Her tane hücresinin mantıksal piksel cinsinden boyutu.</value>
+  </data>
+  <data name="FilmGrain_Softness" xml:space="preserve">
+    <value>Yumuşaklık</value>
+  </data>
+  <data name="FilmGrain_Softness_Description" xml:space="preserve">
+    <value>Yüksek değerler tane hücreleri arasındaki geçişleri yumuşatır.</value>
+  </data>
+  <data name="FilmGrain_Color" xml:space="preserve">
+    <value>Renk</value>
+  </data>
+  <data name="FilmGrain_Color_Description" xml:space="preserve">
+    <value>%0'da tüm kanallar aynı greni paylaşır. %100'de her kanalın kendi greni vardır.</value>
+  </data>
+  <data name="FilmGrain_Seed" xml:space="preserve">
+    <value>Tohum (seed)</value>
+  </data>
+  <data name="FilmGrain_Animate" xml:space="preserve">
+    <value>Canlandır</value>
+  </data>
+  <data name="FilmGrain_Animate_Description" xml:space="preserve">
+    <value>Her karede tane desenini değiştirir.</value>
+  </data>
+  <data name="Brightness" xml:space="preserve">
+    <value>Parlaklık</value>
+  </data>
+  <data name="OpacityEffect" xml:space="preserve">
+    <value>Opaklık</value>
+  </data>
+  <data name="ChromaKey" xml:space="preserve">
+    <value>Chroma key</value>
+  </data>
+  <data name="ChromaKey_Boundary" xml:space="preserve">
+    <value>Sınır düzeltme</value>
+  </data>
+  <data name="ChromaKey_HueRange" xml:space="preserve">
+    <value>Ton aralığı</value>
+  </data>
+  <data name="ChromaKey_SaturationRange" xml:space="preserve">
+    <value>Doygunluk aralığı</value>
+  </data>
+  <data name="ChromaKey_SpillSuppression" xml:space="preserve">
+    <value>Taşma bastırma (spill)</value>
+  </data>
+  <data name="LumaKey" xml:space="preserve">
+    <value>Luma key</value>
+  </data>
+  <data name="LumaKey_Lower" xml:space="preserve">
+    <value>Alt sınır (%)</value>
+  </data>
+  <data name="LumaKey_Upper" xml:space="preserve">
+    <value>Üst sınır (%)</value>
+  </data>
+  <data name="LumaKey_Softness" xml:space="preserve">
+    <value>Yumuşaklık (%)</value>
+  </data>
+  <data name="Clipping" xml:space="preserve">
+    <value>Kırpma</value>
+  </data>
+  <data name="Clipping_AutoCenter" xml:space="preserve">
+    <value>Otomatik ortalama</value>
+  </data>
+  <data name="Clipping_AutoClip" xml:space="preserve">
+    <value>Saydam alanı kırp</value>
+  </data>
+  <data name="Clipping_Bottom" xml:space="preserve">
+    <value>Alt</value>
+  </data>
+  <data name="Clipping_Left" xml:space="preserve">
+    <value>Sol</value>
+  </data>
+  <data name="Clipping_Right" xml:space="preserve">
+    <value>Sağ</value>
+  </data>
+  <data name="Clipping_Top" xml:space="preserve">
+    <value>Üst</value>
+  </data>
+  <data name="DiagonalClipping" xml:space="preserve">
+    <value>Çapraz kırpma</value>
+  </data>
+  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
+    <value>0 bir tarafı kırpar. Pozitif değerler bandın dışını, negatif değerler içini kırpar. Mutlak değer bandın genişliğini belirler.</value>
+  </data>
+  <data name="ColorGrading" xml:space="preserve">
+    <value>Renk derecelendirme</value>
+  </data>
+  <data name="ColorGrading_Contrast" xml:space="preserve">
+    <value>Kontrast</value>
+  </data>
+  <data name="ColorGrading_ContrastPivot" xml:space="preserve">
+    <value>Kontrast pivotu</value>
+  </data>
+  <data name="ColorGrading_Exposure" xml:space="preserve">
+    <value>Pozlama</value>
+  </data>
+  <data name="ColorGrading_Gain" xml:space="preserve">
+    <value>Kazanç</value>
+  </data>
+  <data name="ColorGrading_Gamma" xml:space="preserve">
+    <value>Gama</value>
+  </data>
+  <data name="ColorGrading_HighRange" xml:space="preserve">
+    <value>Yüksek aralık</value>
+  </data>
+  <data name="ColorGrading_Highlights" xml:space="preserve">
+    <value>Parlak tonlar</value>
+  </data>
+  <data name="ColorGrading_Hue" xml:space="preserve">
+    <value>Ton</value>
+  </data>
+  <data name="ColorGrading_Lift" xml:space="preserve">
+    <value>Lift</value>
+  </data>
+  <data name="ColorGrading_LowRange" xml:space="preserve">
+    <value>Düşük aralık</value>
+  </data>
+  <data name="ColorGrading_Midtones" xml:space="preserve">
+    <value>Orta tonlar</value>
+  </data>
+  <data name="ColorGrading_Offset" xml:space="preserve">
+    <value>Offset</value>
+  </data>
+  <data name="ColorGrading_Saturation" xml:space="preserve">
+    <value>Doygunluk</value>
+  </data>
+  <data name="ColorGrading_Shadows" xml:space="preserve">
+    <value>Gölgeler</value>
+  </data>
+  <data name="ColorGrading_Temperature" xml:space="preserve">
+    <value>Sıcaklık</value>
+  </data>
+  <data name="ColorGrading_Tint" xml:space="preserve">
+    <value>Tint</value>
+  </data>
+  <data name="ColorGrading_Vibrance" xml:space="preserve">
+    <value>Canlılık</value>
+  </data>
+  <data name="ColorKey" xml:space="preserve">
+    <value>Renk anahtarı</value>
+  </data>
+  <data name="ColorKey_Boundary" xml:space="preserve">
+    <value>Sınır düzeltme</value>
+  </data>
+  <data name="ColorKey_Range" xml:space="preserve">
+    <value>Parlaklık aralığı</value>
+  </data>
+  <data name="ColorShift" xml:space="preserve">
+    <value>Renk kayması</value>
+  </data>
+  <data name="ColorShift_AlphaOffset" xml:space="preserve">
+    <value>Alfa kayması</value>
+  </data>
+  <data name="ColorShift_BlueOffset" xml:space="preserve">
+    <value>Mavi kayması</value>
+  </data>
+  <data name="ColorShift_GreenOffset" xml:space="preserve">
+    <value>Yeşil kayması</value>
+  </data>
+  <data name="ColorShift_RedOffset" xml:space="preserve">
+    <value>Kırmızı kayması</value>
+  </data>
+  <data name="LensChromaticAberration" xml:space="preserve">
+    <value>Mercek kromatik sapması</value>
+  </data>
+  <data name="LensChromaticAberration_Amount_Description" xml:space="preserve">
+    <value>Kırmızı kanalı merkez etrafında (1 + Miktar/100) ile, mavi kanalı (1 - Miktar/100) ile ölçekler. Yeşil kanal yerinde kalır. Negatif değerler saçak renklerini yer değiştirir.</value>
+  </data>
+  <data name="LensChromaticAberration_RepeatEdgePixels" xml:space="preserve">
+    <value>Kenar piksellerini tekrarla</value>
+  </data>
+  <data name="LensChromaticAberration_RepeatEdgePixels_Description" xml:space="preserve">
+    <value>Bir kanal görüntünün kenarının ötesini okuduğunda kenar piksellerini tekrarlar; böylece kenarlar renklerini korur ve sonuç görüntünün içinde kalır. Kapalıyken saçaklar görüntünün dışına taşar; bu, saydam bir arka plandaki nesne için uygundur.</value>
+  </data>
+  <data name="Curves" xml:space="preserve">
+    <value>Eğriler</value>
+  </data>
+  <data name="Curves_BlueCurve" xml:space="preserve">
+    <value>Mavi eğri</value>
+  </data>
+  <data name="Curves_GreenCurve" xml:space="preserve">
+    <value>Yeşil eğri</value>
+  </data>
+  <data name="Curves_HueVsHue" xml:space="preserve">
+    <value>Ton - Ton</value>
+  </data>
+  <data name="Curves_HueVsLuminance" xml:space="preserve">
+    <value>Ton - Luminans</value>
+  </data>
+  <data name="Curves_HueVsSaturation" xml:space="preserve">
+    <value>Ton - Doygunluk</value>
+  </data>
+  <data name="Curves_LuminanceVsSaturation" xml:space="preserve">
+    <value>Luminans - Doygunluk</value>
+  </data>
+  <data name="Curves_MasterCurve" xml:space="preserve">
+    <value>Özel (RGB)</value>
+  </data>
+  <data name="Curves_RedCurve" xml:space="preserve">
+    <value>Kırmızı eğri</value>
+  </data>
+  <data name="Curves_SaturationVsSaturation" xml:space="preserve">
+    <value>Doygunluk - Doygunluk</value>
+  </data>
+  <data name="Vignette" xml:space="preserve">
+    <value>Vinyet</value>
+  </data>
+  <data name="Vignette_Amount_Description" xml:space="preserve">
+    <value>Pozitif değerler kenarları koyulaştırır. Negatif değerler kenarları açar.</value>
+  </data>
+  <data name="Vignette_Midpoint" xml:space="preserve">
+    <value>Orta nokta</value>
+  </data>
+  <data name="Vignette_Roundness" xml:space="preserve">
+    <value>Yuvarlaklık</value>
+  </data>
+  <data name="Vignette_Feather" xml:space="preserve">
+    <value>Yumuşatma payı</value>
+  </data>
+  <data name="DelayAnimationEffect" xml:space="preserve">
+    <value>Gecikmeli animasyon</value>
+  </data>
+  <data name="DelayAnimationEffect_Delay" xml:space="preserve">
+    <value>Gecikme</value>
+  </data>
+  <data name="DelayAnimationEffect_Effect" xml:space="preserve">
+    <value>Filtre efekti</value>
+  </data>
+  <data name="DelayAnimationEffect_Order" xml:space="preserve">
+    <value>Sıra</value>
+  </data>
+  <data name="DelayAnimationEffect_Order_Description" xml:space="preserve">
+    <value>Hangi parçanın önce başlayacağı. Konum sıraları her gecikme adımında tipik bir parça boyutu kadar ilerler. Merkezden, birleşik sınırların merkezine olan uzaklığı kullanır. Süpürme boyunca aynı uzaklıktaki parçalar birlikte başlar.</value>
+  </data>
+  <data name="DelayAnimationEffect_DelayMode" xml:space="preserve">
+    <value>Gecikme modu</value>
+  </data>
+  <data name="DelayAnimationEffect_DelayMode_Description" xml:space="preserve">
+    <value>Adım başına, her adım için Gecikme değerini milisaniye cinsinden kullanır. Toplam, ilk parçanın başlangıcından son parçanın başlangıcına kadar geçen süre için Gecikme değerini kullanır.</value>
+  </data>
+  <data name="TextAnimationUnit" xml:space="preserve">
+    <value>Birim</value>
+  </data>
+  <data name="TextAnimationUnit_Characters" xml:space="preserve">
+    <value>Karakterler</value>
+  </data>
+  <data name="TextAnimationUnit_Words" xml:space="preserve">
+    <value>Sözcükler</value>
+  </data>
+  <data name="TextAnimationUnit_Lines" xml:space="preserve">
+    <value>Satırlar</value>
+  </data>
+  <data name="DelayAnimationMode_PerStep" xml:space="preserve">
+    <value>Adım başına</value>
+  </data>
+  <data name="DelayAnimationMode_Total" xml:space="preserve">
+    <value>Toplam</value>
+  </data>
+  <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
+    <value>Rastgele tohum</value>
+  </data>
+  <data name="DelayAnimationOrder_Forward" xml:space="preserve">
+    <value>İleri</value>
+  </data>
+  <data name="DelayAnimationOrder_Reverse" xml:space="preserve">
+    <value>Ters</value>
+  </data>
+  <data name="DelayAnimationOrder_FromCenter" xml:space="preserve">
+    <value>Merkezden</value>
+  </data>
+  <data name="DelayAnimationOrder_Random" xml:space="preserve">
+    <value>Rastgele</value>
+  </data>
+  <data name="DelayAnimationOrder_LeftToRight" xml:space="preserve">
+    <value>Soldan sağa</value>
+  </data>
+  <data name="DelayAnimationOrder_RightToLeft" xml:space="preserve">
+    <value>Sağdan sola</value>
+  </data>
+  <data name="DelayAnimationOrder_TopToBottom" xml:space="preserve">
+    <value>Yukarıdan aşağıya</value>
+  </data>
+  <data name="DelayAnimationOrder_BottomToTop" xml:space="preserve">
+    <value>Aşağıdan yukarıya</value>
+  </data>
+  <data name="Dilate" xml:space="preserve">
+    <value>Genişlet</value>
+  </data>
+  <data name="Dilate_RadiusX" xml:space="preserve">
+    <value>Yarıçap X</value>
+  </data>
+  <data name="Dilate_RadiusY" xml:space="preserve">
+    <value>Yarıçap Y</value>
+  </data>
+  <data name="DisplacementMapEffect" xml:space="preserve">
+    <value>Yer değiştirme haritası</value>
+  </data>
+  <data name="DisplacementMapEffect_DisplacementMap" xml:space="preserve">
+    <value>Yer değiştirme haritası</value>
+  </data>
+  <data name="DisplacementMapEffect_ShowDisplacementMap" xml:space="preserve">
+    <value>Yer değiştirme haritasını göster</value>
+  </data>
+  <data name="DisplacementMapEffect_Channel" xml:space="preserve">
+    <value>Kanal</value>
+  </data>
+  <data name="DisplacementMapEffect_Signed" xml:space="preserve">
+    <value>İşaretli</value>
+  </data>
+  <data name="DisplacementMapEffect_SpreadMethod" xml:space="preserve">
+    <value>Yayılma yöntemi</value>
+  </data>
+  <data name="PixelSortEffect" xml:space="preserve">
+    <value>Piksel sıralama</value>
+  </data>
+  <data name="PixelSortEffect_Direction" xml:space="preserve">
+    <value>Sıralama yönü</value>
+  </data>
+  <data name="PixelSortEffect_SortKey" xml:space="preserve">
+    <value>Sıralama anahtarı</value>
+  </data>
+  <data name="PixelSortEffect_ThresholdMin" xml:space="preserve">
+    <value>Eşik en az</value>
+  </data>
+  <data name="PixelSortEffect_ThresholdMax" xml:space="preserve">
+    <value>Eşik en çok</value>
+  </data>
+  <data name="PixelSortEffect_Ascending" xml:space="preserve">
+    <value>Artan</value>
+  </data>
+  <data name="DrawableDecorator" xml:space="preserve">
+    <value>Dekoratör</value>
+  </data>
+  <data name="DrawableTimeController" xml:space="preserve">
+    <value>Zaman denetleyicisi</value>
+  </data>
+  <data name="DrawableTimeController_AdjustTimeRange" xml:space="preserve">
+    <value>Zaman aralığını ayarla</value>
+  </data>
+  <data name="DrawableTimeController_FrameRate" xml:space="preserve">
+    <value>Kare hızı</value>
+  </data>
+  <data name="DrawableTimeController_HoldFirstFrame" xml:space="preserve">
+    <value>İlk kareyi tut</value>
+  </data>
+  <data name="DrawableTimeController_HoldLastFrame" xml:space="preserve">
+    <value>Son kareyi tut</value>
+  </data>
+  <data name="DrawableTimeController_Loop" xml:space="preserve">
+    <value>Döngü</value>
+  </data>
+  <data name="DrawableTimeController_OffsetPosition" xml:space="preserve">
+    <value>Konum kaydırması</value>
+  </data>
+  <data name="DrawableTimeController_Reverse" xml:space="preserve">
+    <value>Ters</value>
+  </data>
+  <data name="Drawable_AlignmentX" xml:space="preserve">
+    <value>Hizalama X</value>
+  </data>
+  <data name="Drawable_AlignmentY" xml:space="preserve">
+    <value>Hizalama Y</value>
+  </data>
+  <data name="Drawable_BlendMode" xml:space="preserve">
+    <value>Karışım modu</value>
+  </data>
+  <data name="DropShadow" xml:space="preserve">
+    <value>Gölge</value>
+  </data>
+  <data name="EllipseShape" xml:space="preserve">
+    <value>Elips</value>
+  </data>
+  <data name="Erode" xml:space="preserve">
+    <value>Aşındır</value>
+  </data>
+  <data name="Erode_RadiusX" xml:space="preserve">
+    <value>Yarıçap X</value>
+  </data>
+  <data name="Erode_RadiusY" xml:space="preserve">
+    <value>Yarıçap Y</value>
+  </data>
+  <data name="EdgeDetection" xml:space="preserve">
+    <value>Kenar algılama</value>
+  </data>
+  <data name="EdgeDetection_Target" xml:space="preserve">
+    <value>Algıla</value>
+  </data>
+  <data name="EdgeDetectionTarget_Luminance" xml:space="preserve">
+    <value>Luminans</value>
+  </data>
+  <data name="EdgeDetectionTarget_Alpha" xml:space="preserve">
+    <value>Saydamlık</value>
+  </data>
+  <data name="EdgeDetectionTarget_Color" xml:space="preserve">
+    <value>Renk</value>
+  </data>
+  <data name="EdgeDetection_Thickness" xml:space="preserve">
+    <value>Kalınlık</value>
+  </data>
+  <data name="EdgeDetection_Threshold" xml:space="preserve">
+    <value>Eşik</value>
+  </data>
+  <data name="EdgeDetection_Threshold_Description" xml:space="preserve">
+    <value>Bundan küçük değişiklikler çizgi çizmez.</value>
+  </data>
+  <data name="EdgeDetection_Strength_Description" xml:space="preserve">
+    <value>Eşiği aşan bir değişikliğin çizgisini ne kadar koyu çizeceği. %100'de çizgi, eşiğin 10 puan ötesindeki bir değişiklikten itibaren dolgundur; %50'de 20 puan, %20'de 50 puan ötesinden itibaren.</value>
+  </data>
+  <data name="EdgeDetection_Original" xml:space="preserve">
+    <value>Özgün</value>
+  </data>
+  <data name="EdgeDetectionOriginal_Hidden" xml:space="preserve">
+    <value>Gizli</value>
+  </data>
+  <data name="EdgeDetectionOriginal_Behind" xml:space="preserve">
+    <value>Arkada</value>
+  </data>
+  <data name="EdgeDetectionOriginal_InFront" xml:space="preserve">
+    <value>Önde</value>
+  </data>
+  <data name="FlatShadow" xml:space="preserve">
+    <value>Düz gölge</value>
+  </data>
+  <data name="FlatShadow_Length" xml:space="preserve">
+    <value>Uzunluk</value>
+  </data>
+  <data name="SKSLScriptEffect" xml:space="preserve">
+    <value>SKSL betiği</value>
+  </data>
+  <data name="GLSLScriptEffect" xml:space="preserve">
+    <value>GLSL betiği</value>
+  </data>
+  <data name="CSharpScriptEffect" xml:space="preserve">
+    <value>C# betiği</value>
+  </data>
+  <data name="Gamma" xml:space="preserve">
+    <value>Gama</value>
+  </data>
+  <data name="GeometryShape" xml:space="preserve">
+    <value>Geometri</value>
+  </data>
+  <data name="GeometryShapeNode" xml:space="preserve">
+    <value>Şekil</value>
+  </data>
+  <data name="Geometry" xml:space="preserve">
+    <value>Geometri</value>
+  </data>
+  <data name="GeometryShape_Data" xml:space="preserve">
+    <value>Veri</value>
+  </data>
+  <data name="HighContrast" xml:space="preserve">
+    <value>Yüksek kontrast</value>
+  </data>
+  <data name="HighContrast_Contrast" xml:space="preserve">
+    <value>Kontrast</value>
+  </data>
+  <data name="HighContrast_Grayscale" xml:space="preserve">
+    <value>Gri tonlama</value>
+  </data>
+  <data name="HighContrast_InvertStyle" xml:space="preserve">
+    <value>Ters çevirme stili</value>
+  </data>
+  <data name="HueRotate" xml:space="preserve">
+    <value>Ton döndürme</value>
+  </data>
+  <data name="InnerShadow" xml:space="preserve">
+    <value>İç gölge</value>
+  </data>
+  <data name="Invert" xml:space="preserve">
+    <value>Ters çevir</value>
+  </data>
+  <data name="Invert_ExcludeAlphaChannel" xml:space="preserve">
+    <value>Alfa kanalını hariç tut</value>
+  </data>
+  <data name="LayerEffect" xml:space="preserve">
+    <value>Katman</value>
+  </data>
+  <data name="Lighting" xml:space="preserve">
+    <value>Aydınlatma</value>
+  </data>
+  <data name="Lighting_Add" xml:space="preserve">
+    <value>Toplama</value>
+  </data>
+  <data name="Lighting_Multiply" xml:space="preserve">
+    <value>Çarpma</value>
+  </data>
+  <data name="LumaColor" xml:space="preserve">
+    <value>Luma rengi</value>
+  </data>
+  <data name="LutEffect" xml:space="preserve">
+    <value>LUT (Cube dosyası)</value>
+  </data>
+  <data name="MatrixTransform" xml:space="preserve">
+    <value>Matris dönüşümü</value>
+  </data>
+  <data name="MatrixTransform_Matrix" xml:space="preserve">
+    <value>Matris</value>
+  </data>
+  <data name="MosaicEffect" xml:space="preserve">
+    <value>Mozaik</value>
+  </data>
+  <data name="MosaicEffect_Origin" xml:space="preserve">
+    <value>Orijin</value>
+  </data>
+  <data name="MosaicEffect_TileSize" xml:space="preserve">
+    <value>Karo boyutu</value>
+  </data>
+  <data name="Negaposi" xml:space="preserve">
+    <value>Negaposi</value>
+  </data>
+  <data name="Negaposi_Blue" xml:space="preserve">
+    <value>Mavi</value>
+  </data>
+  <data name="Negaposi_Green" xml:space="preserve">
+    <value>Yeşil</value>
+  </data>
+  <data name="Negaposi_Red" xml:space="preserve">
+    <value>Kırmızı</value>
+  </data>
+  <data name="ParticleEmitter" xml:space="preserve">
+    <value>Parçacık yayıcı</value>
+  </data>
+  <data name="ParticleEmitter_AirResistance" xml:space="preserve">
+    <value>Hava direnci</value>
+  </data>
+  <data name="ParticleEmitter_AngularVelocity" xml:space="preserve">
+    <value>Açısal hız</value>
+  </data>
+  <data name="ParticleEmitter_EmissionGroup" xml:space="preserve">
+    <value>Yayım</value>
+  </data>
+  <data name="ParticleEmitter_EmissionRate" xml:space="preserve">
+    <value>Yayım hızı</value>
+  </data>
+  <data name="ParticleEmitter_EmitterGroup" xml:space="preserve">
+    <value>Yayıcı</value>
+  </data>
+  <data name="ParticleEmitter_EmitterHeight" xml:space="preserve">
+    <value>Yayıcı yüksekliği</value>
+  </data>
+  <data name="ParticleEmitter_EmitterShape" xml:space="preserve">
+    <value>Yayıcı şekli</value>
+  </data>
+  <data name="ParticleEmitter_EmitterWidth" xml:space="preserve">
+    <value>Yayıcı genişliği</value>
+  </data>
+  <data name="ParticleEmitter_EmitterSize" xml:space="preserve">
+    <value>Yayıcı boyutu</value>
+  </data>
+  <data name="ParticleEmitter_EndColor" xml:space="preserve">
+    <value>Bitiş rengi</value>
+  </data>
+  <data name="ParticleEmitter_EndOpacityMultiplier" xml:space="preserve">
+    <value>Bitiş opaklık çarpanı</value>
+  </data>
+  <data name="ParticleEmitter_EndSizeMultiplier" xml:space="preserve">
+    <value>Bitiş boyut çarpanı</value>
+  </data>
+  <data name="ParticleEmitter_Gravity" xml:space="preserve">
+    <value>Yer çekimi</value>
+  </data>
+  <data name="ParticleEmitter_InitialRotation" xml:space="preserve">
+    <value>Başlangıç dönüşü</value>
+  </data>
+  <data name="ParticleEmitter_InitialRotationRandom" xml:space="preserve">
+    <value>Başlangıç dönüşü rastgeleliği</value>
+  </data>
+  <data name="ParticleEmitter_Lifetime" xml:space="preserve">
+    <value>Ömür</value>
+  </data>
+  <data name="ParticleEmitter_LifetimeRandom" xml:space="preserve">
+    <value>Ömür rastgeleliği</value>
+  </data>
+  <data name="ParticleEmitter_MaxParticles" xml:space="preserve">
+    <value>En fazla parçacık</value>
+  </data>
+  <data name="ParticleEmitter_OverLifeGroup" xml:space="preserve">
+    <value>Ömür boyunca</value>
+  </data>
+  <data name="ParticleEmitter_ParticleDrawable" xml:space="preserve">
+    <value>Parçacık çizilebilir nesnesi</value>
+  </data>
+  <data name="ParticleEmitter_ParticleOpacity" xml:space="preserve">
+    <value>Parçacık opaklığı</value>
+  </data>
+  <data name="ParticleEmitter_ParticleSize" xml:space="preserve">
+    <value>Parçacık boyutu</value>
+  </data>
+  <data name="ParticleEmitter_PhysicsGroup" xml:space="preserve">
+    <value>Fizik</value>
+  </data>
+  <data name="ParticleEmitter_PrewarmDuration" xml:space="preserve">
+    <value>Ön ısıtma süresi</value>
+  </data>
+  <data name="ParticleEmitter_Seed" xml:space="preserve">
+    <value>Tohum (seed)</value>
+  </data>
+  <data name="ParticleEmitter_SizeRandom" xml:space="preserve">
+    <value>Boyut rastgeleliği</value>
+  </data>
+  <data name="ParticleEmitter_SpeedRandom" xml:space="preserve">
+    <value>Hız rastgeleliği</value>
+  </data>
+  <data name="ParticleEmitter_Spread" xml:space="preserve">
+    <value>Yayılma</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceScale" xml:space="preserve">
+    <value>Türbülans ölçeği</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceSpeed" xml:space="preserve">
+    <value>Türbülans hızı</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceStrength" xml:space="preserve">
+    <value>Türbülans gücü</value>
+  </data>
+  <data name="ParticleEmitter_UseEndColor" xml:space="preserve">
+    <value>Bitiş rengini kullan</value>
+  </data>
+  <data name="ParticleEmitter_VelocityGroup" xml:space="preserve">
+    <value>Hız</value>
+  </data>
+  <data name="ParticleEmitter_VisualGroup" xml:space="preserve">
+    <value>Görünüm</value>
+  </data>
+  <data name="PartsSplitEffect" xml:space="preserve">
+    <value>Parçalara böl</value>
+  </data>
+  <data name="PathFollowEffect" xml:space="preserve">
+    <value>Yolu izle</value>
+  </data>
+  <data name="PathFollowEffect_FollowRotation" xml:space="preserve">
+    <value>Dönüşü izle</value>
+  </data>
+  <data name="PathFollowEffect_Geometry" xml:space="preserve">
+    <value>Geometri</value>
+  </data>
+  <data name="PathFollowEffect_Progress" xml:space="preserve">
+    <value>İlerleme</value>
+  </data>
+  <data name="RectShape" xml:space="preserve">
+    <value>Dikdörtgen</value>
+  </data>
+  <data name="Rotation3DTransform" xml:space="preserve">
+    <value>3B döndürme</value>
+  </data>
+  <data name="Rotation3DTransform_CenterZ" xml:space="preserve">
+    <value>Merkez Z</value>
+  </data>
+  <data name="Rotation3DTransform_RotationX" xml:space="preserve">
+    <value>Döndürme X</value>
+  </data>
+  <data name="Rotation3DTransform_RotationY" xml:space="preserve">
+    <value>Döndürme Y</value>
+  </data>
+  <data name="Rotation3DTransform_RotationZ" xml:space="preserve">
+    <value>Döndürme Z</value>
+  </data>
+  <data name="RoundedRectShape" xml:space="preserve">
+    <value>Yuvarlatılmış dikdörtgen</value>
+  </data>
+  <data name="RoundedRectShape_CornerRadius" xml:space="preserve">
+    <value>Köşe yarıçapı</value>
+  </data>
+  <data name="Saturate" xml:space="preserve">
+    <value>Doygunlaştır</value>
+  </data>
+  <data name="ScaleTransform_ScaleX" xml:space="preserve">
+    <value>Ölçek X</value>
+  </data>
+  <data name="ScaleTransform_ScaleY" xml:space="preserve">
+    <value>Ölçek Y</value>
+  </data>
+  <data name="ScaleTransform_ScaleXY" xml:space="preserve">
+    <value>Ölçek XY</value>
+  </data>
+  <data name="ShakeEffect" xml:space="preserve">
+    <value>Sarsıntı</value>
+  </data>
+  <data name="ShakeEffect_StrengthX" xml:space="preserve">
+    <value>Güç X</value>
+  </data>
+  <data name="ShakeEffect_StrengthY" xml:space="preserve">
+    <value>Güç Y</value>
+  </data>
+  <data name="Fill" xml:space="preserve">
+    <value>Dolgu</value>
+  </data>
+  <data name="SkewTransform" xml:space="preserve">
+    <value>Eğim</value>
+  </data>
+  <data name="SkewTransform_SkewX" xml:space="preserve">
+    <value>Eğim X</value>
+  </data>
+  <data name="SkewTransform_SkewY" xml:space="preserve">
+    <value>Eğim Y</value>
+  </data>
+  <data name="SourceBackdrop" xml:space="preserve">
+    <value>Arka fon</value>
+  </data>
+  <data name="SourceBackdrop_Clear" xml:space="preserve">
+    <value>Arabelleği temizle</value>
+  </data>
+  <data name="SourceImage" xml:space="preserve">
+    <value>Görsel</value>
+  </data>
+  <data name="SourceVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="SourceVideo_IsLoop" xml:space="preserve">
+    <value>Döngü</value>
+  </data>
+  <data name="SourceVideo_Deinterlace" xml:space="preserve">
+    <value>Deinterlace</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceFieldOrder" xml:space="preserve">
+    <value>Alan sırası</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceMethod" xml:space="preserve">
+    <value>Yöntem</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceFrameRate" xml:space="preserve">
+    <value>Kare hızı</value>
+  </data>
+  <data name="VideoDeinterlace_Off" xml:space="preserve">
+    <value>Kapalı</value>
+  </data>
+  <data name="VideoDeinterlace_Auto" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="VideoDeinterlace_On" xml:space="preserve">
+    <value>Açık</value>
+  </data>
+  <data name="VideoDeinterlace_TopFieldFirst" xml:space="preserve">
+    <value>Üst alan önce (TFF)</value>
+  </data>
+  <data name="VideoDeinterlace_BottomFieldFirst" xml:space="preserve">
+    <value>Alt alan önce (BFF)</value>
+  </data>
+  <data name="VideoDeinterlace_Bwdif" xml:space="preserve">
+    <value>BWDIF</value>
+  </data>
+  <data name="VideoDeinterlace_Yadif" xml:space="preserve">
+    <value>YADIF</value>
+  </data>
+  <data name="VideoDeinterlace_Frame" xml:space="preserve">
+    <value>Kare (1×)</value>
+  </data>
+  <data name="VideoDeinterlace_Field" xml:space="preserve">
+    <value>Alan (2×)</value>
+  </data>
+  <data name="VideoDeinterlace_Progressive" xml:space="preserve">
+    <value>Progresif</value>
+  </data>
+  <data name="VideoDeinterlace_Mixed" xml:space="preserve">
+    <value>Karma tarama</value>
+  </data>
+  <data name="VideoDeinterlace_ProgressiveNoProcessing" xml:space="preserve">
+    <value>Progresif · Deinterlace gerekmiyor</value>
+  </data>
+  <data name="VideoDeinterlace_Automatic" xml:space="preserve">
+    <value>Her kare denetleniyor</value>
+  </data>
+  <data name="VideoDeinterlace_Applied" xml:space="preserve">
+    <value>Deinterlace uygulandı</value>
+  </data>
+  <data name="VideoDeinterlace_Unsupported" xml:space="preserve">
+    <value>Kod çözücü deinterlace desteklemiyor</value>
+  </data>
+  <data name="SourceVideo_TransferInterpretation" xml:space="preserve">
+    <value>Aktarım eğrisi</value>
+  </data>
+  <data name="VideoTransfer_Auto" xml:space="preserve">
+    <value>Otomatik (etiketleri izle)</value>
+  </data>
+  <data name="VideoTransfer_QuickTime" xml:space="preserve">
+    <value>QuickTime</value>
+  </data>
+  <data name="VideoTransfer_Bt1886" xml:space="preserve">
+    <value>BT.1886</value>
+  </data>
+  <data name="VideoTransfer_Srgb" xml:space="preserve">
+    <value>sRGB</value>
+  </data>
+  <data name="VideoTransfer_Bt709Scene" xml:space="preserve">
+    <value>BT.709 (Sahne)</value>
+  </data>
+  <data name="SourceVideo_OffsetPosition" xml:space="preserve">
+    <value>Konum kaydırması</value>
+  </data>
+  <data name="SplitEffect" xml:space="preserve">
+    <value>Eşit böl</value>
+  </data>
+  <data name="SplitEffect_HorizontalDivisions" xml:space="preserve">
+    <value>Yatay bölme sayısı</value>
+  </data>
+  <data name="SplitEffect_HorizontalSpacing" xml:space="preserve">
+    <value>Yatay aralık</value>
+  </data>
+  <data name="SplitEffect_VerticalDivisions" xml:space="preserve">
+    <value>Dikey bölme sayısı</value>
+  </data>
+  <data name="SplitEffect_VerticalSpacing" xml:space="preserve">
+    <value>Dikey aralık</value>
+  </data>
+  <data name="RepeatEffect" xml:space="preserve">
+    <value>Tekrarla</value>
+  </data>
+  <data name="RepeatEffect_Columns" xml:space="preserve">
+    <value>Sütunlar</value>
+  </data>
+  <data name="RepeatEffect_Rows" xml:space="preserve">
+    <value>Satırlar</value>
+  </data>
+  <data name="RepeatEffect_Spacing" xml:space="preserve">
+    <value>Aralık</value>
+  </data>
+  <data name="RepeatEffect_Spacing_Description" xml:space="preserve">
+    <value>Kopyalar arasındaki boşluk. 0'da birbirine değerler.</value>
+  </data>
+  <data name="RepeatEffect_Offset_Description" xml:space="preserve">
+    <value>Kopyaları ızgara içinde kaydırır. Bir uçtan çıkan kopya diğer uçtan geri gelir; bu yüzden bunu canlandırmak sonsuz kayma sağlar.</value>
+  </data>
+  <data name="RepeatEffect_Mirror" xml:space="preserve">
+    <value>Yansıt</value>
+  </data>
+  <data name="RepeatEffectMirror_None" xml:space="preserve">
+    <value>Yok</value>
+  </data>
+  <data name="RepeatEffectMirror_Columns" xml:space="preserve">
+    <value>Her ikinci sütun</value>
+  </data>
+  <data name="RepeatEffectMirror_Rows" xml:space="preserve">
+    <value>Her ikinci satır</value>
+  </data>
+  <data name="RepeatEffectMirror_Both" xml:space="preserve">
+    <value>İkisi de</value>
+  </data>
+  <data name="TextAlignment_Center" xml:space="preserve">
+    <value>Ortaya hizala</value>
+  </data>
+  <data name="TextAlignment_Left" xml:space="preserve">
+    <value>Sola hizala</value>
+  </data>
+  <data name="TextAlignment_Right" xml:space="preserve">
+    <value>Sağa hizala</value>
+  </data>
+  <data name="TextBlock" xml:space="preserve">
+    <value>Metin</value>
+  </data>
+  <data name="TextBlock_FontFamily" xml:space="preserve">
+    <value>Yazı tipi ailesi</value>
+  </data>
+  <data name="TextBlock_FontStyle" xml:space="preserve">
+    <value>Yazı tipi stili</value>
+  </data>
+  <data name="TextBlock_FontWeight" xml:space="preserve">
+    <value>Yazı tipi kalınlığı</value>
+  </data>
+  <data name="TextBlock_Size" xml:space="preserve">
+    <value>Boyut</value>
+  </data>
+  <data name="TextBlock_Spacing" xml:space="preserve">
+    <value>Karakter aralığı</value>
+  </data>
+  <data name="TextBlock_SplitByCharacters" xml:space="preserve">
+    <value>Karakterlere göre böl</value>
+  </data>
+  <data name="TextBlock_Text" xml:space="preserve">
+    <value>Metin</value>
+  </data>
+  <data name="TextBlock_TextAlignment" xml:space="preserve">
+    <value>Metin hizalaması</value>
+  </data>
+  <data name="Threshold" xml:space="preserve">
+    <value>Eşik</value>
+  </data>
+  <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
+    <value>Bit eşlem aradeğerleme modu</value>
+  </data>
+  <data name="TranslateTransform" xml:space="preserve">
+    <value>Öteleme</value>
+  </data>
+  <data name="TranslateTransform_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="TranslateTransform_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="ArcSegment" xml:space="preserve">
+    <value>Eliptik yay</value>
+  </data>
+  <data name="ArcSegment_IsLargeArc" xml:space="preserve">
+    <value>Büyük yay mı</value>
+  </data>
+  <data name="ArcSegment_Point" xml:space="preserve">
+    <value>Nokta</value>
+  </data>
+  <data name="ArcSegment_RotationAngle" xml:space="preserve">
+    <value>Döndürme açısı</value>
+  </data>
+  <data name="ArcSegment_SweepClockwise" xml:space="preserve">
+    <value>Saat yönünde süpür</value>
+  </data>
+  <data name="BasicMaterial" xml:space="preserve">
+    <value>Temel materyal</value>
+  </data>
+  <data name="BasicMaterial_AmbientColor" xml:space="preserve">
+    <value>Ortam rengi</value>
+  </data>
+  <data name="BasicMaterial_DiffuseColor" xml:space="preserve">
+    <value>Yayılım rengi</value>
+  </data>
+  <data name="BasicMaterial_DiffuseMap" xml:space="preserve">
+    <value>Yayılım haritası</value>
+  </data>
+  <data name="BasicMaterial_Shininess" xml:space="preserve">
+    <value>Işıltı</value>
+  </data>
+  <data name="BasicMaterial_SpecularColor" xml:space="preserve">
+    <value>Yansıma rengi</value>
+  </data>
+  <data name="Camera3D_FarPlane" xml:space="preserve">
+    <value>Uzak düzlem</value>
+  </data>
+  <data name="Camera3D_NearPlane" xml:space="preserve">
+    <value>Yakın düzlem</value>
+  </data>
+  <data name="Camera3D_Up" xml:space="preserve">
+    <value>Yukarı</value>
+  </data>
+  <data name="ConicGradientBrush" xml:space="preserve">
+    <value>Konik gradyan</value>
+  </data>
+  <data name="ConicGradientBrush_Center" xml:space="preserve">
+    <value>Merkez</value>
+  </data>
+  <data name="ConicSegment" xml:space="preserve">
+    <value>Konik</value>
+  </data>
+  <data name="ConicSegment_ControlPoint" xml:space="preserve">
+    <value>Kontrol noktası</value>
+  </data>
+  <data name="ConicSegment_Weight" xml:space="preserve">
+    <value>Ağırlık</value>
+  </data>
+  <data name="Cube3D" xml:space="preserve">
+    <value>Küp</value>
+  </data>
+  <data name="CubeMesh" xml:space="preserve">
+    <value>Küp ağı</value>
+  </data>
+  <data name="CubicBezierSegment" xml:space="preserve">
+    <value>Kübik Bézier eğrisi</value>
+  </data>
+  <data name="CubicBezierSegment_ControlPoint1" xml:space="preserve">
+    <value>Kontrol noktası 1</value>
+  </data>
+  <data name="CubicBezierSegment_ControlPoint2" xml:space="preserve">
+    <value>Kontrol noktası 2</value>
+  </data>
+  <data name="DirectionalLight3D" xml:space="preserve">
+    <value>Yönlü ışık</value>
+  </data>
+  <data name="DirectionalLight3D_ShadowDistance" xml:space="preserve">
+    <value>Gölge mesafesi</value>
+  </data>
+  <data name="DirectionalLight3D_ShadowMapSize" xml:space="preserve">
+    <value>Gölge haritası boyutu</value>
+  </data>
+  <data name="DrawableTextureSource" xml:space="preserve">
+    <value>Çizilebilir doku</value>
+  </data>
+  <data name="DrawableTextureSource_TextureHeight" xml:space="preserve">
+    <value>Doku yüksekliği</value>
+  </data>
+  <data name="DrawableTextureSource_TextureWidth" xml:space="preserve">
+    <value>Doku genişliği</value>
+  </data>
+  <data name="DrawableTextureSource_TextureSize" xml:space="preserve">
+    <value>Doku boyutu</value>
+  </data>
+  <data name="EllipseGeometry" xml:space="preserve">
+    <value>Elips</value>
+  </data>
+  <data name="Geometry_FillType" xml:space="preserve">
+    <value>Dolgu türü</value>
+  </data>
+  <data name="GradientBrush_GradientStops" xml:space="preserve">
+    <value>Duraklar</value>
+  </data>
+  <data name="GradientBrush_SpreadMethod" xml:space="preserve">
+    <value>Yayılma yöntemi</value>
+  </data>
+  <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
+    <value>Aradeğerleme</value>
+  </data>
+  <data name="GradientBrush_InterpolatePremultiplied" xml:space="preserve">
+    <value>Önceden çarpılmış değerleri aradeğerle</value>
+  </data>
+  <data name="GradientInterpolationSpace_LinearSrgb" xml:space="preserve">
+    <value>Doğrusal sRGB</value>
+  </data>
+  <data name="GradientInterpolationSpace_Srgb" xml:space="preserve">
+    <value>sRGB</value>
+  </data>
+  <data name="GradientInterpolationSpace_Oklab" xml:space="preserve">
+    <value>OKLab</value>
+  </data>
+  <data name="Children" xml:space="preserve">
+    <value>Alt öğeler</value>
+  </data>
+  <data name="ImageTextureSource" xml:space="preserve">
+    <value>Görsel dokusu</value>
+  </data>
+  <data name="Light3D_CastsShadow" xml:space="preserve">
+    <value>Gölge düşürür</value>
+  </data>
+  <data name="Light3D_Intensity" xml:space="preserve">
+    <value>Yoğunluk</value>
+  </data>
+  <data name="Light3D_ShadowBias" xml:space="preserve">
+    <value>Gölge sapması</value>
+  </data>
+  <data name="Light3D_ShadowNormalBias" xml:space="preserve">
+    <value>Gölge normal sapması</value>
+  </data>
+  <data name="Light3D_ShadowStrength" xml:space="preserve">
+    <value>Gölge gücü</value>
+  </data>
+  <data name="LineSegment" xml:space="preserve">
+    <value>Çizgi</value>
+  </data>
+  <data name="LineSegment_Point" xml:space="preserve">
+    <value>Nokta</value>
+  </data>
+  <data name="LinearGradientBrush" xml:space="preserve">
+    <value>Doğrusal gradyan</value>
+  </data>
+  <data name="LinearGradientBrush_StartPoint" xml:space="preserve">
+    <value>Başlangıç noktası</value>
+  </data>
+  <data name="MeshObject3D" xml:space="preserve">
+    <value>Mesh nesnesi</value>
+  </data>
+  <data name="MeshObject3D_Mesh" xml:space="preserve">
+    <value>Mesh</value>
+  </data>
+  <data name="Model3D" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="ModelMesh" xml:space="preserve">
+    <value>Model meshi</value>
+  </data>
+  <data name="ModelMesh_Indices" xml:space="preserve">
+    <value>Dizinler</value>
+  </data>
+  <data name="ModelMesh_Vertices" xml:space="preserve">
+    <value>Köşe noktaları</value>
+  </data>
+  <data name="Object3D_CastShadows" xml:space="preserve">
+    <value>Gölge düşür</value>
+  </data>
+  <data name="Object3D_Material" xml:space="preserve">
+    <value>Materyal</value>
+  </data>
+  <data name="Object3D_ReceiveShadows" xml:space="preserve">
+    <value>Gölge al</value>
+  </data>
+  <data name="OrthographicCamera" xml:space="preserve">
+    <value>Ortografik kamera</value>
+  </data>
+  <data name="PBRMaterial" xml:space="preserve">
+    <value>PBR materyali</value>
+  </data>
+  <data name="PBRMaterial_AOMap" xml:space="preserve">
+    <value>AO haritası</value>
+  </data>
+  <data name="PBRMaterial_Albedo" xml:space="preserve">
+    <value>Albedo</value>
+  </data>
+  <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
+    <value>Albedo haritası</value>
+  </data>
+  <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
+    <value>Ortam tıkanıklığı (ambient occlusion)</value>
+  </data>
+  <data name="PBRMaterial_Emissive" xml:space="preserve">
+    <value>Işıma</value>
+  </data>
+  <data name="PBRMaterial_EmissiveIntensity" xml:space="preserve">
+    <value>Işıma yoğunluğu</value>
+  </data>
+  <data name="PBRMaterial_EmissiveMap" xml:space="preserve">
+    <value>Işıma haritası</value>
+  </data>
+  <data name="PBRMaterial_Metallic" xml:space="preserve">
+    <value>Metalik</value>
+  </data>
+  <data name="PBRMaterial_MetallicRoughnessMap" xml:space="preserve">
+    <value>Metalik/pürüzlülük haritası</value>
+  </data>
+  <data name="PBRMaterial_NormalMap" xml:space="preserve">
+    <value>Normal haritası</value>
+  </data>
+  <data name="PBRMaterial_NormalMapStrength" xml:space="preserve">
+    <value>Normal haritası gücü</value>
+  </data>
+  <data name="PBRMaterial_Roughness" xml:space="preserve">
+    <value>Pürüzlülük</value>
+  </data>
+  <data name="PathFigure" xml:space="preserve">
+    <value>Figür</value>
+  </data>
+  <data name="PathFigure_IsClosed" xml:space="preserve">
+    <value>Kapalı mı</value>
+  </data>
+  <data name="PathFigure_StartPoint" xml:space="preserve">
+    <value>Başlangıç noktası</value>
+  </data>
+  <data name="PathGeometry" xml:space="preserve">
+    <value>Geometri</value>
+  </data>
+  <data name="Pen_DashArray" xml:space="preserve">
+    <value>Çizgiler ve boşluklar</value>
+  </data>
+  <data name="Pen_DashOffset" xml:space="preserve">
+    <value>Kesik çizgi kaydırması</value>
+  </data>
+  <data name="Pen_MiterLimit" xml:space="preserve">
+    <value>Miter sınırı</value>
+  </data>
+  <data name="Pen_StrokeAlignment" xml:space="preserve">
+    <value>Konum</value>
+  </data>
+  <data name="Pen_StrokeOrder" xml:space="preserve">
+    <value>Kontur sırası</value>
+  </data>
+  <data name="Pen_StrokeCap" xml:space="preserve">
+    <value>Uç stili</value>
+  </data>
+  <data name="Pen_StrokeJoin" xml:space="preserve">
+    <value>Birleşim stili</value>
+  </data>
+  <data name="Pen_Thickness" xml:space="preserve">
+    <value>Kalınlık</value>
+  </data>
+  <data name="Pen_TrimEnd" xml:space="preserve">
+    <value>Kırpma sonu</value>
+  </data>
+  <data name="Pen_TrimOffset" xml:space="preserve">
+    <value>Kırpma kaydırması</value>
+  </data>
+  <data name="Pen_TrimStart" xml:space="preserve">
+    <value>Kırpma başlangıcı</value>
+  </data>
+  <data name="Pen_Offset" xml:space="preserve">
+    <value>Kaydırma</value>
+  </data>
+  <data name="PerlinNoiseBrush" xml:space="preserve">
+    <value>Perlin gürültüsü</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
+    <value>Temel frekans X</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
+    <value>Temel frekans Y</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
+    <value>Temel frekans</value>
+  </data>
+  <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
+    <value>Oktavlar</value>
+  </data>
+  <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
+    <value>Gürültü türü</value>
+  </data>
+  <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
+    <value>Tohum (seed)</value>
+  </data>
+  <data name="PerspectiveCamera" xml:space="preserve">
+    <value>Perspektif kamera</value>
+  </data>
+  <data name="PerspectiveCamera_FieldOfView" xml:space="preserve">
+    <value>Görüş alanı</value>
+  </data>
+  <data name="Plane3D" xml:space="preserve">
+    <value>Düzlem</value>
+  </data>
+  <data name="Plane3D_HeightSegments" xml:space="preserve">
+    <value>Yükseklik bölümleri</value>
+  </data>
+  <data name="Plane3D_WidthSegments" xml:space="preserve">
+    <value>Genişlik bölümleri</value>
+  </data>
+  <data name="PlaneMesh" xml:space="preserve">
+    <value>Düzlem meshi</value>
+  </data>
+  <data name="PlaneMesh_HeightSegments" xml:space="preserve">
+    <value>Yükseklik bölümleri</value>
+  </data>
+  <data name="PlaneMesh_WidthSegments" xml:space="preserve">
+    <value>Genişlik bölümleri</value>
+  </data>
+  <data name="PointLight3D" xml:space="preserve">
+    <value>Nokta ışık</value>
+  </data>
+  <data name="PointLight3D_ConstantAttenuation" xml:space="preserve">
+    <value>Sabit sönümleme</value>
+  </data>
+  <data name="PointLight3D_LinearAttenuation" xml:space="preserve">
+    <value>Doğrusal sönümleme</value>
+  </data>
+  <data name="PointLight3D_QuadraticAttenuation" xml:space="preserve">
+    <value>İkinci dereceden sönümleme</value>
+  </data>
+  <data name="PointLight3D_Range" xml:space="preserve">
+    <value>Menzil</value>
+  </data>
+  <data name="QuadraticBezierSegment" xml:space="preserve">
+    <value>İkinci dereceden Bézier eğrisi</value>
+  </data>
+  <data name="QuadraticBezierSegment_ControlPoint" xml:space="preserve">
+    <value>Kontrol noktası</value>
+  </data>
+  <data name="RadialGradientBrush" xml:space="preserve">
+    <value>Dairesel gradyan</value>
+  </data>
+  <data name="RadialGradientBrush_Center" xml:space="preserve">
+    <value>Merkez</value>
+  </data>
+  <data name="RadialGradientBrush_GradientOrigin" xml:space="preserve">
+    <value>Gradyan orijini</value>
+  </data>
+  <data name="RectGeometry" xml:space="preserve">
+    <value>Dikdörtgen</value>
+  </data>
+  <data name="RoundedRectGeometry" xml:space="preserve">
+    <value>Yuvarlatılmış dikdörtgen</value>
+  </data>
+  <data name="RoundedRectGeometry_CornerRadius" xml:space="preserve">
+    <value>Köşe yarıçapı</value>
+  </data>
+  <data name="Scene3D" xml:space="preserve">
+    <value>3B sahne</value>
+  </data>
+  <data name="LibraryGroup3D" xml:space="preserve">
+    <value>3B (deneysel)</value>
+  </data>
+  <data name="Scene3D_AmbientColor" xml:space="preserve">
+    <value>Ortam rengi</value>
+  </data>
+  <data name="Scene3D_AmbientIntensity" xml:space="preserve">
+    <value>Ortam yoğunluğu</value>
+  </data>
+  <data name="Scene3D_BackgroundColor" xml:space="preserve">
+    <value>Arka plan rengi</value>
+  </data>
+  <data name="Scene3D_Skybox" xml:space="preserve">
+    <value>Skybox</value>
+  </data>
+  <data name="Skybox3D_Tint" xml:space="preserve">
+    <value>Tint</value>
+  </data>
+  <data name="Skybox3D_Intensity" xml:space="preserve">
+    <value>Yoğunluk</value>
+  </data>
+  <data name="EquirectangularSkybox" xml:space="preserve">
+    <value>Eşdikdörtgensel Skybox</value>
+  </data>
+  <data name="EquirectangularSkybox_Texture" xml:space="preserve">
+    <value>Panorama dokusu</value>
+  </data>
+  <data name="CubemapSkybox" xml:space="preserve">
+    <value>Küp haritası Skybox</value>
+  </data>
+  <data name="CubemapSkybox_PositiveX" xml:space="preserve">
+    <value>+X yüzü</value>
+  </data>
+  <data name="CubemapSkybox_NegativeX" xml:space="preserve">
+    <value>−X yüzü</value>
+  </data>
+  <data name="CubemapSkybox_PositiveY" xml:space="preserve">
+    <value>+Y yüzü</value>
+  </data>
+  <data name="CubemapSkybox_NegativeY" xml:space="preserve">
+    <value>−Y yüzü</value>
+  </data>
+  <data name="CubemapSkybox_PositiveZ" xml:space="preserve">
+    <value>+Z yüzü</value>
+  </data>
+  <data name="CubemapSkybox_NegativeZ" xml:space="preserve">
+    <value>−Z yüzü</value>
+  </data>
+  <data name="ProceduralSkybox" xml:space="preserve">
+    <value>Prosedürel Skybox</value>
+  </data>
+  <data name="ProceduralSkybox_SkyColor" xml:space="preserve">
+    <value>Gökyüzü rengi</value>
+  </data>
+  <data name="ProceduralSkybox_HorizonColor" xml:space="preserve">
+    <value>Ufuk rengi</value>
+  </data>
+  <data name="ProceduralSkybox_GroundColor" xml:space="preserve">
+    <value>Zemin rengi</value>
+  </data>
+  <data name="ProceduralSkybox_HorizonExponent" xml:space="preserve">
+    <value>Ufuk üssü</value>
+  </data>
+  <data name="ProceduralSkybox_SunDirection" xml:space="preserve">
+    <value>Güneş yönü</value>
+  </data>
+  <data name="ProceduralSkybox_SunColor" xml:space="preserve">
+    <value>Güneş rengi</value>
+  </data>
+  <data name="ProceduralSkybox_SunSize" xml:space="preserve">
+    <value>Güneş açısal yarıçapı</value>
+  </data>
+  <data name="ProceduralSkybox_SunIntensity" xml:space="preserve">
+    <value>Güneş yoğunluğu</value>
+  </data>
+  <data name="Scene3D_Camera" xml:space="preserve">
+    <value>Kamera</value>
+  </data>
+  <data name="Scene3D_Lights" xml:space="preserve">
+    <value>Işıklar</value>
+  </data>
+  <data name="Scene3D_Objects" xml:space="preserve">
+    <value>Nesneler</value>
+  </data>
+  <data name="Scene3D_RenderHeight" xml:space="preserve">
+    <value>İşleme yüksekliği</value>
+  </data>
+  <data name="Scene3D_RenderWidth" xml:space="preserve">
+    <value>İşleme genişliği</value>
+  </data>
+  <data name="Scene3D_RenderSize" xml:space="preserve">
+    <value>İşleme boyutu</value>
+  </data>
+  <data name="Scene3D_AntiAliasing" xml:space="preserve">
+    <value>Kenar yumuşatma</value>
+  </data>
+  <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
+    <value>3B nesnelerin kenarlarını yumuşatır. Daha fazla örnek daha pürüzsüz görünür ancak daha fazla GPU belleği ve zaman kullanır.</value>
+  </data>
+  <data name="AntiAliasingMode_Off" xml:space="preserve">
+    <value>Kapalı</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa2x" xml:space="preserve">
+    <value>2x</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa4x" xml:space="preserve">
+    <value>4x</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa8x" xml:space="preserve">
+    <value>8x</value>
+  </data>
+  <data name="SolidColorBrush" xml:space="preserve">
+    <value>Düz renk</value>
+  </data>
+  <data name="Sphere3D" xml:space="preserve">
+    <value>Küre</value>
+  </data>
+  <data name="Sphere3D_Rings" xml:space="preserve">
+    <value>Halkalar</value>
+  </data>
+  <data name="Sphere3D_Segments" xml:space="preserve">
+    <value>Bölümler</value>
+  </data>
+  <data name="SphereMesh" xml:space="preserve">
+    <value>Küre meshi</value>
+  </data>
+  <data name="SphereMesh_Rings" xml:space="preserve">
+    <value>Halkalar</value>
+  </data>
+  <data name="SphereMesh_Segments" xml:space="preserve">
+    <value>Bölümler</value>
+  </data>
+  <data name="Cylinder3D" xml:space="preserve">
+    <value>Silindir</value>
+  </data>
+  <data name="CylinderMesh" xml:space="preserve">
+    <value>Silindir meshi</value>
+  </data>
+  <data name="Cone3D" xml:space="preserve">
+    <value>Koni</value>
+  </data>
+  <data name="ConeMesh" xml:space="preserve">
+    <value>Koni meshi</value>
+  </data>
+  <data name="Torus3D" xml:space="preserve">
+    <value>Torus</value>
+  </data>
+  <data name="TorusMesh" xml:space="preserve">
+    <value>Torus meshi</value>
+  </data>
+  <data name="Capsule3D" xml:space="preserve">
+    <value>Kapsül</value>
+  </data>
+  <data name="CapsuleMesh" xml:space="preserve">
+    <value>Kapsül meshi</value>
+  </data>
+  <data name="SpotLight3D" xml:space="preserve">
+    <value>Spot ışığı</value>
+  </data>
+  <data name="SpotLight3D_ConstantAttenuation" xml:space="preserve">
+    <value>Sabit sönümleme</value>
+  </data>
+  <data name="SpotLight3D_InnerConeAngle" xml:space="preserve">
+    <value>İç koni açısı</value>
+  </data>
+  <data name="SpotLight3D_LinearAttenuation" xml:space="preserve">
+    <value>Doğrusal sönümleme</value>
+  </data>
+  <data name="SpotLight3D_OuterConeAngle" xml:space="preserve">
+    <value>Dış koni açısı</value>
+  </data>
+  <data name="SpotLight3D_QuadraticAttenuation" xml:space="preserve">
+    <value>İkinci dereceden sönümleme</value>
+  </data>
+  <data name="SpotLight3D_Range" xml:space="preserve">
+    <value>Menzil</value>
+  </data>
+  <data name="StrokeAlignment_Center" xml:space="preserve">
+    <value>Merkez</value>
+  </data>
+  <data name="StrokeAlignment_Inside" xml:space="preserve">
+    <value>İçeride</value>
+  </data>
+  <data name="StrokeAlignment_Outside" xml:space="preserve">
+    <value>Dışarıda</value>
+  </data>
+  <data name="StrokeOrder_AboveFill" xml:space="preserve">
+    <value>Dolgunun üstünde</value>
+  </data>
+  <data name="StrokeOrder_BelowFill" xml:space="preserve">
+    <value>Dolgunun altında</value>
+  </data>
+  <data name="StrokeCap_Flat" xml:space="preserve">
+    <value>Düz</value>
+  </data>
+  <data name="StrokeCap_Round" xml:space="preserve">
+    <value>Yuvarlak</value>
+  </data>
+  <data name="StrokeCap_Square" xml:space="preserve">
+    <value>Kare</value>
+  </data>
+  <data name="StrokeJoin_Bevel" xml:space="preserve">
+    <value>Pah birleşimi</value>
+  </data>
+  <data name="StrokeJoin_Miter" xml:space="preserve">
+    <value>Köşeli (miter) birleşim</value>
+  </data>
+  <data name="StrokeJoin_Round" xml:space="preserve">
+    <value>Dairesel birleşim</value>
+  </data>
+  <data name="TileBrush_AlignmentX" xml:space="preserve">
+    <value>Hizalama X</value>
+  </data>
+  <data name="TileBrush_AlignmentY" xml:space="preserve">
+    <value>Hizalama Y</value>
+  </data>
+  <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
+    <value>Bit eşlem aradeğerleme modu</value>
+  </data>
+  <data name="TileBrush_SourceRect" xml:space="preserve">
+    <value>Kaynak</value>
+  </data>
+  <data name="TileBrush_DestinationRect" xml:space="preserve">
+    <value>Hedef</value>
+  </data>
+  <data name="TileBrush_Stretch" xml:space="preserve">
+    <value>Esnetme</value>
+  </data>
+  <data name="TileBrush_TileMode" xml:space="preserve">
+    <value>Döşeme modu</value>
+  </data>
+  <data name="TransparentMaterial" xml:space="preserve">
+    <value>Saydam materyal</value>
+  </data>
+  <data name="TransparentMaterial_ColorMap" xml:space="preserve">
+    <value>Renk haritası</value>
+  </data>
+  <data name="TransparentMaterial_IndexOfRefraction" xml:space="preserve">
+    <value>Kırılma indisi</value>
+  </data>
+  <data name="TransparentMaterial_Roughness" xml:space="preserve">
+    <value>Pürüzlülük</value>
+  </data>
+  <data name="UnlitMaterial" xml:space="preserve">
+    <value>Işıksız materyal</value>
+  </data>
+  <data name="UnlitMaterial_ColorMap" xml:space="preserve">
+    <value>Renk haritası</value>
+  </data>
+  <data name="DrawableObject3D" xml:space="preserve">
+    <value>2B çizilebilir nesne</value>
+  </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>Ekstrüzyon</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>Yan materyal</value>
+  </data>
+  <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
+    <value>2B çizimi ön ve arka yüzde göster</value>
+  </data>
+  <data name="Extrusion3D_ShowPaintOnSides" xml:space="preserve">
+    <value>2B kenar renklerini yan yüzlerde göster</value>
+  </data>
+  <data name="Extrusion3D_BevelSize" xml:space="preserve">
+    <value>Pah boyutu</value>
+  </data>
+  <data name="Extrusion3D_BevelDepth" xml:space="preserve">
+    <value>Pah derinliği</value>
+  </data>
+  <data name="Extrusion3D_BevelProfile" xml:space="preserve">
+    <value>Pah profili</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Chamfer" xml:space="preserve">
+    <value>Köşe kırma</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
+    <value>Yuvarlak</value>
+  </data>
+  <data name="Extrusion3D_OutlineSource" xml:space="preserve">
+    <value>Kontur kaynağı</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Shapes" xml:space="preserve">
+    <value>Şekiller</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Pixels" xml:space="preserve">
+    <value>Pikseller</value>
+  </data>
+  <data name="Amount" xml:space="preserve">
+    <value>Miktar</value>
+  </data>
+  <data name="Angle" xml:space="preserve">
+    <value>Açı</value>
+  </data>
+  <data name="Brush" xml:space="preserve">
+    <value>Fırça</value>
+  </data>
+  <data name="CenterX" xml:space="preserve">
+    <value>Merkez X</value>
+  </data>
+  <data name="CenterY" xml:space="preserve">
+    <value>Merkez Y</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>Merkez</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Renk</value>
+  </data>
+  <data name="Depth" xml:space="preserve">
+    <value>Derinlik</value>
+  </data>
+  <data name="Direction" xml:space="preserve">
+    <value>Yön</value>
+  </data>
+  <data name="Drawable" xml:space="preserve">
+    <value>Çizilebilir nesne</value>
+  </data>
+  <data name="DrawableBrushNode" xml:space="preserve">
+    <value>Çizilebilir nesne fırça olarak</value>
+  </data>
+  <data name="EndPoint" xml:space="preserve">
+    <value>Bitiş noktası</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>Grup</value>
+  </data>
+  <data name="Height" xml:space="preserve">
+    <value>Yükseklik</value>
+  </data>
+  <data name="Offset" xml:space="preserve">
+    <value>Kaydırma</value>
+  </data>
+  <data name="Opacity" xml:space="preserve">
+    <value>Opaklık</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>Konum</value>
+  </data>
+  <data name="Presenter" xml:space="preserve">
+    <value>Sunucu</value>
+  </data>
+  <data name="Radius" xml:space="preserve">
+    <value>Yarıçap</value>
+  </data>
+  <data name="Capped" xml:space="preserve">
+    <value>Uçları kapat</value>
+  </data>
+  <data name="Rings" xml:space="preserve">
+    <value>Halkalar</value>
+  </data>
+  <data name="Segments" xml:space="preserve">
+    <value>Bölümler</value>
+  </data>
+  <data name="TubeRadius" xml:space="preserve">
+    <value>Tüp yarıçapı</value>
+  </data>
+  <data name="TubeSegments" xml:space="preserve">
+    <value>Tüp bölümleri</value>
+  </data>
+  <data name="Rotation" xml:space="preserve">
+    <value>Döndürme</value>
+  </data>
+  <data name="Scale" xml:space="preserve">
+    <value>Ölçek</value>
+  </data>
+  <data name="Script" xml:space="preserve">
+    <value>Betik</value>
+  </data>
+  <data name="ShadowOnly" xml:space="preserve">
+    <value>Yalnızca gölge</value>
+  </data>
+  <data name="Sigma" xml:space="preserve">
+    <value>Sigma</value>
+  </data>
+  <data name="Smoothing" xml:space="preserve">
+    <value>Yumuşatma</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Kaynak</value>
+  </data>
+  <data name="Speed" xml:space="preserve">
+    <value>Hız</value>
+  </data>
+  <data name="Strength" xml:space="preserve">
+    <value>Güç</value>
+  </data>
+  <data name="Stroke" xml:space="preserve">
+    <value>Kontur</value>
+  </data>
+  <data name="Pen" xml:space="preserve">
+    <value>Kalem</value>
+  </data>
+  <data name="StrokeEffect" xml:space="preserve">
+    <value>Dış çizgi</value>
+  </data>
+  <data name="Target" xml:space="preserve">
+    <value>Hedef</value>
+  </data>
+  <data name="Transform" xml:space="preserve">
+    <value>Dönüşüm</value>
+  </data>
+  <data name="TransformOrigin" xml:space="preserve">
+    <value>Dönüşüm orijini</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>Genişlik</value>
+  </data>
+  <data name="NodeGraphDrawable" xml:space="preserve">
+    <value>Düğüm grafiği (video)</value>
+  </data>
+  <data name="NodeGraphFilterEffect" xml:space="preserve">
+    <value>Düğüm grafiği (efekt)</value>
+  </data>
+  <data name="SceneDrawable" xml:space="preserve">
+    <value>Sahne başvurusu (video)</value>
+  </data>
+  <data name="SceneDrawable_ReferencedScene" xml:space="preserve">
+    <value>Başvurulan sahne</value>
+  </data>
+  <data name="FilterEffect" xml:space="preserve">
+    <value>Filtre efekti</value>
+  </data>
+  <data name="AudioVisualizer" xml:space="preserve">
+    <value>Ses görselleştirici</value>
+  </data>
+  <data name="AudioWaveform" xml:space="preserve">
+    <value>Ses dalga formu</value>
+  </data>
+  <data name="AudioSpectrum" xml:space="preserve">
+    <value>Ses spektrumu</value>
+  </data>
+  <data name="AudioSpectrogram" xml:space="preserve">
+    <value>Ses spektrogramı</value>
+  </data>
+  <data name="AudioVisualizer_BarCount" xml:space="preserve">
+    <value>Çubuk sayısı</value>
+  </data>
+  <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
+    <value>Pencere (saniye)</value>
+  </data>
+  <data name="AudioVisualizer_FftSize" xml:space="preserve">
+    <value>FFT boyutu</value>
+  </data>
+  <data name="AudioVisualizer_FrequencyScale" xml:space="preserve">
+    <value>Frekans ölçeği</value>
+  </data>
+  <data name="AudioVisualizer_FloorDb" xml:space="preserve">
+    <value>Taban (dB)</value>
+  </data>
+  <data name="AudioVisualizer_TimeColumns" xml:space="preserve">
+    <value>Zaman sütunları</value>
+  </data>
+  <data name="AudioVisualizer_Gain" xml:space="preserve">
+    <value>Kazanç</value>
+  </data>
+  <data name="AudioVisualizer_Smoothing" xml:space="preserve">
+    <value>Yumuşatma</value>
+  </data>
+  <data name="AudioVisualizer_Shape" xml:space="preserve">
+    <value>Biçim</value>
+  </data>
+  <data name="SpectrumShape_Bar" xml:space="preserve">
+    <value>Çubuk</value>
+  </data>
+  <data name="SpectrumShape_Line" xml:space="preserve">
+    <value>Çizgi</value>
+  </data>
+  <data name="SpectrumShape_FilledArea" xml:space="preserve">
+    <value>Dolu alan</value>
+  </data>
+  <data name="SpectrumShape_MirroredBars" xml:space="preserve">
+    <value>Yansıtılmış çubuklar</value>
+  </data>
+  <data name="SpectrumShape_Radial" xml:space="preserve">
+    <value>Radyal</value>
+  </data>
+  <data name="SpectrumShape_CornerRadius" xml:space="preserve">
+    <value>Köşe yarıçapı</value>
+  </data>
+  <data name="SpectrumShape_Thickness" xml:space="preserve">
+    <value>Kalınlık</value>
+  </data>
+  <data name="SpectrumShape_Smoothness" xml:space="preserve">
+    <value>Pürüzsüzlük</value>
+  </data>
+  <data name="SpectrumShape_InnerRadius" xml:space="preserve">
+    <value>İç yarıçap</value>
+  </data>
+  <data name="SpectrumShape_StartAngle" xml:space="preserve">
+    <value>Başlangıç açısı</value>
+  </data>
+  <data name="SpectrumShape_BarWidth" xml:space="preserve">
+    <value>Çubuk genişliği</value>
+  </data>
+  <data name="SpectrumShape_Direction" xml:space="preserve">
+    <value>Yön</value>
+  </data>
+  <data name="WaveformShape_MinMaxBar" xml:space="preserve">
+    <value>Min/Maks çubuğu</value>
+  </data>
+  <data name="WaveformShape_Line" xml:space="preserve">
+    <value>Çizgi</value>
+  </data>
+  <data name="WaveformShape_FilledMirror" xml:space="preserve">
+    <value>Dolu ayna</value>
+  </data>
+  <data name="WaveformShape_FilledEnvelope" xml:space="preserve">
+    <value>Dolu zarf</value>
+  </data>
+  <data name="WaveformShape_Block" xml:space="preserve">
+    <value>Blok</value>
+  </data>
+  <data name="WaveformShape_Dots" xml:space="preserve">
+    <value>Noktalar</value>
+  </data>
+  <data name="WaveformShape_Radial" xml:space="preserve">
+    <value>Radyal</value>
+  </data>
+  <data name="WaveformShape_BlockCount" xml:space="preserve">
+    <value>Blok sayısı</value>
+  </data>
+  <data name="WaveformShape_BlockGap" xml:space="preserve">
+    <value>Blok aralığı</value>
+  </data>
+  <data name="WaveformShape_Mirrored" xml:space="preserve">
+    <value>Yansıtılmış</value>
+  </data>
+  <data name="WaveformShape_Symmetric" xml:space="preserve">
+    <value>Simetrik</value>
+  </data>
+  <data name="WaveformShape_DotRadius" xml:space="preserve">
+    <value>Nokta yarıçapı</value>
+  </data>
+  <data name="WaveformShape_DotMode" xml:space="preserve">
+    <value>Nokta modu</value>
+  </data>
+  <data name="TransformEffect_ApplyToTarget" xml:space="preserve">
+    <value>Hedefe uygula</value>
+  </data>
+  <data name="ClipTransition" xml:space="preserve">
+    <value>Geçiş</value>
+  </data>
+  <data name="ClipTransitionCategory_FadesAndDissolves" xml:space="preserve">
+    <value>Kararmalar ve çözülmeler</value>
+  </data>
+  <data name="ClipTransitionCategory_Wipes" xml:space="preserve">
+    <value>Silmeler</value>
+  </data>
+  <data name="ClipTransitionCategory_Motion" xml:space="preserve">
+    <value>Hareket</value>
+  </data>
+  <data name="ClipTransitionCategory_Stylized" xml:space="preserve">
+    <value>Stilize</value>
+  </data>
+  <data name="ClipTransition_Duration" xml:space="preserve">
+    <value>Süre</value>
+  </data>
+  <data name="ClipTransition_Easing" xml:space="preserve">
+    <value>Yumuşatma</value>
+  </data>
+  <data name="CrossDissolveTransition" xml:space="preserve">
+    <value>Çapraz çözülme</value>
+  </data>
+  <data name="FadeTransition" xml:space="preserve">
+    <value>Karartma</value>
+  </data>
+  <data name="WipeTransition" xml:space="preserve">
+    <value>Silme</value>
+  </data>
+  <data name="DipToColorTransition" xml:space="preserve">
+    <value>Renge dalma</value>
+  </data>
+  <data name="ClipTransitionDirection_LeftToRight" xml:space="preserve">
+    <value>Soldan sağa</value>
+  </data>
+  <data name="ClipTransitionDirection_RightToLeft" xml:space="preserve">
+    <value>Sağdan sola</value>
+  </data>
+  <data name="ClipTransitionDirection_TopToBottom" xml:space="preserve">
+    <value>Yukarıdan aşağıya</value>
+  </data>
+  <data name="ClipTransitionDirection_BottomToTop" xml:space="preserve">
+    <value>Aşağıdan yukarıya</value>
+  </data>
+  <data name="PushTransition" xml:space="preserve">
+    <value>İtme</value>
+  </data>
+  <data name="SlideTransition" xml:space="preserve">
+    <value>Kaydırma</value>
+  </data>
+  <data name="ZoomTransition" xml:space="preserve">
+    <value>Çapraz yakınlaştırma</value>
+  </data>
+  <data name="IrisTransition" xml:space="preserve">
+    <value>Iris</value>
+  </data>
+  <data name="SplitTransition" xml:space="preserve">
+    <value>Bölme</value>
+  </data>
+  <data name="BlindsTransition" xml:space="preserve">
+    <value>Jaluzi</value>
+  </data>
+  <data name="BlindsTransition_Count" xml:space="preserve">
+    <value>Çıtalar</value>
+  </data>
+  <data name="CheckerboardTransition" xml:space="preserve">
+    <value>Dama tahtası</value>
+  </data>
+  <data name="CheckerboardTransition_Columns" xml:space="preserve">
+    <value>Sütunlar</value>
+  </data>
+  <data name="CheckerboardTransition_Rows" xml:space="preserve">
+    <value>Satırlar</value>
+  </data>
+  <data name="WipeTransition_Shape" xml:space="preserve">
+    <value>Şekil</value>
+  </data>
+  <data name="WipeTransition_LinearDirection" xml:space="preserve">
+    <value>Doğrusal yön</value>
+  </data>
+  <data name="WipeTransition_Clockwise" xml:space="preserve">
+    <value>Saat yönünde (saat silme)</value>
+  </data>
+  <data name="WipeTransitionShape_Linear" xml:space="preserve">
+    <value>Doğrusal</value>
+  </data>
+  <data name="WipeTransitionShape_Box" xml:space="preserve">
+    <value>Kutu</value>
+  </data>
+  <data name="WipeTransitionShape_Diamond" xml:space="preserve">
+    <value>Elmas</value>
+  </data>
+  <data name="WipeTransitionShape_Clock" xml:space="preserve">
+    <value>Saat</value>
+  </data>
+  <data name="IrisTransitionDirection_In" xml:space="preserve">
+    <value>Iris içeri (açılma)</value>
+  </data>
+  <data name="IrisTransitionDirection_Out" xml:space="preserve">
+    <value>Iris dışarı (kapanma)</value>
+  </data>
+  <data name="ZoomTransitionDirection_In" xml:space="preserve">
+    <value>Yakınlaştır</value>
+  </data>
+  <data name="ZoomTransitionDirection_Out" xml:space="preserve">
+    <value>Uzaklaştır</value>
+  </data>
+  <data name="ZoomBlurTransition" xml:space="preserve">
+    <value>Yakınlaştırma bulanıklığı</value>
+  </data>
+  <data name="WhipPanTransition" xml:space="preserve">
+    <value>Whip pan</value>
+  </data>
+  <data name="GlitchTransition" xml:space="preserve">
+    <value>Glitch</value>
+  </data>
+  <data name="LightLeakTransition" xml:space="preserve">
+    <value>Işık sızıntısı</value>
+  </data>
+  <data name="ClipTransition_Strength" xml:space="preserve">
+    <value>Güç (%)</value>
+  </data>
+  <data name="ClipTransition_Orientation" xml:space="preserve">
+    <value>Yönelim</value>
+  </data>
+  <data name="ClipTransitionOrientation_Horizontal" xml:space="preserve">
+    <value>Yatay</value>
+  </data>
+  <data name="ClipTransitionOrientation_Vertical" xml:space="preserve">
+    <value>Dikey</value>
+  </data>
+  <data name="RadialBlur" xml:space="preserve">
+    <value>Radyal bulanıklık</value>
+  </data>
+  <data name="RadialBlur_Mode" xml:space="preserve">
+    <value>Mod</value>
+  </data>
+  <data name="RadialBlur_Center" xml:space="preserve">
+    <value>Merkez</value>
+  </data>
+  <data name="RadialBlur_Amount" xml:space="preserve">
+    <value>Miktar</value>
+  </data>
+  <data name="RadialBlur_Amount_Description" xml:space="preserve">
+    <value>Yüzde olarak yakınlaştırma genişlemesi veya derece olarak toplam dönüş açısı.</value>
+  </data>
+  <data name="RadialBlur_Samples" xml:space="preserve">
+    <value>Örnekler</value>
+  </data>
+  <data name="Bokeh" xml:space="preserve">
+    <value>Bokeh</value>
+  </data>
+  <data name="Bokeh_Shape" xml:space="preserve">
+    <value>Diyafram şekli</value>
+  </data>
+  <data name="BokehShape_Circle" xml:space="preserve">
+    <value>Daire</value>
+  </data>
+  <data name="BokehShape_Polygon" xml:space="preserve">
+    <value>Çokgen</value>
+  </data>
+  <data name="Bokeh_Sides" xml:space="preserve">
+    <value>Kenarlar</value>
+  </data>
+  <data name="Bokeh_Rotation" xml:space="preserve">
+    <value>Döndürme</value>
+  </data>
+  <data name="Bokeh_Highlight" xml:space="preserve">
+    <value>Parlak alan güçlendirme</value>
+  </data>
+  <data name="Bokeh_Highlight_Description" xml:space="preserve">
+    <value>Parlak bölgeleri yayılmadan önce daha parlak yapar; böylece şekil olarak öne çıkarlar. %100, iki kat daha parlak demektir.</value>
+  </data>
+  <data name="Bokeh_Quality" xml:space="preserve">
+    <value>Kalite</value>
+  </data>
+  <data name="Bokeh_Quality_Description" xml:space="preserve">
+    <value>Daha fazla örnek şekli daha temiz çizer ve daha uzun sürer. Yüksek, Düşük'ten yaklaşık üç kat daha uzun sürer.</value>
+  </data>
+  <data name="BokehQuality_Low" xml:space="preserve">
+    <value>Düşük</value>
+  </data>
+  <data name="BokehQuality_Medium" xml:space="preserve">
+    <value>Orta</value>
+  </data>
+  <data name="BokehQuality_High" xml:space="preserve">
+    <value>Yüksek</value>
+  </data>
+  <data name="RadialBlurMode_Zoom" xml:space="preserve">
+    <value>Yakınlaştırma</value>
+  </data>
+  <data name="RadialBlurMode_Spin" xml:space="preserve">
+    <value>Dönüş</value>
+  </data>
+  <data name="Bloom" xml:space="preserve">
+    <value>Bloom</value>
+  </data>
+  <data name="Bloom_Threshold" xml:space="preserve">
+    <value>Eşik</value>
+  </data>
+  <data name="Bloom_SoftKnee" xml:space="preserve">
+    <value>Yumuşaklık (%)</value>
+  </data>
+  <data name="Bloom_SoftKnee_Description" xml:space="preserve">
+    <value>Parlaklık eşiğini yumuşatır. %0 sert bir kesim bırakır; %100 geçişi sıfırdan eşiğin iki katına yayar.</value>
+  </data>
+  <data name="Bloom_Radius_Description" xml:space="preserve">
+    <value>Bileşim birimleriyle parıltı yarıçapı.</value>
+  </data>
+  <data name="Bloom_Threshold_Description" xml:space="preserve">
+    <value>Doğrusal ışıkta parlak alanları seçmek için kullanılan parlaklık. 1, referans beyazdır.</value>
+  </data>
+  <data name="Bloom_Intensity_Description" xml:space="preserve">
+    <value>Parıltı gücü çarpanı. 0 parıltıyı devre dışı bırakır; 1 normal güçtür.</value>
+  </data>
+  <data name="Bloom_Intensity" xml:space="preserve">
+    <value>Yoğunluk</value>
+  </data>
+  <data name="Bloom_PreserveAlpha" xml:space="preserve">
+    <value>Alfayı koru</value>
+  </data>
+  <data name="PolarCoordinates" xml:space="preserve">
+    <value>Kutupsal koordinatlar</value>
+  </data>
+  <data name="PolarCoordinates_Direction" xml:space="preserve">
+    <value>Yön</value>
+  </data>
+  <data name="PolarCoordinates_Amount" xml:space="preserve">
+    <value>Miktar</value>
+  </data>
+  <data name="PolarCoordinatesDirection_RectangularToPolar" xml:space="preserve">
+    <value>Dikdörtgenselden kutupsala</value>
+  </data>
+  <data name="PolarCoordinatesDirection_PolarToRectangular" xml:space="preserve">
+    <value>Kutupsaldan dikdörtgensele</value>
+  </data>
+  <data name="PolarCoordinates_InnerRadius" xml:space="preserve">
+    <value>İç yarıçap</value>
+  </data>
+  <data name="PolarCoordinates_Swirl" xml:space="preserve">
+    <value>Girdap</value>
+  </data>
+  <data name="PolarCoordinates_InvertRadius" xml:space="preserve">
+    <value>Yarıçapı ters çevir</value>
+  </data>
+  <data name="PolarCoordinates_ReverseAngle" xml:space="preserve">
+    <value>Açıyı ters çevir</value>
+  </data>
+  <data name="PolarCoordinates_Repeat" xml:space="preserve">
+    <value>Tekrarla</value>
+  </data>
+  <data name="PolarCoordinates_Mirror" xml:space="preserve">
+    <value>Yansıt</value>
+  </data>
+  <data name="PolarCoordinates_SweepAngle" xml:space="preserve">
+    <value>Süpürme açısı</value>
+  </data>
+  <data name="PolarCoordinates_EdgeMode" xml:space="preserve">
+    <value>Kenar modu</value>
+  </data>
+  <data name="PolarCoordinates_ClipToBounds" xml:space="preserve">
+    <value>Özgün sınırlara kırp</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Transparent" xml:space="preserve">
+    <value>Saydam</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Clamp" xml:space="preserve">
+    <value>Sıkıştır</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Repeat" xml:space="preserve">
+    <value>Tekrarla</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Mirror" xml:space="preserve">
+    <value>Yansıt</value>
+  </data>
+  <data name="WaveRefraction" xml:space="preserve">
+    <value>Dalga kırılması</value>
+  </data>
+  <data name="WaveRefraction_Amount" xml:space="preserve">
+    <value>Yer değiştirme</value>
+  </data>
+  <data name="WaveRefraction_Wavelength" xml:space="preserve">
+    <value>Dalga boyu</value>
+  </data>
+  <data name="WaveRefraction_Phase" xml:space="preserve">
+    <value>Faz (derece)</value>
+  </data>
+  <data name="LightRays" xml:space="preserve">
+    <value>Işık huzmeleri</value>
+  </data>
+  <data name="LightRays_Center_Description" xml:space="preserve">
+    <value>Girdi görüntüsünün tamamına göredir. Merkez, görüntünün dışına da yerleştirilebilir.</value>
+  </data>
+  <data name="LightRays_Length" xml:space="preserve">
+    <value>Uzunluk (%)</value>
+  </data>
+  <data name="LightRays_Length_Description" xml:space="preserve">
+    <value>Merkezden olan uzaklığa göre dışa doğru uzantı. %100 bu uzaklığı ikiye katlar; 0 huzmeleri devre dışı bırakır.</value>
+  </data>
+  <data name="LightRays_Decay" xml:space="preserve">
+    <value>Sönme (%)</value>
+  </data>
+  <data name="LightRays_Decay_Description" xml:space="preserve">
+    <value>Işığı her huzme boyunca soldurur. %0 eşit gücü korur; yüksek değerler daha hızlı soldurur.</value>
+  </data>
+  <data name="TextBlock_WritingMode" xml:space="preserve">
+    <value>Yazı yönü</value>
+  </data>
+  <data name="WritingMode_HorizontalTb" xml:space="preserve">
+    <value>Yatay</value>
+  </data>
+  <data name="WritingMode_VerticalRl" xml:space="preserve">
+    <value>Dikey</value>
+  </data>
+  <data name="MotionBlur" xml:space="preserve">
+    <value>Hareket bulanıklığı</value>
+  </data>
+  <data name="MotionBlur_Description" xml:space="preserve">
+    <value>Bu çizilebilir nesneyi, dönüşümlerini, opaklığını ve önceki efektleri belirli zamanlarda örnekler. Sonraki efektler ortalamaya üst koordinatlarda bir kez uygulanır.</value>
+  </data>
+  <data name="MotionBlur_ShutterAngle" xml:space="preserve">
+    <value>Deklanşör açısı (°)</value>
+  </data>
+  <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
+    <value>Bir kareye göre pozlama: 180° yarım kare, 360° bir kare, 720° iki karedir. 3600°'ye (10 kare) kadar destekler. 0° zamansal örneklemeyi devre dışı bırakır.</value>
+  </data>
+  <data name="MotionBlur_ShutterPosition" xml:space="preserve">
+    <value>Pozlama referansı</value>
+  </data>
+  <data name="MotionBlur_ShutterPosition_Description" xml:space="preserve">
+    <value>Geçerli kareyi pozlama aralığının başına, ortasına veya sonuna yerleştirir.</value>
+  </data>
+  <data name="MotionBlur_Samples" xml:space="preserve">
+    <value>Örnekler</value>
+  </data>
+  <data name="MotionBlur_Samples_Description" xml:space="preserve">
+    <value>Pozlama boyunca 1–64 örnek. Daha fazla örnek boşlukları azaltır ancak işleme süresini ve bellek kullanımını artırır. 1 yalnızca geçerli zamanı çizer.</value>
+  </data>
+  <data name="MotionBlur_SourceMix" xml:space="preserve">
+    <value>Kaynak karışımı (%)</value>
+  </data>
+  <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
+    <value>Geçerli zamandaki görüntüyü karıştırır: %0 yalnızca hareket bulanıklığı, %100 yalnızca özgün görüntüdür. Statik içerik opaklığını korur.</value>
+  </data>
+  <data name="MotionBlur_Center" xml:space="preserve">
+    <value>Merkez</value>
+  </data>
+  <data name="MotionBlur_Start" xml:space="preserve">
+    <value>Başlangıç</value>
+  </data>
+  <data name="MotionBlur_End" xml:space="preserve">
+    <value>Bitiş</value>
+  </data>
+  <data name="Echo" xml:space="preserve">
+    <value>Yankı</value>
+  </data>
+  <data name="Echo_Description" xml:space="preserve">
+    <value>Nesnenin kopyalarını daha önceki veya sonraki zamanlarda, azalan opaklıkla çizer. Sonraki efektler birleşik sonuca bir kez uygulanır.</value>
+  </data>
+  <data name="Echo_Interval" xml:space="preserve">
+    <value>Aralık (sn)</value>
+  </data>
+  <data name="Echo_Interval_Description" xml:space="preserve">
+    <value>Kopyalar arasındaki süre (saniye). Negatif değerler daha önceki zamanları, pozitif değerler daha sonraki zamanları örnekler; sıfır geçerli zamanı tekrarlar.</value>
+  </data>
+  <data name="Echo_Count" xml:space="preserve">
+    <value>Sayı</value>
+  </data>
+  <data name="Echo_Count_Description" xml:space="preserve">
+    <value>Geçerli zaman dahil toplam kopya sayısı (1–64). Daha fazla kopya daha fazla işleme süresi ve bellek kullanır.</value>
+  </data>
+  <data name="Echo_StartingIntensity" xml:space="preserve">
+    <value>Başlangıç yoğunluğu</value>
+  </data>
+  <data name="Echo_StartingIntensity_Description" xml:space="preserve">
+    <value>Geçerli zamandaki kopyanın opaklığı. %0'da tüm kopyalar saydamdır.</value>
+  </data>
+  <data name="Echo_Decay" xml:space="preserve">
+    <value>Sönme</value>
+  </data>
+  <data name="Echo_Decay_Description" xml:space="preserve">
+    <value>Ardışık her kopyanın koruduğu opaklık yüzdesi. %0'da yalnızca geçerli zamandaki kopya çizilir. %100'de tüm kopyalar aynı opaklığı kullanır.</value>
+  </data>
+  <data name="Echo_BlendMode" xml:space="preserve">
+    <value>Karışım modu</value>
+  </data>
+  <data name="Echo_BlendMode_Description" xml:space="preserve">
+    <value>Kronolojik olarak en yeni kopyayı üstte çizin veya kopyaların çakıştığı yerde renkleri toplayın.</value>
+  </data>
+  <data name="EchoBlendMode_NewestOnTop" xml:space="preserve">
+    <value>En yeni üstte</value>
+  </data>
+  <data name="EchoBlendMode_Add" xml:space="preserve">
+    <value>Ekle</value>
+  </data>
+  <data name="SteppedMotion" xml:space="preserve">
+    <value>Adımlı hareket</value>
+  </data>
+  <data name="SteppedMotion_Description" xml:space="preserve">
+    <value>Her örneklenen kareyi, zamanlama öğenin başlangıcından ölçülerek bir sonrakine kadar tutar.</value>
+  </data>
+  <data name="SteppedMotion_FrameRate" xml:space="preserve">
+    <value>Hız (fps)</value>
+  </data>
+  <data name="SteppedMotion_FrameRate_Description" xml:space="preserve">
+    <value>Saniye başına örnek sayısı. Düşük değerler her kareyi daha uzun süre tutar. Hızı zamanla değiştirmek için anahtar kareler kullanın: bir ifadeden gelen hız, başlangıçtan beri geçen tüm zamana uygulanır.</value>
+  </data>
+  <data name="AlphaMode" xml:space="preserve">
+    <value>Alfa modu</value>
+  </data>
+  <data name="AlphaMode_Auto" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="AlphaMode_Opaque" xml:space="preserve">
+    <value>Opak</value>
+  </data>
+  <data name="AlphaMode_Mask" xml:space="preserve">
+    <value>Maske</value>
+  </data>
+  <data name="AlphaMode_Blend" xml:space="preserve">
+    <value>Karıştır</value>
+  </data>
+  <data name="UnlitMaterial_AlphaCutoff" xml:space="preserve">
+    <value>Alfa kesme eşiği</value>
+  </data>
+  <data name="MeshWarp" xml:space="preserve">
+    <value>Mesh bükme</value>
+  </data>
+  <data name="MeshWarp_Rows" xml:space="preserve">
+    <value>Satırlar</value>
+  </data>
+  <data name="MeshWarp_Columns" xml:space="preserve">
+    <value>Sütunlar</value>
+  </data>
+  <data name="MeshWarp_Interpolation" xml:space="preserve">
+    <value>Aradeğerleme</value>
+  </data>
+  <data name="MeshWarp_Smooth" xml:space="preserve">
+    <value>Düzgün</value>
+  </data>
+  <data name="MeshWarp_Mesh" xml:space="preserve">
+    <value>Mesh</value>
+  </data>
+  <data name="MeshWarp_Mesh_Description" xml:space="preserve">
+    <value>Kontrol noktalarını ön izlemede sürükleyin. Tutamaçlar her güçte meshin tamamını gösterir.</value>
+  </data>
+  <data name="MeshWarp_Reset" xml:space="preserve">
+    <value>Meshi sıfırla</value>
+  </data>
+  <data name="MeshWarp_Point" xml:space="preserve">
+    <value>Mesh noktası {0}, {1}</value>
+  </data>
+  <data name="MeshWarp_EditingPreviewHint" xml:space="preserve">
+    <value>Mesh noktaları düzenleniyor. Sonraki efektler ön izlemede gizlenir.</value>
+  </data>
+  <data name="CornerPin" xml:space="preserve">
+    <value>Köşe sabitleme (Corner Pin)</value>
+  </data>
+  <data name="CornerPin_TopLeft" xml:space="preserve">
+    <value>Sol üst</value>
+  </data>
+  <data name="CornerPin_TopRight" xml:space="preserve">
+    <value>Sağ üst</value>
+  </data>
+  <data name="CornerPin_BottomRight" xml:space="preserve">
+    <value>Sağ alt</value>
+  </data>
+  <data name="CornerPin_BottomLeft" xml:space="preserve">
+    <value>Sol alt</value>
+  </data>
+  <data name="CornerPin_EditingPreviewHint" xml:space="preserve">
+    <value>Perspektifi ayarlamak için köşeleri sürükleyin. Sonraki efektler ön izlemede gizlenir.</value>
+  </data>
+  <data name="Puppet" xml:space="preserve">
+    <value>Puppet</value>
+  </data>
+  <data name="Puppet_Pins" xml:space="preserve">
+    <value>Pimler</value>
+  </data>
+  <data name="Puppet_Pin" xml:space="preserve">
+    <value>Pim</value>
+  </data>
+  <data name="Puppet_AddPin" xml:space="preserve">
+    <value>Pim ekle</value>
+  </data>
+  <data name="Puppet_FinishPlacement" xml:space="preserve">
+    <value>Yerleştirmeyi bitir</value>
+  </data>
+  <data name="Puppet_PlacementHint" xml:space="preserve">
+    <value>Pim yerleştirmek için görsele tıklayın. Bitirmek için Esc.</value>
+  </data>
+  <data name="Puppet_EditingPreviewHint" xml:space="preserve">
+    <value>Puppet pimleri düzenleniyor. Sonraki efektler ön izlemede gizlenir.</value>
+  </data>
+  <data name="Puppet_PreparingPlacement" xml:space="preserve">
+    <value>Pim yerleşimi hazırlanıyor…</value>
+  </data>
+  <data name="Puppet_PlacementUnavailable" xml:space="preserve">
+    <value>Bu karede pim yerleştirilebilecek görünür bir görsel yok.</value>
+  </data>
+  <data name="Puppet_RemovePin" xml:space="preserve">
+    <value>Seçili pimi kaldır</value>
+  </data>
+  <data name="Puppet_PositionDescription" xml:space="preserve">
+    <value>Görsele göreli koordinatlar. Sol üst köşe (0, 0), sağ alt köşe (1, 1)'dir.</value>
+  </data>
+  <data name="Puppet_LibraryDescription" xml:space="preserve">
+    <value>Pimler yerleştirip taşıyarak görseli büker (puppet pimi, puppet aracı, deformasyon / puppet pin, puppet tool, deform).</value>
+  </data>
+  <data name="EllipseShape_LibraryDescription" xml:space="preserve">
+    <value>Matte olarak da kullanılabilen bir daire veya elips çizer (elips, şekil, düz renk, maske, iz maskesi / ellipse, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="RectShape_LibraryDescription" xml:space="preserve">
+    <value>Matte olarak da kullanılabilen bir dikdörtgen çizer (dikdörtgen, şekil, düz renk, maske, iz maskesi / rectangle, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="RoundedRectShape_LibraryDescription" xml:space="preserve">
+    <value>Matte olarak da kullanılabilen yuvarlatılmış bir dikdörtgen çizer (yuvarlatılmış dikdörtgen, şekil, düz renk, maske, iz maskesi / rounded rectangle, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="GeometryShape_LibraryDescription" xml:space="preserve">
+    <value>Grafik veya maskeleme için bir vektör yolundan özel bir şekil çizer (vektör yolu, özel şekil, katman maskesi, iz maskesi / vector path, custom shape, layer mask, track matte).</value>
+  </data>
+  <data name="TextBlock_LibraryDescription" xml:space="preserve">
+    <value>Sahneye biçimlendirilmiş metin ekler (başlık, açıklama, altyazı / title, caption, subtitle).</value>
+  </data>
+  <data name="SourceVideo_LibraryDescription" xml:space="preserve">
+    <value>Sahnede bir video dosyasını oynatır (video klibi, çekim / video clip, footage).</value>
+  </data>
+  <data name="SourceImage_LibraryDescription" xml:space="preserve">
+    <value>Bir dosyadan durağan bir görsel gösterir (durağan görsel, görsel katmanı / still image, image layer).</value>
+  </data>
+  <data name="SourceBackdrop_LibraryDescription" xml:space="preserve">
+    <value>Altındaki her şeye efekt uygular (ayar katmanı / adjustment layer).</value>
+  </data>
+  <data name="Scene3D_LibraryDescription" xml:space="preserve">
+    <value>3B nesneleri ve ışıkları bir kamera üzerinden işler (3B bileşim, 3B sahne / 3D composition, 3D scene).</value>
+  </data>
+  <data name="Cube3D_LibraryDescription" xml:space="preserve">
+    <value>Genişliği, yüksekliği ve derinliği ayarlanabilen bir kutu ekler (3B kutu, küp ilkeli / 3D box, cube primitive).</value>
+  </data>
+  <data name="Sphere3D_LibraryDescription" xml:space="preserve">
+    <value>Yarıçapı ve ayrıntı düzeyi ayarlanabilen bir küre ekler (3B küre, küre ilkeli / 3D sphere, sphere primitive).</value>
+  </data>
+  <data name="Plane3D_LibraryDescription" xml:space="preserve">
+    <value>3B uzayda düz, dikdörtgen bir yüzey ekler (3B düzlem, yüzey ilkeli / 3D plane, surface primitive).</value>
+  </data>
+  <data name="Cylinder3D_LibraryDescription" xml:space="preserve">
+    <value>Yarıçapı ve yüksekliği ayarlanabilen, tüp olarak açık da bırakılabilen bir silindir ekler (3B silindir, tüp, silindir ilkeli / 3D cylinder, tube, cylinder primitive).</value>
+  </data>
+  <data name="Cone3D_LibraryDescription" xml:space="preserve">
+    <value>Yarıçapı ve yüksekliği ayarlanabilen bir koni ekler (3B koni, koni ilkeli / 3D cone, cone primitive).</value>
+  </data>
+  <data name="Torus3D_LibraryDescription" xml:space="preserve">
+    <value>Kameraya bakan, halka ve tüp yarıçapları ayarlanabilen halka biçimli bir torus ekler (3B torus, halka, simit ilkeli / 3D torus, ring, donut primitive).</value>
+  </data>
+  <data name="Capsule3D_LibraryDescription" xml:space="preserve">
+    <value>Yarıçapı ve yüksekliği ayarlanabilen, uçları yuvarlak bir silindir olan kapsül ekler (3B kapsül, hap, kapsül ilkeli / 3D capsule, pill, capsule primitive).</value>
+  </data>
+  <data name="Model3D_LibraryDescription" xml:space="preserve">
+    <value>Bir dosyadan sahneye 3B model yükler (3B model içe aktarma, mesh içe aktarma / 3D model import, mesh import).</value>
+  </data>
+  <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
+    <value>2B içeriği bir 3B sahnede düz bir kart üzerine yerleştirir (3B katman, görsel düzlemi, 2.5B / 3D layer, image plane, 2.5D).</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>Öncesindeki 2B şekillerin ve metnin dış hattını derinlikli bir katı cisme dönüştürür (3B metin, ekstrüzyon, logo / 3D text, extrude, logo).</value>
+  </data>
+  <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
+    <value>3B sahneyi güneş ışığı gibi paralel ışınlarla aydınlatır (güneş ışığı, paralel ışık / sun light, parallel light).</value>
+  </data>
+  <data name="PointLight3D_LibraryDescription" xml:space="preserve">
+    <value>3B sahnede tek bir noktadan her yöne ışık yayar (nokta ışık, her yöne ışık / point light, omni light).</value>
+  </data>
+  <data name="SpotLight3D_LibraryDescription" xml:space="preserve">
+    <value>3B sahnede bir ışık konisi yansıtır (spot ışığı, koni ışık / spotlight, cone light).</value>
+  </data>
+  <data name="ParticleEmitter_LibraryDescription" xml:space="preserve">
+    <value>Kıvılcım veya kar gibi birçok küçük nesneyi yayar ve canlandırır (parçacık sistemi, parçacık üretici / particle system, particle generator).</value>
+  </data>
+  <data name="NodeGraphDrawable_LibraryDescription" xml:space="preserve">
+    <value>Birbirine bağlı düğümlerden oluşan bir grafikle görseller üretir (düğüm tabanlı grafik, prosedürel grafik / node-based graphics, procedural graphics).</value>
+  </data>
+  <data name="SceneDrawable_LibraryDescription" xml:space="preserve">
+    <value>Başka bir sahneyi tek bir görsel katman olarak gösterir (ön bileşim, iç içe sıra, bileşik klip / precomp, pre-compose, nested sequence, compound clip).</value>
+  </data>
+  <data name="DrawableDecorator_LibraryDescription" xml:space="preserve">
+    <value>Dönüşümleri, opaklığı, karıştırmayı ve efektleri her alt öğeye kendi sınırları ve dönüşüm orijiniyle ayrı ayrı uygular (efekt grubu / effect group).</value>
+  </data>
+  <data name="DrawableGroup_LibraryDescription" xml:space="preserve">
+    <value>Alt öğeleri ortak bir orijin etrafında dönüştürür. Opaklık ve karıştırma grubun tamamına uygulanır, efektler grubun sınırlarını kullanabilir (üst öğe, boş nesne / parent, null object).</value>
+  </data>
+  <data name="DrawableTimeController_LibraryDescription" xml:space="preserve">
+    <value>Oynatma konumunu ve hızını değiştirir. Kare hızı, nesnenin hesaplandığı zaman adımlarını belirler (zaman yeniden eşleme, hız rampası, dondurulmuş kare / time remap, speed ramp, freeze frame).</value>
+  </data>
+  <data name="AudioWaveformDrawable_LibraryDescription" xml:space="preserve">
+    <value>Sesin genliğini zaman içinde çizer (ses dalga formu, dalga formu görselleştirici / audio waveform, waveform visualizer).</value>
+  </data>
+  <data name="AudioSpectrumDrawable_LibraryDescription" xml:space="preserve">
+    <value>Sesteki farklı frekansların düzeyini gösterir (ses spektrumu, spektrum analizörü / audio spectrum, spectrum analyzer).</value>
+  </data>
+  <data name="AudioSpectrogramDrawable_LibraryDescription" xml:space="preserve">
+    <value>Ses frekanslarının zaman içinde nasıl değiştiğini renkle gösterir (spektrogram, frekans ısı haritası / spectrogram, frequency heatmap).</value>
+  </data>
+  <data name="TranslateTransform_LibraryDescription" xml:space="preserve">
+    <value>Bir nesneyi yatay ve dikey olarak taşır (konum, öteleme / position, translation).</value>
+  </data>
+  <data name="SkewTransform_LibraryDescription" xml:space="preserve">
+    <value>Kenarlarını eğerek bir nesneyi yatırır (eğim, kayma / skew, shear).</value>
+  </data>
+  <data name="ScaleTransform_LibraryDescription" xml:space="preserve">
+    <value>Bir nesneyi yatay ve dikey olarak yeniden boyutlandırır (ölçek, yeniden boyutlandırma / scale, resize).</value>
+  </data>
+  <data name="RotationTransform_LibraryDescription" xml:space="preserve">
+    <value>Bir nesneyi görüntü düzleminde pivotu etrafında döndürür (döndürme, 2B döndürme / rotation, 2D rotate).</value>
+  </data>
+  <data name="Rotation3DTransform_LibraryDescription" xml:space="preserve">
+    <value>Düz bir nesneyi perspektif içinde yatırır ve döndürür (3B döndürme, perspektif dönüşümü / 3D rotation, perspective transform).</value>
+  </data>
+  <data name="Blur_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü Gauss bulanıklığıyla yumuşatır (Gauss bulanıklığı, yumuşak odak / Gaussian blur, soft focus).</value>
+  </data>
+  <data name="Sharpen_LibraryDescription" xml:space="preserve">
+    <value>Kenarların çevresindeki karşıtlığı artırarak ayrıntıları öne çıkarır (keskinleştirme maskesi, ayrıntıları keskinleştirme / unsharp mask, sharpen details).</value>
+  </data>
+  <data name="RadialBlur_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü bir nokta etrafında yakınlaşıyormuş veya dönüyormuş gibi bulanıklaştırır (yakınlaştırma bulanıklığı, dönüş bulanıklığı / zoom blur, spin blur).</value>
+  </data>
+  <data name="MotionBlur_LibraryDescription" xml:space="preserve">
+    <value>Nesnenin görünümünün bir deklanşör aralığındaki ortalamasını alarak hareketi bulanıklaştırır (deklanşör bulanıklığı / shutter blur).</value>
+  </data>
+  <data name="Echo_LibraryDescription" xml:space="preserve">
+    <value>Önceki veya sonraki zamanlardaki kopyaları belirli aralıklarla, ayarlanabilir sönümlemeyle üst üste bindirir (art görüntü, hayalet izi, hareket izleri / afterimage, ghost trail, motion trails).</value>
+  </data>
+  <data name="SteppedMotion_LibraryDescription" xml:space="preserve">
+    <value>Örneklenen her kareyi bir sonraki örneğe kadar tutar. Sonraki efektler canlanmaya devam edebilir (kare tutma, stop motion, düşük kare hızı / frame hold, stop motion, low frame rate, posterize time).</value>
+  </data>
+  <data name="Bokeh_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü bir mercek diyaframının şekliyle yumuşatır (mercek bulanıklığı, odak dışı / lens blur, defocus).</value>
+  </data>
+  <data name="Bloom_LibraryDescription" xml:space="preserve">
+    <value>Parlak alanların çevrelerine doğru parlamasını sağlar (parıltı, bloom / glow, bloom).</value>
+  </data>
+  <data name="LightRays_LibraryDescription" xml:space="preserve">
+    <value>Parlak bölgeleri bir noktadan yayılan huzmelere uzatır (ışık huzmeleri, hacimsel ışık / god rays, volumetric light).</value>
+  </data>
+  <data name="WaveRefraction_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü dalgalanan suda kırılan ışık gibi bozar (dalgacık, dalga bozulması / ripple, wave distortion).</value>
+  </data>
+  <data name="PolarCoordinates_LibraryDescription" xml:space="preserve">
+    <value>Düz bir görüntüyü bir merkez etrafında sarar veya yeniden şerit hâline açar (dikdörtgenselden kutupsala, kutupsaldan dikdörtgensele / rectangular to polar, polar to rectangular).</value>
+  </data>
+  <data name="DropShadow_LibraryDescription" xml:space="preserve">
+    <value>Nesnenin arkasına kaydırılmış bir gölge düşürür (gölge, düşen gölge / drop shadow, cast shadow).</value>
+  </data>
+  <data name="InnerShadow_LibraryDescription" xml:space="preserve">
+    <value>Nesneye derinlik katmak için iç kenarları koyulaştırır (iç gölge / inner shadow, inset shadow).</value>
+  </data>
+  <data name="FlatShadow_LibraryDescription" xml:space="preserve">
+    <value>Nesneden tek yönde dolgun bir gölge uzatır (uzun gölge, düz gölge / long shadow, flat shadow).</value>
+  </data>
+  <data name="StrokeEffect_LibraryDescription" xml:space="preserve">
+    <value>Nesnenin siluetinin çevresine bir çizgi çizer (dış çizgi, kenarlık, kontur / outline, border, stroke).</value>
+  </data>
+  <data name="Clipping_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü dört kenarından içeri doğru kırpar (kırpma, kenar kırpma, maske / crop, trim, mask).</value>
+  </data>
+  <data name="DiagonalClipping_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü açılı bir kenar veya şerit boyunca kırpar (kırpma, kenar kırpma, maske, çapraz silme / crop, trim, mask, diagonal wipe).</value>
+  </data>
+  <data name="Dilate_LibraryDescription" xml:space="preserve">
+    <value>Görüntünün parlak veya opak bölümlerini genişletir (genişletme, matte büyütme, matte choker / expand, grow matte, matte choker).</value>
+  </data>
+  <data name="Erode_LibraryDescription" xml:space="preserve">
+    <value>Görüntünün parlak veya opak bölümlerini küçültür (küçültme, daraltma, matte choker / shrink, choke, matte choker).</value>
+  </data>
+  <data name="HighContrast_LibraryDescription" xml:space="preserve">
+    <value>Görüntü karşıtlığını isteğe bağlı gri tonlama ve tersine çevirme ile ayarlar (karşıtlık artırma, siyah beyaz / contrast boost, black and white).</value>
+  </data>
+  <data name="HueRotate_LibraryDescription" xml:space="preserve">
+    <value>Renkleri renk çemberi boyunca kaydırır (ton kaydırma, ton ofseti / hue shift, hue offset).</value>
+  </data>
+  <data name="Lighting_LibraryDescription" xml:space="preserve">
+    <value>Görüntüye bir renk çarpanı ve ofset uygular (renk çarpma, renk ekleme / color multiply, color add).</value>
+  </data>
+  <data name="LumaColor_LibraryDescription" xml:space="preserve">
+    <value>Görüntünün luminansını saydamlığa dönüştürür (luma'dan alfaya, luminans matte / luma to alpha, luminance matte).</value>
+  </data>
+  <data name="Saturate_LibraryDescription" xml:space="preserve">
+    <value>Renkleri daha canlı veya daha soluk yapar (doygunluk, doygunluğu azaltma / saturation, desaturate).</value>
+  </data>
+  <data name="Threshold_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü bir parlaklık eşiğinde açık ve koyu bölgelere ayırır (ikili hâle getirme, siyah beyaz eşik / binarize, black and white threshold).</value>
+  </data>
+  <data name="EdgeDetection_LibraryDescription" xml:space="preserve">
+    <value>Parlaklığın, rengin veya saydamlığın değiştiği yerlere çizgi çizer (kenar bulma, kontur / find edges, contour).</value>
+  </data>
+  <data name="Brightness_LibraryDescription" xml:space="preserve">
+    <value>Görüntünün tamamını açar veya koyulaştırır (aydınlatma, koyulaştırma / brighten, darken).</value>
+  </data>
+  <data name="OpacityEffect_LibraryDescription" xml:space="preserve">
+    <value>Efekt yığınında bu noktada saydamlığı değiştirir. Genel bir karartma için nesnenin Opaklığını kullanın (alfa, saydamlık / alpha, transparency).</value>
+  </data>
+  <data name="Gamma_LibraryDescription" xml:space="preserve">
+    <value>Ton dengesini ayarlamak için orta tonları açar veya koyulaştırır (gama düzeltmesi, orta tonlar / gamma correction, midtones).</value>
+  </data>
+  <data name="ColorGrading_LibraryDescription" xml:space="preserve">
+    <value>Görüntünün genel renklerini ve tonlarını ayarlar (renk düzeltme, beyaz dengesi, derecelendirme / color correction, white balance, grading).</value>
+  </data>
+  <data name="Curves_LibraryDescription" xml:space="preserve">
+    <value>Parlaklığı ve tek tek renk kanallarını eğrilerle yeniden eşler (ton eğrisi, RGB eğrileri / tone curve, RGB curves).</value>
+  </data>
+  <data name="FilmGrain_LibraryDescription" xml:space="preserve">
+    <value>Film greni gibi görünen ince bir gürültü deseni ekler (gürültü, gren / noise, grain).</value>
+  </data>
+  <data name="Vignette_LibraryDescription" xml:space="preserve">
+    <value>Görüntünün kenarlarını seçilen merkez etrafında koyulaştırır veya negatif bir miktarla açar (mercek vinyeti, kenar koyulaştırma / lens vignette, edge darkening).</value>
+  </data>
+  <data name="Invert_LibraryDescription" xml:space="preserve">
+    <value>Görüntü renklerini tersine çevirir ve alfa kanalını da ters çevirebilir (renkleri ters çevirme / invert colors).</value>
+  </data>
+  <data name="LutEffect_LibraryDescription" xml:space="preserve">
+    <value>Bir arama tablosu kullanarak renkleri yeniden eşler (renk arama, LUT, renk derecelendirme / color lookup, LUT, color grading).</value>
+  </data>
+  <data name="BlendEffect_LibraryDescription" xml:space="preserve">
+    <value>Bir fırçayı görüntüyle karıştırır. Alttaki katmanlarla karıştırmak için nesnenin Karışım modunu kullanın (renk bindirmesi, renk tonu / color overlay, tint).</value>
+  </data>
+  <data name="Negaposi_LibraryDescription" xml:space="preserve">
+    <value>Görüntü renklerini bir başvuru RGB renginden çıkarır. Varsayılan ayarlarla görüntü siyah görünür (renk negatifi / color negative).</value>
+  </data>
+  <data name="ChromaKey_LibraryDescription" xml:space="preserve">
+    <value>Bir arka planı tonuna ve doygunluğuna göre kaldırır ve anahtar rengin özneye taşmasını bastırır (yeşil perde, mavi perde, chroma key, taşma giderme / green screen, blue screen, keylight, despill, spill suppressor).</value>
+  </data>
+  <data name="ColorKey_LibraryDescription" xml:space="preserve">
+    <value>Seçilen renge yakın pikselleri saydam yapar (keying, renk anahtarı, renk matte / keying, color key, color matte).</value>
+  </data>
+  <data name="LumaKey_LibraryDescription" xml:space="preserve">
+    <value>Görüntünün bölümlerini parlaklığına göre saydam yapar (keying, luminans anahtarı, luma matte / keying, luminance key, luma matte).</value>
+  </data>
+  <data name="SplitEffect_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü aralıklandırılabilen bir parça ızgarasına böler (ızgara bölme, dilimleme / grid split, slice).</value>
+  </data>
+  <data name="PartsSplitEffect_LibraryDescription" xml:space="preserve">
+    <value>Görüntünün bağlantısız görünür parçalarını ayrı parçalara ayırır (alfaya göre bölme, ada ayırma / split by alpha, separate islands).</value>
+  </data>
+  <data name="RepeatEffect_LibraryDescription" xml:space="preserve">
+    <value>Görüntünün kopyalarını satırlar ve sütunlar hâlinde oluşturur (döşeme, hareketli döşeme, tekrarlayıcı / tile, motion tile, repeater).</value>
+  </data>
+  <data name="TransformEffect_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü efekt yığını içinde taşır, ölçekler veya döndürür (konum, ölçek, döndürme / position, scale, rotation).</value>
+  </data>
+  <data name="MosaicEffect_LibraryDescription" xml:space="preserve">
+    <value>Görüntü ayrıntılarını renk bloklarıyla değiştirir (piksellendirme, sansür / pixelate, censor).</value>
+  </data>
+  <data name="ColorShift_LibraryDescription" xml:space="preserve">
+    <value>Kırmızı, yeşil, mavi ve alfa kanallarını ayrı yatay ve dikey kaydırmalarla taşır (RGB ayırma, kanal kaydırma / RGB split, channel shift).</value>
+  </data>
+  <data name="LensChromaticAberration_LibraryDescription" xml:space="preserve">
+    <value>Merkez etrafında kırmızıyı ve maviyi ölçekler; birini büyütüp diğerini küçülterek mercek saçaklanmasını taklit eder (kromatik sapma / chromatic aberration).</value>
+  </data>
+  <data name="ShakeEffect_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü ayarlanabilir hız ve güçle sarsar (titreme, kamera sarsıntısı / wiggle, camera shake).</value>
+  </data>
+  <data name="DisplacementMapEffect_LibraryDescription" xml:space="preserve">
+    <value>Pikselleri bir yer değiştirme haritasına göre taşıyarak görüntüyü bozar (bozma, çarpıtma, yer değiştirme haritası / distort, warp, displacement map).</value>
+  </data>
+  <data name="MeshWarp_LibraryDescription" xml:space="preserve">
+    <value>Bir ızgara üzerindeki kontrol noktalarını taşıyarak görüntüyü deforme eder (mesh bozma, ızgara çarpıtma / mesh distortion, grid warp).</value>
+  </data>
+  <data name="CornerPin_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü hareket ettirilebilir dört köşeye eşler (perspektif çarpıtma, dört nokta dönüşümü, CC Power Pin / perspective warp, four-point transform, CC Power Pin).</value>
+  </data>
+  <data name="PathFollowEffect_LibraryDescription" xml:space="preserve">
+    <value>Bir nesneyi bir yol boyunca taşır ve yolu izleyecek şekilde döndürebilir (hareket yolu, yol animasyonu / motion path, path animation).</value>
+  </data>
+  <data name="LayerEffect_LibraryDescription" xml:space="preserve">
+    <value>Ayrı efekt çıktılarını tek bir görüntüde birleştirir (düzleştirme, katman birleştirme / flatten, merge layers).</value>
+  </data>
+  <data name="DelayAnimationEffect_LibraryDescription" xml:space="preserve">
+    <value>Animasyonlu bir efekti kopyalara, parçalara veya metin karakterlerine kademelendirerek birbiri ardına canlanmalarını sağlar (kademelendirme, zaman ofseti, metin animatörü / stagger, time offset, text animator).</value>
+  </data>
+  <data name="PixelSortEffect_LibraryDescription" xml:space="preserve">
+    <value>Çizgiler oluşturmak için piksel dizilerini parlaklığa veya renge göre sıralar (piksel sıralama, çizgi glitch / pixel sorting, streak glitch).</value>
+  </data>
+  <data name="NodeGraphFilterEffect_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü birbirine bağlı efekt düğümlerinden oluşan bir grafikle işler (düğüm tabanlı birleştirme, düğüm efekti / node-based compositing, node effect).</value>
+  </data>
+  <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Özel bir efekt uygulamak için bir C# betiği çalıştırır (C# betikleme, betikli efekt / C# scripting, scripted effect).</value>
+  </data>
+  <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü SkSL ile yazılmış özel bir Skia gölgelendiricisiyle işler (Skia gölgelendirici, özel gölgelendirici / Skia shader, custom shader).</value>
+  </data>
+  <data name="GLSLScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü bir GLSL fragment gölgelendiricisiyle işler (fragment gölgelendirici, özel gölgelendirici / fragment shader, custom shader).</value>
+  </data>
+  <data name="CrossDissolveTransition_LibraryDescription" xml:space="preserve">
+    <value>Çıkan klibi giren klibe, opaklıkları birlikte değişirken karıştırır (çapraz karartma, çözülme / crossfade, dissolve).</value>
+  </data>
+  <data name="FadeTransition_LibraryDescription" xml:space="preserve">
+    <value>Giren klibi göstermeden önce çıkan klibi saydamlığa kadar soldurur (karartarak giriş, karartarak çıkış / fade in, fade out).</value>
+  </data>
+  <data name="WipeTransition_LibraryDescription" xml:space="preserve">
+    <value>Giren klibi hareket eden bir kenarın veya genişleyen bir şeklin ardından ortaya çıkarır (doğrusal silme, saat silme / linear wipe, clock wipe).</value>
+  </data>
+  <data name="DipToColorTransition_LibraryDescription" xml:space="preserve">
+    <value>Giren klibi göstermeden önce çıkan klibi düz bir renge soldurur (renk üzerinden karartma, siyaha dalma / fade through color, dip to black).</value>
+  </data>
+  <data name="PushTransition_LibraryDescription" xml:space="preserve">
+    <value>Giren klibi çıkan klibi iterek kareye sokar (itme silmesi, kaydırarak itme / push wipe, slide push).</value>
+  </data>
+  <data name="SlideTransition_LibraryDescription" xml:space="preserve">
+    <value>Giren klibi çıkan klibin üzerine kaydırır (kayarak giriş, kaydırma silmesi / slide in, slide wipe).</value>
+  </data>
+  <data name="ZoomTransition_LibraryDescription" xml:space="preserve">
+    <value>Klipler çözülürken onları karenin merkezi etrafında yakınlaştırır (yakınlaştırma, uzaklaştırma, yakınlaştırmalı çözülme / zoom in, zoom out, zoom dissolve).</value>
+  </data>
+  <data name="IrisTransition_LibraryDescription" xml:space="preserve">
+    <value>Bir klibi, merkezden genişleyen veya daralan bir açıklıkla gösterir ya da gizler (iris silmesi, daire açılımı / iris wipe, circle reveal).</value>
+  </data>
+  <data name="SplitTransition_LibraryDescription" xml:space="preserve">
+    <value>Giren klibi göstermek için çıkan klibi merkezden aralar (bölme silmesi, kapı kanatları / split wipe, barn doors).</value>
+  </data>
+  <data name="BlindsTransition_LibraryDescription" xml:space="preserve">
+    <value>Giren klibi jaluzi gibi açılan paralel şeritlerle gösterir (jaluzi, şerit silmesi / venetian blinds, strip wipe).</value>
+  </data>
+  <data name="CheckerboardTransition_LibraryDescription" xml:space="preserve">
+    <value>Giren klibi önce dönüşümlü dama tahtası karolarını genişleterek gösterir (dama silmesi, karo açılımı / checker wipe, tile reveal).</value>
+  </data>
+  <data name="ZoomBlurTransition_LibraryDescription" xml:space="preserve">
+    <value>Görüntüyü yakınlaştırır ve radyal bulanıklığı kesimde zirveye çıkarır (yakınlaştırma bulanıklığı, radyal bulanıklık geçişi / zoom blur, radial blur transition).</value>
+  </data>
+  <data name="WhipPanTransition_LibraryDescription" xml:space="preserve">
+    <value>Hızlı bir kamera panı gibi yönlü bulanıklıkla kesimin üzerinden geçer (swish pan, pan bulanıklığı / swish pan, pan blur).</value>
+  </data>
+  <data name="GlitchTransition_LibraryDescription" xml:space="preserve">
+    <value>Kesimi, kayan yatay bantlar ve ayrılmış renklerle bozar (dijital glitch, RGB ayırma / digital glitch, RGB split).</value>
+  </data>
+  <data name="LightLeakTransition_LibraryDescription" xml:space="preserve">
+    <value>Kesimin üzerinden sıcak bir ışık sızıntısı ve parlama geçirir (film yanığı, ışık patlaması / film burn, light flash).</value>
+  </data>
+  <data name="RangeAnimatorEffect" xml:space="preserve">
+    <value>Aralık animatörü</value>
+  </data>
+  <data name="RangeAnimatorEffect_LibraryDescription" xml:space="preserve">
+    <value>Bölünmüş metin karakterlerinin veya Parçalara böl ile oluşturulan parçaların seçili bir aralığını canlandırır.</value>
+  </data>
+  <data name="RangeAnimatorEffect_Start" xml:space="preserve">
+    <value>Başlangıç</value>
+  </data>
+  <data name="RangeAnimatorEffect_End" xml:space="preserve">
+    <value>Bitiş</value>
+  </data>
+  <data name="RangeAnimatorEffect_Shape" xml:space="preserve">
+    <value>Şekil</value>
+  </data>
+  <data name="RangeAnimatorEffect_Smoothness" xml:space="preserve">
+    <value>Pürüzsüzlük</value>
+  </data>
+  <data name="RangeAnimatorEffect_Smoothness_Description" xml:space="preserve">
+    <value>Kare şeklinin kenarlarını yumuşatır. %100'de her parça, kendi yuvasının aralık tarafından kaplanan kesrini alır. %0'da seçilip seçilmediğine merkezi karar verir.</value>
+  </data>
+  <data name="RangeAnimatorEffect_ColorAmount" xml:space="preserve">
+    <value>Renk miktarı</value>
+  </data>
+  <data name="RangeAnimatorShape_Square" xml:space="preserve">
+    <value>Kare</value>
+  </data>
+  <data name="RangeAnimatorShape_RampUp" xml:space="preserve">
+    <value>Yukarı rampa</value>
+  </data>
+  <data name="RangeAnimatorShape_RampDown" xml:space="preserve">
+    <value>Aşağı rampa</value>
+  </data>
+  <data name="RangeAnimatorShape_Triangle" xml:space="preserve">
+    <value>Üçgen</value>
+  </data>
+  <data name="RangeAnimatorShape_Round" xml:space="preserve">
+    <value>Yuvarlak</value>
+  </data>
+  <data name="RangeAnimatorShape_Smooth" xml:space="preserve">
+    <value>Düzgün</value>
+  </data>
+  <data name="FilterEffectCategory_BlurAndSharpen" xml:space="preserve">
+    <value>Bulanıklık ve keskinleştirme</value>
+  </data>
+  <data name="FilterEffectCategory_ColorCorrection" xml:space="preserve">
+    <value>Renk düzeltme</value>
+  </data>
+  <data name="FilterEffectCategory_LightAndShadow" xml:space="preserve">
+    <value>Işık ve gölge</value>
+  </data>
+  <data name="FilterEffectCategory_MaskingAndKeying" xml:space="preserve">
+    <value>Maskeleme ve keying</value>
+  </data>
+  <data name="FilterEffectCategory_TransformAndDistort" xml:space="preserve">
+    <value>Dönüştürme ve bozma</value>
+  </data>
+  <data name="FilterEffectCategory_TimeAndAnimation" xml:space="preserve">
+    <value>Zaman ve animasyon</value>
+  </data>
+  <data name="FilterEffectCategory_Stylize" xml:space="preserve">
+    <value>Stilize</value>
+  </data>
+  <data name="FilterEffectCategory_Compositing" xml:space="preserve">
+    <value>Birleştirme</value>
+  </data>
+  <data name="FilterEffectCategory_ScriptAndNodes" xml:space="preserve">
+    <value>Betikler ve düğümler</value>
+  </data>
+  <data name="TextOnPathEffect" xml:space="preserve">
+    <value>Yol üzerinde metin</value>
+  </data>
+  <data name="TextOnPathEffect_Path" xml:space="preserve">
+    <value>Yol</value>
+  </data>
+  <data name="TextOnPathEffect_PathOffset" xml:space="preserve">
+    <value>Yol kaydırması (px)</value>
+  </data>
+  <data name="TextOnPathEffect_LibraryDescription" xml:space="preserve">
+    <value>Metni bir yol boyunca yerleştirir. Metinde Karakterlere göre böl seçeneğini etkinleştirin.</value>
+  </data>
+  <data name="LinearEasing" xml:space="preserve">
+    <value>Doğrusal</value>
+  </data>
+  <data name="SplineEasing" xml:space="preserve">
+    <value>Spline</value>
+  </data>
+  <data name="HoldEasing" xml:space="preserve">
+    <value>Sabit tut</value>
+  </data>
+  <data name="SineEaseIn" xml:space="preserve">
+    <value>Sinüs · Yumuşak giriş</value>
+  </data>
+  <data name="SineEaseOut" xml:space="preserve">
+    <value>Sinüs · Yumuşak çıkış</value>
+  </data>
+  <data name="SineEaseInOut" xml:space="preserve">
+    <value>Sinüs · Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="QuadraticEaseIn" xml:space="preserve">
+    <value>İkinci derece · Yumuşak giriş</value>
+  </data>
+  <data name="QuadraticEaseOut" xml:space="preserve">
+    <value>İkinci derece · Yumuşak çıkış</value>
+  </data>
+  <data name="QuadraticEaseInOut" xml:space="preserve">
+    <value>İkinci derece · Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="CubicEaseIn" xml:space="preserve">
+    <value>Üçüncü derece · Yumuşak giriş</value>
+  </data>
+  <data name="CubicEaseOut" xml:space="preserve">
+    <value>Üçüncü derece · Yumuşak çıkış</value>
+  </data>
+  <data name="CubicEaseInOut" xml:space="preserve">
+    <value>Üçüncü derece · Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="QuarticEaseIn" xml:space="preserve">
+    <value>Dördüncü derece · Yumuşak giriş</value>
+  </data>
+  <data name="QuarticEaseOut" xml:space="preserve">
+    <value>Dördüncü derece · Yumuşak çıkış</value>
+  </data>
+  <data name="QuarticEaseInOut" xml:space="preserve">
+    <value>Dördüncü derece · Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="QuinticEaseIn" xml:space="preserve">
+    <value>Beşinci derece · Yumuşak giriş</value>
+  </data>
+  <data name="QuinticEaseOut" xml:space="preserve">
+    <value>Beşinci derece · Yumuşak çıkış</value>
+  </data>
+  <data name="QuinticEaseInOut" xml:space="preserve">
+    <value>Beşinci derece · Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="ExponentialEaseIn" xml:space="preserve">
+    <value>Üstel · Yumuşak giriş</value>
+  </data>
+  <data name="ExponentialEaseOut" xml:space="preserve">
+    <value>Üstel · Yumuşak çıkış</value>
+  </data>
+  <data name="ExponentialEaseInOut" xml:space="preserve">
+    <value>Üstel · Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="CircularEaseIn" xml:space="preserve">
+    <value>Dairesel · Yumuşak giriş</value>
+  </data>
+  <data name="CircularEaseOut" xml:space="preserve">
+    <value>Dairesel · Yumuşak çıkış</value>
+  </data>
+  <data name="CircularEaseInOut" xml:space="preserve">
+    <value>Dairesel · Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="BackEaseIn" xml:space="preserve">
+    <value>Back · Yumuşak giriş</value>
+  </data>
+  <data name="BackEaseOut" xml:space="preserve">
+    <value>Back · Yumuşak çıkış</value>
+  </data>
+  <data name="BackEaseInOut" xml:space="preserve">
+    <value>Back · Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="ElasticEaseIn" xml:space="preserve">
+    <value>Elastic · Yumuşak giriş</value>
+  </data>
+  <data name="ElasticEaseOut" xml:space="preserve">
+    <value>Elastic · Yumuşak çıkış</value>
+  </data>
+  <data name="ElasticEaseInOut" xml:space="preserve">
+    <value>Elastic · Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="BounceEaseIn" xml:space="preserve">
+    <value>Bounce · Yumuşak giriş</value>
+  </data>
+  <data name="BounceEaseOut" xml:space="preserve">
+    <value>Bounce · Yumuşak çıkış</value>
+  </data>
+  <data name="BounceEaseInOut" xml:space="preserve">
+    <value>Bounce · Yumuşak giriş-çıkış</value>
+  </data>
+</root>

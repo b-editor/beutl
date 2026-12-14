@@ -1,0 +1,104 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Dữ liệu không thể hiển thị</value>
+  </data>
+  <data name="WholeProject" xml:space="preserve">
+    <value>Toàn bộ dự án</value>
+  </data>
+  <data name="CurrentScene" xml:space="preserve">
+    <value>Cảnh hiện tại</value>
+  </data>
+  <data name="Scope" xml:space="preserve">
+    <value>Phạm vi quét</value>
+  </data>
+  <data name="NoIssues" xml:space="preserve">
+    <value>Không tìm thấy dữ liệu không thể hiển thị</value>
+  </data>
+  <data name="EmptyDescription" xml:space="preserve">
+    <value>Các kiểu bị thiếu và dữ liệu mà trình chỉnh sửa không thể hiển thị sẽ xuất hiện ở đây.</value>
+  </data>
+  <data name="Locate" xml:space="preserve">
+    <value>Định vị</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>Hiện chi tiết</value>
+  </data>
+  <data name="TypeNotFound" xml:space="preserve">
+    <value>Kiểu bị thiếu</value>
+  </data>
+  <data name="DeserializationFailed" xml:space="preserve">
+    <value>Tải không thành công</value>
+  </data>
+  <data name="UnreadableElement" xml:space="preserve">
+    <value>Tệp clip không đọc được</value>
+  </data>
+  <data name="LegacyNodeTree" xml:space="preserve">
+    <value>Cây nút Beutl 1.x</value>
+  </data>
+  <data name="LegacyOperator" xml:space="preserve">
+    <value>Toán tử Beutl 1.x</value>
+  </data>
+  <data name="UnknownMembers" xml:space="preserve">
+    <value>Thành viên không xác định</value>
+  </data>
+  <data name="UnknownAnimations" xml:space="preserve">
+    <value>Hoạt ảnh không xác định</value>
+  </data>
+  <data name="UnknownExpressions" xml:space="preserve">
+    <value>Biểu thức không xác định</value>
+  </data>
+  <data name="LossyEasing" xml:space="preserve">
+    <value>Easing đã bị thay thế</value>
+  </data>
+  <data name="DroppedValue" xml:space="preserve">
+    <value>Giá trị đã bị bỏ</value>
+  </data>
+  <data name="TypeName" xml:space="preserve">
+    <value>Kiểu tuần tự hóa ($type)</value>
+  </data>
+  <data name="UnknownKeys" xml:space="preserve">
+    <value>Khóa không xác định</value>
+  </data>
+  <data name="JsonPreview" xml:space="preserve">
+    <value>JSON gốc</value>
+  </data>
+  <data name="OriginalFileContents" xml:space="preserve">
+    <value>Nội dung tệp gốc</value>
+  </data>
+  <data name="RecoveryProtected" xml:space="preserve">
+    <value>Được bảo vệ khi phục hồi</value>
+  </data>
+  <data name="ClipLocation" xml:space="preserve">
+    <value>{0} ({1}, {2}–{3})</value>
+  </data>
+  <data name="LayerLocation" xml:space="preserve">
+    <value>Lớp {0}</value>
+  </data>
+  <data name="Marker" xml:space="preserve">
+    <value>Điểm đánh dấu</value>
+  </data>
+  <data name="MarkerLocation" xml:space="preserve">
+    <value>{0} tại {1}</value>
+  </data>
+  <data name="KeyframeLocation" xml:space="preserve">
+    <value>Khung hình chính tại {0}</value>
+  </data>
+  <data name="ClipIssueSummary" xml:space="preserve">
+    <value>Dữ liệu không thể hiển thị trong clip này
+{0}</value>
+  </data>
+  <data name="IssueCount" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="ScanFailed" xml:space="preserve">
+    <value>Không thể quét dữ liệu không thể hiển thị.</value>
+  </data>
+  <data name="LegacyContent" xml:space="preserve">
+    <value>Nội dung Beutl 1.x chưa được di chuyển</value>
+  </data>
+</root>

@@ -1,0 +1,416 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SourceSound" xml:space="preserve">
+    <value>Âm thanh</value>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>Âm thanh</value>
+  </data>
+  <data name="SourceSound_Source" xml:space="preserve">
+    <value>Nguồn</value>
+  </data>
+  <data name="SoundGroup" xml:space="preserve">
+    <value>Nhóm âm thanh</value>
+  </data>
+  <data name="Sound_OffsetPosition" xml:space="preserve">
+    <value>Độ lệch vị trí</value>
+  </data>
+  <data name="Sound_Gain" xml:space="preserve">
+    <value>Gain</value>
+  </data>
+  <data name="Sound_Speed" xml:space="preserve">
+    <value>Tốc độ</value>
+  </data>
+  <data name="AudioEffect" xml:space="preserve">
+    <value>Hiệu ứng âm thanh</value>
+  </data>
+  <data name="DelayEffect" xml:space="preserve">
+    <value>Delay</value>
+  </data>
+  <data name="DelayEffect_DelayTime" xml:space="preserve">
+    <value>Thời gian trễ (ms)</value>
+  </data>
+  <data name="DelayEffect_Feedback" xml:space="preserve">
+    <value>Feedback (%)</value>
+  </data>
+  <data name="DelayEffect_DryMix" xml:space="preserve">
+    <value>Tín hiệu gốc (%)</value>
+  </data>
+  <data name="DelayEffect_WetMix" xml:space="preserve">
+    <value>Tín hiệu hiệu ứng (%)</value>
+  </data>
+  <data name="AudioEffectGroup" xml:space="preserve">
+    <value>Nhóm</value>
+  </data>
+  <data name="SceneSound" xml:space="preserve">
+    <value>Tham chiếu cảnh (âm thanh)</value>
+  </data>
+  <data name="SceneSound_ReferencedScene" xml:space="preserve">
+    <value>Cảnh được tham chiếu</value>
+  </data>
+  <data name="Equalizer" xml:space="preserve">
+    <value>Bộ cân bằng</value>
+  </data>
+  <data name="Equalizer_Band" xml:space="preserve">
+    <value>Dải cân bằng</value>
+  </data>
+  <data name="Equalizer_FilterType" xml:space="preserve">
+    <value>Loại bộ lọc</value>
+  </data>
+  <data name="Equalizer_Frequency" xml:space="preserve">
+    <value>Tần số (Hz)</value>
+  </data>
+  <data name="Equalizer_Q" xml:space="preserve">
+    <value>Q</value>
+  </data>
+  <data name="Equalizer_BandCount" xml:space="preserve">
+    <value>Số dải</value>
+  </data>
+  <data name="Equalizer_Bands" xml:space="preserve">
+    <value>Các dải</value>
+  </data>
+  <data name="Equalizer_Gain" xml:space="preserve">
+    <value>Gain</value>
+  </data>
+  <data name="CompressorEffect" xml:space="preserve">
+    <value>Compressor</value>
+  </data>
+  <data name="CompressorEffect_Threshold" xml:space="preserve">
+    <value>Ngưỡng (dB)</value>
+  </data>
+  <data name="CompressorEffect_Ratio" xml:space="preserve">
+    <value>Tỷ lệ nén</value>
+  </data>
+  <data name="CompressorEffect_Attack" xml:space="preserve">
+    <value>Attack (ms)</value>
+  </data>
+  <data name="CompressorEffect_Release" xml:space="preserve">
+    <value>Release (ms)</value>
+  </data>
+  <data name="CompressorEffect_Knee" xml:space="preserve">
+    <value>Knee (dB)</value>
+  </data>
+  <data name="CompressorEffect_MakeupGain" xml:space="preserve">
+    <value>Makeup gain (dB)</value>
+  </data>
+  <data name="CompressorEffect_Threshold_Description" xml:space="preserve">
+    <value>Mức mà tín hiệu vượt quá sẽ bị nén.</value>
+  </data>
+  <data name="CompressorEffect_Ratio_Description" xml:space="preserve">
+    <value>Mức nén áp dụng khi vượt ngưỡng. Giá trị càng cao thì nén càng mạnh.</value>
+  </data>
+  <data name="CompressorEffect_Attack_Description" xml:space="preserve">
+    <value>Tốc độ nén bắt đầu tác dụng sau khi tín hiệu vượt ngưỡng.</value>
+  </data>
+  <data name="CompressorEffect_Release_Description" xml:space="preserve">
+    <value>Tốc độ nén nhả ra sau khi tín hiệu xuống dưới ngưỡng.</value>
+  </data>
+  <data name="CompressorEffect_Knee_Description" xml:space="preserve">
+    <value>Mức độ dần dần mà nén bắt đầu tác dụng quanh ngưỡng. 0 là hard knee; giá trị lớn hơn thì mượt hơn.</value>
+  </data>
+  <data name="CompressorEffect_MakeupGain_Description" xml:space="preserve">
+    <value>Gain áp dụng sau khi nén để bù lại mức đã giảm.</value>
+  </data>
+  <data name="CompressorEffect_Curve_ToolTip" xml:space="preserve">
+    <value>Kéo tay cầm theo chiều ngang để đặt ngưỡng, và kéo đường cong phía trên nó theo chiều dọc để đặt ratio.</value>
+  </data>
+  <data name="LimiterEffect" xml:space="preserve">
+    <value>Limiter</value>
+  </data>
+  <data name="LimiterEffect_Threshold" xml:space="preserve">
+    <value>Ngưỡng (dB)</value>
+  </data>
+  <data name="LimiterEffect_Release" xml:space="preserve">
+    <value>Release (ms)</value>
+  </data>
+  <data name="LimiterEffect_Lookahead" xml:space="preserve">
+    <value>Lookahead (ms)</value>
+  </data>
+  <data name="LimiterEffect_MakeupGain" xml:space="preserve">
+    <value>Makeup gain (dB)</value>
+  </data>
+  <data name="LimiterEffect_Threshold_Description" xml:space="preserve">
+    <value>Mức trần của đầu ra. Các đỉnh trong cửa sổ lookahead được giảm để đầu ra luôn ở mức này hoặc thấp hơn.</value>
+  </data>
+  <data name="LimiterEffect_Release_Description" xml:space="preserve">
+    <value>Tốc độ gain phục hồi sau khi một đỉnh đi qua.</value>
+  </data>
+  <data name="LimiterEffect_Lookahead_Description" xml:space="preserve">
+    <value>Limiter nhìn trước bao xa để bắt các đỉnh trước khi chúng đến. 0 ms giữ âm thanh chính xác từng mẫu; giá trị cao hơn đổi một độ trễ cố định lấy việc giới hạn mượt hơn.</value>
+  </data>
+  <data name="LimiterEffect_MakeupGain_Description" xml:space="preserve">
+    <value>Gain áp dụng sau khi giới hạn. Đỉnh cuối cùng có thể đạt Ngưỡng + Makeup gain.</value>
+  </data>
+  <data name="GateEffect" xml:space="preserve">
+    <value>Gate</value>
+  </data>
+  <data name="GateEffect_Threshold" xml:space="preserve">
+    <value>Ngưỡng (dB)</value>
+  </data>
+  <data name="GateEffect_Attack" xml:space="preserve">
+    <value>Attack (ms)</value>
+  </data>
+  <data name="GateEffect_Hold" xml:space="preserve">
+    <value>Giữ (ms)</value>
+  </data>
+  <data name="GateEffect_Release" xml:space="preserve">
+    <value>Release (ms)</value>
+  </data>
+  <data name="GateEffect_Range" xml:space="preserve">
+    <value>Phạm vi (dB)</value>
+  </data>
+  <data name="GateEffect_Threshold_Description" xml:space="preserve">
+    <value>Mức mà dưới đó gate đóng lại và làm suy giảm tín hiệu.</value>
+  </data>
+  <data name="GateEffect_Attack_Description" xml:space="preserve">
+    <value>Tốc độ gate mở ra khi tín hiệu vượt lên trên ngưỡng.</value>
+  </data>
+  <data name="GateEffect_Hold_Description" xml:space="preserve">
+    <value>Thời gian gate giữ mở sau khi tín hiệu xuống dưới ngưỡng, trước khi nhả.</value>
+  </data>
+  <data name="GateEffect_Release_Description" xml:space="preserve">
+    <value>Tốc độ gate đóng lại sau khi hết thời gian hold.</value>
+  </data>
+  <data name="GateEffect_Range_Description" xml:space="preserve">
+    <value>Mức suy giảm áp dụng khi gate đóng. 0 tắt gate; giá trị càng âm thì suy giảm càng mạnh.</value>
+  </data>
+  <data name="TimeStretchEffect" xml:space="preserve">
+    <value>Kéo giãn thời gian</value>
+  </data>
+  <data name="TimeStretchEffect_Speed" xml:space="preserve">
+    <value>Tốc độ (%)</value>
+  </data>
+  <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
+    <value>Thay đổi tốc độ phát nhưng giữ nguyên cao độ. 100% là tốc độ bình thường, 50% là một nửa tốc độ, và 200% là gấp đôi tốc độ.</value>
+  </data>
+  <data name="NoiseReductionEffect" xml:space="preserve">
+    <value>Giảm nhiễu</value>
+  </data>
+  <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
+    <value>Mức giảm (dB)</value>
+  </data>
+  <data name="NoiseReductionEffect_Sensitivity" xml:space="preserve">
+    <value>Độ nhạy (dB)</value>
+  </data>
+  <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
+    <value>Làm mượt (%)</value>
+  </data>
+  <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
+    <value>Thời gian thích nghi (giây)</value>
+  </data>
+  <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
+    <value>Mức suy giảm của nhiễu được phát hiện. 0 dB giữ nguyên âm thanh; giá trị cao hơn loại bỏ nhiều nhiễu hơn nhưng làm các tạp âm phụ dễ nghe hơn.</value>
+  </data>
+  <data name="NoiseReductionEffect_Sensitivity_Description" xml:space="preserve">
+    <value>Mức độ dễ dàng mà âm thanh gần mức nhiễu đã học được bị coi là nhiễu. Hãy tăng khi nhiễu dao động; hãy giảm khi các chi tiết nhỏ như hơi thở hoặc phụ âm bị mất.</value>
+  </data>
+  <data name="NoiseReductionEffect_Smoothing_Description" xml:space="preserve">
+    <value>Mức độ mượt mà mà việc giảm nhiễu bám theo âm thanh theo thời gian. Giá trị cao hơn tránh được tạp âm lúc to lúc nhỏ ở phần nhiễu còn lại; giá trị thấp hơn phản ứng nhanh hơn với âm thanh nhỏ.</value>
+  </data>
+  <data name="NoiseReductionEffect_Adaptation_Description" xml:space="preserve">
+    <value>Mức nhiễu được học từ bao nhiêu phần âm thanh trước đó. Âm thanh kéo dài hơn khoảng này sẽ bị coi là nhiễu, vì vậy hãy dùng thời gian dài hơn cho nhạc và ngắn hơn cho nhiễu thay đổi.</value>
+  </data>
+  <data name="Sound_Pan" xml:space="preserve">
+    <value>Pan</value>
+  </data>
+  <data name="Sound_SurroundPan" xml:space="preserve">
+    <value>Trước / sau</value>
+  </data>
+  <data name="Sound_CenterLevel" xml:space="preserve">
+    <value>Giữa</value>
+  </data>
+  <data name="Sound_LfeLevel" xml:space="preserve">
+    <value>LFE</value>
+  </data>
+  <data name="SourceSound_ChannelMap" xml:space="preserve">
+    <value>Gán kênh</value>
+  </data>
+  <data name="SourceSound_ChannelMap_Description" xml:space="preserve">
+    <value>Gán các kênh nguồn cho âm thanh này. JSON: {"Format":"Stereo","Sources":[2,3],"SourceLayout":{"ChannelCount":4,"Speakers":51}}. Format: Auto, Mono, Stereo, Surround51 hoặc Surround71. Sources chứa một chỉ số bắt đầu từ 0 cho mỗi kênh âm thanh, hoặc -1 cho im lặng. SourceLayout ghi lại số kênh nguồn và mặt nạ loa dạng số (0 cho các kênh rời). Nếu bố cục nguồn thay đổi thì sẽ quay về Auto. Auto: {"Format":"Auto","Sources":[]}.</value>
+  </data>
+  <data name="ChannelMap_Format" xml:space="preserve">
+    <value>Định dạng</value>
+  </data>
+  <data name="ChannelMap_Auto" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="ChannelMap_Surround51" xml:space="preserve">
+    <value>5.1 kênh</value>
+  </data>
+  <data name="ChannelMap_Surround71" xml:space="preserve">
+    <value>7.1 kênh</value>
+  </data>
+  <data name="ChannelMap_None" xml:space="preserve">
+    <value>Không có</value>
+  </data>
+  <data name="Panner_Title" xml:space="preserve">
+    <value>Panner</value>
+  </data>
+  <data name="Panner_Help" xml:space="preserve">
+    <value>Kéo núm để pan. Nhấp đúp để đặt lại.</value>
+  </data>
+  <data name="PitchShiftEffect" xml:space="preserve">
+    <value>Đổi cao độ</value>
+  </data>
+  <data name="PitchShiftEffect_Semitones" xml:space="preserve">
+    <value>Nửa cung</value>
+  </data>
+  <data name="ResamplingEffect" xml:space="preserve">
+    <value>Lấy mẫu lại</value>
+  </data>
+  <data name="ResamplingEffect_Method" xml:space="preserve">
+    <value>Phương pháp</value>
+  </data>
+  <data name="ResamplingEffect_Method_Description" xml:space="preserve">
+    <value>Cách lấp các khoảng trống giữa các mẫu khi âm thanh được chuyển sang tần số lấy mẫu của dự án. Hold là thô nhất, tiếp đến Linear, rồi Catmull–Rom và 4-point Lagrange. Sinc 16 và Sinc 64 còn loại bỏ các tần số mà phép chuyển đổi sẽ thêm vào hoặc gập ngược lại, cho kết quả sạch nhất. Các hiệu ứng đứng trước hiệu ứng này chạy ở tần số lấy mẫu của nguồn, còn các hiệu ứng đứng sau chạy ở tần số của dự án.</value>
+  </data>
+  <data name="ResamplingMethod_Hold" xml:space="preserve">
+    <value>Giữ</value>
+  </data>
+  <data name="ResamplingMethod_Linear" xml:space="preserve">
+    <value>Tuyến tính</value>
+  </data>
+  <data name="ResamplingMethod_CatmullRom" xml:space="preserve">
+    <value>Catmull–Rom</value>
+  </data>
+  <data name="ResamplingMethod_Lagrange" xml:space="preserve">
+    <value>Lagrange 4 điểm</value>
+  </data>
+  <data name="ResamplingMethod_Sinc16" xml:space="preserve">
+    <value>Sinc 16</value>
+  </data>
+  <data name="ResamplingMethod_Sinc64" xml:space="preserve">
+    <value>Sinc 64</value>
+  </data>
+  <data name="VibratoEffect" xml:space="preserve">
+    <value>Vibrato</value>
+  </data>
+  <data name="VibratoEffect_Rate" xml:space="preserve">
+    <value>Tốc độ (Hz)</value>
+  </data>
+  <data name="VibratoEffect_Depth" xml:space="preserve">
+    <value>Độ sâu (ms)</value>
+  </data>
+  <data name="RingModulatorEffect" xml:space="preserve">
+    <value>Ring Modulator</value>
+  </data>
+  <data name="RingModulatorEffect_Frequency" xml:space="preserve">
+    <value>Tần số (Hz)</value>
+  </data>
+  <data name="RingModulatorEffect_Mix" xml:space="preserve">
+    <value>Trộn (%)</value>
+  </data>
+  <data name="SourceSound_LibraryDescription" xml:space="preserve">
+    <value>Phát âm thanh từ một tệp phương tiện (audio clip, sound source).</value>
+  </data>
+  <data name="SceneSound_LibraryDescription" xml:space="preserve">
+    <value>Phát bản trộn âm thanh của một cảnh khác (nested audio, precomp audio).</value>
+  </data>
+  <data name="SoundGroup_LibraryDescription" xml:space="preserve">
+    <value>Trộn nhiều âm thanh để có thể chỉnh chúng cùng lúc (audio bus, submix, audio group).</value>
+  </data>
+  <data name="DelayEffect_LibraryDescription" xml:space="preserve">
+    <value>Lặp lại âm thanh sau một độ trễ điều chỉnh được (echo, audio delay).</value>
+  </data>
+  <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
+    <value>Tăng hoặc giảm mức của từng dải tần (EQ, graphic equalizer, tone control).</value>
+  </data>
+  <data name="CompressorEffect_LibraryDescription" xml:space="preserve">
+    <value>Giảm mức của các âm thanh lớn để thu hẹp dải động (dynamic range compression, audio compressor).</value>
+  </data>
+  <data name="LimiterEffect_LibraryDescription" xml:space="preserve">
+    <value>Giữ các đỉnh âm thanh dưới một mức đã đặt (peak limiter, brickwall limiter).</value>
+  </data>
+  <data name="GateEffect_LibraryDescription" xml:space="preserve">
+    <value>Làm suy giảm âm thanh khi nó xuống dưới một mức đã đặt (noise gate, expander).</value>
+  </data>
+  <data name="TimeStretchEffect_LibraryDescription" xml:space="preserve">
+    <value>Thay đổi tốc độ phát âm thanh nhưng giữ nguyên cao độ (time stretch, speed change, preserve pitch).</value>
+  </data>
+  <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
+    <value>Giảm nhiễu nền ổn định như tiếng xì hoặc tiếng ù (denoise, noise removal).</value>
+  </data>
+  <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
+    <value>Nâng hoặc hạ cao độ âm thanh theo từng nửa cung (pitch shifter, transpose).</value>
+  </data>
+  <data name="ResamplingEffect_LibraryDescription" xml:space="preserve">
+    <value>Chuyển âm thanh sang tần số lấy mẫu của dự án (sample rate conversion, SRC).</value>
+  </data>
+  <data name="VibratoEffect_LibraryDescription" xml:space="preserve">
+    <value>Làm cao độ âm thanh lên xuống theo một mẫu đều đặn (pitch modulation, pitch wobble).</value>
+  </data>
+  <data name="RingModulatorEffect_LibraryDescription" xml:space="preserve">
+    <value>Nhân âm thanh với một âm để tạo tiếng kim loại (ring modulation, metallic voice).</value>
+  </data>
+  <data name="AudioEffectCategory_EqAndCleanup" xml:space="preserve">
+    <value>EQ và làm sạch</value>
+  </data>
+  <data name="AudioEffectCategory_Dynamics" xml:space="preserve">
+    <value>Dynamics</value>
+  </data>
+  <data name="AudioEffectCategory_TimeAndPitch" xml:space="preserve">
+    <value>Thời gian và cao độ</value>
+  </data>
+  <data name="AudioEffectCategory_DelayAndModulation" xml:space="preserve">
+    <value>Delay và điều biến</value>
+  </data>
+  <data name="DuckingEffect" xml:space="preserve">
+    <value>Ducking</value>
+  </data>
+  <data name="DuckingEffect_LibraryDescription" xml:space="preserve">
+    <value>Hạ âm thanh này xuống khi âm thanh từ các lớp đã chọn vượt quá ngưỡng.</value>
+  </data>
+  <data name="DuckingEffect_SourceLayers" xml:space="preserve">
+    <value>Lớp nguồn</value>
+  </data>
+  <data name="DuckingEffect_SourceLayers_Description" xml:space="preserve">
+    <value>Chọn các lớp mà âm thanh của chúng sẽ làm giảm âm thanh này.</value>
+  </data>
+  <data name="DuckingEffect_Threshold" xml:space="preserve">
+    <value>Ngưỡng (dBFS)</value>
+  </data>
+  <data name="DuckingEffect_Threshold_Description" xml:space="preserve">
+    <value>Ducking bắt đầu khi lớp lớn tiếng nhất trong số đã chọn vượt quá mức này.</value>
+  </data>
+  <data name="DuckingEffect_Reduction" xml:space="preserve">
+    <value>Mức giảm (dB)</value>
+  </data>
+  <data name="DuckingEffect_Reduction_Description" xml:space="preserve">
+    <value>Mức hạ âm thanh này xuống khi ducking đang hoạt động.</value>
+  </data>
+  <data name="DuckingEffect_Attack" xml:space="preserve">
+    <value>Attack (ms)</value>
+  </data>
+  <data name="DuckingEffect_Attack_Description" xml:space="preserve">
+    <value>Thời gian để đạt mức giảm tối đa sau khi một nguồn vượt ngưỡng.</value>
+  </data>
+  <data name="DuckingEffect_Release" xml:space="preserve">
+    <value>Release (ms)</value>
+  </data>
+  <data name="DuckingEffect_Release_Description" xml:space="preserve">
+    <value>Thời gian để khôi phục mức gốc sau khi các nguồn trở nên yên lặng.</value>
+  </data>
+  <data name="DuckingEffect_NoSourceLayers" xml:space="preserve">
+    <value>Không có lớp nào khác.</value>
+  </data>
+  <data name="DuckingEffect_LayerNumber" xml:space="preserve">
+    <value>Lớp {0}</value>
+  </data>
+</root>

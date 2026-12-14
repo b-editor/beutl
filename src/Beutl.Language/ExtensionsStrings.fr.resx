@@ -1,0 +1,244 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ExtensionFailed" xml:space="preserve">
+    <value>{0} a rencontré une erreur</value>
+  </data>
+  <data name="ExtensionTurnedOff" xml:space="preserve">
+    <value>Désactivée jusqu'au redémarrage de Beutl. Paquet : {0}</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Installer</value>
+  </data>
+  <data name="Update" xml:space="preserve">
+    <value>Mettre à jour</value>
+  </data>
+  <data name="Uninstall" xml:space="preserve">
+    <value>Désinstaller</value>
+  </data>
+  <data name="Package_LatestRelease" xml:space="preserve">
+    <value>Dernière version publiée</value>
+  </data>
+  <data name="Package_Id" xml:space="preserve">
+    <value>ID du paquet</value>
+  </data>
+  <data name="Package_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Package_LatestVersion" xml:space="preserve">
+    <value>Dernière version</value>
+  </data>
+  <data name="Package_InstalledVersion" xml:space="preserve">
+    <value>Version installée</value>
+  </data>
+  <data name="OpenUrl_Title" xml:space="preserve">
+    <value>Ouvrir l'URL ?</value>
+  </data>
+  <data name="OpenUrl_Content" xml:space="preserve">
+    <value>Vous essayez d'ouvrir '{0}'.
+Si l'URL vous semble suspecte, nous vous recommandons de ne pas l'ouvrir.</value>
+  </data>
+  <data name="Search_Packages" xml:space="preserve">
+    <value>Paquets</value>
+  </data>
+  <data name="Profile_PublishedPackages" xml:space="preserve">
+    <value>Paquets publiés</value>
+  </data>
+  <data name="RemoveFromLibrary" xml:space="preserve">
+    <value>Retirer de la bibliothèque</value>
+  </data>
+  <data name="CheckUpdate" xml:space="preserve">
+    <value>Rechercher des mises à jour</value>
+  </data>
+  <data name="LocalPackages" xml:space="preserve">
+    <value>Paquets locaux</value>
+  </data>
+  <data name="LocalPackage" xml:space="preserve">
+    <value>Paquet local</value>
+  </data>
+  <data name="Could_not_find_a_package_from_remote" xml:space="preserve">
+    <value>'{0}' est introuvable sur le serveur distant.</value>
+  </data>
+  <data name="PackageInstaller" xml:space="preserve">
+    <value>Installeur de paquets</value>
+  </data>
+  <data name="PackageInstaller_Installed" xml:space="preserve">
+    <value>'{0}' a été installé avec succès.</value>
+  </data>
+  <data name="DevelopmentBuild_Reloaded" xml:space="preserve">
+    <value>'{0}' a été rechargé depuis son build.</value>
+  </data>
+  <data name="DevelopmentBuild_ReloadedHistoryCleared" xml:space="preserve">
+    <value>'{0}' a été rechargé depuis son build. L'historique d'annulation des scènes qui l'utilisent a été effacé.</value>
+  </data>
+  <data name="DevelopmentBuilds" xml:space="preserve">
+    <value>Builds de développement</value>
+  </data>
+  <data name="DevelopmentBuilds_Description" xml:space="preserve">
+    <value>Extensions chargées depuis leurs dossiers de build pendant leur développement. Chacune se charge au démarrage de Beutl jusqu'à ce que vous la retiriez.</value>
+  </data>
+  <data name="DevelopmentBuild_Removed" xml:space="preserve">
+    <value>'{0}' a été retiré et ne se charge plus au démarrage de Beutl.</value>
+  </data>
+  <data name="DevelopmentBuild_RemovedHistoryCleared" xml:space="preserve">
+    <value>'{0}' a été retiré et ne se charge plus au démarrage de Beutl. Ses objets restent comme espaces réservés, et l'historique d'annulation des scènes qui l'utilisent a été effacé.</value>
+  </data>
+  <data name="DevelopmentBuild_RemoveFailed" xml:space="preserve">
+    <value>'{0}' n'a pas pu être retiré : {1}</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailedHistoryCleared" xml:space="preserve">
+    <value>Le build de '{0}' n'a pas pu être chargé : {1} Ses objets restent comme espaces réservés jusqu'au chargement d'un build, et l'historique d'annulation des scènes qui l'utilisent a été effacé.</value>
+  </data>
+  <data name="DevelopmentBuild_LoadFailed" xml:space="preserve">
+    <value>Le build de '{0}' n'a pas pu être chargé : {1} Ses objets restent comme espaces réservés jusqu'au chargement d'un build.</value>
+  </data>
+  <data name="Publish_Title" xml:space="preserve">
+    <value>Publier l'extension</value>
+  </data>
+  <data name="Publish_Published" xml:space="preserve">
+    <value>{0} {1} a été publié sur le Beutl Store.</value>
+  </data>
+  <data name="StoreProject_Title" xml:space="preserve">
+    <value>Projet du Beutl Store</value>
+  </data>
+  <data name="StoreProject_Created" xml:space="preserve">
+    <value>{0} a été créé dans le Beutl Store. Il reste masqué tant qu'il n'est pas rendu public.</value>
+  </data>
+  <data name="StoreProject_ListingUpdated" xml:space="preserve">
+    <value>La fiche Store de {0} a été mise à jour.</value>
+  </data>
+  <data name="StoreProject_MadePublic" xml:space="preserve">
+    <value>{0} est désormais public dans le Beutl Store.</value>
+  </data>
+  <data name="StoreProject_MadeHidden" xml:space="preserve">
+    <value>{0} est désormais masqué dans le Beutl Store.</value>
+  </data>
+  <data name="StoreProject_ReleaseUpdated" xml:space="preserve">
+    <value>La version {1} de {0} a été mise à jour.</value>
+  </data>
+  <data name="StoreProject_ReleaseDeleted" xml:space="preserve">
+    <value>La version {1} de {0} a été supprimée du Beutl Store.</value>
+  </data>
+  <data name="StoreProject_Deleted" xml:space="preserve">
+    <value>{0} a été supprimé du Beutl Store.</value>
+  </data>
+  <data name="StoreProject_OpenDashboard" xml:space="preserve">
+    <value>Ouvrir le tableau de bord</value>
+  </data>
+  <data name="PackageInstaller_Updated" xml:space="preserve">
+    <value>'{0}' a été mis à jour avec succès.</value>
+  </data>
+  <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
+    <value>Mise à jour automatique des extensions terminée</value>
+  </data>
+  <data name="PackageInstaller_Uninstalled" xml:space="preserve">
+    <value>'{0}' a été désinstallé avec succès.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledInstallation" xml:space="preserve">
+    <value>L'installation de '{0}' est planifiée.
+Pour appliquer les modifications des paquets, quittez Beutl.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledUpdate" xml:space="preserve">
+    <value>La mise à jour de '{0}' est planifiée.
+Pour appliquer les modifications des paquets, quittez Beutl.</value>
+  </data>
+  <data name="PackageInstaller_ScheduledUninstallation" xml:space="preserve">
+    <value>La désinstallation de '{0}' est planifiée.
+Pour appliquer les modifications des paquets, quittez Beutl.</value>
+  </data>
+  <data name="PackageInstaller_CloseProjectConfirmation" xml:space="preserve">
+    <value>Un projet est actuellement ouvert. Il doit être fermé avant de modifier les paquets. Voulez-vous le fermer ?</value>
+  </data>
+  <data name="PackageInstaller_ProjectsOfOtherWindows" xml:space="preserve">
+    <value>Ces projets d'autres fenêtres seront aussi enregistrés et fermés :</value>
+  </data>
+  <data name="PackageInstaller_SaveAndClose" xml:space="preserve">
+    <value>Enregistrer et fermer</value>
+  </data>
+  <data name="May_not_work_correctly_when_downgrading" xml:space="preserve">
+    <value>Peut ne pas fonctionner correctement en cas de rétrogradation</value>
+  </data>
+  <data name="Package_SelectedRelease" xml:space="preserve">
+    <value>Version sélectionnée</value>
+  </data>
+  <data name="Release_TargetVersion" xml:space="preserve">
+    <value>Version cible</value>
+  </data>
+  <data name="This_extension_does_not_support_your_Beutl_version" xml:space="preserve">
+    <value>Cette extension ne prend pas en charge votre version de Beutl.
+Pour forcer l'installation, utilisez l'outil CLI.</value>
+  </data>
+  <data name="Installing" xml:space="preserve">
+    <value>Installation...</value>
+  </data>
+  <data name="Updating" xml:space="preserve">
+    <value>Mise à jour...</value>
+  </data>
+  <data name="Uninstalling" xml:space="preserve">
+    <value>Désinstallation...</value>
+  </data>
+  <data name="RemoveFromLibrary_Title" xml:space="preserve">
+    <value>Retirer de la bibliothèque</value>
+  </data>
+  <data name="RemoveFromLibrary_PaidConfirmation" xml:space="preserve">
+    <value>Il s'agit d'un paquet payant ({0}). Si vous le retirez de votre bibliothèque, vous devrez le racheter pour le récupérer. Êtes-vous sûr ?</value>
+  </data>
+  <data name="PackageKind_All" xml:space="preserve">
+    <value>Tout</value>
+  </data>
+  <data name="PackageKind_Extensions" xml:space="preserve">
+    <value>Extensions</value>
+  </data>
+  <data name="PackageKind_Materials" xml:space="preserve">
+    <value>Matériaux</value>
+  </data>
+  <data name="PackageKind_Templates" xml:space="preserve">
+    <value>Modèles</value>
+  </data>
+  <data name="PackageKind_Extension" xml:space="preserve">
+    <value>Extension</value>
+  </data>
+  <data name="PackageKind_Material" xml:space="preserve">
+    <value>Matériau</value>
+  </data>
+  <data name="PackageKind_Template" xml:space="preserve">
+    <value>Modèle</value>
+  </data>
+  <data name="PackageKind_Both" xml:space="preserve">
+    <value>Matériau + modèle</value>
+  </data>
+  <data name="RequestedVersionUnavailable" xml:space="preserve">
+    <value>La version {0} n'est plus disponible. Sélectionnez une version disponible pour continuer.</value>
+  </data>
+  <data name="PackageNotLoaded" xml:space="preserve">
+    <value>{0} n'a pas été chargé</value>
+  </data>
+  <data name="PackageNotInstalled" xml:space="preserve">
+    <value>{0} n'a pas été installé</value>
+  </data>
+  <data name="PackageNotUpdated" xml:space="preserve">
+    <value>{0} n'a pas été mis à jour</value>
+  </data>
+  <data name="PackageUsesMissingApisForVersion" xml:space="preserve">
+    <value>Il a été conçu pour Beutl {0} et utilise {1} API absentes de Beutl {2}, comme {3}.</value>
+  </data>
+  <data name="PackageUsesMissingApis" xml:space="preserve">
+    <value>Il utilise {0} API absentes de Beutl {1}, comme {2}.</value>
+  </data>
+</root>

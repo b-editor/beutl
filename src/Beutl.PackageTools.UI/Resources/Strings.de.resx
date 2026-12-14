@@ -1,0 +1,194 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+      <xs:complexType>
+        <xs:choice maxOccurs="unbounded">
+          <xs:element name="data">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+                <xs:element name="comment" type="xsd:string" minOccurs="0" ns1:Ordinal="2" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" ns1:Ordinal="1" />
+              <xs:attribute name="type" type="xsd:string" ns1:Ordinal="3" />
+              <xs:attribute name="mimetype" type="xsd:string" ns1:Ordinal="4" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="resheader">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" />
+            </xs:complexType>
+          </xs:element>
+        </xs:choice>
+      </xs:complexType>
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Zurück</value>
+  </data>
+  <data name="Verify" xml:space="preserve">
+    <value>Überprüfen</value>
+  </data>
+  <data name="Hash_code_verification_failed" xml:space="preserve">
+    <value>Die Überprüfung des Hash-Codes ist fehlgeschlagen.
+Diese Paketdatei wurde möglicherweise manipuliert.</value>
+  </data>
+  <data name="Do_you_really_want_to_continue_with_the_installation" xml:space="preserve">
+    <value>Möchten Sie die Installation wirklich fortsetzen?</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>Nein</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Ja</value>
+  </data>
+  <data name="Skipped_verification_because_local_source_is_used" xml:space="preserve">
+    <value>Überprüfung übersprungen, weil eine lokale Quelle verwendet wird.</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Schließen</value>
+  </data>
+  <data name="StartBeutl" xml:space="preserve">
+    <value>Beutl starten</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>Details anzeigen</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+    <value>Ergebnis</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Installieren</value>
+  </data>
+  <data name="Update" xml:space="preserve">
+    <value>Aktualisieren</value>
+  </data>
+  <data name="Uninstall" xml:space="preserve">
+    <value>Deinstallieren</value>
+  </data>
+  <data name="ResolveDependencies" xml:space="preserve">
+    <value>Abhängigkeiten auflösen</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Herunterladen</value>
+  </data>
+  <data name="Package_with_same_ID_found_in_local_source" xml:space="preserve">
+    <value>In der lokalen Quelle wurde ein Paket mit derselben ID gefunden.</value>
+  </data>
+  <data name="Do_you_want_to_use_this_package" xml:space="preserve">
+    <value>Möchten Sie dieses Paket verwenden?</value>
+  </data>
+  <data name="Skipped_downloading_to_use_local_source" xml:space="preserve">
+    <value>Download übersprungen, um die lokale Quelle zu verwenden.</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Changes" xml:space="preserve">
+    <value>Änderungen</value>
+  </data>
+  <data name="This_package_has_already_been_uninstalled" xml:space="preserve">
+    <value>Dieses Paket wurde bereits deinstalliert.</value>
+  </data>
+  <data name="Deleting_files" xml:space="preserve">
+    <value>Dateien werden gelöscht...</value>
+  </data>
+  <data name="Uninstalled_XXX" xml:space="preserve">
+    <value>„{0}“ wurde deinstalliert.</value>
+  </data>
+  <data name="Acceptance_of_License" xml:space="preserve">
+    <value>Lizenzbestätigung</value>
+  </data>
+  <data name="Please_accept_the_following_license" xml:space="preserve">
+    <value>Bitte akzeptieren Sie die folgende Lizenz.</value>
+  </data>
+  <data name="AcceptAll" xml:space="preserve">
+    <value>Alle akzeptieren</value>
+  </data>
+  <data name="There_are_no_licenses_that_require_acceptance" xml:space="preserve">
+    <value>Es gibt keine Lizenzen, die akzeptiert werden müssen.</value>
+  </data>
+  <data name="These_packages_were_not_deleted_successfully" xml:space="preserve">
+    <value>Diese Pakete wurden nicht erfolgreich gelöscht.</value>
+  </data>
+  <data name="VerifyingHashCode" xml:space="preserve">
+    <value>Hash-Code wird überprüft...</value>
+  </data>
+  <data name="Verified" xml:space="preserve">
+    <value>Überprüft</value>
+  </data>
+  <data name="Downloading_XXX" xml:space="preserve">
+    <value>„{0}“ wird heruntergeladen...</value>
+  </data>
+  <data name="Downloaded_XXX" xml:space="preserve">
+    <value>„{0}“ wurde heruntergeladen.</value>
+  </data>
+  <data name="Operation_canceled" xml:space="preserve">
+    <value>Vorgang abgebrochen.</value>
+  </data>
+  <data name="Close_this_window_because_other_Beutl_PackageTools_processes_are_running" xml:space="preserve">
+    <value>Schließen Sie dieses Fenster, weil andere Beutl.PackageTools-Prozesse laufen.</value>
+  </data>
+  <data name="Waiting_for_all_Beutl_processes_to_terminate" xml:space="preserve">
+    <value>Es wird gewartet, bis alle Beutl-Prozesse beendet sind...</value>
+  </data>
+  <data name="Deleted_unnecessary_packages" xml:space="preserve">
+    <value>Nicht benötigte Pakete wurden gelöscht.</value>
+  </data>
+  <data name="Deleting_unnecessary_packages" xml:space="preserve">
+    <value>Nicht benötigte Pakete werden gelöscht...</value>
+  </data>
+  <data name="Delete_unnecessary_packages" xml:space="preserve">
+    <value>Nicht benötigte Pakete löschen</value>
+  </data>
+  <data name="Select_the_packages_to_be_deleted" xml:space="preserve">
+    <value>Wählen Sie die zu löschenden Pakete aus.</value>
+  </data>
+  <data name="Installed_package_registry_is_empty_or_incomplete" xml:space="preserve">
+    <value>Die Registrierung der installierten Pakete ist leer oder unvollständig. Stellen Sie installedPackages.json wieder her und versuchen Sie es erneut.</value>
+  </data>
+  <data name="XXX_will_be_released" xml:space="preserve">
+    <value>{0} wird freigegeben.</value>
+  </data>
+  <data name="Clean" xml:space="preserve">
+    <value>Bereinigen</value>
+  </data>
+  <data name="XXX_has_been_released" xml:space="preserve">
+    <value>{0} wurde freigegeben.</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Abgebrochen</value>
+  </data>
+  <data name="Succeeded" xml:space="preserve">
+    <value>Erfolgreich</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Fehlgeschlagen</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>Unbekannt</value>
+  </data>
+  <data name="Double_click_to_show_or_hide_the_details" xml:space="preserve">
+    <value>Doppelklicken, um die Details ein- oder auszublenden</value>
+  </data>
+</root>

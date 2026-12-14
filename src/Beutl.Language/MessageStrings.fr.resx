@@ -1,0 +1,651 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ItemsSaved" xml:space="preserve">
+    <value>{0} éléments enregistrés.</value>
+  </data>
+  <data name="ItemSaved" xml:space="preserve">
+    <value>{0} a été enregistré.</value>
+  </data>
+  <data name="OperationFailed" xml:space="preserve">
+    <value>L'opération n'a pas pu être exécutée.</value>
+  </data>
+  <data name="OperationCompletedSuccessfully" xml:space="preserve">
+    <value>L'opération s'est terminée avec succès.</value>
+  </data>
+  <data name="NoDockLayoutPresets" xml:space="preserve">
+    <value>Aucune disposition des panneaux n'a encore été enregistrée.</value>
+  </data>
+  <data name="DockLayoutSaved" xml:space="preserve">
+    <value>Disposition des panneaux '{0}' enregistrée.</value>
+  </data>
+  <data name="ExportProjectPartialFailure" xml:space="preserve">
+    <value>Exportation terminée, mais la copie de {0} ressources a échoué. Le paquet exporté peut être incomplet.</value>
+  </data>
+  <data name="ProjectTemplateSaved" xml:space="preserve">
+    <value>Enregistré comme modèle "{0}".</value>
+  </data>
+  <data name="ConfirmDeleteFile" xml:space="preserve">
+    <value>Voulez-vous supprimer ce fichier ?</value>
+  </data>
+  <data name="ConfirmExcludeItem" xml:space="preserve">
+    <value>Voulez-vous exclure cet élément du projet ?</value>
+  </data>
+  <data name="CannotRemoveLastScene" xml:space="preserve">
+    <value>La dernière scène d'un projet ne peut pas être retirée.</value>
+  </data>
+  <data name="SaveSceneBeforeRemoving" xml:space="preserve">
+    <value>Enregistrez les modifications de cette scène avant de la retirer.</value>
+  </data>
+  <data name="FailedToOpenFileWithExtension" xml:space="preserve">
+    <value>Impossible d'ouvrir le fichier suivant avec '{0}'.
+'{1}'</value>
+  </data>
+  <data name="CannotDisplayContext" xml:space="preserve">
+    <value>Impossible d'afficher ce contexte.</value>
+  </data>
+  <data name="ContextNotCreated" xml:space="preserve">
+    <value>Contexte non créé.</value>
+  </data>
+  <data name="EditorContextAlreadyCreated" xml:space="preserve">
+    <value>Le contexte de l'éditeur a déjà été créé.</value>
+  </data>
+  <data name="InvalidString" xml:space="preserve">
+    <value>Chaîne non valide.</value>
+  </data>
+  <data name="AnimationIsEnabled" xml:space="preserve">
+    <value>L'animation est activée</value>
+  </data>
+  <data name="AlreadyExists" xml:space="preserve">
+    <value>Existe déjà.</value>
+  </data>
+  <data name="ValueLessThanOrEqualToZero" xml:space="preserve">
+    <value>Impossible de spécifier une valeur inférieure ou égale à 0.</value>
+  </data>
+  <data name="ValueLessThanZero" xml:space="preserve">
+    <value>Impossible de spécifier une valeur inférieure à 0.</value>
+  </data>
+  <data name="RenameConflict" xml:space="preserve">
+    <value>Impossible de renommer "{0}" en "{1}"
+car le nouveau nom entre en conflit avec un dossier existant.</value>
+  </data>
+  <data name="FileDoesNotExist" xml:space="preserve">
+    <value>Le fichier n'existe pas.</value>
+  </data>
+  <data name="FailedToOpenProject" xml:space="preserve">
+    <value>Impossible d'ouvrir le projet.</value>
+  </data>
+  <data name="ProjectStateDiverged" xml:space="preserve">
+    <value>Le projet n'a pas pu être enregistré et la modification n'a pas pu être annulée. L'éditeur ne correspond plus au fichier enregistré — veuillez rouvrir le projet.</value>
+  </data>
+  <data name="ApiErrorOccurred" xml:space="preserve">
+    <value>Une erreur d'API s'est produite.</value>
+  </data>
+  <data name="UnexpectedError" xml:space="preserve">
+    <value>Une erreur inattendue s'est produite.</value>
+  </data>
+  <data name="ConfirmLoadSideloadExtensions" xml:space="preserve">
+    <value>Voulez-vous charger les extensions externes (sideload) ?</value>
+  </data>
+  <data name="AndMorePackages" xml:space="preserve">
+    <value>... et {0} autres paquets</value>
+  </data>
+  <data name="UnableToSaveFile" xml:space="preserve">
+    <value>Impossible d'enregistrer le fichier.</value>
+  </data>
+  <data name="FailedToLoadPackage" xml:space="preserve">
+    <value>Échec du chargement du paquet.</value>
+  </data>
+  <data name="FailedToLoadNPackages" xml:space="preserve">
+    <value>Échec du chargement de {0} paquets.</value>
+  </data>
+  <data name="AudioPlaybackException" xml:space="preserve">
+    <value>Une exception s'est produite pendant la lecture audio.</value>
+  </data>
+  <data name="FrameDrawingException" xml:space="preserve">
+    <value>Une exception s'est produite pendant le dessin de l'image.</value>
+  </data>
+  <data name="PreviewWorkingScaleClamped" xml:space="preserve">
+    <value>Cette image est rendue dans l'aperçu avec une densité de travail inférieure à celle de l'exportation. Elle peut avoir un aspect différent une fois exportée.</value>
+  </data>
+  <data name="RenderTargetLiveByteBudgetExceeded" xml:space="preserve">
+    <value>L'ajout d'une cible de rendu de {0} × {1} pixels dépasserait la limite de mémoire de {2:N0} octets de cette requête de rendu. Les cibles actives utilisent déjà {3:N0} octets.</value>
+  </data>
+  <data name="Scene3DBackendUnavailable" xml:space="preserve">
+    <value>Le rendu 3D est impossible, car Vulkan est indisponible.</value>
+  </data>
+  <data name="Scene3DExtentLimitExceeded" xml:space="preserve">
+    <value>Le rendu 3D nécessite un tampon de {0} × {1} px, ce qui dépasse la limite du GPU de {2} px par côté.</value>
+  </data>
+  <data name="Scene3DSurfaceUnavailable" xml:space="preserve">
+    <value>La surface de rendu 3D n'a pas pu être créée.</value>
+  </data>
+  <data name="Scene3DAntiAliasingReduced" xml:space="preserve">
+    <value>L'anticrénelage 3D a été réduit à {0}x faute de mémoire GPU suffisante.</value>
+  </data>
+  <data name="OutputException" xml:space="preserve">
+    <value>Une exception s'est produite pendant l'exportation.</value>
+  </data>
+  <data name="PreviousSessionErrorTitle" xml:space="preserve">
+    <value>Il semble que la dernière session se soit terminée par une erreur.</value>
+  </data>
+  <data name="CrashRecoveryDescription" xml:space="preserve">
+    <value>Beutl s'est fermé de manière inattendue la dernière fois. Choisissez comment démarrer cette session.</value>
+  </data>
+  <data name="CrashRecoveryRestoreOption" xml:space="preserve">
+    <value>Rouvrir le projet précédent "{0}".</value>
+  </data>
+  <data name="CrashRecoveryRestrictedModeOption" xml:space="preserve">
+    <value>Exécuter en mode restreint (les extensions ne sont pas chargées).</value>
+  </data>
+  <data name="PackageChangesInProgress" xml:space="preserve">
+    <value>Des modifications du paquet sont en cours.</value>
+  </data>
+  <data name="OpeningBeutl" xml:space="preserve">
+    <value>Ouverture de Beutl</value>
+  </data>
+  <data name="ClosePackageToolsToOpenBeutl" xml:space="preserve">
+    <value>Pour ouvrir Beutl, fermez Beutl.PackageTools.</value>
+  </data>
+  <data name="NewVersionAvailable" xml:space="preserve">
+    <value>Une nouvelle version est disponible.</value>
+  </data>
+  <data name="UpdateCheckTimedOut" xml:space="preserve">
+    <value>La vérification des mises à jour a expiré. Veuillez vérifier votre connexion réseau.</value>
+  </data>
+  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
+    <value>Restauration impossible, car le type est introuvable.</value>
+  </data>
+  <data name="RestoreFailedDeserializationError" xml:space="preserve">
+    <value>Restauration impossible, car une exception s'est produite pendant la désérialisation.</value>
+  </data>
+  <data name="EffectDoesNothingInside" xml:space="preserve">
+    <value>Cet effet n'a aucun effet à l'intérieur de {0}. Placez-le en dehors de {0} pour l'utiliser.</value>
+  </data>
+  <data name="UpgradeRequired" xml:space="preserve">
+    <value>Mise à niveau requise pour continuer à l'utiliser</value>
+  </data>
+  <data name="VersionDiscontinued" xml:space="preserve">
+    <value>Cette version a été abandonnée pour des raisons de compatibilité. Veuillez passer à une version plus récente.</value>
+  </data>
+  <data name="DoubleClickToHideGroup" xml:space="preserve">
+    <value>Double-cliquez pour masquer le groupe</value>
+  </data>
+  <data name="NoSupportedExtensionsFound" xml:space="preserve">
+    <value>Aucune extension prise en charge n'a été trouvée</value>
+  </data>
+  <data name="PropertyUnset" xml:space="preserve">
+    <value>La propriété n'est pas définie.</value>
+  </data>
+  <data name="MultipleElements_LockedNote" xml:space="preserve">
+    <value>{0} éléments verrouillés restent inchangés.</value>
+  </data>
+  <data name="MultipleElements_NothingInCommon" xml:space="preserve">
+    <value>Les éléments sélectionnés n'ont rien en commun à modifier.</value>
+  </data>
+  <data name="MultipleElements_ValuesDiffer" xml:space="preserve">
+    <value>Les éléments sélectionnés ont des valeurs différentes.</value>
+  </data>
+  <data name="MultipleElements_MoreValues" xml:space="preserve">
+    <value>et {0} autres</value>
+  </data>
+  <data name="RightClickToShowMenu" xml:space="preserve">
+    <value>Clic droit pour afficher le menu</value>
+  </data>
+  <data name="FailedToSaveImage" xml:space="preserve">
+    <value>Échec de l'enregistrement de l'image.</value>
+  </data>
+  <data name="OpeningProject" xml:space="preserve">
+    <value>Ouverture d'un projet</value>
+  </data>
+  <data name="PleaseWaitAMoment" xml:space="preserve">
+    <value>Veuillez patienter un instant.</value>
+  </data>
+  <data name="OpeningProjectMessage" xml:space="preserve">
+    <value>Ouverture de '{0}'.
+Veuillez patienter un instant.</value>
+  </data>
+  <data name="CreatingProject" xml:space="preserve">
+    <value>Création du projet</value>
+  </data>
+  <data name="CreatingProjectWithVersionControlMessage" xml:space="preserve">
+    <value>Configuration de la gestion de versions et enregistrement de la première version.
+L'éditeur s'ouvrira à la fin.</value>
+  </data>
+  <data name="ClosingProject" xml:space="preserve">
+    <value>Fermeture du projet</value>
+  </data>
+  <data name="ClosingProjectWithVersionControlMessage" xml:space="preserve">
+    <value>Finalisation du travail de gestion de versions avant la fermeture du projet.
+Cela peut prendre du temps pour un gros projet.</value>
+  </data>
+  <data name="EnablingVersionControl" xml:space="preserve">
+    <value>Activation de la gestion de versions</value>
+  </data>
+  <data name="EnablingVersionControlMessage" xml:space="preserve">
+    <value>Enregistrement du projet et de la première version.
+Vous pourrez continuer à modifier à la fin.</value>
+  </data>
+  <data name="FileSaveException" xml:space="preserve">
+    <value>Une exception s'est produite pendant l'enregistrement du fichier.</value>
+  </data>
+  <data name="CloseWithoutSaving_Title" xml:space="preserve">
+    <value>Fermer sans enregistrer</value>
+  </data>
+  <data name="CloseWithoutSaving_Content" xml:space="preserve">
+    <value>Le projet n'a pas pu être enregistré. Le fermer sans enregistrer ? Les modifications non enregistrées seront perdues.</value>
+  </data>
+  <data name="FilesAutoSaved" xml:space="preserve">
+    <value>Les fichiers sont enregistrés automatiquement.</value>
+  </data>
+  <data name="ViewStateSaveSuppressed" xml:space="preserve">
+    <value>La disposition de l'éditeur n'a pas pu être enregistrée, car le fichier de disposition existant est illisible. Redémarrez Beutl pour réessayer, ou supprimez le fichier *.config dans .beutl/view-state.</value>
+  </data>
+  <data name="DefaultTabsOpenFailed" xml:space="preserve">
+    <value>La disposition par défaut de l'éditeur n'a pas pu être ouverte. Certains onglets d'outils peuvent être absents — consultez le journal pour plus de détails.</value>
+  </data>
+  <data name="SvgPathParsingException" xml:space="preserve">
+    <value>Une exception s'est produite pendant l'analyse du tracé SVG.</value>
+  </data>
+  <data name="SigninInvalid" xml:space="preserve">
+    <value>La connexion n'est plus valide. Veuillez vous reconnecter.</value>
+  </data>
+  <data name="FileNotSelected" xml:space="preserve">
+    <value>Aucun fichier sélectionné</value>
+  </data>
+  <data name="CheckDifferentVersion_Title" xml:space="preserve">
+    <value>L'ouverture d'un fichier ouvert dans une version précédente peut entraîner sa corruption.</value>
+  </data>
+  <data name="CheckDifferentVersion_Content" xml:space="preserve">
+    <value>Vous utilisez une version différente de la dernière fois.</value>
+  </data>
+  <data name="ProjectVersionMismatch_Title" xml:space="preserve">
+    <value>Version incompatible</value>
+  </data>
+  <data name="ProjectVersionMismatch_Content" xml:space="preserve">
+    <value>Le projet a été créé avec une version plus récente de Beutl (&gt;= {0}). Veuillez mettre à jour Beutl pour ouvrir le projet.</value>
+  </data>
+  <data name="FailedToLoadMetadata" xml:space="preserve">
+    <value>Échec de la récupération des métadonnées.</value>
+  </data>
+  <data name="UpdateFoldersInUse" xml:space="preserve">
+    <value>Un autre Beutl en cours d'exécution utilise le dossier où les mises à jour sont préparées. Installez la mise à jour depuis ce Beutl, ou quittez-le et réessayez.</value>
+  </data>
+  <data name="DownloadFailed" xml:space="preserve">
+    <value>Échec du téléchargement.</value>
+  </data>
+  <data name="FailedToLoadScript" xml:space="preserve">
+    <value>Échec du chargement du script.</value>
+  </data>
+  <data name="TerminalNotFound" xml:space="preserve">
+    <value>Aucun émulateur de terminal n'a été trouvé. Pour terminer la mise à jour, exécutez cette commande dans un terminal :
+{0}</value>
+  </data>
+  <data name="ExportMissingSourceFile" xml:space="preserve">
+    <value>L'exportation ne peut pas démarrer, car un fichier source référencé est manquant : {0} ({1} manquant(s)).</value>
+  </data>
+  <data name="SaveFrameMissingSourceFile" xml:space="preserve">
+    <value>Impossible de rendre l'image, car un fichier source référencé est manquant : {0} ({1} manquant(s)).</value>
+  </data>
+  <data name="FlatpakUpdateCompleted" xml:space="preserve">
+    <value>La mise à jour est terminée. Rouvrez Beutl pour utiliser la nouvelle version.</value>
+  </data>
+  <data name="FlatpakUpdateNeedsAdministrator" xml:space="preserve">
+    <value>Beutl est installé pour tous les utilisateurs, cette mise à jour nécessite donc une authentification administrateur. Elle a été annulée ou a échoué, ou aucune invite d'authentification n'a pu être affichée. Sélectionnez « Réessayer » pour essayer à nouveau, ou téléchargez la mise à jour depuis « Notes de version » et installez-la vous-même.</value>
+  </data>
+  <data name="ApplicationRestartRequired" xml:space="preserve">
+    <value>L'application doit être redémarrée.
+Voulez-vous redémarrer l'application ?</value>
+  </data>
+  <data name="UpdateAction_RestartAndUpdate" xml:space="preserve">
+    <value>Redémarrer et mettre à jour</value>
+  </data>
+  <data name="UpdateAction_Download" xml:space="preserve">
+    <value>Télécharger</value>
+  </data>
+  <data name="UpdateAction_StartInstaller" xml:space="preserve">
+    <value>Lancer l'installeur</value>
+  </data>
+  <data name="UpdateAction_Retry" xml:space="preserve">
+    <value>Réessayer</value>
+  </data>
+  <data name="UpdateAction_RunInBackground" xml:space="preserve">
+    <value>Exécuter en arrière-plan</value>
+  </data>
+  <data name="UpdateAction_Later" xml:space="preserve">
+    <value>Plus tard</value>
+  </data>
+  <data name="UpdateAction_UpdateOnQuit" xml:space="preserve">
+    <value>Mettre à jour à la fermeture</value>
+  </data>
+  <data name="UpdateAction_ShowProgress" xml:space="preserve">
+    <value>Afficher la progression</value>
+  </data>
+  <data name="UpdateWillInstallOnQuit" xml:space="preserve">
+    <value>La mise à jour s'installera à la fermeture de Beutl.</value>
+  </data>
+  <data name="UpdateReady_Title" xml:space="preserve">
+    <value>La mise à jour est prête</value>
+  </data>
+  <data name="UpdateDownloading_Title" xml:space="preserve">
+    <value>Téléchargement de la mise à jour</value>
+  </data>
+  <data name="UpdateFailed_Title" xml:space="preserve">
+    <value>La mise à jour a échoué</value>
+  </data>
+  <data name="StartInstaller" xml:space="preserve">
+    <value>L'installeur est prêt à démarrer.</value>
+  </data>
+  <data name="Downloading" xml:space="preserve">
+    <value>Téléchargement...</value>
+  </data>
+  <data name="DownloadComplete" xml:space="preserve">
+    <value>Téléchargement terminé.</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Annulé.</value>
+  </data>
+  <data name="Extracting" xml:space="preserve">
+    <value>Extraction...</value>
+  </data>
+  <data name="ExtractionComplete" xml:space="preserve">
+    <value>Extraction terminée.</value>
+  </data>
+  <data name="ScriptErrorTerminated" xml:space="preserve">
+    <value>Une erreur s'est produite. Arrêt du script.</value>
+  </data>
+  <data name="PressEnterToContinue" xml:space="preserve">
+    <value>Appuyez sur Entrée pour continuer...</value>
+  </data>
+  <data name="UpdateDirectoryNotFound" xml:space="preserve">
+    <value>Erreur : le dossier de mise à jour n'existe pas.</value>
+  </data>
+  <data name="ExitApplication" xml:space="preserve">
+    <value>Quittez l'application (Beutl).</value>
+  </data>
+  <data name="PressEnterWhenFinished" xml:space="preserve">
+    <value>Appuyez sur la touche Entrée une fois terminé.</value>
+  </data>
+  <data name="AcquiringLock" xml:space="preserve">
+    <value>Obtention d'un verrou...</value>
+  </data>
+  <data name="LockAcquired" xml:space="preserve">
+    <value>Verrou obtenu.</value>
+  </data>
+  <data name="FailedToAcquireLock" xml:space="preserve">
+    <value>Échec de l'obtention du verrou.</value>
+  </data>
+  <data name="CreatingBackup" xml:space="preserve">
+    <value>Création d'une sauvegarde de l'application actuelle :</value>
+  </data>
+  <data name="FailedToCreateBackup" xml:space="preserve">
+    <value>Échec de la création de la sauvegarde.</value>
+  </data>
+  <data name="UpdatingFiles" xml:space="preserve">
+    <value>Mise à jour des fichiers sur place...</value>
+  </data>
+  <data name="UpdateFailedRestoringBackup" xml:space="preserve">
+    <value>Échec du placement de la mise à jour. Restauration de la sauvegarde...</value>
+  </data>
+  <data name="UpdateCompleted" xml:space="preserve">
+    <value>La mise à jour est terminée.</value>
+  </data>
+  <data name="LockReleased" xml:space="preserve">
+    <value>Déverrouillé.</value>
+  </data>
+  <data name="LaunchingApplication" xml:space="preserve">
+    <value>Lancement de l'application...</value>
+  </data>
+  <data name="FailedToChangePermissions" xml:space="preserve">
+    <value>Échec de la modification des autorisations d'exécution de l'application.</value>
+  </data>
+  <data name="ClickOkAfterCompletion" xml:space="preserve">
+    <value>Cliquez sur OK une fois terminé</value>
+  </data>
+  <data name="FailedToRestoreBackup" xml:space="preserve">
+    <value>Échec de la restauration de la sauvegarde.</value>
+  </data>
+  <data name="ExpressionIsSet" xml:space="preserve">
+    <value>Une expression est définie</value>
+  </data>
+  <data name="PackageUpdatesAvailable" xml:space="preserve">
+    <value>Des mises à jour de paquets sont disponibles.</value>
+  </data>
+  <data name="PackagesCanBeUpdated" xml:space="preserve">
+    <value>{0} paquet(s) peuvent être mis à jour.</value>
+  </data>
+  <data name="PackageUpdatesRequired" xml:space="preserve">
+    <value>Des mises à jour de paquets sont nécessaires.</value>
+  </data>
+  <data name="PackagesNotLoadedOnThisVersion" xml:space="preserve">
+    <value>{0} paquet(s) n'ont pas pu être chargés avec cette version de Beutl.</value>
+  </data>
+  <data name="IsNotValid" xml:space="preserve">
+    <value>{0} n'est pas valide.</value>
+  </data>
+  <data name="InvalidJson" xml:space="preserve">
+    <value>JSON non valide.</value>
+  </data>
+  <data name="ColorGradingMissing" xml:space="preserve">
+    <value>Aucun effet d'étalonnage n'est sélectionné.</value>
+  </data>
+  <data name="ColorCurvesMissing" xml:space="preserve">
+    <value>Aucun effet de courbes de couleur n'est sélectionné.</value>
+  </data>
+  <data name="FailedToCopyKeyframe" xml:space="preserve">
+    <value>Échec de la copie de l'image clé</value>
+  </data>
+  <data name="FailedToPasteKeyframe" xml:space="preserve">
+    <value>Échec du collage de l'image clé</value>
+  </data>
+  <data name="FailedToCopyAnimation" xml:space="preserve">
+    <value>Échec de la copie de l'animation</value>
+  </data>
+  <data name="InvalidKeyframeDataFormat" xml:space="preserve">
+    <value>Format de données d'image clé non valide.</value>
+  </data>
+  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
+    <value>Format de données d'image clé non valide. $type est manquant.</value>
+  </data>
+  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
+    <value>Format de données d'image clé non valide. $type n'est pas KeyFrame.</value>
+  </data>
+  <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
+    <value>Le type de propriété de l'image clé collée ne correspond pas. Seule l'accélération est appliquée.</value>
+  </data>
+  <data name="InvalidJSON_MissingType" xml:space="preserve">
+    <value>JSON non valide : $type est manquant</value>
+  </data>
+  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
+    <value>JSON non valide : $type n'est pas un KeyFrameAnimation</value>
+  </data>
+  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
+    <value>JSON non valide : $type n'est pas un KeyFrame</value>
+  </data>
+  <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
+    <value>Le type de propriété de l'animation collée ne correspond pas. (Attendu : {0}, Réel : {1})</value>
+  </data>
+  <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
+    <value>Une image clé existe déjà à la position de collage. L'accélération et la valeur ont été mises à jour.</value>
+  </data>
+  <data name="CannotPasteFromClipboard" xml:space="preserve">
+    <value>Impossible de coller : le presse-papiers ne contient pas d'objet compatible.</value>
+  </data>
+  <data name="ExportCompleted_File" xml:space="preserve">
+    <value>Exportation terminée : {0}</value>
+  </data>
+  <data name="SupersamplingExceedsMaxRenderSize" xml:space="preserve">
+    <value>Le suréchantillonnage {0}× nécessite une surface de rendu de {1}×{2} px, ce qui dépasse la limite de {3} px par axe. Choisissez un facteur de suréchantillonnage plus faible.</value>
+  </data>
+  <data name="SaveImageExceedsMaxRenderSize" xml:space="preserve">
+    <value>L'échelle {0}× nécessite une surface de rendu de {1}×{2} px, ce qui dépasse la limite de {3} px par axe. Choisissez une échelle plus faible.</value>
+  </data>
+  <data name="SaveImageElementRendersNothing" xml:space="preserve">
+    <value>L'élément sélectionné ne produit aucun rendu (0 × 0 px), il ne peut donc pas être enregistré comme image.</value>
+  </data>
+  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
+    <value>L'application a été annulée, car les paramètres de la scène sont devenus invalides pendant la mise en pause de la lecture.</value>
+  </data>
+  <data name="ScriptValidationUnavailable" xml:space="preserve">
+    <value>La validation est indisponible ici ; le script n'a pas été vérifié.</value>
+  </data>
+  <data name="WindowCapture_RecordingStarted" xml:space="preserve">
+    <value>Enregistrement démarré : {0}x{1} @ {2}fps</value>
+  </data>
+  <data name="WindowCapture_NoActiveSession" xml:space="preserve">
+    <value>Aucune session de capture active.</value>
+  </data>
+  <data name="WindowCapture_Saved" xml:space="preserve">
+    <value>Enregistré : {0}
+{1} images capturées ({2} perdues).</value>
+  </data>
+  <data name="WindowCapture_AlreadyRunning" xml:space="preserve">
+    <value>Une session de capture est déjà en cours. Arrêtez-la avant d'en démarrer une nouvelle.</value>
+  </data>
+  <data name="WindowCapture_FfmpegNotFound" xml:space="preserve">
+    <value>L'exécutable ffmpeg est introuvable. Installez ffmpeg et assurez-vous qu'il figure dans le PATH.</value>
+  </data>
+  <data name="FFmpegErrorInvalidData" xml:space="preserve">
+    <value>Le fichier d'entrée semble corrompu, incomplet ou encore en cours d'écriture. Réexportez ou restaurez le fichier et réessayez.</value>
+  </data>
+  <data name="FFmpegErrorDecoderNotFound" xml:space="preserve">
+    <value>Aucun décodeur n'a été trouvé pour ce codec dans la version de FFmpeg fournie.</value>
+  </data>
+  <data name="FFmpegErrorDemuxerNotFound" xml:space="preserve">
+    <value>Le format de conteneur n'est pas pris en charge par la version de FFmpeg fournie.</value>
+  </data>
+  <data name="FFmpegErrorProtocolNotFound" xml:space="preserve">
+    <value>Le protocole de flux n'est pas pris en charge par la version de FFmpeg fournie.</value>
+  </data>
+  <data name="FFmpegErrorStreamNotFound" xml:space="preserve">
+    <value>Aucun flux adapté n'a été trouvé dans l'entrée.</value>
+  </data>
+  <data name="FileInUse" xml:space="preserve">
+    <value>Fermez les fichiers dans l'éditeur avant de renommer ou de supprimer cet élément.</value>
+  </data>
+  <data name="AiRejectedTranscriptionResult" xml:space="preserve">
+    <value>Le résultat de la transcription n'a pas pu être utilisé. Réessayer conserve la même requête payée. Vous pouvez abandonner ce résultat pour lancer une nouvelle requête ; la transcription suivante peut être facturée à nouveau.</value>
+  </data>
+  <data name="AiDiscardRejectedTranscriptionResult" xml:space="preserve">
+    <value>Abandonner le résultat inutilisable</value>
+  </data>
+  <data name="ConfirmDeleteProjectFolderFromDisk" xml:space="preserve">
+    <value>Supprimer définitivement le dossier de ce projet et tout son contenu ? Cette action est irréversible.</value>
+  </data>
+  <data name="ConfirmDeleteHostedRepository" xml:space="preserve">
+    <value>Cela supprime définitivement le dépôt et son historique de Beutl.
+Vous pourrez toujours ouvrir les copies locales.</value>
+  </data>
+  <data name="ConfirmDeleteProjectFileFromDisk" xml:space="preserve">
+    <value>Ce projet n'est pas dans son propre dossier, seul le fichier du projet sera donc supprimé ; ses scènes et autres fichiers restent sur le disque. Supprimer définitivement le fichier du projet ? Cette action est irréversible.</value>
+  </data>
+  <data name="ProjectInUseCannotDeleteFromDisk" xml:space="preserve">
+    <value>Ce projet ou ses fichiers sont ouverts dans Beutl. Fermez-les avant de supprimer le projet du disque.</value>
+  </data>
+  <data name="ProjectBusyCannotDeleteFromDisk" xml:space="preserve">
+    <value>Une exportation, un enregistrement ou une opération de gestion de versions utilise encore des fichiers du projet. Attendez la fin de l'opération, puis réessayez.</value>
+  </data>
+  <data name="ExitWhileExporting" xml:space="preserve">
+    <value>Ces exportations sont encore en cours. Une exportation arrêtée doit recommencer depuis le début.</value>
+  </data>
+  <data name="ProjectFilesBeingChanged" xml:space="preserve">
+    <value>Les fichiers du projet sont modifiés par une autre opération. Attendez la fin de l'opération, puis réessayez.</value>
+  </data>
+  <data name="GraphKeyFrameTransformRejected" xml:space="preserve">
+    <value>Les temps des images clés se chevaucheraient, ou la sélection contient une accélération qui ne peut pas être inversée.</value>
+  </data>
+  <data name="RecoveryProtectedElementsTitle" xml:space="preserve">
+    <value>Certains éléments n'ont pas pu être entièrement chargés</value>
+  </data>
+  <data name="RecoveryProtectedElementsMessage" xml:space="preserve">
+    <value>Ces éléments de {0} n'ont pas pu être entièrement chargés, généralement parce qu'une extension n'est pas installée : {1}. Leurs modifications ne sont pas enregistrées tant que le type manquant n'est pas disponible ou que l'objet indisponible n'est pas retiré ; ils sont donc en lecture seule jusque-là.</value>
+  </data>
+  <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
+    <value>Une partie de cet élément n'a pas pu être chargée, il est donc en lecture seule. Ses modifications ne sont pas enregistrées tant que le type manquant n'est pas disponible ou que l'objet indisponible n'est pas retiré.</value>
+  </data>
+  <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
+    <value>Les arbres de nœuds de Beutl 1.x n'ont pas été migrés</value>
+  </data>
+  <data name="UnmigratedNodeTreeMessage" xml:space="preserve">
+    <value>Les arbres de nœuds de ces éléments ont été créés dans Beutl 1.x et n'ont pas été migrés, ils ne sont donc pas dessinés : {0}. Leurs fichiers sont conservés tels quels jusqu'à ce que vous retiriez l'objet qui contient l'arbre de nœuds. L'enregistrement convertit le reste du projet, après quoi Beutl 1.x ne pourra plus l'ouvrir. Les modifications et la fermeture du projet l'enregistrent aussi ; conservez donc dès maintenant une copie du projet si vous en avez encore besoin dans Beutl 1.x.</value>
+  </data>
+  <data name="KeptUnknownDataTitle" xml:space="preserve">
+    <value>Certaines données sont conservées mais non affichées</value>
+  </data>
+  <data name="KeptUnknownDataMessage" xml:space="preserve">
+    <value>Ce projet contient des données d'une version plus récente de Beutl ou d'une extension non installée. Beutl conserve ces données lors de l'enregistrement du projet, mais ne les affiche ni ne les utilise.</value>
+  </data>
+  <data name="KeptUnknownDataSavedByMessage" xml:space="preserve">
+    <value>Ce projet a été enregistré pour la dernière fois avec Beutl {0} et contient des données d'une version plus récente de Beutl ou d'une extension non installée. Beutl conserve ces données lors de l'enregistrement du projet, mais ne les affiche ni ne les utilise.</value>
+  </data>
+  <data name="UpdatedToVersion_Title" xml:space="preserve">
+    <value>Mis à jour vers Beutl {0}</value>
+  </data>
+  <data name="UpdatedToVersion_Content" xml:space="preserve">
+    <value>Les notes de version indiquent ce qui a changé.</value>
+  </data>
+  <data name="ReleaseNotes" xml:space="preserve">
+    <value>Notes de version</value>
+  </data>
+  <data name="PreparingExtensionUpdates" xml:space="preserve">
+    <value>Préparation des mises à jour des extensions…</value>
+  </data>
+  <data name="ExtensionUpdatesIncluded" xml:space="preserve">
+    <value>Mises à jour d'extensions incluses ({0})</value>
+  </data>
+  <data name="FlowInputMissingDrawable" xml:space="preserve">
+    <value>{0} a besoin d'un objet visuel. Placez-en un sur un calque en dessous afin que les clips se chevauchent. Ajoutez ou activez un Portail avant cet opérateur, puis réglez le Nombre du Portail pour inclure ce calque.</value>
+  </data>
+  <data name="FlowInputMissingObject3D" xml:space="preserve">
+    <value>{0} a besoin d'un objet 3D. Placez-en un sur un calque en dessous afin que les clips se chevauchent. Ajoutez ou activez un Portail avant cet opérateur, puis réglez le Nombre du Portail pour inclure ce calque.</value>
+  </data>
+  <data name="FlowInputMissingSound" xml:space="preserve">
+    <value>{0} a besoin d'un objet audio. Placez-en un sur un calque en dessous afin que les clips se chevauchent. Ajoutez ou activez un Portail avant cet opérateur, puis réglez le Nombre du Portail pour inclure ce calque.</value>
+  </data>
+  <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
+    <value>Impossible de revenir à '{0}'. Il est toujours chargé ; sélectionnez un projet pour continuer.</value>
+  </data>
+  <data name="RenamingProject" xml:space="preserve">
+    <value>Renommage du projet…</value>
+  </data>
+  <data name="RenamingScene" xml:space="preserve">
+    <value>Renommage de la scène…</value>
+  </data>
+  <data name="RenameProjectFolderDescription" xml:space="preserve">
+    <value>Le dossier du projet et le fichier du projet seront renommés.</value>
+  </data>
+  <data name="RenameProjectFileDescription" xml:space="preserve">
+    <value>Ce projet n'est pas dans son propre dossier, seul le fichier du projet sera donc renommé.</value>
+  </data>
+  <data name="RenameSceneFolderDescription" xml:space="preserve">
+    <value>Le dossier de la scène et le fichier de la scène seront renommés.</value>
+  </data>
+  <data name="RenameSceneFileDescription" xml:space="preserve">
+    <value>Cette scène n'est pas dans son propre dossier, seul le fichier de la scène sera donc renommé.</value>
+  </data>
+  <data name="ProjectInUseCannotRename" xml:space="preserve">
+    <value>Ce projet ou ses fichiers sont ouverts dans un autre projet. Fermez-les avant de renommer.</value>
+  </data>
+  <data name="SceneInUseCannotRename" xml:space="preserve">
+    <value>Cette scène ou ses fichiers sont ouverts ailleurs dans Beutl. Fermez-les avant de renommer.</value>
+  </data>
+  <data name="ProjectBusyCannotRename" xml:space="preserve">
+    <value>Une exportation, un enregistrement ou une opération de gestion de versions utilise encore des fichiers du projet. Attendez la fin de l'opération, puis réessayez.</value>
+  </data>
+</root>

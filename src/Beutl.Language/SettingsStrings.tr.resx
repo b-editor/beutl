@@ -1,0 +1,1156 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SignOut" xml:space="preserve">
+    <value>Oturumu kapat</value>
+  </data>
+  <data name="ChangeAccountSettings" xml:space="preserve">
+    <value>Hesap ayarlarını değiştir</value>
+  </data>
+  <data name="SignIn" xml:space="preserve">
+    <value>Oturum aç</value>
+  </data>
+  <data name="SignInWith" xml:space="preserve">
+    <value>Sosyal hesaplarınızla oturum açın</value>
+  </data>
+  <data name="SignInViaBrowser" xml:space="preserve">
+    <value>Tarayıcı üzerinden oturum aç</value>
+  </data>
+  <data name="Editor_Extension_Priority" xml:space="preserve">
+    <value>Düzenleyici eklentisi önceliği</value>
+  </data>
+  <data name="Higher" xml:space="preserve">
+    <value>Daha yüksek</value>
+  </data>
+  <data name="Lower" xml:space="preserve">
+    <value>Daha düşük</value>
+  </data>
+  <data name="All_Editor_Extensions" xml:space="preserve">
+    <value>Tüm düzenleyici eklentileri</value>
+  </data>
+  <data name="Add_file_extension" xml:space="preserve">
+    <value>Dosya uzantısı ekle</value>
+  </data>
+  <data name="Theme_Tip" xml:space="preserve">
+    <value>Görüntülemek istediğiniz uygulama temasını seçin.</value>
+  </data>
+  <data name="Please_enter_a_file_extension" xml:space="preserve">
+    <value>Lütfen bir dosya uzantısı girin.</value>
+  </data>
+  <data name="The_following_characters_are_not_allowed" xml:space="preserve">
+    <value>Şu karakterlere izin verilmez (" &gt; &lt; | : ? * \ /)</value>
+  </data>
+  <data name="This_file_extension_already_exists" xml:space="preserve">
+    <value>Bu dosya uzantısı zaten var.</value>
+  </data>
+  <data name="CopyVersionInfo" xml:space="preserve">
+    <value>Sürüm bilgisini kopyala</value>
+  </data>
+  <data name="DeviceInformation" xml:space="preserve">
+    <value>Cihaz bilgileri</value>
+  </data>
+  <data name="DecoderPriority" xml:space="preserve">
+    <value>Kod çözücü önceliği</value>
+  </data>
+  <data name="DecoderPriority_Description" xml:space="preserve">
+    <value>Kod çözücülerin öncelik sırasını değiştirebilirsiniz. Üstteki kod çözücü önceliklidir.</value>
+  </data>
+  <data name="AccentColor" xml:space="preserve">
+    <value>Vurgu rengi</value>
+  </data>
+  <data name="CustomColor" xml:space="preserve">
+    <value>Özel renk</value>
+  </data>
+  <data name="UseCustomAccentColor" xml:space="preserve">
+    <value>Özel vurgu rengi kullan</value>
+  </data>
+  <data name="UseNativeContextMenus" xml:space="preserve">
+    <value>Yerel bağlam menülerini kullan</value>
+  </data>
+  <data name="UseNativeContextMenus_Description" xml:space="preserve">
+    <value>Sağ tık menülerini standart macOS menüleri olarak gösterir.</value>
+  </data>
+  <data name="ReduceMotion" xml:space="preserve">
+    <value>Hareketi azalt</value>
+  </data>
+  <data name="ReduceMotion_Description" xml:space="preserve">
+    <value>Denetimler komşularını kaydırmak, büyütmek veya kenara itmek yerine yerinde solar.</value>
+  </data>
+  <data name="Telemetry_Beutl_Application" xml:space="preserve">
+    <value>Uygulama</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
+    <value>Oturum başlangıçlarını ve çalışma süresini, proje ve dışa aktarma sonuçlarını, kullanılan araç sekmelerini ve özellikleri, işlenen düzenlemeleri ve düzenlenen özellik adlarını ve etkin efekt türlerini toplar. Ayrıntılı kullanım; proje/dosya adlarını, yolları, URL'leri, istemleri, arama terimlerini, komut parametrelerini, özellik değerlerini ve medya içeriğini kapsamaz. Bu toplamayı istediğiniz zaman durdurabilirsiniz.</value>
+  </data>
+  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
+    <value>Paket yönetimi</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
+    <value>Eklentileri kurma ve yükleme süresini toplar.</value>
+  </data>
+  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
+    <value>API istemcisi</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
+    <value>Eklenti mağazası ve hesap işlevlerinin kullandığı API çağrı sürelerini toplar.</value>
+  </data>
+  <data name="Telemetry" xml:space="preserve">
+    <value>Telemetri</value>
+  </data>
+  <data name="Privacy" xml:space="preserve">
+    <value>Gizlilik</value>
+  </data>
+  <data name="AutoDownloadUpdates" xml:space="preserve">
+    <value>Güncellemeleri otomatik indir</value>
+  </data>
+  <data name="AutoDownloadUpdates_Description" xml:space="preserve">
+    <value>Beutl başladığında yeni sürümü arka planda indirir. Ne zaman kuracağınızı siz seçersiniz.</value>
+  </data>
+  <data name="Telemetry_Description" xml:space="preserve">
+    <value>Beutl'u geliştirmek için anonim kullanım verileri topluyoruz. Bu ayarlar uygulama yeniden başlatıldıktan sonra uygulanır. Daha fazla bilgi için aşağıdaki sayfalara bakın.</value>
+  </data>
+  <data name="AutoAdjustSceneDuration" xml:space="preserve">
+    <value>Sahne süresini otomatik ayarla</value>
+  </data>
+  <data name="AutoAdjustSceneDuration_Description" xml:space="preserve">
+    <value>Öğeler eklendiğinde sahne süresinin ayarlanması gerekiyorsa bu otomatik olarak yapılır.</value>
+  </data>
+  <data name="AutoUnloadIdleProject" xml:space="preserve">
+    <value>Boştaki projeleri boşalt</value>
+  </data>
+  <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
+    <value>Arka planda açık olan bir projeyi, bir süre boyunca onun için hiçbir şey çalışmadığında, düzenlemelerini kaydettikten sonra boşaltır. Yeniden seçildiğinde dosyasından okunur.</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
+    <value>Boştaki bir projenin boşaltılmasına kadar geçen dakika</value>
+  </data>
+  <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
+    <value>Arka plandaki bir projenin son etkinliği bittikten sonra ne kadar süre yüklü kalacağı.</value>
+  </data>
+  <data name="EnablePointerLockInProperty" xml:space="preserve">
+    <value>İşaretçi kilidini etkinleştir</value>
+  </data>
+  <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
+    <value>Özellik düzenleyicideki sürükleme işlemleri sırasında imleci gizler. (Yalnızca Windows ve macOS)</value>
+  </data>
+  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
+    <value>Günlük kaydı</value>
+  </data>
+  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
+    <value>Daha ayrıntılı kullanım bilgileri toplanır. Gönderilen günlükler ayrıca ".beutl/log" dizini altında saklanır.</value>
+  </data>
+  <data name="ProxyMedia" xml:space="preserve">
+    <value>Proxy medya</value>
+  </data>
+  <data name="ProxyStoreRootPath" xml:space="preserve">
+    <value>Depo konumu</value>
+  </data>
+  <data name="ProxyStoreRootPath_Description" xml:space="preserve">
+    <value>Proxy dosyaları bu klasörde saklanır. Değişiklikler yeniden başlatmadan sonra geçerli olur.</value>
+  </data>
+  <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
+    <value>En büyük depo boyutu</value>
+  </data>
+  <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
+    <value>Depo bu boyutu aştığında en az kullanılan proxy'ler kaldırılır. Değişiklikler yeniden başlatmadan sonra geçerli olur.</value>
+  </data>
+  <data name="ProxyDefaultPreset" xml:space="preserve">
+    <value>Varsayılan ön ayar</value>
+  </data>
+  <data name="ProxyDefaultPreset_Description" xml:space="preserve">
+    <value>Proxy'ler araç sekmesinde varsayılan olarak seçili ön ayar.</value>
+  </data>
+  <data name="FrameCacheMaxSize" xml:space="preserve">
+    <value>En fazla bayt</value>
+  </data>
+  <data name="FrameCacheMaxSize_Description" xml:space="preserve">
+    <value>Önbellek sayısı bu bayt sayısını aşmayacak şekilde ayarlanır.</value>
+  </data>
+  <data name="FrameCacheScale" xml:space="preserve">
+    <value>Ölçek</value>
+  </data>
+  <data name="FrameCacheScale_Original" xml:space="preserve">
+    <value>Özgün</value>
+  </data>
+  <data name="FrameCacheScale_FitToPreviewer" xml:space="preserve">
+    <value>Ön izleme ekranına sığdır</value>
+  </data>
+  <data name="FrameCacheScale_Half" xml:space="preserve">
+    <value>Yarım</value>
+  </data>
+  <data name="FrameCacheScale_Quarter" xml:space="preserve">
+    <value>Çeyrek</value>
+  </data>
+  <data name="FrameCacheColorType" xml:space="preserve">
+    <value>Renk uzayı</value>
+  </data>
+  <data name="PropertyEditor" xml:space="preserve">
+    <value>Özellik düzenleyici</value>
+  </data>
+  <data name="EnableFrameCache" xml:space="preserve">
+    <value>Kare önbelleğini etkinleştir</value>
+  </data>
+  <data name="NodeCache" xml:space="preserve">
+    <value>Düğüm önbelleği</value>
+  </data>
+  <data name="EnableNodeCache" xml:space="preserve">
+    <value>Düğüm önbelleğini etkinleştir</value>
+  </data>
+  <data name="NodeCacheMaxPixels" xml:space="preserve">
+    <value>En fazla piksel</value>
+  </data>
+  <data name="NodeCacheMinPixels" xml:space="preserve">
+    <value>En az piksel</value>
+  </data>
+  <data name="NodeCacheWarning" xml:space="preserve">
+    <value>Düğüm önbelleğini etkinleştirmek ön izlemenin işlediği şeyi değiştirebilir ve içerik canlanırken nadiren yardımcı olur — işlemeyi yavaşlatabilir. Dışa aktarma her zaman onsuz işler, bu nedenle ön izleme dışa aktarılan sonuçla eşleşmeyebilir.</value>
+  </data>
+  <data name="SwapTimelineScrollDirection" xml:space="preserve">
+    <value>Zaman çizelgesinin kaydırma yönünü ters çevir</value>
+  </data>
+  <data name="TimelineAutoScrollMode" xml:space="preserve">
+    <value>Oynatma sırasında zaman çizelgesini otomatik kaydır</value>
+  </data>
+  <data name="TimelineAutoScrollMode_Description" xml:space="preserve">
+    <value>Zaman çizelgesini oynatma konumunu izleyecek şekilde otomatik kaydırır</value>
+  </data>
+  <data name="TimelineAutoScrollMode_None" xml:space="preserve">
+    <value>Kapalı</value>
+  </data>
+  <data name="TimelineAutoScrollMode_AlwaysFollow" xml:space="preserve">
+    <value>Her zaman izle</value>
+  </data>
+  <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
+    <value>Sayfa kaydırma</value>
+  </data>
+  <data name="TimeDisplayFormat" xml:space="preserve">
+    <value>Zaman gösterim biçimi</value>
+  </data>
+  <data name="TimeDisplayFormat_Description" xml:space="preserve">
+    <value>Zamanların ön izlemede, zaman çizelgesinde ve işaretçi listelerinde nasıl gösterileceği. Orada değiştirmek için ön izlemedeki zamana sağ tıklayın.</value>
+  </data>
+  <data name="TimeDisplayFormat_Time" xml:space="preserve">
+    <value>Zaman (00:00:02.50)</value>
+  </data>
+  <data name="TimeDisplayFormat_Timecode" xml:space="preserve">
+    <value>Zaman kodu (00:00:02:15)</value>
+  </data>
+  <data name="TimeDisplayFormat_Frames" xml:space="preserve">
+    <value>Kare numarası (75)</value>
+  </data>
+  <data name="ClampResizeToOriginalLength" xml:space="preserve">
+    <value>Yeniden boyutlandırmayı özgün medya uzunluğuyla sınırla</value>
+  </data>
+  <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
+    <value>Zaman çizelgesi öğelerinin özgün medya süresinin ötesinde yeniden boyutlandırılmasını engelle</value>
+  </data>
+  <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
+    <value>Zaman çizelgesi küçük resimlerini varsayılan olarak göster</value>
+  </data>
+  <data name="ShowTimelineThumbnailsByDefault_Description" xml:space="preserve">
+    <value>Zaman çizelgesi öğelerinde film şeritlerini ve dalga formlarını gösterir. Kapalıyken, bunları bağlam menüsünden öğe başına açın; bu, medya dolu bir zaman çizelgesinde yakınlaştırmanın duyarlı kalmasını sağlar.</value>
+  </data>
+  <data name="TimelineLayerSize" xml:space="preserve">
+    <value>Zaman çizelgesi katman yüksekliği</value>
+  </data>
+  <data name="TimelineLayerSize_Small" xml:space="preserve">
+    <value>Küçük</value>
+  </data>
+  <data name="TimelineLayerSize_Medium" xml:space="preserve">
+    <value>Orta</value>
+  </data>
+  <data name="TimelineLayerSize_Large" xml:space="preserve">
+    <value>Büyük</value>
+  </data>
+  <data name="SettingsScope_ApplyChangesTo" xml:space="preserve">
+    <value>Değişiklikleri şuna uygula: {0}</value>
+  </data>
+  <data name="SettingsScope_AllEnvironments" xml:space="preserve">
+    <value>Tüm ortamlar</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironment" xml:space="preserve">
+    <value>Bu ortam ({0})</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment" xml:space="preserve">
+    <value>Ortam başına</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_Tip" xml:space="preserve">
+    <value>Her ortam bu ayarın kendi değerini tutar. Buradaki bir değişiklik yalnızca bu ortama uygulanır.</value>
+  </data>
+  <data name="SettingsScope_PerEnvironment_TipFor" xml:space="preserve">
+    <value>Her ortam bu ayarın kendi değerini tutar. Buradaki bir değişiklik yalnızca {0} ortamına uygulanır.</value>
+  </data>
+  <data name="SettingsScope_OnlyOnItsEnvironment" xml:space="preserve">
+    <value>Bu ayar yalnızca {0} üzerinde değiştirilebilir.</value>
+  </data>
+  <data name="SettingsScope_Differs" xml:space="preserve">
+    <value>Ortamlar arasında farklılık gösteriyor</value>
+  </data>
+  <data name="SettingsScope_Default" xml:space="preserve">
+    <value>Varsayılan</value>
+  </data>
+  <data name="SettingsScope_Environment" xml:space="preserve">
+    <value>Ortam</value>
+  </data>
+  <data name="SettingsScope_ThisEnvironmentMark" xml:space="preserve">
+    <value>{0} (bu ortam)</value>
+  </data>
+  <data name="SettingsScope_UseDefault" xml:space="preserve">
+    <value>Bu ortamda varsayılanı kullan</value>
+  </data>
+  <data name="SettingsScope_UseDefaultOn" xml:space="preserve">
+    <value>{0} üzerinde varsayılanı kullan</value>
+  </data>
+  <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
+    <value>Her ortamı bu değere ayarla</value>
+  </data>
+  <data name="SettingsScope_NotSet" xml:space="preserve">
+    <value>Ayarlanmadı</value>
+  </data>
+  <data name="Performance" xml:space="preserve">
+    <value>Performans</value>
+  </data>
+  <data name="Graphics" xml:space="preserve">
+    <value>Grafikler</value>
+  </data>
+  <data name="SelectedGpu" xml:space="preserve">
+    <value>GPU</value>
+  </data>
+  <data name="SelectedGpu_Description" xml:space="preserve">
+    <value>İşleme için kullanılacak GPU'yu seçin. Değişiklikler yeniden başlatmadan sonra geçerli olur.</value>
+  </data>
+  <data name="SelectedGpu_Auto" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Hesap</value>
+  </data>
+  <data name="ColorPalette" xml:space="preserve">
+    <value>Renk paleti</value>
+  </data>
+  <data name="AvailableGPUs" xml:space="preserve">
+    <value>Kullanılabilir GPU'lar</value>
+  </data>
+  <data name="AvailableMemory" xml:space="preserve">
+    <value>Kullanılabilir bellek</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Koyu</value>
+  </data>
+  <data name="DarkClassic" xml:space="preserve">
+    <value>Koyu (Klasik)</value>
+  </data>
+  <data name="ExtensionsSettings" xml:space="preserve">
+    <value>Eklenti ayarları</value>
+  </data>
+  <data name="Keymap" xml:space="preserve">
+    <value>Tuş eşlemi</value>
+  </data>
+  <data name="Keymap_Search" xml:space="preserve">
+    <value>Kısayollarda ara</value>
+  </data>
+  <data name="Keymap_NoResults" xml:space="preserve">
+    <value>Eşleşen kısayol yok</value>
+  </data>
+  <data name="Keymap_Reset" xml:space="preserve">
+    <value>Varsayılana sıfırla</value>
+  </data>
+  <data name="Keymap_Conflict" xml:space="preserve">
+    <value>{0} ile çakışıyor</value>
+  </data>
+  <data name="Keymap_Unassigned" xml:space="preserve">
+    <value>Atanmadı</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Dil</value>
+  </data>
+  <data name="License" xml:space="preserve">
+    <value>Lisans</value>
+  </data>
+  <data name="Links" xml:space="preserve">
+    <value>Bağlantılar</value>
+  </data>
+  <data name="PrivacyPolicy" xml:space="preserve">
+    <value>Gizlilik politikası</value>
+  </data>
+  <data name="TermsOfService" xml:space="preserve">
+    <value>Hizmet şartları</value>
+  </data>
+  <data name="Theme" xml:space="preserve">
+    <value>Tema</value>
+  </data>
+  <data name="AppIcon" xml:space="preserve">
+    <value>Uygulama simgesi</value>
+  </data>
+  <data name="AppIcon_Description" xml:space="preserve">
+    <value>Beutl'un kendisi için gösterdiği simge. Temayı izle seçeneği açık temada açık simgeyi, aksi hâlde koyu simgeyi kullanır.</value>
+  </data>
+  <data name="AppIcon_FollowTheme" xml:space="preserve">
+    <value>Temayı izle</value>
+  </data>
+  <data name="ThirdPartyLicenses" xml:space="preserve">
+    <value>Üçüncü taraf lisansları</value>
+  </data>
+  <data name="VulkanVersion" xml:space="preserve">
+    <value>Vulkan sürümü</value>
+  </data>
+  <data name="EnabledExtensions" xml:space="preserve">
+    <value>Etkin eklentiler</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Açık</value>
+  </data>
+  <data name="HighContrast" xml:space="preserve">
+    <value>Yüksek karşıtlık</value>
+  </data>
+  <data name="FollowSystem" xml:space="preserve">
+    <value>Sistemi izle</value>
+  </data>
+  <data name="SourceCode" xml:space="preserve">
+    <value>Kaynak kodu</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Yazı tipi</value>
+  </data>
+  <data name="FontDirectories_Description" xml:space="preserve">
+    <value>Yazı tipleri bu klasörlerden yüklenir.</value>
+  </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>Ton eşleme</value>
+  </data>
+  <data name="ToneMappingMode" xml:space="preserve">
+    <value>Ton eşleme</value>
+  </data>
+  <data name="ToneMappingMode_Description" xml:space="preserve">
+    <value>Ön izleme için ton eşleme operatörünü seçin. Otomatik, HDR ön izleme HDR gösteren bir ekrandayken Ekrana sığdır olarak, aksi hâlde Yok olarak çalışır</value>
+  </data>
+  <data name="ToneMappingMode_Auto" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="ToneMappingMode_None" xml:space="preserve">
+    <value>Yok</value>
+  </data>
+  <data name="ToneMappingMode_Reinhard" xml:space="preserve">
+    <value>Reinhard</value>
+  </data>
+  <data name="ToneMappingMode_ACES" xml:space="preserve">
+    <value>ACES</value>
+  </data>
+  <data name="ToneMappingMode_Hable" xml:space="preserve">
+    <value>Hable</value>
+  </data>
+  <data name="ToneMappingMode_FitToDisplay" xml:space="preserve">
+    <value>Ekrana sığdır</value>
+  </data>
+  <data name="ToneMappingExposure" xml:space="preserve">
+    <value>Pozlama</value>
+  </data>
+  <data name="ToneMappingExposure_Description" xml:space="preserve">
+    <value>Ton eşleme için pozlama düzeyini ayarlayın</value>
+  </data>
+  <data name="UseHdrPreview" xml:space="preserve">
+    <value>HDR ön izleme</value>
+  </data>
+  <data name="UseHdrPreview_Description" xml:space="preserve">
+    <value>Ön izleme oynatıcısı için HDR işlemeyi kullan</value>
+  </data>
+  <data name="DisplayPeakLuminance" xml:space="preserve">
+    <value>Ekran tepe parlaklığı (nit)</value>
+  </data>
+  <data name="DisplayPeakLuminance_Description" xml:space="preserve">
+    <value>Windows HDR ekranında "Ekrana sığdır" seçeneğinin parlak alanları yumuşatarak ulaştığı tepe değeri. 0, Windows'un bildirdiği değeri kullanır.</value>
+  </data>
+  <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
+    <value>Bu ekran {0:F0} nit tepe değeri ve {1:F0} nit SDR beyaz düzeyi bildiriyor.</value>
+  </data>
+  <data name="DisplayPeakLuminance_NotHdr" xml:space="preserve">
+    <value>Bu ekran HDR modunda değil.</value>
+  </data>
+  <data name="AiAgents" xml:space="preserve">
+    <value>Yapay zekâ ajanları</value>
+  </data>
+  <data name="AiAgents_PageDescription" xml:space="preserve">
+    <value>Beutl projelerini düzenlemesi için yapay zekâ kodlama ajanlarını (Claude Code gibi) kurun: ajanın klasörlerine beceriler, alt ajanlar ve MCP sunucusu girdileri kurulur.</value>
+  </data>
+  <data name="AiAgents_Target" xml:space="preserve">
+    <value>Kurulum hedefi</value>
+  </data>
+  <data name="AiAgents_Components" xml:space="preserve">
+    <value>Bileşenler</value>
+  </data>
+  <data name="AiAgents_Skills" xml:space="preserve">
+    <value>Beceriler</value>
+  </data>
+  <data name="AiAgents_Skills_Description" xml:space="preserve">
+    <value>Ajanın gerektiğinde yüklediği Beutl düzenleme bilgisi</value>
+  </data>
+  <data name="AiAgents_Subagents" xml:space="preserve">
+    <value>Alt ajanlar</value>
+  </data>
+  <data name="AiAgents_Subagents_Description" xml:space="preserve">
+    <value>Zaman çizelgesi, görünüm ve kalite inceleme görevleri için özelleşmiş ajan tanımları</value>
+  </data>
+  <data name="AiAgents_Mcp" xml:space="preserve">
+    <value>MCP sunucusu</value>
+  </data>
+  <data name="AiAgents_Mcp_Description" xml:space="preserve">
+    <value>Önerilir: bir örneği hedeflediğinde ajanın çalışan bir Beutl düzenleyicisini canlı olarak, aksi hâlde proje dosyalarını başsız (headless) olarak düzenlemesini sağlar</value>
+  </data>
+  <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
+    <value>Canlı MCP düzenlemelerini izle (deneysel)</value>
+  </data>
+  <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
+    <value>Düzenleyiciyi, canlı bir MCP istemcisinin düzenlediği her öğeye — seçim, oynatma kafası, zaman çizelgesi kaydırması ve özellikler — ve render_still ile işlediği her kareye taşır</value>
+  </data>
+  <data name="AiAgents_Advanced" xml:space="preserve">
+    <value>Gelişmiş</value>
+  </data>
+  <data name="AiAgents_Advanced_Description" xml:space="preserve">
+    <value>Klasör adları, MCP yapılandırma dosyası ve MCP sunucusu komut satırı için geçersiz kılmalar. Boş alanlar seçili ajanın varsayılanlarını kullanır</value>
+  </data>
+  <data name="AiAgents_SkillsDirectory" xml:space="preserve">
+    <value>Beceriler klasörü</value>
+  </data>
+  <data name="AiAgents_SubagentsDirectory" xml:space="preserve">
+    <value>Alt ajanlar klasörü</value>
+  </data>
+  <data name="AiAgents_McpConfigFileName" xml:space="preserve">
+    <value>MCP yapılandırma dosyası</value>
+  </data>
+  <data name="AiAgents_McpServersPropertyName" xml:space="preserve">
+    <value>Sunucular özelliği</value>
+  </data>
+  <data name="AiAgents_McpCommand" xml:space="preserve">
+    <value>Komut</value>
+  </data>
+  <data name="AiAgents_McpArguments" xml:space="preserve">
+    <value>Bağımsız değişkenler (her satıra bir tane)</value>
+  </data>
+  <data name="AiAgents_Install" xml:space="preserve">
+    <value>Kur</value>
+  </data>
+  <data name="AiAgents_InstallCompleted" xml:space="preserve">
+    <value>{0} dosya kuruldu.</value>
+  </data>
+  <data name="AiAgents_EditedFilesBackedUp" xml:space="preserve">
+    <value>Düzenlemiş olduğunuz {0} dosya, değiştirilmeden önce yedek (.bak) olarak kaydedildi.</value>
+  </data>
+  <data name="AiAgents_McpConfigHasComments" xml:space="preserve">
+    <value>{0} yorum içeriyor ve yeniden yazmak onları kaldıracağından Beutl onu değiştirmedi. Aşağıdaki girdiyi ona elle ekleyin.</value>
+  </data>
+  <data name="AiAgents_McpConfigObsoleteEntries" xml:space="preserve">
+    <value>Ayrıca şu girdileri ondan kaldırın: {0}.</value>
+  </data>
+  <data name="AiAgents_InstalledFiles" xml:space="preserve">
+    <value>Kurulan dosyalar</value>
+  </data>
+  <data name="AiAgents_Agent" xml:space="preserve">
+    <value>Ajan</value>
+  </data>
+  <data name="AiAgents_Agent_Description" xml:space="preserve">
+    <value>Araç setinin kurulacağı yapay zekâ kodlama ajanı (klasör kuralları her ajana göre değişir)</value>
+  </data>
+  <data name="AiAgents_Agent_Custom" xml:space="preserve">
+    <value>Özel (elle yollar)</value>
+  </data>
+  <data name="AiAgents_Scope" xml:space="preserve">
+    <value>Kurulum kapsamı</value>
+  </data>
+  <data name="AiAgents_Scope_Description" xml:space="preserve">
+    <value>Proje, bir proje klasörüne kurar; Genel, kullanıcı profilinize kurar</value>
+  </data>
+  <data name="AiAgents_Scope_Project" xml:space="preserve">
+    <value>Proje</value>
+  </data>
+  <data name="AiAgents_Scope_Global" xml:space="preserve">
+    <value>Genel (kullanıcı profili)</value>
+  </data>
+  <data name="AiAgents_ProjectFolder" xml:space="preserve">
+    <value>Proje klasörü</value>
+  </data>
+  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
+    <value>Ajanın çalıştığı depo veya proje klasörü</value>
+  </data>
+  <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
+    <value>Proje klasörünü seçin</value>
+  </data>
+  <data name="AiAgents_ProjectFolderMissing" xml:space="preserve">
+    <value>Önce bir proje klasörü seçin.</value>
+  </data>
+  <data name="AiAgents_Destinations" xml:space="preserve">
+    <value>Kurulum hedefleri</value>
+  </data>
+  <data name="AiAgents_Destinations_Description" xml:space="preserve">
+    <value>Seçili ajan ve kapsamın her bileşeni nereye yerleştirdiği</value>
+  </data>
+  <data name="AiAgents_NotSupported" xml:space="preserve">
+    <value>Bu ajan tarafından desteklenmiyor</value>
+  </data>
+  <data name="AiAgents_McpManual" xml:space="preserve">
+    <value>Bu ajanın MCP yapılandırması otomatik olarak yazılamaz. MCP sunucusunu ajanın kendi ayarlarında elle kaydedin.</value>
+  </data>
+  <data name="AiAgents_CliFailed" xml:space="preserve">
+    <value>Ajanın CLI'si üzerinden MCP kaydı başarısız oldu. Komutu elle çalıştırın:
+{0}</value>
+  </data>
+  <data name="AiAgents_McpMissing" xml:space="preserve">
+    <value>MCP sunucusu ikili dosyası uygulamanın yanında bulunamadı. Gelişmiş altında bir komut girin veya Beutl'u yeniden kurun.</value>
+  </data>
+  <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
+    <value>Yapay zekâ ajanı varlıkları güncellendi</value>
+  </data>
+  <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
+    <value>Bu Beutl sürümü, kurduklarınızdan daha yeni beceriler ve alt ajanlar içeriyor. Kayıtlı ayarlarınızla şimdi yeniden kurulsun mu? Hedefte elle düzenlediğiniz dosyalar değiştirilmeden önce yedek olarak kaydedilir.</value>
+  </data>
+  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
+    <value>Beutl MCP sunucusu değişti</value>
+  </data>
+  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
+    <value>Beutl artık tek bir "beutl-agent" MCP sunucusu kuruyor: ajan bir instanceId ilettiğinde çalışan bir Beutl'u düzenler, aksi hâlde proje dosyalarını başsız (headless) olarak düzenler. Kayıtlı ayarlarınızla şimdi yeniden kurulsun mu? Ayrı "beutl-live" girdisi ve belirteci ajan yapılandırmasından kaldırılır; hedefte elle düzenlediğiniz dosyalar değiştirilmeden önce yedek olarak kaydedilir.</value>
+  </data>
+  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
+    <value>Yeniden kurma yalnızca Ayarlar &gt; Yapay zekâ ajanları içinde seçili ajanı günceller. Şu hedefler hâlâ eski bir girdi tutuyor; her birini orada seçip yeniden kurun: {0}</value>
+  </data>
+  <data name="AiAgents_Reinstall" xml:space="preserve">
+    <value>Yeniden kur</value>
+  </data>
+  <data name="VersionControl_EnableForNewProjects" xml:space="preserve">
+    <value>Yeni projeleri varsayılan olarak izle</value>
+  </data>
+  <data name="VersionControl_EnableForNewProjects_Description" xml:space="preserve">
+    <value>Yeni proje iletişim kutusunda Git'in kullanılabilirliği gösterildikten sonra Git geçmişi izlemeyi önceden seç</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnSave" xml:space="preserve">
+    <value>Kaydederken sürüm kaydet</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnSave_Description" xml:space="preserve">
+    <value>Açık proje kaydetmelerinden sonra otomatik bir Git anlık görüntüsü oluştur</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnClose" xml:space="preserve">
+    <value>Kapatırken sürüm kaydet</value>
+  </data>
+  <data name="VersionControl_AutoCommitOnClose_Description" xml:space="preserve">
+    <value>İzlenen bir proje kapandığında son bir otomatik Git anlık görüntüsü oluştur</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath" xml:space="preserve">
+    <value>Git yürütülebilir dosyası</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath_Description" xml:space="preserve">
+    <value>Belirli bir Git yürütülebilir dosyası kullanın veya Git'i otomatik algılamak için boş bırakın</value>
+  </data>
+  <data name="VersionControl_GitExecutablePath_Automatic" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="VersionControl_UseLfsWhenAvailable" xml:space="preserve">
+    <value>Mümkünse Git LFS kullan</value>
+  </data>
+  <data name="VersionControl_UseLfsWhenAvailable_Description" xml:space="preserve">
+    <value>Git LFS kuruluysa desteklenen medya desenlerini Git LFS için yapılandır</value>
+  </data>
+  <data name="VersionControl_LargeMediaWarningThresholdMb" xml:space="preserve">
+    <value>Büyük medya uyarı eşiği (MB)</value>
+  </data>
+  <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
+    <value>Git LFS olmadan bu boyutta veya daha büyük medyayı commit etmeden önce uyar</value>
+  </data>
+  <data name="AiPlan" xml:space="preserve">
+    <value>Yapay zekâ planı</value>
+  </data>
+  <data name="AiPlan_Plan" xml:space="preserve">
+    <value>Plan</value>
+  </data>
+  <data name="AiPlan_Pro" xml:space="preserve">
+    <value>Pro</value>
+  </data>
+  <data name="AiPlan_Free" xml:space="preserve">
+    <value>Ücretsiz</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus" xml:space="preserve">
+    <value>Abonelik durumu</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_Active" xml:space="preserve">
+    <value>Etkin</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_Canceled" xml:space="preserve">
+    <value>İptal edildi</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_CancelScheduled" xml:space="preserve">
+    <value>Dönem sonunda iptal olur</value>
+  </data>
+  <data name="AiPlan_CancelScheduledNotice" xml:space="preserve">
+    <value>İptaliniz zamanlandı. Pro özellikleri şu tarihe kadar kullanılabilir kalır: {0}.</value>
+  </data>
+  <data name="AiPlan_SubscriptionStatus_ActionRequired" xml:space="preserve">
+    <value>Ödeme işlemi gerekli</value>
+  </data>
+  <data name="AiPlan_MonthlyUsage" xml:space="preserve">
+    <value>Aylık kullanım</value>
+  </data>
+  <data name="AiPlan_MonthlyRemaining" xml:space="preserve">
+    <value>Aylık kalan</value>
+  </data>
+  <data name="AiPlan_AdditionalCredits" xml:space="preserve">
+    <value>Ek krediler</value>
+  </data>
+  <data name="AiPlan_AdditionalCreditDebt" xml:space="preserve">
+    <value>Uzlaştırma bekleyen krediler</value>
+  </data>
+  <data name="AiPlan_ManageAndTopUp" xml:space="preserve">
+    <value>Yönet / yükle</value>
+  </data>
+  <data name="AiPlan_JoinPro" xml:space="preserve">
+    <value>Pro'ya katıl</value>
+  </data>
+  <data name="AiPlan_Manage_Description" xml:space="preserve">
+    <value>Aylık yapay zekâ kullanımını görüntüleyin ve planınızı veya ek kredilerinizi yönetin.</value>
+  </data>
+  <data name="AiPlan_LoadFailed" xml:space="preserve">
+    <value>Yapay zekâ planı bilgileri yüklenemedi.</value>
+  </data>
+  <data name="AiPlan_Loading" xml:space="preserve">
+    <value>Yapay zekâ planı yükleniyor…</value>
+  </data>
+  <data name="RemoteControl" xml:space="preserve">
+    <value>Telefondan denetle</value>
+  </data>
+  <data name="RemoteControl_Description" xml:space="preserve">
+    <value>Bu hesapta oturum açmış bir telefondaki Beutl uygulamasının bu bilgisayardaki Beutl'u denetlemesine izin verin. Her telefon için önce burada onayınız gerekir.</value>
+  </data>
+  <data name="RemoteControl_SignInRequired" xml:space="preserve">
+    <value>Bunu kullanmak için oturum açın.</value>
+  </data>
+  <data name="RemoteControl_Status_Off" xml:space="preserve">
+    <value>Kapalı</value>
+  </data>
+  <data name="RemoteControl_Status_Connecting" xml:space="preserve">
+    <value>Beutl Web'e bağlanılıyor…</value>
+  </data>
+  <data name="RemoteControl_Status_Online" xml:space="preserve">
+    <value>Telefonlarınız için hazır</value>
+  </data>
+  <data name="RemoteControl_Status_Retrying" xml:space="preserve">
+    <value>Beutl Web'e ulaşılamıyor. Yeniden deneniyor…</value>
+  </data>
+  <data name="RemoteControl_ThisComputer" xml:space="preserve">
+    <value>Bu bilgisayarın anahtarı: {0}</value>
+  </data>
+  <data name="RemoteControl_Pending" xml:space="preserve">
+    <value>Onayınız bekleniyor</value>
+  </data>
+  <data name="RemoteControl_Devices" xml:space="preserve">
+    <value>Onaylı telefonlar</value>
+  </data>
+  <data name="RemoteControl_NoDevices" xml:space="preserve">
+    <value>Henüz onaylı telefon yok.</value>
+  </data>
+  <data name="RemoteControl_DeviceKey" xml:space="preserve">
+    <value>Anahtar: {0}</value>
+  </data>
+  <data name="RemoteControl_UnknownDevice" xml:space="preserve">
+    <value>Bir telefon</value>
+  </data>
+  <data name="RemoteControl_ApprovalTitle" xml:space="preserve">
+    <value>Denetime izin verilsin mi: {0}?</value>
+  </data>
+  <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
+    <value>{0}, bu bilgisayardaki Beutl'u denetlemek istiyor. Yalnızca sizin telefonunuzsa ve anahtarı şununla eşleşiyorsa izin verin: {1}</value>
+  </data>
+  <data name="RemoteControl_Allow" xml:space="preserve">
+    <value>İzin ver</value>
+  </data>
+  <data name="RemoteControl_Deny" xml:space="preserve">
+    <value>Reddet</value>
+  </data>
+  <data name="RemoteControl_Remove" xml:space="preserve">
+    <value>Kaldır</value>
+  </data>
+  <data name="SettingsSync" xml:space="preserve">
+    <value>Ayar eşitleme</value>
+  </data>
+  <data name="SettingsSync_Description" xml:space="preserve">
+    <value>Oturum açtığınız her ortamda ayarlarınızı aynı tutun.</value>
+  </data>
+  <data name="SettingsSync_SignInRequired" xml:space="preserve">
+    <value>Ayarlarınızı ortamlar arasında eşitlemek için oturum açın.</value>
+  </data>
+  <data name="SettingsSync_Unavailable" xml:space="preserve">
+    <value>Beutl klasöründeki dosyaları kullanılamadığından ayar eşitleme kullanılamıyor.</value>
+  </data>
+  <data name="SettingsSync_TurnOn" xml:space="preserve">
+    <value>Eşitlemeyi aç</value>
+  </data>
+  <data name="SettingsSync_TurnOff" xml:space="preserve">
+    <value>Eşitlemeyi kapat</value>
+  </data>
+  <data name="SettingsSync_SyncNow" xml:space="preserve">
+    <value>Şimdi eşitle</value>
+  </data>
+  <data name="SettingsSync_UseCloud" xml:space="preserve">
+    <value>Bulutun ayarlarını kullan</value>
+  </data>
+  <data name="SettingsSync_ReplaceCloud" xml:space="preserve">
+    <value>Bulutu bu ortamın ayarlarıyla değiştir</value>
+  </data>
+  <data name="SettingsSync_ChoiceNote" xml:space="preserve">
+    <value>Diğer ortamlar kendi değerlerini korur.</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData" xml:space="preserve">
+    <value>Buluttaki eşitlenmiş verileri sil</value>
+  </data>
+  <data name="SettingsSync_DeleteCloudData_Confirm" xml:space="preserve">
+    <value>Eşitlenmiş veriler buluttan silinsin mi? Eşitleme burada kapanır. Diğer ortamlar eşitlemeyi bırakır ve ayarlarını korur.</value>
+  </data>
+  <data name="SettingsSync_ExportToFile" xml:space="preserve">
+    <value>Dosyaya aktar…</value>
+  </data>
+  <data name="SettingsSync_ImportFromFile" xml:space="preserve">
+    <value>Dosyadan içe aktar…</value>
+  </data>
+  <data name="SettingsSync_FileType" xml:space="preserve">
+    <value>Beutl ayar dosyası</value>
+  </data>
+  <data name="SettingsSync_Export_Done" xml:space="preserve">
+    <value>Ayarlar şuraya aktarıldı: {0}.</value>
+  </data>
+  <data name="SettingsSync_Export_Partial" xml:space="preserve">
+    <value>Ayarlar şuraya aktarıldı: {0}; okunamayan şunlar hariç: {1}</value>
+  </data>
+  <data name="SettingsSync_Export_Failed" xml:space="preserve">
+    <value>Ayarlar şuraya aktarılamadı: {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Confirm" xml:space="preserve">
+    <value>Ayarlar şu dosyadan içe aktarılsın mı: {0}? Geçerli ayarların üzerine yazılır. Ön ayarlar ve yer imleri gibi listeler dosyanın öğelerini kazanır ve kendi öğelerinden hiçbirini kaybetmez.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherEnvironment" xml:space="preserve">
+    <value>Dosya başka bir ortamdan geldiğinden GPU ve önbellek boyutları gibi bir bilgisayara özgü ayarlar içe aktarılmaz.</value>
+  </data>
+  <data name="SettingsSync_Import_SameEnvironment" xml:space="preserve">
+    <value>Dosya bu ortamdan geldiğinden GPU, önbellek boyutları ve yapay zekâ ajanının varsayılan izin modu gibi bu bilgisayara özgü ayarlar da içe aktarılır.</value>
+  </data>
+  <data name="SettingsSync_Import_OtherOs" xml:space="preserve">
+    <value>Dosya {0} üzerinde dışa aktarıldığından klavye kısayolları içe aktarılmaz.</value>
+  </data>
+  <data name="SettingsSync_Import_SyncOn" xml:space="preserve">
+    <value>Eşitleme açık olduğundan, içe aktarmanın eşitlenen kategorilerde yaptığı değişiklikler diğer ortamlarınızda da değişir.</value>
+  </data>
+  <data name="SettingsSync_Import_Done" xml:space="preserve">
+    <value>Ayarlar şu dosyadan içe aktarıldı: {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_Partial" xml:space="preserve">
+    <value>Ayarlar şu dosyadan içe aktarıldı: {0}; değiştirilemeyen şunlar hariç: {1}</value>
+  </data>
+  <data name="SettingsSync_Import_LanguageChanged" xml:space="preserve">
+    <value>Dil değişti. Beutl'u yeniden başlattığınızda uygulanır.</value>
+  </data>
+  <data name="SettingsSync_Import_Failed" xml:space="preserve">
+    <value>Ayarlar şu dosyadan içe aktarılamadı: {0}.</value>
+  </data>
+  <data name="SettingsSync_Import_NotSettingsFile" xml:space="preserve">
+    <value>{0} bir Beutl ayar dosyası değil. Hiçbir şey değiştirilmedi.</value>
+  </data>
+  <data name="SettingsSync_Import_NewerFormat" xml:space="preserve">
+    <value>{0}, Beutl'un daha yeni bir sürümüyle dışa aktarılmış. İçe aktarmak için Beutl'u güncelleyin. Hiçbir şey değiştirilmedi.</value>
+  </data>
+  <data name="SettingsSync_Import_Malformed" xml:space="preserve">
+    <value>{0} hasarlı veya eksik olduğundan içe aktarılmadı. Hiçbir şey değiştirilmedi.</value>
+  </data>
+  <data name="SettingsSync_Import_TooLarge" xml:space="preserve">
+    <value>{0} bir ayar dosyası olamayacak kadar büyük. Hiçbir şey değiştirilmedi.</value>
+  </data>
+  <data name="SettingsSync_Import_Unreadable" xml:space="preserve">
+    <value>{0} okunamadı. Hiçbir şey değiştirilmedi.</value>
+  </data>
+  <data name="SettingsSync_Category_DockLayouts" xml:space="preserve">
+    <value>Yerleşimler</value>
+  </data>
+  <data name="SettingsSync_Category_OutputPresets" xml:space="preserve">
+    <value>Dışa aktarma ön ayarları</value>
+  </data>
+  <data name="SettingsSync_Categories" xml:space="preserve">
+    <value>Eşitlenecekler</value>
+  </data>
+  <data name="SettingsSync_PinnedItems" xml:space="preserve">
+    <value>Sabitlenmiş öğeler</value>
+  </data>
+  <data name="SettingsSync_ExtensionSettings" xml:space="preserve">
+    <value>Eklenti ayarları</value>
+  </data>
+  <data name="SettingsSync_Environments" xml:space="preserve">
+    <value>Ortamlar</value>
+  </data>
+  <data name="SettingsSync_ThisEnvironment" xml:space="preserve">
+    <value>Bu ortam</value>
+  </data>
+  <data name="SettingsSync_EnvironmentName" xml:space="preserve">
+    <value>Ortam adı</value>
+  </data>
+  <data name="SettingsSync_EnvironmentNameInvalid" xml:space="preserve">
+    <value>1 ile 80 karakter arasında bir ad girin.</value>
+  </data>
+  <data name="SettingsSync_RemoveEnvironment_Confirm" xml:space="preserve">
+    <value>Bu ortam kaldırılsın mı? Kendi değerleri silinir ve o bilgisayar eşitlemeyi bırakıp eşitlemeyi yeniden açmayı ister.</value>
+  </data>
+  <data name="SettingsSync_LastSynced" xml:space="preserve">
+    <value>Son eşitleme: {0}</value>
+  </data>
+  <data name="SettingsSync_NeverSynced" xml:space="preserve">
+    <value>Henüz eşitlenmedi</value>
+  </data>
+  <data name="SettingsSync_Status_Syncing" xml:space="preserve">
+    <value>Eşitleniyor…</value>
+  </data>
+  <data name="SettingsSync_Status_SignedOut" xml:space="preserve">
+    <value>Oturumunuz kapalıyken eşitleme duraklatılır. Sürdürmek için oturum açın; buradaki değişiklikler o zaman yüklenir.</value>
+  </data>
+  <data name="SettingsSync_Status_Offline" xml:space="preserve">
+    <value>Sunucuya ulaşılamadı. Eşitleme bir sonraki değişiklikte yeniden dener.</value>
+  </data>
+  <data name="SettingsSync_Status_TooLarge" xml:space="preserve">
+    <value>{0} eşitlenemeyecek kadar büyük olduğundan kapatıldı.</value>
+  </data>
+  <data name="SettingsSync_Status_DocumentLimit" xml:space="preserve">
+    <value>{0} buluta eklenemediğinden kapatıldı.</value>
+  </data>
+  <data name="SettingsSync_Status_PartsTooLarge" xml:space="preserve">
+    <value>{0} eşitlenemeyecek kadar büyük, yalnızca bu ortamda tutuluyor: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_PartsOverLimit" xml:space="preserve">
+    <value>Bulutta {0} için yer yok, yalnızca bu ortamda tutuluyor: {1}</value>
+  </data>
+  <data name="SettingsSync_Status_UnsupportedSchema" xml:space="preserve">
+    <value>Eşitlenen veriler Beutl'un daha yeni bir sürümü tarafından yazılmış. Eşitlemek için Beutl'u güncelleyin.</value>
+  </data>
+  <data name="SettingsSync_Status_Failed" xml:space="preserve">
+    <value>Eşitleme başarısız oldu. Bir sonraki değişiklikte yeniden dener.</value>
+  </data>
+  <data name="SettingsSync_Status_CloudDataDeleted" xml:space="preserve">
+    <value>Buluttaki eşitlenmiş veriler silindiği için eşitleme durdu. Sürdürmek için eşitlemeyi yeniden açın.</value>
+  </data>
+  <data name="SettingsSync_Status_EnvironmentRemoved" xml:space="preserve">
+    <value>Başka bir ortam bu ortamı kaldırdığı için eşitleme durdu. Sürdürmek için eşitlemeyi yeniden açın.</value>
+  </data>
+  <data name="SettingsSync_Action_Offline" xml:space="preserve">
+    <value>Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.</value>
+  </data>
+  <data name="SettingsSync_Action_Failed" xml:space="preserve">
+    <value>Tamamlanamadı. Daha sonra yeniden deneyin.</value>
+  </data>
+  <data name="SettingsSync_LanguageChanged" xml:space="preserve">
+    <value>Eşitleme dili değiştirdi. Beutl'u yeniden başlattığınızda uygulanır.</value>
+  </data>
+  <data name="SettingsSync_ExtensionsOnOtherEnvironments" xml:space="preserve">
+    <value>{0} eklenti diğer ortamlarınızda kullanılıyor.</value>
+  </data>
+  <data name="AiAgents_CodexHomeMustBeAbsolute" xml:space="preserve">
+    <value>Codex MCP'yi kurmadan önce CODEX_HOME değerini mutlak bir yola ayarlayın.</value>
+  </data>
+  <data name="ShowPreviewGuides" xml:space="preserve">
+    <value>Kılavuzları göster</value>
+  </data>
+  <data name="ShowPreviewGuides_Description" xml:space="preserve">
+    <value>Güvenli alanları ve kompozisyon kılavuzlarını düzenleyicinin ön izlemesi üzerine çizin. Dışa aktarılan videoda hiçbir zaman görünmezler.</value>
+  </data>
+  <data name="PreviewGuideKinds" xml:space="preserve">
+    <value>Gösterilecek kılavuzlar</value>
+  </data>
+  <data name="SeekOnTimelineClick" xml:space="preserve">
+    <value>Zaman çizelgesine tıklayarak oynatma kafasını taşı</value>
+  </data>
+  <data name="SeekOnTimelineClick_Description" xml:space="preserve">
+    <value>Kapalıyken oynatma kafası yalnızca cetvelden veya çizgisi sürüklenerek taşınır ve zaman çizelgesinin boş bir bölümünü sürüklemek, değiştirici tuş olmadan öğeleri seçer.</value>
+  </data>
+  <data name="TerminalFollowApplication" xml:space="preserve">
+    <value>Beutl temasını kullan</value>
+  </data>
+  <data name="TerminalDefaultFont" xml:space="preserve">
+    <value>Varsayılan ({0})</value>
+  </data>
+  <data name="TerminalFontSize" xml:space="preserve">
+    <value>Yazı tipi boyutu (DIP)</value>
+  </data>
+  <data name="TerminalScrollback" xml:space="preserve">
+    <value>Geri kaydırma satırları</value>
+  </data>
+  <data name="TerminalShell" xml:space="preserve">
+    <value>Kabuk</value>
+  </data>
+  <data name="TerminalShellDescription" xml:space="preserve">
+    <value>Varsayılan kabuğu ve bağımsız değişkenlerini kullanmak için iki alanı da boş bırakın. Değişiklikler bir terminal açıldığında veya yeniden başlatıldığında uygulanır.</value>
+  </data>
+  <data name="TerminalShellPath" xml:space="preserve">
+    <value>Yürütülebilir dosya</value>
+  </data>
+  <data name="TerminalShellArguments" xml:space="preserve">
+    <value>Bağımsız değişkenler</value>
+  </data>
+  <data name="TerminalShellArgumentsDescription" xml:space="preserve">
+    <value>Her satıra bir bağımsız değişken girin. Bir satır içindeki boşluklar korunur.</value>
+  </data>
+  <data name="ExtensionUpdates" xml:space="preserve">
+    <value>Güncelleme zamanlaması</value>
+  </data>
+  <data name="ExtensionUpdates_Description" xml:space="preserve">
+    <value>Otomatik güncellemeler, sonraki açılışta bir proje açılmadan önce etkili olur.</value>
+  </data>
+  <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
+    <value>Yalnızca bildir</value>
+  </data>
+  <data name="ExtensionUpdates_WithAppUpdate" xml:space="preserve">
+    <value>Beutl güncellemeleriyle birlikte</value>
+  </data>
+  <data name="ExtensionUpdates_Always" xml:space="preserve">
+    <value>Her zaman otomatik güncelle</value>
+  </data>
+  <data name="AiAgents_Runtime" xml:space="preserve">
+    <value>Yerleşik ajan çalışma zamanı (AgentTab)</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve">
+    <value>Varsayılan sağlayıcı</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve">
+    <value>Varsayılan izin modu</value>
+  </data>
+  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve">
+    <value>Varsayılan model</value>
+  </data>
+  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve">
+    <value>Sağlayıcı varsayılanı</value>
+  </data>
+  <data name="AiAgents_RuntimeAuto" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="AiAgents_RuntimeRecheck" xml:space="preserve">
+    <value>Yeniden denetle</value>
+  </data>
+  <data name="AiAgents_RuntimeSelectExecutable" xml:space="preserve">
+    <value>Bir ajan yürütülebilir dosyası seçin</value>
+  </data>
+  <data name="AiAgents_RuntimeChecking" xml:space="preserve">
+    <value>Denetleniyor…</value>
+  </data>
+  <data name="AiAgents_RuntimeAvailable" xml:space="preserve">
+    <value>Kullanılabilir · {0}</value>
+  </data>
+  <data name="AiAgents_RuntimeNotFound" xml:space="preserve">
+    <value>Bulunamadı</value>
+  </data>
+  <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
+    <value>Yürütülebilir dosya denetlenemedi</value>
+  </data>
+  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
+    <value>Kurulu</value>
+  </data>
+  <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
+    <value>Kurulu değil</value>
+  </data>
+  <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
+    <value>Güncelleme gerekli</value>
+  </data>
+  <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
+    <value>Denetlenemedi</value>
+  </data>
+  <data name="AiAgents_RuntimeOutdatedDetail" xml:space="preserve">
+    <value>v{0} · v{1} veya daha yenisi gerekli · {2}</value>
+  </data>
+  <data name="AiAgents_RuntimeChooseExecutable" xml:space="preserve">
+    <value>Yürütülebilir dosya seç…</value>
+  </data>
+  <data name="AiAgents_RuntimeUseDetectedExecutable" xml:space="preserve">
+    <value>Algılanan yürütülebilir dosyayı kullan</value>
+  </data>
+  <data name="AiAgents_RuntimeAddByCommand" xml:space="preserve">
+    <value>Komutla ekle</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders" xml:space="preserve">
+    <value>Sağlayıcılar</value>
+  </data>
+  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
+    <value>Ajan sekmesinde kullanmak için bir sağlayıcı ekleyin. Beutl, CLI'nin mevcut oturum açmasını kullanır.</value>
+  </data>
+  <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
+    <value>Ekle</value>
+  </data>
+  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
+    <value>Kurulum komutunu kopyala</value>
+  </data>
+  <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
+    <value>Sağlayıcı ekle</value>
+  </data>
+  <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
+    <value>CLI'sinin hâlâ kurulması gereken bir sağlayıcıyı veya komutuyla başka herhangi birini ekleyin.</value>
+  </data>
+  <data name="AiAgents_RuntimeRemove" xml:space="preserve">
+    <value>Kaldır</value>
+  </data>
+  <data name="AiAgents_RuntimeId" xml:space="preserve">
+    <value>ID</value>
+  </data>
+  <data name="AiAgents_RuntimeDisplayName" xml:space="preserve">
+    <value>Görünen ad</value>
+  </data>
+  <data name="AiAgents_RuntimeCommand" xml:space="preserve">
+    <value>Komut</value>
+  </data>
+  <data name="AiAgents_RuntimeArgumentsPlaceholder" xml:space="preserve">
+    <value>Her satıra bir bağımsız değişken</value>
+  </data>
+  <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve">
+    <value>Bir kimlik, görünen ad ve komut girin.</value>
+  </data>
+  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve">
+    <value>Bu kimliğe sahip bir sağlayıcı zaten var.</value>
+  </data>
+  <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve">
+    <value>Kayıtlı özel sağlayıcılar okunamadı. Burada düzenlemek için Beutl yapılandırmasındaki CustomRuntimeProvidersJson değerini düzeltin.</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
+    <value>Mesaj yazma alanı gönderme tuşu</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
+    <value>Enter</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyCtrlEnter" xml:space="preserve">
+    <value>Ctrl+Enter</value>
+  </data>
+  <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
+    <value>⌘+Enter</value>
+  </data>
+  <data name="AiAgents_Notifications" xml:space="preserve">
+    <value>Bildirimler</value>
+  </data>
+  <data name="AiAgents_EnableNotifications" xml:space="preserve">
+    <value>Uygulama içi bildirimler</value>
+  </data>
+  <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
+    <value>Arka plan konuşmalarındaki onayları, soruları ve tur sonuçlarını göster.</value>
+  </data>
+  <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
+    <value>Bildirim sesi</value>
+  </data>
+  <data name="AiAgents_EnableNotificationSound_Description" xml:space="preserve">
+    <value>Bir bildirim göründüğünde ses çal.</value>
+  </data>
+  <data name="AiAgents_RuntimeAvailableVersion" xml:space="preserve">
+    <value>v{0} · {1}</value>
+  </data>
+  <data name="AiAgents_RuntimeOutdated" xml:space="preserve">
+    <value>v{0} · Güncelleme gerekli (v{1} veya daha yenisi)
+{2}</value>
+  </data>
+</root>

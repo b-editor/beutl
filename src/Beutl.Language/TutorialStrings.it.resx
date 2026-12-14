@@ -1,0 +1,197 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TutorialStep" xml:space="preserve">
+    <value>Passaggio {0} di {1}</value>
+  </data>
+  <data name="TutorialNext" xml:space="preserve">
+    <value>Avanti</value>
+  </data>
+  <data name="TutorialPrevious" xml:space="preserve">
+    <value>Indietro</value>
+  </data>
+  <data name="TutorialFinish" xml:space="preserve">
+    <value>Fine</value>
+  </data>
+  <data name="TutorialSkip" xml:space="preserve">
+    <value>Salta tutorial</value>
+  </data>
+  <data name="LearnBeutlBasics" xml:space="preserve">
+    <value>Impara le basi di Beutl</value>
+  </data>
+  <data name="NoTutorialsAvailable" xml:space="preserve">
+    <value>Nessun tutorial disponibile</value>
+  </data>
+  <data name="Tutorial_Welcome_Title" xml:space="preserve">
+    <value>Benvenuto in Beutl</value>
+  </data>
+  <data name="Tutorial_Welcome_Content" xml:space="preserve">
+    <value>Beutl è un editor video multipiattaforma. Questo tutorial illustra le nozioni di base.</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Title" xml:space="preserve">
+    <value>Barra dei menu</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Content" xml:space="preserve">
+    <value>La barra dei menu contiene le opzioni per la gestione dei file, la modifica e altro.</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Title" xml:space="preserve">
+    <value>Crea nuovo</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Content" xml:space="preserve">
+    <value>Fare clic qui per creare un nuovo progetto e iniziare a modificare.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Title" xml:space="preserve">
+    <value>Nozioni di base sulla modifica delle scene</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Description" xml:space="preserve">
+    <value>Impara ad aggiungere elementi, modificare le proprietà e creare animazioni</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Title" xml:space="preserve">
+    <value>Aggiungere un'ellisse</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Content" xml:space="preserve">
+    <value>Fare clic con il pulsante destro sulla timeline e aggiungere un elemento ellisse. È possibile anche trascinarlo dalla libreria.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Title" xml:space="preserve">
+    <value>Selezionare l'elemento</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Content" xml:space="preserve">
+    <value>Fare clic sull'elemento appena aggiunto nella timeline per selezionarlo.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Title" xml:space="preserve">
+    <value>Proprietà</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Content" xml:space="preserve">
+    <value>Questa è la scheda delle proprietà. Qui si possono vedere e modificare le proprietà dell'elemento selezionato.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Title" xml:space="preserve">
+    <value>Abilitare l'animazione</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Content" xml:space="preserve">
+    <value>Trovare la proprietà Width e fare clic sull'icona del menu accanto per abilitare l'animazione. Si può abilitare con "Modifica animazione" o "Modifica animazione nella vista in linea"</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Title" xml:space="preserve">
+    <value>Aggiungere un fotogramma chiave</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Content" xml:space="preserve">
+    <value>La posizione di riproduzione è stata spostata in avanti. Fare clic sull'icona a rombo per aggiungere un fotogramma chiave in questa posizione.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Title" xml:space="preserve">
+    <value>Cambiare il valore</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Content" xml:space="preserve">
+    <value>Il valore di Width è stato impostato a 300. Viene così creata un'animazione da 100 a 300 nel tempo.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Title" xml:space="preserve">
+    <value>Visualizzare l'anteprima dell'animazione</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Content" xml:space="preserve">
+    <value>Premere il pulsante Riproduci nel player per vedere l'anteprima dell'animazione.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Title" xml:space="preserve">
+    <value>Tutorial completato!</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Content" xml:space="preserve">
+    <value>Complimenti! Hai imparato ad aggiungere elementi, modificare le proprietà e creare animazioni. Scopri altre funzioni per conto tuo!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Title" xml:space="preserve">
+    <value>Modifica delle animazioni</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Description" xml:space="preserve">
+    <value>Impara la modifica avanzata delle animazioni con l'editor grafico</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Title" xml:space="preserve">
+    <value>Selezionare un oggetto</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Content" xml:space="preserve">
+    <value>Selezionare nella timeline l'elemento da animare.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Title" xml:space="preserve">
+    <value>Aggiungere Translate</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Content" xml:space="preserve">
+    <value>Fare clic sul pulsante + della proprietà Transform e aggiungere "Translate".</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Title" xml:space="preserve">
+    <value>Abilitare l'animazione di X</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Content" xml:space="preserve">
+    <value>Fare clic sull'icona del menu della proprietà X e scegliere "Modifica animazione".</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Title" xml:space="preserve">
+    <value>Aggiungere un fotogramma chiave</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Content" xml:space="preserve">
+    <value>La posizione di riproduzione è stata spostata in avanti. Fare clic sull'icona a rombo per aggiungere un fotogramma chiave in questa posizione.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Title" xml:space="preserve">
+    <value>Applicare l'easing</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Content" xml:space="preserve">
+    <value>Trascinando una funzione di easing dal pannello Libreria (scheda Easing) e rilasciandola sull'editor grafico si aggiungono fotogrammi chiave con quella funzione di easing. Rilasciandola nella stessa posizione di un fotogramma chiave esistente, si cambia la funzione di easing di quel fotogramma chiave.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Title" xml:space="preserve">
+    <value>Panoramica dell'editor grafico</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Content" xml:space="preserve">
+    <value>Nell'editor grafico le icone rotonde rappresentano i punti di controllo dell'easing. Spostarle a sinistra o a destra per rivelare le icone a rombo (fotogrammi chiave) sottostanti.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Title" xml:space="preserve">
+    <value>Spostare i fotogrammi chiave</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Content" xml:space="preserve">
+    <value>È possibile trascinare le icone a rombo per cambiare il tempo e il valore dei fotogrammi chiave.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Title" xml:space="preserve">
+    <value>Anteprima dell'animazione</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Content" xml:space="preserve">
+    <value>Premere il pulsante Riproduci per vedere l'anteprima dell'animazione.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Title" xml:space="preserve">
+    <value>Copiare l'animazione</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Content" xml:space="preserve">
+    <value>Fare clic con il pulsante destro sullo sfondo dell'editor grafico e scegliere "Copia tutto" per copiare tutti i fotogrammi chiave.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Title" xml:space="preserve">
+    <value>Abilitare l'animazione di Y</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Content" xml:space="preserve">
+    <value>Fare clic sull'icona del menu della proprietà Y e scegliere "Modifica animazione".</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Title" xml:space="preserve">
+    <value>Incollare l'animazione</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Content" xml:space="preserve">
+    <value>Fare clic con il pulsante destro sull'editor grafico della proprietà Y e scegliere "Incolla" per applicare l'animazione copiata.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Title" xml:space="preserve">
+    <value>Anteprima finale</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Content" xml:space="preserve">
+    <value>Premere di nuovo il pulsante Riproduci per verificare che le animazioni di X e Y funzionino insieme.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Title" xml:space="preserve">
+    <value>Tutorial completato!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Content" xml:space="preserve">
+    <value>Hai imparato la modifica avanzata delle animazioni con l'editor grafico, l'applicazione delle funzioni di easing e la copia/incolla delle animazioni. Scopri altre funzioni per conto tuo!</value>
+  </data>
+</root>

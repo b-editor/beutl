@@ -1,0 +1,197 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TutorialStep" xml:space="preserve">
+    <value>Bước {0}/{1}</value>
+  </data>
+  <data name="TutorialNext" xml:space="preserve">
+    <value>Tiếp</value>
+  </data>
+  <data name="TutorialPrevious" xml:space="preserve">
+    <value>Trước</value>
+  </data>
+  <data name="TutorialFinish" xml:space="preserve">
+    <value>Hoàn tất</value>
+  </data>
+  <data name="TutorialSkip" xml:space="preserve">
+    <value>Bỏ qua hướng dẫn</value>
+  </data>
+  <data name="LearnBeutlBasics" xml:space="preserve">
+    <value>Tìm hiểu những điều cơ bản về Beutl</value>
+  </data>
+  <data name="NoTutorialsAvailable" xml:space="preserve">
+    <value>Không có hướng dẫn nào</value>
+  </data>
+  <data name="Tutorial_Welcome_Title" xml:space="preserve">
+    <value>Chào mừng đến với Beutl</value>
+  </data>
+  <data name="Tutorial_Welcome_Content" xml:space="preserve">
+    <value>Beutl là trình chỉnh sửa video đa nền tảng. Hướng dẫn này sẽ dẫn bạn qua những điều cơ bản.</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Title" xml:space="preserve">
+    <value>Thanh menu</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Content" xml:space="preserve">
+    <value>Thanh menu chứa các tùy chọn quản lý tệp, chỉnh sửa và nhiều thứ khác.</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Title" xml:space="preserve">
+    <value>Tạo mới</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Content" xml:space="preserve">
+    <value>Nhấp vào đây để tạo dự án mới và bắt đầu chỉnh sửa.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Title" xml:space="preserve">
+    <value>Cơ bản về chỉnh sửa cảnh</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Description" xml:space="preserve">
+    <value>Học cách thêm phần tử, chỉnh sửa thuộc tính và tạo hoạt ảnh</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Title" xml:space="preserve">
+    <value>Thêm một hình elip</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Content" xml:space="preserve">
+    <value>Nhấp chuột phải vào timeline và thêm một phần tử elip. Bạn cũng có thể kéo và thả từ thư viện.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Title" xml:space="preserve">
+    <value>Chọn phần tử</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Content" xml:space="preserve">
+    <value>Nhấp vào phần tử bạn vừa thêm trong timeline để chọn nó.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Title" xml:space="preserve">
+    <value>Thuộc tính</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Content" xml:space="preserve">
+    <value>Đây là tab thuộc tính. Tại đây bạn có thể xem và chỉnh sửa các thuộc tính của phần tử đã chọn.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Title" xml:space="preserve">
+    <value>Bật hoạt ảnh</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Content" xml:space="preserve">
+    <value>Tìm thuộc tính Chiều rộng và nhấp vào biểu tượng menu bên cạnh để bật hoạt ảnh. Bạn có thể bật bằng "Sửa hoạt ảnh" hoặc "Sửa hoạt ảnh trong khung nội tuyến"</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Title" xml:space="preserve">
+    <value>Thêm khung hình chính</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Content" xml:space="preserve">
+    <value>Vị trí phát đã được dời về phía trước. Nhấp vào biểu tượng hình thoi để thêm khung hình chính tại vị trí này.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Title" xml:space="preserve">
+    <value>Đổi giá trị</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Content" xml:space="preserve">
+    <value>Giá trị Chiều rộng đã được đổi thành 300. Điều này tạo hoạt ảnh từ 100 đến 300 theo thời gian.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Title" xml:space="preserve">
+    <value>Xem trước hoạt ảnh</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Content" xml:space="preserve">
+    <value>Nhấn nút Phát trong trình phát để xem trước hoạt ảnh của bạn.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Title" xml:space="preserve">
+    <value>Đã hoàn tất hướng dẫn!</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Content" xml:space="preserve">
+    <value>Chúc mừng! Bạn đã học cách thêm phần tử, chỉnh sửa thuộc tính và tạo hoạt ảnh. Hãy tự khám phá thêm các tính năng khác!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Title" xml:space="preserve">
+    <value>Chỉnh sửa hoạt ảnh</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Description" xml:space="preserve">
+    <value>Học cách chỉnh sửa hoạt ảnh nâng cao bằng trình chỉnh sửa đồ thị</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Title" xml:space="preserve">
+    <value>Chọn một đối tượng</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Content" xml:space="preserve">
+    <value>Chọn phần tử bạn muốn tạo hoạt ảnh trong timeline.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Title" xml:space="preserve">
+    <value>Thêm Dịch chuyển</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Content" xml:space="preserve">
+    <value>Nhấp nút + trên thuộc tính Biến đổi và thêm "Dịch chuyển".</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Title" xml:space="preserve">
+    <value>Bật hoạt ảnh cho X</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Content" xml:space="preserve">
+    <value>Nhấp vào biểu tượng menu trên thuộc tính X và chọn "Sửa hoạt ảnh".</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Title" xml:space="preserve">
+    <value>Thêm khung hình chính</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Content" xml:space="preserve">
+    <value>Vị trí phát đã được dời về phía trước. Nhấp vào biểu tượng hình thoi để thêm khung hình chính tại vị trí này.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Title" xml:space="preserve">
+    <value>Áp dụng easing</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Content" xml:space="preserve">
+    <value>Kéo một hàm easing từ bảng Thư viện (tab Easing) và thả vào Trình chỉnh sửa đồ thị sẽ thêm các khung hình chính dùng hàm easing đó. Thả nó vào cùng vị trí với một khung hình chính có sẵn sẽ đổi hàm easing của khung hình chính đó.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Title" xml:space="preserve">
+    <value>Tổng quan về trình chỉnh sửa đồ thị</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Content" xml:space="preserve">
+    <value>Trong trình chỉnh sửa đồ thị, các biểu tượng tròn là điểm điều khiển easing. Hãy di chuyển chúng sang trái hoặc phải để lộ các biểu tượng hình thoi (khung hình chính) bên dưới.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Title" xml:space="preserve">
+    <value>Di chuyển khung hình chính</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Content" xml:space="preserve">
+    <value>Bạn có thể kéo các biểu tượng hình thoi để đổi thời điểm và giá trị của khung hình chính.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Title" xml:space="preserve">
+    <value>Xem trước hoạt ảnh</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Content" xml:space="preserve">
+    <value>Nhấn nút Phát để xem trước hoạt ảnh của bạn.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Title" xml:space="preserve">
+    <value>Sao chép hoạt ảnh</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Content" xml:space="preserve">
+    <value>Nhấp chuột phải vào nền của trình chỉnh sửa đồ thị và chọn "Sao chép tất cả" để sao chép mọi khung hình chính.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Title" xml:space="preserve">
+    <value>Bật hoạt ảnh cho Y</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Content" xml:space="preserve">
+    <value>Nhấp vào biểu tượng menu trên thuộc tính Y và chọn "Sửa hoạt ảnh".</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Title" xml:space="preserve">
+    <value>Dán hoạt ảnh</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Content" xml:space="preserve">
+    <value>Nhấp chuột phải vào trình chỉnh sửa đồ thị của thuộc tính Y và chọn "Dán" để áp dụng hoạt ảnh đã sao chép.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Title" xml:space="preserve">
+    <value>Xem trước lần cuối</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Content" xml:space="preserve">
+    <value>Nhấn nút Phát lần nữa để kiểm tra rằng hoạt ảnh X và Y hoạt động cùng nhau.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Title" xml:space="preserve">
+    <value>Đã hoàn tất hướng dẫn!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Content" xml:space="preserve">
+    <value>Bạn đã học cách chỉnh sửa hoạt ảnh nâng cao bằng trình chỉnh sửa đồ thị, áp dụng các hàm easing, và sao chép/dán hoạt ảnh. Hãy tự khám phá thêm các tính năng khác!</value>
+  </data>
+</root>

@@ -1,0 +1,104 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Неотображаемые данные</value>
+  </data>
+  <data name="WholeProject" xml:space="preserve">
+    <value>Весь проект</value>
+  </data>
+  <data name="CurrentScene" xml:space="preserve">
+    <value>Текущая сцена</value>
+  </data>
+  <data name="Scope" xml:space="preserve">
+    <value>Область проверки</value>
+  </data>
+  <data name="NoIssues" xml:space="preserve">
+    <value>Неотображаемых данных не найдено</value>
+  </data>
+  <data name="EmptyDescription" xml:space="preserve">
+    <value>Здесь появятся отсутствующие типы и данные, которые редактор не может показать.</value>
+  </data>
+  <data name="Locate" xml:space="preserve">
+    <value>Найти</value>
+  </data>
+  <data name="ShowDetails" xml:space="preserve">
+    <value>Показать подробности</value>
+  </data>
+  <data name="TypeNotFound" xml:space="preserve">
+    <value>Отсутствующий тип</value>
+  </data>
+  <data name="DeserializationFailed" xml:space="preserve">
+    <value>Не удалось загрузить</value>
+  </data>
+  <data name="UnreadableElement" xml:space="preserve">
+    <value>Нечитаемый файл клипа</value>
+  </data>
+  <data name="LegacyNodeTree" xml:space="preserve">
+    <value>Дерево узлов Beutl 1.x</value>
+  </data>
+  <data name="LegacyOperator" xml:space="preserve">
+    <value>Оператор Beutl 1.x</value>
+  </data>
+  <data name="UnknownMembers" xml:space="preserve">
+    <value>Неизвестные члены</value>
+  </data>
+  <data name="UnknownAnimations" xml:space="preserve">
+    <value>Неизвестные анимации</value>
+  </data>
+  <data name="UnknownExpressions" xml:space="preserve">
+    <value>Неизвестные выражения</value>
+  </data>
+  <data name="LossyEasing" xml:space="preserve">
+    <value>Подставленная плавность</value>
+  </data>
+  <data name="DroppedValue" xml:space="preserve">
+    <value>Отброшенное значение</value>
+  </data>
+  <data name="TypeName" xml:space="preserve">
+    <value>Сериализованный тип ($type)</value>
+  </data>
+  <data name="UnknownKeys" xml:space="preserve">
+    <value>Неизвестные ключи</value>
+  </data>
+  <data name="JsonPreview" xml:space="preserve">
+    <value>Исходный JSON</value>
+  </data>
+  <data name="OriginalFileContents" xml:space="preserve">
+    <value>Исходное содержимое файла</value>
+  </data>
+  <data name="RecoveryProtected" xml:space="preserve">
+    <value>Восстановление защищено</value>
+  </data>
+  <data name="ClipLocation" xml:space="preserve">
+    <value>{0} ({1}, {2}–{3})</value>
+  </data>
+  <data name="LayerLocation" xml:space="preserve">
+    <value>Слой {0}</value>
+  </data>
+  <data name="Marker" xml:space="preserve">
+    <value>Маркер</value>
+  </data>
+  <data name="MarkerLocation" xml:space="preserve">
+    <value>{0} в {1}</value>
+  </data>
+  <data name="KeyframeLocation" xml:space="preserve">
+    <value>Ключевой кадр в {0}</value>
+  </data>
+  <data name="ClipIssueSummary" xml:space="preserve">
+    <value>Неотображаемые данные в этом клипе
+{0}</value>
+  </data>
+  <data name="IssueCount" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="ScanFailed" xml:space="preserve">
+    <value>Не удалось проверить наличие неотображаемых данных.</value>
+  </data>
+  <data name="LegacyContent" xml:space="preserve">
+    <value>Неперенесённое содержимое Beutl 1.x</value>
+  </data>
+</root>

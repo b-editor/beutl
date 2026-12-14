@@ -1,0 +1,3023 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BlendEffect" xml:space="preserve">
+    <value>Hòa trộn</value>
+  </data>
+  <data name="BlendEffect_BlendMode" xml:space="preserve">
+    <value>Chế độ hòa trộn</value>
+  </data>
+  <data name="BlendMode_Clear" xml:space="preserve">
+    <value>Xóa sạch</value>
+  </data>
+  <data name="BlendMode_Clear_Description" xml:space="preserve">
+    <value>Xóa nội dung thành trong suốt.</value>
+  </data>
+  <data name="BlendMode_Color" xml:space="preserve">
+    <value>Màu</value>
+  </data>
+  <data name="BlendMode_ColorBurn" xml:space="preserve">
+    <value>Color Burn</value>
+  </data>
+  <data name="BlendMode_ColorBurn_Description" xml:space="preserve">
+    <value>Làm tối nền bằng cách đốt nó với màu của lớp trên.</value>
+  </data>
+  <data name="BlendMode_ColorDodge" xml:space="preserve">
+    <value>Color Dodge</value>
+  </data>
+  <data name="BlendMode_ColorDodge_Description" xml:space="preserve">
+    <value>Làm sáng nền bằng cách cộng thêm màu của lớp trên.</value>
+  </data>
+  <data name="BlendMode_Color_Description" xml:space="preserve">
+    <value>Áp dụng sắc độ và độ bão hòa của lớp trên lên độ chói của nền.</value>
+  </data>
+  <data name="BlendMode_Darken" xml:space="preserve">
+    <value>Darken</value>
+  </data>
+  <data name="BlendMode_Darken_Description" xml:space="preserve">
+    <value>Giữ lại màu tối hơn giữa lớp trên và nền.</value>
+  </data>
+  <data name="BlendMode_Difference" xml:space="preserve">
+    <value>Difference</value>
+  </data>
+  <data name="BlendMode_Difference_Description" xml:space="preserve">
+    <value>Nhấn mạnh sự khác biệt tuyệt đối giữa các màu.</value>
+  </data>
+  <data name="BlendMode_Dst" xml:space="preserve">
+    <value>Giữ bản gốc</value>
+  </data>
+  <data name="BlendMode_DstATop" xml:space="preserve">
+    <value>Nền ở trên</value>
+  </data>
+  <data name="BlendMode_DstATop_Description" xml:space="preserve">
+    <value>Đặt nền lên trên và giữ lớp trên ở phần bên ngoài.</value>
+  </data>
+  <data name="BlendMode_DstIn" xml:space="preserve">
+    <value>Nền bên trong</value>
+  </data>
+  <data name="BlendMode_DstIn_Description" xml:space="preserve">
+    <value>Cắt nền theo hình dạng của lớp trên.</value>
+  </data>
+  <data name="BlendMode_DstOut" xml:space="preserve">
+    <value>Nền bên ngoài</value>
+  </data>
+  <data name="BlendMode_DstOut_Description" xml:space="preserve">
+    <value>Giữ lại phần nền nằm ngoài lớp trên.</value>
+  </data>
+  <data name="BlendMode_DstOver" xml:space="preserve">
+    <value>Nền phủ lên</value>
+  </data>
+  <data name="BlendMode_DstOver_Description" xml:space="preserve">
+    <value>Đặt nền bên dưới lớp trên.</value>
+  </data>
+  <data name="BlendMode_Dst_Description" xml:space="preserve">
+    <value>Giữ nguyên nội dung gốc.</value>
+  </data>
+  <data name="BlendMode_Exclusion" xml:space="preserve">
+    <value>Exclusion</value>
+  </data>
+  <data name="BlendMode_Exclusion_Description" xml:space="preserve">
+    <value>Tạo hiệu ứng khác biệt dịu hơn.</value>
+  </data>
+  <data name="BlendMode_HardLight" xml:space="preserve">
+    <value>Hard Light</value>
+  </data>
+  <data name="BlendMode_HardLight_Description" xml:space="preserve">
+    <value>Mô phỏng hiệu ứng đèn rọi gắt để tăng độ tương phản.</value>
+  </data>
+  <data name="BlendMode_Hue" xml:space="preserve">
+    <value>Hue</value>
+  </data>
+  <data name="BlendMode_Hue_Description" xml:space="preserve">
+    <value>Áp dụng sắc độ của lớp trên lên độ chói và độ bão hòa của nền.</value>
+  </data>
+  <data name="BlendMode_Lighten" xml:space="preserve">
+    <value>Lighten</value>
+  </data>
+  <data name="BlendMode_Lighten_Description" xml:space="preserve">
+    <value>Giữ lại màu sáng hơn giữa lớp trên và nền.</value>
+  </data>
+  <data name="BlendMode_Luminosity" xml:space="preserve">
+    <value>Luminosity</value>
+  </data>
+  <data name="BlendMode_Luminosity_Description" xml:space="preserve">
+    <value>Áp dụng độ chói của lớp trên lên sắc độ và độ bão hòa của nền.</value>
+  </data>
+  <data name="BlendMode_Modulate" xml:space="preserve">
+    <value>Hòa trộn theo độ mờ đục</value>
+  </data>
+  <data name="BlendMode_Modulate_Description" xml:space="preserve">
+    <value>Kết hợp màu của lớp trên và nền dựa trên độ trong suốt (giá trị alpha) của chúng.</value>
+  </data>
+  <data name="BlendMode_Multiply" xml:space="preserve">
+    <value>Nhân màu</value>
+  </data>
+  <data name="BlendMode_Multiply_Description" xml:space="preserve">
+    <value>Nhân các giá trị màu RGB của lớp trên và nền, tạo hiệu ứng tối hơn.</value>
+  </data>
+  <data name="BlendMode_Overlay" xml:space="preserve">
+    <value>Overlay</value>
+  </data>
+  <data name="BlendMode_Overlay_Description" xml:space="preserve">
+    <value>Kết hợp lớp trên và nền để tăng độ tương phản.</value>
+  </data>
+  <data name="BlendMode_Plus" xml:space="preserve">
+    <value>Cộng</value>
+  </data>
+  <data name="BlendMode_Plus_Description" xml:space="preserve">
+    <value>Cộng màu của lớp trên và nền.</value>
+  </data>
+  <data name="BlendMode_Saturation" xml:space="preserve">
+    <value>Saturation</value>
+  </data>
+  <data name="BlendMode_Saturation_Description" xml:space="preserve">
+    <value>Áp dụng độ bão hòa của lớp trên lên sắc độ và độ chói của nền.</value>
+  </data>
+  <data name="BlendMode_Screen" xml:space="preserve">
+    <value>Screen</value>
+  </data>
+  <data name="BlendMode_Screen_Description" xml:space="preserve">
+    <value>Nhân các màu đảo ngược của lớp trên và nền, tạo hiệu ứng sáng hơn.</value>
+  </data>
+  <data name="BlendMode_SoftLight" xml:space="preserve">
+    <value>Soft Light</value>
+  </data>
+  <data name="BlendMode_SoftLight_Description" xml:space="preserve">
+    <value>Mô phỏng đèn rọi khuếch tán để có hiệu ứng ánh sáng mượt hơn.</value>
+  </data>
+  <data name="BlendMode_Src" xml:space="preserve">
+    <value>Ghi đè</value>
+  </data>
+  <data name="BlendMode_SrcATop" xml:space="preserve">
+    <value>Lớp trên ở trên</value>
+  </data>
+  <data name="BlendMode_SrcATop_Description" xml:space="preserve">
+    <value>Đặt lớp trên lên trên và giữ nền ở phần bên ngoài.</value>
+  </data>
+  <data name="BlendMode_SrcIn" xml:space="preserve">
+    <value>Lớp trên bên trong</value>
+  </data>
+  <data name="BlendMode_SrcIn_Description" xml:space="preserve">
+    <value>Cắt lớp trên theo hình dạng của nền.</value>
+  </data>
+  <data name="BlendMode_SrcOut" xml:space="preserve">
+    <value>Lớp trên bên ngoài</value>
+  </data>
+  <data name="BlendMode_SrcOut_Description" xml:space="preserve">
+    <value>Giữ lại phần lớp trên nằm ngoài nền.</value>
+  </data>
+  <data name="BlendMode_SrcOver" xml:space="preserve">
+    <value>Lớp trên phủ lên</value>
+  </data>
+  <data name="BlendMode_SrcOver_Description" xml:space="preserve">
+    <value>Đặt lớp trên phủ lên nền.</value>
+  </data>
+  <data name="BlendMode_Src_Description" xml:space="preserve">
+    <value>Vẽ đè lên nội dung hiện có.</value>
+  </data>
+  <data name="BlendMode_Xor" xml:space="preserve">
+    <value>Hòa trộn loại trừ</value>
+  </data>
+  <data name="BlendMode_Xor_Description" xml:space="preserve">
+    <value>Làm các vùng chồng nhau trở nên trong suốt, giữ lại các vùng không chồng nhau.</value>
+  </data>
+  <data name="Blur" xml:space="preserve">
+    <value>Làm mờ</value>
+  </data>
+  <data name="Sharpen" xml:space="preserve">
+    <value>Làm sắc nét</value>
+  </data>
+  <data name="Sharpen_Threshold" xml:space="preserve">
+    <value>Ngưỡng</value>
+  </data>
+  <data name="Sharpen_Threshold_Description" xml:space="preserve">
+    <value>Các chênh lệch nhỏ hơn mức này được giữ nguyên, nhờ đó nhiễu không bị nổi bật.</value>
+  </data>
+  <data name="FilmGrain" xml:space="preserve">
+    <value>Hạt phim</value>
+  </data>
+  <data name="FilmGrain_Size" xml:space="preserve">
+    <value>Kích thước</value>
+  </data>
+  <data name="FilmGrain_Size_Description" xml:space="preserve">
+    <value>Kích thước của mỗi ô hạt, tính bằng pixel logic.</value>
+  </data>
+  <data name="FilmGrain_Softness" xml:space="preserve">
+    <value>Độ mềm</value>
+  </data>
+  <data name="FilmGrain_Softness_Description" xml:space="preserve">
+    <value>Giá trị càng cao thì chuyển tiếp giữa các ô hạt càng mượt.</value>
+  </data>
+  <data name="FilmGrain_Color" xml:space="preserve">
+    <value>Màu</value>
+  </data>
+  <data name="FilmGrain_Color_Description" xml:space="preserve">
+    <value>Ở 0%, mọi kênh dùng chung một hạt. Ở 100%, mỗi kênh có hạt riêng.</value>
+  </data>
+  <data name="FilmGrain_Seed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="FilmGrain_Animate" xml:space="preserve">
+    <value>Hoạt ảnh</value>
+  </data>
+  <data name="FilmGrain_Animate_Description" xml:space="preserve">
+    <value>Thay đổi mẫu hạt ở mỗi khung hình.</value>
+  </data>
+  <data name="Brightness" xml:space="preserve">
+    <value>Độ sáng</value>
+  </data>
+  <data name="OpacityEffect" xml:space="preserve">
+    <value>Độ mờ đục</value>
+  </data>
+  <data name="ChromaKey" xml:space="preserve">
+    <value>Chroma Key</value>
+  </data>
+  <data name="ChromaKey_Boundary" xml:space="preserve">
+    <value>Hiệu chỉnh đường biên</value>
+  </data>
+  <data name="ChromaKey_HueRange" xml:space="preserve">
+    <value>Phạm vi sắc độ</value>
+  </data>
+  <data name="ChromaKey_SaturationRange" xml:space="preserve">
+    <value>Phạm vi độ bão hòa</value>
+  </data>
+  <data name="ChromaKey_SpillSuppression" xml:space="preserve">
+    <value>Khử tràn màu</value>
+  </data>
+  <data name="LumaKey" xml:space="preserve">
+    <value>Luma Key</value>
+  </data>
+  <data name="LumaKey_Lower" xml:space="preserve">
+    <value>Giới hạn dưới (%)</value>
+  </data>
+  <data name="LumaKey_Upper" xml:space="preserve">
+    <value>Giới hạn trên (%)</value>
+  </data>
+  <data name="LumaKey_Softness" xml:space="preserve">
+    <value>Độ mềm (%)</value>
+  </data>
+  <data name="Clipping" xml:space="preserve">
+    <value>Cắt xén</value>
+  </data>
+  <data name="Clipping_AutoCenter" xml:space="preserve">
+    <value>Tự động căn giữa</value>
+  </data>
+  <data name="Clipping_AutoClip" xml:space="preserve">
+    <value>Cắt vùng trong suốt</value>
+  </data>
+  <data name="Clipping_Bottom" xml:space="preserve">
+    <value>Dưới</value>
+  </data>
+  <data name="Clipping_Left" xml:space="preserve">
+    <value>Trái</value>
+  </data>
+  <data name="Clipping_Right" xml:space="preserve">
+    <value>Phải</value>
+  </data>
+  <data name="Clipping_Top" xml:space="preserve">
+    <value>Trên</value>
+  </data>
+  <data name="DiagonalClipping" xml:space="preserve">
+    <value>Cắt xén chéo</value>
+  </data>
+  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
+    <value>0 cắt một bên. Giá trị dương cắt phần ngoài dải; giá trị âm cắt phần trong dải. Giá trị tuyệt đối đặt độ rộng dải.</value>
+  </data>
+  <data name="ColorGrading" xml:space="preserve">
+    <value>Chỉnh màu</value>
+  </data>
+  <data name="ColorGrading_Contrast" xml:space="preserve">
+    <value>Độ tương phản</value>
+  </data>
+  <data name="ColorGrading_ContrastPivot" xml:space="preserve">
+    <value>Điểm xoay tương phản</value>
+  </data>
+  <data name="ColorGrading_Exposure" xml:space="preserve">
+    <value>Độ phơi sáng</value>
+  </data>
+  <data name="ColorGrading_Gain" xml:space="preserve">
+    <value>Gain</value>
+  </data>
+  <data name="ColorGrading_Gamma" xml:space="preserve">
+    <value>Gamma</value>
+  </data>
+  <data name="ColorGrading_HighRange" xml:space="preserve">
+    <value>Dải sáng</value>
+  </data>
+  <data name="ColorGrading_Highlights" xml:space="preserve">
+    <value>Vùng sáng</value>
+  </data>
+  <data name="ColorGrading_Hue" xml:space="preserve">
+    <value>Sắc độ</value>
+  </data>
+  <data name="ColorGrading_Lift" xml:space="preserve">
+    <value>Lift</value>
+  </data>
+  <data name="ColorGrading_LowRange" xml:space="preserve">
+    <value>Dải tối</value>
+  </data>
+  <data name="ColorGrading_Midtones" xml:space="preserve">
+    <value>Vùng trung tính</value>
+  </data>
+  <data name="ColorGrading_Offset" xml:space="preserve">
+    <value>Offset</value>
+  </data>
+  <data name="ColorGrading_Saturation" xml:space="preserve">
+    <value>Độ bão hòa</value>
+  </data>
+  <data name="ColorGrading_Shadows" xml:space="preserve">
+    <value>Vùng tối</value>
+  </data>
+  <data name="ColorGrading_Temperature" xml:space="preserve">
+    <value>Nhiệt độ màu</value>
+  </data>
+  <data name="ColorGrading_Tint" xml:space="preserve">
+    <value>Sắc thái</value>
+  </data>
+  <data name="ColorGrading_Vibrance" xml:space="preserve">
+    <value>Độ rực rỡ</value>
+  </data>
+  <data name="ColorKey" xml:space="preserve">
+    <value>Color Key</value>
+  </data>
+  <data name="ColorKey_Boundary" xml:space="preserve">
+    <value>Hiệu chỉnh đường biên</value>
+  </data>
+  <data name="ColorKey_Range" xml:space="preserve">
+    <value>Phạm vi độ sáng</value>
+  </data>
+  <data name="ColorShift" xml:space="preserve">
+    <value>Dịch màu</value>
+  </data>
+  <data name="ColorShift_AlphaOffset" xml:space="preserve">
+    <value>Độ lệch alpha</value>
+  </data>
+  <data name="ColorShift_BlueOffset" xml:space="preserve">
+    <value>Độ lệch xanh lam</value>
+  </data>
+  <data name="ColorShift_GreenOffset" xml:space="preserve">
+    <value>Độ lệch xanh lục</value>
+  </data>
+  <data name="ColorShift_RedOffset" xml:space="preserve">
+    <value>Độ lệch đỏ</value>
+  </data>
+  <data name="LensChromaticAberration" xml:space="preserve">
+    <value>Quang sai màu của ống kính</value>
+  </data>
+  <data name="LensChromaticAberration_Amount_Description" xml:space="preserve">
+    <value>Co giãn kênh đỏ theo (1 + Amount/100) và kênh xanh lam theo (1 - Amount/100) quanh tâm. Kênh xanh lục giữ nguyên vị trí. Giá trị âm đổi chỗ các màu viền.</value>
+  </data>
+  <data name="LensChromaticAberration_RepeatEdgePixels" xml:space="preserve">
+    <value>Lặp pixel ở rìa</value>
+  </data>
+  <data name="LensChromaticAberration_RepeatEdgePixels_Description" xml:space="preserve">
+    <value>Khi một kênh đọc vượt quá rìa ảnh, nó lặp lại các pixel ở rìa, nhờ đó phần rìa giữ nguyên màu và kết quả nằm trong khung ảnh. Khi tắt, các viền màu lan ra ngoài ảnh, phù hợp với vật thể trên nền trong suốt.</value>
+  </data>
+  <data name="Curves" xml:space="preserve">
+    <value>Đường cong</value>
+  </data>
+  <data name="Curves_BlueCurve" xml:space="preserve">
+    <value>Đường cong xanh lam</value>
+  </data>
+  <data name="Curves_GreenCurve" xml:space="preserve">
+    <value>Đường cong xanh lục</value>
+  </data>
+  <data name="Curves_HueVsHue" xml:space="preserve">
+    <value>Sắc độ theo sắc độ</value>
+  </data>
+  <data name="Curves_HueVsLuminance" xml:space="preserve">
+    <value>Sắc độ theo độ chói</value>
+  </data>
+  <data name="Curves_HueVsSaturation" xml:space="preserve">
+    <value>Sắc độ theo độ bão hòa</value>
+  </data>
+  <data name="Curves_LuminanceVsSaturation" xml:space="preserve">
+    <value>Độ chói theo độ bão hòa</value>
+  </data>
+  <data name="Curves_MasterCurve" xml:space="preserve">
+    <value>Tùy chỉnh (RGB)</value>
+  </data>
+  <data name="Curves_RedCurve" xml:space="preserve">
+    <value>Đường cong đỏ</value>
+  </data>
+  <data name="Curves_SaturationVsSaturation" xml:space="preserve">
+    <value>Độ bão hòa theo độ bão hòa</value>
+  </data>
+  <data name="Vignette" xml:space="preserve">
+    <value>Vignette</value>
+  </data>
+  <data name="Vignette_Amount_Description" xml:space="preserve">
+    <value>Giá trị dương làm tối các cạnh. Giá trị âm làm sáng các cạnh.</value>
+  </data>
+  <data name="Vignette_Midpoint" xml:space="preserve">
+    <value>Điểm giữa</value>
+  </data>
+  <data name="Vignette_Roundness" xml:space="preserve">
+    <value>Độ tròn</value>
+  </data>
+  <data name="Vignette_Feather" xml:space="preserve">
+    <value>Độ nhòe viền</value>
+  </data>
+  <data name="DelayAnimationEffect" xml:space="preserve">
+    <value>Trễ hoạt ảnh</value>
+  </data>
+  <data name="DelayAnimationEffect_Delay" xml:space="preserve">
+    <value>Độ trễ</value>
+  </data>
+  <data name="DelayAnimationEffect_Effect" xml:space="preserve">
+    <value>Hiệu ứng bộ lọc</value>
+  </data>
+  <data name="DelayAnimationEffect_Order" xml:space="preserve">
+    <value>Thứ tự</value>
+  </data>
+  <data name="DelayAnimationEffect_Order_Description" xml:space="preserve">
+    <value>Phần nào bắt đầu trước. Các thứ tự theo vị trí tiến lên một kích thước phần điển hình sau mỗi bước trễ. Từ tâm dùng khoảng cách đến tâm của vùng bao gộp. Các phần có cùng khoảng cách dọc theo hướng quét sẽ bắt đầu cùng lúc.</value>
+  </data>
+  <data name="DelayAnimationEffect_DelayMode" xml:space="preserve">
+    <value>Chế độ trễ</value>
+  </data>
+  <data name="DelayAnimationEffect_DelayMode_Description" xml:space="preserve">
+    <value>Mỗi bước dùng Độ trễ cho từng bước, tính bằng mili giây. Tổng dùng Độ trễ cho khoảng thời gian từ lúc phần đầu tiên bắt đầu đến lúc phần cuối cùng bắt đầu.</value>
+  </data>
+  <data name="TextAnimationUnit" xml:space="preserve">
+    <value>Đơn vị</value>
+  </data>
+  <data name="TextAnimationUnit_Characters" xml:space="preserve">
+    <value>Ký tự</value>
+  </data>
+  <data name="TextAnimationUnit_Words" xml:space="preserve">
+    <value>Từ</value>
+  </data>
+  <data name="TextAnimationUnit_Lines" xml:space="preserve">
+    <value>Dòng</value>
+  </data>
+  <data name="DelayAnimationMode_PerStep" xml:space="preserve">
+    <value>Mỗi bước</value>
+  </data>
+  <data name="DelayAnimationMode_Total" xml:space="preserve">
+    <value>Tổng</value>
+  </data>
+  <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
+    <value>Seed ngẫu nhiên</value>
+  </data>
+  <data name="DelayAnimationOrder_Forward" xml:space="preserve">
+    <value>Thuận</value>
+  </data>
+  <data name="DelayAnimationOrder_Reverse" xml:space="preserve">
+    <value>Ngược</value>
+  </data>
+  <data name="DelayAnimationOrder_FromCenter" xml:space="preserve">
+    <value>Từ tâm</value>
+  </data>
+  <data name="DelayAnimationOrder_Random" xml:space="preserve">
+    <value>Ngẫu nhiên</value>
+  </data>
+  <data name="DelayAnimationOrder_LeftToRight" xml:space="preserve">
+    <value>Trái sang phải</value>
+  </data>
+  <data name="DelayAnimationOrder_RightToLeft" xml:space="preserve">
+    <value>Phải sang trái</value>
+  </data>
+  <data name="DelayAnimationOrder_TopToBottom" xml:space="preserve">
+    <value>Trên xuống dưới</value>
+  </data>
+  <data name="DelayAnimationOrder_BottomToTop" xml:space="preserve">
+    <value>Dưới lên trên</value>
+  </data>
+  <data name="Dilate" xml:space="preserve">
+    <value>Giãn nở</value>
+  </data>
+  <data name="Dilate_RadiusX" xml:space="preserve">
+    <value>Bán kính X</value>
+  </data>
+  <data name="Dilate_RadiusY" xml:space="preserve">
+    <value>Bán kính Y</value>
+  </data>
+  <data name="DisplacementMapEffect" xml:space="preserve">
+    <value>Bản đồ dịch chuyển</value>
+  </data>
+  <data name="DisplacementMapEffect_DisplacementMap" xml:space="preserve">
+    <value>Bản đồ dịch chuyển</value>
+  </data>
+  <data name="DisplacementMapEffect_ShowDisplacementMap" xml:space="preserve">
+    <value>Hiện bản đồ dịch chuyển</value>
+  </data>
+  <data name="DisplacementMapEffect_Channel" xml:space="preserve">
+    <value>Kênh</value>
+  </data>
+  <data name="DisplacementMapEffect_Signed" xml:space="preserve">
+    <value>Có dấu</value>
+  </data>
+  <data name="DisplacementMapEffect_SpreadMethod" xml:space="preserve">
+    <value>Cách lan rộng</value>
+  </data>
+  <data name="PixelSortEffect" xml:space="preserve">
+    <value>Sắp xếp pixel</value>
+  </data>
+  <data name="PixelSortEffect_Direction" xml:space="preserve">
+    <value>Hướng sắp xếp</value>
+  </data>
+  <data name="PixelSortEffect_SortKey" xml:space="preserve">
+    <value>Khóa sắp xếp</value>
+  </data>
+  <data name="PixelSortEffect_ThresholdMin" xml:space="preserve">
+    <value>Ngưỡng tối thiểu</value>
+  </data>
+  <data name="PixelSortEffect_ThresholdMax" xml:space="preserve">
+    <value>Ngưỡng tối đa</value>
+  </data>
+  <data name="PixelSortEffect_Ascending" xml:space="preserve">
+    <value>Tăng dần</value>
+  </data>
+  <data name="DrawableDecorator" xml:space="preserve">
+    <value>Decorator</value>
+  </data>
+  <data name="DrawableTimeController" xml:space="preserve">
+    <value>Bộ điều khiển thời gian</value>
+  </data>
+  <data name="DrawableTimeController_AdjustTimeRange" xml:space="preserve">
+    <value>Điều chỉnh khoảng thời gian</value>
+  </data>
+  <data name="DrawableTimeController_FrameRate" xml:space="preserve">
+    <value>Tốc độ khung hình</value>
+  </data>
+  <data name="DrawableTimeController_HoldFirstFrame" xml:space="preserve">
+    <value>Giữ khung hình đầu</value>
+  </data>
+  <data name="DrawableTimeController_HoldLastFrame" xml:space="preserve">
+    <value>Giữ khung hình cuối</value>
+  </data>
+  <data name="DrawableTimeController_Loop" xml:space="preserve">
+    <value>Lặp</value>
+  </data>
+  <data name="DrawableTimeController_OffsetPosition" xml:space="preserve">
+    <value>Độ lệch vị trí</value>
+  </data>
+  <data name="DrawableTimeController_Reverse" xml:space="preserve">
+    <value>Đảo ngược</value>
+  </data>
+  <data name="Drawable_AlignmentX" xml:space="preserve">
+    <value>Căn chỉnh X</value>
+  </data>
+  <data name="Drawable_AlignmentY" xml:space="preserve">
+    <value>Căn chỉnh Y</value>
+  </data>
+  <data name="Drawable_BlendMode" xml:space="preserve">
+    <value>Chế độ hòa trộn</value>
+  </data>
+  <data name="DropShadow" xml:space="preserve">
+    <value>Đổ bóng</value>
+  </data>
+  <data name="EllipseShape" xml:space="preserve">
+    <value>Hình elip</value>
+  </data>
+  <data name="Erode" xml:space="preserve">
+    <value>Co lại</value>
+  </data>
+  <data name="Erode_RadiusX" xml:space="preserve">
+    <value>Bán kính X</value>
+  </data>
+  <data name="Erode_RadiusY" xml:space="preserve">
+    <value>Bán kính Y</value>
+  </data>
+  <data name="EdgeDetection" xml:space="preserve">
+    <value>Phát hiện cạnh</value>
+  </data>
+  <data name="EdgeDetection_Target" xml:space="preserve">
+    <value>Phát hiện theo</value>
+  </data>
+  <data name="EdgeDetectionTarget_Luminance" xml:space="preserve">
+    <value>Độ chói</value>
+  </data>
+  <data name="EdgeDetectionTarget_Alpha" xml:space="preserve">
+    <value>Độ trong suốt</value>
+  </data>
+  <data name="EdgeDetectionTarget_Color" xml:space="preserve">
+    <value>Màu</value>
+  </data>
+  <data name="EdgeDetection_Thickness" xml:space="preserve">
+    <value>Độ dày</value>
+  </data>
+  <data name="EdgeDetection_Threshold" xml:space="preserve">
+    <value>Ngưỡng</value>
+  </data>
+  <data name="EdgeDetection_Threshold_Description" xml:space="preserve">
+    <value>Những thay đổi nhỏ hơn mức này không vẽ đường nào.</value>
+  </data>
+  <data name="EdgeDetection_Strength_Description" xml:space="preserve">
+    <value>Mức đậm của đường vẽ cho một thay đổi vượt ngưỡng. Ở 100%, đường đặc hoàn toàn khi thay đổi vượt ngưỡng 10 điểm; ở 50% là 20 điểm; ở 20% là 50 điểm.</value>
+  </data>
+  <data name="EdgeDetection_Original" xml:space="preserve">
+    <value>Bản gốc</value>
+  </data>
+  <data name="EdgeDetectionOriginal_Hidden" xml:space="preserve">
+    <value>Ẩn</value>
+  </data>
+  <data name="EdgeDetectionOriginal_Behind" xml:space="preserve">
+    <value>Phía sau</value>
+  </data>
+  <data name="EdgeDetectionOriginal_InFront" xml:space="preserve">
+    <value>Phía trước</value>
+  </data>
+  <data name="FlatShadow" xml:space="preserve">
+    <value>Bóng phẳng</value>
+  </data>
+  <data name="FlatShadow_Length" xml:space="preserve">
+    <value>Độ dài</value>
+  </data>
+  <data name="SKSLScriptEffect" xml:space="preserve">
+    <value>Script SKSL</value>
+  </data>
+  <data name="GLSLScriptEffect" xml:space="preserve">
+    <value>Script GLSL</value>
+  </data>
+  <data name="CSharpScriptEffect" xml:space="preserve">
+    <value>Script C#</value>
+  </data>
+  <data name="Gamma" xml:space="preserve">
+    <value>Gamma</value>
+  </data>
+  <data name="GeometryShape" xml:space="preserve">
+    <value>Hình học</value>
+  </data>
+  <data name="GeometryShapeNode" xml:space="preserve">
+    <value>Hình khối</value>
+  </data>
+  <data name="Geometry" xml:space="preserve">
+    <value>Hình học</value>
+  </data>
+  <data name="GeometryShape_Data" xml:space="preserve">
+    <value>Dữ liệu</value>
+  </data>
+  <data name="HighContrast" xml:space="preserve">
+    <value>Tương phản cao</value>
+  </data>
+  <data name="HighContrast_Contrast" xml:space="preserve">
+    <value>Độ tương phản</value>
+  </data>
+  <data name="HighContrast_Grayscale" xml:space="preserve">
+    <value>Thang xám</value>
+  </data>
+  <data name="HighContrast_InvertStyle" xml:space="preserve">
+    <value>Kiểu đảo màu</value>
+  </data>
+  <data name="HueRotate" xml:space="preserve">
+    <value>Xoay sắc độ</value>
+  </data>
+  <data name="InnerShadow" xml:space="preserve">
+    <value>Bóng trong</value>
+  </data>
+  <data name="Invert" xml:space="preserve">
+    <value>Đảo màu</value>
+  </data>
+  <data name="Invert_ExcludeAlphaChannel" xml:space="preserve">
+    <value>Loại trừ kênh alpha</value>
+  </data>
+  <data name="LayerEffect" xml:space="preserve">
+    <value>Lớp</value>
+  </data>
+  <data name="Lighting" xml:space="preserve">
+    <value>Chiếu sáng</value>
+  </data>
+  <data name="Lighting_Add" xml:space="preserve">
+    <value>Cộng</value>
+  </data>
+  <data name="Lighting_Multiply" xml:space="preserve">
+    <value>Nhân</value>
+  </data>
+  <data name="LumaColor" xml:space="preserve">
+    <value>Màu theo luma</value>
+  </data>
+  <data name="LutEffect" xml:space="preserve">
+    <value>LUT (tệp Cube)</value>
+  </data>
+  <data name="MatrixTransform" xml:space="preserve">
+    <value>Biến đổi ma trận</value>
+  </data>
+  <data name="MatrixTransform_Matrix" xml:space="preserve">
+    <value>Ma trận</value>
+  </data>
+  <data name="MosaicEffect" xml:space="preserve">
+    <value>Mosaic</value>
+  </data>
+  <data name="MosaicEffect_Origin" xml:space="preserve">
+    <value>Gốc</value>
+  </data>
+  <data name="MosaicEffect_TileSize" xml:space="preserve">
+    <value>Kích thước ô</value>
+  </data>
+  <data name="Negaposi" xml:space="preserve">
+    <value>Âm bản/dương bản</value>
+  </data>
+  <data name="Negaposi_Blue" xml:space="preserve">
+    <value>Xanh lam</value>
+  </data>
+  <data name="Negaposi_Green" xml:space="preserve">
+    <value>Xanh lục</value>
+  </data>
+  <data name="Negaposi_Red" xml:space="preserve">
+    <value>Đỏ</value>
+  </data>
+  <data name="ParticleEmitter" xml:space="preserve">
+    <value>Bộ phát hạt</value>
+  </data>
+  <data name="ParticleEmitter_AirResistance" xml:space="preserve">
+    <value>Lực cản không khí</value>
+  </data>
+  <data name="ParticleEmitter_AngularVelocity" xml:space="preserve">
+    <value>Vận tốc góc</value>
+  </data>
+  <data name="ParticleEmitter_EmissionGroup" xml:space="preserve">
+    <value>Phát</value>
+  </data>
+  <data name="ParticleEmitter_EmissionRate" xml:space="preserve">
+    <value>Tốc độ phát</value>
+  </data>
+  <data name="ParticleEmitter_EmitterGroup" xml:space="preserve">
+    <value>Bộ phát</value>
+  </data>
+  <data name="ParticleEmitter_EmitterHeight" xml:space="preserve">
+    <value>Chiều cao bộ phát</value>
+  </data>
+  <data name="ParticleEmitter_EmitterShape" xml:space="preserve">
+    <value>Hình dạng bộ phát</value>
+  </data>
+  <data name="ParticleEmitter_EmitterWidth" xml:space="preserve">
+    <value>Chiều rộng bộ phát</value>
+  </data>
+  <data name="ParticleEmitter_EmitterSize" xml:space="preserve">
+    <value>Kích thước bộ phát</value>
+  </data>
+  <data name="ParticleEmitter_EndColor" xml:space="preserve">
+    <value>Màu cuối</value>
+  </data>
+  <data name="ParticleEmitter_EndOpacityMultiplier" xml:space="preserve">
+    <value>Hệ số độ mờ đục cuối</value>
+  </data>
+  <data name="ParticleEmitter_EndSizeMultiplier" xml:space="preserve">
+    <value>Hệ số kích thước cuối</value>
+  </data>
+  <data name="ParticleEmitter_Gravity" xml:space="preserve">
+    <value>Trọng lực</value>
+  </data>
+  <data name="ParticleEmitter_InitialRotation" xml:space="preserve">
+    <value>Góc xoay ban đầu</value>
+  </data>
+  <data name="ParticleEmitter_InitialRotationRandom" xml:space="preserve">
+    <value>Ngẫu nhiên góc xoay ban đầu</value>
+  </data>
+  <data name="ParticleEmitter_Lifetime" xml:space="preserve">
+    <value>Tuổi thọ</value>
+  </data>
+  <data name="ParticleEmitter_LifetimeRandom" xml:space="preserve">
+    <value>Ngẫu nhiên tuổi thọ</value>
+  </data>
+  <data name="ParticleEmitter_MaxParticles" xml:space="preserve">
+    <value>Số hạt tối đa</value>
+  </data>
+  <data name="ParticleEmitter_OverLifeGroup" xml:space="preserve">
+    <value>Theo tuổi thọ</value>
+  </data>
+  <data name="ParticleEmitter_ParticleDrawable" xml:space="preserve">
+    <value>Drawable của hạt</value>
+  </data>
+  <data name="ParticleEmitter_ParticleOpacity" xml:space="preserve">
+    <value>Độ mờ đục của hạt</value>
+  </data>
+  <data name="ParticleEmitter_ParticleSize" xml:space="preserve">
+    <value>Kích thước hạt</value>
+  </data>
+  <data name="ParticleEmitter_PhysicsGroup" xml:space="preserve">
+    <value>Vật lý</value>
+  </data>
+  <data name="ParticleEmitter_PrewarmDuration" xml:space="preserve">
+    <value>Thời lượng khởi động trước</value>
+  </data>
+  <data name="ParticleEmitter_Seed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="ParticleEmitter_SizeRandom" xml:space="preserve">
+    <value>Ngẫu nhiên kích thước</value>
+  </data>
+  <data name="ParticleEmitter_SpeedRandom" xml:space="preserve">
+    <value>Ngẫu nhiên tốc độ</value>
+  </data>
+  <data name="ParticleEmitter_Spread" xml:space="preserve">
+    <value>Độ tỏa</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceScale" xml:space="preserve">
+    <value>Tỷ lệ nhiễu loạn</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceSpeed" xml:space="preserve">
+    <value>Tốc độ nhiễu loạn</value>
+  </data>
+  <data name="ParticleEmitter_TurbulenceStrength" xml:space="preserve">
+    <value>Cường độ nhiễu loạn</value>
+  </data>
+  <data name="ParticleEmitter_UseEndColor" xml:space="preserve">
+    <value>Dùng màu cuối</value>
+  </data>
+  <data name="ParticleEmitter_VelocityGroup" xml:space="preserve">
+    <value>Vận tốc</value>
+  </data>
+  <data name="ParticleEmitter_VisualGroup" xml:space="preserve">
+    <value>Hiển thị</value>
+  </data>
+  <data name="PartsSplitEffect" xml:space="preserve">
+    <value>Tách theo phần</value>
+  </data>
+  <data name="PathFollowEffect" xml:space="preserve">
+    <value>Bám theo đường dẫn</value>
+  </data>
+  <data name="PathFollowEffect_FollowRotation" xml:space="preserve">
+    <value>Xoay theo</value>
+  </data>
+  <data name="PathFollowEffect_Geometry" xml:space="preserve">
+    <value>Hình học</value>
+  </data>
+  <data name="PathFollowEffect_Progress" xml:space="preserve">
+    <value>Tiến độ</value>
+  </data>
+  <data name="RectShape" xml:space="preserve">
+    <value>Hình chữ nhật</value>
+  </data>
+  <data name="Rotation3DTransform" xml:space="preserve">
+    <value>Xoay 3D</value>
+  </data>
+  <data name="Rotation3DTransform_CenterZ" xml:space="preserve">
+    <value>Tâm Z</value>
+  </data>
+  <data name="Rotation3DTransform_RotationX" xml:space="preserve">
+    <value>Xoay X</value>
+  </data>
+  <data name="Rotation3DTransform_RotationY" xml:space="preserve">
+    <value>Xoay Y</value>
+  </data>
+  <data name="Rotation3DTransform_RotationZ" xml:space="preserve">
+    <value>Xoay Z</value>
+  </data>
+  <data name="RoundedRectShape" xml:space="preserve">
+    <value>Hình chữ nhật bo góc</value>
+  </data>
+  <data name="RoundedRectShape_CornerRadius" xml:space="preserve">
+    <value>Bán kính góc</value>
+  </data>
+  <data name="Saturate" xml:space="preserve">
+    <value>Bão hòa</value>
+  </data>
+  <data name="ScaleTransform_ScaleX" xml:space="preserve">
+    <value>Tỷ lệ X</value>
+  </data>
+  <data name="ScaleTransform_ScaleY" xml:space="preserve">
+    <value>Tỷ lệ Y</value>
+  </data>
+  <data name="ScaleTransform_ScaleXY" xml:space="preserve">
+    <value>Tỷ lệ XY</value>
+  </data>
+  <data name="ShakeEffect" xml:space="preserve">
+    <value>Rung</value>
+  </data>
+  <data name="ShakeEffect_StrengthX" xml:space="preserve">
+    <value>Cường độ X</value>
+  </data>
+  <data name="ShakeEffect_StrengthY" xml:space="preserve">
+    <value>Cường độ Y</value>
+  </data>
+  <data name="Fill" xml:space="preserve">
+    <value>Tô màu</value>
+  </data>
+  <data name="SkewTransform" xml:space="preserve">
+    <value>Nghiêng</value>
+  </data>
+  <data name="SkewTransform_SkewX" xml:space="preserve">
+    <value>Nghiêng X</value>
+  </data>
+  <data name="SkewTransform_SkewY" xml:space="preserve">
+    <value>Nghiêng Y</value>
+  </data>
+  <data name="SourceBackdrop" xml:space="preserve">
+    <value>Backdrop</value>
+  </data>
+  <data name="SourceBackdrop_Clear" xml:space="preserve">
+    <value>Xóa bộ đệm</value>
+  </data>
+  <data name="SourceImage" xml:space="preserve">
+    <value>Hình ảnh</value>
+  </data>
+  <data name="SourceVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="SourceVideo_IsLoop" xml:space="preserve">
+    <value>Lặp</value>
+  </data>
+  <data name="SourceVideo_Deinterlace" xml:space="preserve">
+    <value>Khử xen kẽ</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceFieldOrder" xml:space="preserve">
+    <value>Thứ tự trường</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceMethod" xml:space="preserve">
+    <value>Phương pháp</value>
+  </data>
+  <data name="SourceVideo_DeinterlaceFrameRate" xml:space="preserve">
+    <value>Tốc độ khung hình</value>
+  </data>
+  <data name="VideoDeinterlace_Off" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="VideoDeinterlace_Auto" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="VideoDeinterlace_On" xml:space="preserve">
+    <value>Bật</value>
+  </data>
+  <data name="VideoDeinterlace_TopFieldFirst" xml:space="preserve">
+    <value>Trường trên trước (TFF)</value>
+  </data>
+  <data name="VideoDeinterlace_BottomFieldFirst" xml:space="preserve">
+    <value>Trường dưới trước (BFF)</value>
+  </data>
+  <data name="VideoDeinterlace_Bwdif" xml:space="preserve">
+    <value>BWDIF</value>
+  </data>
+  <data name="VideoDeinterlace_Yadif" xml:space="preserve">
+    <value>YADIF</value>
+  </data>
+  <data name="VideoDeinterlace_Frame" xml:space="preserve">
+    <value>Khung hình (1×)</value>
+  </data>
+  <data name="VideoDeinterlace_Field" xml:space="preserve">
+    <value>Trường (2×)</value>
+  </data>
+  <data name="VideoDeinterlace_Progressive" xml:space="preserve">
+    <value>Quét liên tục</value>
+  </data>
+  <data name="VideoDeinterlace_Mixed" xml:space="preserve">
+    <value>Quét hỗn hợp</value>
+  </data>
+  <data name="VideoDeinterlace_ProgressiveNoProcessing" xml:space="preserve">
+    <value>Quét liên tục · Không cần khử xen kẽ</value>
+  </data>
+  <data name="VideoDeinterlace_Automatic" xml:space="preserve">
+    <value>Đang kiểm tra từng khung hình</value>
+  </data>
+  <data name="VideoDeinterlace_Applied" xml:space="preserve">
+    <value>Đã áp dụng khử xen kẽ</value>
+  </data>
+  <data name="VideoDeinterlace_Unsupported" xml:space="preserve">
+    <value>Bộ giải mã không hỗ trợ khử xen kẽ</value>
+  </data>
+  <data name="SourceVideo_TransferInterpretation" xml:space="preserve">
+    <value>Đường cong truyền</value>
+  </data>
+  <data name="VideoTransfer_Auto" xml:space="preserve">
+    <value>Tự động (theo thẻ)</value>
+  </data>
+  <data name="VideoTransfer_QuickTime" xml:space="preserve">
+    <value>QuickTime</value>
+  </data>
+  <data name="VideoTransfer_Bt1886" xml:space="preserve">
+    <value>BT.1886</value>
+  </data>
+  <data name="VideoTransfer_Srgb" xml:space="preserve">
+    <value>sRGB</value>
+  </data>
+  <data name="VideoTransfer_Bt709Scene" xml:space="preserve">
+    <value>BT.709 (cảnh)</value>
+  </data>
+  <data name="SourceVideo_OffsetPosition" xml:space="preserve">
+    <value>Độ lệch vị trí</value>
+  </data>
+  <data name="SplitEffect" xml:space="preserve">
+    <value>Chia đều</value>
+  </data>
+  <data name="SplitEffect_HorizontalDivisions" xml:space="preserve">
+    <value>Số phần chia ngang</value>
+  </data>
+  <data name="SplitEffect_HorizontalSpacing" xml:space="preserve">
+    <value>Khoảng cách ngang</value>
+  </data>
+  <data name="SplitEffect_VerticalDivisions" xml:space="preserve">
+    <value>Số phần chia dọc</value>
+  </data>
+  <data name="SplitEffect_VerticalSpacing" xml:space="preserve">
+    <value>Khoảng cách dọc</value>
+  </data>
+  <data name="RepeatEffect" xml:space="preserve">
+    <value>Lặp lại</value>
+  </data>
+  <data name="RepeatEffect_Columns" xml:space="preserve">
+    <value>Số cột</value>
+  </data>
+  <data name="RepeatEffect_Rows" xml:space="preserve">
+    <value>Số hàng</value>
+  </data>
+  <data name="RepeatEffect_Spacing" xml:space="preserve">
+    <value>Khoảng cách</value>
+  </data>
+  <data name="RepeatEffect_Spacing_Description" xml:space="preserve">
+    <value>Khoảng hở giữa các bản sao. Ở 0, chúng chạm nhau.</value>
+  </data>
+  <data name="RepeatEffect_Offset_Description" xml:space="preserve">
+    <value>Dịch các bản sao bên trong lưới. Bản sao ra khỏi một đầu sẽ quay lại ở đầu kia, nên tạo hoạt ảnh cho giá trị này sẽ cuộn không ngừng.</value>
+  </data>
+  <data name="RepeatEffect_Mirror" xml:space="preserve">
+    <value>Phản chiếu</value>
+  </data>
+  <data name="RepeatEffectMirror_None" xml:space="preserve">
+    <value>Không có</value>
+  </data>
+  <data name="RepeatEffectMirror_Columns" xml:space="preserve">
+    <value>Cách một cột</value>
+  </data>
+  <data name="RepeatEffectMirror_Rows" xml:space="preserve">
+    <value>Cách một hàng</value>
+  </data>
+  <data name="RepeatEffectMirror_Both" xml:space="preserve">
+    <value>Cả hai</value>
+  </data>
+  <data name="TextAlignment_Center" xml:space="preserve">
+    <value>Căn giữa</value>
+  </data>
+  <data name="TextAlignment_Left" xml:space="preserve">
+    <value>Căn trái</value>
+  </data>
+  <data name="TextAlignment_Right" xml:space="preserve">
+    <value>Căn phải</value>
+  </data>
+  <data name="TextBlock" xml:space="preserve">
+    <value>Văn bản</value>
+  </data>
+  <data name="TextBlock_FontFamily" xml:space="preserve">
+    <value>Họ phông chữ</value>
+  </data>
+  <data name="TextBlock_FontStyle" xml:space="preserve">
+    <value>Kiểu phông chữ</value>
+  </data>
+  <data name="TextBlock_FontWeight" xml:space="preserve">
+    <value>Độ đậm phông chữ</value>
+  </data>
+  <data name="TextBlock_Size" xml:space="preserve">
+    <value>Kích thước</value>
+  </data>
+  <data name="TextBlock_Spacing" xml:space="preserve">
+    <value>Khoảng cách ký tự</value>
+  </data>
+  <data name="TextBlock_SplitByCharacters" xml:space="preserve">
+    <value>Tách theo ký tự</value>
+  </data>
+  <data name="TextBlock_Text" xml:space="preserve">
+    <value>Văn bản</value>
+  </data>
+  <data name="TextBlock_TextAlignment" xml:space="preserve">
+    <value>Căn lề văn bản</value>
+  </data>
+  <data name="Threshold" xml:space="preserve">
+    <value>Ngưỡng</value>
+  </data>
+  <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
+    <value>Chế độ nội suy bitmap</value>
+  </data>
+  <data name="TranslateTransform" xml:space="preserve">
+    <value>Dịch chuyển</value>
+  </data>
+  <data name="TranslateTransform_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="TranslateTransform_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="ArcSegment" xml:space="preserve">
+    <value>Cung elip</value>
+  </data>
+  <data name="ArcSegment_IsLargeArc" xml:space="preserve">
+    <value>Là cung lớn</value>
+  </data>
+  <data name="ArcSegment_Point" xml:space="preserve">
+    <value>Điểm</value>
+  </data>
+  <data name="ArcSegment_RotationAngle" xml:space="preserve">
+    <value>Góc xoay</value>
+  </data>
+  <data name="ArcSegment_SweepClockwise" xml:space="preserve">
+    <value>Quét theo chiều kim đồng hồ</value>
+  </data>
+  <data name="BasicMaterial" xml:space="preserve">
+    <value>Vật liệu cơ bản</value>
+  </data>
+  <data name="BasicMaterial_AmbientColor" xml:space="preserve">
+    <value>Màu môi trường</value>
+  </data>
+  <data name="BasicMaterial_DiffuseColor" xml:space="preserve">
+    <value>Màu khuếch tán</value>
+  </data>
+  <data name="BasicMaterial_DiffuseMap" xml:space="preserve">
+    <value>Bản đồ khuếch tán</value>
+  </data>
+  <data name="BasicMaterial_Shininess" xml:space="preserve">
+    <value>Độ bóng</value>
+  </data>
+  <data name="BasicMaterial_SpecularColor" xml:space="preserve">
+    <value>Màu phản chiếu</value>
+  </data>
+  <data name="Camera3D_FarPlane" xml:space="preserve">
+    <value>Mặt phẳng xa</value>
+  </data>
+  <data name="Camera3D_NearPlane" xml:space="preserve">
+    <value>Mặt phẳng gần</value>
+  </data>
+  <data name="Camera3D_Up" xml:space="preserve">
+    <value>Hướng lên</value>
+  </data>
+  <data name="ConicGradientBrush" xml:space="preserve">
+    <value>Gradient hình nón</value>
+  </data>
+  <data name="ConicGradientBrush_Center" xml:space="preserve">
+    <value>Tâm</value>
+  </data>
+  <data name="ConicSegment" xml:space="preserve">
+    <value>Conic</value>
+  </data>
+  <data name="ConicSegment_ControlPoint" xml:space="preserve">
+    <value>Điểm điều khiển</value>
+  </data>
+  <data name="ConicSegment_Weight" xml:space="preserve">
+    <value>Trọng số</value>
+  </data>
+  <data name="Cube3D" xml:space="preserve">
+    <value>Khối lập phương</value>
+  </data>
+  <data name="CubeMesh" xml:space="preserve">
+    <value>Lưới khối lập phương</value>
+  </data>
+  <data name="CubicBezierSegment" xml:space="preserve">
+    <value>Đường cong Bezier bậc ba</value>
+  </data>
+  <data name="CubicBezierSegment_ControlPoint1" xml:space="preserve">
+    <value>Điểm điều khiển 1</value>
+  </data>
+  <data name="CubicBezierSegment_ControlPoint2" xml:space="preserve">
+    <value>Điểm điều khiển 2</value>
+  </data>
+  <data name="DirectionalLight3D" xml:space="preserve">
+    <value>Ánh sáng định hướng</value>
+  </data>
+  <data name="DirectionalLight3D_ShadowDistance" xml:space="preserve">
+    <value>Khoảng cách bóng</value>
+  </data>
+  <data name="DirectionalLight3D_ShadowMapSize" xml:space="preserve">
+    <value>Kích thước bản đồ bóng</value>
+  </data>
+  <data name="DrawableTextureSource" xml:space="preserve">
+    <value>Texture từ drawable</value>
+  </data>
+  <data name="DrawableTextureSource_TextureHeight" xml:space="preserve">
+    <value>Chiều cao texture</value>
+  </data>
+  <data name="DrawableTextureSource_TextureWidth" xml:space="preserve">
+    <value>Chiều rộng texture</value>
+  </data>
+  <data name="DrawableTextureSource_TextureSize" xml:space="preserve">
+    <value>Kích thước texture</value>
+  </data>
+  <data name="EllipseGeometry" xml:space="preserve">
+    <value>Elip</value>
+  </data>
+  <data name="Geometry_FillType" xml:space="preserve">
+    <value>Kiểu tô</value>
+  </data>
+  <data name="GradientBrush_GradientStops" xml:space="preserve">
+    <value>Điểm dừng</value>
+  </data>
+  <data name="GradientBrush_SpreadMethod" xml:space="preserve">
+    <value>Cách lan rộng</value>
+  </data>
+  <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
+    <value>Nội suy</value>
+  </data>
+  <data name="GradientBrush_InterpolatePremultiplied" xml:space="preserve">
+    <value>Nội suy premultiplied</value>
+  </data>
+  <data name="GradientInterpolationSpace_LinearSrgb" xml:space="preserve">
+    <value>sRGB tuyến tính</value>
+  </data>
+  <data name="GradientInterpolationSpace_Srgb" xml:space="preserve">
+    <value>sRGB</value>
+  </data>
+  <data name="GradientInterpolationSpace_Oklab" xml:space="preserve">
+    <value>OKLab</value>
+  </data>
+  <data name="Children" xml:space="preserve">
+    <value>Phần tử con</value>
+  </data>
+  <data name="ImageTextureSource" xml:space="preserve">
+    <value>Texture hình ảnh</value>
+  </data>
+  <data name="Light3D_CastsShadow" xml:space="preserve">
+    <value>Đổ bóng</value>
+  </data>
+  <data name="Light3D_Intensity" xml:space="preserve">
+    <value>Cường độ</value>
+  </data>
+  <data name="Light3D_ShadowBias" xml:space="preserve">
+    <value>Độ lệch bóng</value>
+  </data>
+  <data name="Light3D_ShadowNormalBias" xml:space="preserve">
+    <value>Độ lệch pháp tuyến bóng</value>
+  </data>
+  <data name="Light3D_ShadowStrength" xml:space="preserve">
+    <value>Độ đậm bóng</value>
+  </data>
+  <data name="LineSegment" xml:space="preserve">
+    <value>Đường thẳng</value>
+  </data>
+  <data name="LineSegment_Point" xml:space="preserve">
+    <value>Điểm</value>
+  </data>
+  <data name="LinearGradientBrush" xml:space="preserve">
+    <value>Gradient tuyến tính</value>
+  </data>
+  <data name="LinearGradientBrush_StartPoint" xml:space="preserve">
+    <value>Điểm bắt đầu</value>
+  </data>
+  <data name="MeshObject3D" xml:space="preserve">
+    <value>Đối tượng lưới</value>
+  </data>
+  <data name="MeshObject3D_Mesh" xml:space="preserve">
+    <value>Lưới</value>
+  </data>
+  <data name="Model3D" xml:space="preserve">
+    <value>Mô hình</value>
+  </data>
+  <data name="ModelMesh" xml:space="preserve">
+    <value>Lưới mô hình</value>
+  </data>
+  <data name="ModelMesh_Indices" xml:space="preserve">
+    <value>Chỉ số</value>
+  </data>
+  <data name="ModelMesh_Vertices" xml:space="preserve">
+    <value>Đỉnh</value>
+  </data>
+  <data name="Object3D_CastShadows" xml:space="preserve">
+    <value>Đổ bóng</value>
+  </data>
+  <data name="Object3D_Material" xml:space="preserve">
+    <value>Vật liệu</value>
+  </data>
+  <data name="Object3D_ReceiveShadows" xml:space="preserve">
+    <value>Nhận bóng</value>
+  </data>
+  <data name="OrthographicCamera" xml:space="preserve">
+    <value>Camera trực giao</value>
+  </data>
+  <data name="PBRMaterial" xml:space="preserve">
+    <value>Vật liệu PBR</value>
+  </data>
+  <data name="PBRMaterial_AOMap" xml:space="preserve">
+    <value>Bản đồ AO</value>
+  </data>
+  <data name="PBRMaterial_Albedo" xml:space="preserve">
+    <value>Albedo</value>
+  </data>
+  <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
+    <value>Bản đồ albedo</value>
+  </data>
+  <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
+    <value>Che khuất môi trường</value>
+  </data>
+  <data name="PBRMaterial_Emissive" xml:space="preserve">
+    <value>Phát sáng</value>
+  </data>
+  <data name="PBRMaterial_EmissiveIntensity" xml:space="preserve">
+    <value>Cường độ phát sáng</value>
+  </data>
+  <data name="PBRMaterial_EmissiveMap" xml:space="preserve">
+    <value>Bản đồ phát sáng</value>
+  </data>
+  <data name="PBRMaterial_Metallic" xml:space="preserve">
+    <value>Kim loại</value>
+  </data>
+  <data name="PBRMaterial_MetallicRoughnessMap" xml:space="preserve">
+    <value>Bản đồ kim loại/độ nhám</value>
+  </data>
+  <data name="PBRMaterial_NormalMap" xml:space="preserve">
+    <value>Bản đồ pháp tuyến</value>
+  </data>
+  <data name="PBRMaterial_NormalMapStrength" xml:space="preserve">
+    <value>Cường độ bản đồ pháp tuyến</value>
+  </data>
+  <data name="PBRMaterial_Roughness" xml:space="preserve">
+    <value>Độ nhám</value>
+  </data>
+  <data name="PathFigure" xml:space="preserve">
+    <value>Hình</value>
+  </data>
+  <data name="PathFigure_IsClosed" xml:space="preserve">
+    <value>Đóng kín</value>
+  </data>
+  <data name="PathFigure_StartPoint" xml:space="preserve">
+    <value>Điểm bắt đầu</value>
+  </data>
+  <data name="PathGeometry" xml:space="preserve">
+    <value>Hình học</value>
+  </data>
+  <data name="Pen_DashArray" xml:space="preserve">
+    <value>Nét gạch và khoảng trống</value>
+  </data>
+  <data name="Pen_DashOffset" xml:space="preserve">
+    <value>Độ lệch nét đứt</value>
+  </data>
+  <data name="Pen_MiterLimit" xml:space="preserve">
+    <value>Giới hạn góc nhọn</value>
+  </data>
+  <data name="Pen_StrokeAlignment" xml:space="preserve">
+    <value>Vị trí</value>
+  </data>
+  <data name="Pen_StrokeOrder" xml:space="preserve">
+    <value>Thứ tự nét viền</value>
+  </data>
+  <data name="Pen_StrokeCap" xml:space="preserve">
+    <value>Kiểu đầu nét</value>
+  </data>
+  <data name="Pen_StrokeJoin" xml:space="preserve">
+    <value>Kiểu nối nét</value>
+  </data>
+  <data name="Pen_Thickness" xml:space="preserve">
+    <value>Độ dày</value>
+  </data>
+  <data name="Pen_TrimEnd" xml:space="preserve">
+    <value>Cắt cuối</value>
+  </data>
+  <data name="Pen_TrimOffset" xml:space="preserve">
+    <value>Độ lệch cắt</value>
+  </data>
+  <data name="Pen_TrimStart" xml:space="preserve">
+    <value>Cắt đầu</value>
+  </data>
+  <data name="Pen_Offset" xml:space="preserve">
+    <value>Độ lệch</value>
+  </data>
+  <data name="PerlinNoiseBrush" xml:space="preserve">
+    <value>Nhiễu Perlin</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
+    <value>Tần số cơ sở X</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
+    <value>Tần số cơ sở Y</value>
+  </data>
+  <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
+    <value>Tần số cơ sở</value>
+  </data>
+  <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
+    <value>Octave</value>
+  </data>
+  <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
+    <value>Loại nhiễu</value>
+  </data>
+  <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="PerspectiveCamera" xml:space="preserve">
+    <value>Camera phối cảnh</value>
+  </data>
+  <data name="PerspectiveCamera_FieldOfView" xml:space="preserve">
+    <value>Trường nhìn</value>
+  </data>
+  <data name="Plane3D" xml:space="preserve">
+    <value>Mặt phẳng</value>
+  </data>
+  <data name="Plane3D_HeightSegments" xml:space="preserve">
+    <value>Số đoạn theo chiều cao</value>
+  </data>
+  <data name="Plane3D_WidthSegments" xml:space="preserve">
+    <value>Số đoạn theo chiều rộng</value>
+  </data>
+  <data name="PlaneMesh" xml:space="preserve">
+    <value>Lưới mặt phẳng</value>
+  </data>
+  <data name="PlaneMesh_HeightSegments" xml:space="preserve">
+    <value>Số đoạn theo chiều cao</value>
+  </data>
+  <data name="PlaneMesh_WidthSegments" xml:space="preserve">
+    <value>Số đoạn theo chiều rộng</value>
+  </data>
+  <data name="PointLight3D" xml:space="preserve">
+    <value>Ánh sáng điểm</value>
+  </data>
+  <data name="PointLight3D_ConstantAttenuation" xml:space="preserve">
+    <value>Suy giảm không đổi</value>
+  </data>
+  <data name="PointLight3D_LinearAttenuation" xml:space="preserve">
+    <value>Suy giảm tuyến tính</value>
+  </data>
+  <data name="PointLight3D_QuadraticAttenuation" xml:space="preserve">
+    <value>Suy giảm bậc hai</value>
+  </data>
+  <data name="PointLight3D_Range" xml:space="preserve">
+    <value>Phạm vi</value>
+  </data>
+  <data name="QuadraticBezierSegment" xml:space="preserve">
+    <value>Đường cong Bezier bậc hai</value>
+  </data>
+  <data name="QuadraticBezierSegment_ControlPoint" xml:space="preserve">
+    <value>Điểm điều khiển</value>
+  </data>
+  <data name="RadialGradientBrush" xml:space="preserve">
+    <value>Gradient hướng tâm</value>
+  </data>
+  <data name="RadialGradientBrush_Center" xml:space="preserve">
+    <value>Tâm</value>
+  </data>
+  <data name="RadialGradientBrush_GradientOrigin" xml:space="preserve">
+    <value>Gốc gradient</value>
+  </data>
+  <data name="RectGeometry" xml:space="preserve">
+    <value>Hình chữ nhật</value>
+  </data>
+  <data name="RoundedRectGeometry" xml:space="preserve">
+    <value>Hình chữ nhật bo góc</value>
+  </data>
+  <data name="RoundedRectGeometry_CornerRadius" xml:space="preserve">
+    <value>Bán kính góc</value>
+  </data>
+  <data name="Scene3D" xml:space="preserve">
+    <value>Cảnh 3D</value>
+  </data>
+  <data name="LibraryGroup3D" xml:space="preserve">
+    <value>3D (Thử nghiệm)</value>
+  </data>
+  <data name="Scene3D_AmbientColor" xml:space="preserve">
+    <value>Màu môi trường</value>
+  </data>
+  <data name="Scene3D_AmbientIntensity" xml:space="preserve">
+    <value>Cường độ môi trường</value>
+  </data>
+  <data name="Scene3D_BackgroundColor" xml:space="preserve">
+    <value>Màu nền</value>
+  </data>
+  <data name="Scene3D_Skybox" xml:space="preserve">
+    <value>Skybox</value>
+  </data>
+  <data name="Skybox3D_Tint" xml:space="preserve">
+    <value>Sắc thái</value>
+  </data>
+  <data name="Skybox3D_Intensity" xml:space="preserve">
+    <value>Cường độ</value>
+  </data>
+  <data name="EquirectangularSkybox" xml:space="preserve">
+    <value>Skybox equirectangular</value>
+  </data>
+  <data name="EquirectangularSkybox_Texture" xml:space="preserve">
+    <value>Texture toàn cảnh</value>
+  </data>
+  <data name="CubemapSkybox" xml:space="preserve">
+    <value>Skybox cubemap</value>
+  </data>
+  <data name="CubemapSkybox_PositiveX" xml:space="preserve">
+    <value>Mặt +X</value>
+  </data>
+  <data name="CubemapSkybox_NegativeX" xml:space="preserve">
+    <value>Mặt −X</value>
+  </data>
+  <data name="CubemapSkybox_PositiveY" xml:space="preserve">
+    <value>Mặt +Y</value>
+  </data>
+  <data name="CubemapSkybox_NegativeY" xml:space="preserve">
+    <value>Mặt −Y</value>
+  </data>
+  <data name="CubemapSkybox_PositiveZ" xml:space="preserve">
+    <value>Mặt +Z</value>
+  </data>
+  <data name="CubemapSkybox_NegativeZ" xml:space="preserve">
+    <value>Mặt −Z</value>
+  </data>
+  <data name="ProceduralSkybox" xml:space="preserve">
+    <value>Skybox thủ tục</value>
+  </data>
+  <data name="ProceduralSkybox_SkyColor" xml:space="preserve">
+    <value>Màu bầu trời</value>
+  </data>
+  <data name="ProceduralSkybox_HorizonColor" xml:space="preserve">
+    <value>Màu đường chân trời</value>
+  </data>
+  <data name="ProceduralSkybox_GroundColor" xml:space="preserve">
+    <value>Màu mặt đất</value>
+  </data>
+  <data name="ProceduralSkybox_HorizonExponent" xml:space="preserve">
+    <value>Số mũ đường chân trời</value>
+  </data>
+  <data name="ProceduralSkybox_SunDirection" xml:space="preserve">
+    <value>Hướng mặt trời</value>
+  </data>
+  <data name="ProceduralSkybox_SunColor" xml:space="preserve">
+    <value>Màu mặt trời</value>
+  </data>
+  <data name="ProceduralSkybox_SunSize" xml:space="preserve">
+    <value>Bán kính góc mặt trời</value>
+  </data>
+  <data name="ProceduralSkybox_SunIntensity" xml:space="preserve">
+    <value>Cường độ mặt trời</value>
+  </data>
+  <data name="Scene3D_Camera" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="Scene3D_Lights" xml:space="preserve">
+    <value>Ánh sáng</value>
+  </data>
+  <data name="Scene3D_Objects" xml:space="preserve">
+    <value>Đối tượng</value>
+  </data>
+  <data name="Scene3D_RenderHeight" xml:space="preserve">
+    <value>Chiều cao kết xuất</value>
+  </data>
+  <data name="Scene3D_RenderWidth" xml:space="preserve">
+    <value>Chiều rộng kết xuất</value>
+  </data>
+  <data name="Scene3D_RenderSize" xml:space="preserve">
+    <value>Kích thước kết xuất</value>
+  </data>
+  <data name="Scene3D_AntiAliasing" xml:space="preserve">
+    <value>Khử răng cưa</value>
+  </data>
+  <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
+    <value>Làm mượt cạnh của các đối tượng 3D. Càng nhiều mẫu thì càng mượt nhưng tốn nhiều bộ nhớ GPU và thời gian hơn.</value>
+  </data>
+  <data name="AntiAliasingMode_Off" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa2x" xml:space="preserve">
+    <value>2x</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa4x" xml:space="preserve">
+    <value>4x</value>
+  </data>
+  <data name="AntiAliasingMode_Msaa8x" xml:space="preserve">
+    <value>8x</value>
+  </data>
+  <data name="SolidColorBrush" xml:space="preserve">
+    <value>Màu đặc</value>
+  </data>
+  <data name="Sphere3D" xml:space="preserve">
+    <value>Hình cầu</value>
+  </data>
+  <data name="Sphere3D_Rings" xml:space="preserve">
+    <value>Số vòng</value>
+  </data>
+  <data name="Sphere3D_Segments" xml:space="preserve">
+    <value>Số đoạn</value>
+  </data>
+  <data name="SphereMesh" xml:space="preserve">
+    <value>Lưới hình cầu</value>
+  </data>
+  <data name="SphereMesh_Rings" xml:space="preserve">
+    <value>Số vòng</value>
+  </data>
+  <data name="SphereMesh_Segments" xml:space="preserve">
+    <value>Số đoạn</value>
+  </data>
+  <data name="Cylinder3D" xml:space="preserve">
+    <value>Hình trụ</value>
+  </data>
+  <data name="CylinderMesh" xml:space="preserve">
+    <value>Lưới hình trụ</value>
+  </data>
+  <data name="Cone3D" xml:space="preserve">
+    <value>Hình nón</value>
+  </data>
+  <data name="ConeMesh" xml:space="preserve">
+    <value>Lưới hình nón</value>
+  </data>
+  <data name="Torus3D" xml:space="preserve">
+    <value>Hình xuyến</value>
+  </data>
+  <data name="TorusMesh" xml:space="preserve">
+    <value>Lưới hình xuyến</value>
+  </data>
+  <data name="Capsule3D" xml:space="preserve">
+    <value>Hình viên nang</value>
+  </data>
+  <data name="CapsuleMesh" xml:space="preserve">
+    <value>Lưới hình viên nang</value>
+  </data>
+  <data name="SpotLight3D" xml:space="preserve">
+    <value>Đèn rọi</value>
+  </data>
+  <data name="SpotLight3D_ConstantAttenuation" xml:space="preserve">
+    <value>Suy giảm không đổi</value>
+  </data>
+  <data name="SpotLight3D_InnerConeAngle" xml:space="preserve">
+    <value>Góc nón trong</value>
+  </data>
+  <data name="SpotLight3D_LinearAttenuation" xml:space="preserve">
+    <value>Suy giảm tuyến tính</value>
+  </data>
+  <data name="SpotLight3D_OuterConeAngle" xml:space="preserve">
+    <value>Góc nón ngoài</value>
+  </data>
+  <data name="SpotLight3D_QuadraticAttenuation" xml:space="preserve">
+    <value>Suy giảm bậc hai</value>
+  </data>
+  <data name="SpotLight3D_Range" xml:space="preserve">
+    <value>Phạm vi</value>
+  </data>
+  <data name="StrokeAlignment_Center" xml:space="preserve">
+    <value>Giữa</value>
+  </data>
+  <data name="StrokeAlignment_Inside" xml:space="preserve">
+    <value>Bên trong</value>
+  </data>
+  <data name="StrokeAlignment_Outside" xml:space="preserve">
+    <value>Bên ngoài</value>
+  </data>
+  <data name="StrokeOrder_AboveFill" xml:space="preserve">
+    <value>Trên phần tô</value>
+  </data>
+  <data name="StrokeOrder_BelowFill" xml:space="preserve">
+    <value>Dưới phần tô</value>
+  </data>
+  <data name="StrokeCap_Flat" xml:space="preserve">
+    <value>Phẳng</value>
+  </data>
+  <data name="StrokeCap_Round" xml:space="preserve">
+    <value>Tròn</value>
+  </data>
+  <data name="StrokeCap_Square" xml:space="preserve">
+    <value>Vuông</value>
+  </data>
+  <data name="StrokeJoin_Bevel" xml:space="preserve">
+    <value>Nối vát</value>
+  </data>
+  <data name="StrokeJoin_Miter" xml:space="preserve">
+    <value>Nối nhọn</value>
+  </data>
+  <data name="StrokeJoin_Round" xml:space="preserve">
+    <value>Nối tròn</value>
+  </data>
+  <data name="TileBrush_AlignmentX" xml:space="preserve">
+    <value>Căn chỉnh X</value>
+  </data>
+  <data name="TileBrush_AlignmentY" xml:space="preserve">
+    <value>Căn chỉnh Y</value>
+  </data>
+  <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
+    <value>Chế độ nội suy bitmap</value>
+  </data>
+  <data name="TileBrush_SourceRect" xml:space="preserve">
+    <value>Nguồn</value>
+  </data>
+  <data name="TileBrush_DestinationRect" xml:space="preserve">
+    <value>Đích</value>
+  </data>
+  <data name="TileBrush_Stretch" xml:space="preserve">
+    <value>Giãn</value>
+  </data>
+  <data name="TileBrush_TileMode" xml:space="preserve">
+    <value>Chế độ lát</value>
+  </data>
+  <data name="TransparentMaterial" xml:space="preserve">
+    <value>Vật liệu trong suốt</value>
+  </data>
+  <data name="TransparentMaterial_ColorMap" xml:space="preserve">
+    <value>Bản đồ màu</value>
+  </data>
+  <data name="TransparentMaterial_IndexOfRefraction" xml:space="preserve">
+    <value>Chiết suất</value>
+  </data>
+  <data name="TransparentMaterial_Roughness" xml:space="preserve">
+    <value>Độ nhám</value>
+  </data>
+  <data name="UnlitMaterial" xml:space="preserve">
+    <value>Vật liệu không chiếu sáng</value>
+  </data>
+  <data name="UnlitMaterial_ColorMap" xml:space="preserve">
+    <value>Bản đồ màu</value>
+  </data>
+  <data name="DrawableObject3D" xml:space="preserve">
+    <value>Drawable 2D</value>
+  </data>
+  <data name="Extrusion3D" xml:space="preserve">
+    <value>Đùn khối</value>
+  </data>
+  <data name="Extrusion3D_SideMaterial" xml:space="preserve">
+    <value>Vật liệu mặt bên</value>
+  </data>
+  <data name="Extrusion3D_ShowPaintOnFaces" xml:space="preserve">
+    <value>Hiện nét vẽ 2D ở mặt trước và mặt sau</value>
+  </data>
+  <data name="Extrusion3D_ShowPaintOnSides" xml:space="preserve">
+    <value>Hiện màu viền 2D ở mặt bên</value>
+  </data>
+  <data name="Extrusion3D_BevelSize" xml:space="preserve">
+    <value>Kích thước vát</value>
+  </data>
+  <data name="Extrusion3D_BevelDepth" xml:space="preserve">
+    <value>Độ sâu vát</value>
+  </data>
+  <data name="Extrusion3D_BevelProfile" xml:space="preserve">
+    <value>Dạng vát</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Chamfer" xml:space="preserve">
+    <value>Vát phẳng</value>
+  </data>
+  <data name="ExtrusionBevelProfile_Round" xml:space="preserve">
+    <value>Bo tròn</value>
+  </data>
+  <data name="Extrusion3D_OutlineSource" xml:space="preserve">
+    <value>Nguồn đường viền</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Shapes" xml:space="preserve">
+    <value>Hình khối</value>
+  </data>
+  <data name="ExtrusionOutlineSource_Pixels" xml:space="preserve">
+    <value>Pixel</value>
+  </data>
+  <data name="Amount" xml:space="preserve">
+    <value>Lượng</value>
+  </data>
+  <data name="Angle" xml:space="preserve">
+    <value>Góc</value>
+  </data>
+  <data name="Brush" xml:space="preserve">
+    <value>Cọ</value>
+  </data>
+  <data name="CenterX" xml:space="preserve">
+    <value>Tâm X</value>
+  </data>
+  <data name="CenterY" xml:space="preserve">
+    <value>Tâm Y</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>Tâm</value>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Màu</value>
+  </data>
+  <data name="Depth" xml:space="preserve">
+    <value>Độ sâu</value>
+  </data>
+  <data name="Direction" xml:space="preserve">
+    <value>Hướng</value>
+  </data>
+  <data name="Drawable" xml:space="preserve">
+    <value>Drawable</value>
+  </data>
+  <data name="DrawableBrushNode" xml:space="preserve">
+    <value>Drawable làm cọ</value>
+  </data>
+  <data name="EndPoint" xml:space="preserve">
+    <value>Điểm kết thúc</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>Nhóm</value>
+  </data>
+  <data name="Height" xml:space="preserve">
+    <value>Chiều cao</value>
+  </data>
+  <data name="Offset" xml:space="preserve">
+    <value>Độ lệch</value>
+  </data>
+  <data name="Opacity" xml:space="preserve">
+    <value>Độ mờ đục</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>Vị trí</value>
+  </data>
+  <data name="Presenter" xml:space="preserve">
+    <value>Presenter</value>
+  </data>
+  <data name="Radius" xml:space="preserve">
+    <value>Bán kính</value>
+  </data>
+  <data name="Capped" xml:space="preserve">
+    <value>Đóng hai đầu</value>
+  </data>
+  <data name="Rings" xml:space="preserve">
+    <value>Số vòng</value>
+  </data>
+  <data name="Segments" xml:space="preserve">
+    <value>Số đoạn</value>
+  </data>
+  <data name="TubeRadius" xml:space="preserve">
+    <value>Bán kính ống</value>
+  </data>
+  <data name="TubeSegments" xml:space="preserve">
+    <value>Số đoạn ống</value>
+  </data>
+  <data name="Rotation" xml:space="preserve">
+    <value>Xoay</value>
+  </data>
+  <data name="Scale" xml:space="preserve">
+    <value>Tỷ lệ</value>
+  </data>
+  <data name="Script" xml:space="preserve">
+    <value>Script</value>
+  </data>
+  <data name="ShadowOnly" xml:space="preserve">
+    <value>Chỉ bóng</value>
+  </data>
+  <data name="Sigma" xml:space="preserve">
+    <value>Sigma</value>
+  </data>
+  <data name="Smoothing" xml:space="preserve">
+    <value>Làm mượt</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Nguồn</value>
+  </data>
+  <data name="Speed" xml:space="preserve">
+    <value>Tốc độ</value>
+  </data>
+  <data name="Strength" xml:space="preserve">
+    <value>Cường độ</value>
+  </data>
+  <data name="Stroke" xml:space="preserve">
+    <value>Nét viền</value>
+  </data>
+  <data name="Pen" xml:space="preserve">
+    <value>Bút</value>
+  </data>
+  <data name="StrokeEffect" xml:space="preserve">
+    <value>Đường viền</value>
+  </data>
+  <data name="Target" xml:space="preserve">
+    <value>Đích</value>
+  </data>
+  <data name="Transform" xml:space="preserve">
+    <value>Biến đổi</value>
+  </data>
+  <data name="TransformOrigin" xml:space="preserve">
+    <value>Gốc biến đổi</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>Chiều rộng</value>
+  </data>
+  <data name="NodeGraphDrawable" xml:space="preserve">
+    <value>Đồ thị nút (video)</value>
+  </data>
+  <data name="NodeGraphFilterEffect" xml:space="preserve">
+    <value>Đồ thị nút (hiệu ứng)</value>
+  </data>
+  <data name="SceneDrawable" xml:space="preserve">
+    <value>Tham chiếu cảnh (video)</value>
+  </data>
+  <data name="SceneDrawable_ReferencedScene" xml:space="preserve">
+    <value>Cảnh được tham chiếu</value>
+  </data>
+  <data name="FilterEffect" xml:space="preserve">
+    <value>Hiệu ứng bộ lọc</value>
+  </data>
+  <data name="AudioVisualizer" xml:space="preserve">
+    <value>Trực quan hóa âm thanh</value>
+  </data>
+  <data name="AudioWaveform" xml:space="preserve">
+    <value>Dạng sóng âm thanh</value>
+  </data>
+  <data name="AudioSpectrum" xml:space="preserve">
+    <value>Phổ âm thanh</value>
+  </data>
+  <data name="AudioSpectrogram" xml:space="preserve">
+    <value>Phổ đồ âm thanh</value>
+  </data>
+  <data name="AudioVisualizer_BarCount" xml:space="preserve">
+    <value>Số thanh</value>
+  </data>
+  <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
+    <value>Cửa sổ (giây)</value>
+  </data>
+  <data name="AudioVisualizer_FftSize" xml:space="preserve">
+    <value>Kích thước FFT</value>
+  </data>
+  <data name="AudioVisualizer_FrequencyScale" xml:space="preserve">
+    <value>Thang tần số</value>
+  </data>
+  <data name="AudioVisualizer_FloorDb" xml:space="preserve">
+    <value>Ngưỡng sàn (dB)</value>
+  </data>
+  <data name="AudioVisualizer_TimeColumns" xml:space="preserve">
+    <value>Số cột thời gian</value>
+  </data>
+  <data name="AudioVisualizer_Gain" xml:space="preserve">
+    <value>Độ khuếch đại</value>
+  </data>
+  <data name="AudioVisualizer_Smoothing" xml:space="preserve">
+    <value>Làm mượt</value>
+  </data>
+  <data name="AudioVisualizer_Shape" xml:space="preserve">
+    <value>Hình dạng</value>
+  </data>
+  <data name="SpectrumShape_Bar" xml:space="preserve">
+    <value>Thanh</value>
+  </data>
+  <data name="SpectrumShape_Line" xml:space="preserve">
+    <value>Đường</value>
+  </data>
+  <data name="SpectrumShape_FilledArea" xml:space="preserve">
+    <value>Vùng tô</value>
+  </data>
+  <data name="SpectrumShape_MirroredBars" xml:space="preserve">
+    <value>Thanh đối xứng</value>
+  </data>
+  <data name="SpectrumShape_Radial" xml:space="preserve">
+    <value>Hướng tâm</value>
+  </data>
+  <data name="SpectrumShape_CornerRadius" xml:space="preserve">
+    <value>Bán kính góc</value>
+  </data>
+  <data name="SpectrumShape_Thickness" xml:space="preserve">
+    <value>Độ dày</value>
+  </data>
+  <data name="SpectrumShape_Smoothness" xml:space="preserve">
+    <value>Độ mượt</value>
+  </data>
+  <data name="SpectrumShape_InnerRadius" xml:space="preserve">
+    <value>Bán kính trong</value>
+  </data>
+  <data name="SpectrumShape_StartAngle" xml:space="preserve">
+    <value>Góc bắt đầu</value>
+  </data>
+  <data name="SpectrumShape_BarWidth" xml:space="preserve">
+    <value>Độ rộng thanh</value>
+  </data>
+  <data name="SpectrumShape_Direction" xml:space="preserve">
+    <value>Hướng</value>
+  </data>
+  <data name="WaveformShape_MinMaxBar" xml:space="preserve">
+    <value>Thanh min/max</value>
+  </data>
+  <data name="WaveformShape_Line" xml:space="preserve">
+    <value>Đường</value>
+  </data>
+  <data name="WaveformShape_FilledMirror" xml:space="preserve">
+    <value>Vùng tô đối xứng</value>
+  </data>
+  <data name="WaveformShape_FilledEnvelope" xml:space="preserve">
+    <value>Đường bao có tô</value>
+  </data>
+  <data name="WaveformShape_Block" xml:space="preserve">
+    <value>Khối</value>
+  </data>
+  <data name="WaveformShape_Dots" xml:space="preserve">
+    <value>Chấm</value>
+  </data>
+  <data name="WaveformShape_Radial" xml:space="preserve">
+    <value>Hướng tâm</value>
+  </data>
+  <data name="WaveformShape_BlockCount" xml:space="preserve">
+    <value>Số khối</value>
+  </data>
+  <data name="WaveformShape_BlockGap" xml:space="preserve">
+    <value>Khoảng cách khối</value>
+  </data>
+  <data name="WaveformShape_Mirrored" xml:space="preserve">
+    <value>Đối xứng</value>
+  </data>
+  <data name="WaveformShape_Symmetric" xml:space="preserve">
+    <value>Cân xứng</value>
+  </data>
+  <data name="WaveformShape_DotRadius" xml:space="preserve">
+    <value>Bán kính chấm</value>
+  </data>
+  <data name="WaveformShape_DotMode" xml:space="preserve">
+    <value>Chế độ chấm</value>
+  </data>
+  <data name="TransformEffect_ApplyToTarget" xml:space="preserve">
+    <value>Áp dụng cho đích</value>
+  </data>
+  <data name="ClipTransition" xml:space="preserve">
+    <value>Chuyển cảnh</value>
+  </data>
+  <data name="ClipTransitionCategory_FadesAndDissolves" xml:space="preserve">
+    <value>Mờ dần và hòa tan</value>
+  </data>
+  <data name="ClipTransitionCategory_Wipes" xml:space="preserve">
+    <value>Quét</value>
+  </data>
+  <data name="ClipTransitionCategory_Motion" xml:space="preserve">
+    <value>Chuyển động</value>
+  </data>
+  <data name="ClipTransitionCategory_Stylized" xml:space="preserve">
+    <value>Cách điệu</value>
+  </data>
+  <data name="ClipTransition_Duration" xml:space="preserve">
+    <value>Thời lượng</value>
+  </data>
+  <data name="ClipTransition_Easing" xml:space="preserve">
+    <value>Easing</value>
+  </data>
+  <data name="CrossDissolveTransition" xml:space="preserve">
+    <value>Cross Dissolve</value>
+  </data>
+  <data name="FadeTransition" xml:space="preserve">
+    <value>Mờ dần</value>
+  </data>
+  <data name="WipeTransition" xml:space="preserve">
+    <value>Quét</value>
+  </data>
+  <data name="DipToColorTransition" xml:space="preserve">
+    <value>Dip to Color</value>
+  </data>
+  <data name="ClipTransitionDirection_LeftToRight" xml:space="preserve">
+    <value>Trái sang phải</value>
+  </data>
+  <data name="ClipTransitionDirection_RightToLeft" xml:space="preserve">
+    <value>Phải sang trái</value>
+  </data>
+  <data name="ClipTransitionDirection_TopToBottom" xml:space="preserve">
+    <value>Trên xuống dưới</value>
+  </data>
+  <data name="ClipTransitionDirection_BottomToTop" xml:space="preserve">
+    <value>Dưới lên trên</value>
+  </data>
+  <data name="PushTransition" xml:space="preserve">
+    <value>Đẩy</value>
+  </data>
+  <data name="SlideTransition" xml:space="preserve">
+    <value>Trượt</value>
+  </data>
+  <data name="ZoomTransition" xml:space="preserve">
+    <value>Cross Zoom</value>
+  </data>
+  <data name="IrisTransition" xml:space="preserve">
+    <value>Iris</value>
+  </data>
+  <data name="SplitTransition" xml:space="preserve">
+    <value>Tách</value>
+  </data>
+  <data name="BlindsTransition" xml:space="preserve">
+    <value>Rèm</value>
+  </data>
+  <data name="BlindsTransition_Count" xml:space="preserve">
+    <value>Số thanh rèm</value>
+  </data>
+  <data name="CheckerboardTransition" xml:space="preserve">
+    <value>Bàn cờ</value>
+  </data>
+  <data name="CheckerboardTransition_Columns" xml:space="preserve">
+    <value>Số cột</value>
+  </data>
+  <data name="CheckerboardTransition_Rows" xml:space="preserve">
+    <value>Số hàng</value>
+  </data>
+  <data name="WipeTransition_Shape" xml:space="preserve">
+    <value>Hình dạng</value>
+  </data>
+  <data name="WipeTransition_LinearDirection" xml:space="preserve">
+    <value>Hướng tuyến tính</value>
+  </data>
+  <data name="WipeTransition_Clockwise" xml:space="preserve">
+    <value>Theo chiều kim đồng hồ (quét kiểu đồng hồ)</value>
+  </data>
+  <data name="WipeTransitionShape_Linear" xml:space="preserve">
+    <value>Tuyến tính</value>
+  </data>
+  <data name="WipeTransitionShape_Box" xml:space="preserve">
+    <value>Hộp</value>
+  </data>
+  <data name="WipeTransitionShape_Diamond" xml:space="preserve">
+    <value>Hình thoi</value>
+  </data>
+  <data name="WipeTransitionShape_Clock" xml:space="preserve">
+    <value>Đồng hồ</value>
+  </data>
+  <data name="IrisTransitionDirection_In" xml:space="preserve">
+    <value>Iris vào (mở)</value>
+  </data>
+  <data name="IrisTransitionDirection_Out" xml:space="preserve">
+    <value>Iris ra (đóng)</value>
+  </data>
+  <data name="ZoomTransitionDirection_In" xml:space="preserve">
+    <value>Phóng to</value>
+  </data>
+  <data name="ZoomTransitionDirection_Out" xml:space="preserve">
+    <value>Thu nhỏ</value>
+  </data>
+  <data name="ZoomBlurTransition" xml:space="preserve">
+    <value>Zoom Blur</value>
+  </data>
+  <data name="WhipPanTransition" xml:space="preserve">
+    <value>Whip Pan</value>
+  </data>
+  <data name="GlitchTransition" xml:space="preserve">
+    <value>Glitch</value>
+  </data>
+  <data name="LightLeakTransition" xml:space="preserve">
+    <value>Light Leak</value>
+  </data>
+  <data name="ClipTransition_Strength" xml:space="preserve">
+    <value>Cường độ (%)</value>
+  </data>
+  <data name="ClipTransition_Orientation" xml:space="preserve">
+    <value>Hướng</value>
+  </data>
+  <data name="ClipTransitionOrientation_Horizontal" xml:space="preserve">
+    <value>Ngang</value>
+  </data>
+  <data name="ClipTransitionOrientation_Vertical" xml:space="preserve">
+    <value>Dọc</value>
+  </data>
+  <data name="RadialBlur" xml:space="preserve">
+    <value>Làm mờ hướng tâm</value>
+  </data>
+  <data name="RadialBlur_Mode" xml:space="preserve">
+    <value>Chế độ</value>
+  </data>
+  <data name="RadialBlur_Center" xml:space="preserve">
+    <value>Tâm</value>
+  </data>
+  <data name="RadialBlur_Amount" xml:space="preserve">
+    <value>Lượng</value>
+  </data>
+  <data name="RadialBlur_Amount_Description" xml:space="preserve">
+    <value>Mức phóng to theo phần trăm, hoặc tổng góc xoay theo độ.</value>
+  </data>
+  <data name="RadialBlur_Samples" xml:space="preserve">
+    <value>Số mẫu</value>
+  </data>
+  <data name="Bokeh" xml:space="preserve">
+    <value>Bokeh</value>
+  </data>
+  <data name="Bokeh_Shape" xml:space="preserve">
+    <value>Hình dạng khẩu độ</value>
+  </data>
+  <data name="BokehShape_Circle" xml:space="preserve">
+    <value>Tròn</value>
+  </data>
+  <data name="BokehShape_Polygon" xml:space="preserve">
+    <value>Đa giác</value>
+  </data>
+  <data name="Bokeh_Sides" xml:space="preserve">
+    <value>Số cạnh</value>
+  </data>
+  <data name="Bokeh_Rotation" xml:space="preserve">
+    <value>Xoay</value>
+  </data>
+  <data name="Bokeh_Highlight" xml:space="preserve">
+    <value>Tăng vùng sáng</value>
+  </data>
+  <data name="Bokeh_Highlight_Description" xml:space="preserve">
+    <value>Làm các vùng sáng sáng hơn trước khi lan ra, để chúng nổi bật thành hình. 100% là sáng gấp đôi.</value>
+  </data>
+  <data name="Bokeh_Quality" xml:space="preserve">
+    <value>Chất lượng</value>
+  </data>
+  <data name="Bokeh_Quality_Description" xml:space="preserve">
+    <value>Càng nhiều mẫu thì hình vẽ càng sạch nhưng càng lâu. Cao mất thời gian gấp khoảng ba lần Thấp.</value>
+  </data>
+  <data name="BokehQuality_Low" xml:space="preserve">
+    <value>Thấp</value>
+  </data>
+  <data name="BokehQuality_Medium" xml:space="preserve">
+    <value>Trung bình</value>
+  </data>
+  <data name="BokehQuality_High" xml:space="preserve">
+    <value>Cao</value>
+  </data>
+  <data name="RadialBlurMode_Zoom" xml:space="preserve">
+    <value>Thu phóng</value>
+  </data>
+  <data name="RadialBlurMode_Spin" xml:space="preserve">
+    <value>Xoay</value>
+  </data>
+  <data name="Bloom" xml:space="preserve">
+    <value>Bloom</value>
+  </data>
+  <data name="Bloom_Threshold" xml:space="preserve">
+    <value>Ngưỡng</value>
+  </data>
+  <data name="Bloom_SoftKnee" xml:space="preserve">
+    <value>Độ mềm (%)</value>
+  </data>
+  <data name="Bloom_SoftKnee_Description" xml:space="preserve">
+    <value>Làm mượt ngưỡng độ sáng. 0% giữ cắt cứng; 100% trải chuyển tiếp từ 0 đến gấp đôi ngưỡng.</value>
+  </data>
+  <data name="Bloom_Radius_Description" xml:space="preserve">
+    <value>Bán kính quầng sáng theo đơn vị bố cục.</value>
+  </data>
+  <data name="Bloom_Threshold_Description" xml:space="preserve">
+    <value>Độ sáng dùng để chọn vùng sáng trong ánh sáng tuyến tính. 1 là trắng tham chiếu.</value>
+  </data>
+  <data name="Bloom_Intensity_Description" xml:space="preserve">
+    <value>Hệ số cường độ quầng sáng. 0 tắt quầng sáng; 1 là cường độ bình thường.</value>
+  </data>
+  <data name="Bloom_Intensity" xml:space="preserve">
+    <value>Cường độ</value>
+  </data>
+  <data name="Bloom_PreserveAlpha" xml:space="preserve">
+    <value>Giữ alpha</value>
+  </data>
+  <data name="PolarCoordinates" xml:space="preserve">
+    <value>Tọa độ cực</value>
+  </data>
+  <data name="PolarCoordinates_Direction" xml:space="preserve">
+    <value>Hướng</value>
+  </data>
+  <data name="PolarCoordinates_Amount" xml:space="preserve">
+    <value>Lượng</value>
+  </data>
+  <data name="PolarCoordinatesDirection_RectangularToPolar" xml:space="preserve">
+    <value>Vuông góc sang cực</value>
+  </data>
+  <data name="PolarCoordinatesDirection_PolarToRectangular" xml:space="preserve">
+    <value>Cực sang vuông góc</value>
+  </data>
+  <data name="PolarCoordinates_InnerRadius" xml:space="preserve">
+    <value>Bán kính trong</value>
+  </data>
+  <data name="PolarCoordinates_Swirl" xml:space="preserve">
+    <value>Xoáy</value>
+  </data>
+  <data name="PolarCoordinates_InvertRadius" xml:space="preserve">
+    <value>Đảo bán kính</value>
+  </data>
+  <data name="PolarCoordinates_ReverseAngle" xml:space="preserve">
+    <value>Đảo góc</value>
+  </data>
+  <data name="PolarCoordinates_Repeat" xml:space="preserve">
+    <value>Lặp</value>
+  </data>
+  <data name="PolarCoordinates_Mirror" xml:space="preserve">
+    <value>Phản chiếu</value>
+  </data>
+  <data name="PolarCoordinates_SweepAngle" xml:space="preserve">
+    <value>Góc quét</value>
+  </data>
+  <data name="PolarCoordinates_EdgeMode" xml:space="preserve">
+    <value>Chế độ rìa</value>
+  </data>
+  <data name="PolarCoordinates_ClipToBounds" xml:space="preserve">
+    <value>Cắt theo biên gốc</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Transparent" xml:space="preserve">
+    <value>Trong suốt</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Clamp" xml:space="preserve">
+    <value>Kẹp</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Repeat" xml:space="preserve">
+    <value>Lặp</value>
+  </data>
+  <data name="PolarCoordinatesEdgeMode_Mirror" xml:space="preserve">
+    <value>Phản chiếu</value>
+  </data>
+  <data name="WaveRefraction" xml:space="preserve">
+    <value>Khúc xạ sóng</value>
+  </data>
+  <data name="WaveRefraction_Amount" xml:space="preserve">
+    <value>Độ dịch chuyển</value>
+  </data>
+  <data name="WaveRefraction_Wavelength" xml:space="preserve">
+    <value>Bước sóng</value>
+  </data>
+  <data name="WaveRefraction_Phase" xml:space="preserve">
+    <value>Pha (độ)</value>
+  </data>
+  <data name="LightRays" xml:space="preserve">
+    <value>Tia sáng</value>
+  </data>
+  <data name="LightRays_Center_Description" xml:space="preserve">
+    <value>Tính theo toàn bộ ảnh đầu vào. Tâm cũng có thể đặt ngoài ảnh.</value>
+  </data>
+  <data name="LightRays_Length" xml:space="preserve">
+    <value>Độ dài (%)</value>
+  </data>
+  <data name="LightRays_Length_Description" xml:space="preserve">
+    <value>Mức kéo dài ra ngoài tính theo khoảng cách từ tâm. 100% nhân đôi khoảng cách đó; 0 tắt các tia.</value>
+  </data>
+  <data name="LightRays_Decay" xml:space="preserve">
+    <value>Suy giảm (%)</value>
+  </data>
+  <data name="LightRays_Decay_Description" xml:space="preserve">
+    <value>Làm ánh sáng mờ dần dọc theo mỗi tia. 0% giữ cường độ đều; giá trị càng cao thì mờ càng nhanh.</value>
+  </data>
+  <data name="TextBlock_WritingMode" xml:space="preserve">
+    <value>Chiều viết</value>
+  </data>
+  <data name="WritingMode_HorizontalTb" xml:space="preserve">
+    <value>Ngang</value>
+  </data>
+  <data name="WritingMode_VerticalRl" xml:space="preserve">
+    <value>Dọc</value>
+  </data>
+  <data name="MotionBlur" xml:space="preserve">
+    <value>Nhòe chuyển động</value>
+  </data>
+  <data name="MotionBlur_Description" xml:space="preserve">
+    <value>Lấy mẫu drawable này, các phép biến đổi, độ mờ đục và các hiệu ứng đứng trước nó tại những thời điểm xác định. Các hiệu ứng đứng sau được áp dụng một lần lên giá trị trung bình trong tọa độ của phần tử cha.</value>
+  </data>
+  <data name="MotionBlur_ShutterAngle" xml:space="preserve">
+    <value>Góc màn trập (°)</value>
+  </data>
+  <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
+    <value>Độ phơi sáng so với một khung hình: 180° là nửa khung hình, 360° là một, 720° là hai. Hỗ trợ đến 3600° (10 khung hình). 0° tắt lấy mẫu theo thời gian.</value>
+  </data>
+  <data name="MotionBlur_ShutterPosition" xml:space="preserve">
+    <value>Mốc phơi sáng</value>
+  </data>
+  <data name="MotionBlur_ShutterPosition_Description" xml:space="preserve">
+    <value>Đặt khung hình hiện tại ở đầu, giữa hoặc cuối khoảng phơi sáng.</value>
+  </data>
+  <data name="MotionBlur_Samples" xml:space="preserve">
+    <value>Số mẫu</value>
+  </data>
+  <data name="MotionBlur_Samples_Description" xml:space="preserve">
+    <value>1–64 mẫu trong khoảng phơi sáng. Nhiều mẫu hơn giảm khoảng hở nhưng tăng thời gian kết xuất và bộ nhớ. 1 chỉ vẽ thời điểm hiện tại.</value>
+  </data>
+  <data name="MotionBlur_SourceMix" xml:space="preserve">
+    <value>Trộn nguồn (%)</value>
+  </data>
+  <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
+    <value>Trộn thêm ảnh tại thời điểm hiện tại: 0% chỉ có nhòe chuyển động, 100% chỉ có bản gốc. Nội dung tĩnh giữ nguyên độ mờ đục.</value>
+  </data>
+  <data name="MotionBlur_Center" xml:space="preserve">
+    <value>Giữa</value>
+  </data>
+  <data name="MotionBlur_Start" xml:space="preserve">
+    <value>Bắt đầu</value>
+  </data>
+  <data name="MotionBlur_End" xml:space="preserve">
+    <value>Kết thúc</value>
+  </data>
+  <data name="Echo" xml:space="preserve">
+    <value>Echo</value>
+  </data>
+  <data name="Echo_Description" xml:space="preserve">
+    <value>Vẽ các bản sao của đối tượng ở thời điểm sớm hơn hoặc muộn hơn với độ mờ đục giảm dần. Các hiệu ứng đứng sau được áp dụng một lần lên kết quả gộp.</value>
+  </data>
+  <data name="Echo_Interval" xml:space="preserve">
+    <value>Khoảng cách (giây)</value>
+  </data>
+  <data name="Echo_Interval_Description" xml:space="preserve">
+    <value>Thời gian giữa các bản sao, tính bằng giây. Giá trị âm lấy mẫu ở thời điểm sớm hơn, giá trị dương lấy mẫu ở thời điểm muộn hơn, và số 0 lặp lại thời điểm hiện tại.</value>
+  </data>
+  <data name="Echo_Count" xml:space="preserve">
+    <value>Số lượng</value>
+  </data>
+  <data name="Echo_Count_Description" xml:space="preserve">
+    <value>Tổng số bản sao, kể cả thời điểm hiện tại (1–64). Nhiều bản sao hơn tốn nhiều thời gian kết xuất và bộ nhớ hơn.</value>
+  </data>
+  <data name="Echo_StartingIntensity" xml:space="preserve">
+    <value>Cường độ ban đầu</value>
+  </data>
+  <data name="Echo_StartingIntensity_Description" xml:space="preserve">
+    <value>Độ mờ đục của bản sao ở thời điểm hiện tại. Ở 0%, mọi bản sao đều trong suốt.</value>
+  </data>
+  <data name="Echo_Decay" xml:space="preserve">
+    <value>Suy giảm</value>
+  </data>
+  <data name="Echo_Decay_Description" xml:space="preserve">
+    <value>Phần trăm độ mờ đục được giữ lại ở mỗi bản sao kế tiếp. Ở 0%, chỉ vẽ bản sao ở thời điểm hiện tại. Ở 100%, mọi bản sao có cùng độ mờ đục.</value>
+  </data>
+  <data name="Echo_BlendMode" xml:space="preserve">
+    <value>Chế độ hòa trộn</value>
+  </data>
+  <data name="Echo_BlendMode_Description" xml:space="preserve">
+    <value>Vẽ bản sao mới nhất theo thời gian lên trên cùng, hoặc cộng các màu ở chỗ các bản sao chồng nhau.</value>
+  </data>
+  <data name="EchoBlendMode_NewestOnTop" xml:space="preserve">
+    <value>Mới nhất ở trên</value>
+  </data>
+  <data name="EchoBlendMode_Add" xml:space="preserve">
+    <value>Cộng</value>
+  </data>
+  <data name="SteppedMotion" xml:space="preserve">
+    <value>Chuyển động bậc thang</value>
+  </data>
+  <data name="SteppedMotion_Description" xml:space="preserve">
+    <value>Giữ mỗi khung hình được lấy mẫu cho đến khung kế tiếp, với thời gian tính từ đầu phần tử.</value>
+  </data>
+  <data name="SteppedMotion_FrameRate" xml:space="preserve">
+    <value>Tốc độ (fps)</value>
+  </data>
+  <data name="SteppedMotion_FrameRate_Description" xml:space="preserve">
+    <value>Số mẫu mỗi giây. Giá trị thấp hơn giữ mỗi khung hình lâu hơn. Để thay đổi tốc độ theo thời gian, hãy dùng khung hình chính: tốc độ từ biểu thức áp dụng cho toàn bộ thời gian kể từ đầu.</value>
+  </data>
+  <data name="AlphaMode" xml:space="preserve">
+    <value>Chế độ alpha</value>
+  </data>
+  <data name="AlphaMode_Auto" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="AlphaMode_Opaque" xml:space="preserve">
+    <value>Đục</value>
+  </data>
+  <data name="AlphaMode_Mask" xml:space="preserve">
+    <value>Mặt nạ</value>
+  </data>
+  <data name="AlphaMode_Blend" xml:space="preserve">
+    <value>Hòa trộn</value>
+  </data>
+  <data name="UnlitMaterial_AlphaCutoff" xml:space="preserve">
+    <value>Ngưỡng cắt alpha</value>
+  </data>
+  <data name="MeshWarp" xml:space="preserve">
+    <value>Uốn lưới</value>
+  </data>
+  <data name="MeshWarp_Rows" xml:space="preserve">
+    <value>Số hàng</value>
+  </data>
+  <data name="MeshWarp_Columns" xml:space="preserve">
+    <value>Số cột</value>
+  </data>
+  <data name="MeshWarp_Interpolation" xml:space="preserve">
+    <value>Nội suy</value>
+  </data>
+  <data name="MeshWarp_Smooth" xml:space="preserve">
+    <value>Mượt</value>
+  </data>
+  <data name="MeshWarp_Mesh" xml:space="preserve">
+    <value>Lưới</value>
+  </data>
+  <data name="MeshWarp_Mesh_Description" xml:space="preserve">
+    <value>Kéo các điểm điều khiển trong bản xem trước. Các tay cầm hiển thị toàn bộ lưới ở mọi mức cường độ.</value>
+  </data>
+  <data name="MeshWarp_Reset" xml:space="preserve">
+    <value>Đặt lại lưới</value>
+  </data>
+  <data name="MeshWarp_Point" xml:space="preserve">
+    <value>Điểm lưới {0}, {1}</value>
+  </data>
+  <data name="MeshWarp_EditingPreviewHint" xml:space="preserve">
+    <value>Đang chỉnh các điểm lưới. Các hiệu ứng phía sau bị ẩn trong bản xem trước.</value>
+  </data>
+  <data name="CornerPin" xml:space="preserve">
+    <value>Ghim góc</value>
+  </data>
+  <data name="CornerPin_TopLeft" xml:space="preserve">
+    <value>Trên trái</value>
+  </data>
+  <data name="CornerPin_TopRight" xml:space="preserve">
+    <value>Trên phải</value>
+  </data>
+  <data name="CornerPin_BottomRight" xml:space="preserve">
+    <value>Dưới phải</value>
+  </data>
+  <data name="CornerPin_BottomLeft" xml:space="preserve">
+    <value>Dưới trái</value>
+  </data>
+  <data name="CornerPin_EditingPreviewHint" xml:space="preserve">
+    <value>Kéo các góc để chỉnh phối cảnh. Các hiệu ứng phía sau bị ẩn trong bản xem trước.</value>
+  </data>
+  <data name="Puppet" xml:space="preserve">
+    <value>Puppet</value>
+  </data>
+  <data name="Puppet_Pins" xml:space="preserve">
+    <value>Các ghim</value>
+  </data>
+  <data name="Puppet_Pin" xml:space="preserve">
+    <value>Ghim</value>
+  </data>
+  <data name="Puppet_AddPin" xml:space="preserve">
+    <value>Thêm ghim</value>
+  </data>
+  <data name="Puppet_FinishPlacement" xml:space="preserve">
+    <value>Hoàn tất đặt ghim</value>
+  </data>
+  <data name="Puppet_PlacementHint" xml:space="preserve">
+    <value>Nhấp vào ảnh để đặt ghim. Nhấn Esc để hoàn tất.</value>
+  </data>
+  <data name="Puppet_EditingPreviewHint" xml:space="preserve">
+    <value>Đang chỉnh các ghim Puppet. Các hiệu ứng phía sau bị ẩn trong bản xem trước.</value>
+  </data>
+  <data name="Puppet_PreparingPlacement" xml:space="preserve">
+    <value>Đang chuẩn bị đặt ghim…</value>
+  </data>
+  <data name="Puppet_PlacementUnavailable" xml:space="preserve">
+    <value>Khung hình này không có hình ảnh nhìn thấy được để đặt ghim.</value>
+  </data>
+  <data name="Puppet_RemovePin" xml:space="preserve">
+    <value>Gỡ ghim đã chọn</value>
+  </data>
+  <data name="Puppet_PositionDescription" xml:space="preserve">
+    <value>Tọa độ tương đối theo ảnh. Góc trên bên trái là (0, 0) và góc dưới bên phải là (1, 1).</value>
+  </data>
+  <data name="Puppet_LibraryDescription" xml:space="preserve">
+    <value>Uốn cong hình ảnh bằng cách đặt và di chuyển các ghim (puppet pin, puppet tool, deform).</value>
+  </data>
+  <data name="EllipseShape_LibraryDescription" xml:space="preserve">
+    <value>Vẽ hình tròn hoặc elip, cũng có thể dùng làm matte (ellipse, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="RectShape_LibraryDescription" xml:space="preserve">
+    <value>Vẽ hình chữ nhật, cũng có thể dùng làm matte (rectangle, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="RoundedRectShape_LibraryDescription" xml:space="preserve">
+    <value>Vẽ hình chữ nhật bo góc, cũng có thể dùng làm matte (rounded rectangle, shape, solid, mask, track matte).</value>
+  </data>
+  <data name="GeometryShape_LibraryDescription" xml:space="preserve">
+    <value>Vẽ hình tùy chỉnh từ một đường dẫn vector để làm đồ họa hoặc mặt nạ (vector path, custom shape, layer mask, track matte).</value>
+  </data>
+  <data name="TextBlock_LibraryDescription" xml:space="preserve">
+    <value>Thêm văn bản có định dạng vào cảnh (title, caption, subtitle).</value>
+  </data>
+  <data name="SourceVideo_LibraryDescription" xml:space="preserve">
+    <value>Phát một tệp video trong cảnh (video clip, footage).</value>
+  </data>
+  <data name="SourceImage_LibraryDescription" xml:space="preserve">
+    <value>Hiển thị một ảnh tĩnh từ tệp (still image, image layer).</value>
+  </data>
+  <data name="SourceBackdrop_LibraryDescription" xml:space="preserve">
+    <value>Áp dụng hiệu ứng cho mọi thứ bên dưới nó (adjustment layer).</value>
+  </data>
+  <data name="Scene3D_LibraryDescription" xml:space="preserve">
+    <value>Kết xuất các đối tượng và ánh sáng 3D qua một camera (3D composition, 3D scene).</value>
+  </data>
+  <data name="Cube3D_LibraryDescription" xml:space="preserve">
+    <value>Thêm một hình hộp có chiều rộng, chiều cao và chiều sâu điều chỉnh được (3D box, cube primitive).</value>
+  </data>
+  <data name="Sphere3D_LibraryDescription" xml:space="preserve">
+    <value>Thêm một hình cầu có bán kính và độ chi tiết điều chỉnh được (3D sphere, sphere primitive).</value>
+  </data>
+  <data name="Plane3D_LibraryDescription" xml:space="preserve">
+    <value>Thêm một bề mặt phẳng hình chữ nhật trong không gian 3D (3D plane, surface primitive).</value>
+  </data>
+  <data name="Cylinder3D_LibraryDescription" xml:space="preserve">
+    <value>Thêm một hình trụ có bán kính và chiều cao điều chỉnh được, cũng có thể để hở làm ống (3D cylinder, tube, cylinder primitive).</value>
+  </data>
+  <data name="Cone3D_LibraryDescription" xml:space="preserve">
+    <value>Thêm một hình nón có bán kính và chiều cao điều chỉnh được (3D cone, cone primitive).</value>
+  </data>
+  <data name="Torus3D_LibraryDescription" xml:space="preserve">
+    <value>Thêm một hình xuyến dạng vòng hướng về camera, với bán kính vòng và bán kính ống điều chỉnh được (3D torus, ring, donut primitive).</value>
+  </data>
+  <data name="Capsule3D_LibraryDescription" xml:space="preserve">
+    <value>Thêm một viên nang, tức hình trụ có hai đầu tròn, với bán kính và chiều cao điều chỉnh được (3D capsule, pill, capsule primitive).</value>
+  </data>
+  <data name="Model3D_LibraryDescription" xml:space="preserve">
+    <value>Tải một mô hình 3D từ tệp vào cảnh (3D model import, mesh import).</value>
+  </data>
+  <data name="DrawableObject3D_LibraryDescription" xml:space="preserve">
+    <value>Đặt nội dung 2D lên một thẻ phẳng trong cảnh 3D (3D layer, image plane, 2.5D).</value>
+  </data>
+  <data name="Extrusion3D_LibraryDescription" xml:space="preserve">
+    <value>Đùn đường viền của các hình 2D và văn bản phía trước thành khối đặc có chiều sâu (3D text, extrude, logo).</value>
+  </data>
+  <data name="DirectionalLight3D_LibraryDescription" xml:space="preserve">
+    <value>Chiếu sáng cảnh 3D bằng các tia song song như ánh nắng (sun light, parallel light).</value>
+  </data>
+  <data name="PointLight3D_LibraryDescription" xml:space="preserve">
+    <value>Phát sáng theo mọi hướng từ một điểm trong cảnh 3D (point light, omni light).</value>
+  </data>
+  <data name="SpotLight3D_LibraryDescription" xml:space="preserve">
+    <value>Chiếu một hình nón ánh sáng trong cảnh 3D (spotlight, cone light).</value>
+  </data>
+  <data name="ParticleEmitter_LibraryDescription" xml:space="preserve">
+    <value>Phát và tạo hoạt ảnh cho nhiều vật thể nhỏ như tia lửa hoặc tuyết (particle system, particle generator).</value>
+  </data>
+  <data name="NodeGraphDrawable_LibraryDescription" xml:space="preserve">
+    <value>Tạo hình ảnh từ một đồ thị gồm các nút được nối với nhau (node-based graphics, procedural graphics).</value>
+  </data>
+  <data name="SceneDrawable_LibraryDescription" xml:space="preserve">
+    <value>Hiển thị một cảnh khác như một lớp hình ảnh duy nhất (precomp, pre-compose, nested sequence, compound clip).</value>
+  </data>
+  <data name="DrawableDecorator_LibraryDescription" xml:space="preserve">
+    <value>Áp dụng biến đổi, độ mờ đục, hòa trộn và hiệu ứng riêng cho từng phần tử con, theo biên và gốc biến đổi của chính nó (effect group).</value>
+  </data>
+  <data name="DrawableGroup_LibraryDescription" xml:space="preserve">
+    <value>Biến đổi các phần tử con quanh một gốc chung. Độ mờ đục và hòa trộn áp dụng cho cả nhóm, và hiệu ứng có thể dùng biên của nhóm (parent, null object).</value>
+  </data>
+  <data name="DrawableTimeController_LibraryDescription" xml:space="preserve">
+    <value>Thay đổi vị trí và tốc độ phát. Tốc độ khung hình đặt bước thời gian để đánh giá đối tượng (time remap, speed ramp, freeze frame).</value>
+  </data>
+  <data name="AudioWaveformDrawable_LibraryDescription" xml:space="preserve">
+    <value>Vẽ biên độ của âm thanh theo thời gian (audio waveform, waveform visualizer).</value>
+  </data>
+  <data name="AudioSpectrumDrawable_LibraryDescription" xml:space="preserve">
+    <value>Hiển thị mức của các tần số khác nhau trong âm thanh (audio spectrum, spectrum analyzer).</value>
+  </data>
+  <data name="AudioSpectrogramDrawable_LibraryDescription" xml:space="preserve">
+    <value>Hiển thị bằng màu cách các tần số âm thanh thay đổi theo thời gian (spectrogram, frequency heatmap).</value>
+  </data>
+  <data name="TranslateTransform_LibraryDescription" xml:space="preserve">
+    <value>Di chuyển đối tượng theo chiều ngang và chiều dọc (position, translation).</value>
+  </data>
+  <data name="SkewTransform_LibraryDescription" xml:space="preserve">
+    <value>Làm nghiêng đối tượng bằng cách xiên các cạnh (skew, shear).</value>
+  </data>
+  <data name="ScaleTransform_LibraryDescription" xml:space="preserve">
+    <value>Đổi kích thước đối tượng theo chiều ngang và chiều dọc (scale, resize).</value>
+  </data>
+  <data name="RotationTransform_LibraryDescription" xml:space="preserve">
+    <value>Xoay đối tượng quanh điểm trục trong mặt phẳng ảnh (rotation, 2D rotate).</value>
+  </data>
+  <data name="Rotation3DTransform_LibraryDescription" xml:space="preserve">
+    <value>Nghiêng và xoay một đối tượng phẳng theo phối cảnh (3D rotation, perspective transform).</value>
+  </data>
+  <data name="Blur_LibraryDescription" xml:space="preserve">
+    <value>Làm mềm ảnh bằng làm mờ Gaussian (Gaussian blur, soft focus).</value>
+  </data>
+  <data name="Sharpen_LibraryDescription" xml:space="preserve">
+    <value>Làm chi tiết nổi bật bằng cách tăng độ tương phản quanh các cạnh (unsharp mask, sharpen details).</value>
+  </data>
+  <data name="RadialBlur_LibraryDescription" xml:space="preserve">
+    <value>Làm mờ ảnh như thể phóng to hoặc xoay quanh một điểm (zoom blur, spin blur).</value>
+  </data>
+  <data name="MotionBlur_LibraryDescription" xml:space="preserve">
+    <value>Lấy trung bình hình dạng của đối tượng trong một khoảng màn trập, làm nhòe chuyển động (shutter blur).</value>
+  </data>
+  <data name="Echo_LibraryDescription" xml:space="preserve">
+    <value>Xếp chồng các bản sao từ thời điểm sớm hơn hoặc muộn hơn theo khoảng đặt trước, với độ mờ dần điều chỉnh được (afterimage, ghost trail, motion trails).</value>
+  </data>
+  <data name="SteppedMotion_LibraryDescription" xml:space="preserve">
+    <value>Giữ mỗi khung hình được lấy mẫu cho đến mẫu kế tiếp. Các hiệu ứng phía sau vẫn có thể tiếp tục chuyển động (frame hold, stop motion, low frame rate, posterize time).</value>
+  </data>
+  <data name="Bokeh_LibraryDescription" xml:space="preserve">
+    <value>Làm mềm ảnh theo hình dạng khẩu độ của ống kính (lens blur, defocus).</value>
+  </data>
+  <data name="Bloom_LibraryDescription" xml:space="preserve">
+    <value>Làm các vùng sáng tỏa sáng ra xung quanh (glow, bloom).</value>
+  </data>
+  <data name="LightRays_LibraryDescription" xml:space="preserve">
+    <value>Kéo giãn các vùng sáng thành tia tỏa ra từ một điểm (god rays, volumetric light).</value>
+  </data>
+  <data name="WaveRefraction_LibraryDescription" xml:space="preserve">
+    <value>Làm méo ảnh như ánh sáng khúc xạ qua mặt nước gợn sóng (ripple, wave distortion).</value>
+  </data>
+  <data name="PolarCoordinates_LibraryDescription" xml:space="preserve">
+    <value>Cuộn ảnh phẳng quanh một tâm hoặc trải ngược lại thành dải (rectangular to polar, polar to rectangular).</value>
+  </data>
+  <data name="DropShadow_LibraryDescription" xml:space="preserve">
+    <value>Đổ một bóng lệch phía sau đối tượng (drop shadow, cast shadow).</value>
+  </data>
+  <data name="InnerShadow_LibraryDescription" xml:space="preserve">
+    <value>Làm tối các cạnh bên trong để đối tượng có chiều sâu (inner shadow, inset shadow).</value>
+  </data>
+  <data name="FlatShadow_LibraryDescription" xml:space="preserve">
+    <value>Kéo dài một bóng đặc từ đối tượng theo một hướng (long shadow, flat shadow).</value>
+  </data>
+  <data name="StrokeEffect_LibraryDescription" xml:space="preserve">
+    <value>Vẽ một đường dọc theo hình bóng của đối tượng (outline, border, stroke).</value>
+  </data>
+  <data name="Clipping_LibraryDescription" xml:space="preserve">
+    <value>Cắt ảnh từ bốn cạnh vào trong (crop, trim, mask).</value>
+  </data>
+  <data name="DiagonalClipping_LibraryDescription" xml:space="preserve">
+    <value>Cắt ảnh dọc theo một cạnh hoặc dải nghiêng (crop, trim, mask, diagonal wipe).</value>
+  </data>
+  <data name="Dilate_LibraryDescription" xml:space="preserve">
+    <value>Mở rộng các phần sáng hoặc đục của ảnh (expand, grow matte, matte choker).</value>
+  </data>
+  <data name="Erode_LibraryDescription" xml:space="preserve">
+    <value>Thu nhỏ các phần sáng hoặc đục của ảnh (shrink, choke, matte choker).</value>
+  </data>
+  <data name="HighContrast_LibraryDescription" xml:space="preserve">
+    <value>Chỉnh độ tương phản của ảnh, có thể kèm thang xám và đảo màu (contrast boost, black and white).</value>
+  </data>
+  <data name="HueRotate_LibraryDescription" xml:space="preserve">
+    <value>Dịch chuyển màu quanh vòng màu (hue shift, hue offset).</value>
+  </data>
+  <data name="Lighting_LibraryDescription" xml:space="preserve">
+    <value>Áp dụng hệ số nhân và độ lệch màu lên ảnh (color multiply, color add).</value>
+  </data>
+  <data name="LumaColor_LibraryDescription" xml:space="preserve">
+    <value>Chuyển độ chói của ảnh thành độ trong suốt (luma to alpha, luminance matte).</value>
+  </data>
+  <data name="Saturate_LibraryDescription" xml:space="preserve">
+    <value>Làm màu sắc rực rỡ hơn hoặc nhạt hơn (saturation, desaturate).</value>
+  </data>
+  <data name="Threshold_LibraryDescription" xml:space="preserve">
+    <value>Chia ảnh thành vùng sáng và vùng tối tại một ngưỡng độ sáng (binarize, black and white threshold).</value>
+  </data>
+  <data name="EdgeDetection_LibraryDescription" xml:space="preserve">
+    <value>Vẽ đường tại nơi độ sáng, màu hoặc độ trong suốt thay đổi (find edges, contour).</value>
+  </data>
+  <data name="Brightness_LibraryDescription" xml:space="preserve">
+    <value>Làm sáng hoặc tối toàn bộ ảnh (brighten, darken).</value>
+  </data>
+  <data name="OpacityEffect_LibraryDescription" xml:space="preserve">
+    <value>Thay đổi độ trong suốt tại vị trí này trong chuỗi hiệu ứng. Hãy dùng Độ mờ đục của đối tượng để mờ dần toàn bộ (alpha, transparency).</value>
+  </data>
+  <data name="Gamma_LibraryDescription" xml:space="preserve">
+    <value>Làm sáng hoặc tối vùng trung tính để cân chỉnh tông (gamma correction, midtones).</value>
+  </data>
+  <data name="ColorGrading_LibraryDescription" xml:space="preserve">
+    <value>Chỉnh màu sắc và tông tổng thể của ảnh (color correction, white balance, grading).</value>
+  </data>
+  <data name="Curves_LibraryDescription" xml:space="preserve">
+    <value>Ánh xạ lại độ sáng và từng kênh màu bằng đường cong (tone curve, RGB curves).</value>
+  </data>
+  <data name="FilmGrain_LibraryDescription" xml:space="preserve">
+    <value>Thêm mẫu nhiễu mịn trông như hạt phim (noise, grain).</value>
+  </data>
+  <data name="Vignette_LibraryDescription" xml:space="preserve">
+    <value>Làm tối các cạnh ảnh quanh một tâm đã chọn, hoặc làm sáng chúng bằng giá trị âm (lens vignette, edge darkening).</value>
+  </data>
+  <data name="Invert_LibraryDescription" xml:space="preserve">
+    <value>Đảo màu của ảnh và cũng có thể đảo kênh alpha (invert colors).</value>
+  </data>
+  <data name="LutEffect_LibraryDescription" xml:space="preserve">
+    <value>Ánh xạ lại màu bằng bảng tra cứu (color lookup, LUT, color grading).</value>
+  </data>
+  <data name="BlendEffect_LibraryDescription" xml:space="preserve">
+    <value>Hòa trộn một cọ với ảnh. Hãy dùng Chế độ hòa trộn của đối tượng để hòa trộn với các lớp bên dưới (color overlay, tint).</value>
+  </data>
+  <data name="Negaposi_LibraryDescription" xml:space="preserve">
+    <value>Trừ màu của ảnh khỏi một màu RGB tham chiếu. Với cài đặt mặc định, ảnh sẽ hiện màu đen (color negative).</value>
+  </data>
+  <data name="ChromaKey_LibraryDescription" xml:space="preserve">
+    <value>Xóa nền theo sắc độ và độ bão hòa, đồng thời khử màu key tràn lên chủ thể (green screen, blue screen, keylight, despill, spill suppressor).</value>
+  </data>
+  <data name="ColorKey_LibraryDescription" xml:space="preserve">
+    <value>Làm các pixel gần với một màu đã chọn trở nên trong suốt (keying, color key, color matte).</value>
+  </data>
+  <data name="LumaKey_LibraryDescription" xml:space="preserve">
+    <value>Làm các phần của ảnh trong suốt theo độ sáng của chúng (keying, luminance key, luma matte).</value>
+  </data>
+  <data name="SplitEffect_LibraryDescription" xml:space="preserve">
+    <value>Chia ảnh thành lưới các mảnh có thể tách xa nhau (grid split, slice).</value>
+  </data>
+  <data name="PartsSplitEffect_LibraryDescription" xml:space="preserve">
+    <value>Tách các phần nhìn thấy không liền nhau của ảnh thành các mảnh (split by alpha, separate islands).</value>
+  </data>
+  <data name="RepeatEffect_LibraryDescription" xml:space="preserve">
+    <value>Tạo các bản sao của ảnh theo hàng và cột (tile, motion tile, repeater).</value>
+  </data>
+  <data name="TransformEffect_LibraryDescription" xml:space="preserve">
+    <value>Di chuyển, đổi tỷ lệ hoặc xoay ảnh trong chuỗi hiệu ứng (position, scale, rotation).</value>
+  </data>
+  <data name="MosaicEffect_LibraryDescription" xml:space="preserve">
+    <value>Thay chi tiết của ảnh bằng các khối màu (pixelate, censor).</value>
+  </data>
+  <data name="ColorShift_LibraryDescription" xml:space="preserve">
+    <value>Dịch chuyển đỏ, xanh lục, xanh lam và alpha với các độ lệch ngang và dọc riêng (RGB split, channel shift).</value>
+  </data>
+  <data name="LensChromaticAberration_LibraryDescription" xml:space="preserve">
+    <value>Co giãn đỏ và xanh lam quanh một tâm, phóng to một kênh và thu nhỏ kênh kia để mô phỏng viền màu của ống kính (chromatic aberration).</value>
+  </data>
+  <data name="ShakeEffect_LibraryDescription" xml:space="preserve">
+    <value>Làm rung ảnh với tốc độ và cường độ điều chỉnh được (wiggle, camera shake).</value>
+  </data>
+  <data name="DisplacementMapEffect_LibraryDescription" xml:space="preserve">
+    <value>Làm méo ảnh bằng cách dịch chuyển pixel theo một bản đồ dịch chuyển (distort, warp, displacement map).</value>
+  </data>
+  <data name="MeshWarp_LibraryDescription" xml:space="preserve">
+    <value>Biến dạng ảnh bằng cách di chuyển các điểm điều khiển trên lưới (mesh distortion, grid warp).</value>
+  </data>
+  <data name="CornerPin_LibraryDescription" xml:space="preserve">
+    <value>Ánh xạ ảnh vào bốn góc có thể di chuyển (perspective warp, four-point transform, CC Power Pin).</value>
+  </data>
+  <data name="PathFollowEffect_LibraryDescription" xml:space="preserve">
+    <value>Di chuyển đối tượng dọc theo một đường dẫn và có thể xoay nó theo đường dẫn (motion path, path animation).</value>
+  </data>
+  <data name="LayerEffect_LibraryDescription" xml:space="preserve">
+    <value>Gộp các đầu ra hiệu ứng riêng lẻ thành một ảnh duy nhất (flatten, merge layers).</value>
+  </data>
+  <data name="DelayAnimationEffect_LibraryDescription" xml:space="preserve">
+    <value>Làm so le một hiệu ứng hoạt ảnh trên các bản sao, mảnh hoặc ký tự văn bản để chúng chuyển động lần lượt (stagger, time offset, text animator).</value>
+  </data>
+  <data name="PixelSortEffect_LibraryDescription" xml:space="preserve">
+    <value>Sắp xếp các dải pixel theo độ sáng hoặc màu để tạo vệt (pixel sorting, streak glitch).</value>
+  </data>
+  <data name="NodeGraphFilterEffect_LibraryDescription" xml:space="preserve">
+    <value>Xử lý ảnh qua một đồ thị gồm các nút hiệu ứng được nối với nhau (node-based compositing, node effect).</value>
+  </data>
+  <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Chạy một script C# để áp dụng hiệu ứng tùy chỉnh (C# scripting, scripted effect).</value>
+  </data>
+  <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Xử lý ảnh bằng shader Skia tùy chỉnh viết bằng SkSL (Skia shader, custom shader).</value>
+  </data>
+  <data name="GLSLScriptEffect_LibraryDescription" xml:space="preserve">
+    <value>Xử lý ảnh bằng fragment shader GLSL (fragment shader, custom shader).</value>
+  </data>
+  <data name="CrossDissolveTransition_LibraryDescription" xml:space="preserve">
+    <value>Hòa clip đi vào clip đến khi độ mờ đục của chúng thay đổi cùng lúc (crossfade, dissolve).</value>
+  </data>
+  <data name="FadeTransition_LibraryDescription" xml:space="preserve">
+    <value>Làm clip đi mờ dần đến trong suốt rồi mới hiện dần clip đến (fade in, fade out).</value>
+  </data>
+  <data name="WipeTransition_LibraryDescription" xml:space="preserve">
+    <value>Hé lộ clip đến phía sau một cạnh đang di chuyển hoặc một hình đang mở rộng (linear wipe, clock wipe).</value>
+  </data>
+  <data name="DipToColorTransition_LibraryDescription" xml:space="preserve">
+    <value>Làm clip đi mờ dần sang một màu đặc trước khi hé lộ clip đến (fade through color, dip to black).</value>
+  </data>
+  <data name="PushTransition_LibraryDescription" xml:space="preserve">
+    <value>Đưa clip đến vào khung hình trong khi đẩy clip đi ra ngoài (push wipe, slide push).</value>
+  </data>
+  <data name="SlideTransition_LibraryDescription" xml:space="preserve">
+    <value>Trượt clip đến lên trên clip đi (slide in, slide wipe).</value>
+  </data>
+  <data name="ZoomTransition_LibraryDescription" xml:space="preserve">
+    <value>Thu phóng các clip quanh tâm khung hình khi chúng hòa tan (zoom in, zoom out, zoom dissolve).</value>
+  </data>
+  <data name="IrisTransition_LibraryDescription" xml:space="preserve">
+    <value>Hé lộ hoặc che một clip qua một khe hở mở rộng hoặc thu hẹp từ tâm (iris wipe, circle reveal).</value>
+  </data>
+  <data name="SplitTransition_LibraryDescription" xml:space="preserve">
+    <value>Tách clip đi ra từ giữa để hé lộ clip đến (split wipe, barn doors).</value>
+  </data>
+  <data name="BlindsTransition_LibraryDescription" xml:space="preserve">
+    <value>Hé lộ clip đến theo các dải song song mở ra như rèm (venetian blinds, strip wipe).</value>
+  </data>
+  <data name="CheckerboardTransition_LibraryDescription" xml:space="preserve">
+    <value>Hé lộ clip đến bằng cách mở rộng trước các ô bàn cờ xen kẽ (checker wipe, tile reveal).</value>
+  </data>
+  <data name="ZoomBlurTransition_LibraryDescription" xml:space="preserve">
+    <value>Phóng to ảnh và đưa độ mờ hướng tâm lên cực đại tại điểm cắt (zoom blur, radial blur transition).</value>
+  </data>
+  <data name="WhipPanTransition_LibraryDescription" xml:space="preserve">
+    <value>Quét qua điểm cắt với độ mờ theo hướng như một cú lia máy nhanh (swish pan, pan blur).</value>
+  </data>
+  <data name="GlitchTransition_LibraryDescription" xml:space="preserve">
+    <value>Phá vỡ điểm cắt bằng các dải ngang dịch chuyển và màu bị tách (digital glitch, RGB split).</value>
+  </data>
+  <data name="LightLeakTransition_LibraryDescription" xml:space="preserve">
+    <value>Quét một vệt rò sáng ấm và một chớp sáng qua điểm cắt (film burn, light flash).</value>
+  </data>
+  <data name="RangeAnimatorEffect" xml:space="preserve">
+    <value>Range Animator</value>
+  </data>
+  <data name="RangeAnimatorEffect_LibraryDescription" xml:space="preserve">
+    <value>Tạo hoạt ảnh cho một khoảng đã chọn của các ký tự văn bản đã tách hoặc các phần do Tách theo phần tạo ra.</value>
+  </data>
+  <data name="RangeAnimatorEffect_Start" xml:space="preserve">
+    <value>Bắt đầu</value>
+  </data>
+  <data name="RangeAnimatorEffect_End" xml:space="preserve">
+    <value>Kết thúc</value>
+  </data>
+  <data name="RangeAnimatorEffect_Shape" xml:space="preserve">
+    <value>Hình dạng</value>
+  </data>
+  <data name="RangeAnimatorEffect_Smoothness" xml:space="preserve">
+    <value>Độ mượt</value>
+  </data>
+  <data name="RangeAnimatorEffect_Smoothness_Description" xml:space="preserve">
+    <value>Làm mềm các cạnh của hình dạng Vuông. Ở 100%, mỗi phần nhận tỷ lệ phần ô của nó được khoảng phủ lên. Ở 0%, tâm của nó quyết định phần đó có được chọn hay không.</value>
+  </data>
+  <data name="RangeAnimatorEffect_ColorAmount" xml:space="preserve">
+    <value>Lượng màu</value>
+  </data>
+  <data name="RangeAnimatorShape_Square" xml:space="preserve">
+    <value>Vuông</value>
+  </data>
+  <data name="RangeAnimatorShape_RampUp" xml:space="preserve">
+    <value>Dốc lên</value>
+  </data>
+  <data name="RangeAnimatorShape_RampDown" xml:space="preserve">
+    <value>Dốc xuống</value>
+  </data>
+  <data name="RangeAnimatorShape_Triangle" xml:space="preserve">
+    <value>Tam giác</value>
+  </data>
+  <data name="RangeAnimatorShape_Round" xml:space="preserve">
+    <value>Tròn</value>
+  </data>
+  <data name="RangeAnimatorShape_Smooth" xml:space="preserve">
+    <value>Mượt</value>
+  </data>
+  <data name="FilterEffectCategory_BlurAndSharpen" xml:space="preserve">
+    <value>Làm mờ và làm nét</value>
+  </data>
+  <data name="FilterEffectCategory_ColorCorrection" xml:space="preserve">
+    <value>Chỉnh màu</value>
+  </data>
+  <data name="FilterEffectCategory_LightAndShadow" xml:space="preserve">
+    <value>Ánh sáng và bóng đổ</value>
+  </data>
+  <data name="FilterEffectCategory_MaskingAndKeying" xml:space="preserve">
+    <value>Mặt nạ và key</value>
+  </data>
+  <data name="FilterEffectCategory_TransformAndDistort" xml:space="preserve">
+    <value>Biến đổi và làm méo</value>
+  </data>
+  <data name="FilterEffectCategory_TimeAndAnimation" xml:space="preserve">
+    <value>Thời gian và hoạt ảnh</value>
+  </data>
+  <data name="FilterEffectCategory_Stylize" xml:space="preserve">
+    <value>Cách điệu</value>
+  </data>
+  <data name="FilterEffectCategory_Compositing" xml:space="preserve">
+    <value>Ghép hình</value>
+  </data>
+  <data name="FilterEffectCategory_ScriptAndNodes" xml:space="preserve">
+    <value>Script và nút</value>
+  </data>
+  <data name="TextOnPathEffect" xml:space="preserve">
+    <value>Văn bản theo đường dẫn</value>
+  </data>
+  <data name="TextOnPathEffect_Path" xml:space="preserve">
+    <value>Đường dẫn</value>
+  </data>
+  <data name="TextOnPathEffect_PathOffset" xml:space="preserve">
+    <value>Độ lệch đường dẫn (px)</value>
+  </data>
+  <data name="TextOnPathEffect_LibraryDescription" xml:space="preserve">
+    <value>Sắp xếp văn bản dọc theo một đường dẫn. Hãy bật Tách theo ký tự trên văn bản.</value>
+  </data>
+  <data name="LinearEasing" xml:space="preserve">
+    <value>Tuyến tính</value>
+  </data>
+  <data name="SplineEasing" xml:space="preserve">
+    <value>Spline</value>
+  </data>
+  <data name="HoldEasing" xml:space="preserve">
+    <value>Giữ</value>
+  </data>
+  <data name="SineEaseIn" xml:space="preserve">
+    <value>Sine · Chậm dần vào</value>
+  </data>
+  <data name="SineEaseOut" xml:space="preserve">
+    <value>Sine · Chậm dần ra</value>
+  </data>
+  <data name="SineEaseInOut" xml:space="preserve">
+    <value>Sine · Chậm dần vào-ra</value>
+  </data>
+  <data name="QuadraticEaseIn" xml:space="preserve">
+    <value>Bậc hai · Chậm dần vào</value>
+  </data>
+  <data name="QuadraticEaseOut" xml:space="preserve">
+    <value>Bậc hai · Chậm dần ra</value>
+  </data>
+  <data name="QuadraticEaseInOut" xml:space="preserve">
+    <value>Bậc hai · Chậm dần vào-ra</value>
+  </data>
+  <data name="CubicEaseIn" xml:space="preserve">
+    <value>Bậc ba · Chậm dần vào</value>
+  </data>
+  <data name="CubicEaseOut" xml:space="preserve">
+    <value>Bậc ba · Chậm dần ra</value>
+  </data>
+  <data name="CubicEaseInOut" xml:space="preserve">
+    <value>Bậc ba · Chậm dần vào-ra</value>
+  </data>
+  <data name="QuarticEaseIn" xml:space="preserve">
+    <value>Bậc bốn · Chậm dần vào</value>
+  </data>
+  <data name="QuarticEaseOut" xml:space="preserve">
+    <value>Bậc bốn · Chậm dần ra</value>
+  </data>
+  <data name="QuarticEaseInOut" xml:space="preserve">
+    <value>Bậc bốn · Chậm dần vào-ra</value>
+  </data>
+  <data name="QuinticEaseIn" xml:space="preserve">
+    <value>Bậc năm · Chậm dần vào</value>
+  </data>
+  <data name="QuinticEaseOut" xml:space="preserve">
+    <value>Bậc năm · Chậm dần ra</value>
+  </data>
+  <data name="QuinticEaseInOut" xml:space="preserve">
+    <value>Bậc năm · Chậm dần vào-ra</value>
+  </data>
+  <data name="ExponentialEaseIn" xml:space="preserve">
+    <value>Hàm mũ · Chậm dần vào</value>
+  </data>
+  <data name="ExponentialEaseOut" xml:space="preserve">
+    <value>Hàm mũ · Chậm dần ra</value>
+  </data>
+  <data name="ExponentialEaseInOut" xml:space="preserve">
+    <value>Hàm mũ · Chậm dần vào-ra</value>
+  </data>
+  <data name="CircularEaseIn" xml:space="preserve">
+    <value>Tròn · Chậm dần vào</value>
+  </data>
+  <data name="CircularEaseOut" xml:space="preserve">
+    <value>Tròn · Chậm dần ra</value>
+  </data>
+  <data name="CircularEaseInOut" xml:space="preserve">
+    <value>Tròn · Chậm dần vào-ra</value>
+  </data>
+  <data name="BackEaseIn" xml:space="preserve">
+    <value>Lùi · Chậm dần vào</value>
+  </data>
+  <data name="BackEaseOut" xml:space="preserve">
+    <value>Lùi · Chậm dần ra</value>
+  </data>
+  <data name="BackEaseInOut" xml:space="preserve">
+    <value>Lùi · Chậm dần vào-ra</value>
+  </data>
+  <data name="ElasticEaseIn" xml:space="preserve">
+    <value>Đàn hồi · Chậm dần vào</value>
+  </data>
+  <data name="ElasticEaseOut" xml:space="preserve">
+    <value>Đàn hồi · Chậm dần ra</value>
+  </data>
+  <data name="ElasticEaseInOut" xml:space="preserve">
+    <value>Đàn hồi · Chậm dần vào-ra</value>
+  </data>
+  <data name="BounceEaseIn" xml:space="preserve">
+    <value>Nảy · Chậm dần vào</value>
+  </data>
+  <data name="BounceEaseOut" xml:space="preserve">
+    <value>Nảy · Chậm dần ra</value>
+  </data>
+  <data name="BounceEaseInOut" xml:space="preserve">
+    <value>Bounce · Ease in-out</value>
+  </data>
+</root>

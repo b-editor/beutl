@@ -1,0 +1,91 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Состояние</value>
+  </data>
+  <data name="Rendering" xml:space="preserve">
+    <value>Рендеринг</value>
+  </data>
+  <data name="Gpu" xml:space="preserve">
+    <value>GPU</value>
+  </data>
+  <data name="GraphicsApi" xml:space="preserve">
+    <value>Графический API</value>
+  </data>
+  <data name="VideoMemory" xml:space="preserve">
+    <value>Видеопамять</value>
+  </data>
+  <data name="Rendering3D" xml:space="preserve">
+    <value>Рендеринг 3D</value>
+  </data>
+  <data name="MaxRenderBufferSize" xml:space="preserve">
+    <value>Максимальный размер буфера рендеринга</value>
+  </data>
+  <data name="Available" xml:space="preserve">
+    <value>Доступно</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Недоступно</value>
+  </data>
+  <data name="GraphicsUnavailable" xml:space="preserve">
+    <value>Не удалось инициализировать бэкенд рендеринга.</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Загрузка…</value>
+  </data>
+  <data name="Resources" xml:space="preserve">
+    <value>Использование ресурсов</value>
+  </data>
+  <data name="ProcessMemory" xml:space="preserve">
+    <value>Память процесса</value>
+  </data>
+  <data name="ManagedHeap" xml:space="preserve">
+    <value>Управляемая куча</value>
+  </data>
+  <data name="FrameCacheUsage" xml:space="preserve">
+    <value>{0} (лимит {1} на сцену)</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>Отключено</value>
+  </data>
+  <data name="BackgroundTasks" xml:space="preserve">
+    <value>Фоновые задачи</value>
+  </data>
+  <data name="Startup" xml:space="preserve">
+    <value>Запуск</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>Выполняется</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="RunningCount" xml:space="preserve">
+    <value>Выполняется: {0}</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="OpenAiJobs" xml:space="preserve">
+    <value>Открыть задания ИИ</value>
+  </data>
+  <data name="ConnectedServices" xml:space="preserve">
+    <value>Подключённые сервисы</value>
+  </data>
+  <data name="LiveMcp" xml:space="preserve">
+    <value>Live MCP</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Остановлено</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Аккаунт Beutl</value>
+  </data>
+  <data name="NotSignedIn" xml:space="preserve">
+    <value>Вход не выполнен</value>
+  </data>
+</root>

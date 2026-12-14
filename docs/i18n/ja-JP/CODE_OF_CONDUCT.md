@@ -1,6 +1,6 @@
 # コントリビューター行動規範
 
-[English](../../../CODE_OF_CONDUCT.md) / __日本語__ / [简体中文](../zh-CN/CODE_OF_CONDUCT.md) / [한국어](../ko-KR/CODE_OF_CONDUCT.md) / [Español](../es/CODE_OF_CONDUCT.md)
+[English](../../../CODE_OF_CONDUCT.md) / __日本語__ / [简体中文](../zh-CN/CODE_OF_CONDUCT.md) / [한국어](../ko-KR/CODE_OF_CONDUCT.md) / [Español](../es/CODE_OF_CONDUCT.md) / [Deutsch](../de/CODE_OF_CONDUCT.md) / [Français](../fr/CODE_OF_CONDUCT.md) / [Italiano](../it/CODE_OF_CONDUCT.md) / [Polski](../pl/CODE_OF_CONDUCT.md) / [Português (Brasil)](../pt-BR/CODE_OF_CONDUCT.md) / [Русский](../ru/CODE_OF_CONDUCT.md) / [Türkçe](../tr/CODE_OF_CONDUCT.md) / [Tiếng Việt](../vi/CODE_OF_CONDUCT.md)
 
 ## 私たちの約束
 メンバー、コントリビューター、およびリーダーとして、年齢、体の大きさ、目に見えるまたは目に見えない障害、民族性、性別、

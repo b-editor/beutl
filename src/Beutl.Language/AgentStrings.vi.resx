@@ -1,0 +1,952 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Tác nhân</value>
+  </data>
+  <data name="ThreadPicker" xml:space="preserve">
+    <value>Cuộc trò chuyện</value>
+  </data>
+  <data name="NewThread" xml:space="preserve">
+    <value>Cuộc trò chuyện mới</value>
+  </data>
+  <data name="RenameThread" xml:space="preserve">
+    <value>Đổi tên cuộc trò chuyện</value>
+  </data>
+  <data name="ThreadName" xml:space="preserve">
+    <value>Tên cuộc trò chuyện</value>
+  </data>
+  <data name="DeleteThread" xml:space="preserve">
+    <value>Xóa cuộc trò chuyện</value>
+  </data>
+  <data name="DeleteConfirm" xml:space="preserve">
+    <value>Xóa cuộc trò chuyện này và nội dung hội thoại của nó?</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Lưu</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Xóa</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Hủy</value>
+  </data>
+  <data name="Provider" xml:space="preserve">
+    <value>Nhà cung cấp</value>
+  </data>
+  <data name="ProviderAvailable" xml:space="preserve">
+    <value>Khả dụng</value>
+  </data>
+  <data name="SetUpProviders" xml:space="preserve">
+    <value>Thiết lập nhà cung cấp</value>
+  </data>
+  <data name="ProviderUnavailable" xml:space="preserve">
+    <value>Không khả dụng</value>
+  </data>
+  <data name="PermissionMode" xml:space="preserve">
+    <value>Quyền</value>
+  </data>
+  <data name="Supervised" xml:space="preserve">
+    <value>Có giám sát</value>
+  </data>
+  <data name="AutoAcceptEdits" xml:space="preserve">
+    <value>Tự động chấp nhận chỉnh sửa</value>
+  </data>
+  <data name="Auto" xml:space="preserve">
+    <value>Tự động</value>
+  </data>
+  <data name="FullAccess" xml:space="preserve">
+    <value>Toàn quyền</value>
+  </data>
+  <data name="FollowEdits" xml:space="preserve">
+    <value>Theo dõi chỉnh sửa trực tiếp</value>
+  </data>
+  <data name="SceneContext" xml:space="preserve">
+    <value>Ngữ cảnh cảnh</value>
+  </data>
+  <data name="SceneContextTooltip" xml:space="preserve">
+    <value>Bao gồm cảnh, đầu phát và vùng chọn</value>
+  </data>
+  <data name="CurrentFrame" xml:space="preserve">
+    <value>Khung hình hiện tại</value>
+  </data>
+  <data name="AttachCurrentFrame" xml:space="preserve">
+    <value>Đính kèm khung hình hiện tại</value>
+  </data>
+  <data name="AttachFile" xml:space="preserve">
+    <value>Thêm tệp</value>
+  </data>
+  <data name="RemoveAttachment" xml:space="preserve">
+    <value>Gỡ tệp đính kèm</value>
+  </data>
+  <data name="Prompt" xml:space="preserve">
+    <value>Nhắn tin cho tác nhân…</value>
+  </data>
+  <data name="Send" xml:space="preserve">
+    <value>Gửi</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Dừng</value>
+  </data>
+  <data name="Thinking" xml:space="preserve">
+    <value>Đang suy nghĩ</value>
+  </data>
+  <data name="Tool" xml:space="preserve">
+    <value>Công cụ</value>
+  </data>
+  <data name="ToolInput" xml:space="preserve">
+    <value>Đầu vào</value>
+  </data>
+  <data name="ToolOutput" xml:space="preserve">
+    <value>Đầu ra</value>
+  </data>
+  <data name="Plan" xml:space="preserve">
+    <value>Kế hoạch</value>
+  </data>
+  <data name="Pending" xml:space="preserve">
+    <value>Đang chờ</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>Đang chạy</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>Đã hoàn tất</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Không thành công</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Đã dừng</value>
+  </data>
+  <data name="ToolImageUnavailable" xml:space="preserve">
+    <value>Không có bản xem trước hình ảnh.</value>
+  </data>
+  <data name="PermissionRequest" xml:space="preserve">
+    <value>CẦN PHÊ DUYỆT</value>
+  </data>
+  <data name="AllowOnce" xml:space="preserve">
+    <value>Cho phép một lần</value>
+  </data>
+  <data name="AllowAlways" xml:space="preserve">
+    <value>Cho phép trong phiên</value>
+  </data>
+  <data name="RejectOnce" xml:space="preserve">
+    <value>Từ chối một lần</value>
+  </data>
+  <data name="RejectAlways" xml:space="preserve">
+    <value>Luôn từ chối</value>
+  </data>
+  <data name="RequestClosed" xml:space="preserve">
+    <value>Yêu cầu đã đóng</value>
+  </data>
+  <data name="Question" xml:space="preserve">
+    <value>CẦN NHẬP LIỆU</value>
+  </data>
+  <data name="ChooseOption" xml:space="preserve">
+    <value>Chọn một tùy chọn</value>
+  </data>
+  <data name="YourAnswer" xml:space="preserve">
+    <value>Nhập câu trả lời</value>
+  </data>
+  <data name="Submit" xml:space="preserve">
+    <value>Gửi</value>
+  </data>
+  <data name="Answered" xml:space="preserve">
+    <value>Đã trả lời</value>
+  </data>
+  <data name="TurnEditCount" xml:space="preserve">
+    <value>Số lần chỉnh sửa cảnh trong lượt này: {0}</value>
+  </data>
+  <data name="TurnEditCountByScene" xml:space="preserve">
+    <value>Số lần chỉnh sửa cảnh trong lượt này: {0} ({1})</value>
+  </data>
+  <data name="SceneEditCount" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="SceneListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="RevertTurn" xml:space="preserve">
+    <value>Hoàn tác</value>
+  </data>
+  <data name="TurnReverted" xml:space="preserve">
+    <value>Đã hoàn tác lượt.</value>
+  </data>
+  <data name="TurnPartlyReverted" xml:space="preserve">
+    <value>Đã hoàn tác lượt, trừ trong {0}, nơi lịch sử đã thay đổi.</value>
+  </data>
+  <data name="HistoryChanged" xml:space="preserve">
+    <value>Lịch sử của cảnh đã thay đổi. Không thể hoàn tác cả lượt này như một nhóm nữa.</value>
+  </data>
+  <data name="RevertUnavailable" xml:space="preserve">
+    <value>Phiên trình chỉnh sửa ban đầu không còn khả dụng.</value>
+  </data>
+  <data name="TurnStopped" xml:space="preserve">
+    <value>Đã dừng lượt.</value>
+  </data>
+  <data name="TurnStoppedProjectLeft" xml:space="preserve">
+    <value>Lượt này đã dừng vì dự án của nó đã bị đóng, chuyển sang cửa sổ khác hoặc đổi tên.</value>
+  </data>
+  <data name="HistorySaveFailed" xml:space="preserve">
+    <value>Không thể lưu số lần chỉnh sửa của lượt.</value>
+  </data>
+  <data name="EditorUnavailable" xml:space="preserve">
+    <value>Trình chỉnh sửa cảnh không khả dụng.</value>
+  </data>
+  <data name="ThreadBusy" xml:space="preserve">
+    <value>Cuộc trò chuyện với tác nhân này đang chạy.</value>
+  </data>
+  <data name="FrameCaptureFailed" xml:space="preserve">
+    <value>Không thể lưu khung hình hiện tại.</value>
+  </data>
+  <data name="McpLauncherMissing" xml:space="preserve">
+    <value>Không tìm thấy trình khởi chạy MCP của Beutl.</value>
+  </data>
+  <data name="McpNotReady" xml:space="preserve">
+    <value>MCP trực tiếp không khởi động kịp. Tác nhân có thể tiếp tục trong khi nó khởi động.</value>
+  </data>
+  <data name="TurnFailed" xml:space="preserve">
+    <value>Lượt của tác nhân không thành công.</value>
+  </data>
+  <data name="ThreadActions" xml:space="preserve">
+    <value>Thao tác cuộc trò chuyện</value>
+  </data>
+  <data name="SearchThreads" xml:space="preserve">
+    <value>Tìm cuộc trò chuyện…</value>
+  </data>
+  <data name="NoThreadsFound" xml:space="preserve">
+    <value>Không tìm thấy cuộc trò chuyện nào.</value>
+  </data>
+  <data name="RefreshThreads" xml:space="preserve">
+    <value>Làm mới các cuộc trò chuyện</value>
+  </data>
+  <data name="RecentThreads" xml:space="preserve">
+    <value>Cuộc trò chuyện gần đây</value>
+  </data>
+  <data name="ProviderLocked" xml:space="preserve">
+    <value>Cuộc trò chuyện này dùng nhà cung cấp mà nó đã bắt đầu.</value>
+  </data>
+  <data name="NoProvider" xml:space="preserve">
+    <value>Chưa chọn nhà cung cấp</value>
+  </data>
+  <data name="SupervisedDescription" xml:space="preserve">
+    <value>Hỏi trước khi chạy lệnh và thay đổi tệp.</value>
+  </data>
+  <data name="AutoAcceptEditsDescription" xml:space="preserve">
+    <value>Tự động phê duyệt chỉnh sửa, hỏi trước các thao tác khác.</value>
+  </data>
+  <data name="AutoDescription" xml:space="preserve">
+    <value>Các nhà cung cấp được hỗ trợ tự phê duyệt các thao tác thông thường; các nhà cung cấp khác vẫn hỏi.</value>
+  </data>
+  <data name="FullAccessDescription" xml:space="preserve">
+    <value>Cho phép chạy lệnh và chỉnh sửa mà không cần hỏi.</value>
+  </data>
+  <data name="EmptyTitle" xml:space="preserve">
+    <value>Chúng ta sẽ chỉnh sửa gì?</value>
+  </data>
+  <data name="StarterReviewFrame" xml:space="preserve">
+    <value>Xem lại khung hình này</value>
+  </data>
+  <data name="StarterReviewFramePrompt" xml:space="preserve">
+    <value>Xem lại khung hình tại đầu phát và gợi ý cách cải thiện bố cục.</value>
+  </data>
+  <data name="StarterSuggestCuts" xml:space="preserve">
+    <value>Tìm điểm cắt</value>
+  </data>
+  <data name="StarterSuggestCutsPrompt" xml:space="preserve">
+    <value>Xem cảnh này và gợi ý các điểm cắt giúp cải thiện nhịp độ.</value>
+  </data>
+  <data name="StarterRefineTitle" xml:space="preserve">
+    <value>Tinh chỉnh tiêu đề</value>
+  </data>
+  <data name="StarterRefineTitlePrompt" xml:space="preserve">
+    <value>Xem lại tiêu đề mở đầu và gợi ý cách cải thiện vị trí cũng như hoạt ảnh của nó.</value>
+  </data>
+  <data name="RunningPrompt" xml:space="preserve">
+    <value>Nhập tin nhắn tiếp theo</value>
+  </data>
+  <data name="Working" xml:space="preserve">
+    <value>Đang tạo phản hồi…</value>
+  </data>
+  <data name="CopyResponse" xml:space="preserve">
+    <value>Sao chép phản hồi</value>
+  </data>
+  <data name="ComposerAdd" xml:space="preserve">
+    <value>Thêm</value>
+  </data>
+  <data name="AttachSceneContext" xml:space="preserve">
+    <value>Đính kèm ngữ cảnh cảnh</value>
+  </data>
+  <data name="RemoveSceneContext" xml:space="preserve">
+    <value>Gỡ ngữ cảnh cảnh</value>
+  </data>
+  <data name="ModelPicker" xml:space="preserve">
+    <value>Chọn mô hình</value>
+  </data>
+  <data name="ModelSearch" xml:space="preserve">
+    <value>Tìm mô hình…</value>
+  </data>
+  <data name="ModelProviderDefault" xml:space="preserve">
+    <value>Mặc định của nhà cung cấp</value>
+  </data>
+  <data name="ModelShowMore" xml:space="preserve">
+    <value>Xem thêm</value>
+  </data>
+  <data name="UseCustomModel" xml:space="preserve">
+    <value>Dùng “{0}”</value>
+  </data>
+  <data name="ReasoningEffort" xml:space="preserve">
+    <value>Suy luận</value>
+  </data>
+  <data name="EffortDefault" xml:space="preserve">
+    <value>Mặc định</value>
+  </data>
+  <data name="EffortUnavailable" xml:space="preserve">
+    <value>Không có tùy chọn suy luận</value>
+  </data>
+  <data name="EffortNone" xml:space="preserve">
+    <value>Không có</value>
+  </data>
+  <data name="EffortMinimal" xml:space="preserve">
+    <value>Tối thiểu</value>
+  </data>
+  <data name="EffortLow" xml:space="preserve">
+    <value>Thấp</value>
+  </data>
+  <data name="EffortMedium" xml:space="preserve">
+    <value>Trung bình</value>
+  </data>
+  <data name="EffortHigh" xml:space="preserve">
+    <value>Cao</value>
+  </data>
+  <data name="EffortExtraHigh" xml:space="preserve">
+    <value>Rất cao</value>
+  </data>
+  <data name="EffortMax" xml:space="preserve">
+    <value>Tối đa</value>
+  </data>
+  <data name="EffortUltra" xml:space="preserve">
+    <value>Cực cao</value>
+  </data>
+  <data name="AllowToolQuestion" xml:space="preserve">
+    <value>Cho phép “{0}” chạy?</value>
+  </data>
+  <data name="ApprovalAllowOnce" xml:space="preserve">
+    <value>Có</value>
+  </data>
+  <data name="ApprovalAllowAlways" xml:space="preserve">
+    <value>Có, và không hỏi lại trong phiên này</value>
+  </data>
+  <data name="ApprovalReject" xml:space="preserve">
+    <value>Không</value>
+  </data>
+  <data name="ApprovalSubmit" xml:space="preserve">
+    <value>Gửi</value>
+  </data>
+  <data name="QuestionOther" xml:space="preserve">
+    <value>Khác</value>
+  </data>
+  <data name="QuestionBack" xml:space="preserve">
+    <value>Quay lại</value>
+  </data>
+  <data name="QuestionSkip" xml:space="preserve">
+    <value>Bỏ qua</value>
+  </data>
+  <data name="QuestionSkipped" xml:space="preserve">
+    <value>Đã bỏ qua</value>
+  </data>
+  <data name="QuestionNext" xml:space="preserve">
+    <value>Tiếp</value>
+  </data>
+  <data name="Subagent" xml:space="preserve">
+    <value>Tác nhân phụ</value>
+  </data>
+  <data name="Subagents" xml:space="preserve">
+    <value>Tác nhân phụ</value>
+  </data>
+  <data name="SubagentToolCount" xml:space="preserve">
+    <value>{0} lệnh gọi công cụ con</value>
+  </data>
+  <data name="BackgroundCommand" xml:space="preserve">
+    <value>Lệnh nền</value>
+  </data>
+  <data name="BackgroundCommands" xml:space="preserve">
+    <value>Các lệnh nền</value>
+  </data>
+  <data name="BackgroundWork" xml:space="preserve">
+    <value>Công việc nền</value>
+  </data>
+  <data name="ExportingFile" xml:space="preserve">
+    <value>Đang xuất {0}</value>
+  </data>
+  <data name="SuggestionCommand" xml:space="preserve">
+    <value>Lệnh</value>
+  </data>
+  <data name="SuggestionSkill" xml:space="preserve">
+    <value>Skill</value>
+  </data>
+  <data name="ComposerSuggestions" xml:space="preserve">
+    <value>Lệnh và skill</value>
+  </data>
+  <data name="QueuedMessages" xml:space="preserve">
+    <value>Tin nhắn đang chờ</value>
+  </data>
+  <data name="QueueMessage" xml:space="preserve">
+    <value>Xếp tin nhắn vào hàng đợi</value>
+  </data>
+  <data name="SendQueuedMessage" xml:space="preserve">
+    <value>Gửi ngay</value>
+  </data>
+  <data name="SteerNow" xml:space="preserve">
+    <value>Điều hướng ngay</value>
+  </data>
+  <data name="SteerPromptShortcut" xml:space="preserve">
+    <value>Điều hướng lượt hiện tại ({0})</value>
+  </data>
+  <data name="EditQueuedMessage" xml:space="preserve">
+    <value>Sửa tin nhắn đang chờ</value>
+  </data>
+  <data name="RemoveQueuedMessage" xml:space="preserve">
+    <value>Gỡ tin nhắn đang chờ</value>
+  </data>
+  <data name="ApprovalQueuePosition" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="PreviousApproval" xml:space="preserve">
+    <value>Phê duyệt trước</value>
+  </data>
+  <data name="NextApproval" xml:space="preserve">
+    <value>Phê duyệt tiếp theo</value>
+  </data>
+  <data name="ThreadNeedsAttention" xml:space="preserve">
+    <value>Đang chờ phản hồi của bạn</value>
+  </data>
+  <data name="SteerFailed" xml:space="preserve">
+    <value>Không thể điều hướng lượt. Tin nhắn của bạn vẫn đang chờ trong hàng đợi.</value>
+  </data>
+  <data name="ReorderQueuedMessage" xml:space="preserve">
+    <value>Sắp xếp lại tin nhắn</value>
+  </data>
+  <data name="ReorderQueuedMessageHint" xml:space="preserve">
+    <value>Kéo để sắp xếp lại hoặc dùng ↑ và ↓</value>
+  </data>
+  <data name="ActiveRunSendAction" xml:space="preserve">
+    <value>Gửi khi một lượt đang chạy</value>
+  </data>
+  <data name="QueuePromptShortcut" xml:space="preserve">
+    <value>Xếp tin nhắn tiếp theo vào hàng đợi ({0})</value>
+  </data>
+  <data name="MentionScene" xml:space="preserve">
+    <value>Cảnh</value>
+  </data>
+  <data name="MentionElement" xml:space="preserve">
+    <value>Phần tử</value>
+  </data>
+  <data name="MentionFile" xml:space="preserve">
+    <value>Tệp</value>
+  </data>
+  <data name="MentionSceneDetail" xml:space="preserve">
+    <value>{0} × {1} · {2:0.##} fps · {3:0.##} giây</value>
+  </data>
+  <data name="MentionElementDetail" xml:space="preserve">
+    <value>{0:0.###}–{1:0.###} giây · Lớp {2}</value>
+  </data>
+  <data name="PastedImage" xml:space="preserve">
+    <value>Ảnh đã dán</value>
+  </data>
+  <data name="PastedText" xml:space="preserve">
+    <value>Văn bản đã dán</value>
+  </data>
+  <data name="PastedTextDetail" xml:space="preserve">
+    <value>{0:N0} dòng · {1:N0} ký tự</value>
+  </data>
+  <data name="PasteFailed" xml:space="preserve">
+    <value>Không thể dán từ bộ nhớ tạm.</value>
+  </data>
+  <data name="CopyMessage" xml:space="preserve">
+    <value>Sao chép tin nhắn</value>
+  </data>
+  <data name="EditFromHere" xml:space="preserve">
+    <value>Sửa từ đây</value>
+  </data>
+  <data name="ForkFromHere" xml:space="preserve">
+    <value>Tách nhánh từ đây</value>
+  </data>
+  <data name="ForkedThreadTitle" xml:space="preserve">
+    <value>Nhánh của {0}</value>
+  </data>
+  <data name="RetryTurn" xml:space="preserve">
+    <value>Tạo lại phản hồi</value>
+  </data>
+  <data name="ScrollToBottom" xml:space="preserve">
+    <value>Cuộn xuống cuối</value>
+  </data>
+  <data name="ThinkingInProgress" xml:space="preserve">
+    <value>Đang suy nghĩ…</value>
+  </data>
+  <data name="ThinkingForSeconds" xml:space="preserve">
+    <value>Đang suy nghĩ… {0:0} giây</value>
+  </data>
+  <data name="ThoughtForSeconds" xml:space="preserve">
+    <value>Đã suy nghĩ {0:0.#} giây</value>
+  </data>
+  <data name="RunningTool" xml:space="preserve">
+    <value>Đang chạy {0}…</value>
+  </data>
+  <data name="CompactingContext" xml:space="preserve">
+    <value>Đang nén ngữ cảnh…</value>
+  </data>
+  <data name="RetryingTurn" xml:space="preserve">
+    <value>Đang thử lại…</value>
+  </data>
+  <data name="TurnDuration" xml:space="preserve">
+    <value>{0:0.#} giây</value>
+  </data>
+  <data name="TurnTokens" xml:space="preserve">
+    <value>{0} token</value>
+  </data>
+  <data name="TokensThousands" xml:space="preserve">
+    <value>{0:0.#}k</value>
+  </data>
+  <data name="TokensMillions" xml:space="preserve">
+    <value>{0:0.#}M</value>
+  </data>
+  <data name="TurnInputTokens" xml:space="preserve">
+    <value>Token đầu vào · {0}</value>
+  </data>
+  <data name="TurnOutputTokens" xml:space="preserve">
+    <value>Token đầu ra · {0}</value>
+  </data>
+  <data name="TurnCachedInputTokens" xml:space="preserve">
+    <value>Token đầu vào được lưu đệm · {0}</value>
+  </data>
+  <data name="ToolGroupChecks" xml:space="preserve">
+    <value>{0:N0} lần kiểm tra</value>
+  </data>
+  <data name="MoreHistoryChanges" xml:space="preserve">
+    <value>Thêm {0:N0} thay đổi</value>
+  </data>
+  <data name="CopyCode" xml:space="preserve">
+    <value>Sao chép mã</value>
+  </data>
+  <data name="WrapCode" xml:space="preserve">
+    <value>Ngắt dòng</value>
+  </data>
+  <data name="OpenImagePreview" xml:space="preserve">
+    <value>Mở bản xem trước ảnh</value>
+  </data>
+  <data name="ImagePreview" xml:space="preserve">
+    <value>Xem trước ảnh</value>
+  </data>
+  <data name="ImageDimensions" xml:space="preserve">
+    <value>{0:N0} × {1:N0} px</value>
+  </data>
+  <data name="CloseImagePreview" xml:space="preserve">
+    <value>Đóng bản xem trước</value>
+  </data>
+  <data name="ZoomImageIn" xml:space="preserve">
+    <value>Phóng to</value>
+  </data>
+  <data name="ZoomImageOut" xml:space="preserve">
+    <value>Thu nhỏ</value>
+  </data>
+  <data name="FitImage" xml:space="preserve">
+    <value>Vừa khung</value>
+  </data>
+  <data name="FitImageTooltip" xml:space="preserve">
+    <value>Vừa ảnh với cửa sổ</value>
+  </data>
+  <data name="ActualImageSize" xml:space="preserve">
+    <value>Hiện kích thước thật</value>
+  </data>
+  <data name="CopyImage" xml:space="preserve">
+    <value>Sao chép ảnh</value>
+  </data>
+  <data name="CopyImagePath" xml:space="preserve">
+    <value>Sao chép đường dẫn ảnh</value>
+  </data>
+  <data name="StopTurn" xml:space="preserve">
+    <value>Dừng lượt</value>
+  </data>
+  <data name="StopBackgroundTask" xml:space="preserve">
+    <value>Dừng tác vụ</value>
+  </data>
+  <data name="StopBackgroundTaskFailed" xml:space="preserve">
+    <value>Không thể dừng tác vụ.</value>
+  </data>
+  <data name="TurnWorkingFor" xml:space="preserve">
+    <value>Đang làm việc {0}</value>
+  </data>
+  <data name="TurnWorkedFor" xml:space="preserve">
+    <value>Đã làm việc {0}</value>
+  </data>
+  <data name="TurnDurationMinutes" xml:space="preserve">
+    <value>{0} phút {1} giây</value>
+  </data>
+  <data name="TurnDurationHours" xml:space="preserve">
+    <value>{0} giờ {1} phút {2} giây</value>
+  </data>
+  <data name="ModelChangeNotice" xml:space="preserve">
+    <value>Mô hình · {0} → {1}</value>
+  </data>
+  <data name="EffortChangeNotice" xml:space="preserve">
+    <value>Mức suy luận · {0} → {1}</value>
+  </data>
+  <data name="ContextCompacted" xml:space="preserve">
+    <value>Đã nén ngữ cảnh</value>
+  </data>
+  <data name="ContextMeterSummary" xml:space="preserve">
+    <value>Ngữ cảnh · {0} / {1} ({2})</value>
+  </data>
+  <data name="CompactContext" xml:space="preserve">
+    <value>Nén ngữ cảnh</value>
+  </data>
+  <data name="ClearContext" xml:space="preserve">
+    <value>Xóa ngữ cảnh</value>
+  </data>
+  <data name="ContextCleared" xml:space="preserve">
+    <value>Đã xóa ngữ cảnh</value>
+  </data>
+  <data name="ProviderChangeNotice" xml:space="preserve">
+    <value>Đã đổi nhà cung cấp · {0} → {1}</value>
+  </data>
+  <data name="PinThread" xml:space="preserve">
+    <value>Ghim cuộc trò chuyện</value>
+  </data>
+  <data name="UnpinThread" xml:space="preserve">
+    <value>Bỏ ghim cuộc trò chuyện</value>
+  </data>
+  <data name="ArchiveThread" xml:space="preserve">
+    <value>Lưu trữ cuộc trò chuyện</value>
+  </data>
+  <data name="UnarchiveThread" xml:space="preserve">
+    <value>Bỏ lưu trữ cuộc trò chuyện</value>
+  </data>
+  <data name="ShowArchivedThreads" xml:space="preserve">
+    <value>Hiện mục đã lưu trữ</value>
+  </data>
+  <data name="ArchivedThread" xml:space="preserve">
+    <value>Đã lưu trữ</value>
+  </data>
+  <data name="UnreadThread" xml:space="preserve">
+    <value>Chưa đọc</value>
+  </data>
+  <data name="RegenerateThreadTitle" xml:space="preserve">
+    <value>Tạo lại tiêu đề</value>
+  </data>
+  <data name="ForkThread" xml:space="preserve">
+    <value>Tách nhánh cuộc trò chuyện</value>
+  </data>
+  <data name="CompactionFailed" xml:space="preserve">
+    <value>Không thể nén ngữ cảnh.</value>
+  </data>
+  <data name="ToolGroupCommands" xml:space="preserve">
+    <value>Đã chạy {0} lệnh</value>
+  </data>
+  <data name="ToolGroupMixed" xml:space="preserve">
+    <value>{0} lệnh · {1} công cụ</value>
+  </data>
+  <data name="ToolGroupTools" xml:space="preserve">
+    <value>Đã chạy {0} công cụ</value>
+  </data>
+  <data name="ToolGroupWithThought" xml:space="preserve">
+    <value>{0} · 1 suy nghĩ</value>
+  </data>
+  <data name="ToolGroupWithThoughts" xml:space="preserve">
+    <value>{0} · {1} suy nghĩ</value>
+  </data>
+  <data name="ToolGroupFailures" xml:space="preserve">
+    <value>Một số không thành công</value>
+  </data>
+  <data name="AttentionTabHeader" xml:space="preserve">
+    <value>! {0}</value>
+  </data>
+  <data name="UnreadTabHeader" xml:space="preserve">
+    <value>• {0}</value>
+  </data>
+  <data name="BackgroundThreadActivity" xml:space="preserve">
+    <value>Hoạt động ở các cuộc trò chuyện khác</value>
+  </data>
+  <data name="NotificationApproval" xml:space="preserve">
+    <value>Tác nhân cần phê duyệt</value>
+  </data>
+  <data name="NotificationQuestion" xml:space="preserve">
+    <value>Tác nhân đang chờ câu trả lời</value>
+  </data>
+  <data name="NotificationCompleted" xml:space="preserve">
+    <value>Tác nhân đã hoàn tất</value>
+  </data>
+  <data name="ShortcutTooltip" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="StopShortcutKeys" xml:space="preserve">
+    <value>Esc hai lần</value>
+  </data>
+  <data name="EscapeStopHint" xml:space="preserve">
+    <value>Nhấn Esc lần nữa để dừng</value>
+  </data>
+  <data name="ProviderOutdatedVersion" xml:space="preserve">
+    <value>v{0} · Cần cập nhật</value>
+  </data>
+  <data name="ProviderAvailableVersion" xml:space="preserve">
+    <value>v{0}</value>
+  </data>
+  <data name="DiagnosticCliMissing" xml:space="preserve">
+    <value>CLI không khả dụng</value>
+  </data>
+  <data name="DiagnosticAuthRequired" xml:space="preserve">
+    <value>Cần đăng nhập</value>
+  </data>
+  <data name="DiagnosticOutdatedCli" xml:space="preserve">
+    <value>Cần cập nhật CLI</value>
+  </data>
+  <data name="DiagnosticRateLimited" xml:space="preserve">
+    <value>Đã đạt giới hạn của nhà cung cấp</value>
+  </data>
+  <data name="DiagnosticMcpUnavailable" xml:space="preserve">
+    <value>Beutl MCP không khả dụng</value>
+  </data>
+  <data name="DiagnosticSessionUnavailable" xml:space="preserve">
+    <value>Không thể tiếp tục cuộc trò chuyện</value>
+  </data>
+  <data name="DiagnosticSessionResetHint" xml:space="preserve">
+    <value>Cuộc trò chuyện với nhà cung cấp không còn khả dụng. Hãy chạy /clear để tiếp tục trong một phiên mới.</value>
+  </data>
+  <data name="SessionResetNotice" xml:space="preserve">
+    <value>Cuộc trò chuyện trước với nhà cung cấp không còn khả dụng. Đã bắt đầu một phiên mới kèm ngữ cảnh hội thoại gần đây.</value>
+  </data>
+  <data name="DiagnosticGeneric" xml:space="preserve">
+    <value>Lỗi tác nhân</value>
+  </data>
+  <data name="DiagnosticInstall" xml:space="preserve">
+    <value>Hãy cài đặt {0} trong terminal rồi kiểm tra lại.</value>
+  </data>
+  <data name="DiagnosticExecutablePath" xml:space="preserve">
+    <value>Hãy kiểm tra đường dẫn tệp thực thi của {0} trong cài đặt Tác nhân.</value>
+  </data>
+  <data name="DiagnosticSignIn" xml:space="preserve">
+    <value>Hãy đăng nhập {0} trong terminal rồi kiểm tra lại.</value>
+  </data>
+  <data name="DiagnosticCredentials" xml:space="preserve">
+    <value>Hãy kiểm tra thông tin xác thực đã cấu hình cho {0}.</value>
+  </data>
+  <data name="DiagnosticVersion" xml:space="preserve">
+    <value>Hãy cập nhật {0} từ v{1} lên v{2} trở lên rồi kiểm tra lại.</value>
+  </data>
+  <data name="DiagnosticUpdate" xml:space="preserve">
+    <value>Hãy cập nhật {0} lên phiên bản được hỗ trợ rồi kiểm tra lại.</value>
+  </data>
+  <data name="DiagnosticRetryLater" xml:space="preserve">
+    <value>Hãy đợi một lát rồi thử lại, hoặc chọn mô hình hay nhà cung cấp khác.</value>
+  </data>
+  <data name="DiagnosticCheckMcp" xml:space="preserve">
+    <value>Hãy mở cài đặt Tác nhân và kiểm tra cấu hình Beutl MCP.</value>
+  </data>
+  <data name="DiagnosticReviewDetails" xml:space="preserve">
+    <value>Hãy xem chi tiết kỹ thuật rồi thử lại.</value>
+  </data>
+  <data name="DiagnosticDismiss" xml:space="preserve">
+    <value>Bỏ qua</value>
+  </data>
+  <data name="DiagnosticCopyCommand" xml:space="preserve">
+    <value>Sao chép lệnh</value>
+  </data>
+  <data name="DiagnosticOpenSettings" xml:space="preserve">
+    <value>Mở cài đặt</value>
+  </data>
+  <data name="DiagnosticOpenAiAgentSettings" xml:space="preserve">
+    <value>Mở cài đặt Tác nhân</value>
+  </data>
+  <data name="DiagnosticRecheck" xml:space="preserve">
+    <value>Kiểm tra lại</value>
+  </data>
+  <data name="DiagnosticTechnicalDetails" xml:space="preserve">
+    <value>Chi tiết kỹ thuật</value>
+  </data>
+  <data name="SendToAgent" xml:space="preserve">
+    <value>Gửi cho Tác nhân</value>
+  </data>
+  <data name="SendFrameToAgent" xml:space="preserve">
+    <value>Gửi khung hình hiện tại cho Tác nhân</value>
+  </data>
+  <data name="MentionObject" xml:space="preserve">
+    <value>Đối tượng</value>
+  </data>
+  <data name="LinkUnavailable" xml:space="preserve">
+    <value>Không tìm thấy hoặc không thể mở mục được liên kết.</value>
+  </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>Phụ đề</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0} dòng phụ đề</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>Không tìm thấy dòng phụ đề nào trong các lớp đã kiểm tra.</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>Khoảng trống trên timeline</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>Khoảng trống</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>Tổng thời lượng</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>Không tìm thấy khoảng trống nào trong các lớp đã kiểm tra.</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>Lớp {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>Đi đến</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>+{0} mục nữa</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>Thao tác này hiện không khả dụng.</value>
+  </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>Hãy gửi hoặc xóa bản nháp hiện tại trước khi dùng thao tác này.</value>
+  </data>
+  <data name="SurfacePropertyUnavailable" xml:space="preserve">
+    <value>Không thể chỉnh ở đây. Đối tượng đã bị xóa hoặc nằm trong cảnh khác.</value>
+  </data>
+  <data name="SurfaceNotFound" xml:space="preserve">
+    <value>Không tìm thấy</value>
+  </data>
+  <data name="SurfaceOptionApply" xml:space="preserve">
+    <value>Áp dụng</value>
+  </data>
+  <data name="SurfaceOptionApplied" xml:space="preserve">
+    <value>Đã áp dụng</value>
+  </data>
+  <data name="SurfaceOptionChosen" xml:space="preserve">
+    <value>Đã chọn</value>
+  </data>
+  <data name="SurfaceOptionPrompt" xml:space="preserve">
+    <value>Áp dụng tùy chọn “{0}” (id: {1}) từ “{2}”.</value>
+  </data>
+  <data name="SurfaceImageUnavailable" xml:space="preserve">
+    <value>Không có bản xem trước</value>
+  </data>
+  <data name="SurfaceNoPreview" xml:space="preserve">
+    <value>Không có bản xem trước</value>
+  </data>
+  <data name="SurfaceCompareBefore" xml:space="preserve">
+    <value>Trước</value>
+  </data>
+  <data name="SurfaceCompareAfter" xml:space="preserve">
+    <value>Sau</value>
+  </data>
+  <data name="SurfaceCompareSideBySide" xml:space="preserve">
+    <value>Song song</value>
+  </data>
+  <data name="SurfaceCompareDivider" xml:space="preserve">
+    <value>Thanh chia so sánh. Hãy kéo nó hoặc dùng các phím mũi tên.</value>
+  </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>Không thể chỉnh trực tiếp. Khung hình chính đã bị xóa hoặc nằm trong cảnh khác.</value>
+  </data>
+  <data name="SurfaceNotEditable" xml:space="preserve">
+    <value>Không thể chỉnh sửa</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>Khung hình chính tại {0:0.##} giây</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>Mở Trình chỉnh sửa đồ thị</value>
+  </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>Gửi</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>Bỏ qua</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>Đã gửi</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>Đã bỏ qua</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>Hãy trả lời mục này để gửi biểu mẫu.</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>Câu trả lời của tôi cho “{0}”:</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>Tôi đã bỏ qua “{0}” mà không trả lời.</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>Hãy nhập thời gian dạng 00:00:02.50, 00:00:02:15, 75f hoặc 2.5s.</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>Hãy nhập thời gian từ {0} đến {1}.</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>Chọn màu</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>Thêm màu</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>Gỡ màu</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>Chọn phông chữ</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>Chưa cài đặt</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>Bật</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>Không có câu trả lời</value>
+  </data>
+  <data name="SurfaceToolUnavailable" xml:space="preserve">
+    <value>Công cụ này không thể hiển thị ở đây.</value>
+  </data>
+  <data name="SurfaceToolNotShown" xml:space="preserve">
+    <value>Không khả dụng</value>
+  </data>
+  <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
+    <value>Không thể chỉnh trực tiếp. Đối tượng đã bị xóa hoặc nằm trong cảnh hay dự án khác.</value>
+  </data>
+  <data name="SurfaceToolNoSelection" xml:space="preserve">
+    <value>Hãy chọn một phần tử có hiệu ứng của công cụ này để chỉnh ở đây.</value>
+  </data>
+  <data name="SurfaceToolNothingSelected" xml:space="preserve">
+    <value>Chưa chọn gì</value>
+  </data>
+  <data name="SurfaceToolFollowSelection" xml:space="preserve">
+    <value>Theo vùng chọn</value>
+  </data>
+  <data name="SurfaceToolFollowSelectionTip" xml:space="preserve">
+    <value>Chỉnh đối tượng đang chọn thay vì đối tượng mà tác nhân đã ghim</value>
+  </data>
+  <data name="SurfaceToolOpenInTab" xml:space="preserve">
+    <value>Mở trong tab</value>
+  </data>
+  <data name="SurfaceToolPaused" xml:space="preserve">
+    <value>Đã tạm dừng</value>
+  </data>
+  <data name="SurfaceToolResume" xml:space="preserve">
+    <value>Các màn hình giám sát khác đang hoạt động. Nhấp để tiếp tục cái này.</value>
+  </data>
+  <data name="SurfaceUnavailableTitle" xml:space="preserve">
+    <value>Thẻ không khả dụng</value>
+  </data>
+  <data name="SurfaceUnavailableMessage" xml:space="preserve">
+    <value>Thẻ này được tạo bởi phiên bản Beutl mới hơn hoặc không khả dụng.</value>
+  </data>
+</root>

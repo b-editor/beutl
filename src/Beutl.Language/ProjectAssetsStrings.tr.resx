@@ -1,0 +1,121 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Proje varlıkları</value>
+  </data>
+  <data name="MenuLabel" xml:space="preserve">
+    <value>Proje varlıklarını düzenle</value>
+  </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Dosyalar sekmesini kullanmak için bir sahne açın.</value>
+  </data>
+  <data name="Collect" xml:space="preserve">
+    <value>Varlıkları topla</value>
+  </data>
+  <data name="Unused" xml:space="preserve">
+    <value>Kullanılmayan varlıklar</value>
+  </data>
+  <data name="Quarantined" xml:space="preserve">
+    <value>Kenara alındı</value>
+  </data>
+  <data name="QuarantineFolder" xml:space="preserve">
+    <value>Proje saklama klasörü</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Kopyala ve yeniden bağla</value>
+  </data>
+  <data name="MoveAside" xml:space="preserve">
+    <value>Kenara al</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Geri yükle</value>
+  </data>
+  <data name="DeletePermanently" xml:space="preserve">
+    <value>Kalıcı olarak sil</value>
+  </data>
+  <data name="DeleteConfirmation" xml:space="preserve">
+    <value>Seçili {0} dosya kalıcı olarak silinsin mi?</value>
+  </data>
+  <data name="CurrentPath" xml:space="preserve">
+    <value>Kaynak: {0}</value>
+  </data>
+  <data name="Destination" xml:space="preserve">
+    <value>Hedef: {0}</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>{0}/{1} seçili · {2}</value>
+  </data>
+  <data name="BundleSize" xml:space="preserve">
+    <value>{0} dosya · {1}</value>
+  </data>
+  <data name="NoAssets" xml:space="preserve">
+    <value>Gösterilecek dosya yok.</value>
+  </data>
+  <data name="Scanning" xml:space="preserve">
+    <value>Proje başvuruları denetleniyor…</value>
+  </data>
+  <data name="Working" xml:space="preserve">
+    <value>Değişiklikler uygulanıyor…</value>
+  </data>
+  <data name="Finished" xml:space="preserve">
+    <value>İşlem tamamlandı.</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>İşlem iptal edildi.</value>
+  </data>
+  <data name="DeleteCanceled" xml:space="preserve">
+    <value>Silme iptal edildi ({0} silindi).</value>
+  </data>
+  <data name="PlanChanged" xml:space="preserve">
+    <value>Proje veya dosyaları değişti. Yeniden uygulamadan önce yenilenen listeyi gözden geçirin.</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Kaynak dosya veya bir bağımlılık eksik.</value>
+  </data>
+  <data name="ValidationFailed" xml:space="preserve">
+    <value>{0} kopyası okunamadı.</value>
+  </data>
+  <data name="UnsafePath" xml:space="preserve">
+    <value>Bir yolun proje içinde olduğu doğrulanamadı.</value>
+  </data>
+  <data name="SharedReference" xml:space="preserve">
+    <value>Bir proje veya sahne bu konumu paylaşıyor olabilir.</value>
+  </data>
+  <data name="IncompleteReferences" xml:space="preserve">
+    <value>Bazı proje başvuruları doğrulanamadı.</value>
+  </data>
+  <data name="EditHistory" xml:space="preserve">
+    <value>Dosya geri alma veya yineleme tarafından tutuluyor.</value>
+  </data>
+  <data name="InUse" xml:space="preserve">
+    <value>Dosyaya açık bir proje veya düzenleyici başvuruyor.</value>
+  </data>
+  <data name="DestinationExists" xml:space="preserve">
+    <value>Özgün konum zaten dolu.</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Dosya veya bağımlılıkları okunamıyor.</value>
+  </data>
+  <data name="InvalidAction" xml:space="preserve">
+    <value>Topla, kenara al, geri yükle veya sil seçeneklerinden birini seçin.</value>
+  </data>
+  <data name="SelectAssetPaths" xml:space="preserve">
+    <value>Bu işlem için uygun olan varlık yollarını inspect_project_assets içinden seçin.</value>
+  </data>
+  <data name="ConfirmPermanentDelete" xml:space="preserve">
+    <value>Seçili dosyayı kalıcı olarak silmek için confirmDelete değerini true yapın.</value>
+  </data>
+  <data name="DeleteOneAsset" xml:space="preserve">
+    <value>Kalıcı silme, çağrı başına kenara alınmış tek bir dosyayı kabul eder.</value>
+  </data>
+  <data name="InvalidSceneId" xml:space="preserve">
+    <value>Açık düzenleyici projesinden geçerli bir sahne kimliği girin veya sceneId değerini atlayın.</value>
+  </data>
+  <data name="SaveProjectBeforeCollecting" xml:space="preserve">
+    <value>Varlıkları toplamadan önce bekleyen proje değişikliklerini kaydetmek için save_project çağırın.</value>
+  </data>
+</root>

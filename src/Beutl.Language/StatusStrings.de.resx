@@ -1,0 +1,91 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Rendering" xml:space="preserve">
+    <value>Rendering</value>
+  </data>
+  <data name="Gpu" xml:space="preserve">
+    <value>GPU</value>
+  </data>
+  <data name="GraphicsApi" xml:space="preserve">
+    <value>Grafik-API</value>
+  </data>
+  <data name="VideoMemory" xml:space="preserve">
+    <value>Videospeicher</value>
+  </data>
+  <data name="Rendering3D" xml:space="preserve">
+    <value>3D-Rendering</value>
+  </data>
+  <data name="MaxRenderBufferSize" xml:space="preserve">
+    <value>Max. Größe des Renderpuffers</value>
+  </data>
+  <data name="Available" xml:space="preserve">
+    <value>Verfügbar</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Nicht verfügbar</value>
+  </data>
+  <data name="GraphicsUnavailable" xml:space="preserve">
+    <value>Das Rendering-Backend konnte nicht initialisiert werden.</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Wird geladen…</value>
+  </data>
+  <data name="Resources" xml:space="preserve">
+    <value>Ressourcennutzung</value>
+  </data>
+  <data name="ProcessMemory" xml:space="preserve">
+    <value>Prozessspeicher</value>
+  </data>
+  <data name="ManagedHeap" xml:space="preserve">
+    <value>Verwalteter Heap</value>
+  </data>
+  <data name="FrameCacheUsage" xml:space="preserve">
+    <value>{0} (Limit {1} pro Szene)</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>Deaktiviert</value>
+  </data>
+  <data name="BackgroundTasks" xml:space="preserve">
+    <value>Hintergrundaufgaben</value>
+  </data>
+  <data name="Startup" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>Läuft</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Fertig</value>
+  </data>
+  <data name="RunningCount" xml:space="preserve">
+    <value>{0} laufen</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="OpenAiJobs" xml:space="preserve">
+    <value>Offene KI-Aufträge</value>
+  </data>
+  <data name="ConnectedServices" xml:space="preserve">
+    <value>Verbundene Dienste</value>
+  </data>
+  <data name="LiveMcp" xml:space="preserve">
+    <value>Live MCP</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Gestoppt</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Beutl-Konto</value>
+  </data>
+  <data name="NotSignedIn" xml:space="preserve">
+    <value>Nicht angemeldet</value>
+  </data>
+</root>

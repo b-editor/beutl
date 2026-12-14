@@ -1,0 +1,197 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TutorialStep" xml:space="preserve">
+    <value>Adım {0} / {1}</value>
+  </data>
+  <data name="TutorialNext" xml:space="preserve">
+    <value>İleri</value>
+  </data>
+  <data name="TutorialPrevious" xml:space="preserve">
+    <value>Geri</value>
+  </data>
+  <data name="TutorialFinish" xml:space="preserve">
+    <value>Bitir</value>
+  </data>
+  <data name="TutorialSkip" xml:space="preserve">
+    <value>Eğitimi atla</value>
+  </data>
+  <data name="LearnBeutlBasics" xml:space="preserve">
+    <value>Beutl'un temellerini öğrenin</value>
+  </data>
+  <data name="NoTutorialsAvailable" xml:space="preserve">
+    <value>Kullanılabilir eğitim yok</value>
+  </data>
+  <data name="Tutorial_Welcome_Title" xml:space="preserve">
+    <value>Beutl'a hoş geldiniz</value>
+  </data>
+  <data name="Tutorial_Welcome_Content" xml:space="preserve">
+    <value>Beutl, çok platformlu bir video düzenleyicidir. Bu eğitim sizi temel konularda yönlendirecek.</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Title" xml:space="preserve">
+    <value>Menü çubuğu</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Content" xml:space="preserve">
+    <value>Menü çubuğu; dosya yönetimi, düzenleme ve daha fazlası için seçenekler içerir.</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Title" xml:space="preserve">
+    <value>Yeni oluştur</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Content" xml:space="preserve">
+    <value>Düzenlemeye başlamak için yeni bir proje oluşturmak üzere buraya tıklayın.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Title" xml:space="preserve">
+    <value>Sahne düzenleme temelleri</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Description" xml:space="preserve">
+    <value>Öğe eklemeyi, özellikleri düzenlemeyi ve animasyon oluşturmayı öğrenin</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Title" xml:space="preserve">
+    <value>Elips ekle</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Content" xml:space="preserve">
+    <value>Zaman çizelgesine sağ tıklayıp bir elips öğesi ekleyin. Kitaplıktan sürükleyip bırakabilirsiniz de.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Title" xml:space="preserve">
+    <value>Öğeyi seçin</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Content" xml:space="preserve">
+    <value>Seçmek için zaman çizelgesinde az önce eklediğiniz öğeye tıklayın.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Title" xml:space="preserve">
+    <value>Özellikler</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Content" xml:space="preserve">
+    <value>Burası özellikler sekmesi. Seçili öğenin özelliklerini burada görüntüleyebilir ve düzenleyebilirsiniz.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Title" xml:space="preserve">
+    <value>Animasyonu etkinleştir</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Content" xml:space="preserve">
+    <value>Genişlik özelliğini bulun ve animasyonu etkinleştirmek için yanındaki menü simgesine tıklayın. "Animasyonu düzenle" veya "Animasyonu satır içi görünümde düzenle" ile etkinleştirebilirsiniz.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Title" xml:space="preserve">
+    <value>Anahtar kare ekle</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Content" xml:space="preserve">
+    <value>Oynatma konumu ileri taşındı. Bu konuma bir anahtar kare eklemek için elmas simgesine tıklayın.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Title" xml:space="preserve">
+    <value>Değeri değiştirin</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Content" xml:space="preserve">
+    <value>Genişlik değeri 300 olarak değiştirildi. Bu, zaman içinde 100'den 300'e giden bir animasyon oluşturur.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Title" xml:space="preserve">
+    <value>Animasyonu ön izleyin</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Content" xml:space="preserve">
+    <value>Animasyonunuzu ön izlemek için oynatıcıdaki Oynat düğmesine basın.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Title" xml:space="preserve">
+    <value>Eğitim tamamlandı!</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Content" xml:space="preserve">
+    <value>Tebrikler! Öğe eklemeyi, özellikleri düzenlemeyi ve animasyon oluşturmayı öğrendiniz. Diğer özellikleri kendi başınıza keşfedin!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Title" xml:space="preserve">
+    <value>Animasyon düzenleme</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Description" xml:space="preserve">
+    <value>Grafik düzenleyiciyi kullanarak ileri düzey animasyon düzenlemeyi öğrenin</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Title" xml:space="preserve">
+    <value>Bir nesne seçin</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Content" xml:space="preserve">
+    <value>Zaman çizelgesinde canlandırmak istediğiniz öğeyi seçin.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Title" xml:space="preserve">
+    <value>Öteleme ekle</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Content" xml:space="preserve">
+    <value>Dönüşüm özelliğindeki + düğmesine tıklayıp "Öteleme" ekleyin.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Title" xml:space="preserve">
+    <value>X animasyonunu etkinleştirin</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Content" xml:space="preserve">
+    <value>X özelliğindeki menü simgesine tıklayın ve "Animasyonu düzenle"yi seçin.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Title" xml:space="preserve">
+    <value>Anahtar kare ekle</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Content" xml:space="preserve">
+    <value>Oynatma konumu ileri taşındı. Bu konuma bir anahtar kare eklemek için elmas simgesine tıklayın.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Title" xml:space="preserve">
+    <value>Yumuşatma uygulayın</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Content" xml:space="preserve">
+    <value>Kitaplık panelinden (Yumuşatmalar sekmesi) bir yumuşatma işlevini Grafik düzenleyiciye sürükleyip bırakmak, o yumuşatma işleviyle anahtar kareler ekler. Mevcut bir anahtar karenin konumuna bırakmak o anahtar karenin yumuşatma işlevini değiştirir.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Title" xml:space="preserve">
+    <value>Grafik düzenleyiciye genel bakış</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Content" xml:space="preserve">
+    <value>Grafik düzenleyicide yuvarlak simgeler yumuşatma kontrol noktalarını temsil eder. Altlarındaki elmas simgeleri (anahtar kareler) ortaya çıkarmak için onları sola veya sağa taşıyın.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Title" xml:space="preserve">
+    <value>Anahtar kareleri taşıyın</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Content" xml:space="preserve">
+    <value>Anahtar karelerin zamanını ve değerini değiştirmek için elmas simgeleri sürükleyebilirsiniz.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Title" xml:space="preserve">
+    <value>Animasyonu ön izleyin</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Content" xml:space="preserve">
+    <value>Animasyonunuzu ön izlemek için Oynat düğmesine basın.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Title" xml:space="preserve">
+    <value>Animasyonu kopyalayın</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Content" xml:space="preserve">
+    <value>Grafik düzenleyicinin arka planına sağ tıklayın ve tüm anahtar kareleri kopyalamak için "Tümünü kopyala"yı seçin.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Title" xml:space="preserve">
+    <value>Y animasyonunu etkinleştirin</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Content" xml:space="preserve">
+    <value>Y özelliğindeki menü simgesine tıklayın ve "Animasyonu düzenle"yi seçin.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Title" xml:space="preserve">
+    <value>Animasyonu yapıştırın</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Content" xml:space="preserve">
+    <value>Kopyalanan animasyonu uygulamak için Y özelliğinin grafik düzenleyicisine sağ tıklayın ve "Yapıştır"ı seçin.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Title" xml:space="preserve">
+    <value>Son ön izleme</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Content" xml:space="preserve">
+    <value>X ve Y animasyonlarının birlikte çalıştığını doğrulamak için Oynat düğmesine yeniden basın.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Title" xml:space="preserve">
+    <value>Eğitim tamamlandı!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Content" xml:space="preserve">
+    <value>Grafik düzenleyiciyi kullanarak ileri düzey animasyon düzenlemeyi, yumuşatma işlevlerini uygulamayı ve animasyonları kopyalayıp yapıştırmayı öğrendiniz. Diğer özellikleri kendi başınıza keşfedin!</value>
+  </data>
+</root>
