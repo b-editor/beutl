@@ -5104,4 +5104,16 @@ when history recording is enabled.</value>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Accent Color</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>Search markers…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>Search by name or note</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>No markers found.</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>Unnamed marker</value>
+  </data>
 </root>
