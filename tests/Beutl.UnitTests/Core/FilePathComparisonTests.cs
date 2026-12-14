@@ -632,6 +632,46 @@ public class FilePathComparisonTests
     }
 
     [Test]
+    public void Root_containment_resolves_only_components_below_the_canonical_root()
+    {
+        string temporaryRoot = CreateTemporaryDirectory();
+        string project = Path.Combine(temporaryRoot, "project");
+        Directory.CreateDirectory(project);
+        string canonicalRoot = FilePathComparison.ResolveCanonicalPath(project);
+        string media = Path.Combine(canonicalRoot, "Media");
+        string clip = Path.Combine(media, "clip.bin");
+        Directory.CreateDirectory(media);
+        File.WriteAllText(clip, "content");
+        try
+        {
+            var listed = new List<string>();
+            var context = new FilePathComparison.ResolutionContext(directory =>
+            {
+                listed.Add(Path.TrimEndingDirectorySeparator(directory));
+                return Directory.GetFileSystemEntries(directory);
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    context.IsSameOrDescendantOfCanonicalRoot(canonicalRoot, clip, out string identity),
+                    Is.True);
+                Assert.That(identity, Is.EqualTo(Path.Combine(canonicalRoot, "Media", "clip.bin")));
+                Assert.That(listed, Is.Not.Empty);
+                Assert.That(
+                    listed.All(path =>
+                        FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
+                    Is.True,
+                    "Resolving the root once verifies its ancestors; a later lookup must start below it.");
+            });
+        }
+        finally
+        {
+            Directory.Delete(temporaryRoot, recursive: true);
+        }
+    }
+
+    [Test]
     [UnsupportedOSPlatform("windows")]
     public void Root_containment_resolves_a_path_beneath_a_traverse_only_ancestor()
     {

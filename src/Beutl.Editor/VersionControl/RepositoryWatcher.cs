@@ -84,15 +84,16 @@ internal sealed class RepositoryWatcher : IDisposable
         FilePathComparison.ResolutionContext context = FilePathComparison.CreateResolutionContext();
         string? canonicalRoot = TryResolveCanonicalRoot(context, projectRoot);
         return canonicalRoot is null
-            || ShouldExcludeFromCanonicalRoot(canonicalRoot, context, path);
+            || ShouldExcludeFromCanonicalRoot(canonicalRoot, context, path, projectRoot);
     }
 
     private static bool ShouldExcludeFromCanonicalRoot(
         string canonicalRoot,
         FilePathComparison.ResolutionContext context,
-        string path)
+        string path,
+        string? suppliedRoot = null)
     {
-        if (!TryGetCanonicalRelativePath(canonicalRoot, context, path, out string? relativePath))
+        if (!TryGetCanonicalRelativePath(canonicalRoot, context, path, suppliedRoot, out string? relativePath))
         {
             return true;
         }
@@ -230,17 +231,19 @@ internal sealed class RepositoryWatcher : IDisposable
                 : _listDirectory(path),
             useNativeEntryNames: true);
 
-    // Resolves only the components below an already canonical root. The shared context keeps the
-    // ancestors' listings out of the per-event work, which is what a file event pays on every save.
+    // Starts resolution at the already canonical root, so a file event pays neither ancestor
+    // listings nor ancestor probes. Other spellings fall back to a full resolution.
     private static bool TryGetCanonicalRelativePath(
         string canonicalRoot,
         FilePathComparison.ResolutionContext context,
         string path,
+        string? suppliedRoot,
         out string relativePath)
     {
         try
         {
-            if (!context.IsSameOrDescendantOfCanonicalRoot(canonicalRoot, path, out string identity))
+            if (!context.TryResolveBelowCanonicalRoot(
+                    canonicalRoot, RebaseBelowRoot(canonicalRoot, suppliedRoot, path), out string identity))
             {
                 relativePath = string.Empty;
                 return false;
@@ -270,6 +273,20 @@ internal sealed class RepositoryWatcher : IDisposable
             relativePath = string.Empty;
             return false;
         }
+    }
+
+    // FileSystemWatcher reports paths with the supplied root's spelling, which can differ from the
+    // canonical one (for example /var -> /private/var). Rebase that known prefix so resolution can
+    // start at the canonical root. Aliases and other spellings keep the original path and take the
+    // full resolution instead.
+    private static string RebaseBelowRoot(string canonicalRoot, string? suppliedRoot, string path)
+    {
+        if (suppliedRoot is null) return path;
+        string prefix = Path.TrimEndingDirectorySeparator(suppliedRoot)
+                        + Path.DirectorySeparatorChar;
+        return path.StartsWith(prefix, StringComparison.Ordinal)
+            ? canonicalRoot + Path.DirectorySeparatorChar + path[prefix.Length..]
+            : path;
     }
 
     private static bool TryGetCanonicalRelativePath(
@@ -439,7 +456,7 @@ internal sealed class RepositoryWatcher : IDisposable
     internal bool ShouldExcludeWatchedPath(string path)
     {
         return _canonicalProjectRoot is { } canonicalRoot
-            ? ShouldExcludeFromCanonicalRoot(canonicalRoot, CreateEventContext(), path)
+            ? ShouldExcludeFromCanonicalRoot(canonicalRoot, CreateEventContext(), path, _projectRoot)
             : ShouldExcludePath(_projectRoot, path);
     }
 

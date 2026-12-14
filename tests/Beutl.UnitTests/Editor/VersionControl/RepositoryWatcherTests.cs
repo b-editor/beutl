@@ -67,6 +67,42 @@ public class RepositoryWatcherTests
     }
 
     [Test]
+    public void Watcher_never_relists_ancestors_for_path_events()
+    {
+        string projectRoot = Path.Combine(_tempDirectory, "project");
+        string scenesDirectory = Path.Combine(projectRoot, "scenes");
+        Directory.CreateDirectory(scenesDirectory);
+        string clip = Path.Combine(scenesDirectory, "main.scene");
+        File.WriteAllText(clip, string.Empty);
+
+        var listedDirectories = new List<string>();
+        using var watcher = new RepositoryWatcher(
+            new RepositoryInfo(projectRoot, projectRoot),
+            new FakeTimeProvider(),
+            startWatching: false,
+            listDirectory: path =>
+            {
+                listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
+                return Directory.GetFileSystemEntries(path);
+            });
+
+        string parent = Path.TrimEndingDirectorySeparator(_tempDirectory);
+        int afterRootResolution = listedDirectories.Count(path =>
+            string.Equals(path, parent, StringComparison.Ordinal));
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.That(watcher.ShouldExcludeWatchedPath(clip), Is.False);
+        }
+
+        Assert.That(
+            listedDirectories.Count(path =>
+                string.Equals(path, parent, StringComparison.Ordinal)),
+            Is.EqualTo(afterRootResolution),
+            "An event already knows the canonical root, so it must not list the ancestors again.");
+    }
+
+    [Test]
     public void Watcher_reuses_ancestor_listings_when_a_reserved_directory_exists()
     {
         string projectRoot = Path.Combine(_tempDirectory, "project");

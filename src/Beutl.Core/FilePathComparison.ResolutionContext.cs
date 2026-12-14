@@ -51,8 +51,29 @@ public static partial class FilePathComparison
             string canonicalRoot,
             string path,
             out string identity)
+            => TryResolveBelowCanonicalRoot(canonicalRoot, path, out identity);
+
+        /// <summary>
+        /// Resolves <paramref name="path"/> starting at <paramref name="canonicalRoot"/> and reports
+        /// whether the result is still inside that root, without probing the root's ancestors.
+        /// </summary>
+        /// <param name="canonicalRoot">A root returned by <see cref="ResolveCanonicalPath(string)"/>.</param>
+        /// <param name="path">The path to resolve. A spelling outside the root takes the full resolution.</param>
+        /// <param name="identity">
+        /// The resolved path. It is comparable only with roots resolved by this context.
+        /// </param>
+        /// <remarks>
+        /// A symbolic link or a <c>..</c> segment can still leave the root; the resolver follows them
+        /// with the same rules as <see cref="ResolveCanonicalPath(string)"/>, and containment is
+        /// decided on the final identity.
+        /// </remarks>
+        internal bool TryResolveBelowCanonicalRoot(
+            string canonicalRoot,
+            string path,
+            out string identity)
         {
-            identity = FilePathComparison.ResolveCanonicalPath(path, this, requireListing: false);
+            identity = FilePathComparison.ResolveCanonicalPath(
+                path, this, requireListing: false, canonicalRoot);
             return FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, identity);
         }
 
