@@ -1,5 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Reflection;
+using Beutl.Language;
 
 namespace Beutl.UnitTests.Core;
 
@@ -17,6 +19,13 @@ public class TypeDisplayHelpersTests
     private sealed class TypeWithoutDisplay
     {
         public int PlainMember { get; set; }
+    }
+
+    [Display(Name = nameof(Strings.StartTime), ResourceType = typeof(Strings))]
+    private sealed class LocalizedType
+    {
+        [Display(Name = nameof(Strings.DurationTime), ResourceType = typeof(Strings))]
+        public int LocalizedMember { get; set; }
     }
 
     [Test]
@@ -113,5 +122,36 @@ public class TypeDisplayHelpersTests
         string a = TypeDisplayHelpers.GetLocalizedName(typeof(TypeWithDisplay));
         string b = TypeDisplayHelpers.GetLocalizedName(typeof(TypeWithDisplay));
         Assert.That(a, Is.SameAs(b));
+    }
+
+    [Test]
+    public void GetLocalizedName_ReresolvesAfterCultureChange()
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        MemberInfo member = typeof(LocalizedType).GetProperty(nameof(LocalizedType.LocalizedMember))!;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            string enType = TypeDisplayHelpers.GetLocalizedName(typeof(LocalizedType));
+            string enMember = TypeDisplayHelpers.GetLocalizedName(member);
+            Assert.That(enType, Is.EqualTo(Strings.StartTime));
+            Assert.That(enMember, Is.EqualTo(Strings.DurationTime));
+
+            // A name first read in another culture (or while a reader temporarily switched cultures)
+            // must not stick for this one.
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ja-JP");
+            Assert.That(TypeDisplayHelpers.GetLocalizedName(typeof(LocalizedType)),
+                Is.EqualTo(Strings.StartTime));
+            Assert.That(TypeDisplayHelpers.GetLocalizedName(member),
+                Is.EqualTo(Strings.DurationTime));
+            Assert.That(TypeDisplayHelpers.GetLocalizedName(typeof(LocalizedType)),
+                Is.Not.EqualTo(enType));
+            Assert.That(TypeDisplayHelpers.GetLocalizedName(member),
+                Is.Not.EqualTo(enMember));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 }
