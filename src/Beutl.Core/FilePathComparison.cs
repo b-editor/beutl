@@ -17,10 +17,13 @@ public static partial class FilePathComparison
 
     /// <summary>Determines whether two paths have the same canonical spelling.</summary>
     public static bool AreSameCanonicalPath(string left, string right)
+        => AreSameCanonicalPath(CreateResolutionContext(), left, right);
+
+    // Shares a caller's resolution context, so repeated comparisons can reuse its listing cache.
+    internal static bool AreSameCanonicalPath(ResolutionContext context, string left, string right)
     {
         ValidatePath(left, nameof(left));
         ValidatePath(right, nameof(right));
-        ResolutionContext context = CreateResolutionContext();
 
         return string.Equals(
             context.ResolveCanonicalPath(left),
@@ -70,6 +73,19 @@ public static partial class FilePathComparison
         string leftName,
         string rightName,
         out bool areSame)
+        => TryAreSameChildPath(
+            CreateResolutionContext(),
+            parentPath,
+            leftName,
+            rightName,
+            out areSame);
+
+    internal static bool TryAreSameChildPath(
+        ResolutionContext context,
+        string parentPath,
+        string leftName,
+        string rightName,
+        out bool areSame)
     {
         ValidatePath(parentPath, nameof(parentPath));
         ValidateChildName(leftName, nameof(leftName));
@@ -102,7 +118,7 @@ public static partial class FilePathComparison
             {
                 return true;
             }
-            areSame = AreSameCanonicalPath(leftPath, rightPath);
+            areSame = AreSameCanonicalPath(context, leftPath, rightPath);
             return true;
         }
         catch (Exception ex) when (ex is IOException

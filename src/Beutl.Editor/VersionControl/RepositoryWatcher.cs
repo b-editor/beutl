@@ -27,6 +27,9 @@ internal sealed class RepositoryWatcher : IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly Func<string, FileSystemWatcher> _watcherFactory;
     private readonly Action<FileSystemWatcher> _watcherEnabler;
+    private readonly Func<string, string[]> _listDirectory;
+    private readonly Dictionary<string, string[]> _ancestorEntries = new(StringComparer.Ordinal);
+    private readonly string? _canonicalProjectRoot;
     private readonly List<FileSystemWatcher> _watchers = [];
     private long? _debounceWindowStartedTimestamp;
     private RepositoryChangeKind _pendingKind;
@@ -42,7 +45,8 @@ internal sealed class RepositoryWatcher : IDisposable
         TimeProvider timeProvider,
         bool startWatching,
         Func<string, FileSystemWatcher>? watcherFactory = null,
-        Action<FileSystemWatcher>? watcherEnabler = null)
+        Action<FileSystemWatcher>? watcherEnabler = null,
+        Func<string, string[]>? listDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -51,6 +55,8 @@ internal sealed class RepositoryWatcher : IDisposable
         _timeProvider = timeProvider;
         _watcherFactory = watcherFactory ?? (static path => new FileSystemWatcher(path));
         _watcherEnabler = watcherEnabler ?? (static watcher => watcher.EnableRaisingEvents = true);
+        _listDirectory = listDirectory ?? Directory.GetFileSystemEntries;
+        _canonicalProjectRoot = ResolveProjectRoot();
         _debounceTimer = timeProvider.CreateTimer(
             static state => ((RepositoryWatcher)state!).QueueChanged(),
             this,
@@ -75,23 +81,42 @@ internal sealed class RepositoryWatcher : IDisposable
 
     internal static bool ShouldExcludePath(string projectRoot, string path)
     {
-        if (!TryGetCanonicalRelativePath(projectRoot, path, out string? relativePath))
+        FilePathComparison.ResolutionContext context = FilePathComparison.CreateResolutionContext();
+        string? canonicalRoot = TryResolveCanonicalRoot(context, projectRoot);
+        return canonicalRoot is null
+            || ShouldExcludeFromCanonicalRoot(canonicalRoot, context, path);
+    }
+
+    private static bool ShouldExcludeFromCanonicalRoot(
+        string canonicalRoot,
+        FilePathComparison.ResolutionContext context,
+        string path)
+    {
+        if (!TryGetCanonicalRelativePath(canonicalRoot, context, path, out string? relativePath))
         {
             return true;
         }
 
+        return IsExcludedRelativePath(relativePath, canonicalRoot, context);
+    }
+
+    private static bool IsExcludedRelativePath(
+        string relativePath,
+        string canonicalRoot,
+        FilePathComparison.ResolutionContext context)
+    {
         if (ProjectPathRules.IsTemporaryFile(relativePath))
         {
             return true;
         }
 
-        string parent = FilePathComparison.ResolveCanonicalPath(projectRoot);
+        string parent = canonicalRoot;
         foreach (string segment in relativePath.Split(
                      [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
                      StringSplitOptions.RemoveEmptyEntries))
         {
-            if (AreSameChildPath(parent, segment, ".git")
-                || AreSameChildPath(parent, segment, EditorConstants.BeutlFolder))
+            if (AreSameChildPath(context, parent, segment, ".git")
+                || AreSameChildPath(context, parent, segment, EditorConstants.BeutlFolder))
             {
                 return true;
             }
@@ -136,14 +161,115 @@ internal sealed class RepositoryWatcher : IDisposable
     private static string NormalizeDirectorySeparators(string path)
         => OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
 
-    private static bool AreSameChildPath(string parent, string leftName, string rightName)
+    private static bool AreSameChildPath(
+        FilePathComparison.ResolutionContext context,
+        string parent,
+        string leftName,
+        string rightName)
     {
         return FilePathComparison.TryAreSameChildPath(
+                   context,
                    parent,
                    leftName,
                    rightName,
                    out bool areSame)
                && areSame;
+    }
+
+    private static bool IsPathResolutionFailure(Exception ex)
+        => ex is IOException
+            or UnauthorizedAccessException
+            or NotSupportedException
+            or ArgumentException;
+
+    private static string? TryResolveCanonicalRoot(
+        FilePathComparison.ResolutionContext context,
+        string root)
+    {
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(context.ResolveCanonicalPath(root));
+        }
+        catch (Exception ex) when (IsPathResolutionFailure(ex))
+        {
+            return null;
+        }
+    }
+
+    // List each ancestor once while resolving the root, then answer later events from that snapshot.
+    // Only ancestors are cached: a directory inside the project can be renamed, so its listing has
+    // to stay fresh or a stale case/normalization variant would keep excluding the new spelling.
+    private string? ResolveProjectRoot()
+    {
+        try
+        {
+            var startupContext = new FilePathComparison.ResolutionContext(path =>
+            {
+                string[] entries = _listDirectory(path);
+                _ancestorEntries[Path.TrimEndingDirectorySeparator(path)] = entries;
+                return entries;
+            }, useNativeEntryNames: true);
+            string canonicalRoot = Path.TrimEndingDirectorySeparator(
+                startupContext.ResolveCanonicalPath(_projectRoot));
+            _ancestorEntries.Remove(canonicalRoot);
+            return canonicalRoot;
+        }
+        catch (Exception ex) when (IsPathResolutionFailure(ex))
+        {
+            return null;
+        }
+    }
+
+    // macOS queries one entry at a time instead of listing the folder; the other platforms read
+    // verified ancestors from the startup snapshot and list only directories inside the project.
+    private FilePathComparison.ResolutionContext CreateEventContext()
+        => new(path => _ancestorEntries.TryGetValue(
+                Path.TrimEndingDirectorySeparator(path),
+                out string[]? entries)
+                ? entries
+                : _listDirectory(path),
+            useNativeEntryNames: true);
+
+    // Resolves only the components below an already canonical root. The shared context keeps the
+    // ancestors' listings out of the per-event work, which is what a file event pays on every save.
+    private static bool TryGetCanonicalRelativePath(
+        string canonicalRoot,
+        FilePathComparison.ResolutionContext context,
+        string path,
+        out string relativePath)
+    {
+        try
+        {
+            if (!context.IsSameOrDescendantOfCanonicalRoot(canonicalRoot, path, out string identity))
+            {
+                relativePath = string.Empty;
+                return false;
+            }
+
+            if (string.Equals(canonicalRoot, identity, StringComparison.Ordinal))
+            {
+                relativePath = ".";
+                return true;
+            }
+
+            string prefix = canonicalRoot.EndsWith(Path.DirectorySeparatorChar)
+                || canonicalRoot.EndsWith(Path.AltDirectorySeparatorChar)
+                    ? canonicalRoot
+                    : canonicalRoot + Path.DirectorySeparatorChar;
+            if (!identity.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                relativePath = string.Empty;
+                return false;
+            }
+
+            relativePath = identity[prefix.Length..];
+            return true;
+        }
+        catch (Exception ex) when (IsPathResolutionFailure(ex))
+        {
+            relativePath = string.Empty;
+            return false;
+        }
     }
 
     private static bool TryGetCanonicalRelativePath(
@@ -182,11 +308,7 @@ internal sealed class RepositoryWatcher : IDisposable
             relativePath = canonicalPath[prefix.Length..];
             return true;
         }
-        catch (Exception ex)
-            when (ex is IOException
-                  or UnauthorizedAccessException
-                  or NotSupportedException
-                  or ArgumentException)
+        catch (Exception ex) when (IsPathResolutionFailure(ex))
         {
             relativePath = string.Empty;
             return false;
@@ -316,7 +438,9 @@ internal sealed class RepositoryWatcher : IDisposable
 
     internal bool ShouldExcludeWatchedPath(string path)
     {
-        return ShouldExcludePath(_projectRoot, path);
+        return _canonicalProjectRoot is { } canonicalRoot
+            ? ShouldExcludeFromCanonicalRoot(canonicalRoot, CreateEventContext(), path)
+            : ShouldExcludePath(_projectRoot, path);
     }
 
     public void Dispose()
