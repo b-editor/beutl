@@ -21,15 +21,15 @@ internal sealed class KeyFrameSpringFlyout : FAPickerFlyoutBase
     private readonly NumericUpDown _initialVelocity;
     private readonly StackPanel _content;
     private readonly KeyFrameSpringValues _initialValues;
+    private bool _massEdited;
+    private bool _stiffnessEdited;
+    private bool _dampingEdited;
+    private bool _initialVelocityEdited;
 
     public KeyFrameSpringFlyout(KeyFrameSpringValues values)
     {
         Placement = PlacementMode.Top;
-        _initialValues = new KeyFrameSpringValues(
-            Math.Clamp(values.Mass, 0.001f, 1e9f),
-            Math.Clamp(values.Stiffness, 0.001f, 1e9f),
-            Math.Clamp(values.Damping, 0f, 1e9f),
-            Math.Clamp(values.InitialVelocity, -1e9f, 1e9f));
+        _initialValues = values;
         _mass = Number("Mass", GraphicsStrings.SpringEasing_Mass, values.Mass, 0.001f, 1e9f, 0.1m);
         _stiffness = Number("Stiffness", GraphicsStrings.SpringEasing_Stiffness, values.Stiffness, 0.001f, 1e9f, 1m);
         _damping = Number("Damping", GraphicsStrings.SpringEasing_Damping, values.Damping, 0f, 1e9f, 0.1m);
@@ -55,11 +55,10 @@ internal sealed class KeyFrameSpringFlyout : FAPickerFlyoutBase
                 columns
             }
         };
-        foreach (var number in new[] { _mass, _stiffness, _damping, _initialVelocity })
-            number.ValueChanged += (_, _) =>
-            {
-                if (IsOpen) ValuesChanged?.Invoke(this, Values);
-            };
+        _mass.ValueChanged += (_, _) => OnFieldChanged(ref _massEdited);
+        _stiffness.ValueChanged += (_, _) => OnFieldChanged(ref _stiffnessEdited);
+        _damping.ValueChanged += (_, _) => OnFieldChanged(ref _dampingEdited);
+        _initialVelocity.ValueChanged += (_, _) => OnFieldChanged(ref _initialVelocityEdited);
     }
 
     public event EventHandler<KeyFrameSpringValues>? ValuesChanged;
@@ -67,10 +66,17 @@ internal sealed class KeyFrameSpringFlyout : FAPickerFlyoutBase
     public bool IsConfirmed { get; private set; }
 
     public KeyFrameSpringValues Values => new(
-        (float)(_mass.Value ?? (decimal)_initialValues.Mass),
-        (float)(_stiffness.Value ?? (decimal)_initialValues.Stiffness),
-        (float)(_damping.Value ?? (decimal)_initialValues.Damping),
-        (float)(_initialVelocity.Value ?? (decimal)_initialValues.InitialVelocity));
+        _massEdited ? (float)(_mass.Value ?? (decimal)_initialValues.Mass) : _initialValues.Mass,
+        _stiffnessEdited ? (float)(_stiffness.Value ?? (decimal)_initialValues.Stiffness) : _initialValues.Stiffness,
+        _dampingEdited ? (float)(_damping.Value ?? (decimal)_initialValues.Damping) : _initialValues.Damping,
+        _initialVelocityEdited ? (float)(_initialVelocity.Value ?? (decimal)_initialValues.InitialVelocity) : _initialValues.InitialVelocity);
+
+    private void OnFieldChanged(ref bool edited)
+    {
+        if (!IsOpen) return;
+        edited = true;
+        ValuesChanged?.Invoke(this, Values);
+    }
 
     protected override Control CreatePresenter()
     {

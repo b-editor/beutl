@@ -271,18 +271,51 @@ public sealed class SpeedIntegrator : IDisposable
     }
 
     private readonly record struct KeySnapshot(IKeyFrame Frame, MediaTime Time, float Value, Easing Easing,
-        Easing Snapshot)
+        Easing Snapshot, float[]? ParameterSnapshot)
     {
         // Only a stored snapshot freezes the easing's parameters; a comparison reads the live easing.
+        // If Copy() returns the live instance for a parameterized easing subclass, snapshot its
+        // parameter values separately so mutating inherited properties still invalidates the cache.
         public static KeySnapshot Read(IKeyFrame frame, bool freezeSnapshot)
         {
             Easing easing = frame.Easing.Value;
+            Easing snapshot = freezeSnapshot ? easing.Copy() : easing;
+            float[]? parameterSnapshot = null;
+            if (freezeSnapshot && ReferenceEquals(snapshot, easing) && easing.ParameterNames is { Count: > 0 } names)
+            {
+                parameterSnapshot = new float[names.Count];
+                for (int i = 0; i < names.Count; i++)
+                {
+                    easing.TryGetParameter(names[i], out parameterSnapshot[i]);
+                }
+            }
+
             return new KeySnapshot(frame, frame.KeyTime.Value, frame is KeyFrame<float> typed ? typed.Value.Value : float.NaN,
-                easing, freezeSnapshot ? easing.Copy() : easing);
+                easing, snapshot, parameterSnapshot);
         }
 
         public bool Matches(KeySnapshot other)
-            => ReferenceEquals(Frame, other.Frame) && Time == other.Time && Value.Equals(other.Value)
-                && ReferenceEquals(Easing, other.Easing) && Snapshot.ValuesEqual(other.Easing);
+        {
+            if (!ReferenceEquals(Frame, other.Frame) || Time != other.Time || !Value.Equals(other.Value)
+                || !ReferenceEquals(Easing, other.Easing) || !Snapshot.ValuesEqual(other.Easing))
+            {
+                return false;
+            }
+
+            if (ParameterSnapshot is { } parameters)
+            {
+                IReadOnlyList<string> names = other.Easing.ParameterNames;
+                if (names.Count != parameters.Length) return false;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (!other.Easing.TryGetParameter(names[i], out float current) || !parameters[i].Equals(current))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
     }
 }
