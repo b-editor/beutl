@@ -1,6 +1,7 @@
 ﻿using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
@@ -25,6 +26,7 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Reactive.Bindings;
 using SkiaSharp;
+using DescriptionAttribute = System.ComponentModel.DescriptionAttribute;
 using static Beutl.HeadlessUITests.AgentHostTestHelpers;
 
 namespace Beutl.HeadlessUITests;
@@ -53,6 +55,35 @@ public sealed class AgentHostAiToolsTests
         {
         }
     }
+
+    // Without sceneId an Agent tab turn saves for its own project and never falls back to the selected
+    // tab, so the generation descriptions must say so instead of promising the selected tab (#5590).
+    [Test]
+    public void GenerationDescriptionsStateWhereASceneIdLessCallSaves()
+    {
+        string[] methods =
+        [
+            nameof(AgentHostAiTools.GenerateImage),
+            nameof(AgentHostAiTools.EditImage),
+            nameof(AgentHostAiTools.GenerateVideo),
+            nameof(AgentHostAiTools.EditVideo),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (string method in methods)
+            {
+                string description = DescriptionOf(method);
+                Assert.That(description,
+                    Does.Contain("in an Agent tab turn the thread's own scene or another open scene of its project"), method);
+                Assert.That(description, Does.Contain("in any other call, the selected tab's"), method);
+                Assert.That(description, Does.Not.Contain("or else the selected tab"), method);
+            }
+        });
+    }
+
+    private static string DescriptionOf(string method)
+        => typeof(AgentHostAiTools).GetMethod(method)!.GetCustomAttribute<DescriptionAttribute>()!.Description;
 
     [AvaloniaTest]
     public async Task TheInAppHostListsTheAiToolsAndRefusesThemWithoutAnAccount()
