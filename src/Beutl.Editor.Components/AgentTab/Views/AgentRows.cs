@@ -257,10 +257,14 @@ internal sealed class AgentRows : Panel
         Row row = run.Rows[offset];
         if (!CanMove)
         {
+            // The room closes at once, but the row stays as leaving until the next frame, so a list it
+            // goes over to in the same update can take the same row at its full opacity, as with motion.
+            row.Top = run.Rows.Take(offset).Sum(other => other.Height);
             run.Rows.RemoveAt(offset);
-            Drop(row);
-            if (run is { Rows.Count: 0, Leaving.Count: 0 })
-                _runs.RemoveAt(at);
+            run.Leaving.Add(row);
+            row.View.IsHitTestVisible = false;
+            if (Timeline is { } owner)
+                owner.LeavingRows[row.Item] = this;
             return;
         }
 
@@ -384,7 +388,7 @@ internal sealed class AgentRows : Panel
             run.IsFresh = false;
             run.Shown = run.Height.ToPixels(target, scale);
             total += run.Shown;
-            moves |= run.Moves || run.Rows.Any(row => row.IsFading);
+            moves |= run.Moves || run.Leaving.Count > 0 || run.Rows.Any(row => row.IsFading);
         }
 
         if (moves)
@@ -411,7 +415,13 @@ internal sealed class AgentRows : Panel
                 ? run.Shown - run.Leaving.Max(row => row.Top + row.Height)
                 : 0;
             foreach (Row row in run.Leaving)
+            {
                 Arrange(row, top + slide + row.Top + row.Space);
+                // Where motion is reduced the room it had is already closed, so a leaving row kept
+                // only to hand over is not drawn over the rows that moved up.
+                if (!run.Moves)
+                    row.View.Clip = new RectangleGeometry(new Rect(0, 0, 0, 0));
+            }
 
             top += run.Shown;
 
@@ -422,7 +432,7 @@ internal sealed class AgentRows : Panel
                 double from = Math.Max(top - at, 0);
                 double to = Math.Min(top + run.Shown - at, height);
                 // Wide enough for what a row draws past its sides.
-                row.View.Clip = run.Moves && (from > 0 || to < height)
+                row.View.Clip = (run.Moves || run.Leaving.Count > 0) && (from > 0 || to < height)
                     ? new RectangleGeometry(new Rect(-20, from, finalSize.Width + 40, Math.Max(to - from, 0)))
                     : null;
             }
@@ -468,6 +478,12 @@ internal sealed class AgentRows : Panel
                     continue;
                 run.Leaving.Remove(row);
                 Drop(row);
+            }
+
+            if (run is { Moves: false, Rows.Count: 0, Leaving.Count: 0 })
+            {
+                _runs.RemoveAt(i);
+                continue;
             }
 
             if (!run.Moves)

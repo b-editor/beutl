@@ -209,4 +209,47 @@ public sealed class AgentRowsTests
             window.Close();
         }
     }
+
+    // A reply whose turn finishes goes over from one list to the other in one update: with motion
+    // reduced it keeps its row and its opacity there instead of fading in again (#5274).
+    [AvaloniaTest]
+    public void AReplyHandedOverWhileMotionIsReducedDoesNotFadeAgain()
+    {
+        var configuration = new GlobalConfiguration();
+        configuration.ViewConfig.ReduceMotion.Value = true;
+        var reply = new Item(20, 0);
+        ObservableCollection<object>[] lists = [[reply], []];
+        AgentRows[] rows = [.. lists.Select(list => new AgentRows { ItemsSource = list })];
+        var stack = new StackPanel();
+        stack.Children.AddRange(rows);
+        var timeline = new AgentTimelineView { Content = stack };
+        timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
+        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        ControlConfiguration.SetConfiguration(window, configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+            Assert.That(rows[0].Children.Cast<AgentRow>().Single().Opacity, Is.EqualTo(1d));
+
+            lists[0].Remove(reply);
+            lists[1].Add(reply);
+            clock.Advance(TimeSpan.FromMilliseconds(50));
+
+            AgentRow handed = rows[1].Children.Cast<AgentRow>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(ReferenceEquals(handed.DataContext, reply), Is.True);
+                Assert.That(handed.Opacity, Is.EqualTo(1d), "The handed-over row did not fade again.");
+                Assert.That(handed.IsHitTestVisible, Is.True);
+                Assert.That(rows[0].Children, Is.Empty);
+                Assert.That(rows[1].Bounds.Height, Is.EqualTo(20).Within(0.01));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }
