@@ -277,6 +277,64 @@ public sealed class TargetAnalysisReuseTests
         }
     }
 
+    private static FilterEffectGroup StrokeBeforePassthroughGraph()
+    {
+        var graph = new NodeGraphFilterEffect();
+        GraphModel model = graph.Model.Value!;
+        var input = new FilterEffectInputNode();
+        var output = new OutputNode();
+        model.Nodes.Add(input);
+        model.Nodes.Add(output);
+        model.Connect(output.InputPort, input.Output);
+
+        var group = new FilterEffectGroup();
+        group.Children.Add(new StrokeEffect { Pen = { Value = OutsidePen() } });
+        group.Children.Add(graph);
+        return group;
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_stroke_before_a_passthrough_node_graph_reuses_its_outline(bool cacheEnabled)
+    {
+        RectShape shape = Content(StrokeBeforePassthroughGraph());
+        using var resource = (Drawable.Resource)shape.ToResource(CompositionContext.Default);
+        int Analyses() => ((FilterEffectGroup.Resource)resource.FilterEffect!)
+            .Children.OfType<StrokeEffect.Resource>().Single().Outlines.Analyses;
+
+        (Bitmap before, Bitmap changed, int unchangedCount, int changedCount) = RenderThread.Dispatcher.Invoke(() =>
+        {
+            using Renderer renderer = CreateRenderer(cacheEnabled);
+            for (int frame = 0; frame < 6; frame++)
+                Render(renderer, resource);
+            int countBeforeChange = Analyses();
+            Bitmap initialFrame = renderer.Snapshot();
+
+            shape.Fill.Value = HalfClear();
+            Reconcile(resource, shape);
+            Render(renderer, resource);
+            Render(renderer, resource);
+            return (initialFrame, renderer.Snapshot(), countBeforeChange, Analyses());
+        });
+
+        RectShape fresh = Content(StrokeBeforePassthroughGraph());
+        fresh.Fill.Value = HalfClear();
+        using (before)
+        using (changed)
+        using (Bitmap expected = RenderFresh(fresh))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(unchangedCount, Is.EqualTo(1), "unchanged content was traced again");
+                Assert.That(changedCount, Is.EqualTo(2), "changed content must be traced exactly once more");
+                GoldenImageHarness.AssertByteIdentical(expected, changed, "new content before a passthrough graph",
+                    requireVisibleContent: true);
+                Assert.That(changed.GetPixelSpan().ToArray(), Is.Not.EqualTo(before.GetPixelSpan().ToArray()),
+                    "the content change did not reach the output");
+            });
+        }
+    }
+
     private static NodeGraphFilterEffect StrokeInGraph()
     {
         var graph = new NodeGraphFilterEffect();

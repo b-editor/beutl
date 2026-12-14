@@ -89,16 +89,8 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         if (subtree)
             return RecordSubtreeCore(node, parent);
 
-        ImmutableArray<RenderFragmentReference> outputs = InvokeNode(node, inputs, parent, guardAlreadyHeld: false);
-        // Inputs handed to a node, such as a node graph's input, come from outside its children, where a stamp of the
-        // nodes that record a custom effect's input does not look.
-        if (inputs.Count > 0)
-        {
-            foreach (RenderFragmentReference output in outputs)
-                output.MarkUndetermined();
-        }
-
-        return outputs;
+        return InvokeNode(node, inputs, parent, guardAlreadyHeld: false,
+            hasHandedInputs: inputs.Count > 0);
     }
 
     public IReadOnlyList<RenderFragmentReference> RecordSharedSubtree(
@@ -192,7 +184,8 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
         RenderNode node,
         IReadOnlyList<RenderFragmentReference> inputs,
         NodeRecordingTransaction? parent,
-        bool guardAlreadyHeld)
+        bool guardAlreadyHeld,
+        bool hasHandedInputs = false)
     {
         RenderRecordingFamily.Scope scope = default;
         try
@@ -211,7 +204,7 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
             try
             {
                 node.Process(new RenderNodeContext(transaction));
-                return CommitNodeRecording(node, transaction);
+                return CommitNodeRecording(node, transaction, hasHandedInputs);
             }
             catch (Exception ex)
             {
@@ -229,7 +222,8 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
     // The cache flags are read before Commit: IsRenderCacheEnabled reports false once the transaction leaves Active.
     private ImmutableArray<RenderFragmentReference> CommitNodeRecording(
         RenderNode node,
-        NodeRecordingTransaction transaction)
+        NodeRecordingTransaction transaction,
+        bool hasHandedInputs)
     {
         bool canCache = transaction.IsRenderCacheEnabled
                         && node.Cache.CanCapture
@@ -237,7 +231,8 @@ internal sealed class RenderRequestRecorder : IRenderRequestRecordingHost
                         && !node.Cache.IsDisposed;
         bool cacheDisabled = Request.Options.CachePolicy.IsEnabled && !transaction.IsRenderCacheEnabled;
         bool undetermined = transaction.DisablesRenderCache;
-        ImmutableArray<RenderFragmentReference> outputs = transaction.Commit();
+        ImmutableArray<RenderFragmentReference> outputs =
+            transaction.Commit(markCreatedFragmentsUndetermined: hasHandedInputs);
         if (cacheDisabled)
             Request.DisableCacheForOutputs(outputs);
         if (undetermined)
