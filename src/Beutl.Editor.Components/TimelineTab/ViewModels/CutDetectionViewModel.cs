@@ -1,4 +1,5 @@
 ﻿using Beutl.Configuration;
+using Beutl.Editor.Components.AnalysisTab;
 using Beutl.Editor.Services;
 using Beutl.Language;
 using Beutl.Media;
@@ -9,7 +10,7 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 
-public sealed class CutDetectionViewModel : IDisposable
+public sealed class CutDetectionViewModel : IAnalysisPreview
 {
     private readonly Scene _scene;
     private readonly Element _element;
@@ -62,6 +63,12 @@ public sealed class CutDetectionViewModel : IDisposable
     // Preview coordinates are clip-local. Zooming never changes the full-clip detection or cuts.
     public TimeRange PreviewRange => _previewWindow.Range;
     public event EventHandler? PreviewChanged;
+    public CancellationToken LifetimeToken => _lifetime.Token;
+
+    IReactiveProperty<bool> IAnalysisPreview.IsBusy => IsBusy;
+    IReactiveProperty<int> IAnalysisPreview.Progress => Progress;
+    IReactiveProperty<bool> IAnalysisPreview.IsProgressIndeterminate => IsProgressIndeterminate;
+    IReactiveProperty<string> IAnalysisPreview.Status => Status;
 
     public static bool CanAnalyze(Scene scene, Element element)
         => CutDetectionService.CanAnalyze(scene, element);

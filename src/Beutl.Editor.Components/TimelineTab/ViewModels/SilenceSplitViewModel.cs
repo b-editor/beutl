@@ -1,4 +1,5 @@
 ﻿using Beutl.Configuration;
+using Beutl.Editor.Components.AnalysisTab;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Media;
@@ -9,7 +10,7 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 
-public sealed class SilenceSplitViewModel : IDisposable
+public sealed class SilenceSplitViewModel : IAnalysisPreview
 {
     private readonly Scene _scene;
     private readonly Beutl.Media.FontManager _fonts;
@@ -62,7 +63,14 @@ public sealed class SilenceSplitViewModel : IDisposable
     // Preview coordinates are clip-local. Zooming never changes the full-clip detection or cuts.
     public TimeRange PreviewRange => _previewWindow.Range;
     public event EventHandler? PreviewChanged;
-    internal CancellationToken LifetimeToken => _lifetime.Token;
+    public CancellationToken LifetimeToken => _lifetime.Token;
+
+    // The concrete properties stay ReactivePropertySlim for the XAML and the tests; the tab and
+    // the view see the shared interface instead.
+    IReactiveProperty<bool> IAnalysisPreview.IsBusy => IsBusy;
+    IReactiveProperty<int> IAnalysisPreview.Progress => Progress;
+    IReactiveProperty<bool> IAnalysisPreview.IsProgressIndeterminate => IsProgressIndeterminate;
+    IReactiveProperty<string> IAnalysisPreview.Status => Status;
 
     public static bool CanAnalyze(Scene scene, Element element)
         => scene.Children.Contains(element) && !scene.IsElementLocked(element) && SilenceWaveform.HasAnalyzableAudio(element);
