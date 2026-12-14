@@ -5100,6 +5100,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3D 변환</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>강조 색상</value>
   </data>

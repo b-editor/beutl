@@ -5100,6 +5100,7 @@ when history recording is enabled.</value>
   </data>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3D Transform</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Accent Color</value>
   </data>

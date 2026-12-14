@@ -5099,6 +5099,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3D-трансформация</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Акцентный цвет</value>
   </data>
