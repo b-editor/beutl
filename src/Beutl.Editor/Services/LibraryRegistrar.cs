@@ -384,6 +384,7 @@ internal static class LibraryRegistrar
                     .AddAudioEffect<LimiterEffect>(AudioStrings.LimiterEffect,
                         AudioStrings.LimiterEffect_LibraryDescription)
                     .AddAudioEffect<GateEffect>(AudioStrings.GateEffect, AudioStrings.GateEffect_LibraryDescription)
+                    .AddAudioEffect<FadeEffect>(AudioStrings.FadeEffect, AudioStrings.FadeEffect_LibraryDescription)
                 )
                 .AddGroup(AudioStrings.AudioEffectCategory_TimeAndPitch, null,
                     KnownLibraryGroupIds.AudioEffectTimeAndPitch, group => group

@@ -413,4 +413,40 @@
   <data name="DuckingEffect_LayerNumber" xml:space="preserve">
     <value>Capa {0}</value>
   </data>
+  <data name="FadeEffect" xml:space="preserve">
+    <value>Fundido</value>
+  </data>
+  <data name="FadeEffect_LibraryDescription" xml:space="preserve">
+    <value>Aumenta gradualmente el volumen al principio y lo reduce gradualmente al final (fundido de entrada, fundido de salida / fade in, fade out).</value>
+  </data>
+  <data name="FadeEffect_FadeIn" xml:space="preserve">
+    <value>Fundido de entrada</value>
+  </data>
+  <data name="FadeEffect_FadeIn_Description" xml:space="preserve">
+    <value>Duración durante la cual el volumen aumenta gradualmente desde el silencio al principio del clip.</value>
+  </data>
+  <data name="FadeEffect_FadeOut" xml:space="preserve">
+    <value>Fundido de salida</value>
+  </data>
+  <data name="FadeEffect_FadeOut_Description" xml:space="preserve">
+    <value>Duración durante la cual el volumen disminuye gradualmente hasta el silencio al final del clip.</value>
+  </data>
+  <data name="FadeEffect_Curve" xml:space="preserve">
+    <value>Curva</value>
+  </data>
+  <data name="FadeEffect_Curve_Description" xml:space="preserve">
+    <value>Forma de la envolvente de fundido.</value>
+  </data>
+  <data name="FadeCurve_Linear" xml:space="preserve">
+    <value>Lineal</value>
+  </data>
+  <data name="FadeCurve_Exponential" xml:space="preserve">
+    <value>Exponencial</value>
+  </data>
+  <data name="FadeCurve_Logarithmic" xml:space="preserve">
+    <value>Logarítmica</value>
+  </data>
+  <data name="FadeCurve_SCurve" xml:space="preserve">
+    <value>Curva en S</value>
+  </data>
 </root>

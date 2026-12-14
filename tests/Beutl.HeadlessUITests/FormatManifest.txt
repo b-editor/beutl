@@ -344,6 +344,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Audio.Effects:EqualizerEffect
   sealed
   keys: Animations, BandCountOption, Bands, Expressions, Id, IsEnabled, Name
+[Beutl.Engine]Beutl.Audio.Effects:FadeEffect
+  sealed
+  keys: Animations, Curve, Expressions, FadeIn, FadeOut, Id, IsEnabled, Name
 [Beutl.Engine]Beutl.Audio.Effects:FallbackAudioEffect
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name
@@ -1864,6 +1867,12 @@ Beutl.Utilities
   Peak = 4
   LowShelf = 5
   HighShelf = 6
+[Beutl.Engine]Beutl.Audio.Effects:FadeCurve
+  numbers
+  Linear = 0
+  Exponential = 1
+  Logarithmic = 2
+  SCurve = 3
 [Beutl.Engine]Beutl.Audio.Effects:ResamplingMethod
   numbers
   Hold = 0
