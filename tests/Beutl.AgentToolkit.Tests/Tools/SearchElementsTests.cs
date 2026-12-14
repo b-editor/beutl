@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Tests.Helpers;

@@ -1,5 +1,5 @@
-using System.Collections.Concurrent;
-using System.ComponentModel;
+﻿using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
@@ -30,7 +30,7 @@ public sealed partial class QueryTools
     private const int MaxSearchLimit = 200;
     private const int MaxMatchedTextSnippetLength = 160;
 
-    private static readonly ConcurrentDictionary<Type, string> s_discriminators = new();
+    private static readonly ConditionalWeakTable<Type, string> s_discriminators = new();
     private static readonly Type[] s_objectTypeCategories = [typeof(Drawable), typeof(Sound), typeof(EngineObject)];
     private static readonly Type[] s_effectTypeCategories = [typeof(FilterEffect), typeof(AudioEffect)];
 
@@ -360,7 +360,9 @@ public sealed partial class QueryTools
 
             if (MatchesSearchType(candidate, effectTypeFilter, s_effectTypeCategories))
             {
-                string typeName = candidate.GetType().Name;
+                string typeName = candidate is IFallback fallback && fallback.TryGetTypeName(out string? fallbackName) && !string.IsNullOrEmpty(fallbackName)
+                    ? fallbackName
+                    : candidate.GetType().Name;
                 if (seen.Add(typeName))
                 {
                     effectTypes.Add(typeName);
@@ -381,6 +383,7 @@ public sealed partial class QueryTools
         {
             if (SearchTypeEquals(query, category.Name)
                 || SearchTypeEquals(query, category.FullName)
+                || SearchTypeEquals(query, GetDiscriminator(category))
                 || SearchTypeEquals(query, WithoutAssemblyBracket(GetDiscriminator(category))))
             {
                 return category.IsAssignableFrom(type);
@@ -414,7 +417,7 @@ public sealed partial class QueryTools
     }
 
     private static string GetDiscriminator(Type type)
-        => s_discriminators.GetOrAdd(type, static t => IdentityHelper.WriteDiscriminator(t));
+        => s_discriminators.GetValue(type, static t => IdentityHelper.WriteDiscriminator(t));
 
     private static bool SearchTypeEquals(string query, string? candidate)
         => candidate is not null && string.Equals(query, candidate, StringComparison.OrdinalIgnoreCase);
