@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
@@ -136,7 +136,7 @@ public sealed class MediaProbeTools(DecoderRegistry decoders) : ToolBase
         {
             fileSize = new FileInfo(fullPath).Length;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             return new ProbedMediaFile(fullPath, true, null, kindByExtension, "The file could not be read.");
         }
@@ -170,7 +170,7 @@ public sealed class MediaProbeTools(DecoderRegistry decoders) : ToolBase
                 Kind = reader.HasVideo ? KindVideo : KindAudio,
                 Width = video is { FrameSize.Width: > 0 } ? video.FrameSize.Width : null,
                 Height = video is { FrameSize.Height: > 0 } ? video.FrameSize.Height : null,
-                Animated = reader is AnimatedImageReader or AnimatedPngReader ? true : null,
+                Animated = reader is AnimatedImageReader or AnimatedPngReader ? video is { NumFrames: > 1 } : null,
                 FrameCount = video is { NumFrames: > 0 } ? video.NumFrames : null,
                 FrameRateNumerator = hasFrameRate ? simplifiedRate.Numerator : null,
                 FrameRateDenominator = hasFrameRate ? simplifiedRate.Denominator : null,
@@ -261,14 +261,36 @@ public sealed class MediaProbeTools(DecoderRegistry decoders) : ToolBase
                 return null;
 
             int frameCount = codec.FrameCount;
+            bool animated = frameCount > 1;
+            double? durationSeconds = null;
+            double? frameRate = null;
+            if (animated)
+            {
+                long totalDurationMs = 0;
+                foreach (SKCodecFrameInfo info in codec.FrameInfo)
+                {
+                    if (info.Duration > 0)
+                        totalDurationMs += info.Duration;
+                }
+
+                if (totalDurationMs > 0)
+                {
+                    double seconds = totalDurationMs / 1000.0;
+                    durationSeconds = RoundSeconds(seconds);
+                    frameRate = RoundSeconds(frameCount / seconds);
+                }
+            }
+
             return probe with
             {
                 Kind = KindImage,
                 Width = codec.Info.Width,
                 Height = codec.Info.Height,
                 Format = codec.EncodedFormat.ToString(),
-                Animated = frameCount > 1,
-                FrameCount = frameCount > 1 ? frameCount : null
+                Animated = animated,
+                FrameCount = animated ? frameCount : null,
+                DurationSeconds = durationSeconds,
+                FrameRate = frameRate
             };
         }
         catch (OperationCanceledException)
@@ -291,17 +313,18 @@ public sealed class MediaProbeTools(DecoderRegistry decoders) : ToolBase
 
     private static double? DurationSecondsOf(Rational? videoDuration, Rational? audioDuration)
     {
+        double? maxSeconds = null;
         foreach (Rational? duration in new[] { videoDuration, audioDuration })
         {
             if (duration is { } value)
             {
                 double seconds = value.ToDouble();
                 if (double.IsFinite(seconds) && seconds > 0)
-                    return RoundSeconds(seconds);
+                    maxSeconds = maxSeconds is { } current ? Math.Max(current, seconds) : seconds;
             }
         }
 
-        return null;
+        return maxSeconds is { } result ? RoundSeconds(result) : null;
     }
 
     private static string? NonEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
