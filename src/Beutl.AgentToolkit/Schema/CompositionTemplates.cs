@@ -104,6 +104,19 @@ public sealed partial class CompositionTemplateCatalog
             }
         }
 
+        if (offsetPatch["Markers"] is JsonArray markers)
+        {
+            foreach (JsonObject marker in markers.OfType<JsonObject>())
+            {
+                TimeSpan time = marker["Time"] is JsonValue value
+                                && value.TryGetValue(out string? text)
+                                && TimeSpan.TryParseExact(text, "c", CultureInfo.InvariantCulture, out TimeSpan parsed)
+                    ? parsed
+                    : TimeSpan.Zero;
+                marker["Time"] = (time + sceneStart).ToString("c");
+            }
+        }
+
         return offsetPatch;
     }
 
@@ -300,35 +313,96 @@ public sealed partial class CompositionTemplateCatalog
                 SharedProps("Glitch cut", "Chromatic collage with pixel slices"),
                 CreateGlitchSequences,
                 CreateDefaultTransitions,
-                RenderGlitchCollage)
+                RenderGlitchCollage),
+            new CompositionTemplateSpec(
+                "depth-stage-3d-launch",
+                "Reusable 3D composition template staging 2D title cards and 3D geometry at distinct depths with an animated PerspectiveCamera dolly/orbit push-in, lighting, and bloom.",
+                ["starter", "empty-scene", "3d", "depth", "launch", "camera", "parallax"],
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["layoutFamily"] = "3d-depth-stage",
+                    ["motionLanguage"] = "dolly-orbit",
+                    ["palette"] = "seeded-launch",
+                    ["effectMood"] = "depth-bloom",
+                    ["typography"] = "floating-3d-card"
+                },
+                DefaultProps("Launch stage", "Spatial motion with camera depth"),
+                SharedProps("Launch stage", "Spatial motion with camera depth"),
+                CreateDepthStage3DSequences,
+                CreateDefaultTransitions,
+                RenderDepthStage3DLaunch),
+            new CompositionTemplateSpec(
+                "editorial-stroke-reveal",
+                "Reusable composition template combining vector PathGeometry stroke reveals (Pen TrimStart/TrimEnd), subtle FilmGrain, and staggered editorial typography.",
+                ["starter", "empty-scene", "stroke", "trim-path", "editorial", "hand-drawn", "grain"],
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["layoutFamily"] = "editorial-stroke",
+                    ["motionLanguage"] = "trim-path-draw",
+                    ["palette"] = "seeded-editorial",
+                    ["effectMood"] = "film-grain",
+                    ["typography"] = "staggered-editorial"
+                },
+                DefaultProps("Editorial stroke", "Path-driven motion and grain"),
+                SharedProps("Editorial stroke", "Path-driven motion and grain"),
+                CreateEditorialStrokeSequences,
+                CreateDefaultTransitions,
+                RenderEditorialStrokeReveal),
+            new CompositionTemplateSpec(
+                "shortform-hook-caption",
+                "Reusable vertical 9:16 short-form template with a high-contrast 2-second opening hook, causal beat structure markers, and mobile-safe caption clips.",
+                ["starter", "empty-scene", "shortform", "vertical", "hook", "caption", "reels"],
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["layoutFamily"] = "vertical-9x16",
+                    ["motionLanguage"] = "hook-punch",
+                    ["palette"] = "seeded-shortform",
+                    ["effectMood"] = "high-contrast-caption",
+                    ["typography"] = "mobile-hook"
+                },
+                DefaultProps("Stop scrolling", "Here is why this format works", width: 1080, height: 1920, durationSeconds: 10),
+                SharedProps("Stop scrolling", "Here is why this format works", width: 1080, height: 1920, durationSeconds: 10),
+                CreateShortformHookSequences,
+                CreateDefaultTransitions,
+                RenderShortformHookCaption)
         ];
     }
 
-    private static JsonObject DefaultProps(string title, string subtitle)
+    private static JsonObject DefaultProps(
+        string title,
+        string subtitle,
+        int width = 1920,
+        int height = 1080,
+        double durationSeconds = 8)
     {
         return new JsonObject
         {
             ["title"] = title,
             ["subtitle"] = subtitle,
-            ["width"] = 1920,
-            ["height"] = 1080,
+            ["width"] = width,
+            ["height"] = height,
             ["fps"] = 30,
-            ["durationSeconds"] = 8,
+            ["durationSeconds"] = durationSeconds,
             ["density"] = 1,
             ["intensity"] = 1
         };
     }
 
-    private static CompositionPropDescriptor[] SharedProps(string title, string subtitle)
+    private static CompositionPropDescriptor[] SharedProps(
+        string title,
+        string subtitle,
+        int width = 1920,
+        int height = 1080,
+        double durationSeconds = 8)
     {
         return
         [
             new("title", "string", title, "Main text passed like Remotion inputProps."),
             new("subtitle", "string", subtitle, "Secondary text passed like Remotion inputProps."),
-            new("width", "integer", 1920, "Composition width used by calculateMetadata."),
-            new("height", "integer", 1080, "Composition height used by calculateMetadata."),
+            new("width", "integer", width, "Composition width used by calculateMetadata."),
+            new("height", "integer", height, "Composition height used by calculateMetadata."),
             new("fps", "integer", 30, "Frame rate used by calculateMetadata and Sequence frame math."),
-            new("durationSeconds", "number", 8, "Composition duration used by calculateMetadata."),
+            new("durationSeconds", "number", durationSeconds, "Composition duration used by calculateMetadata."),
             new("density", "number", 1, "Seeded object density multiplier."),
             new("intensity", "number", 1, "Motion and effect intensity multiplier."),
             new("backgroundA", "color", null, "Optional ARGB color override. If omitted, seed selects a palette."),
@@ -367,6 +441,21 @@ public sealed partial class CompositionTemplateCatalog
     private static CompositionSequenceDescriptor[] CreateGlitchSequences(CompositionMetadata metadata)
     {
         return CreateSequences(metadata, "cutout-collage", "slice-jump", "hard-cut-type");
+    }
+
+    private static CompositionSequenceDescriptor[] CreateDepthStage3DSequences(CompositionMetadata metadata)
+    {
+        return CreateSequences(metadata, "3d-depth-stage", "camera-dolly-orbit", "floating-3d-card");
+    }
+
+    private static CompositionSequenceDescriptor[] CreateEditorialStrokeSequences(CompositionMetadata metadata)
+    {
+        return CreateSequences(metadata, "editorial-stroke", "trim-path-draw", "staggered-editorial");
+    }
+
+    private static CompositionSequenceDescriptor[] CreateShortformHookSequences(CompositionMetadata metadata)
+    {
+        return CreateSequences(metadata, "vertical-9x16", "hook-and-beats", "mobile-captions");
     }
 
     private static CompositionSequenceDescriptor[] CreateSequences(CompositionMetadata metadata, string layout, string bodyRole, string textRole)

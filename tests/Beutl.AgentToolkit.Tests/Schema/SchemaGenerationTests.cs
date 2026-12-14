@@ -1117,6 +1117,33 @@ public sealed class SchemaGenerationTests
         });
     }
 
+    [Test]
+    public void New_motion_style_composition_templates_validate_contract_and_determinism()
+    {
+        var catalog = new CompositionTemplateCatalog();
+        CompositionRender depthFirst = catalog.Render("depth-stage-3d-launch", inputProps: null, seed: "launch-seed");
+        CompositionRender depthSame = catalog.Render("depth-stage-3d-launch", inputProps: null, seed: "launch-seed");
+        CompositionRender depthOther = catalog.Render("depth-stage-3d-launch", inputProps: null, seed: "launch-seed-2");
+        CompositionRender strokeRender = catalog.Render("editorial-stroke-reveal", inputProps: null, seed: "stroke-seed");
+        CompositionRender shortformRender = catalog.Render("shortform-hook-caption", inputProps: null, seed: "shortform-seed");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(JsonNode.DeepEquals(depthFirst.Patch, depthSame.Patch), Is.True);
+            Assert.That(JsonNode.DeepEquals(depthFirst.Patch, depthOther.Patch), Is.False);
+            Assert.That(depthFirst.Patch.ToJsonString(), Does.Contain("Scene3D").And.Contain("DrawableObject3D").And.Contain("PerspectiveCamera"));
+            Assert.That(strokeRender.Patch.ToJsonString(), Does.Contain("GeometryShape").And.Contain("TrimEnd").And.Contain("FilmGrain"));
+            Assert.That(shortformRender.Metadata.Width, Is.EqualTo(1080));
+            Assert.That(shortformRender.Metadata.Height, Is.EqualTo(1920));
+            Assert.That(shortformRender.Patch["Width"]!.GetValue<int>(), Is.EqualTo(1080));
+            Assert.That(shortformRender.Patch["Height"]!.GetValue<int>(), Is.EqualTo(1920));
+            Assert.That(shortformRender.Patch["Markers"]!.AsArray(), Has.Count.EqualTo(4));
+            Assert.That(TransformGroupsUseCanonicalOrder(depthFirst.Patch), Is.True);
+            Assert.That(TransformGroupsUseCanonicalOrder(strokeRender.Patch), Is.True);
+            Assert.That(TransformGroupsUseCanonicalOrder(shortformRender.Patch), Is.True);
+        });
+    }
+
     // The only presenter in the library; the others are made by the editors and are not listed.
     [Test]
     public void The_time_controller_target_is_described_as_a_reference()

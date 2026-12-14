@@ -1,0 +1,39 @@
+---
+name: beutl-agent-shortform-director
+description: Plan, structure, pace, caption, and verify short-form social videos (9:16 Reels, Shorts, TikTok) in Beutl from hook and beat structure through silence trimming, subtitles, and loudness checks.
+---
+
+# Beutl Short-Form Video Direction
+
+Use this skill when turning raw footage, a script, or a concept into a high-retention short-form video (typically 9:16 `1080x1920`, 15–60 s). Combine it with `beutl-agent-timeline-from-shotlist` for MCP contracts and `beutl-agent-motion-direction` for visual polish. Beutl supplies measurements and edits; you and the user decide the creative hook and final cut.
+
+## 1. Lock the beat structure before editing
+
+Before placing clips or styling effects, map the narrative on the timeline with `add_marker` (`scope: "scene"`):
+
+- **Hook (0.0–2.0 s):** Open mid-action with an immediate visual or textual question, unexpected contrast, or proof of stakes. Avoid slow logo intros, throat-clearing preambles, or early product pitches that feel like an ad. If the user has not locked the opening line, propose 3–5 concrete hook options (with visual + spoken/on-screen text) before committing to one.
+- **Tension via "But" and "Therefore":** Connect beats by causality or contrast (*setup -> but complication -> therefore twist/action -> payoff*) rather than flat "and then" lists. Place a scene marker at every beat shift and state the visual change planned there.
+- **Format ground truth:** When the user supplies a reference video or rough cut, measure its pacing first (shot durations, beats via `analyze_audio_rhythm`, speech via `transcribe_audio`) and map those structural beats onto markers before rebuilding with the user's story.
+
+## 2. Compress dead air and tighten pacing
+
+- **Cut anything that adds no new information:** Run `split_on_silence(mode: "ripple_delete")` on talking-head or voiceover layers to strip dead pauses (start around `thresholdDb: -40`, `minimumMilliseconds: 250–350`, `paddingMilliseconds: 60–100`, keeping `includeLinked: true` so video follows audio).
+- **Inspect static stretches:** Run `check_scene` and inspect `static_stretch` windows; if a stretch holds on the same visual with no new information, introduce a framing punch-in, B-roll cut, visual callout, or trim the line.
+- **Beat-driven accents:** If a music bed is present, call `analyze_audio_rhythm` and align pattern interrupts, punch-ins, and text reveals to detected beats or onsets.
+
+## 3. Caption everything cleanly
+
+Short-form viewers frequently watch muted or on small screens:
+
+- Run `transcribe_audio` on speech clips when no subtitle file exists, then bring timed cues onto the timeline with `import_subtitles` (pass a reusable styled `templateId` from `list_templates` / `list_element_templates` when a consistent caption look is desired).
+- Keep caption chunks short (typically 2–5 words per cue), high-contrast (outline, subtle shadow, or clean backing), and positioned inside mobile safe zones—away from top status chrome and bottom/right platform UI overlays.
+- Verify bounds and legibility with `check_scene` (`text_bounds`, `text_overlap`, `reading_time`) and adjust timing or line breaks with `list_subtitles` + `apply_edit`.
+
+## 4. Pre-delivery verification
+
+Review the cut like a viewer scrolling a phone feed:
+
+1. **Opening 2-second check:** Render full-size frames at `0.0 s`, `0.5 s`, `1.2 s`, and `2.0 s` with `render_still` or `render_storyboard`. Confirm the first frame is not blank (`first_frame_empty`) and immediately communicates visual interest.
+2. **Small-screen legibility check:** Render a low-`renderScale` storyboard (for example `renderScale: 0.35`) to verify headline and caption readability at phone scale.
+3. **Audio levels check:** Run `measure_audio_loudness` (and `perMarker: true` across beats) to check speech clarity and consistent energy, targeting typical web delivery levels (around -14 LUFS, true peak <= -1 dBTP) while noting that audio was measured rather than heard.
+4. **Diagnostic mapping:** When iterating on an underperforming cut with the user, separate symptoms cleanly—weak first 2 seconds (hook), slow mid-section or static visuals (pacing/editing), unclear captions or audio balance (execution), versus core angle (concept)—so edits target the actual bottleneck.

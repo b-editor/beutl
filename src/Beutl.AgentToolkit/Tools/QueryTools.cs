@@ -65,6 +65,8 @@ public sealed partial class QueryTools(
         [
             RecommendSkill("beutl-agent-timeline-from-shotlist", "Making a video from a brief, even a one-line request such as a teaser, trailer, promo, or title sequence, or editing timeline structure, timing, transforms, groups, and keyframes.", "Read before the first edit for the editing API contract."),
             RecommendSkill("beutl-agent-look-effect-chain", "Adding or editing effect chains, masks, shader properties, and node graphs of GPU passes.", "Read before adding effects for effect and shader mechanics."),
+            RecommendSkill("beutl-agent-motion-direction", "Directing motion graphics—choosing easing curves, timing, choreography, 3D depth staging, typography hierarchy, and running visual de-slop reviews.", "Read when authoring original motion design or upgrading slideshow-like pacing."),
+            RecommendSkill("beutl-agent-shortform-director", "Planning, pacing, captioning, and verifying vertical short-form social videos (9:16 Reels, Shorts, TikTok) with strong opening hooks and tight beat structure.", "Read when structuring or editing short-form social cuts."),
             RecommendSkill("beutl-agent-source-grounding", "Checking coordinates, units, bounds, and runtime behavior.", "Source inspection is optional.")
         ];
 

@@ -847,6 +847,59 @@ public sealed class ApplyEditTests
         });
     }
 
+    [TestCase("depth-stage-3d-launch", "3D camera stage", 1920, 1080, 0)]
+    [TestCase("editorial-stroke-reveal", "Editorial stroke title", 1920, 1080, 0)]
+    [TestCase("shortform-hook-caption", "Opening hook headline", 1080, 1920, 4)]
+    public void New_composition_templates_plan_and_apply_cleanly(
+        string templateName,
+        string expectedElementName,
+        int expectedWidth,
+        int expectedHeight,
+        int expectedMarkerCount)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
+            name: templateName,
+            seed: "new-template-seed");
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.IsSuccess, Is.True, plan.Error?.Message);
+            Assert.That(plan.Value!.Plan.Valid, Is.True);
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(scene.Children.Select(element => element.Name.Value), Does.Contain(expectedElementName));
+            Assert.That(scene.FrameSize.Value.Width, Is.EqualTo(expectedWidth));
+            Assert.That(scene.FrameSize.Value.Height, Is.EqualTo(expectedHeight));
+            Assert.That(scene.Markers, Has.Count.EqualTo(expectedMarkerCount));
+        });
+    }
+
+    [Test]
+    public void Shortform_composition_offsets_markers_on_trimmed_scene()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        scene.Start.Value = MediaTime.FromSeconds(5);
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
+            name: "shortform-hook-caption",
+            seed: "trimmed-shortform-seed");
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.IsSuccess, Is.True, plan.Error?.Message);
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(scene.Markers, Has.Count.EqualTo(4));
+            Assert.That(scene.Markers.Min(marker => marker.Time.Value.ToSeconds()), Is.EqualTo(5.0).Within(0.01));
+        });
+    }
+
     [Test]
     public void Apply_edit_rejects_a_flow_operator_inserted_without_a_preceding_portal_object()
     {
