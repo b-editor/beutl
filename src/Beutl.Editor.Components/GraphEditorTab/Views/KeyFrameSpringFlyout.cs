@@ -34,15 +34,25 @@ internal sealed class KeyFrameSpringFlyout : FAPickerFlyoutBase
         _stiffness = Number("Stiffness", GraphicsStrings.SpringEasing_Stiffness, values.Stiffness, 0.001f, 1e9f, 1m);
         _damping = Number("Damping", GraphicsStrings.SpringEasing_Damping, values.Damping, 0f, 1e9f, 0.1m);
         _initialVelocity = Number("InitialVelocity", GraphicsStrings.SpringEasing_InitialVelocity, values.InitialVelocity, -1e9f, 1e9f, 0.1m);
+        var columns = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
+            ColumnSpacing = 12
+        };
+        columns.Children.Add(Column(
+            GraphicsStrings.SpringEasing_Mass, _mass,
+            GraphicsStrings.SpringEasing_Damping, _damping));
+        var right = Column(
+            GraphicsStrings.SpringEasing_Stiffness, _stiffness,
+            GraphicsStrings.SpringEasing_InitialVelocity, _initialVelocity);
+        Grid.SetColumn(right, 1);
+        columns.Children.Add(right);
         _content = new StackPanel
         {
             Spacing = 8,
             Children =
             {
-                Row(GraphicsStrings.SpringEasing_Mass, _mass),
-                Row(GraphicsStrings.SpringEasing_Stiffness, _stiffness),
-                Row(GraphicsStrings.SpringEasing_Damping, _damping),
-                Row(GraphicsStrings.SpringEasing_InitialVelocity, _initialVelocity)
+                columns
             }
         };
         foreach (var number in new[] { _mass, _stiffness, _damping, _initialVelocity })
@@ -104,13 +114,15 @@ internal sealed class KeyFrameSpringFlyout : FAPickerFlyoutBase
         Hide();
     }
 
-    private static StackPanel Row(string label, NumericUpDown number) => new()
+    private static StackPanel Column(string firstLabel, NumericUpDown first, string secondLabel, NumericUpDown second) => new()
     {
-        Spacing = 4,
+        Spacing = 6,
         Children =
         {
-            new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap },
-            number
+            new TextBlock { Text = firstLabel, TextWrapping = TextWrapping.Wrap },
+            first,
+            new TextBlock { Text = secondLabel, TextWrapping = TextWrapping.Wrap },
+            second
         }
     };
 
