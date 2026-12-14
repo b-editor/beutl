@@ -147,12 +147,13 @@ public static partial class FilePathComparison
     private static string ResolveCanonicalPath(
         string path,
         ResolutionContext context,
-        bool requireListing)
+        bool requireListing,
+        string? canonicalRoot = null)
     {
         ValidatePath(path, nameof(path));
 
         (string root, IEnumerable<string> unresolvedComponents) =
-            GetUnresolvedAbsolutePath(path);
+            GetUnresolvedAbsolutePath(path, canonicalRoot);
         var components = new Queue<string>(unresolvedComponents);
         string resolved = root;
         int linkHops = 0;
@@ -171,6 +172,7 @@ public static partial class FilePathComparison
             }
 
             string candidate = Path.GetFullPath(Path.Combine(resolved, component));
+            context.RecordProbe(candidate);
             candidate = NormalizeExistingEntrySpelling(
                 resolved,
                 component,
@@ -220,8 +222,22 @@ public static partial class FilePathComparison
     }
 
     private static (string Root, IEnumerable<string> Components) GetUnresolvedAbsolutePath(
-        string path)
+        string path,
+        string? canonicalRoot = null)
     {
+        // A root whose canonical spelling is already known needs no ancestor probes: resolving
+        // that root once verified every existing ancestor's spelling. Only paths whose prefix
+        // matches exactly take this path; aliases, relative paths and other spellings fall back
+        // to the full resolution below, so the answer stays exact.
+        if (canonicalRoot is not null
+            && Path.IsPathFullyQualified(path)
+            && IsSameOrDescendantCanonicalPath(
+                canonicalRoot,
+                Path.TrimEndingDirectorySeparator(path)))
+        {
+            return (canonicalRoot, SplitComponents(path, canonicalRoot));
+        }
+
         string? suppliedRoot = Path.GetPathRoot(path);
         if (Path.IsPathFullyQualified(path))
         {

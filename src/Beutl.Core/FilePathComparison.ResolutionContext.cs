@@ -11,6 +11,7 @@ public static partial class FilePathComparison
 
         private readonly Func<string, string[]> _listDirectory;
         private readonly bool _useNativeEntryNames;
+        private readonly Action<string>? _onProbe;
 
         // A null value records a directory whose listing a root-containment lookup was denied.
         private readonly Dictionary<string, DirectoryEntries?> _directoryEntries =
@@ -21,12 +22,19 @@ public static partial class FilePathComparison
         {
         }
 
-        // Lets tests reproduce listing failures that a local filesystem cannot raise.
-        internal ResolutionContext(Func<string, string[]> listDirectory, bool useNativeEntryNames = false)
+        // Lets tests reproduce listing failures that a local filesystem cannot raise, and record
+        // which entries a resolution probed.
+        internal ResolutionContext(
+            Func<string, string[]> listDirectory,
+            bool useNativeEntryNames = false,
+            Action<string>? onProbe = null)
         {
             _listDirectory = listDirectory;
             _useNativeEntryNames = useNativeEntryNames;
+            _onProbe = onProbe;
         }
+
+        internal void RecordProbe(string path) => _onProbe?.Invoke(path);
 
         public string ResolveCanonicalPath(string path)
         {
@@ -51,8 +59,31 @@ public static partial class FilePathComparison
             string canonicalRoot,
             string path,
             out string identity)
+            => TryResolveBelowCanonicalRoot(canonicalRoot, path, out identity);
+
+        /// <summary>
+        /// Resolves <paramref name="path"/> starting at <paramref name="canonicalRoot"/> and reports
+        /// whether the result is still inside that root, without probing the root's ancestors.
+        /// </summary>
+        /// <param name="canonicalRoot">A root returned by <see cref="ResolveCanonicalPath(string)"/>.</param>
+        /// <param name="path">The path to resolve. A spelling outside the root takes the full resolution.</param>
+        /// <param name="identity">
+        /// The resolved path. It is comparable only with roots resolved by this context.
+        /// </param>
+        /// <remarks>
+        /// A symbolic link or a <c>..</c> segment can still leave the root; the resolver follows them
+        /// with the same rules as <see cref="ResolveCanonicalPath(string)"/>, and containment is
+        /// decided on the final identity. The root itself is not re-resolved: as with every result
+        /// from this class, the answer is a point-in-time lookup and does not detect the root being
+        /// replaced after it was resolved.
+        /// </remarks>
+        internal bool TryResolveBelowCanonicalRoot(
+            string canonicalRoot,
+            string path,
+            out string identity)
         {
-            identity = FilePathComparison.ResolveCanonicalPath(path, this, requireListing: false);
+            identity = FilePathComparison.ResolveCanonicalPath(
+                path, this, requireListing: false, canonicalRoot);
             return FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, identity);
         }
 
