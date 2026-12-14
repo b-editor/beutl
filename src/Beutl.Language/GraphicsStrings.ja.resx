@@ -898,6 +898,9 @@
   <data name="SourceImage" xml:space="preserve">
     <value>画像</value>
   </data>
+  <data name="SvgDrawable" xml:space="preserve">
+    <value>SVG</value>
+  </data>
   <data name="SourceVideo" xml:space="preserve">
     <value>動画</value>
   </data>
@@ -2527,6 +2530,9 @@
   <data name="SourceImage_LibraryDescription" xml:space="preserve">
     <value>画像ファイルを表示します（静止画、画像レイヤー / still image, image layer）。</value>
   </data>
+  <data name="SvgDrawable_LibraryDescription" xml:space="preserve">
+    <value>ファイルまたはインラインの SVG ベクターグラフィックを、どのサイズでも鮮明に表示します（SVG、ベクター、アイコン）。</value>
+  </data>
   <data name="SourceBackdrop_LibraryDescription" xml:space="preserve">
     <value>下にあるすべてのレイヤーにエフェクトを適用します（調整レイヤー / adjustment layer）。</value>
   </data>
@@ -3135,6 +3141,12 @@
   </data>
   <data name="MediaFrameFit_CornerRadius" xml:space="preserve">
     <value>角の半径</value>
+  </data>
+  <data name="SvgDrawable_SvgContent" xml:space="preserve">
+    <value>SVG コンテンツ</value>
+  </data>
+  <data name="SvgDrawable_Tint" xml:space="preserve">
+    <value>ティント</value>
   </data>
   <data name="MediaFitMode_None" xml:space="preserve">
     <value>なし</value>

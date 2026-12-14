@@ -63,6 +63,11 @@ internal static class LibraryRegistrar
             );
 
         library
+            .AddMultiple(GraphicsStrings.SvgDrawable, GraphicsStrings.SvgDrawable_LibraryDescription, m => m
+                .BindDrawable<SvgDrawable>()
+            );
+
+        library
             .AddMultiple(GraphicsStrings.SourceBackdrop, GraphicsStrings.SourceBackdrop_LibraryDescription, m => m
                 .BindDrawable<SourceBackdrop>()
             );

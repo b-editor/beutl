@@ -160,6 +160,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:Matrix>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:MediaFitMode>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:MeshWarpGrid>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
@@ -259,6 +262,9 @@ Beutl.Utilities
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:Matrix>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:MediaFitMode>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:MeshWarpGrid>
@@ -373,15 +379,15 @@ Beutl.Utilities
   keys: Animations, Depth, Expressions, Id, IsEnabled, Name, Rate
 [Beutl.Engine]Beutl.Audio:FallbackSound
   sealed
-  keys: Animations, CenterLevel, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, SurroundPan
+  keys: Animations, CenterLevel, Effect, Expressions, FadeCurve, FadeIn, FadeOut, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, SurroundPan
 [Beutl.Engine]Beutl.Audio:Sound
   abstract
 [Beutl.Engine]Beutl.Audio:SoundGroup
   sealed
-  keys: Animations, CenterLevel, Children, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, SurroundPan
+  keys: Animations, CenterLevel, Children, Effect, Expressions, FadeCurve, FadeIn, FadeOut, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, SurroundPan
 [Beutl.Engine]Beutl.Audio:SourceSound
   sealed
-  keys: Animations, CenterLevel, ChannelMap, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Source, Speed, SurroundPan
+  keys: Animations, CenterLevel, ChannelMap, Effect, Expressions, FadeCurve, FadeIn, FadeOut, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Source, Speed, SurroundPan
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:AudioSpectrogramDrawable
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FftSize, Fill, FilterEffect, FloorDb, FrequencyScale, Gain, Height, Id, IsEnabled, Name, Opacity, Source, TimeColumns, Transform, TransformOrigin, Width, WindowSeconds
@@ -890,10 +896,13 @@ Beutl.Utilities
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Clear, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:SourceImage
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, CornerRadius, Expressions, FilterEffect, FitMode, FocalPoint, FrameHeight, FrameWidth, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:SourceVideo
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, CornerRadius, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, FitMode, FocalPoint, FrameHeight, FrameWidth, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
+[Beutl.Engine]Beutl.Graphics:SvgDrawable
+  unsealed
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FitMode, FocalPoint, Height, Id, IsEnabled, Name, Opacity, Source, SvgContent, Tint, Transform, TransformOrigin, Width
 [Beutl.Engine]Beutl.Graphics:TrackMattePresenter
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
@@ -1724,7 +1733,7 @@ Beutl.Utilities
   keys: Color, Id, Name, Note, Position, Time
 [Beutl.ProjectSystem]:SceneSound
   sealed
-  keys: Animations, CenterLevel, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, ReferencedScene, Speed, SurroundPan
+  keys: Animations, CenterLevel, Effect, Expressions, FadeCurve, FadeIn, FadeOut, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, ReferencedScene, Speed, SurroundPan
 [Beutl.ProjectSystem]:TimelineLayer
   unsealed
   keys: Color, Id, IsAudioMuted, IsLocked, IsSolo, IsVideoMuted, Name, ZIndex
@@ -1872,6 +1881,12 @@ Beutl.Utilities
   Lagrange = 3
   Sinc16 = 4
   Sinc64 = 5
+[Beutl.Engine]Beutl.Audio:FadeCurve
+  numbers
+  EqualPower = 0
+  Linear = 1
+  Logarithmic = 2
+  SCurve = 3
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:DotsWaveformMode
   numbers
   MinMax = 0
@@ -2224,6 +2239,13 @@ Beutl.Utilities
   Luma = 2
   InvertedAlpha = 3
   InvertedLuma = 4
+[Beutl.Engine]Beutl.Graphics:MediaFitMode
+  numbers
+  None = 0
+  Contain = 1
+  Cover = 2
+  Fill = 3
+  ScaleDown = 4
 [Beutl.Engine]Beutl.Graphics:RelativeUnit
   numbers
   Relative = 0

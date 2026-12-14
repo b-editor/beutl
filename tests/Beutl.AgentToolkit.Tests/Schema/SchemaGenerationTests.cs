@@ -29,6 +29,7 @@ using Beutl.Graphics3D.Primitives;
 using Beutl.Graphics3D.Skyboxes;
 using Beutl.Graphics3D.Textures;
 using Beutl.Media;
+using Beutl.Media.Source;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -103,6 +104,38 @@ public sealed class SchemaGenerationTests
             Assert.That(Property(nameof(SourceImage.FrameHeight)).Default, Is.EqualTo(0f));
             Assert.That(Property(nameof(SourceImage.FocalPoint)).Default, Is.EqualTo(RelativePoint.Center));
             Assert.That(Property(nameof(SourceImage.CornerRadius)).Default, Is.EqualTo(default(CornerRadius)));
+        });
+    }
+
+    // SvgDrawable is a first-class vector drawable: file source or inline markup, intrinsic or framed size.
+    [Test]
+    public void SvgDrawable_properties_are_exposed_with_defaults_and_guidance()
+    {
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: nameof(SvgDrawable), includeExamples: false);
+        IReadOnlyList<PropertyDescriptor> properties = schema.Types
+            .Single(type => type.Type == typeof(SvgDrawable).FullName).Properties;
+        PropertyDescriptor Property(string name) => properties.Single(property => property.Name == name);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Property(nameof(SvgDrawable.Source)).ValueType, Is.EqualTo(typeof(ImageSource).FullName));
+            Assert.That(Property(nameof(SvgDrawable.SvgContent)).UsageHint, Does.Contain("Inline SVG markup"));
+            Assert.That(Property(nameof(SvgDrawable.Width)).Default, Is.EqualTo(0f));
+            Assert.That(Property(nameof(SvgDrawable.Width)).Animatable, Is.True);
+            Assert.That(Property(nameof(SvgDrawable.Height)).Default, Is.EqualTo(0f));
+            Assert.That(Property(nameof(SvgDrawable.Height)).Animatable, Is.True);
+
+            PropertyDescriptor fitMode = Property(nameof(SvgDrawable.FitMode));
+            Assert.That(fitMode.Default, Is.EqualTo(MediaFitMode.Contain));
+            Assert.That(fitMode.EnumValues, Is.EquivalentTo(new[]
+            {
+                nameof(MediaFitMode.None), nameof(MediaFitMode.Contain), nameof(MediaFitMode.Cover),
+                nameof(MediaFitMode.Fill), nameof(MediaFitMode.ScaleDown),
+            }));
+
+            Assert.That(Property(nameof(SvgDrawable.FocalPoint)).Default, Is.EqualTo(RelativePoint.Center));
+            Assert.That(Property(nameof(SvgDrawable.Tint)).Default, Is.Null);
+            Assert.That(Property(nameof(SvgDrawable.Tint)).UsageHint, Does.Contain("SrcIn"));
         });
     }
 

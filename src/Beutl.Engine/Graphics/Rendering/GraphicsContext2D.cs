@@ -289,6 +289,20 @@ public sealed class GraphicsContext2D(
                 return node.Update(p.Source, p.Fill, p.Pen);
             });
 
+    public void DrawSvg(SvgDrawable.Resource drawable)
+        => DrawNode(
+            drawable,
+            static p =>
+            {
+                ThrowIfUnusable(p, nameof(drawable));
+                return new SvgRenderNode(p);
+            },
+            static (node, p) =>
+            {
+                ThrowIfUnusable(p, nameof(drawable));
+                return node.Update(p);
+            });
+
     public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen)
         => DrawVideoSource(source, frame, fill, pen, VideoTransferInterpretation.Auto);
 

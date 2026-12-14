@@ -921,6 +921,9 @@
   <data name="SourceImage" xml:space="preserve">
     <value>Image</value>
   </data>
+  <data name="SvgDrawable" xml:space="preserve">
+    <value>SVG</value>
+  </data>
   <data name="SourceVideo" xml:space="preserve">
     <value>Video</value>
   </data>
@@ -2532,6 +2535,9 @@
   <data name="SourceImage_LibraryDescription" xml:space="preserve">
     <value>Displays a still image from a file (still image, image layer).</value>
   </data>
+  <data name="SvgDrawable_LibraryDescription" xml:space="preserve">
+    <value>Displays an SVG vector graphic from a file or inline markup, sharp at any size (SVG, vector, icon).</value>
+  </data>
   <data name="SourceBackdrop_LibraryDescription" xml:space="preserve">
     <value>Applies effects to everything below it (adjustment layer).</value>
   </data>
@@ -3140,6 +3146,12 @@
   </data>
   <data name="MediaFrameFit_CornerRadius" xml:space="preserve">
     <value>Corner Radius</value>
+  </data>
+  <data name="SvgDrawable_SvgContent" xml:space="preserve">
+    <value>SVG Content</value>
+  </data>
+  <data name="SvgDrawable_Tint" xml:space="preserve">
+    <value>Tint</value>
   </data>
   <data name="MediaFitMode_None" xml:space="preserve">
     <value>None</value>

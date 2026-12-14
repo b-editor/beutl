@@ -56,6 +56,13 @@ internal sealed class LoadedImage : IDisposable
         return IsSvg(uri) ? OpenSvg(stream) : new LoadedImage(Bitmap.FromStream(stream), uri);
     }
 
+    // Opens inline SVG markup with the same secure, no-external-resources policy as a file.
+    internal static LoadedImage OpenSvgContent(string content)
+    {
+        using Stream stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content));
+        return OpenSvg(stream);
+    }
+
     // Decoding multiplies colors by alpha, which loses them where alpha is 0, so this reads the file again. Null for a
     // drawing, which has no colors under its alpha, and for a file that can no longer be read.
     public Bitmap? DecodeUnpremultiplied()

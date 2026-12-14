@@ -91,7 +91,9 @@ public sealed partial class SchemaGenerator
         ["texture"] = [nameof(ImageTextureSource), nameof(DrawableTextureSource)],
         ["texturesource"] = [nameof(ImageTextureSource), nameof(DrawableTextureSource)],
         ["marker"] = [nameof(SceneMarker), nameof(ElementMarker)],
-        ["markers"] = [nameof(SceneMarker), nameof(ElementMarker)]
+        ["markers"] = [nameof(SceneMarker), nameof(ElementMarker)],
+        ["svg"] = [nameof(SvgDrawable)],
+        ["svgdrawable"] = [nameof(SvgDrawable)]
     };
 
     // The category aliases get_schema accepts. get_started lists the Listed ones, and the text
@@ -391,6 +393,20 @@ public sealed partial class SchemaGenerator
         else if (typeof(Object3D).IsAssignableFrom(ownerType) && propertyName == nameof(Object3D.Rotation))
         {
             hints.Add("Euler angles in degrees as 'pitch,yaw,roll' (X=Pitch, Y=Yaw, Z=Roll), applied via CreateFromYawPitchRoll(Y, X, Z). Use read_scene3d or measure_object_bounds to inspect the resulting world orientation quaternion.");
+        }
+        else if (ownerType == typeof(SvgDrawable) && propertyName == nameof(SvgDrawable.SvgContent))
+        {
+            hints.Add("Inline SVG markup: author icons or diagrams directly here without writing a file. Non-empty SvgContent takes precedence over Source; clear it to fall back to the Source file. Invalid markup draws nothing instead of failing.");
+        }
+        else if (ownerType == typeof(SvgDrawable) && propertyName == nameof(SvgDrawable.Tint))
+        {
+            hints.Add("Recolors the whole drawing with this color while keeping its alpha shape (SrcIn), the standard way to tint a monochrome SVG icon. Null (the default) keeps the colors the SVG declares. The tint alpha multiplies the shape alpha.");
+        }
+        else if (ownerType == typeof(SvgDrawable)
+                 && propertyName is nameof(SvgDrawable.Width) or nameof(SvgDrawable.Height)
+                     or nameof(SvgDrawable.FitMode) or nameof(SvgDrawable.FocalPoint))
+        {
+            hints.Add("Width and Height are 0 (the default) meaning the SVG's intrinsic size. Set only one to scale uniformly preserving aspect ratio; set both and FitMode decides like CSS object-fit: Contain (the default) fits inside, Cover fills cropping overflow, Fill stretches exactly, ScaleDown fits without enlarging, and None keeps the intrinsic size ignoring Width/Height. FocalPoint is a RelativePoint like object-position. Scaling is vector, so enlarging stays crisp. Source must point at an .svg file.");
         }
         else if ((ownerType == typeof(SourceImage) || ownerType == typeof(SourceVideo))
                  && propertyName is nameof(SourceImage.FitMode) or nameof(SourceImage.FrameWidth)

@@ -920,6 +920,9 @@
   <data name="SourceImage" xml:space="preserve">
     <value>이미지</value>
   </data>
+  <data name="SvgDrawable" xml:space="preserve">
+    <value>SVG</value>
+  </data>
   <data name="SourceVideo" xml:space="preserve">
     <value>비디오</value>
   </data>
@@ -2531,6 +2534,9 @@
   <data name="SourceImage_LibraryDescription" xml:space="preserve">
     <value>파일의 정지 이미지를 표시합니다 (정지 이미지, 이미지 레이어 / still image, image layer).</value>
   </data>
+  <data name="SvgDrawable_LibraryDescription" xml:space="preserve">
+    <value>Displays an SVG vector graphic from a file or inline markup, sharp at any size (SVG, vector, icon).</value>
+  </data>
   <data name="SourceBackdrop_LibraryDescription" xml:space="preserve">
     <value>아래에 있는 모든 레이어에 효과를 적용합니다 (조정 레이어 / adjustment layer).</value>
   </data>
@@ -3139,6 +3145,12 @@
   </data>
   <data name="MediaFrameFit_CornerRadius" xml:space="preserve">
     <value>모서리 반경</value>
+  </data>
+  <data name="SvgDrawable_SvgContent" xml:space="preserve">
+    <value>SVG Content</value>
+  </data>
+  <data name="SvgDrawable_Tint" xml:space="preserve">
+    <value>Tint</value>
   </data>
   <data name="MediaFitMode_None" xml:space="preserve">
     <value>없음</value>

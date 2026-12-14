@@ -2,6 +2,7 @@
 using Beutl.Audio.Effects;
 using Beutl.Audio.Effects.Equalizer;
 using Beutl.Editor.Services;
+using Beutl.Graphics;
 using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Transformation;
@@ -146,6 +147,7 @@ public static class TypeRegistration
 
     private static void RegisterEngineObjects()
     {
+        Register<SvgDrawable>(KnownLibraryItemFormats.Drawable);
         Register<GradientStop>(KnownLibraryItemFormats.EngineObject);
         Register<EqualizerBand>(KnownLibraryItemFormats.EngineObject);
         Register<PathFigure>(KnownLibraryItemFormats.EngineObject);

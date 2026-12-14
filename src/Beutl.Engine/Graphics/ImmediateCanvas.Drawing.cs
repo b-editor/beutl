@@ -145,6 +145,38 @@ public partial class ImmediateCanvas
         Canvas.RestoreToCount(count);
     }
 
+    /// <summary>
+    /// Draws an <see cref="SvgDrawable"/>'s picture at the current transform. When the drawable carries a
+    /// tint, the whole drawing is recolored through an <c>SrcIn</c> color filter, keeping its alpha shape.
+    /// </summary>
+    public void DrawSvg(SvgDrawable.Resource drawable)
+    {
+        VerifySourceOperation(drawable);
+        SKPicture? picture = drawable.Picture;
+        Size natural = drawable.NaturalSize;
+        if (picture is null || natural.Width <= 0 || natural.Height <= 0)
+        {
+            return;
+        }
+
+        VerifyPixelOperation();
+        var bounds = new Rect(default, natural);
+        int count = Canvas.Save();
+        Canvas.ClipRect(bounds.ToSKRect());
+        if (drawable.Tint is { } tint)
+        {
+            using SKColorFilter filter = SKColorFilter.CreateBlendMode(tint.ToSKColor(), SKBlendMode.SrcIn);
+            using var paint = new SKPaint { ColorFilter = filter };
+            Canvas.DrawPicture(picture, paint);
+        }
+        else
+        {
+            Canvas.DrawPicture(picture);
+        }
+
+        Canvas.RestoreToCount(count);
+    }
+
     public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen)
         => DrawVideoSource(source, frame, fill, pen, VideoTransferInterpretation.Auto);
 
