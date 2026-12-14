@@ -9,6 +9,7 @@ using Beutl.AgentHost;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Configuration;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -18,6 +19,7 @@ using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using Moq;
 using Reactive.Bindings;
@@ -46,7 +48,7 @@ public sealed class AgentHostSceneRoutingTests
             Assert.That(tools.Select(tool => tool.Name), Does.Not.Contain("attach_active_editor"));
             string[] sceneTools =
             [
-                "apply_edit", "read_document", "undo", "render_still", "add_scene", "save_project",
+                "apply_edit", "read_document", "read_editor_context", "undo", "render_still", "add_scene", "save_project",
                 "split_elements", "slip_elements", "ripple_delete", "ripple_trim", "close_gap",
                 "duplicate_elements", "roll_elements", "slide_elements",
                 "split_on_silence", "find_gaps", "close_all_gaps", "save_object_template", "apply_object_template",
@@ -154,6 +156,48 @@ public sealed class AgentHostSceneRoutingTests
         JsonObject status = Success(await client.CallToolAsync("read_operation_status"));
         Assert.That(status["hasActiveSession"]!.GetValue<bool>(), Is.False,
             "A new request must not inherit a previous call's scene binding.");
+    }
+
+    [AvaloniaTest]
+    public async Task Read_editor_context_reports_the_live_editors_state()
+    {
+        (Scene first, _, _) = await CreateScenesAsync();
+        AddRectangle(first, Brushes.Red);
+        Element element = first.Children.Single();
+        element.Uri = new Uri(first.Uri!, $"{element.Id.Value:N}.belm");
+        var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+        editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(2));
+        editor.GetRequiredService<IEditorSelection>().Select(element);
+
+        await using var host = CreateHost();
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+
+        JsonObject context = Success(await client.CallToolAsync("read_editor_context", Target(first.Id.Value)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context["mode"]!.GetValue<string>(), Is.EqualTo("live"));
+            Assert.That(context["sceneId"]!.GetValue<string>(), Is.EqualTo(first.Id.Value.ToString()));
+            Assert.That(context["playheadSeconds"]!.GetValue<double>(), Is.EqualTo(2d).Within(0.001));
+            Assert.That(context["playheadFrame"]!.GetValue<long>(), Is.EqualTo(60));
+            Assert.That(context["isPlaying"]!.GetValue<bool>(), Is.False);
+            Assert.That(context["selectedObjectId"]!.GetValue<string>(), Is.EqualTo(element.Id.Value.ToString()));
+            Assert.That(context["timelineScale"]!.GetValue<double>(), Is.GreaterThan(0));
+            Assert.That(context["visibleStartSeconds"]!.GetValue<double>(), Is.GreaterThanOrEqualTo(0));
+            JsonArray selected = context["selectedElements"]!.AsArray();
+            Assert.That(selected, Has.Count.EqualTo(1));
+            Assert.That(selected[0]!["id"]!.GetValue<string>(), Is.EqualTo(element.Id.Value.ToString()));
+            Assert.That(context["selectedElementIds"]!.AsArray().Select(id => id!.GetValue<string>()),
+                Is.EqualTo(new[] { element.Id.Value.ToString() }));
+            Assert.That(SelectedScene(), Is.SameAs(first));
+        });
+        // The visible end is reported only while a timeline view is laid out, and never before its start.
+        if (context["visibleEndSeconds"]?.GetValueKind() is JsonValueKind.Number)
+        {
+            Assert.That(context["visibleEndSeconds"]!.GetValue<double>(),
+                Is.GreaterThanOrEqualTo(context["visibleStartSeconds"]!.GetValue<double>()));
+        }
     }
 
     [AvaloniaTest]

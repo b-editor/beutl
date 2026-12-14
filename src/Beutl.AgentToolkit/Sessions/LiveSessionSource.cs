@@ -11,6 +11,11 @@ public sealed class LiveEditingSession : IEditingSession
     internal ILiveElementBinding Elements
         => _binding as ILiveElementBinding ?? throw new SessionUnavailableException();
 
+    // Best-effort counterpart of Elements for reads that degrade to an empty selection without it.
+    internal ILiveElementBinding? TryElements => _binding as ILiveElementBinding;
+
+    internal ILiveEditorContextBinding? EditorContext => _binding as ILiveEditorContextBinding;
+
     internal LiveEditingSession(Media.FontManager fonts, string sessionId, ILiveSessionBinding binding)
     {
         Fonts = fonts;

@@ -2,8 +2,10 @@
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Components.MissingMediaTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
@@ -19,7 +21,7 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.AgentHost;
 
 public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentEditFollower? follower = null)
-    : ILiveSessionBinding, ILiveElementBinding, ILiveMediaRepairBinding, ILiveDiskReadBinding
+    : ILiveSessionBinding, ILiveElementBinding, ILiveEditorContextBinding, ILiveMediaRepairBinding, ILiveDiskReadBinding
 {
     private static readonly ILogger s_logger = Log.CreateLogger<EditViewModelLiveBinding>();
 
@@ -55,6 +57,34 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
 
     IReadOnlyList<Element> ILiveElementBinding.GetSelectedElements()
         => editViewModel.GetRequiredService<IEditorSelection>().GetTargetElements(editViewModel.Scene);
+
+    LiveEditorContextSnapshot ILiveEditorContextBinding.GetEditorContext()
+    {
+        // Read inside the session dispatch, so the clock and timeline options are read on the UI thread.
+        TimelineOptions timeline = editViewModel.GetRequiredService<ITimelineOptionsProvider>().Options.Value;
+        float scale = timeline.Scale;
+        double? visibleStartSeconds = null;
+        double? visibleEndSeconds = null;
+        if (float.IsFinite(scale) && scale > 0)
+        {
+            visibleStartSeconds = ((double)timeline.Offset.X).PixelToTime(scale).ToSeconds();
+            // The viewport width exists only while a timeline view is attached; without one the end is not reported.
+            if (editViewModel.FindToolTab<TimelineTabViewModel>() is { } timelineTab
+                && timelineTab.ViewportWidth.Value is double viewportWidth
+                && double.IsFinite(viewportWidth) && viewportWidth > 0)
+            {
+                visibleEndSeconds = (timeline.Offset.X + viewportWidth).PixelToTime(scale).ToSeconds();
+            }
+        }
+
+        return new LiveEditorContextSnapshot(
+            editViewModel.GetRequiredService<IEditorClock>().CurrentTime.Value,
+            editViewModel.Player.IsPlaying.Value,
+            editViewModel.GetRequiredService<IEditorSelection>().SelectedObject.Value?.Id.Value,
+            float.IsFinite(scale) ? scale : null,
+            visibleStartSeconds,
+            visibleEndSeconds);
+    }
 
     async ValueTask<ElementAddResult> ILiveElementBinding.AddElementsAsync(
         Scene scene, IReadOnlyList<ElementDescription> descriptions,

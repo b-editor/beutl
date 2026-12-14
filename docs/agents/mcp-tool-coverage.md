@@ -54,7 +54,7 @@ Use the Version Control tab for restore and branch checkout because they require
 
 | Editor feature | Built-in MCP tools | Coverage |
 | --- | --- | --- |
-| Inspect timeline elements, layers, and markers | `read_document_summary`, `read_document`, `list_markers` | `read_document_summary` includes marker counts when present; `list_markers` returns scene, frame-pinned, element, and property markers with resolved target details. |
+| Inspect timeline elements, layers, and markers | `read_document_summary`, `read_document`, `list_markers`, `read_editor_context` | `read_document_summary` includes marker counts when present; `list_markers` returns scene, frame-pinned, element, and property markers with resolved target details. `read_editor_context` reports the live editor's playhead, playback state, timeline view, selected object, and selected elements (in a file session, `mode` is `file` and those fields are null or empty). |
 | Add, delete, move, or resize elements | `apply_edit` | Set the intended element membership, layer, and timing in the scene document. The objects in an element follow its layer and timing, and an edit that sets others on one of them is refused. |
 | Change element attributes or edit layers and groups | `apply_edit` | Covers serialized element and layer attributes and group membership. Agents can set locks. Unlocking requires the user. |
 | Split one or more clips at a cut | `split_elements` | Returns the new right-half element IDs. |
@@ -126,7 +126,7 @@ Pass `sceneId` for live saves and applications. For a file-backed session, use `
 | Transcribe speech | `transcribe_audio`, `read_ai_job` | Live tool that produces a timed transcript. |
 | Import, inspect, edit, or export subtitles | `import_subtitles`, `list_subtitles`, `apply_edit`, `export_subtitles` | Imports SRT, ASS, and WebVTT as editable text clips. Lists cues with timing and element IDs. Exports clips or layers to a subtitle file. |
 | Preview frames or compare rendered frames | `render_still`, `render_storyboard`, `measure_frame_differences` | Covers frame output and measurement. |
-| Control preview playback and playhead | — | No tool for interactive preview transport. |
+| Control preview playback and playhead | `read_editor_context` | Reports the playhead and whether playback is playing in a live editor; no tool for interactive preview transport. |
 | Export video and manage render jobs | `export_video`, `read_render_job`, `cancel_render_job` | File-backed and live export. A live export is listed with the editor's own, and its job ends with `stopped_by_user` when the user stops it there. |
 
 Proxy tools use the running editor's queue and cache. Pass `sceneId` and, from the installed stdio server, `instanceId`. Pass `elementIds`, `mediaPaths`, or both to generate or remove proxies. Generation uses the configured preset unless you pass `half`, `quarter`, or `eighth`. Poll `read_proxy_status` with the returned `jobIds` for progress and recent outcomes. With no selectors, status lists the scene's video sources. Removing proxies cancels matching jobs and removes all presets for the selected sources unless you specify a preset.

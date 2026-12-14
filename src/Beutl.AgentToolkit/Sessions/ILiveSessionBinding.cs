@@ -43,6 +43,21 @@ internal interface ILiveElementBinding
         Func<Scene, Action?> captureValidation, CancellationToken cancellationToken);
 }
 
+// Live editor view state that has no file-session counterpart: the playhead, playback, the object
+// selected in the property tabs, and the timeline zoom and visible range.
+internal interface ILiveEditorContextBinding
+{
+    LiveEditorContextSnapshot GetEditorContext();
+}
+
+internal sealed record LiveEditorContextSnapshot(
+    MediaTime? Playhead,
+    bool? IsPlaying,
+    Guid? SelectedObjectId,
+    double? TimelineScale,
+    double? VisibleStartSeconds,
+    double? VisibleEndSeconds);
+
 internal interface ILiveMediaRepairBinding
 {
     MissingMediaService MissingMediaDetector { get; }
