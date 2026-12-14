@@ -109,8 +109,16 @@ internal sealed class RemoteProjectCatalog : IDisposable
     // The project file of a listed project; throws ProjectNotFound when the ID is not in the list. IDs are the list's, so
     // a copy of a project finds its own file.
     internal async Task<string> GetFileAsync(string id, CancellationToken cancellationToken)
-        => (await BuildAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(project => project.Id == id)?.Path
-           ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+    {
+        IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync().ConfigureAwait(false);
+        // Only each file's own ID is needed. Describing the project, counting its threads and stating its thumbnail is
+        // the list's work, and a scrub asks for the file on every seek.
+        var assigned = await AssignIdsAsync<string>(recent,
+            (file, ct) => new ValueTask<(string, string)>(Task.Run(() => (ReadFile(file).Id, file), ct)),
+            cancellationToken).ConfigureAwait(false);
+        return assigned.FirstOrDefault(entry => entry.Id == id).File
+               ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
+    }
 
     internal static Guid ParseThreadId(string threadId)
         => Guid.TryParse(threadId, out Guid id) ? id
@@ -199,30 +207,47 @@ internal sealed class RemoteProjectCatalog : IDisposable
 
     private async Task<IReadOnlyList<RemoteProject>> BuildAsync(CancellationToken cancellationToken)
     {
+        IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync().ConfigureAwait(false);
+        var (open, activity) = await GetStatesAsync().ConfigureAwait(false);
+        var assigned = await AssignIdsAsync<RemoteProject>(recent,
+            async (file, ct) =>
+            {
+                RemoteProject described = await DescribeAsync(file, open, activity, ct).ConfigureAwait(false);
+                return (described.Id, described);
+            }, cancellationToken).ConfigureAwait(false);
+        return [.. assigned.Select(entry => entry.Entry with { Id = entry.Id })];
+    }
+
+    // Gives the recent files their list IDs in list order, so a copy's ID does not move to the other when the order
+    // changes. read gives each file's own ID and what the caller keeps of it; both paths go through this loop so
+    // _owners ends up the same whichever one ran last.
+    private async Task<IReadOnlyList<(string File, string Id, T Entry)>> AssignIdsAsync<T>(
+        IReadOnlyList<string> recent,
+        Func<string, CancellationToken, ValueTask<(string OwnId, T Entry)>> read,
+        CancellationToken cancellationToken)
+    {
         await _build.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            IReadOnlyList<string> recent = await _sources.GetRecentProjectsAsync().ConfigureAwait(false);
-            var (open, activity) = await GetStatesAsync().ConfigureAwait(false);
-            var projects = new List<RemoteProject>();
             string[] files = [.. recent.Select(Normalize).Distinct(PathComparer).Take(MaxProjects)];
             var listed = files.ToHashSet(PathComparer);
             var ids = new HashSet<string>(StringComparer.Ordinal);
+            var assigned = new List<(string, string, T)>(files.Length);
             foreach (string file in files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                RemoteProject described = await DescribeAsync(file, open, activity, cancellationToken).ConfigureAwait(false);
+                (string ownId, T entry) = await read(file, cancellationToken).ConfigureAwait(false);
                 // A copy of a project keeps its ID; the one that did not have it first is told apart by its path. An
                 // owner whose file is gone (the project was moved) no longer holds the ID.
-                bool taken = _owners.TryGetValue(described.Id, out string? owner) && !PathComparer.Equals(owner, file)
+                bool taken = _owners.TryGetValue(ownId, out string? owner) && !PathComparer.Equals(owner, file)
                              && listed.Contains(owner) && File.Exists(owner);
-                string id = !taken && ids.Add(described.Id) ? described.Id : PathId(file);
-                if (id == described.Id)
+                string id = !taken && ids.Add(ownId) ? ownId : PathId(file);
+                if (id == ownId)
                     _owners[id] = file;
                 ids.Add(id);
-                projects.Add(described with { Id = id });
+                assigned.Add((file, id, entry));
             }
-            return projects;
+            return assigned;
         }
         finally
         {
