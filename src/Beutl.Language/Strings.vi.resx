@@ -5099,5 +5099,7 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>Biến đổi 3D</value>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Màu nhấn</value>
   </data>
 </root>

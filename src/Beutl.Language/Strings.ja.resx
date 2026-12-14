@@ -5095,5 +5095,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3D トランスフォーム</value>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>アクセントカラー</value>
   </data>
 </root>

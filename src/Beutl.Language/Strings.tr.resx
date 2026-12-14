@@ -5099,5 +5099,7 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3B dönüşüm</value>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Vurgu rengi</value>
   </data>
 </root>

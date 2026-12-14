@@ -5099,5 +5099,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>Transformation 3D</value>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Couleur d'accentuation</value>
   </data>
 </root>

@@ -5099,5 +5099,7 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>Trasformazione 3D</value>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Colore di accento</value>
   </data>
 </root>

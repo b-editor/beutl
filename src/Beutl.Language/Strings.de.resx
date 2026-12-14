@@ -5099,5 +5099,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3D-Transformation</value>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Akzentfarbe</value>
   </data>
 </root>
