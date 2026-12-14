@@ -44,16 +44,15 @@ public class RepositoryWatcherTests
         File.WriteAllText(clip, string.Empty);
 
         var listedDirectories = new List<string>();
-        var context = new FilePathComparison.ResolutionContext(path =>
-        {
-            listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
-            return Directory.GetFileSystemEntries(path);
-        });
         using var watcher = new RepositoryWatcher(
             new RepositoryInfo(projectRoot, projectRoot),
             new FakeTimeProvider(),
             startWatching: false,
-            pathContext: context);
+            listDirectory: path =>
+            {
+                listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
+                return Directory.GetFileSystemEntries(path);
+            });
 
         for (int i = 0; i < 5; i++)
         {
@@ -65,6 +64,71 @@ public class RepositoryWatcherTests
             listedDirectories.Count(path => string.Equals(path, parent, StringComparison.Ordinal)),
             Is.EqualTo(1),
             "Ancestor listings belong to the one root resolution, not to each file event.");
+    }
+
+    [Test]
+    public void Watcher_reuses_ancestor_listings_when_a_reserved_directory_exists()
+    {
+        string projectRoot = Path.Combine(_tempDirectory, "project");
+        Directory.CreateDirectory(projectRoot);
+        Directory.CreateDirectory(Path.Combine(projectRoot, ".beutl"));
+        string clip = Path.Combine(projectRoot, "main.scene");
+        File.WriteAllText(clip, string.Empty);
+
+        var listedDirectories = new List<string>();
+        using var watcher = new RepositoryWatcher(
+            new RepositoryInfo(projectRoot, projectRoot),
+            new FakeTimeProvider(),
+            startWatching: false,
+            listDirectory: path =>
+            {
+                listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
+                return Directory.GetFileSystemEntries(path);
+            });
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.That(watcher.ShouldExcludeWatchedPath(clip), Is.False);
+        }
+
+        string parent = Path.TrimEndingDirectorySeparator(_tempDirectory);
+        Assert.That(
+            listedDirectories.Count(path => string.Equals(path, parent, StringComparison.Ordinal)),
+            Is.EqualTo(1),
+            "Child-path comparisons must not create a fresh resolution context per event.");
+    }
+
+    [Test]
+    public void Watcher_follows_a_renamed_reserved_directory()
+    {
+        string beutlDirectory = Path.Combine(_tempDirectory, ".beutl");
+        Directory.CreateDirectory(beutlDirectory);
+        string viewState = Path.Combine(beutlDirectory, "view-state.json");
+        File.WriteAllText(viewState, string.Empty);
+
+        using var watcher = new RepositoryWatcher(
+            new RepositoryInfo(_tempDirectory, _tempDirectory),
+            new FakeTimeProvider(),
+            startWatching: false);
+        Assert.That(watcher.ShouldExcludeWatchedPath(viewState), Is.True);
+
+        string renamed = Path.Combine(_tempDirectory, ".BEUTL");
+        try
+        {
+            Directory.Move(beutlDirectory, renamed);
+        }
+        catch (IOException)
+        {
+            Assert.Ignore("The volume does not allow a case-only rename.");
+        }
+
+        Assert.That(
+            FilePathComparison.TryAreSameChildPath(_tempDirectory, ".BEUTL", ".beutl", out bool sameVolumeNames),
+            Is.True);
+        Assert.That(
+            watcher.ShouldExcludeWatchedPath(Path.Combine(renamed, "view-state.json")),
+            Is.EqualTo(sameVolumeNames),
+            "A cached case variant must not keep excluding a renamed directory.");
     }
 
     [TestCase("scenes/main.scene", false)]

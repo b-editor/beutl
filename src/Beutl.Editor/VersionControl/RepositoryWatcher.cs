@@ -27,7 +27,8 @@ internal sealed class RepositoryWatcher : IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly Func<string, FileSystemWatcher> _watcherFactory;
     private readonly Action<FileSystemWatcher> _watcherEnabler;
-    private readonly FilePathComparison.ResolutionContext _pathContext;
+    private readonly Func<string, string[]> _listDirectory;
+    private readonly Dictionary<string, string[]> _ancestorEntries = new(StringComparer.Ordinal);
     private readonly string? _canonicalProjectRoot;
     private readonly List<FileSystemWatcher> _watchers = [];
     private long? _debounceWindowStartedTimestamp;
@@ -45,7 +46,7 @@ internal sealed class RepositoryWatcher : IDisposable
         bool startWatching,
         Func<string, FileSystemWatcher>? watcherFactory = null,
         Action<FileSystemWatcher>? watcherEnabler = null,
-        FilePathComparison.ResolutionContext? pathContext = null)
+        Func<string, string[]>? listDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -54,10 +55,8 @@ internal sealed class RepositoryWatcher : IDisposable
         _timeProvider = timeProvider;
         _watcherFactory = watcherFactory ?? (static path => new FileSystemWatcher(path));
         _watcherEnabler = watcherEnabler ?? (static watcher => watcher.EnableRaisingEvents = true);
-        // Reuse one resolution context for the watcher's lifetime: its listing cache keeps each
-        // event to the components below the project instead of listing every ancestor again.
-        _pathContext = pathContext ?? FilePathComparison.CreateResolutionContext();
-        _canonicalProjectRoot = TryResolveCanonicalRoot(_pathContext, _projectRoot);
+        _listDirectory = listDirectory ?? Directory.GetFileSystemEntries;
+        _canonicalProjectRoot = ResolveProjectRoot();
         _debounceTimer = timeProvider.CreateTimer(
             static state => ((RepositoryWatcher)state!).QueueChanged(),
             this,
@@ -98,10 +97,13 @@ internal sealed class RepositoryWatcher : IDisposable
             return true;
         }
 
-        return IsExcludedRelativePath(relativePath, canonicalRoot);
+        return IsExcludedRelativePath(relativePath, canonicalRoot, context);
     }
 
-    private static bool IsExcludedRelativePath(string relativePath, string canonicalRoot)
+    private static bool IsExcludedRelativePath(
+        string relativePath,
+        string canonicalRoot,
+        FilePathComparison.ResolutionContext context)
     {
         if (ProjectPathRules.IsTemporaryFile(relativePath))
         {
@@ -113,8 +115,8 @@ internal sealed class RepositoryWatcher : IDisposable
                      [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
                      StringSplitOptions.RemoveEmptyEntries))
         {
-            if (AreSameChildPath(parent, segment, ".git")
-                || AreSameChildPath(parent, segment, EditorConstants.BeutlFolder))
+            if (AreSameChildPath(context, parent, segment, ".git")
+                || AreSameChildPath(context, parent, segment, EditorConstants.BeutlFolder))
             {
                 return true;
             }
@@ -159,9 +161,14 @@ internal sealed class RepositoryWatcher : IDisposable
     private static string NormalizeDirectorySeparators(string path)
         => OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
 
-    private static bool AreSameChildPath(string parent, string leftName, string rightName)
+    private static bool AreSameChildPath(
+        FilePathComparison.ResolutionContext context,
+        string parent,
+        string leftName,
+        string rightName)
     {
         return FilePathComparison.TryAreSameChildPath(
+                   context,
                    parent,
                    leftName,
                    rightName,
@@ -188,6 +195,37 @@ internal sealed class RepositoryWatcher : IDisposable
             return null;
         }
     }
+
+    // List each ancestor once while resolving the root, then answer later events from that snapshot.
+    // Only ancestors are cached: a directory inside the project can be renamed, so its listing has
+    // to stay fresh or a stale case/normalization variant would keep excluding the new spelling.
+    private string? ResolveProjectRoot()
+    {
+        try
+        {
+            var startupContext = new FilePathComparison.ResolutionContext(path =>
+            {
+                string[] entries = _listDirectory(path);
+                _ancestorEntries[Path.TrimEndingDirectorySeparator(path)] = entries;
+                return entries;
+            });
+            string canonicalRoot = Path.TrimEndingDirectorySeparator(
+                startupContext.ResolveCanonicalPath(_projectRoot));
+            _ancestorEntries.Remove(canonicalRoot);
+            return canonicalRoot;
+        }
+        catch (Exception ex) when (IsPathResolutionFailure(ex))
+        {
+            return null;
+        }
+    }
+
+    private FilePathComparison.ResolutionContext CreateEventContext()
+        => new(path => _ancestorEntries.TryGetValue(
+                Path.TrimEndingDirectorySeparator(path),
+                out string[]? entries)
+                ? entries
+                : _listDirectory(path));
 
     // Resolves only the components below an already canonical root. The shared context keeps the
     // ancestors' listings out of the per-event work, which is what a file event pays on every save.
@@ -398,7 +436,7 @@ internal sealed class RepositoryWatcher : IDisposable
     internal bool ShouldExcludeWatchedPath(string path)
     {
         return _canonicalProjectRoot is { } canonicalRoot
-            ? ShouldExcludeFromCanonicalRoot(canonicalRoot, _pathContext, path)
+            ? ShouldExcludeFromCanonicalRoot(canonicalRoot, CreateEventContext(), path)
             : ShouldExcludePath(_projectRoot, path);
     }
 
