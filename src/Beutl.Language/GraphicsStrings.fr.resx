@@ -3125,4 +3125,88 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>Inverser la profondeur</value>
   </data>
+  <data name="FlexDrawable" xml:space="preserve">
+    <value>Flex Layout</value>
+  </data>
+  <data name="FlexDrawable_LibraryDescription" xml:space="preserve">
+    <value>Arranges children in a row or column with gap, padding, alignment and wrapping, so cards stay laid out when a child changes size (stack, flexbox, auto layout).</value>
+  </data>
+  <data name="FlexDrawable_Direction" xml:space="preserve">
+    <value>Direction</value>
+  </data>
+  <data name="FlexDrawable_JustifyContent" xml:space="preserve">
+    <value>Justify Content</value>
+  </data>
+  <data name="FlexDrawable_AlignItems" xml:space="preserve">
+    <value>Align Items</value>
+  </data>
+  <data name="FlexDrawable_Wrap" xml:space="preserve">
+    <value>Wrap</value>
+  </data>
+  <data name="FlexDrawable_Gap" xml:space="preserve">
+    <value>Gap</value>
+  </data>
+  <data name="FlexDrawable_RowGap" xml:space="preserve">
+    <value>Row Gap</value>
+  </data>
+  <data name="FlexDrawable_ColumnGap" xml:space="preserve">
+    <value>Column Gap</value>
+  </data>
+  <data name="FlexDrawable_Padding" xml:space="preserve">
+    <value>Padding</value>
+  </data>
+  <data name="FlexDrawable_Background" xml:space="preserve">
+    <value>Background</value>
+  </data>
+  <data name="FlexDrawable_CornerRadius" xml:space="preserve">
+    <value>Corner Radius</value>
+  </data>
+  <data name="FlexDirection_Row" xml:space="preserve">
+    <value>Row</value>
+  </data>
+  <data name="FlexDirection_Column" xml:space="preserve">
+    <value>Column</value>
+  </data>
+  <data name="FlexDirection_RowReverse" xml:space="preserve">
+    <value>Row Reverse</value>
+  </data>
+  <data name="FlexDirection_ColumnReverse" xml:space="preserve">
+    <value>Column Reverse</value>
+  </data>
+  <data name="FlexJustifyContent_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="FlexJustifyContent_Center" xml:space="preserve">
+    <value>Center</value>
+  </data>
+  <data name="FlexJustifyContent_End" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="FlexJustifyContent_SpaceBetween" xml:space="preserve">
+    <value>Space Between</value>
+  </data>
+  <data name="FlexJustifyContent_SpaceAround" xml:space="preserve">
+    <value>Space Around</value>
+  </data>
+  <data name="FlexJustifyContent_SpaceEvenly" xml:space="preserve">
+    <value>Space Evenly</value>
+  </data>
+  <data name="FlexAlignItems_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="FlexAlignItems_Center" xml:space="preserve">
+    <value>Center</value>
+  </data>
+  <data name="FlexAlignItems_End" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="FlexAlignItems_Stretch" xml:space="preserve">
+    <value>Stretch</value>
+  </data>
+  <data name="FlexWrap_NoWrap" xml:space="preserve">
+    <value>No Wrap</value>
+  </data>
+  <data name="FlexWrap_Wrap" xml:space="preserve">
+    <value>Wrap</value>
+  </data>
 </root>
