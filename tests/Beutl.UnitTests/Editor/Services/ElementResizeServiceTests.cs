@@ -2005,6 +2005,57 @@ public class ElementResizeServiceTests
         });
     }
 
+    [Test]
+    public void ResizeToOriginalDuration_SeveralElements_ResizesEachToItsOwnMediaInOneCommit()
+    {
+        // 37 frames at 25 fps floors to 44 frames at 30 fps; 90 frames at 30 fps is 3 s.
+        Element first = AddVideoElement(MediaTime.Zero, MediaTime.FromSeconds(1), new Rational(25, 1), 37);
+        Element second = AddVideoElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element withoutMedia = AddElement(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1));
+        Element locked = AddVideoElement(MediaTime.FromSeconds(15), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        locked.IsLocked.Value = true;
+        IElementResizeService service = _service;
+        int before = _history.UndoCount;
+
+        bool resized = service.ResizeToOriginalDuration(_scene, [first, second, withoutMedia, locked]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resized, Is.True);
+            Assert.That(first.Length.Value, Is.EqualTo(MediaTime.FromSeconds(44d / 30)));
+            Assert.That(second.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
+            Assert.That(second.Length.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+            Assert.That(withoutMedia.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(locked.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
+        });
+
+        _history.Undo();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(second.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        });
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_SeveralElementsNoneResizable_NoCommit()
+    {
+        Element withoutMedia = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1));
+        Element locked = AddVideoElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        locked.IsLocked.Value = true;
+        IElementResizeService service = _service;
+        int before = _history.UndoCount;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.ResizeToOriginalDuration(_scene, [withoutMedia, locked]), Is.False);
+            Assert.That(service.ResizeToOriginalDuration(_scene, Array.Empty<Element>()), Is.False);
+            Assert.That(_history.UndoCount, Is.EqualTo(before));
+        });
+    }
+
     private Element AddVideoElement(MediaTime start, MediaTime length, Rational frameRate, int frameCount)
     {
         var source = new VideoSource();

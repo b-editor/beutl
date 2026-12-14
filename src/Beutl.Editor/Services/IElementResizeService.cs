@@ -38,24 +38,45 @@ public interface IElementResizeService
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(element);
-        if (scene.IsElementLocked(element)
-            || SlippableMedia.GetOriginalDuration(element, Decoders) is not { } originalDuration)
-        {
-            return false;
-        }
+        return ResizeToOriginalDuration(scene, [element], ripple);
+    }
 
-        MediaTime duration = originalDuration.RoundToFrame(scene.GetFrameRate(), MidpointRounding.ToNegativeInfinity);
-        if (!ripple && element.GetAfter(element.ZIndex.Value, element.Range.End) is { } after)
+    /// <summary>
+    /// Sets the length of each of <paramref name="elements"/> to its own media's original duration, as
+    /// <see cref="ResizeToOriginalDuration(Scene, Element, bool)"/> does for one element, in one history
+    /// entry. Locked elements and elements whose media has no original duration are left as they are.
+    /// Returns <see langword="false"/> without a history entry when none of them can be resized.
+    /// </summary>
+    bool ResizeToOriginalDuration(Scene scene, IReadOnlyList<Element> elements, bool ripple = false)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(elements);
+        var requests = new List<ElementResizeRequest>(elements.Count);
+        foreach (Element element in elements)
         {
-            MediaTime delta = after.Start.Value - element.Start.Value;
-            if (delta < duration)
+            ArgumentNullException.ThrowIfNull(element, nameof(elements));
+            if (scene.IsElementLocked(element)
+                || SlippableMedia.GetOriginalDuration(element, Decoders) is not { } originalDuration)
             {
-                duration = delta;
+                continue;
             }
+
+            MediaTime duration = originalDuration.RoundToFrame(scene.GetFrameRate(), MidpointRounding.ToNegativeInfinity);
+            if (!ripple && element.GetAfter(element.ZIndex.Value, element.Range.End) is { } after)
+            {
+                MediaTime delta = after.Start.Value - element.Start.Value;
+                if (delta < duration)
+                {
+                    duration = delta;
+                }
+            }
+
+            requests.Add(new ElementResizeRequest(element, element.Start.Value, duration, element.ZIndex.Value) { ClampToSource = true });
         }
 
-        var request = new ElementResizeRequest(element, element.Start.Value, duration, element.ZIndex.Value) { ClampToSource = true };
-        Resize(scene, [request], ripple);
+        if (requests.Count == 0) return false;
+
+        Resize(scene, requests, ripple);
         return true;
     }
 

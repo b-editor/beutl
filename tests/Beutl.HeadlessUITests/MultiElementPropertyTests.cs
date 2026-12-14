@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Diagnostics.CodeAnalysis;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
@@ -9,6 +10,7 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -20,6 +22,7 @@ using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Media.Source;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.ProjectSystem;
@@ -75,6 +78,54 @@ public class MultiElementPropertyTests
         finally
         {
             window.Close();
+        }
+    }
+
+    // #4289: the editors edit the copy, which lies on no timeline, so the lengths used to stay as they were.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ChoosingANewVideoMatchesEachElementsLengthInOneUndoStep(bool closeTimeline)
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new SourceVideo(), () => new SourceVideo());
+        SourceVideo[] videos = Shapes<SourceVideo>(elements);
+        if (closeTimeline)
+        {
+            editor.CloseToolTab(editor.FindToolTab<TimelineTabViewModel>()!);
+            HeadlessTestHelpers.Settle();
+        }
+
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        var source = (VideoSourceEditorViewModel)Editor(tab, Copy<SourceVideo>(tab).Source);
+        var decoder = new LengthTestVideoDecoder();
+        TestShell.Decoders.Register(decoder);
+        try
+        {
+            // What the video source editor does once a file is picked. The test video is 37 frames at 25 fps (1.48 s),
+            // which is not a whole number of frames at the project's 30 fps.
+            source.SetValue(VideoSource.Open(CreateLengthTestVideoFile()));
+            int beforeResize = editor.HistoryManager.UndoCount;
+            MediaSourceEditorHelper.MatchElementToOriginalDuration(source);
+            HeadlessTestHelpers.Settle(4);
+
+            MediaTime expected = MediaTime.FromSeconds(37d / 25)
+                .RoundToFrame(new Rational(30), MidpointRounding.ToNegativeInfinity);
+            Assert.Multiple(() =>
+            {
+                Assert.That(videos.Select(video => video.Source.Value), Is.All.Not.Null);
+                Assert.That(elements.Select(element => element.Start.Value),
+                    Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(1) }));
+                Assert.That(elements.Select(element => element.Length.Value), Is.All.EqualTo(expected));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(beforeResize + 1));
+            });
+
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Settle();
+            Assert.That(elements.Select(element => element.Length.Value), Is.All.EqualTo(MediaTime.FromSeconds(1)));
+        }
+        finally
+        {
+            TestShell.Decoders.Unregister(decoder);
         }
     }
 
@@ -1248,6 +1299,34 @@ public class MultiElementPropertyTests
                 Is.EqualTo(new[] { (typeof(Blur), false), (typeof(DropShadow), true) }));
         }
         finally { window.Close(); }
+    }
+
+    private const string LengthTestVideoExtension = ".multi-element-length-video";
+
+    private static string CreateLengthTestVideoFile()
+    {
+        string path = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"replacement-{Guid.NewGuid():N}{LengthTestVideoExtension}");
+        File.WriteAllBytes(path, []);
+        return path;
+    }
+
+    private sealed class LengthTestVideoDecoder : IDecoderInfo
+    {
+        public string Name => "Multi-element length test decoder";
+        public IEnumerable<string> VideoExtensions() => [LengthTestVideoExtension];
+        public IEnumerable<string> AudioExtensions() => [];
+        public MediaReader? Open(string file, MediaOptions options)
+            => Path.GetExtension(file) == LengthTestVideoExtension ? new LengthTestVideoReader() : null;
+    }
+
+    private sealed class LengthTestVideoReader : MediaReader
+    {
+        public override VideoStreamInfo VideoInfo { get; } = new("test", 37, new PixelSize(16, 16), new Rational(25, 1));
+        public override AudioStreamInfo AudioInfo => throw new NotSupportedException();
+        public override bool HasVideo => true;
+        public override bool HasAudio => false;
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image) { image = null; return false; }
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound) { sound = null; return false; }
     }
 
     private static async Task<(EditViewModel Editor, Element[] Elements)> OpenElements(params Func<EngineObject>[] creates)
