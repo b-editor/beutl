@@ -66,7 +66,6 @@ public class BrowserReviewLifecycleTests
     [TestCase("file:///tmp/media.html", true)]
     [TestCase("data:text/html,hello", false)]
     [TestCase("data:text/html,hello", true)]
-    [TestCase("blob:https://safe.example/object", true)]
     [TestCase("custom:open", false)]
     [TestCase("custom:open", true)]
     public void UnsupportedNativeNavigationIsCanceled(string address, bool includesSubframes)
@@ -81,6 +80,31 @@ public class BrowserReviewLifecycleTests
         Assert.That(request.Cancel, Is.True);
         Assert.That(vm.CurrentUri, Is.EqualTo(safe));
         Assert.That(vm.IsLoading.Value, Is.EqualTo(includesSubframes));
+        if (includesSubframes) Assert.That(vm.ErrorMessage.Value, Is.Null);
+    }
+
+    [AvaloniaTest]
+    [TestCase("blob:https://safe.example/object", true)]
+    [TestCase("blob:null/generated", false)]
+    public void GeneratedBlobNavigationIsLeftToWebKitOnLinux(string address, bool includesSubframes)
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        var safe = new Uri("https://safe.example/");
+        using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
+        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+            navigationStartedIncludesSubframes: includesSubframes);
+        view.DataContext = vm;
+        var request = new WebViewNavigationStartingEventArgs { Request = new Uri(address) };
+
+        view.OnNavigationStarted(null, request);
+
+        Assert.Multiple(() =>
+        {
+            // WebKit turns the undecided policy decision into a download for LinuxBrowserDownloadHandler,
+            // but only where it reports subframes through this callback.
+            Assert.That(request.Cancel, Is.EqualTo(!includesSubframes));
+            Assert.That(vm.CurrentUri, Is.EqualTo(safe));
+        });
         if (includesSubframes) Assert.That(vm.ErrorMessage.Value, Is.Null);
     }
 

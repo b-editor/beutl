@@ -473,8 +473,6 @@ internal static partial class NativeBrowserFrameTestHost
                 ("open", "open.wav", file.Length), ("same", "same.wav", file.Length), ("silent", "silent.wav", file.Length)
             })
             {
-                // The tab cancels generated files on Linux before WebKit can download them (#5286).
-                if (id == "generated" && OperatingSystem.IsLinux()) continue;
                 string element = Value(await tools.BrowserFind(selector: "#" + id, cancellationToken: token)).Matches.Single().Ref;
                 BrowserDownloadResponse saved = Value(await tools.BrowserDownload(@ref: element, cancellationToken: token));
                 Console.WriteLine($"{id}: {saved.Status} {saved.FileName} {saved.ReceivedBytes}");
