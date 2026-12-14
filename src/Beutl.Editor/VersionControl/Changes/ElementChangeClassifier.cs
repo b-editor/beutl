@@ -264,6 +264,14 @@ internal sealed partial class ElementChangeClassifier
         {
             CompareChildren(frame, name, oldArray, newArray);
         }
+        else if (frame.IsNodeMember && name == SetterKey
+                 && oldNode is JsonObject oldSetter && newNode is JsonObject newSetter
+                 && oldSetter[AnimationKey] is JsonObject && newSetter[AnimationKey] is JsonObject)
+        {
+            // Both sides animate the port: compare the animation inside the Setter wrapper (see ComparePortSetter);
+            // with an animation on one side only, the change stays one item for the port below.
+            ComparePortSetter(frame, oldSetter, newSetter);
+        }
         else if (!PersistedValues.Match(oldNode, newNode, GetValueType(frame, name)))
         {
             AddValueChange(frame, name, oldNode, newNode, valueKind);
@@ -474,17 +482,18 @@ internal sealed partial class ElementChangeClassifier
     }
 
     // A key frame list is kept in time order, so a key frame that moved past another is reported as moved, not
-    // reordered.
+    // reordered. The items belong to the animated property: member is its display name when the owner frame does
+    // not already end at it, as a port frame does.
     private void CompareKeyFrames(
         Frame frame,
         string key,
-        string display,
+        string? member,
         JsonArray oldKeyFrames,
         JsonArray newKeyFrames,
         MediaTime oldOrigin,
         MediaTime newOrigin)
     {
-        Type? propertyType = PersistedMembers.ValueType(frame.OwnerType, key);
+        Type? propertyType = GetValueType(frame, key);
         var (oldItems, oldPositions) = IdentityItems.Of(oldKeyFrames);
         var (newItems, newPositions) = IdentityItems.Of(newKeyFrames);
 
@@ -496,7 +505,7 @@ internal sealed partial class ElementChangeClassifier
                     ProjectChangeKind.KeyFrameRemoved,
                     Strings.VersionChange_KeyFrameRemoved,
                     frame,
-                    display,
+                    member,
                     key,
                     oldValue: ChangeValueFormatter.Format(keyFrame[ValueKey], GetKeyFrameValueType(keyFrame, propertyType)),
                     time: oldOrigin + GetKeyTime(keyFrame),
@@ -514,7 +523,7 @@ internal sealed partial class ElementChangeClassifier
                     ProjectChangeKind.KeyFrameAdded,
                     Strings.VersionChange_KeyFrameAdded,
                     frame,
-                    display,
+                    member,
                     key,
                     newValue: ChangeValueFormatter.Format(keyFrame[ValueKey], valueType),
                     time: time,
@@ -529,7 +538,7 @@ internal sealed partial class ElementChangeClassifier
                     ProjectChangeKind.KeyFrameMoved,
                     Strings.VersionChange_KeyFrameMoved,
                     frame,
-                    display,
+                    member,
                     key,
                     ChangeValueFormatter.Time(oldOrigin + GetKeyTime(oldKeyFrame)),
                     ChangeValueFormatter.Time(time),
@@ -545,7 +554,7 @@ internal sealed partial class ElementChangeClassifier
                     ProjectChangeKind.KeyFrameValueChanged,
                     Strings.VersionChange_KeyFrameValueChanged,
                     frame,
-                    display,
+                    member,
                     key,
                     oldValue,
                     newValue,
@@ -562,7 +571,7 @@ internal sealed partial class ElementChangeClassifier
                     ProjectChangeKind.KeyFrameEasingChanged,
                     Strings.VersionChange_EasingChanged,
                     frame,
-                    display,
+                    member,
                     key,
                     oldValue,
                     newValue,
