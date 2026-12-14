@@ -208,7 +208,7 @@ internal sealed class RepositoryWatcher : IDisposable
                 string[] entries = _listDirectory(path);
                 _ancestorEntries[Path.TrimEndingDirectorySeparator(path)] = entries;
                 return entries;
-            });
+            }, useNativeEntryNames: true);
             string canonicalRoot = Path.TrimEndingDirectorySeparator(
                 startupContext.ResolveCanonicalPath(_projectRoot));
             _ancestorEntries.Remove(canonicalRoot);
@@ -220,12 +220,15 @@ internal sealed class RepositoryWatcher : IDisposable
         }
     }
 
+    // macOS queries one entry at a time instead of listing the folder; the other platforms read
+    // verified ancestors from the startup snapshot and list only directories inside the project.
     private FilePathComparison.ResolutionContext CreateEventContext()
         => new(path => _ancestorEntries.TryGetValue(
                 Path.TrimEndingDirectorySeparator(path),
                 out string[]? entries)
                 ? entries
-                : _listDirectory(path));
+                : _listDirectory(path),
+            useNativeEntryNames: true);
 
     // Resolves only the components below an already canonical root. The shared context keeps the
     // ancestors' listings out of the per-event work, which is what a file event pays on every save.
