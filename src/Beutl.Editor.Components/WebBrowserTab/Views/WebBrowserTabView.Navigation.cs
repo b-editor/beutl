@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Runtime.Versioning;
+using System.Text.Json;
 
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -66,6 +67,12 @@ internal partial class WebBrowserTabView
 
     private static readonly Uri SrcdocPage = new("about:srcdoc");
 
+    // The constructor override stands in for the native handler in tests; otherwise the handler
+    // registered for this web view reports whether it can adopt a generated download.
+    [SupportedOSPlatform("linux")]
+    private bool CanAdoptGeneratedDownloads => _generatedDownloadAdoptionOverride
+        ?? LinuxBrowserDownloadHandler.IsGeneratedDownloadAdoptionAvailable(_webView);
+
     internal void OnNavigationStarted(object? sender, WebViewNavigationStartingEventArgs e)
     {
         if (sender is NativeWebView webView && !ReferenceEquals(webView, _webView)) return;
@@ -81,7 +88,7 @@ internal partial class WebBrowserTabView
         // when that handler's adoption hook is installed. data: stays canceled: a page can
         // otherwise show a data:text/html document in the tab.
         if (OperatingSystem.IsLinux() && _navigationStartedIncludesSubframes
-            && _generatedDownloadAdoption == true
+            && CanAdoptGeneratedDownloads
             && string.Equals(request?.Scheme, "blob", StringComparison.OrdinalIgnoreCase)) return;
         if (request is { } unsupportedRequest && unsupportedRequest != WebBrowserTabViewModel.BlankPage
             && !BrowserMediaDownload.IsHttpUri(unsupportedRequest))

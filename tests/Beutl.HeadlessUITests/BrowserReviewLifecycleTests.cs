@@ -1,4 +1,6 @@
-﻿using Avalonia.Controls;
+﻿using System.Runtime.Versioning;
+
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -87,6 +89,7 @@ public class BrowserReviewLifecycleTests
     [TestCase("blob:https://safe.example/object", true, true)]
     [TestCase("blob:null/generated", false, true)]
     [TestCase("blob:https://safe.example/object", true, false)]
+    [TestCase("https://safe.example/policy", true, true)]
     public void GeneratedBlobNavigationIsLeftToWebKitOnLinux(
         string address, bool includesSubframes, bool adoptionHook)
     {
@@ -95,24 +98,110 @@ public class BrowserReviewLifecycleTests
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
         using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
             navigationStartedIncludesSubframes: includesSubframes,
-            generatedDownloadAdoption: adoptionHook);
+            generatedDownloadAdoptionOverride: adoptionHook);
         view.DataContext = vm;
         vm.SetWebViewUnavailable("prior error", false);
         string? priorError = vm.ErrorMessage.Value;
         var request = new WebViewNavigationStartingEventArgs { Request = new Uri(address) };
+        bool isBlob = address.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);
+        Button? seededOffer = isBlob ? null : SeedUnbackedDownloadOffer(view);
 
         view.OnNavigationStarted(null, request);
+        Dispatcher.UIThread.RunJobs();
 
-        bool leftUndecided = includesSubframes && adoptionHook;
+        bool leftUndecided = isBlob && includesSubframes && adoptionHook;
         Assert.Multiple(() =>
         {
             // WebKit turns the undecided policy decision into a download only when the Linux handler
             // can adopt it; otherwise WebKit would save the file outside the app's download flow.
-            Assert.That(request.Cancel, Is.EqualTo(!leftUndecided));
+            // A plain http request passes through either way, with the adoption hook installed or not.
+            Assert.That(request.Cancel, Is.EqualTo(isBlob && !leftUndecided));
             Assert.That(vm.CurrentUri, Is.EqualTo(safe));
         });
         // A canceled or undecided blob decision must not clear an error the tab already showed.
         if (leftUndecided) Assert.That(vm.ErrorMessage.Value, Is.EqualTo(priorError));
+        // A non-blob navigation reaches the normal path, which invalidates the pending offer
+        // instead of leaving it stale; returning early in the blob guard would keep it shown.
+        if (seededOffer != null) Assert.That(seededOffer.IsVisible, Is.False);
+    }
+
+    [AvaloniaTest, Platform("Linux"), SupportedOSPlatform("linux")]
+    [TestCase("blob:https://safe.example/object")]
+    public void BlobNavigationWithoutARegisteredHandlerIsCanceledOnLinux(string address)
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        var safe = new Uri("https://safe.example/");
+        using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
+        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+            navigationStartedIncludesSubframes: true);
+        view.DataContext = vm;
+        var request = new WebViewNavigationStartingEventArgs { Request = new Uri(address) };
+
+        view.OnNavigationStarted(null, request);
+
+        Assert.Multiple(() =>
+        {
+            // No Linux handler is registered for the headless web view, so the registry lookup
+            // reports no adoption and the blob decision stays canceled.
+            Assert.That(request.Cancel, Is.True);
+            Assert.That(vm.CurrentUri, Is.EqualTo(safe));
+            Assert.That(LinuxBrowserDownloadHandler.IsGeneratedDownloadAdoptionAvailable(null), Is.False);
+            Assert.That(
+                LinuxBrowserDownloadHandler.IsGeneratedDownloadAdoptionAvailable(new NativeWebView()),
+                Is.False);
+        });
+    }
+
+    [AvaloniaTest, Platform("Linux"), SupportedOSPlatform("linux")]
+    public void AdoptionRequiresALiveNonWpeHandlerWithTheDownloadHookOnLinux()
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, true), Is.True);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(true, false, true), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, true, true), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, false), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(true, true, false), Is.False);
+        });
+    }
+
+    [AvaloniaTest]
+    public void NavigationWithNoRequestIsLeftAloneWhenAdoptionIsAvailableOnLinux()
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        var safe = new Uri("https://safe.example/");
+        using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
+        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            generatedDownloadAdoptionOverride: true);
+        view.DataContext = vm;
+        Button seededOffer = SeedUnbackedDownloadOffer(view);
+        var request = new WebViewNavigationStartingEventArgs();
+
+        view.OnNavigationStarted(null, request);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(request.Cancel, Is.False);
+            Assert.That(vm.CurrentUri, Is.EqualTo(safe));
+            Assert.That(seededOffer.IsVisible, Is.False);
+        });
+    }
+
+    // Queues a download offer with no source behind it, as a page download link does, and shows it.
+    private static Button SeedUnbackedDownloadOffer(WebBrowserTabView view)
+    {
+        view.OpensPageDownloadOptionsDirectly = false;
+        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
+        {
+            Body = """{"kind":"beutl-download","url":"https://safe.example/file.zip","name":"file.zip"}"""
+        });
+        Dispatcher.UIThread.RunJobs();
+        var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
+        Assert.That(confirm.IsVisible, Is.True, "The seeded download offer is shown before navigation.");
+        return confirm;
     }
 
     [AvaloniaTest]
