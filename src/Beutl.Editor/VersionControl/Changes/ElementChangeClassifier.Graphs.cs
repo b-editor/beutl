@@ -26,6 +26,9 @@ internal sealed partial class ElementChangeClassifier
     // A port's value, as NodePropertyAdapter saves it.
     private const string SetterKey = "Setter";
 
+    // The animation a Setter wrapper holds when the port is animated, beside its Value.
+    private const string AnimationKey = "Animation";
+
     private static bool IsGraph(Type? type) => type is not null && typeof(GraphModel).IsAssignableFrom(type);
 
     private static bool IsNodeMember(Type? type) => type is not null && typeof(NodeMember).IsAssignableFrom(type);
@@ -144,6 +147,65 @@ internal sealed partial class ElementChangeClassifier
             }
 
             CompareMember(frame, name, oldNode, oldKey, newNode, newKey, ProjectChangeKind.PropertyChanged);
+        }
+    }
+
+    // A port's Setter wrapper holds the port's value and, when the port is animated, its animation
+    // (PropertyEntrySerializer). Comparing the wrapper as one value would show the whole animation as JSON, so
+    // when both sides hold one the value stays the port's own change and the animation is compared as an ordinary
+    // property's animation is, except that the port frame already ends at the port: key frame items add no
+    // further name to its path. Their times count from the element's start, as other animations' do.
+    private void ComparePortSetter(Frame frame, JsonObject oldSetter, JsonObject newSetter)
+    {
+        var oldAnimation = (JsonObject)oldSetter[AnimationKey]!;
+        var newAnimation = (JsonObject)newSetter[AnimationKey]!;
+
+        if (!PersistedType.Of(oldAnimation, null).IsSameAs(PersistedType.Of(newAnimation, null)))
+        {
+            // A different animation type replaces the animation, as CompareAnimations reports for a property;
+            // comparing members across types would pair up key frames of different kinds.
+            AddValueChange(frame, SetterKey, oldSetter, newSetter, ProjectChangeKind.PropertyChanged);
+            return;
+        }
+
+        if (!PersistedValues.Match(
+                oldSetter[ValueKey], newSetter[ValueKey], GetNodeMemberValueType(frame.OwnerType)))
+        {
+            AddValueChange(
+                frame, SetterKey, oldSetter[ValueKey], newSetter[ValueKey], ProjectChangeKind.PropertyChanged);
+        }
+
+        Guid? animationId = PersistedJson.TryGetId(newAnimation, out Guid id) ? id : null;
+        Frame animationFrame = frame with
+        {
+            OwnerType = PersistedType.Of(newAnimation, null).Type,
+            ObjectPath = animationId is { } animationGuid ? [.. frame.ObjectPath, animationGuid] : frame.ObjectPath,
+        };
+        foreach ((string name, string? oldKey, string? newKey)
+                 in PersistedMembers.PairMembers(oldAnimation, newAnimation, animationFrame.OwnerType))
+        {
+            if (name is PersistedJson.IdKey or PersistedJson.TypeKey)
+            {
+                continue;
+            }
+
+            if (name == KeyFramesKey && PersistedJson.Get(oldAnimation, oldKey) is JsonArray oldKeyFrames
+                                     && PersistedJson.Get(newAnimation, newKey) is JsonArray newKeyFrames)
+            {
+                CompareKeyFrames(
+                    frame,
+                    SetterKey,
+                    null,
+                    oldKeyFrames,
+                    newKeyFrames,
+                    GetTimeOrigin(oldAnimation, frame.OldAnchorStart),
+                    GetTimeOrigin(newAnimation, frame.NewAnchorStart));
+            }
+            else
+            {
+                CompareMember(
+                    animationFrame, name, oldAnimation, oldKey, newAnimation, newKey, ProjectChangeKind.PropertyChanged);
+            }
         }
     }
 
