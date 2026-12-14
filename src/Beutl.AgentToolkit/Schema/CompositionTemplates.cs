@@ -460,11 +460,11 @@ public sealed partial class CompositionTemplateCatalog
 
     private static CompositionSequenceDescriptor[] CreateSequences(CompositionMetadata metadata, string layout, string bodyRole, string textRole)
     {
-        int intro = Math.Clamp(metadata.Fps, 12, Math.Max(12, metadata.DurationInFrames / 3));
+        int intro = Math.Min(Math.Clamp(metadata.Fps, 12, Math.Max(12, metadata.DurationInFrames / 3)), metadata.DurationInFrames);
         int outro = intro;
         int bodyFrom = intro / 2;
         int bodyDuration = Math.Max(1, metadata.DurationInFrames - bodyFrom);
-        int textFrom = Math.Max(1, (int)Math.Round(metadata.Fps * 0.8));
+        int textFrom = Math.Min(Math.Max(1, (int)Math.Round(metadata.Fps * 0.8)), Math.Max(0, metadata.DurationInFrames - 1));
         int textDuration = Math.Max(1, metadata.DurationInFrames - textFrom);
 
         return

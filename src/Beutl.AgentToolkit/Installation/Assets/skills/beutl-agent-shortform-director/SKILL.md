@@ -13,7 +13,7 @@ Before placing clips or styling effects, map the narrative on the timeline with 
 
 - **Hook (0.0–2.0 s):** Open mid-action with an immediate visual or textual question, unexpected contrast, or proof of stakes. Avoid slow logo intros, throat-clearing preambles, or early product pitches that feel like an ad. If the user has not locked the opening line, propose 3–5 concrete hook options (with visual + spoken/on-screen text) before committing to one.
 - **Tension via "But" and "Therefore":** Connect beats by causality or contrast (*setup -> but complication -> therefore twist/action -> payoff*) rather than flat "and then" lists. Place a scene marker at every beat shift and state the visual change planned there.
-- **Format ground truth:** When the user supplies a reference video or rough cut, measure its pacing first (shot durations, beats via `analyze_audio_rhythm`, speech via `transcribe_audio`) and map those structural beats onto markers before rebuilding with the user's story.
+- **Format ground truth:** When the user supplies a reference video or rough cut, measure its pacing first (shot durations, beats via `analyze_audio_rhythm`, and speech via `transcribe_audio` + `read_ai_job` when connected to a live editor host, or an existing timed transcript/subtitle file in standalone MCP sessions) and map those structural beats onto markers before rebuilding with the user's story.
 
 ## 2. Compress dead air and tighten pacing
 
@@ -25,7 +25,8 @@ Before placing clips or styling effects, map the narrative on the timeline with 
 
 Short-form viewers frequently watch muted or on small screens:
 
-- Run `transcribe_audio` on speech clips when no subtitle file exists, then bring timed cues onto the timeline with `import_subtitles` (pass a reusable styled `templateId` from `list_templates` / `list_element_templates` when a consistent caption look is desired).
+- When no subtitle file exists, `transcribe_audio` is available only on a live editor host (not on the standalone stdio MCP server). On a live editor host, start `transcribe_audio`, poll `read_ai_job` until the timed transcript completes, and write an absolute-path `.srt`, `.ass`, `.ssa`, or `.vtt` file before calling `import_subtitles` (pass a reusable styled `templateId` from `list_templates` / `list_element_templates` when a consistent caption look is desired). In standalone MCP sessions without a subtitle file, ask the user for a timed subtitle file (or author timed text clips directly).
+- Keep cue times aligned with the edited timeline: `transcribe_audio` reads the source media file while `import_subtitles` keeps the file's timestamps as-is. If you already ran `split_on_silence` or trimmed clips, map transcript timestamps through clip placement, trims, and removed intervals when generating the subtitle file—or export the edited audio mix and transcribe that export (alternatively, import subtitles before silence-splitting if you keep them synced with the cut).
 - Keep caption chunks short (typically 2–5 words per cue), high-contrast (outline, subtle shadow, or clean backing), and positioned inside mobile safe zones—away from top status chrome and bottom/right platform UI overlays.
 - Verify bounds and legibility with `check_scene` (`text_bounds`, `text_overlap`, `reading_time`) and adjust timing or line breaks with `list_subtitles` + `apply_edit`.
 

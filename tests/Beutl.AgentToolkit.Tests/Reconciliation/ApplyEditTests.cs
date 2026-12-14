@@ -881,6 +881,15 @@ public sealed class ApplyEditTests
     [Test]
     public void Shortform_composition_offsets_markers_on_trimmed_scene()
     {
+        Scene baseScene = TestWorkspace.CreateScene();
+        using var baseSession = new AgentToolkitTestSession(baseScene);
+        EditTools baseTools = baseSession.CreateEditTools();
+        ToolResult<PlanCompositionResponse> basePlan = baseTools.PlanComposition(
+            name: "shortform-hook-caption",
+            seed: "trimmed-shortform-seed");
+        baseTools.ApplyComposition(planId: basePlan.Value!.PlanId);
+        double[] baseTimes = baseScene.Markers.Select(marker => marker.Time.Value.ToSeconds()).ToArray();
+
         Scene scene = TestWorkspace.CreateScene();
         scene.Start.Value = MediaTime.FromSeconds(5);
         using var session = new AgentToolkitTestSession(scene);
@@ -891,12 +900,46 @@ public sealed class ApplyEditTests
             seed: "trimmed-shortform-seed");
         ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
 
+        double[] shiftedTimes = scene.Markers.Select(marker => marker.Time.Value.ToSeconds()).ToArray();
         Assert.Multiple(() =>
         {
             Assert.That(plan.IsSuccess, Is.True, plan.Error?.Message);
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
-            Assert.That(scene.Markers, Has.Count.EqualTo(4));
-            Assert.That(scene.Markers.Min(marker => marker.Time.Value.ToSeconds()), Is.EqualTo(5.0).Within(0.01));
+            Assert.That(shiftedTimes, Has.Length.EqualTo(4));
+            for (int i = 0; i < baseTimes.Length; i++)
+            {
+                Assert.That(shiftedTimes[i], Is.EqualTo(baseTimes[i] + 5.0).Within(0.01));
+            }
+        });
+    }
+
+    [TestCase("depth-stage-3d-launch")]
+    [TestCase("editorial-stroke-reveal")]
+    public void Landscape_templates_honor_explicit_dimensions_and_short_duration(string templateName)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
+            name: templateName,
+            inputProps: new JsonObject
+            {
+                ["width"] = 1280,
+                ["height"] = 720,
+                ["durationSeconds"] = 0.5,
+                ["fps"] = 1
+            },
+            seed: "short-override-seed");
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.IsSuccess, Is.True, plan.Error?.Message);
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(scene.FrameSize.Value.Width, Is.EqualTo(1280));
+            Assert.That(scene.FrameSize.Value.Height, Is.EqualTo(720));
+            Assert.That(plan.Value!.Composition.Sequences.All(seq => seq.FromFrame + seq.DurationInFrames <= plan.Value.Composition.Metadata.DurationInFrames), Is.True);
         });
     }
 

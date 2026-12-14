@@ -1021,14 +1021,17 @@ public sealed partial class CompositionTemplateCatalog
         titleCardElement.AddObject(heroTitleCard);
         ((PortalObject)titleCardElement.Objects[1]).Count.Value = 0;
         ((PortalObject)titleCardElement.Objects[1]).Clear.Value = false;
+        double titleRevealEnd = Math.Min(0.75, duration * 0.25);
+        double titleFadeStart = Math.Max(titleRevealEnd + ((duration - titleRevealEnd) * 0.5), duration - 0.5);
+        if (titleFadeStart >= duration) titleFadeStart = duration * 0.80;
         elements.Add(WithFirstObjectAnimations(titleCardElement, titleJson =>
         {
             AddFloatAnimation(
                 titleJson,
                 nameof(Drawable.Opacity),
                 (0, 0, typeof(CubicEaseOut)),
-                (Math.Min(0.75, duration * 0.25), 100, typeof(CubicEaseOut)),
-                (Math.Max(duration - 0.5, duration * 0.75), 100, typeof(SineEaseInOut)),
+                (titleRevealEnd, 100, typeof(CubicEaseOut)),
+                (titleFadeStart, 100, typeof(SineEaseInOut)),
                 (duration, 0, typeof(CubicEaseIn)));
         }));
 
@@ -1049,15 +1052,19 @@ public sealed partial class CompositionTemplateCatalog
         subtitleCardElement.AddObject(subtitleCard);
         ((PortalObject)subtitleCardElement.Objects[1]).Count.Value = 0;
         ((PortalObject)subtitleCardElement.Objects[1]).Clear.Value = false;
+        double subHold = Math.Min(0.18, duration * 0.12);
+        double subRevealEnd = Math.Min(0.95, Math.Max(subHold + ((duration - subHold) * 0.22), duration * 0.30));
+        double subFadeStart = Math.Max(subRevealEnd + ((duration - subRevealEnd) * 0.5), duration - 0.4);
+        if (subFadeStart >= duration) subFadeStart = subRevealEnd + ((duration - subRevealEnd) * 0.65);
         elements.Add(WithFirstObjectAnimations(subtitleCardElement, subtitleJson =>
         {
             AddFloatAnimation(
                 subtitleJson,
                 nameof(Drawable.Opacity),
                 (0, 0, typeof(CubicEaseOut)),
-                (0.18, 0, typeof(CubicEaseOut)),
-                (Math.Min(0.95, duration * 0.3), 92, typeof(CubicEaseOut)),
-                (Math.Max(duration - 0.4, duration * 0.75), 92, typeof(SineEaseInOut)),
+                (subHold, 0, typeof(CubicEaseOut)),
+                (subRevealEnd, 92, typeof(CubicEaseOut)),
+                (subFadeStart, 92, typeof(SineEaseInOut)),
                 (duration, 0, typeof(CubicEaseIn)));
         }));
 
@@ -1168,9 +1175,11 @@ public sealed partial class CompositionTemplateCatalog
                     }
                 });
 
-            double drawStart = i * 0.14;
-            double drawEnd = Math.Min(duration * 0.55, drawStart + 1.35);
-            double exitStart = Math.Max(drawEnd + 0.4, duration - 1.1);
+            double staggerStep = Math.Min(0.14, (duration * 0.18) / Math.Max(1, strokeCount));
+            double drawStart = i * staggerStep;
+            double drawEnd = Math.Min(drawStart + 1.35, drawStart + ((duration - drawStart) * 0.55));
+            double exitStart = Math.Max(drawEnd + ((duration - drawEnd) * 0.35), duration - 1.1);
+            if (exitStart >= duration) exitStart = drawEnd + ((duration - drawEnd) * 0.5);
             elements.Add(WithFirstObjectAnimations(strokeElement, shapeJson =>
             {
                 JsonObject penJson = (JsonObject)shapeJson[nameof(Shape.Pen)]!;
@@ -1210,14 +1219,16 @@ public sealed partial class CompositionTemplateCatalog
                     }
                 }
             });
+        double ruleStart = Math.Min(0.28, duration * 0.14);
+        double ruleEnd = Math.Min(1.15, Math.Max(ruleStart + ((duration - ruleStart) * 0.30), duration * 0.40));
         elements.Add(WithFirstObjectAnimations(underlineElement, ruleJson =>
         {
             JsonObject penJson = (JsonObject)ruleJson[nameof(Shape.Pen)]!;
             AddFloatAnimation(
                 penJson,
                 nameof(Pen.TrimEnd),
-                (0.28, 0f, typeof(CubicEaseOut)),
-                (Math.Min(1.15, duration * 0.4), 100f, typeof(ExponentialEaseOut)));
+                (ruleStart, 0f, typeof(CubicEaseOut)),
+                (ruleEnd, 100f, typeof(ExponentialEaseOut)));
         }));
 
         Element titleElement = CreateElement(
@@ -1252,25 +1263,30 @@ public sealed partial class CompositionTemplateCatalog
                     }
                 }
             });
+        double edTitleReveal = Math.Min(0.55, duration * 0.25);
+        double edTitleFadeStart = Math.Max(edTitleReveal + ((duration - edTitleReveal) * 0.5), duration - 0.5);
+        if (edTitleFadeStart >= duration) edTitleFadeStart = duration * 0.80;
+        double edTitleSpacingEnd = Math.Min(0.95, duration * 0.45);
+        double edTitleMoveEnd = Math.Min(0.70, duration * 0.35);
         elements.Add(WithFirstObjectAnimations(titleElement, titleJson =>
         {
             AddFloatAnimation(
                 titleJson,
                 nameof(Drawable.Opacity),
                 (0, 0, typeof(CubicEaseOut)),
-                (0.55, 100, typeof(CubicEaseOut)),
-                (Math.Max(duration - 0.5, duration * 0.7), 100, typeof(SineEaseInOut)),
+                (edTitleReveal, 100, typeof(CubicEaseOut)),
+                (edTitleFadeStart, 100, typeof(SineEaseInOut)),
                 (duration, 0, typeof(CubicEaseIn)));
             AddFloatAnimation(
                 titleJson,
                 nameof(TextBlock.Spacing),
                 (0, 18, typeof(CubicEaseOut)),
-                (0.95, 6, typeof(CubicEaseOut)));
+                (edTitleSpacingEnd, 6, typeof(CubicEaseOut)));
             AddFloatAnimation(
                 GetTransformChildJson(titleJson, typeof(TranslateTransform)),
                 nameof(TranslateTransform.Y),
                 (0, 26, typeof(CubicEaseOut)),
-                (0.7, -18, typeof(ExponentialEaseOut)));
+                (edTitleMoveEnd, -18, typeof(ExponentialEaseOut)));
         }));
 
         Element subtitleElement = CreateElement(
@@ -1295,21 +1311,26 @@ public sealed partial class CompositionTemplateCatalog
                     }
                 }
             });
+        double edSubHold = Math.Min(0.12, duration * 0.10);
+        double edSubReveal = Math.Min(0.72, Math.Max(edSubHold + ((duration - edSubHold) * 0.25), duration * 0.32));
+        double edSubFadeStart = Math.Max(edSubReveal + ((duration - edSubReveal) * 0.5), duration - 0.4);
+        if (edSubFadeStart >= duration) edSubFadeStart = edSubReveal + ((duration - edSubReveal) * 0.65);
+        double edSubMoveEnd = Math.Min(0.75, Math.Max(edSubHold + ((duration - edSubHold) * 0.30), duration * 0.36));
         elements.Add(WithFirstObjectAnimations(subtitleElement, subtitleJson =>
         {
             AddFloatAnimation(
                 subtitleJson,
                 nameof(Drawable.Opacity),
                 (0, 0, typeof(CubicEaseOut)),
-                (0.12, 0, typeof(CubicEaseOut)),
-                (0.72, 92, typeof(CubicEaseOut)),
-                (Math.Max(duration - 0.4, duration * 0.7), 92, typeof(SineEaseInOut)),
+                (edSubHold, 0, typeof(CubicEaseOut)),
+                (edSubReveal, 92, typeof(CubicEaseOut)),
+                (edSubFadeStart, 92, typeof(SineEaseInOut)),
                 (duration, 0, typeof(CubicEaseIn)));
             AddFloatAnimation(
                 GetTransformChildJson(subtitleJson, typeof(TranslateTransform)),
                 nameof(TranslateTransform.Y),
-                (0.12, 134, typeof(CubicEaseOut)),
-                (0.75, 106, typeof(CubicEaseOut)));
+                (edSubHold, 134, typeof(CubicEaseOut)),
+                (edSubMoveEnd, 106, typeof(CubicEaseOut)));
         }));
 
         return CreateRender(context, elements);
@@ -1639,7 +1660,7 @@ public sealed partial class CompositionTemplateCatalog
                 .Select(SerializeWithoutIds)
                 .ToArray<JsonNode?>())
         };
-        if (includeDimensions)
+        if (includeDimensions || context.InputProps.ContainsKey("width") || context.InputProps.ContainsKey("height"))
         {
             patch["Width"] = context.Metadata.Width;
             patch["Height"] = context.Metadata.Height;
