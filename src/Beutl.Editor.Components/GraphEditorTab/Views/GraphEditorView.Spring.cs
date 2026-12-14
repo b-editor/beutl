@@ -60,7 +60,7 @@ public partial class GraphEditorView
             InvalidateGraphPreview(model);
             using (session.Enter())
             {
-                if (values == initialValues) Restore();
+                if (springs.Length == 1 && values == initialValues) Restore();
                 else Apply(values);
             }
             model.RefreshVerticalRange();
