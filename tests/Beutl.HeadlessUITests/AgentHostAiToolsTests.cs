@@ -80,6 +80,17 @@ public sealed class AgentHostAiToolsTests
                 if (schema.TryGetProperty("required", out var required))
                     Assert.That(required.EnumerateArray().Select(name => name.GetString()), Does.Not.Contain("requestKey"));
             }
+
+            // Without sceneId an Agent tab turn never falls back to the selected tab (#5590).
+            string[] sceneTools = ["generate_image", "edit_image", "generate_video", "edit_video"];
+            foreach (var tool in listedTools.Where(tool => sceneTools.Contains(tool.Name)))
+            {
+                Assert.That(tool.Description,
+                    Does.Contain("in an Agent tab turn the thread's own scene or another open scene of its project; in any other call, the selected tab's"),
+                    tool.Name);
+                Assert.That(tool.Description, Does.Not.Contain("or else the selected tab's"), tool.Name);
+            }
+
             CallToolResult result = await client.CallToolAsync(
                 "generate_image",
                 new Dictionary<string, object?> { ["prompt"] = "a lighthouse", ["waitSeconds"] = 0 });
@@ -832,8 +843,8 @@ public sealed class AgentHostAiToolsTests
     }
 
     // The generation tools take sceneId like the scene tools: the result is saved for the scene the call
-    // names and shaped by its frame, whichever tab is selected. Only a call without sceneId uses the
-    // selected tab's scene.
+    // names and shaped by its frame, whichever tab is selected. This client is no Agent tab turn, so only
+    // its call without sceneId uses the selected tab's scene.
     [AvaloniaTest]
     public async Task AGenerationIsSavedForTheSceneItsSceneIdNames()
     {
