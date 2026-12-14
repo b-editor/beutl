@@ -18,6 +18,10 @@
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-timeline-from-shotlist.SKILL.md" />
     <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-look-effect-chain\SKILL.md"
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-look-effect-chain.SKILL.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-motion-direction\SKILL.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-motion-direction.SKILL.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-shortform-director\SKILL.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-shortform-director.SKILL.md" />
     <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-source-grounding\SKILL.md"
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.SKILL.md" />
     <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-source-grounding\agents\openai.yaml"

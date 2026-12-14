@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Schema;
@@ -263,6 +264,100 @@ public sealed class RenderStillTests
             Assert.That(scene.Children, Has.Count.EqualTo(example.Patch["Elements"]!.AsArray().Count));
             Assert.That(CountDifferingPixels(withTextPath, withoutTextPath), Is.GreaterThan(500));
         });
+    }
+
+    [TestCase("editorial-stroke-reveal", 1.2, 640, 360)]
+    [TestCase("shortform-hook-caption", 0.6, 360, 640)]
+    public async Task New_2d_composition_templates_render_visible_frames(
+        string templateName,
+        double sampleSeconds,
+        int width,
+        int height)
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        string outputPath = Path.Combine(dir, $"{templateName}.png");
+        var scene = new Scene(width, height, templateName)
+        {
+            Duration = { Value = MediaTime.FromSeconds(8) },
+            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+        };
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools editTools = session.CreateEditTools();
+        ToolResult<ApplyCompositionResponse> apply = editTools.ApplyComposition(
+            name: templateName,
+            inputProps: new JsonObject { ["width"] = width, ["height"] = height },
+            seed: "render-test-seed");
+
+        Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
+        RenderStillResponse rendered = await renderer.RenderAsync(
+            scene,
+            MediaTime.FromSeconds(sampleSeconds),
+            outputPath,
+            1,
+            CancellationToken.None,
+            TestFonts.Manager);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(outputPath), Is.True);
+            Assert.That(rendered.Width, Is.EqualTo(width));
+            Assert.That(rendered.Height, Is.EqualTo(height));
+            Assert.That(rendered.ActiveElements, Has.Count.GreaterThanOrEqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task Depth_stage_3d_launch_evaluates_3d_hierarchy_and_renders_when_gpu_available()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        string outputPath = Path.Combine(dir, "depth-stage-3d-launch.png");
+        var scene = new Scene(640, 360, "depth-stage-3d-launch")
+        {
+            Duration = { Value = MediaTime.FromSeconds(8) },
+            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+        };
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools editTools = session.CreateEditTools();
+        ToolResult<ApplyCompositionResponse> apply = editTools.ApplyComposition(
+            name: "depth-stage-3d-launch",
+            inputProps: new JsonObject { ["width"] = 640, ["height"] = 360 },
+            seed: "render-3d-seed");
+
+        Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+
+        Scene3DInspector.InspectionResult inspection = Scene3DInspector.Inspect(
+            scene,
+            TestFonts.Manager,
+            decoders: null,
+            relativeTime: MediaTime.FromSeconds(2.0));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(inspection.Scenes, Has.Count.EqualTo(1));
+            Assert.That(inspection.Scenes[0].Lights, Has.Count.EqualTo(2));
+            Assert.That(inspection.Scenes[0].Objects, Has.Count.GreaterThanOrEqualTo(3));
+        });
+
+        if (await StillRenderer.Has3DGraphicsContextAsync(CancellationToken.None))
+        {
+            var renderer = new StillRenderer(new DecoderRegistry(new()));
+            RenderStillResponse rendered = await renderer.RenderAsync(
+                scene,
+                MediaTime.FromSeconds(2.0),
+                outputPath,
+                1,
+                CancellationToken.None,
+                TestFonts.Manager);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.Exists(outputPath), Is.True);
+                Assert.That(rendered.Width, Is.EqualTo(640));
+                Assert.That(rendered.Height, Is.EqualTo(360));
+            });
+        }
     }
 
     [Test]

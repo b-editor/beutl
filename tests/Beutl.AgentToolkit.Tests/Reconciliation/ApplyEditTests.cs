@@ -847,6 +847,128 @@ public sealed class ApplyEditTests
         });
     }
 
+    [TestCase("depth-stage-3d-launch", "3D camera stage", 1920, 1080, 0)]
+    [TestCase("editorial-stroke-reveal", "Editorial stroke title", 1920, 1080, 0)]
+    [TestCase("shortform-hook-caption", "Opening hook headline", 1080, 1920, 4)]
+    public void New_composition_templates_plan_and_apply_cleanly(
+        string templateName,
+        string expectedElementName,
+        int expectedWidth,
+        int expectedHeight,
+        int expectedMarkerCount)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
+            name: templateName,
+            seed: "new-template-seed");
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.IsSuccess, Is.True, plan.Error?.Message);
+            Assert.That(plan.Value!.Plan.Valid, Is.True);
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(scene.Children.Select(element => element.Name.Value), Does.Contain(expectedElementName));
+            Assert.That(scene.FrameSize.Value.Width, Is.EqualTo(expectedWidth));
+            Assert.That(scene.FrameSize.Value.Height, Is.EqualTo(expectedHeight));
+            Assert.That(scene.Markers, Has.Count.EqualTo(expectedMarkerCount));
+        });
+    }
+
+    [Test]
+    public void Shortform_composition_offsets_markers_on_trimmed_scene()
+    {
+        Scene baseScene = TestWorkspace.CreateScene();
+        using var baseSession = new AgentToolkitTestSession(baseScene);
+        EditTools baseTools = baseSession.CreateEditTools();
+        ToolResult<PlanCompositionResponse> basePlan = baseTools.PlanComposition(
+            name: "shortform-hook-caption",
+            seed: "trimmed-shortform-seed");
+        baseTools.ApplyComposition(planId: basePlan.Value!.PlanId);
+        double[] baseTimes = baseScene.Markers.Select(marker => marker.Time.Value.ToSeconds()).ToArray();
+
+        Scene scene = TestWorkspace.CreateScene();
+        scene.Start.Value = MediaTime.FromSeconds(5);
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
+            name: "shortform-hook-caption",
+            seed: "trimmed-shortform-seed");
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
+
+        double[] shiftedTimes = scene.Markers.Select(marker => marker.Time.Value.ToSeconds()).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.IsSuccess, Is.True, plan.Error?.Message);
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(shiftedTimes, Has.Length.EqualTo(4));
+            for (int i = 0; i < baseTimes.Length; i++)
+            {
+                Assert.That(shiftedTimes[i], Is.EqualTo(baseTimes[i] + 5.0).Within(0.01));
+            }
+        });
+    }
+
+    [TestCase("depth-stage-3d-launch")]
+    [TestCase("editorial-stroke-reveal")]
+    public void Landscape_templates_honor_explicit_dimensions_and_short_duration(string templateName)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
+            name: templateName,
+            inputProps: new JsonObject
+            {
+                ["width"] = 1280,
+                ["height"] = 720,
+                ["durationSeconds"] = 0.5,
+                ["fps"] = 1
+            },
+            seed: "short-override-seed");
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.IsSuccess, Is.True, plan.Error?.Message);
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(scene.FrameSize.Value.Width, Is.EqualTo(1280));
+            Assert.That(scene.FrameSize.Value.Height, Is.EqualTo(720));
+            Assert.That(plan.Value!.Composition.Sequences.All(seq => seq.FromFrame + seq.DurationInFrames <= plan.Value.Composition.Metadata.DurationInFrames), Is.True);
+        });
+    }
+
+    [Test]
+    public void Shortform_composition_fits_all_beats_and_markers_within_short_duration()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        ToolResult<PlanCompositionResponse> plan = tools.PlanComposition(
+            name: "shortform-hook-caption",
+            inputProps: new JsonObject { ["durationSeconds"] = 2 },
+            seed: "short-duration-seed");
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
+
+        double sceneDuration = scene.Duration.Value.ToSeconds();
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.IsSuccess, Is.True, plan.Error?.Message);
+            Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+            Assert.That(sceneDuration, Is.EqualTo(2.0).Within(0.01));
+            Assert.That(scene.Children.All(element => element.Start.Value.ToSeconds() < sceneDuration), Is.True);
+            Assert.That(scene.Children.All(element => element.Start.Value.ToSeconds() + element.Length.Value.ToSeconds() <= sceneDuration + 0.01), Is.True);
+            Assert.That(scene.Markers, Has.Count.EqualTo(4));
+            Assert.That(scene.Markers.All(marker => marker.Time.Value.ToSeconds() < sceneDuration), Is.True);
+        });
+    }
+
     [Test]
     public void Apply_edit_rejects_a_flow_operator_inserted_without_a_preceding_portal_object()
     {

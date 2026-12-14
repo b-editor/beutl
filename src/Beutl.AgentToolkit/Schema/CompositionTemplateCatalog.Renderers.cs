@@ -1,10 +1,18 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Globalization;
+using System.Numerics;
+using System.Text.Json.Nodes;
+using Beutl.AgentToolkit.Common;
 using Beutl.Animation.Easings;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -852,6 +860,755 @@ public sealed partial class CompositionTemplateCatalog
         return CreateRender(context, elements);
     }
 
+    private static CompositionRender RenderDepthStage3DLaunch(CompositionContext context)
+    {
+        Palette palette = ResolvePalette(context, offset: 6);
+        string title = ReadString(context.ResolvedProps, "title", "Launch stage");
+        string subtitle = ReadString(context.ResolvedProps, "subtitle", "Spatial motion with camera depth");
+        float intensity = ReadFloat(context.ResolvedProps, "intensity", 1);
+        double duration = context.Metadata.DurationSeconds;
+        TimeSpan fullLength = TimeSpan.FromSeconds(duration);
+
+        float camStartX = -180 + context.Random.Range(-60, 40);
+        float camEndX = 150 + context.Random.Range(-40, 60);
+        float camStartY = -36 + context.Random.Range(-24, 24);
+        float camEndY = -88 + context.Random.Range(-24, 24);
+
+        List<Element> elements =
+        [
+            CreateElement(
+                "3D stage background",
+                0,
+                fullLength,
+                new RectShape
+                {
+                    Name = { Value = "Launch gradient backdrop" },
+                    Width = { Value = context.Metadata.Width },
+                    Height = { Value = context.Metadata.Height },
+                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) }
+                })
+        ];
+
+        var scene3D = new Scene3D
+        {
+            Name = { Value = "Launch 3D stage" },
+            AmbientIntensity = { Value = 0.28f },
+            Camera =
+            {
+                Value = new PerspectiveCamera
+                {
+                    Position = { Value = new Vector3(camStartX, camStartY, -980f) },
+                    Target = { Value = new Vector3(0, 0, -20f) },
+                    Up = { Value = -Vector3.UnitY },
+                    FieldOfView = { Value = 58f }
+                }
+            },
+            FilterEffect =
+            {
+                Value = new FilterEffectGroup
+                {
+                    Children =
+                    {
+                        new Bloom
+                        {
+                            Radius = { Value = 14f * intensity },
+                            Threshold = { Value = 0.65f },
+                            Intensity = { Value = 0.45f * intensity }
+                        }
+                    }
+                }
+            }
+        };
+        Element stageElement = CreateElement("3D camera stage", 10, fullLength, scene3D);
+        ((PortalObject)stageElement.Objects[0]).Count.Value = 5;
+        elements.Add(WithObjectAnimations(stageElement, typeof(Scene3D), scene3DJson =>
+        {
+            JsonObject cameraJson = (JsonObject)scene3DJson[nameof(Scene3D.Camera)]!;
+            AddVector3Animation(
+                cameraJson,
+                nameof(Camera3D.Position),
+                (0, new Vector3(camStartX, camStartY, -980f), typeof(CubicEaseOut)),
+                (duration * 0.55, new Vector3(camStartX * 0.15f, (camStartY + camEndY) * 0.5f, -840f), typeof(SineEaseInOut)),
+                (duration, new Vector3(camEndX, camEndY, -740f), typeof(SineEaseInOut)));
+            AddVector3Animation(
+                cameraJson,
+                nameof(Camera3D.Target),
+                (0, new Vector3(0, 10f, -40f), typeof(CubicEaseOut)),
+                (duration, new Vector3(0, -16f, 40f), typeof(SineEaseInOut)));
+            AddFloatAnimation(
+                cameraJson,
+                nameof(PerspectiveCamera.FieldOfView),
+                (0, 58f, typeof(CubicEaseOut)),
+                (duration, 48f, typeof(SineEaseInOut)));
+        }));
+
+        var subjectGroup = new Group3D
+        {
+            Name = { Value = "Seeded 3D hero cluster" },
+            Position = { Value = new Vector3(context.Random.Range(-40, 40), 40f, 150f) },
+            Children =
+            {
+                new Cube3D
+                {
+                    Name = { Value = "Primary stage monolith" },
+                    Width = { Value = 220f },
+                    Height = { Value = 220f },
+                    Depth = { Value = 220f },
+                    Rotation = { Value = new Vector3(14f, 24f, 0f) },
+                    Material =
+                    {
+                        Value = new PBRMaterial
+                        {
+                            Albedo = { Value = Color.Parse(palette.Accent) },
+                            Metallic = { Value = 0.35f },
+                            Roughness = { Value = 0.30f }
+                        }
+                    }
+                },
+                new Cube3D
+                {
+                    Name = { Value = "Accent depth prism" },
+                    Position = { Value = new Vector3(190f, -95f, 120f) },
+                    Width = { Value = 110f },
+                    Height = { Value = 110f },
+                    Depth = { Value = 110f },
+                    Rotation = { Value = new Vector3(-18f, 42f, 12f) },
+                    Material =
+                    {
+                        Value = new PBRMaterial
+                        {
+                            Albedo = { Value = Color.Parse(palette.SecondaryAccent) },
+                            Metallic = { Value = 0.45f },
+                            Roughness = { Value = 0.25f }
+                        }
+                    }
+                }
+            }
+        };
+        Element subjectElement = CreateElement("3D hero subject", 11, fullLength, subjectGroup);
+        elements.Add(WithFirstObjectAnimations(subjectElement, groupJson =>
+        {
+            AddVector3Animation(
+                groupJson,
+                nameof(Object3D.Rotation),
+                (0, new Vector3(6f, -18f, 0f), typeof(CubicEaseOut)),
+                (duration, new Vector3(18f, 34f, 4f), typeof(SineEaseInOut)));
+        }));
+
+        var heroTitle = new TextBlock
+        {
+            Name = { Value = "3D foreground title" },
+            Text = { Value = title },
+            Size = { Value = 104 },
+            Spacing = { Value = 6 },
+            Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
+            FilterEffect =
+            {
+                Value = new FilterEffectGroup
+                {
+                    Children =
+                    {
+                        CreateDropShadow(0, 14, 16, "#aa000000")
+                    }
+                }
+            }
+        };
+        var heroTitleCard = new DrawableObject3D
+        {
+            Name = { Value = "Foreground title 3D card" },
+            Position = { Value = new Vector3(0, -210f, -150f) }
+        };
+        Element titleCardElement = CreateElement("3D title card", 12, fullLength, heroTitle);
+        titleCardElement.AddObject(heroTitleCard);
+        ((PortalObject)titleCardElement.Objects[1]).Count.Value = 0;
+        ((PortalObject)titleCardElement.Objects[1]).Clear.Value = false;
+        double titleRevealEnd = Math.Min(0.75, duration * 0.25);
+        double titleFadeStart = Math.Max(titleRevealEnd + ((duration - titleRevealEnd) * 0.5), duration - 0.5);
+        if (titleFadeStart >= duration) titleFadeStart = duration * 0.80;
+        elements.Add(WithFirstObjectAnimations(titleCardElement, titleJson =>
+        {
+            AddFloatAnimation(
+                titleJson,
+                nameof(Drawable.Opacity),
+                (0, 0, typeof(CubicEaseOut)),
+                (titleRevealEnd, 100, typeof(CubicEaseOut)),
+                (titleFadeStart, 100, typeof(SineEaseInOut)),
+                (duration, 0, typeof(CubicEaseIn)));
+        }));
+
+        var heroSubtitle = new TextBlock
+        {
+            Name = { Value = "3D midground subtitle" },
+            Text = { Value = subtitle },
+            Size = { Value = 36 },
+            Spacing = { Value = 4 },
+            Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) }
+        };
+        var subtitleCard = new DrawableObject3D
+        {
+            Name = { Value = "Midground subtitle 3D card" },
+            Position = { Value = new Vector3(0, 235f, -65f) }
+        };
+        Element subtitleCardElement = CreateElement("3D subtitle card", 13, fullLength, heroSubtitle);
+        subtitleCardElement.AddObject(subtitleCard);
+        ((PortalObject)subtitleCardElement.Objects[1]).Count.Value = 0;
+        ((PortalObject)subtitleCardElement.Objects[1]).Clear.Value = false;
+        double subHold = Math.Min(0.18, duration * 0.12);
+        double subRevealEnd = Math.Min(0.95, Math.Max(subHold + ((duration - subHold) * 0.22), duration * 0.30));
+        double subFadeStart = Math.Max(subRevealEnd + ((duration - subRevealEnd) * 0.5), duration - 0.4);
+        if (subFadeStart >= duration) subFadeStart = subRevealEnd + ((duration - subRevealEnd) * 0.65);
+        elements.Add(WithFirstObjectAnimations(subtitleCardElement, subtitleJson =>
+        {
+            AddFloatAnimation(
+                subtitleJson,
+                nameof(Drawable.Opacity),
+                (0, 0, typeof(CubicEaseOut)),
+                (subHold, 0, typeof(CubicEaseOut)),
+                (subRevealEnd, 92, typeof(CubicEaseOut)),
+                (subFadeStart, 92, typeof(SineEaseInOut)),
+                (duration, 0, typeof(CubicEaseIn)));
+        }));
+
+        elements.Add(CreateElement(
+            "3D key light",
+            14,
+            fullLength,
+            new DirectionalLight3D
+            {
+                Name = { Value = "Stage key light" },
+                Direction = { Value = new Vector3(0.45f, 0.9f, 0.85f) },
+                Intensity = { Value = 1.6f * intensity },
+                CastsShadow = { Value = true }
+            }));
+
+        elements.Add(CreateElement(
+            "3D rim light",
+            15,
+            fullLength,
+            new PointLight3D
+            {
+                Name = { Value = "Stage rim light" },
+                Position = { Value = new Vector3(-260f, -180f, -120f) },
+                Color = { Value = Color.Parse(palette.Accent) },
+                Intensity = { Value = 2.2f * intensity }
+            }));
+
+        return CreateRender(context, elements, includeDimensions: true);
+    }
+
+    private static CompositionRender RenderEditorialStrokeReveal(CompositionContext context)
+    {
+        Palette palette = ResolvePalette(context, offset: 7);
+        string title = ReadString(context.ResolvedProps, "title", "Editorial stroke");
+        string subtitle = ReadString(context.ResolvedProps, "subtitle", "Path-driven motion and grain");
+        float density = ReadFloat(context.ResolvedProps, "density", 1);
+        float intensity = ReadFloat(context.ResolvedProps, "intensity", 1);
+        double duration = context.Metadata.DurationSeconds;
+        TimeSpan fullLength = TimeSpan.FromSeconds(duration);
+
+        List<Element> elements =
+        [
+            CreateElement(
+                "Editorial grain backdrop",
+                0,
+                fullLength,
+                new RectShape
+                {
+                    Name = { Value = "Editorial paper field" },
+                    Width = { Value = context.Metadata.Width },
+                    Height = { Value = context.Metadata.Height },
+                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) },
+                    FilterEffect =
+                    {
+                        Value = new FilterEffectGroup
+                        {
+                            Children =
+                            {
+                                new FilmGrain
+                                {
+                                    Amount = { Value = 14f * intensity },
+                                    Size = { Value = 1.4f },
+                                    Softness = { Value = 45f }
+                                }
+                            }
+                        }
+                    }
+                })
+        ];
+
+        float sx = context.Metadata.Width / 1920f;
+        float sy = context.Metadata.Height / 1080f;
+        static string F(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+        string[] strokePaths =
+        [
+            $"M 0 {F(120 * sy)} C {F(280 * sx)} 0, {F(560 * sx)} {F(220 * sy)}, {F(920 * sx)} {F(80 * sy)} S {F(1340 * sx)} {F(10 * sy)}, {F(1560 * sx)} {F(130 * sy)}",
+            $"M 0 0 L {F(1600 * sx)} 0 L {F(1600 * sx)} {F(840 * sy)} L 0 {F(840 * sy)} Z",
+            $"M 0 {F(80 * sy)} Q {F(340 * sx)} 0, {F(680 * sx)} {F(80 * sy)} T {F(1360 * sx)} {F(80 * sy)}",
+            $"M 0 {F(160 * sy)} C {F(260 * sx)} {F(20 * sy)}, {F(560 * sx)} {F(20 * sy)}, {F(820 * sx)} {F(160 * sy)}"
+        ];
+        float[] strokeOffsetsY = [-310f * sy, 0f, 300f * sy, -240f * sy];
+        int strokeCount = Math.Clamp((int)MathF.Round(3 * density), 2, strokePaths.Length);
+        for (int i = 0; i < strokeCount; i++)
+        {
+            string strokeColor = i % 2 == 0 ? palette.Accent : palette.SecondaryAccent;
+            float thickness = i == 1 ? 3f : 6f + (i * 1.5f);
+            float offsetY = strokeOffsetsY[i] + (i == 1 ? 0f : context.Random.Range(-18, 18) * sy);
+            var pen = CreatePen(strokeColor, thickness);
+            pen.TrimStart.Value = 0f;
+            pen.TrimEnd.Value = 0f;
+
+            Element strokeElement = CreateElement(
+                $"Editorial stroke path {i + 1}",
+                4 + i,
+                fullLength,
+                new GeometryShape
+                {
+                    Name = { Value = $"Seeded trim path {i + 1}" },
+                    Data = { Value = PathGeometry.Parse(strokePaths[i]) },
+                    Fill = { Value = null },
+                    Pen = { Value = pen },
+                    Transform =
+                    {
+                        Value = new TransformGroup
+                        {
+                            Children =
+                            {
+                                new TranslateTransform(i == 1 ? 0f : context.Random.Range(-40, 40) * sx, offsetY)
+                            }
+                        }
+                    }
+                });
+
+            double staggerStep = Math.Min(0.14, (duration * 0.18) / Math.Max(1, strokeCount));
+            double drawStart = i * staggerStep;
+            double drawEnd = Math.Min(drawStart + 1.35, drawStart + ((duration - drawStart) * 0.55));
+            double exitStart = Math.Max(drawEnd + ((duration - drawEnd) * 0.35), duration - 1.1);
+            if (exitStart >= duration) exitStart = drawEnd + ((duration - drawEnd) * 0.5);
+            elements.Add(WithFirstObjectAnimations(strokeElement, shapeJson =>
+            {
+                JsonObject penJson = (JsonObject)shapeJson[nameof(Shape.Pen)]!;
+                AddFloatAnimation(
+                    penJson,
+                    nameof(Pen.TrimEnd),
+                    (drawStart, 0f, typeof(CubicEaseOut)),
+                    (drawEnd, 100f, typeof(CubicEaseOut)));
+                AddFloatAnimation(
+                    penJson,
+                    nameof(Pen.TrimStart),
+                    (exitStart, 0f, typeof(CubicEaseIn)),
+                    (duration, 100f, typeof(CubicEaseIn)));
+            }));
+        }
+
+        float scale = MathF.Min(sx, sy);
+        var underlinePen = CreatePen(palette.Accent, MathF.Max(1f, 5f * scale));
+        underlinePen.TrimEnd.Value = 0f;
+        Element underlineElement = CreateElement(
+            "Editorial underline stroke",
+            20,
+            fullLength,
+            new GeometryShape
+            {
+                Name = { Value = "Headline rule stroke" },
+                Data = { Value = PathGeometry.Parse($"M 0 0 L {F(620 * sx)} 0") },
+                Fill = { Value = null },
+                Pen = { Value = underlinePen },
+                Transform =
+                {
+                    Value = new TransformGroup
+                    {
+                        Children =
+                        {
+                            new TranslateTransform(0, 56f * sy)
+                        }
+                    }
+                }
+            });
+        double ruleStart = Math.Min(0.28, duration * 0.14);
+        double ruleEnd = Math.Min(1.15, Math.Max(ruleStart + ((duration - ruleStart) * 0.30), duration * 0.40));
+        elements.Add(WithFirstObjectAnimations(underlineElement, ruleJson =>
+        {
+            JsonObject penJson = (JsonObject)ruleJson[nameof(Shape.Pen)]!;
+            AddFloatAnimation(
+                penJson,
+                nameof(Pen.TrimEnd),
+                (ruleStart, 0f, typeof(CubicEaseOut)),
+                (ruleEnd, 100f, typeof(ExponentialEaseOut)));
+        }));
+
+        Element titleElement = CreateElement(
+            "Editorial stroke title",
+            30,
+            fullLength,
+            new TextBlock
+            {
+                Name = { Value = "Editorial headline" },
+                Text = { Value = title },
+                Size = { Value = 104f * scale },
+                Spacing = { Value = 6f * scale },
+                Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
+                Transform =
+                {
+                    Value = new TransformGroup
+                    {
+                        Children =
+                        {
+                            new TranslateTransform(0, -18f * sy)
+                        }
+                    }
+                },
+                FilterEffect =
+                {
+                    Value = new FilterEffectGroup
+                    {
+                        Children =
+                        {
+                            CreateDropShadow(0, 10f * scale, 12f * scale, "#88000000")
+                        }
+                    }
+                }
+            });
+        double edTitleReveal = Math.Min(0.55, duration * 0.25);
+        double edTitleFadeStart = Math.Max(edTitleReveal + ((duration - edTitleReveal) * 0.5), duration - 0.5);
+        if (edTitleFadeStart >= duration) edTitleFadeStart = duration * 0.80;
+        double edTitleSpacingEnd = Math.Min(0.95, duration * 0.45);
+        double edTitleMoveEnd = Math.Min(0.70, duration * 0.35);
+        elements.Add(WithFirstObjectAnimations(titleElement, titleJson =>
+        {
+            AddFloatAnimation(
+                titleJson,
+                nameof(Drawable.Opacity),
+                (0, 0, typeof(CubicEaseOut)),
+                (edTitleReveal, 100, typeof(CubicEaseOut)),
+                (edTitleFadeStart, 100, typeof(SineEaseInOut)),
+                (duration, 0, typeof(CubicEaseIn)));
+            AddFloatAnimation(
+                titleJson,
+                nameof(TextBlock.Spacing),
+                (0, 18f * scale, typeof(CubicEaseOut)),
+                (edTitleSpacingEnd, 6f * scale, typeof(CubicEaseOut)));
+            AddFloatAnimation(
+                GetTransformChildJson(titleJson, typeof(TranslateTransform)),
+                nameof(TranslateTransform.Y),
+                (0, 26f * sy, typeof(CubicEaseOut)),
+                (edTitleMoveEnd, -18f * sy, typeof(ExponentialEaseOut)));
+        }));
+
+        Element subtitleElement = CreateElement(
+            "Editorial stroke subtitle",
+            31,
+            fullLength,
+            new TextBlock
+            {
+                Name = { Value = "Editorial subhead" },
+                Text = { Value = subtitle },
+                Size = { Value = 34f * scale },
+                Spacing = { Value = 4f * scale },
+                Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
+                Transform =
+                {
+                    Value = new TransformGroup
+                    {
+                        Children =
+                        {
+                            new TranslateTransform(0, 106f * sy)
+                        }
+                    }
+                }
+            });
+        double edSubHold = Math.Min(0.12, duration * 0.10);
+        double edSubReveal = Math.Min(0.72, Math.Max(edSubHold + ((duration - edSubHold) * 0.25), duration * 0.32));
+        double edSubFadeStart = Math.Max(edSubReveal + ((duration - edSubReveal) * 0.5), duration - 0.4);
+        if (edSubFadeStart >= duration) edSubFadeStart = edSubReveal + ((duration - edSubReveal) * 0.65);
+        double edSubMoveEnd = Math.Min(0.75, Math.Max(edSubHold + ((duration - edSubHold) * 0.30), duration * 0.36));
+        elements.Add(WithFirstObjectAnimations(subtitleElement, subtitleJson =>
+        {
+            AddFloatAnimation(
+                subtitleJson,
+                nameof(Drawable.Opacity),
+                (0, 0, typeof(CubicEaseOut)),
+                (edSubHold, 0, typeof(CubicEaseOut)),
+                (edSubReveal, 92, typeof(CubicEaseOut)),
+                (edSubFadeStart, 92, typeof(SineEaseInOut)),
+                (duration, 0, typeof(CubicEaseIn)));
+            AddFloatAnimation(
+                GetTransformChildJson(subtitleJson, typeof(TranslateTransform)),
+                nameof(TranslateTransform.Y),
+                (edSubHold, 134f * sy, typeof(CubicEaseOut)),
+                (edSubMoveEnd, 106f * sy, typeof(CubicEaseOut)));
+        }));
+
+        return CreateRender(context, elements, includeDimensions: true);
+    }
+
+    private static CompositionRender RenderShortformHookCaption(CompositionContext context)
+    {
+        Palette palette = ResolvePalette(context, offset: 8);
+        string title = ReadString(context.ResolvedProps, "title", "Stop scrolling");
+        string subtitle = ReadString(context.ResolvedProps, "subtitle", "Here is why this format works");
+        double duration = context.Metadata.DurationSeconds;
+        TimeSpan fullLength = TimeSpan.FromSeconds(duration);
+
+        double hookEnd = Math.Min(2.2, duration * 0.25);
+        double beat1End = hookEnd + ((duration - hookEnd) * 0.48);
+        double payoffStart = beat1End + ((duration - beat1End) * 0.55);
+        double beat1Length = beat1End - hookEnd;
+        double beat2Length = duration - beat1End;
+        float sx = context.Metadata.Width / 1080f;
+        float sy = context.Metadata.Height / 1920f;
+        float scale = MathF.Min(sx, sy);
+
+        List<Element> elements =
+        [
+            CreateElement(
+                "Vertical background",
+                0,
+                fullLength,
+                new RectShape
+                {
+                    Name = { Value = "Vertical gradient backdrop" },
+                    Width = { Value = context.Metadata.Width },
+                    Height = { Value = context.Metadata.Height },
+                    Fill = { Value = CreateLinearGradient(palette.BackgroundA, palette.BackgroundB) }
+                })
+        ];
+
+        Element hookBand = CreateTimedElement(
+            "Opening hook accent band",
+            5,
+            TimeSpan.Zero,
+            TimeSpan.FromSeconds(hookEnd),
+            new RectShape
+            {
+                Name = { Value = "Hook emphasis card" },
+                Width = { Value = MathF.Round(context.Metadata.Width * 0.84f) },
+                Height = { Value = MathF.Round(260f * sy) },
+                Fill = { Value = CreateLinearGradient(palette.Accent, palette.SecondaryAccent) },
+                Transform =
+                {
+                    Value = new TransformGroup
+                    {
+                        Children =
+                        {
+                            new TranslateTransform(0, -180f * sy),
+                            new ScaleTransform { Scale = { Value = 100f } }
+                        }
+                    }
+                },
+                FilterEffect =
+                {
+                    Value = new FilterEffectGroup
+                    {
+                        Children =
+                        {
+                            CreateDropShadow(0, 18f * scale, 22f * scale, "#aa000000")
+                        }
+                    }
+                }
+            });
+        elements.Add(WithFirstObjectAnimations(hookBand, bandJson =>
+        {
+            AddFloatAnimation(
+                GetTransformChildJson(bandJson, typeof(ScaleTransform)),
+                nameof(ScaleTransform.Scale),
+                (0, 108f, typeof(CubicEaseOut)),
+                (Math.Min(0.32, hookEnd * 0.5), 100f, typeof(BackEaseOut)));
+        }));
+
+        Element hookTitle = CreateTimedElement(
+            "Opening hook headline",
+            10,
+            TimeSpan.Zero,
+            TimeSpan.FromSeconds(hookEnd),
+            new TextBlock
+            {
+                Name = { Value = "Hook headline" },
+                Text = { Value = title },
+                Size = { Value = 92f * scale },
+                Spacing = { Value = 2f * scale },
+                Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
+                Transform =
+                {
+                    Value = new TransformGroup
+                    {
+                        Children =
+                        {
+                            new TranslateTransform(0, -180f * sy),
+                            new ScaleTransform { Scale = { Value = 100f } }
+                        }
+                    }
+                },
+                FilterEffect =
+                {
+                    Value = new FilterEffectGroup
+                    {
+                        Children =
+                        {
+                            CreateDropShadow(0, 10f * scale, 14f * scale, "#cc000000")
+                        }
+                    }
+                }
+            });
+        elements.Add(WithFirstObjectAnimations(hookTitle, hookJson =>
+        {
+            AddFloatAnimation(
+                GetTransformChildJson(hookJson, typeof(ScaleTransform)),
+                nameof(ScaleTransform.Scale),
+                (0, 112f, typeof(CubicEaseOut)),
+                (Math.Min(0.28, hookEnd * 0.45), 100f, typeof(CubicEaseOut)));
+        }));
+
+        Element beat1Text = CreateTimedElement(
+            "Beat 1 tension turn",
+            12,
+            TimeSpan.FromSeconds(hookEnd),
+            TimeSpan.FromSeconds(beat1Length),
+            new TextBlock
+            {
+                Name = { Value = "Tension beat headline" },
+                Text = { Value = subtitle },
+                Size = { Value = 64f * scale },
+                Spacing = { Value = 2f * scale },
+                Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
+                Transform =
+                {
+                    Value = new TransformGroup
+                    {
+                        Children =
+                        {
+                            new TranslateTransform(0, -120f * sy)
+                        }
+                    }
+                },
+                FilterEffect =
+                {
+                    Value = new FilterEffectGroup
+                    {
+                        Children =
+                        {
+                            CreateDropShadow(0, 8f * scale, 12f * scale, "#bb000000")
+                        }
+                    }
+                }
+            });
+        elements.Add(WithFirstObjectAnimations(beat1Text, beatJson =>
+        {
+            AddFloatAnimation(
+                GetTransformChildJson(beatJson, typeof(TranslateTransform)),
+                nameof(TranslateTransform.Y),
+                (0, -84f * sy, typeof(CubicEaseOut)),
+                (Math.Min(0.32, beat1Length * 0.5), -120f * sy, typeof(CubicEaseOut)));
+            AddFloatAnimation(
+                beatJson,
+                nameof(Drawable.Opacity),
+                (0, 0f, typeof(CubicEaseOut)),
+                (Math.Min(0.22, beat1Length * 0.35), 100f, typeof(CubicEaseOut)));
+        }));
+
+        Element beat2Text = CreateTimedElement(
+            "Beat 2 payoff",
+            14,
+            TimeSpan.FromSeconds(beat1End),
+            TimeSpan.FromSeconds(beat2Length),
+            new TextBlock
+            {
+                Name = { Value = "Payoff beat headline" },
+                Text = { Value = "Own the hook, edit, and payoff" },
+                Size = { Value = 64f * scale },
+                Spacing = { Value = 2f * scale },
+                Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
+                Transform =
+                {
+                    Value = new TransformGroup
+                    {
+                        Children =
+                        {
+                            new TranslateTransform(0, -120f * sy)
+                        }
+                    }
+                },
+                FilterEffect =
+                {
+                    Value = new FilterEffectGroup
+                    {
+                        Children =
+                        {
+                            CreateDropShadow(0, 8f * scale, 12f * scale, "#bb000000")
+                        }
+                    }
+                }
+            });
+        elements.Add(WithFirstObjectAnimations(beat2Text, beatJson =>
+        {
+            AddFloatAnimation(
+                GetTransformChildJson(beatJson, typeof(TranslateTransform)),
+                nameof(TranslateTransform.Y),
+                (0, -84f * sy, typeof(CubicEaseOut)),
+                (Math.Min(0.32, beat2Length * 0.5), -120f * sy, typeof(CubicEaseOut)));
+            AddFloatAnimation(
+                beatJson,
+                nameof(Drawable.Opacity),
+                (0, 0f, typeof(CubicEaseOut)),
+                (Math.Min(0.22, beat2Length * 0.35), 100f, typeof(CubicEaseOut)));
+        }));
+
+        string hookEndLabel = hookEnd.ToString("0.#", CultureInfo.InvariantCulture);
+        float captionY = MathF.Round(context.Metadata.Height * 0.23f);
+        (string Name, string Caption, double Start, double End)[] captionCues =
+        [
+            ("Caption cue 1", $"Watch the opening {hookEndLabel}s", 0.0, hookEnd),
+            ("Caption cue 2", subtitle, hookEnd, beat1End),
+            ("Caption cue 3", "Every beat earns the next", beat1End, duration)
+        ];
+        for (int i = 0; i < captionCues.Length; i++)
+        {
+            var cue = captionCues[i];
+            elements.Add(CreateTimedElement(
+                cue.Name,
+                30 + i,
+                TimeSpan.FromSeconds(cue.Start),
+                TimeSpan.FromSeconds(cue.End - cue.Start),
+                new TextBlock
+                {
+                    Name = { Value = $"Mobile safe caption {i + 1}" },
+                    Text = { Value = cue.Caption },
+                    Size = { Value = 52f * scale },
+                    Spacing = { Value = 1f * scale },
+                    Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
+                    Transform =
+                    {
+                        Value = new TransformGroup
+                        {
+                            Children =
+                            {
+                                new TranslateTransform(0, captionY)
+                            }
+                        }
+                    },
+                    FilterEffect =
+                    {
+                        Value = new FilterEffectGroup
+                        {
+                            Children =
+                            {
+                                CreateDropShadow(0, 6f * scale, 10f * scale, "#dd000000")
+                            }
+                        }
+                    }
+                }));
+        }
+
+        SceneMarker[] markers =
+        [
+            new(MediaTime.Zero, $"Hook (0-{hookEndLabel}s)", Color.Parse(palette.Accent), "Open mid-action with an immediate visual question."),
+            new(MediaTime.FromSeconds(hookEnd), "But — complication", Color.Parse(palette.SecondaryAccent), "Shift tension or introduce the twist."),
+            new(MediaTime.FromSeconds(beat1End), "Therefore — resolution", Color.Parse(palette.Accent), "Deliver the concrete insight or visual payoff."),
+            new(MediaTime.FromSeconds(payoffStart), "Payoff / loop", Color.Parse(palette.SecondaryAccent), "Land cleanly or loop back into the opening frame.")
+        ];
+
+        return CreateRender(context, elements, markers: markers, includeDimensions: true);
+    }
+
     private static void AddNoiseDots(List<Element> elements, CompositionContext context, Palette palette, TimeSpan length, int zStart, int count)
     {
         for (int i = 0; i < count; i++)
@@ -899,8 +1656,31 @@ public sealed partial class CompositionTemplateCatalog
         }
     }
 
-    private static CompositionRender CreateRender(CompositionContext context, IReadOnlyList<Element> elements)
+    private static CompositionRender CreateRender(
+        CompositionContext context,
+        IReadOnlyList<Element> elements,
+        IReadOnlyList<SceneMarker>? markers = null,
+        bool includeDimensions = false)
     {
+        var patch = new JsonObject
+        {
+            ["Duration"] = context.Metadata.Duration,
+            ["Elements"] = new JsonArray(elements
+                .Select(SerializeWithoutIds)
+                .ToArray<JsonNode?>())
+        };
+        if (includeDimensions || context.InputProps.ContainsKey("width") || context.InputProps.ContainsKey("height"))
+        {
+            patch["Width"] = context.Metadata.Width;
+            patch["Height"] = context.Metadata.Height;
+        }
+        if (markers is { Count: > 0 })
+        {
+            patch["Markers"] = new JsonArray(markers
+                .Select(SerializeWithoutIds)
+                .ToArray<JsonNode?>());
+        }
+
         return new CompositionRender(
             context.Spec.Name,
             context.Seed,
@@ -909,13 +1689,20 @@ public sealed partial class CompositionTemplateCatalog
             context.Metadata,
             context.Sequences.ToArray(),
             context.Transitions.ToArray(),
-            new JsonObject
-            {
-                ["Duration"] = context.Metadata.Duration,
-                ["Elements"] = new JsonArray(elements
-                    .Select(SerializeWithoutIds)
-                    .ToArray<JsonNode?>())
-            });
+            patch);
+    }
+
+    private static Element CreateTimedElement(string name, int zIndex, TimeSpan start, TimeSpan length, EngineObject obj)
+    {
+        var element = new Element
+        {
+            Name = { Value = name },
+            Start = { Value = MediaTime.FromTimeSpan(start) },
+            Length = { Value = MediaTime.FromTimeSpan(length) },
+            ZIndex = { Value = zIndex }
+        };
+        element.AddObject(obj);
+        return element;
     }
 
     private static Element CreateTextElement(
@@ -990,6 +1777,17 @@ public sealed partial class CompositionTemplateCatalog
     {
         JsonObject elementJson = SerializeWithoutIds(element);
         animate(GetFirstObjectJson(elementJson));
+        return DeserializeElement(elementJson);
+    }
+
+    private static Element WithObjectAnimations(Element element, Type objectType, Action<JsonObject> animate)
+    {
+        JsonObject elementJson = SerializeWithoutIds(element);
+        string discriminator = IdentityHelper.WriteDiscriminator(objectType);
+        JsonObject targetObject = ((JsonArray)elementJson[nameof(Element.Objects)]!)
+            .OfType<JsonObject>()
+            .Single(obj => string.Equals(obj["$type"]?.GetValue<string>(), discriminator, StringComparison.Ordinal));
+        animate(targetObject);
         return DeserializeElement(elementJson);
     }
 

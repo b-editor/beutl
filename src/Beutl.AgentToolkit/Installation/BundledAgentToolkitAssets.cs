@@ -16,6 +16,14 @@ public static class BundledAgentToolkitAssets
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-look-effect-chain.SKILL.md"),
         new(
             AgentToolkitAssetKind.Skill,
+            "beutl-agent-motion-direction/SKILL.md",
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-motion-direction.SKILL.md"),
+        new(
+            AgentToolkitAssetKind.Skill,
+            "beutl-agent-shortform-director/SKILL.md",
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-shortform-director.SKILL.md"),
+        new(
+            AgentToolkitAssetKind.Skill,
             "beutl-agent-source-grounding/SKILL.md",
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.SKILL.md"),
         new(
