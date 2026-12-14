@@ -413,4 +413,34 @@
   <data name="DuckingEffect_LayerNumber" xml:space="preserve">
     <value>Camada {0}</value>
   </data>
+  <data name="Sound_FadeIn" xml:space="preserve">
+    <value>Fade In</value>
+  </data>
+  <data name="Sound_FadeIn_Description" xml:space="preserve">
+    <value>How long this sound takes to fade in from silence at its start. 0 disables the fade-in. When Fade In and Fade Out together exceed the sound's length, both are scaled down proportionally to fit.</value>
+  </data>
+  <data name="Sound_FadeOut" xml:space="preserve">
+    <value>Fade Out</value>
+  </data>
+  <data name="Sound_FadeOut_Description" xml:space="preserve">
+    <value>How long this sound takes to fade out to silence at its end. 0 disables the fade-out. When Fade In and Fade Out together exceed the sound's length, both are scaled down proportionally to fit.</value>
+  </data>
+  <data name="Sound_FadeCurve" xml:space="preserve">
+    <value>Fade Curve</value>
+  </data>
+  <data name="Sound_FadeCurve_Description" xml:space="preserve">
+    <value>The shape of the fade-in and fade-out envelopes. Equal Power (sine) is the standard for crossfades; Linear is straight; Logarithmic rises quickly at first; S-Curve is slow at both ends.</value>
+  </data>
+  <data name="FadeCurve_EqualPower" xml:space="preserve">
+    <value>Equal Power</value>
+  </data>
+  <data name="FadeCurve_Linear" xml:space="preserve">
+    <value>Linear</value>
+  </data>
+  <data name="FadeCurve_Logarithmic" xml:space="preserve">
+    <value>Logarithmic</value>
+  </data>
+  <data name="FadeCurve_SCurve" xml:space="preserve">
+    <value>S-Curve</value>
+  </data>
 </root>
