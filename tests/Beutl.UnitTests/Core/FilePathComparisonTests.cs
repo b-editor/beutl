@@ -645,11 +645,14 @@ public class FilePathComparisonTests
         try
         {
             var listed = new List<string>();
-            var context = new FilePathComparison.ResolutionContext(directory =>
-            {
-                listed.Add(Path.TrimEndingDirectorySeparator(directory));
-                return Directory.GetFileSystemEntries(directory);
-            });
+            var probed = new List<string>();
+            var context = new FilePathComparison.ResolutionContext(
+                directory =>
+                {
+                    listed.Add(Path.TrimEndingDirectorySeparator(directory));
+                    return Directory.GetFileSystemEntries(directory);
+                },
+                onProbe: path => probed.Add(path));
 
             Assert.Multiple(() =>
             {
@@ -663,6 +666,12 @@ public class FilePathComparisonTests
                         FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
                     Is.True,
                     "Resolving the root once verifies its ancestors; a later lookup must start below it.");
+                Assert.That(probed, Is.Not.Empty);
+                Assert.That(
+                    probed.All(path =>
+                        FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
+                    Is.True,
+                    "Ancestor existence and link-target probes must not return with the fast path.");
             });
         }
         finally

@@ -1,5 +1,6 @@
 ﻿using Beutl.Editor;
 using Beutl.Editor.VersionControl;
+using Beutl.UnitTests.TestInfrastructure;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Beutl.UnitTests.Editor.VersionControl;
@@ -66,16 +67,25 @@ public class RepositoryWatcherTests
             "Ancestor listings belong to the one root resolution, not to each file event.");
     }
 
-    [Test]
-    public void Watcher_never_relists_ancestors_for_path_events()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Watcher_never_relists_ancestors_for_path_events(bool throughAlias)
     {
-        string projectRoot = Path.Combine(_tempDirectory, "project");
-        string scenesDirectory = Path.Combine(projectRoot, "scenes");
+        string realRoot = Path.Combine(_tempDirectory, "project");
+        string scenesDirectory = Path.Combine(realRoot, "scenes");
         Directory.CreateDirectory(scenesDirectory);
-        string clip = Path.Combine(scenesDirectory, "main.scene");
-        File.WriteAllText(clip, string.Empty);
+        File.WriteAllText(Path.Combine(scenesDirectory, "main.scene"), string.Empty);
+
+        string projectRoot = realRoot;
+        if (throughAlias)
+        {
+            projectRoot = Path.Combine(_tempDirectory, "alias");
+            SymbolicLinks.CreateOrIgnore(projectRoot, realRoot, directory: true);
+        }
+        string clip = Path.Combine(projectRoot, "scenes", "main.scene");
 
         var listedDirectories = new List<string>();
+        var probedPaths = new List<string>();
         using var watcher = new RepositoryWatcher(
             new RepositoryInfo(projectRoot, projectRoot),
             new FakeTimeProvider(),
@@ -84,7 +94,8 @@ public class RepositoryWatcherTests
             {
                 listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
                 return Directory.GetFileSystemEntries(path);
-            });
+            },
+            onProbe: path => probedPaths.Add(path));
 
         string parent = Path.TrimEndingDirectorySeparator(_tempDirectory);
         int afterRootResolution = listedDirectories.Count(path =>
@@ -95,11 +106,21 @@ public class RepositoryWatcherTests
             Assert.That(watcher.ShouldExcludeWatchedPath(clip), Is.False);
         }
 
-        Assert.That(
-            listedDirectories.Count(path =>
-                string.Equals(path, parent, StringComparison.Ordinal)),
-            Is.EqualTo(afterRootResolution),
-            "An event already knows the canonical root, so it must not list the ancestors again.");
+        string canonicalRoot = FilePathComparison.ResolveCanonicalPath(projectRoot);
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                listedDirectories.Count(path =>
+                    string.Equals(path, parent, StringComparison.Ordinal)),
+                Is.EqualTo(afterRootResolution),
+                "An event already knows the canonical root, so it must not list the ancestors again.");
+            Assert.That(probedPaths, Is.Not.Empty);
+            Assert.That(
+                probedPaths.All(path =>
+                    FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalRoot, path)),
+                Is.True,
+                "Entry probes must stay below the canonical root, including for an aliased project root.");
+        });
     }
 
     [Test]

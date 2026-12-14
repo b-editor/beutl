@@ -172,6 +172,7 @@ public static partial class FilePathComparison
             }
 
             string candidate = Path.GetFullPath(Path.Combine(resolved, component));
+            context.RecordProbe(candidate);
             candidate = NormalizeExistingEntrySpelling(
                 resolved,
                 component,

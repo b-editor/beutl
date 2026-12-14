@@ -28,6 +28,7 @@ internal sealed class RepositoryWatcher : IDisposable
     private readonly Func<string, FileSystemWatcher> _watcherFactory;
     private readonly Action<FileSystemWatcher> _watcherEnabler;
     private readonly Func<string, string[]> _listDirectory;
+    private readonly Action<string>? _onProbe;
     private readonly Dictionary<string, string[]> _ancestorEntries = new(StringComparer.Ordinal);
     private readonly string? _canonicalProjectRoot;
     private readonly List<FileSystemWatcher> _watchers = [];
@@ -46,7 +47,8 @@ internal sealed class RepositoryWatcher : IDisposable
         bool startWatching,
         Func<string, FileSystemWatcher>? watcherFactory = null,
         Action<FileSystemWatcher>? watcherEnabler = null,
-        Func<string, string[]>? listDirectory = null)
+        Func<string, string[]>? listDirectory = null,
+        Action<string>? onProbe = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -56,6 +58,7 @@ internal sealed class RepositoryWatcher : IDisposable
         _watcherFactory = watcherFactory ?? (static path => new FileSystemWatcher(path));
         _watcherEnabler = watcherEnabler ?? (static watcher => watcher.EnableRaisingEvents = true);
         _listDirectory = listDirectory ?? Directory.GetFileSystemEntries;
+        _onProbe = onProbe;
         _canonicalProjectRoot = ResolveProjectRoot();
         _debounceTimer = timeProvider.CreateTimer(
             static state => ((RepositoryWatcher)state!).QueueChanged(),
@@ -229,7 +232,8 @@ internal sealed class RepositoryWatcher : IDisposable
                 out string[]? entries)
                 ? entries
                 : _listDirectory(path),
-            useNativeEntryNames: true);
+            useNativeEntryNames: true,
+            onProbe: _onProbe);
 
     // Starts resolution at the already canonical root, so a file event pays neither ancestor
     // listings nor ancestor probes. Other spellings fall back to a full resolution.
