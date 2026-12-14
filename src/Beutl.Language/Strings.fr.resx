@@ -5034,4 +5034,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Mettez à jour Git LFS vers la version 3.5 ou ultérieure pour nettoyer son cache en toute sécurité.</value>
   </data>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Couleur d'accentuation</value>
+  </data>
 </root>

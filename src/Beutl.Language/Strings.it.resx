@@ -5034,4 +5034,7 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Aggiornare Git LFS alla versione 3.5 o successiva per pulire la cache in sicurezza.</value>
   </data>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Colore di accento</value>
+  </data>
 </root>

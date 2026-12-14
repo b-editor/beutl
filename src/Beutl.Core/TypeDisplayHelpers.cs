@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -6,7 +7,9 @@ namespace Beutl;
 
 public static class TypeDisplayHelpers
 {
-    private record DisplayInfo(string Name, string? Description);
+    // The culture the name was resolved in: a name read under another culture (for example a reader that
+    // temporarily switches to the invariant culture to read the neutral text) must not stick for this one.
+    private record DisplayInfo(string Name, string? Description, CultureInfo Culture);
 
     static TypeDisplayHelpers()
     {
@@ -16,14 +19,21 @@ public static class TypeDisplayHelpers
     private static readonly ConditionalWeakTable<Type, DisplayInfo> s_displayCache = new();
     private static readonly ConditionalWeakTable<MemberInfo, DisplayInfo> s_memberDisplayCache = new();
 
-    private static DisplayInfo GetDisplayInfo(Type type)
-    {
-        return s_displayCache.GetOrAdd(type, CreateDisplayInfo);
-    }
+    private static DisplayInfo GetDisplayInfo(Type type) => GetDisplayInfo(s_displayCache, type);
 
-    private static DisplayInfo GetDisplayInfo(MemberInfo member)
+    private static DisplayInfo GetDisplayInfo(MemberInfo member) => GetDisplayInfo(s_memberDisplayCache, member);
+
+    private static DisplayInfo GetDisplayInfo<TKey>(ConditionalWeakTable<TKey, DisplayInfo> cache, TKey key)
+        where TKey : MemberInfo
     {
-        return s_memberDisplayCache.GetOrAdd(member, CreateDisplayInfo);
+        CultureInfo culture = CultureInfo.CurrentUICulture;
+        if (cache.TryGetValue(key, out DisplayInfo? info) && culture.Equals(info.Culture))
+        {
+            return info;
+        }
+
+        cache.Remove(key);
+        return cache.GetOrAdd(key, CreateDisplayInfo);
     }
 
     private static DisplayInfo CreateDisplayInfo(MemberInfo member)
@@ -31,7 +41,7 @@ public static class TypeDisplayHelpers
         var displayAttribute = member.GetCustomAttribute<DisplayAttribute>();
         var name = displayAttribute?.GetName() ?? member.Name;
         var description = displayAttribute?.GetDescription();
-        return new DisplayInfo(name, description);
+        return new DisplayInfo(name, description, CultureInfo.CurrentUICulture);
     }
 
     public static string GetLocalizedName(Type type)

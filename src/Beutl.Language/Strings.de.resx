@@ -5034,4 +5034,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Aktualisieren Sie Git LFS auf Version 3.5 oder neuer, um den Cache sicher zu bereinigen.</value>
   </data>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Akzentfarbe</value>
+  </data>
 </root>

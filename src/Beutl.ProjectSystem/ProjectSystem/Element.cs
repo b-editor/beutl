@@ -56,25 +56,31 @@ public partial class Element : Hierarchical, INotifyEdited
 
     public IProperty<int> ZIndex { get; } = Property.CreateValue(0);
 
+    [Display(Name = nameof(Strings.ElementAccentColor), ResourceType = typeof(Strings))]
     public IProperty<Color> AccentColor { get; } = Property.CreateValue(Colors.Teal);
 
+    [Display(Name = nameof(Strings.EnableElement), ResourceType = typeof(Strings))]
     public IProperty<bool> IsEnabled { get; } = Property.CreateValue(true);
 
+    [Display(Name = nameof(Strings.MatteSource), ResourceType = typeof(Strings))]
     public IProperty<MatteSourceKind> MatteSourceKind { get; } = Property.CreateValue(ProjectSystem.MatteSourceKind.Above);
 
     /// <summary>The explicit source layer, used when MatteSourceKind is Layer.</summary>
     public IProperty<int?> MatteSourceZIndex { get; } = Property.CreateValue<int?>(null);
 
+    [Display(Name = nameof(Strings.TrackMatte), ResourceType = typeof(Strings))]
     public IProperty<MatteMode> MatteMode { get; } = Property.CreateValue(Graphics.MatteMode.None);
 
     internal bool HasTrackMatte => MatteMode.Value != Graphics.MatteMode.None
         && (MatteSourceKind.Value != ProjectSystem.MatteSourceKind.Layer || MatteSourceZIndex.Value.HasValue);
 
     /// <summary>Whether to draw this element in the scene. Hidden elements can still supply a matte.</summary>
+    [Display(Name = nameof(Strings.IsVisibleInOutput), ResourceType = typeof(Strings))]
     public IProperty<bool> IsVisibleInOutput { get; } = Property.CreateValue(true);
 
     // Editor-only; does not affect composition. Timeline and property editors refuse
     // edits when this is true or its TimelineLayer.IsLocked is.
+    [Display(Name = nameof(Strings.Lock), ResourceType = typeof(Strings))]
     public IProperty<bool> IsLocked { get; } = Property.CreateValue(false);
 
     // Serialize and Deserialize write and read the objects and transitions themselves.

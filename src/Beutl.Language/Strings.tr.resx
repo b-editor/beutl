@@ -5034,4 +5034,7 @@ indirilen medya burada görünür.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Önbelleğini güvenle temizlemek için Git LFS'yi 3.5 veya daha yeni bir sürüme güncelleyin.</value>
   </data>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Vurgu rengi</value>
+  </data>
 </root>

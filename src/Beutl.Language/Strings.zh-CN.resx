@@ -5035,4 +5035,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>请将 Git LFS 升级到 3.5 或更高版本，以便安全清理缓存。</value>
   </data>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>强调色</value>
+  </data>
 </root>

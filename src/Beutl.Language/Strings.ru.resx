@@ -5034,4 +5034,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Обновите Git LFS до версии 3.5 или новее, чтобы безопасно очистить его кэш.</value>
   </data>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Акцентный цвет</value>
+  </data>
 </root>

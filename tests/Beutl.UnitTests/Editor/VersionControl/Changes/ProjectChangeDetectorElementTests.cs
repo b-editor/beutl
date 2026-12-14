@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Text.Json.Nodes;
+using Beutl.Animation;
 using Beutl.Editor.VersionControl.Changes;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
@@ -188,6 +189,32 @@ public class ProjectChangeDetectorElementTests
             Assert.That(enabled.NewValue?.Text, Is.EqualTo(Strings.VersionChange_Off));
             Assert.That(accent.OldValue?.Color, Is.EqualTo(Colors.Teal));
             Assert.That(accent.NewValue?.Color, Is.EqualTo(Colors.Red));
+        });
+    }
+
+    [Test]
+    public void Element_settings_the_change_list_shows_have_display_names()
+    {
+        var element = new Element();
+        var animation = new KeyFrameAnimation<float>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Property.GetLocalizedName(element.AccentColor), Is.EqualTo(Strings.ElementAccentColor));
+            Assert.That(Property.GetLocalizedName(element.IsEnabled), Is.EqualTo(Strings.EnableElement));
+            Assert.That(Property.GetLocalizedName(element.MatteSourceKind), Is.EqualTo(Strings.MatteSource));
+            Assert.That(Property.GetLocalizedName(element.MatteMode), Is.EqualTo(Strings.TrackMatte));
+            Assert.That(Property.GetLocalizedName(element.IsVisibleInOutput), Is.EqualTo(Strings.IsVisibleInOutput));
+            Assert.That(Property.GetLocalizedName(element.IsLocked), Is.EqualTo(Strings.Lock));
+            Assert.That(Property.GetLocalizedName(animation.UseGlobalClock), Is.EqualTo(Strings.UseGlobalClock));
+            // The code names are what the list showed before these members had display names.
+            Assert.That(Property.GetLocalizedName(element.AccentColor), Is.Not.EqualTo(nameof(Element.AccentColor)));
+            Assert.That(Property.GetLocalizedName(element.IsEnabled), Is.Not.EqualTo(nameof(Element.IsEnabled)));
+            Assert.That(Property.GetLocalizedName(element.MatteSourceKind), Is.Not.EqualTo(nameof(Element.MatteSourceKind)));
+            Assert.That(Property.GetLocalizedName(element.MatteMode), Is.Not.EqualTo(nameof(Element.MatteMode)));
+            Assert.That(Property.GetLocalizedName(element.IsVisibleInOutput), Is.Not.EqualTo(nameof(Element.IsVisibleInOutput)));
+            Assert.That(Property.GetLocalizedName(element.IsLocked), Is.Not.EqualTo(nameof(Element.IsLocked)));
+            Assert.That(Property.GetLocalizedName(animation.UseGlobalClock), Is.Not.EqualTo(nameof(KeyFrameAnimation<float>.UseGlobalClock)));
         });
     }
 
