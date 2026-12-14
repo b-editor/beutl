@@ -385,6 +385,13 @@ internal sealed partial class DeclarativeDocumentApplier
 
         if (node is JsonObject obj)
         {
+            if (obj.TryGetPropertyValue("$type", out JsonNode? typeNode)
+                && typeNode is JsonValue typeValue && typeValue.TryGetValue(out string? easingTypeName)
+                && ResolveEasingType(easingTypeName!) == typeof(SpringEasing))
+            {
+                return DeserializeSpringEasing(obj);
+            }
+
             float x1 = obj.TryGetPropertyValue("X1", out JsonNode? x1Node) ? x1Node!.GetValue<float>() : 0;
             float y1 = obj.TryGetPropertyValue("Y1", out JsonNode? y1Node) ? y1Node!.GetValue<float>() : 0;
             float x2 = obj.TryGetPropertyValue("X2", out JsonNode? x2Node) ? x2Node!.GetValue<float>() : 1;
@@ -395,6 +402,27 @@ internal sealed partial class DeclarativeDocumentApplier
         throw new ReconcileException(new ToolError(
             ErrorCode.ValidationRejected,
             "Easing must be a type string or spline object."));
+    }
+
+    private static SpringEasing DeserializeSpringEasing(JsonObject obj)
+    {
+        float ReadParameter(string name, float fallback)
+            => obj.TryGetPropertyValue(name, out JsonNode? parameterNode) ? parameterNode!.GetValue<float>() : fallback;
+
+        try
+        {
+            return new SpringEasing(
+                ReadParameter(nameof(SpringEasing.Mass), SpringEasing.DefaultMass),
+                ReadParameter(nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness),
+                ReadParameter(nameof(SpringEasing.Damping), SpringEasing.DefaultDamping),
+                ReadParameter(nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity));
+        }
+        catch (ArgumentException ex)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                $"Invalid spring easing parameters: {ex.Message}"));
+        }
     }
 
     internal static string? ValidateEasingNode(JsonNode? node)

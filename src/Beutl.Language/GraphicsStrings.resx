@@ -3021,6 +3021,9 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>Bounce · Ease in-out</value>
   </data>
+  <data name="SpringEasing" xml:space="preserve">
+    <value>Spring</value>
+  </data>
   <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
     <value>Depth of Field</value>
   </data>

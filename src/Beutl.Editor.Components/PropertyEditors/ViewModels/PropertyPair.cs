@@ -419,10 +419,18 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
     private static bool SameEasing(Easing first, Easing second)
         => first is SplineEasing a && second is SplineEasing b
             ? a.X1 == b.X1 && a.Y1 == b.Y1 && a.X2 == b.X2 && a.Y2 == b.Y2
-            : first.GetType() == second.GetType();
+            : first is SpringEasing springA && second is SpringEasing springB
+                ? springA.Mass == springB.Mass && springA.Stiffness == springB.Stiffness
+                    && springA.Damping == springB.Damping && springA.InitialVelocity == springB.InitialVelocity
+                : first.GetType() == second.GetType();
 
     private static Easing CopyOf(Easing easing)
-        => easing is SplineEasing spline ? spline.Copy() : easing;
+        => easing switch
+        {
+            SplineEasing spline => spline.Copy(),
+            SpringEasing spring => spring.Copy(),
+            _ => easing,
+        };
 
     // The joined value of the properties' values, in the order of the properties.
     private static TValue Compose(T[] values)

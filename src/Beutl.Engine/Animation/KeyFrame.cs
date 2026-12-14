@@ -60,7 +60,7 @@ public partial class KeyFrame : Hierarchical
 
     public IValidator? Validator { get; set; }
 
-    private static bool TryReadSplinePoint(JsonObject value, string name, float fallback, out float result)
+    private static bool TryReadEasingPoint(JsonObject value, string name, float fallback, out float result)
     {
         result = fallback;
         if (!value.TryGetPropertyValue(name, out JsonNode? node)) return true;
@@ -90,7 +90,7 @@ public partial class KeyFrame : Hierarchical
         }
         else if (easingNode is JsonObject easingObject)
         {
-            DeserializeSplineEasing(easingNode, easingObject);
+            DeserializeEasingObject(easingNode, easingObject);
         }
         else
         {
@@ -169,9 +169,13 @@ public partial class KeyFrame : Hierarchical
             && type.GetConstructor(Type.EmptyTypes) is not null;
     }
 
-    private void DeserializeSplineEasing(JsonNode easingNode, JsonObject easingObject)
+    private void DeserializeEasingObject(JsonNode easingNode, JsonObject easingObject)
     {
-        if (TryReadSplineEasing(easingObject, out SplineEasing? splineEasing))
+        if (TryReadSpringEasing(easingObject, out SpringEasing? springEasing))
+        {
+            Easing.Value = springEasing;
+        }
+        else if (TryReadSplineEasing(easingObject, out SplineEasing? splineEasing))
         {
             Easing.Value = splineEasing;
         }
@@ -181,8 +185,30 @@ public partial class KeyFrame : Hierarchical
                 easingNode,
                 FallbackReason.DeserializationFailed,
                 easingObject.TryGetPropertyValueAsJsonValue("$type", out string? name) ? name : null,
-                "The spline easing object does not contain four valid control-point values.");
+                "The easing object does not contain valid spline control points or spring parameters.");
         }
+    }
+
+    private static bool TryReadSpringEasing(JsonObject easingObject, [NotNullWhen(true)] out SpringEasing? easing)
+    {
+        bool isSpringEncoding = easingObject.TryGetPropertyValue("$type", out JsonNode? typeNode)
+            && typeNode is JsonValue typeValue && typeValue.TryGetValue(out string? typeName)
+            && TypeFormat.ToType(typeName!) == typeof(SpringEasing);
+        if (isSpringEncoding && TryReadEasingPoint(easingObject, nameof(SpringEasing.Mass), SpringEasing.DefaultMass, out float mass)
+            && TryReadEasingPoint(easingObject, nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness, out float stiffness)
+            && TryReadEasingPoint(easingObject, nameof(SpringEasing.Damping), SpringEasing.DefaultDamping, out float damping)
+            && TryReadEasingPoint(easingObject, nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity, out float initialVelocity)
+            && float.IsFinite(mass) && mass > 0
+            && float.IsFinite(stiffness) && stiffness > 0
+            && float.IsFinite(damping) && damping >= 0
+            && float.IsFinite(initialVelocity))
+        {
+            easing = new SpringEasing(mass, stiffness, damping, initialVelocity);
+            return true;
+        }
+
+        easing = null;
+        return false;
     }
 
     private static bool TryReadSplineEasing(JsonObject easingObject, [NotNullWhen(true)] out SplineEasing? easing)
@@ -190,10 +216,10 @@ public partial class KeyFrame : Hierarchical
         bool isSplineEncoding = !easingObject.TryGetPropertyValue("$type", out JsonNode? typeNode)
             || typeNode is JsonValue typeValue && typeValue.TryGetValue(out string? typeName)
             && TypeFormat.ToType(typeName!) == typeof(SplineEasing);
-        if (isSplineEncoding && TryReadSplinePoint(easingObject, "X1", 0, out float x1)
-            && TryReadSplinePoint(easingObject, "Y1", 0, out float y1)
-            && TryReadSplinePoint(easingObject, "X2", 1, out float x2)
-            && TryReadSplinePoint(easingObject, "Y2", 1, out float y2)
+        if (isSplineEncoding && TryReadEasingPoint(easingObject, "X1", 0, out float x1)
+            && TryReadEasingPoint(easingObject, "Y1", 0, out float y1)
+            && TryReadEasingPoint(easingObject, "X2", 1, out float x2)
+            && TryReadEasingPoint(easingObject, "Y2", 1, out float y2)
             && float.IsFinite(y1) && float.IsFinite(y2)
             && x1 is >= 0 and <= 1 && x2 is >= 0 and <= 1)
         {
@@ -235,6 +261,18 @@ public partial class KeyFrame : Hierarchical
                 ["X2"] = splineEasing.X2,
                 ["Y2"] = splineEasing.Y2,
             });
+        }
+        else if (Easing.Value is SpringEasing springEasing)
+        {
+            // Like the spline encoding, but the parameters belong to SpringEasing,
+            // so the object carries its discriminator for TryReadSpringEasing.
+            var springJson = new JsonObject();
+            springJson.WriteDiscriminator(typeof(SpringEasing));
+            springJson[nameof(SpringEasing.Mass)] = springEasing.Mass;
+            springJson[nameof(SpringEasing.Stiffness)] = springEasing.Stiffness;
+            springJson[nameof(SpringEasing.Damping)] = springEasing.Damping;
+            springJson[nameof(SpringEasing.InitialVelocity)] = springEasing.InitialVelocity;
+            context.SetValue(nameof(Easing), springJson);
         }
         else
         {

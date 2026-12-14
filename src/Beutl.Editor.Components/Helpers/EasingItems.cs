@@ -46,6 +46,7 @@ internal static class EasingItems
         typeof(BounceEaseIn),
         typeof(BounceEaseOut),
         typeof(BounceEaseInOut),
+        typeof(SpringEasing),
     ];
 
     // The Library tab shows the families alphabetically, followed by Linear and Hold.

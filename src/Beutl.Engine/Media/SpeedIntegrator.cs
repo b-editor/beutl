@@ -182,6 +182,13 @@ public sealed class SpeedIntegrator : IDisposable
             easing = new SplineEasing(new KeySpline(x1, y1, x2, y2));
         }
 
+        // Same for a spring's mutable physics parameters.
+        if (easing.GetType() == typeof(SpringEasing))
+        {
+            var (mass, stiffness, damping, initialVelocity) = to.SpringParameters;
+            easing = new SpringEasing(mass, stiffness, damping, initialVelocity);
+        }
+
         double Rate(double progress)
         {
             float eased = easing.Ease((float)progress);
@@ -272,17 +279,20 @@ public sealed class SpeedIntegrator : IDisposable
     }
 
     private readonly record struct KeySnapshot(IKeyFrame Frame, MediaTime Time, float Value, Easing Easing,
-        (float X1, float Y1, float X2, float Y2) ControlPoints)
+        (float X1, float Y1, float X2, float Y2) ControlPoints,
+        (float Mass, float Stiffness, float Damping, float InitialVelocity) SpringParameters)
     {
         public static KeySnapshot Read(IKeyFrame frame)
         {
             Easing easing = frame.Easing.Value;
             return new KeySnapshot(frame, frame.KeyTime.Value, frame is KeyFrame<float> typed ? typed.Value.Value : float.NaN,
-                easing, easing is SplineEasing spline ? (spline.X1, spline.Y1, spline.X2, spline.Y2) : default);
+                easing, easing is SplineEasing spline ? (spline.X1, spline.Y1, spline.X2, spline.Y2) : default,
+                easing is SpringEasing spring ? (spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity) : default);
         }
 
         public bool Matches(KeySnapshot other)
             => ReferenceEquals(Frame, other.Frame) && Time == other.Time && Value.Equals(other.Value)
-                && ReferenceEquals(Easing, other.Easing) && ControlPoints.Equals(other.ControlPoints);
+                && ReferenceEquals(Easing, other.Easing) && ControlPoints.Equals(other.ControlPoints)
+                && SpringParameters.Equals(other.SpringParameters);
     }
 }

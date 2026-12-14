@@ -655,6 +655,46 @@ public sealed class DeclarativeAnimationTests
         });
     }
 
+    [Test]
+    public void Spring_easing_object_parameters_apply_from_a_desired_document()
+    {
+        Scene scene = CreateSceneWithText(out _, out TextBlock text);
+        var animation = new KeyFrameAnimation<float>();
+        var first = new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.Zero },
+            Value = { Value = 0 },
+            Easing = { Value = new SpringEasing(2.5f, 80f, 7.5f, -1.25f) },
+        };
+        animation.KeyFrames.Add(first, out _);
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(1) },
+            Value = { Value = 100 },
+            Easing = { Value = new LinearEasing() },
+        }, out _);
+        text.Opacity.SetKeyFrameAnimation(animation);
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject desired = session.Documents.Read(scene);
+        JsonArray frames = desired["Elements"]![0]![nameof(Element.Objects)]![0]!["Animations"]!["Opacity"]![nameof(IKeyFrameAnimation.KeyFrames)]!.AsArray();
+        JsonObject easing = frames[0]![nameof(KeyFrame.Easing)]!.AsObject();
+        easing[nameof(SpringEasing.Mass)] = 4f;
+        easing[nameof(SpringEasing.Damping)] = 12f;
+
+        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        var spring = first.Easing.Value as SpringEasing;
+        Assert.Multiple(() =>
+        {
+            Assert.That(spring, Is.Not.Null);
+            Assert.That(spring!.Mass, Is.EqualTo(4f));
+            Assert.That(spring.Stiffness, Is.EqualTo(80f));
+            Assert.That(spring.Damping, Is.EqualTo(12f));
+            Assert.That(spring.InitialVelocity, Is.EqualTo(-1.25f));
+        });
+    }
+
     private static JsonObject PatchTextObject(Element element, TextBlock text, JsonObject textPatch)
     {
         textPatch[nameof(CoreObject.Id)] = text.Id.Value.ToString();

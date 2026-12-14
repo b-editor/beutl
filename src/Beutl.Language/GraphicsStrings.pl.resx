@@ -3020,6 +3020,9 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>Odbicie · Łagodne wejście i wyjście</value>
   </data>
+  <data name="SpringEasing" xml:space="preserve">
+    <value>Sprężyna</value>
+  </data>
   <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
     <value>Głębia ostrości</value>
   </data>

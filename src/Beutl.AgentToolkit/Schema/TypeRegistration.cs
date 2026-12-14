@@ -142,6 +142,7 @@ public static class TypeRegistration
         Register<ElasticEaseOut>(KnownLibraryItemFormats.Easing);
         Register<ElasticEaseInOut>(KnownLibraryItemFormats.Easing);
         Register<SplineEasing>(KnownLibraryItemFormats.Easing);
+        Register<SpringEasing>(KnownLibraryItemFormats.Easing);
     }
 
     private static void RegisterEngineObjects()

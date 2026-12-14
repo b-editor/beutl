@@ -45,6 +45,26 @@ internal sealed class EasingJsonConverter : JsonConverter<Easing>
             }
         }
 
+        if (actualType == typeof(SpringEasing))
+        {
+            try
+            {
+                var spring = obj.Deserialize<SpringEasing>(options)
+                             ?? throw new JsonException("Could not deserialize the spring easing.");
+                if (!float.IsFinite(spring.Mass) || spring.Mass <= 0
+                    || !float.IsFinite(spring.Stiffness) || spring.Stiffness <= 0
+                    || !float.IsFinite(spring.Damping) || spring.Damping < 0
+                    || !float.IsFinite(spring.InitialVelocity))
+                    throw new JsonException("Spring easing parameters must be finite numbers, with mass and stiffness positive and damping non-negative.");
+
+                return spring;
+            }
+            catch (ArgumentException ex)
+            {
+                throw new JsonException("Invalid spring easing parameters.", ex);
+            }
+        }
+
         return obj.Deserialize(actualType, options) as Easing
                ?? throw new JsonException($"Could not deserialize the easing type '{actualType}'.");
     }

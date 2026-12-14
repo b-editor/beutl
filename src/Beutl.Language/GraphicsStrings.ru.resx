@@ -3020,6 +3020,9 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>Отскок · плавное ускорение и замедление</value>
   </data>
+  <data name="SpringEasing" xml:space="preserve">
+    <value>Пружина</value>
+  </data>
   <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
     <value>Глубина резкости</value>
   </data>

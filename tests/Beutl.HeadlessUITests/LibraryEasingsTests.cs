@@ -46,6 +46,7 @@ public sealed class LibraryEasingsTests
         typeof(SineEaseIn),
         typeof(SineEaseInOut),
         typeof(SineEaseOut),
+        typeof(SpringEasing),
         typeof(LinearEasing),
         typeof(HoldEasing),
     ];

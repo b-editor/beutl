@@ -3020,6 +3020,9 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>바운스 · 이지 인아웃</value>
   </data>
+  <data name="SpringEasing" xml:space="preserve">
+    <value>스프링</value>
+  </data>
   <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
     <value>피사계 심도</value>
   </data>
