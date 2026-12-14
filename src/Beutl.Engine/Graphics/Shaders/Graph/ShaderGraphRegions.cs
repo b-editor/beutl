@@ -16,12 +16,18 @@ internal sealed class ShaderGraphRegions
     /// which leaves images that can hold part of their bounds with next to nothing.</param>
     /// <param name="externalFrames">Where a render's other pictures were rasterized; left out, as the source was.</param>
     public ShaderGraphRegions(ShaderGraphDescription graph, ShaderImageFrame source, float scale,
-        Vector gridOffset, Rect requiredOutput, IReadOnlyList<ShaderImageFrame>? externalFrames = null)
+        Vector gridOffset, Rect requiredOutput, IReadOnlyList<ShaderImageFrame>? externalFrames = null,
+        ShaderImageFrame? sceneDepthFrame = null)
     {
         Frames.Add(0, source);
         foreach (ShaderImage image in graph.Resources.OfType<ShaderImage>())
         {
             if (image.Id == 0 || graph.LastUses[image.Id] < 0) continue;
+            if (image.IsSceneDepth)
+            {
+                Frames.Add(image.Id, sceneDepthFrame ?? source);
+                continue;
+            }
             if (image.ExternalIndex >= 0)
             {
                 Frames.Add(image.Id, externalFrames?[image.ExternalIndex] ?? source);
@@ -94,7 +100,14 @@ internal sealed class ShaderGraphRegions
             if (pass.Transfer?.Source is ShaderImage transferSource)
                 Require(transferSource, Frames[transferSource.Id].Bounds);
         }
-        SourceRegion = required.GetValueOrDefault(0);
+        Rect sourceRegion = required.GetValueOrDefault(0);
+        foreach (ShaderImage image in graph.Resources.OfType<ShaderImage>())
+        {
+            if (image.IsSceneDepth && sceneDepthFrame is null
+                && required.TryGetValue(image.Root.Id, out Rect depthRegion))
+                sourceRegion = Union(sourceRegion, depthRegion);
+        }
+        SourceRegion = sourceRegion;
         foreach (ImmutableArray<ShaderImage> images in graph.PartialImageSets)
             FitToRequired(images, required, gridOffset);
 

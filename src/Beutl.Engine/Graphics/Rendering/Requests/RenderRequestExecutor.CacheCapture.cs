@@ -57,6 +57,7 @@ internal sealed partial class RenderRequestExecutor
                         cached.DeviceGridOffset,
                         completeBounds: cached.CompleteBounds);
                     value.TextPart = cached.TextPart;
+                    value.AttachDepthCopy(cached.Depth);
                     _ownedValues.Add(value);
                     acquired.Add(value);
                 }
@@ -185,6 +186,7 @@ internal sealed partial class RenderRequestExecutor
             }
 
             capture.TextPart = source.TextPart;
+            capture.AttachDepthCopy(source.Depth);
             bool succeeded = false;
             try
             {
@@ -250,10 +252,12 @@ internal sealed partial class RenderRequestExecutor
 
         public void AppendCachePublications(
             ICollection<RenderNodeCachePublication> publications,
-            ICollection<RenderTarget> transferredTargets)
+            ICollection<RenderTarget> transferredTargets,
+            ICollection<RenderDepthSnapshot> transferredDepths)
         {
             ArgumentNullException.ThrowIfNull(publications);
             ArgumentNullException.ThrowIfNull(transferredTargets);
+            ArgumentNullException.ThrowIfNull(transferredDepths);
             if (PreviewAllocationDropObserved)
                 return;
             if (_cacheResolution.MissCaptureCount == 0)
@@ -274,6 +278,9 @@ internal sealed partial class RenderRequestExecutor
                 {
                     RenderTarget target = value.TransferToAcceptedCache();
                     transferredTargets.Add(target);
+                    RenderDepthSnapshot? detachedDepth = value.DetachDepth();
+                    if (detachedDepth is not null)
+                        transferredDepths.Add(detachedDepth);
                     cachedValues.Add(new RenderNodeCachedValue(
                         target,
                         value.Bounds,
@@ -283,6 +290,7 @@ internal sealed partial class RenderRequestExecutor
                     {
                         CompleteBounds = value.CompleteBounds,
                         TextPart = value.TextPart,
+                        Depth = detachedDepth,
                     });
                     _ownedValues.Remove(value);
                     RemoveCacheCaptureValue(value);

@@ -12,11 +12,14 @@ namespace Beutl.Graphics.Shaders;
 public sealed class ShaderGraphDescription
 {
     internal ShaderGraphDescription(ImmutableArray<ShaderResource> resources,
-        ImmutableArray<ShaderPassDescription> passes, ShaderGraphOutput output)
+        ImmutableArray<ShaderPassDescription> passes, ShaderGraphOutput output,
+        int sceneDepthImageId = -1, bool preservesDepth = false)
     {
         Resources = resources;
         Passes = passes;
         Output = output;
+        SceneDepthImageId = sceneDepthImageId;
+        PreservesDepth = preservesDepth;
         LastUses = new int[resources.Length];
         Array.Fill(LastUses, -1);
         _firstUses = new int[resources.Length];
@@ -24,6 +27,8 @@ public sealed class ShaderGraphDescription
         ImageUsages = new ImageUsageFlags[resources.Length];
         var initialized = resources.OfType<ShaderBuffer>().Where(b => !b.InitialData.IsEmpty).Select(b => b.Id).ToHashSet();
         var images = new HashSet<(int Image, int Mip, int Layer, int Aspect)> { (0, 0, 0, 0) };
+        if (sceneDepthImageId >= 0)
+            images.Add((sceneDepthImageId, 0, 0, 0));
         foreach (ShaderImage external in resources.OfType<ShaderImage>().Where(image => image.ExternalIndex >= 0))
         {
             images.Add((external.Id, 0, 0, 0));
@@ -154,6 +159,15 @@ public sealed class ShaderGraphDescription
     /// <summary>How many pictures a render has to supply besides the source.</summary>
     internal int ExternalImageCount { get; }
 
+    /// <summary>Resource ID of the optional linear scene depth input, or -1 when unused.</summary>
+    internal int SceneDepthImageId { get; }
+
+    /// <summary>Whether this graph reads the scene depth channel.</summary>
+    internal bool UsesSceneDepth => SceneDepthImageId >= 0;
+
+    /// <summary>Whether upstream scene depth remains spatially valid after this graph runs.</summary>
+    internal bool PreservesDepth { get; }
+
     /// <summary>Told how each execution went, with the failure if there was one. With an observer, a graph that
     /// fails contributes nothing to the frame instead of failing all of it.</summary>
     /// <remarks>What recorded the graph sets this before it renders. It takes no part in the graph's identity.</remarks>
@@ -235,7 +249,7 @@ public sealed class ShaderGraphDescription
         {
             // Shares a frame with what it takes its raster from.
             if (image.RasterSource is { } raster) parents[Find(image.Id)] = Find(raster.Id);
-            if (!image.IsPlanar || image.Description.HasValue || image.ExternalIndex >= 0) Keep(image);
+            if (!image.IsPlanar || image.Description.HasValue || image.ExternalIndex >= 0 || image.IsSceneDepth) Keep(image);
         }
 
         foreach (ShaderPassDescription pass in Passes)
@@ -249,7 +263,7 @@ public sealed class ShaderGraphDescription
         }
 
         IGrouping<int, ShaderImage>[] sets = [.. images.Where(image => LastUses[image.Id] >= 0).GroupBy(image => Find(image.Id))];
-        bool partialSource = ExternalImageCount == 0 && (sets.FirstOrDefault(set => set.Key == Find(0)) is not { } source
+        bool partialSource = ExternalImageCount == 0 && !UsesSceneDepth && (sets.FirstOrDefault(set => set.Key == Find(0)) is not { } source
             || source.All(image => !whole.Contains(image.Id) && (image.IsInput || image.RasterRoot.IsInput)));
         return ([.. sets.Where(set => !set.Any(image => image.IsInput || whole.Contains(image.Id)))
             .Select(set => set.ToImmutableArray())], partialSource);
@@ -368,6 +382,8 @@ public sealed class ShaderGraphDescription
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write(Resources.Length);
+        writer.Write(SceneDepthImageId);
+        writer.Write(PreservesDepth);
         foreach (ShaderResource resource in Resources)
         {
             writer.Write(resource is ShaderImage);
@@ -376,6 +392,7 @@ public sealed class ShaderGraphDescription
                 writer.Write((int)image.Format);
                 writer.Write((int)image.Kind);
                 writer.Write(image.ExternalIndex);
+                writer.Write(image.IsSceneDepth);
                 writer.Write(image.Root.Id);
                 writer.Write(image.BaseMipLevel);
                 writer.Write(image.BaseArrayLayer);

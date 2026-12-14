@@ -62,7 +62,9 @@ internal sealed class RenderProgramCaches(
     /// renderer that outlives the teardown compiles its programs again.
     /// </summary>
     internal static void RetireRetainedBeforeContextTeardown()
-        => CleanupFailures.RetireLive(s_owning, static family =>
+    {
+        DepthTransformPasses.RetireAllBeforeContextTeardown();
+        CleanupFailures.RetireLive(s_owning, static family =>
         {
             if (family.OwnsPrograms)
             {
@@ -72,6 +74,7 @@ internal sealed class RenderProgramCaches(
             }
             family.ShaderGraphImages?.Clear();
         }, "One or more program caches failed to release what they retain.");
+    }
 
     /// <summary>
     /// Disposes the programs and images every live family keeps for one recording context while its device is still

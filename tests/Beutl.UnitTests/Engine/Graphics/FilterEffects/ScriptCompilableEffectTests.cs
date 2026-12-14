@@ -131,8 +131,8 @@ public sealed class ScriptCompilableEffectTests
         });
     }
 
-    // Valid GLSL that the effect's pass cannot bind: a second sampler, or more push constants than it provides.
-    [TestCase("layout(set = 0, binding = 1) uniform sampler2D mask;", "texture(mask, fragCoord)")]
+    // Valid GLSL that the effect's pass cannot bind: an unbound sampler slot (beyond optional depth at binding = 1), or more push constants than it provides.
+    [TestCase("layout(set = 0, binding = 2) uniform sampler2D mask;", "texture(mask, fragCoord)")]
     [TestCase("layout(push_constant) uniform PushConstants { float progress; float duration; float time; "
         + "float width; float height; float scale; float extra; } pc;", "pc.extra")]
     public void Glsl_validation_fails_for_a_script_the_effect_cannot_run(string declaration, string factor)

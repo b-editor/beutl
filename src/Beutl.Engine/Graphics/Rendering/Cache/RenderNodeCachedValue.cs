@@ -50,6 +50,8 @@ internal sealed record RenderNodeCachedValue
 
     public TextPartTag? TextPart { get; init; }
 
+    public RenderDepthSnapshot? Depth { get; init; }
+
     public EffectiveScale EffectiveScale { get; }
 
     public PixelRect DeviceBounds { get; }

@@ -88,10 +88,18 @@ internal static class FilterEffectStageFallbackExecutor
             try
             {
                 inputTarget.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
+                (ITexture2D Texture, ShaderImageFrame Frame)? sceneDepth = null;
+                if (description.UsesSceneDepth && GraphicsContextFactory.SharedContext is { } gfx)
+                {
+                    ITexture2D zeroDepth = DepthTransformPasses.GetFallbackZeroDepth(gfx);
+                    sceneDepth = (zeroDepth, new ShaderImageFrame(
+                        sourceBounds, input.Placement.RasterBounds, new PixelSize(1, 1), 1f));
+                }
                 ShaderGraphExecutor.Execute(description, texture,
                     new(sourceBounds, input.Placement.RasterBounds, input.Placement.DeviceBounds.Size, input.Placement.Scale.Value, referenceBounds),
                     outputTarget.Texture ?? throw new NotSupportedException("The shader graph output requires a backend texture."),
-                    output.Placement.Scale.Value, input.Allocation.DeviceGridOffset, acquireProgram, part, settings.ShaderGraphImages);
+                    output.Placement.Scale.Value, input.Allocation.DeviceGridOffset, acquireProgram, part, settings.ShaderGraphImages,
+                    sceneDepth: sceneDepth);
                 description.ExecutionObserver?.Invoke(null);
                 EffectTarget result = output;
                 output = null;

@@ -242,6 +242,7 @@ internal static class LibraryRegistrar
                     .AddFilterEffect<ChromaKey>(GraphicsStrings.ChromaKey, GraphicsStrings.ChromaKey_LibraryDescription)
                     .AddFilterEffect<ColorKey>(GraphicsStrings.ColorKey, GraphicsStrings.ColorKey_LibraryDescription)
                     .AddFilterEffect<LumaKey>(GraphicsStrings.LumaKey, GraphicsStrings.LumaKey_LibraryDescription)
+                    .AddFilterEffect<DepthMask>(GraphicsStrings.DepthMask, GraphicsStrings.DepthMask_LibraryDescription)
                 )
                 .AddGroup(GraphicsStrings.FilterEffectCategory_TransformAndDistort, null,
                     KnownLibraryGroupIds.FilterEffectTransformAndDistort, group => group

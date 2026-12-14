@@ -195,6 +195,7 @@ internal sealed partial class RenderRequestExecutor
             request.Roots,
             request.MaterializationDemands,
             request.PreviewDropEligibleMaterializations,
+            request.DepthRequiredFragments,
             request.CacheResolution,
             _targets,
             programCaches,

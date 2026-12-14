@@ -335,6 +335,7 @@ internal sealed partial class RenderRequestExecutor
         private readonly RenderCacheResolution _cacheResolution;
         private readonly IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> _materializationDemands;
         private readonly IReadOnlySet<RenderFragmentReference> _previewDropEligibleMaterializations;
+        private readonly IReadOnlySet<RenderFragmentReference> _depthRequiredFragments;
         private readonly RenderTargetLeaseSession _targets;
         private readonly RenderCacheDeviceContextIdentity _programCacheContext;
         private readonly RenderProgramCaches _programCaches;
@@ -377,6 +378,7 @@ internal sealed partial class RenderRequestExecutor
             ImmutableArray<RenderFragmentReference> roots,
             IReadOnlyDictionary<RenderFragmentReference, EffectiveScale> materializationDemands,
             IReadOnlySet<RenderFragmentReference> previewDropEligibleMaterializations,
+            IReadOnlySet<RenderFragmentReference> depthRequiredFragments,
             RenderCacheResolution cacheResolution,
             RenderTargetLeaseSession targets,
             RenderProgramCaches programCaches,
@@ -397,6 +399,8 @@ internal sealed partial class RenderRequestExecutor
                 ?? throw new ArgumentNullException(nameof(materializationDemands));
             _previewDropEligibleMaterializations = previewDropEligibleMaterializations
                 ?? throw new ArgumentNullException(nameof(previewDropEligibleMaterializations));
+            _depthRequiredFragments = depthRequiredFragments
+                ?? throw new ArgumentNullException(nameof(depthRequiredFragments));
             _targets = targets;
             _programCacheContext = targets.ProgramCacheDeviceContextIdentity;
             _programCaches = programCaches;
@@ -758,15 +762,50 @@ internal sealed partial class RenderRequestExecutor
         {
             float opacity = ((OpacityRenderFragmentPayload)fragment.Payload!).Opacity;
             RenderFragmentReference child = fragment.Inputs.Single();
-            using (destination.CanUseDirectOpacity
-                   && !fragment.HasTargetEffects
-                   && CanReplayWithDirectOpacity(child)
-                ? destination.PushDirectOpacity(opacity)
-                : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment)))
+            Action<MaterializedRenderValue, ImmediateCanvas>? savedCollector = _activeLayerDepthCollector;
+            Action? savedClear = _activeLayerDepthClear;
+            float savedOpacity = _activeLayerOpacity;
+            bool useDirectOpacity = destination.CanUseDirectOpacity
+                && !fragment.HasTargetEffects
+                && CanReplayWithDirectOpacity(child);
+            bool createsIsolatedLayer = !useDirectOpacity && !(destination.Opacity == 1f && opacity == 1f);
+            if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
             {
-                Replay(child, destination, callerScale);
+                _activeLayerOpacity = savedOpacity * Math.Clamp(opacity, 0f, 1f);
+                if (_activeLayerOpacity <= 1e-4f)
+                {
+                    _activeLayerDepthCollector = null;
+                    _activeLayerDepthClear = null;
+                }
+                else if (createsIsolatedLayer)
+                {
+                    // Inside an isolated SaveLayer, a nested BlendMode.Src only clears the inner SaveLayer, not the outer layer.
+                    _activeLayerDepthClear = null;
+                }
+            }
+            try
+            {
+                using (useDirectOpacity
+                    ? destination.PushDirectOpacity(opacity)
+                    : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment)))
+                {
+                    Replay(child, destination, callerScale);
+                }
+            }
+            finally
+            {
+                _activeLayerDepthCollector = savedCollector;
+                _activeLayerDepthClear = savedClear;
+                _activeLayerOpacity = savedOpacity;
             }
         }
+
+        private SKCanvas? _activeLayerDepthCanvas;
+        private Action<MaterializedRenderValue, ImmediateCanvas>? _activeLayerDepthCollector;
+        private Action? _activeLayerDepthClear;
+        private float _activeLayerOpacity = 1f;
+        private bool _activeLayerAllowsDepthlessCoverage = true;
+        private bool _activeLayerDstOver;
 
         private void ReplayBlend(
             RenderFragmentReference fragment,
@@ -776,6 +815,10 @@ internal sealed partial class RenderRequestExecutor
             BlendMode blendMode =
                 ((BlendRenderFragmentPayload)fragment.Payload!).BlendMode;
             RenderFragmentReference child = fragment.Inputs.Single();
+            Action<MaterializedRenderValue, ImmediateCanvas>? savedCollector = _activeLayerDepthCollector;
+            Action? savedClear = _activeLayerDepthClear;
+            bool savedAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
+            bool savedDstOver = _activeLayerDstOver;
             // DstOut leaves the destination unchanged for a transparent source,
             // so a replay-safe source can erase directly without a coverage-changing
             // intermediate layer. Any other non-destructive mode can also draw directly
@@ -787,15 +830,52 @@ internal sealed partial class RenderRequestExecutor
                     && destination.CanUseDirectBlendMode
                     && !child.HasTargetEffects
                     && CanReplayWithDirectOpacity(child));
-            using (useDirect
-                ? destination.PushDirectBlendMode(blendMode)
-                : destination.PushBlendMode(
-                    blendMode,
-                    BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
-                        ? null
-                        : ResolveSaveLayerBounds(fragment)))
+            if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
             {
-                Replay(child, destination, callerScale);
+                if (blendMode == BlendMode.Src)
+                {
+                    _activeLayerDepthClear?.Invoke();
+                }
+                else if (blendMode == BlendMode.Dst)
+                {
+                    _activeLayerDepthCollector = null;
+                    _activeLayerDepthClear = null;
+                }
+                else if (blendMode == BlendMode.DstOver)
+                {
+                    _activeLayerDstOver = true;
+                    _activeLayerAllowsDepthlessCoverage = false;
+                }
+                else if (blendMode != BlendMode.SrcOver)
+                {
+                    _activeLayerAllowsDepthlessCoverage = false;
+                }
+
+                if (!useDirect && blendMode != BlendMode.Src)
+                {
+                    _activeLayerDepthClear = null;
+                }
+            }
+
+            try
+            {
+                using (useDirect
+                    ? destination.PushDirectBlendMode(blendMode)
+                    : destination.PushBlendMode(
+                        blendMode,
+                        BlendModeRenderNode.RequiresFullTargetRegion(blendMode)
+                            ? null
+                            : ResolveSaveLayerBounds(fragment)))
+                {
+                    Replay(child, destination, callerScale);
+                }
+            }
+            finally
+            {
+                _activeLayerDepthCollector = savedCollector;
+                _activeLayerDepthClear = savedClear;
+                _activeLayerAllowsDepthlessCoverage = savedAllowsDepthless;
+                _activeLayerDstOver = savedDstOver;
             }
         }
 
@@ -1003,6 +1083,32 @@ internal sealed partial class RenderRequestExecutor
 
         public TextPartTag? TextPart { get; set; }
 
+        public RenderDepthSnapshot? Depth { get; private set; }
+
+        /// <summary>Takes ownership of <paramref name="depth"/> (disposing any prior depth on this value).</summary>
+        public void SetDepth(RenderDepthSnapshot? depth)
+        {
+            if (ReferenceEquals(Depth, depth))
+                return;
+
+            Depth?.Dispose();
+            Depth = depth;
+        }
+
+        /// <summary>Attaches a ref-counted handle sharing <paramref name="depth"/>.</summary>
+        public void AttachDepthCopy(RenderDepthSnapshot? depth)
+        {
+            SetDepth(depth?.AddRef());
+        }
+
+        /// <summary>Detaches and returns the depth snapshot, transferring ownership to the caller.</summary>
+        public RenderDepthSnapshot? DetachDepth()
+        {
+            RenderDepthSnapshot? depth = Depth;
+            Depth = null;
+            return depth;
+        }
+
         public EffectiveScale EffectiveScale { get; }
 
         public PixelRect DeviceBounds { get; }
@@ -1047,6 +1153,8 @@ internal sealed partial class RenderRequestExecutor
 
         public void Dispose()
         {
+            Depth?.Dispose();
+            Depth = null;
             if (_effectTargetLease is not null)
                 _effectTargetLease.Dispose();
             else if (_lease is not null)

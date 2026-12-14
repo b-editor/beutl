@@ -86,21 +86,33 @@ internal sealed partial class RenderRequestExecutor
         }
 
         var transferredTargets = new List<RenderTarget>();
+        var transferredDepths = new List<RenderDepthSnapshot>();
         var publications = new List<RenderNodeCachePublication>();
         IReadOnlyList<Exception> replacedStorageCleanupFailures;
         try
         {
             foreach (RenderRequestExecutionState state in frames)
-                state.AppendCachePublications(publications, transferredTargets);
+                state.AppendCachePublications(publications, transferredTargets, transferredDepths);
             // Transfer only detaches targets from the renderer pool. No cache is observable until this
             // batch reaches PublishAtomically's validated reference-assignment commit point. If preparation
-            // fails, the catch below disposes every detached target and leaves every node cache unchanged.
+            // fails, the catch below disposes every detached target and depth snapshot and leaves every node cache unchanged.
             replacedStorageCleanupFailures = RenderNodeCache.PublishAtomically(publications);
         }
         catch (Exception ex)
         {
             ExceptionDispatchInfo primary = ExceptionDispatchInfo.Capture(ex);
             var cleanupFailures = new List<Exception>();
+            for (int index = transferredDepths.Count - 1; index >= 0; index--)
+            {
+                try
+                {
+                    transferredDepths[index].Dispose();
+                }
+                catch (Exception cleanupFailure)
+                {
+                    cleanupFailures.Add(cleanupFailure);
+                }
+            }
             for (int index = transferredTargets.Count - 1; index >= 0; index--)
             {
                 try
@@ -115,6 +127,7 @@ internal sealed partial class RenderRequestExecutor
             throw new FamilyCachePublicationException(primary, cleanupFailures);
         }
 
+        transferredDepths.Clear();
         transferredTargets.Clear();
         foreach (RenderRequestExecutionState state in frames)
             state.AcceptCacheCaptures();

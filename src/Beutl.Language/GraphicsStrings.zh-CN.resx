@@ -3020,4 +3020,109 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>弹跳 · 缓入缓出</value>
   </data>
+  <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
+    <value>景深</value>
+  </data>
+  <data name="PerspectiveCamera_FocusMode" xml:space="preserve">
+    <value>对焦模式</value>
+  </data>
+  <data name="CameraFocusMode_Target" xml:space="preserve">
+    <value>目标</value>
+  </data>
+  <data name="CameraFocusMode_Distance" xml:space="preserve">
+    <value>距离</value>
+  </data>
+  <data name="PerspectiveCamera_FocusDistance" xml:space="preserve">
+    <value>对焦距离</value>
+  </data>
+  <data name="PerspectiveCamera_FocusRange" xml:space="preserve">
+    <value>对焦范围</value>
+  </data>
+  <data name="PerspectiveCamera_BlurRadius" xml:space="preserve">
+    <value>模糊半径</value>
+  </data>
+  <data name="Bokeh_DepthOfField" xml:space="preserve">
+    <value>景深</value>
+  </data>
+  <data name="Bokeh_DepthMode" xml:space="preserve">
+    <value>深度模式</value>
+  </data>
+  <data name="BokehDepthMode_Off" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="BokehDepthMode_SceneDepth" xml:space="preserve">
+    <value>3D 场景深度</value>
+  </data>
+  <data name="Bokeh_FocusMode" xml:space="preserve">
+    <value>对焦模式</value>
+  </data>
+  <data name="BokehFocusMode_Camera" xml:space="preserve">
+    <value>相机</value>
+  </data>
+  <data name="BokehFocusMode_Manual" xml:space="preserve">
+    <value>手动</value>
+  </data>
+  <data name="Bloom_Depth" xml:space="preserve">
+    <value>深度</value>
+  </data>
+  <data name="Bloom_UseDepth" xml:space="preserve">
+    <value>使用深度</value>
+  </data>
+  <data name="Bloom_DepthNear" xml:space="preserve">
+    <value>近距离</value>
+  </data>
+  <data name="Bloom_DepthFar" xml:space="preserve">
+    <value>远距离</value>
+  </data>
+  <data name="Bloom_DepthFalloff" xml:space="preserve">
+    <value>深度衰减</value>
+  </data>
+  <data name="Bloom_InvertDepth" xml:space="preserve">
+    <value>反转深度</value>
+  </data>
+  <data name="DepthMask" xml:space="preserve">
+    <value>深度遮罩</value>
+  </data>
+  <data name="DepthMask_LibraryDescription" xml:space="preserve">
+    <value>根据相机距离遮罩 3D 场景或输出归一化深度图。</value>
+  </data>
+  <data name="DepthMask_NearDistance" xml:space="preserve">
+    <value>近距离</value>
+  </data>
+  <data name="DepthMask_FarDistance" xml:space="preserve">
+    <value>远距离</value>
+  </data>
+  <data name="DepthMask_Feather" xml:space="preserve">
+    <value>羽化</value>
+  </data>
+  <data name="DepthMask_Invert" xml:space="preserve">
+    <value>反转</value>
+  </data>
+  <data name="DepthMask_OutputMode" xml:space="preserve">
+    <value>输出模式</value>
+  </data>
+  <data name="DepthMaskOutputMode_Mask" xml:space="preserve">
+    <value>遮罩</value>
+  </data>
+  <data name="DepthMaskOutputMode_DepthMap" xml:space="preserve">
+    <value>深度图</value>
+  </data>
+  <data name="DisplacementMapEffect_MapSource" xml:space="preserve">
+    <value>贴图来源</value>
+  </data>
+  <data name="DisplacementMapSource_Brush" xml:space="preserve">
+    <value>画笔</value>
+  </data>
+  <data name="DisplacementMapSource_SceneDepth" xml:space="preserve">
+    <value>3D 场景深度</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthNear" xml:space="preserve">
+    <value>近深度</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthFar" xml:space="preserve">
+    <value>远深度</value>
+  </data>
+  <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
+    <value>反转深度</value>
+  </data>
 </root>

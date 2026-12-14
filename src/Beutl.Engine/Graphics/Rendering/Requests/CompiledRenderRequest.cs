@@ -14,7 +14,8 @@ internal sealed class CompiledRenderRequest : IDisposable
         TargetDependencyPlan targetDependencies,
         RenderCacheResolution cacheResolution,
         ExecutionIslandPlan executionPlan,
-        ImmutableArray<CompiledRenderRequest> nestedRequests)
+        ImmutableArray<CompiledRenderRequest> nestedRequests,
+        IReadOnlySet<RenderFragmentReference>? depthRequiredFragments = null)
     {
         Request = request ?? throw new ArgumentNullException(nameof(request));
         Graph = graph ?? throw new ArgumentNullException(nameof(graph));
@@ -31,7 +32,11 @@ internal sealed class CompiledRenderRequest : IDisposable
         CacheResolution = cacheResolution ?? throw new ArgumentNullException(nameof(cacheResolution));
         ExecutionPlan = executionPlan ?? throw new ArgumentNullException(nameof(executionPlan));
         NestedRequests = nestedRequests;
+        DepthRequiredFragments = depthRequiredFragments ?? s_emptyDepthRequired;
     }
+
+    private static readonly IReadOnlySet<RenderFragmentReference> s_emptyDepthRequired =
+        new HashSet<RenderFragmentReference>(ReferenceEqualityComparer.Instance);
 
     public RenderRequest Request { get; }
 
@@ -56,6 +61,8 @@ internal sealed class CompiledRenderRequest : IDisposable
     public RenderCacheResolution CacheResolution { get; }
 
     public ExecutionIslandPlan ExecutionPlan { get; }
+
+    public IReadOnlySet<RenderFragmentReference> DepthRequiredFragments { get; }
 
     public ImmutableArray<CompiledRenderRequest> NestedRequests { get; private set; }
 
