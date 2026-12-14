@@ -300,4 +300,41 @@ public sealed class AgentRowsTests
             window.Close();
         }
     }
+
+    // Without a timeline above it there is no list to hand a leaving row to: with motion reduced it
+    // is still gone at once, leaving the rows that stay where they are.
+    [AvaloniaTest]
+    public void ARowRemovedWithoutATimelineGoesAtOnceWhileMotionIsReduced()
+    {
+        var configuration = new GlobalConfiguration();
+        configuration.ViewConfig.ReduceMotion.Value = true;
+        var gone = new Item(20, 0);
+        var kept = new Item(20, 0);
+        ObservableCollection<object> items = [gone, kept];
+        var rows = new AgentRows { ItemsSource = items };
+        var window = new Window { Content = rows, Width = 200, Height = 600 };
+        window.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
+        ControlConfiguration.SetConfiguration(window, configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+            Assert.That(rows.Children, Has.Count.EqualTo(2));
+
+            items.Remove(gone);
+            clock.Advance(TimeSpan.FromMilliseconds(50));
+
+            AgentRow left = rows.Children.Cast<AgentRow>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(ReferenceEquals(left.DataContext, kept), Is.True);
+                Assert.That(left.Opacity, Is.EqualTo(1d));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }
