@@ -268,7 +268,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 
         if (change.Property == ValueProperty)
         {
-            ObserveSpring(Value as SpringEasing);
+            ObserveSpring(VisualRoot is not null ? Value as SpringEasing : null);
         }
 
         if (change.Property == ValueProperty || change.Property == IsReadOnlyProperty)
