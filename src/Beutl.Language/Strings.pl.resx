@@ -5034,4 +5034,7 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Zaktualizuj Git LFS do wersji 3.5 lub nowszej, aby bezpiecznie wyczyścić jego pamięć podręczną.</value>
   </data>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Kolor akcentu</value>
+  </data>
 </root>

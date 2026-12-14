@@ -5034,4 +5034,7 @@ khi bật ghi lịch sử.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Hãy cập nhật Git LFS lên phiên bản 3.5 trở lên để dọn dẹp bộ nhớ đệm an toàn.</value>
   </data>
+  <data name="ElementAccentColor" xml:space="preserve">
+    <value>Màu nhấn</value>
+  </data>
 </root>

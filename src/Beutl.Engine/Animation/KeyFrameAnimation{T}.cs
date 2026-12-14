@@ -1,7 +1,9 @@
 ﻿using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
+using Beutl.Language;
 using Beutl.Serialization;
 using Beutl.Validation;
 
@@ -27,6 +29,7 @@ public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IP
 
     public string ExpressionString => "[KeyFrames]";
 
+    [Display(Name = nameof(Strings.UseGlobalClock), ResourceType = typeof(Strings))]
     public IProperty<bool> UseGlobalClock { get; } = Property.CreateValue(false);
 
     // Serialize and Deserialize write and read the key frames themselves.
