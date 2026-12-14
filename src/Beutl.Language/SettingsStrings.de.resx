@@ -1153,4 +1153,7 @@
     <value>v{0} · Update erforderlich (v{1} oder neuer)
 {2}</value>
   </data>
+  <data name="Language_RestartMessage" xml:space="preserve">
+    <value>Beutl neu starten, um {0} anzuwenden?</value>
+  </data>
 </root>

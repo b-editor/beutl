@@ -22,12 +22,21 @@ internal sealed partial class AppRuntime
     private Action? _updateOnQuit;
     // 1 while a restart's close is in flight or accepted, so the package hand-off carries the restart on.
     private int _restartRequested;
+    // 1 when a restart should relaunch Beutl directly if no package changes wait to be applied.
+    private int _relaunchDirectly;
 
     // Whether the package hand-off carries a restart on.
     public bool IsRestartRequested
     {
         get => Volatile.Read(ref _restartRequested) != 0;
         private set => Volatile.Write(ref _restartRequested, value ? 1 : 0);
+    }
+
+    // Whether a restart with no queued package changes relaunches Beutl directly.
+    public bool IsDirectRelaunchRequested
+    {
+        get => Volatile.Read(ref _relaunchDirectly) != 0;
+        private set => Volatile.Write(ref _relaunchDirectly, value ? 1 : 0);
     }
 
     // Every window has closed and drained, and the process can go.
@@ -198,7 +207,7 @@ internal sealed partial class AppRuntime
     private void PerformShutdownHandoff(BeutlApiApplication clients)
     {
         PackageChangesQueue queue = clients.GetResource<PackageChangesQueue>();
-        if (CreateHandoffStartInfo(queue, IsRestartRequested, SessionId) is { } startInfo)
+        if (CreateHandoffStartInfo(queue, IsRestartRequested, SessionId, IsDirectRelaunchRequested) is { } startInfo)
         {
             using Process? _ = Process.Start(startInfo);
         }
@@ -207,15 +216,34 @@ internal sealed partial class AppRuntime
     // What Beutl starts on its way out: the package tools when changes wait for them or Beutl is restarting,
     // or nothing. A restart always goes through them, even with nothing to apply: they wait for this process
     // to exit, so the next Beutl never starts beside it.
-    public static ProcessStartInfo? CreateHandoffStartInfo(PackageChangesQueue queue, bool restart, string sessionId)
+    public static ProcessStartInfo? CreateHandoffStartInfo(
+        PackageChangesQueue queue,
+        bool restart,
+        string sessionId,
+        bool relaunchDirectly = false,
+        int? processId = null)
     {
-        if (!restart && !queue.GetInstalls().Any() && !queue.GetUninstalls().Any())
+        bool hasPackageChanges = queue.GetInstalls().Any() || queue.GetUninstalls().Any();
+        if (!restart && !hasPackageChanges)
         {
             return null;
         }
 
         // PackageTools.UI reads the changes from the queue's file, and from arguments when the last save failed.
         ProcessStartInfo startInfo = DotNetProcess.CreateBesideApplication("Beutl.PackageTools.UI");
+
+        // When restarting with nothing to apply (for example after a language change), wait for this process
+        // to exit and start Beutl directly without opening the package tools window.
+        if (restart && relaunchDirectly && !hasPackageChanges)
+        {
+            startInfo.ArgumentList.AddRange([
+                "--relaunch",
+                "--wait-pid",
+                (processId ?? Environment.ProcessId).ToString(CultureInfo.InvariantCulture)
+            ]);
+            return startInfo;
+        }
+
         startInfo.ArgumentList.AddRange(queue.GetUnsavedArguments());
         startInfo.ArgumentList.AddRange(["--session-id", sessionId]);
 

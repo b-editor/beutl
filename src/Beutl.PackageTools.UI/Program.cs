@@ -12,6 +12,9 @@ internal class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (RelaunchMode.TryRun(args))
+            return;
+
         string? GetSessionId()
         {
             int idx = Array.IndexOf(args, "--session-id");

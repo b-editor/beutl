@@ -173,8 +173,12 @@ public sealed class SettingsDialogViewModel : IDisposable
             GlobalConfiguration configuration = _settingsSync.EditedConfiguration;
             // What is about this PC is neither run nor shown for another environment.
             bool thisPC = !_settingsSync.IsEditingOtherEnvironment;
+            AppRuntime? runtime = thisPC ? owner._services.GetService<AppRuntime>() : null;
             Configuration = configuration;
-            View = Page(() => new ViewSettingsPageViewModel(configuration.ViewConfig));
+            View = Page(() => new ViewSettingsPageViewModel(
+                configuration.ViewConfig,
+                runtime is not null ? runtime.RelaunchAsync : null,
+                promptsRestartOnLanguageChange: runtime is not null));
             Editor = Page(() => new EditorSettingsPageViewModel(configuration));
             Preview = Page(() => new PreviewSettingsPageViewModel(configuration.EditorConfig) { ShowsReportedDisplay = thisPC });
             Performance = Page(() => new PerformanceSettingsPageViewModel(configuration));

@@ -1315,4 +1315,7 @@
   <data name="AiAgents_RuntimeOutdated" xml:space="preserve">
     <value>v{0} · 更新が必要（v{1} 以降）&#10;{2}</value>
   </data>
+  <data name="Language_RestartMessage" xml:space="preserve">
+    <value>{0}で再起動しますか？</value>
+  </data>
 </root>

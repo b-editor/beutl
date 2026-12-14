@@ -4,20 +4,33 @@ using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Controls.Navigation;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Logging;
 using FluentAvalonia.Styling;
+using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
 
 public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
 {
+    private readonly ILogger _logger = Log.CreateLogger<ViewSettingsPageViewModel>();
     private readonly ViewConfig _config;
+    private readonly Func<Task<bool>>? _restartApp;
+    private readonly bool _promptsRestartOnLanguageChange;
     private readonly CompositeDisposable _disposables = [];
+    private bool _isRestarting;
     private bool _disposed;
 
-    public ViewSettingsPageViewModel(ViewConfig configuration)
+    public ViewSettingsPageViewModel(
+        ViewConfig configuration,
+        Func<Task<bool>>? restartApp = null,
+        bool promptsRestartOnLanguageChange = false,
+        CultureInfo? runningCulture = null)
     {
         _config = configuration;
+        _restartApp = restartApp;
+        _promptsRestartOnLanguageChange = promptsRestartOnLanguageChange;
+        RunningCulture = runningCulture ?? CultureInfo.CurrentUICulture;
 
         // Created before the first refresh: RefreshAvailableThemes restores the selection through it.
         SelectedThemeDescriptor = new ReactiveProperty<ThemeDescriptor?>(ThemeRegistry.Resolve(_config.Theme.Value))
@@ -52,7 +65,15 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
         // onto the neutral "es" entry or the box renders with nothing selected. Only an edit writes the
         // setting, so that display-only mapping is not written back as if the user had chosen it.
         SelectedLanguage = SettingBinding.Bind(
-            _config.UICulture, x => LocalizeService.Instance.ResolveSupportedCulture(x) ?? x, x => x, _disposables);
+            _config.UICulture, ResolveSupportedCulture, x => x, _disposables);
+
+        IsLanguageRestartPromptVisible = new ReactiveProperty<bool>(false).DisposeWith(_disposables);
+        LanguageRestartMessage = new ReactiveProperty<string>(string.Empty).DisposeWith(_disposables);
+        LanguageRestartButtonText = new ReactiveProperty<string>(string.Empty).DisposeWith(_disposables);
+
+        _config.UICulture.GetObservable()
+            .Subscribe(UpdateLanguageRestartPrompt)
+            .DisposeWith(_disposables);
 
         UseNativeContextMenus = SettingBinding.Bind(_config.UseNativeContextMenus, _disposables);
         ReduceMotion = SettingBinding.Bind(_config.ReduceMotion, _disposables);
@@ -118,6 +139,17 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
     public ReactiveProperty<CultureInfo> SelectedLanguage { get; }
 
     public IEnumerable<CultureInfo> Cultures { get; } = LocalizeService.Instance.SupportedCultures();
+
+    public ReactiveProperty<bool> IsLanguageRestartPromptVisible { get; }
+
+    public ReactiveProperty<string> LanguageRestartMessage { get; }
+
+    public ReactiveProperty<string> LanguageRestartButtonText { get; }
+
+    internal CultureInfo RunningCulture { get; }
+
+    // Called right before restarting so the settings window can close first.
+    internal Action? BeforeRestart { get; set; }
 
     public ReactiveProperty<bool> UseNativeContextMenus { get; }
 
@@ -224,6 +256,68 @@ public sealed class ViewSettingsPageViewModel : PageContext, IDisposable
         viewConfig.UseCustomAccentColor.Value = color.HasValue;
         viewConfig.CustomAccentColor.Value = color?.ToString();
     }
+
+    public async Task RestartForLanguageAsync()
+    {
+        if (_disposed || _isRestarting || _restartApp is not { } restart)
+            return;
+
+        _isRestarting = true;
+        try
+        {
+            BeforeRestart?.Invoke();
+            await restart();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to restart Beutl after language change.");
+        }
+        finally
+        {
+            _isRestarting = false;
+        }
+    }
+
+    private void UpdateLanguageRestartPrompt(CultureInfo? culture)
+    {
+        if (!_promptsRestartOnLanguageChange || _restartApp is null || culture is null)
+        {
+            IsLanguageRestartPromptVisible.Value = false;
+            return;
+        }
+
+        CultureInfo resolved = ResolveSupportedCulture(culture);
+        if (resolved.Equals(ResolveSupportedCulture(RunningCulture)))
+        {
+            IsLanguageRestartPromptVisible.Value = false;
+            return;
+        }
+
+        (string messageFormat, string restartText) = ReadInCulture(
+            resolved,
+            static () => (SettingsStrings.Language_RestartMessage, Strings.Restart));
+
+        LanguageRestartMessage.Value = string.Format(resolved, messageFormat, resolved.NativeName);
+        LanguageRestartButtonText.Value = restartText;
+        IsLanguageRestartPromptVisible.Value = true;
+    }
+
+    private static T ReadInCulture<T>(CultureInfo culture, Func<T> read)
+    {
+        CultureInfo previousCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = culture;
+            return read();
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
+    }
+
+    private static CultureInfo ResolveSupportedCulture(CultureInfo culture)
+        => LocalizeService.Instance.ResolveSupportedCulture(culture) ?? culture;
 
     public void Dispose()
     {

@@ -31,9 +31,16 @@ internal sealed partial class AppRuntime
     // Quits as Exit does. The package tools then apply the scheduled changes without waiting for Start
     // and offer to start Beutl when they finish.
     // False when the close was refused: Beutl keeps running, and quitting later does not restart it.
-    public async Task<bool> RestartAsync()
+    public Task<bool> RestartAsync() => RestartCoreAsync(relaunchDirectly: false);
+
+    // Quits as Exit does and starts Beutl again directly when no package changes wait to be applied.
+    // False when the close was refused: Beutl keeps running, and quitting later does not restart it.
+    public Task<bool> RelaunchAsync() => RestartCoreAsync(relaunchDirectly: true);
+
+    private async Task<bool> RestartCoreAsync(bool relaunchDirectly)
     {
         IsRestartRequested = true;
+        IsDirectRelaunchRequested = relaunchDirectly;
         bool accepted = false;
         try
         {
@@ -42,7 +49,10 @@ internal sealed partial class AppRuntime
         finally
         {
             if (!accepted)
+            {
                 IsRestartRequested = false;
+                IsDirectRelaunchRequested = false;
+            }
         }
 
         if (!accepted)
