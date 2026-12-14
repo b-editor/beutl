@@ -24,21 +24,27 @@ internal sealed partial class RenderRequestExecutor
                 && fragment.Bounds.Width > 0
                 && fragment.Bounds.Height > 0)
             {
-                // Materialize the masked result so depth collection sees the exact post-mask alpha coverage.
-                IReadOnlyList<MaterializedRenderValue> maskedValues = MaterializeOpacityComposite(
-                    fragment,
-                    destination,
-                    fragment.EffectiveScale.IsUnbounded ? callerScale : null);
-                try
+                Rect targetBounds = ResolveDepthMaskedTargetBounds(fragment, destination);
+                if (targetBounds.Width > 0 && targetBounds.Height > 0)
                 {
-                    DrawValues(maskedValues, destination);
+                    // Materialize the masked result so depth collection sees the exact post-mask alpha coverage,
+                    // sized to the region required by the destination while keeping payload.BrushBounds intact.
+                    IReadOnlyList<MaterializedRenderValue> maskedValues = MaterializeOpacityComposite(
+                        fragment,
+                        destination,
+                        fragment.EffectiveScale.IsUnbounded ? callerScale : null,
+                        targetBounds);
+                    try
+                    {
+                        DrawValues(maskedValues, destination);
+                    }
+                    finally
+                    {
+                        foreach (MaterializedRenderValue masked in maskedValues)
+                            ReleaseUnpublished(masked);
+                    }
+                    return;
                 }
-                finally
-                {
-                    foreach (MaterializedRenderValue masked in maskedValues)
-                        ReleaseUnpublished(masked);
-                }
-                return;
             }
 
             var payload = (OpacityMaskRenderFragmentPayload)fragment.Payload!;
@@ -62,10 +68,33 @@ internal sealed partial class RenderRequestExecutor
             }
         }
 
+        private Rect ResolveDepthMaskedTargetBounds(
+            RenderFragmentReference fragment,
+            ImmediateCanvas destination)
+        {
+            Rect bounds = fragment.Bounds;
+            Rect required = ResolveFragmentRequirement(fragment, fragment.Bounds);
+            if (RenderRectValidation.IsFiniteNonNegative(required) && required.Width > 0 && required.Height > 0)
+            {
+                bounds = bounds.Intersect(required);
+            }
+
+            SKRect localClip = destination.Canvas.LocalClipBounds;
+            if (localClip is { Width: > 0, Height: > 0 }
+                && float.IsFinite(localClip.Left) && float.IsFinite(localClip.Top)
+                && float.IsFinite(localClip.Right) && float.IsFinite(localClip.Bottom))
+            {
+                bounds = bounds.Intersect(new Rect(localClip.Left, localClip.Top, localClip.Width, localClip.Height));
+            }
+
+            return bounds;
+        }
+
         private IReadOnlyList<MaterializedRenderValue> MaterializeOpacityComposite(
             RenderFragmentReference fragment,
             ImmediateCanvas currentTarget,
-            EffectiveScale? requestedScale)
+            EffectiveScale? requestedScale,
+            Rect? targetBoundsOverride = null)
         {
             if (fragment.Inputs.Length != 1)
             {
@@ -73,14 +102,15 @@ internal sealed partial class RenderRequestExecutor
                     ? "An opacity mask requires exactly one input."
                     : "An opacity fragment requires exactly one input.");
             }
-            if (fragment.Bounds.Width == 0 || fragment.Bounds.Height == 0)
+            Rect compositeBounds = targetBoundsOverride ?? fragment.Bounds;
+            if (compositeBounds.Width <= 0 || compositeBounds.Height <= 0)
             {
                 CompleteFragmentUse(fragment.Inputs[0]);
                 return [];
             }
 
             EffectiveScale scale = ClampToActiveDeviceGrid(
-                fragment.Bounds,
+                compositeBounds,
                 requestedScale ?? ResolveConcreteScale(fragment));
             RenderFragmentReference input = fragment.Inputs[0];
             IReadOnlyList<MaterializedRenderValue> values = Materialize(
@@ -90,7 +120,7 @@ internal sealed partial class RenderRequestExecutor
             try
             {
                 MaterializedRenderValue value = CreateOwnedValue(
-                    fragment.Bounds,
+                    compositeBounds,
                     scale,
                     allowPreviewDrop: _previewDropEligibleMaterializations.Contains(fragment));
                 // The composite occupies one animation slot, including when only one glyph remains visible.

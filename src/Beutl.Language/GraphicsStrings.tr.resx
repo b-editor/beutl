@@ -3020,4 +3020,109 @@
   <data name="BounceEaseInOut" xml:space="preserve">
     <value>Bounce · Yumuşak giriş-çıkış</value>
   </data>
+  <data name="PerspectiveCamera_DepthOfField" xml:space="preserve">
+    <value>Alan derinliği</value>
+  </data>
+  <data name="PerspectiveCamera_FocusMode" xml:space="preserve">
+    <value>Odak modu</value>
+  </data>
+  <data name="CameraFocusMode_Target" xml:space="preserve">
+    <value>Hedef</value>
+  </data>
+  <data name="CameraFocusMode_Distance" xml:space="preserve">
+    <value>Mesafe</value>
+  </data>
+  <data name="PerspectiveCamera_FocusDistance" xml:space="preserve">
+    <value>Odak mesafesi</value>
+  </data>
+  <data name="PerspectiveCamera_FocusRange" xml:space="preserve">
+    <value>Odak aralığı</value>
+  </data>
+  <data name="PerspectiveCamera_BlurRadius" xml:space="preserve">
+    <value>Bulanıklık yarıçapı</value>
+  </data>
+  <data name="Bokeh_DepthOfField" xml:space="preserve">
+    <value>Alan derinliği</value>
+  </data>
+  <data name="Bokeh_DepthMode" xml:space="preserve">
+    <value>Derinlik modu</value>
+  </data>
+  <data name="BokehDepthMode_Off" xml:space="preserve">
+    <value>Kapalı</value>
+  </data>
+  <data name="BokehDepthMode_SceneDepth" xml:space="preserve">
+    <value>3B sahne derinliği</value>
+  </data>
+  <data name="Bokeh_FocusMode" xml:space="preserve">
+    <value>Odak modu</value>
+  </data>
+  <data name="BokehFocusMode_Camera" xml:space="preserve">
+    <value>Kamera</value>
+  </data>
+  <data name="BokehFocusMode_Manual" xml:space="preserve">
+    <value>Manuel</value>
+  </data>
+  <data name="Bloom_Depth" xml:space="preserve">
+    <value>Derinlik</value>
+  </data>
+  <data name="Bloom_UseDepth" xml:space="preserve">
+    <value>Derinlik kullan</value>
+  </data>
+  <data name="Bloom_DepthNear" xml:space="preserve">
+    <value>Yakın mesafe</value>
+  </data>
+  <data name="Bloom_DepthFar" xml:space="preserve">
+    <value>Uzak mesafe</value>
+  </data>
+  <data name="Bloom_DepthFalloff" xml:space="preserve">
+    <value>Derinlik azalması</value>
+  </data>
+  <data name="Bloom_InvertDepth" xml:space="preserve">
+    <value>Derinliği ters çevir</value>
+  </data>
+  <data name="DepthMask" xml:space="preserve">
+    <value>Derinlik maskesi</value>
+  </data>
+  <data name="DepthMask_LibraryDescription" xml:space="preserve">
+    <value>Bir 3B sahneyi kamera mesafesine göre maskeler veya normalleştirilmiş derinlik haritası üretir.</value>
+  </data>
+  <data name="DepthMask_NearDistance" xml:space="preserve">
+    <value>Yakın mesafe</value>
+  </data>
+  <data name="DepthMask_FarDistance" xml:space="preserve">
+    <value>Uzak mesafe</value>
+  </data>
+  <data name="DepthMask_Feather" xml:space="preserve">
+    <value>Yumuşatma</value>
+  </data>
+  <data name="DepthMask_Invert" xml:space="preserve">
+    <value>Ters çevir</value>
+  </data>
+  <data name="DepthMask_OutputMode" xml:space="preserve">
+    <value>Çıkış modu</value>
+  </data>
+  <data name="DepthMaskOutputMode_Mask" xml:space="preserve">
+    <value>Maske</value>
+  </data>
+  <data name="DepthMaskOutputMode_DepthMap" xml:space="preserve">
+    <value>Derinlik haritası</value>
+  </data>
+  <data name="DisplacementMapEffect_MapSource" xml:space="preserve">
+    <value>Harita kaynağı</value>
+  </data>
+  <data name="DisplacementMapSource_Brush" xml:space="preserve">
+    <value>Fırça</value>
+  </data>
+  <data name="DisplacementMapSource_SceneDepth" xml:space="preserve">
+    <value>3B sahne derinliği</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthNear" xml:space="preserve">
+    <value>Yakın derinlik</value>
+  </data>
+  <data name="DisplacementMapEffect_DepthFar" xml:space="preserve">
+    <value>Uzak derinlik</value>
+  </data>
+  <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
+    <value>Derinliği ters çevir</value>
+  </data>
 </root>
