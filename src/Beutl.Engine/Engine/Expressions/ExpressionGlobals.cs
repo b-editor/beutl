@@ -1,4 +1,6 @@
 ﻿using System.Numerics;
+using Beutl.Composition;
+using Beutl.Graphics;
 
 namespace Beutl.Engine.Expressions;
 
@@ -65,6 +67,78 @@ public class ExpressionGlobals
         }
         return default!;
     }
+
+    /// <summary>Returns the measured local bounds of the drawable with <paramref name="objectId"/> at the current time.</summary>
+    /// <remarks>
+    /// The size is the drawable's intrinsic measured size (<c>Measure(Size.Infinity)</c> on a freshly built
+    /// resource, disposed before returning), placed at (0, 0): alignment and user transforms are not applied,
+    /// so <c>GetBounds(textId).Width + 40</c> sizes a backing shape to its text. A missing or non-drawable id,
+    /// and a bounds reference that cycles back through an object already being measured, return
+    /// <see cref="Rect.Empty"/> instead of failing or recursing.
+    /// </remarks>
+    public Rect GetBounds(Guid objectId) => GetBoundsAt(objectId, _context.Time);
+
+    /// <summary>Returns the measured local bounds of a drawable at the owner's local <paramref name="time"/>, like <see cref="GetProperty{T}(Guid, string, double)"/>.</summary>
+    public Rect GetBounds(Guid objectId, double time) => GetBoundsAt(objectId, MediaTime.FromSeconds(Start + time));
+
+    /// <summary>Returns the measured local bounds of a drawable identified by its GUID text (a <c>"{id}.Property"</c> path's id is also accepted).</summary>
+    public Rect GetBounds(string? objectId)
+        => TryParseObjectId(objectId, out Guid id) ? GetBounds(id) : Rect.Empty;
+
+    /// <summary>Returns the measured local bounds of a drawable identified by its GUID text at the owner's local <paramref name="time"/>.</summary>
+    public Rect GetBounds(string? objectId, double time)
+        => TryParseObjectId(objectId, out Guid id) ? GetBounds(id, time) : Rect.Empty;
+
+    private Rect GetBoundsAt(Guid objectId, MediaTime time)
+    {
+        if (objectId == Guid.Empty || !_context.TryBeginBoundsEvaluation(objectId))
+        {
+            return Rect.Empty;
+        }
+
+        try
+        {
+            if (_context.PropertyLookup.FindById(objectId) is not Drawable drawable)
+            {
+                return Rect.Empty;
+            }
+
+            using Drawable.Resource resource = drawable.ToResource(CreateBoundsContext(time));
+            Size size = resource.Measure(Size.Infinity);
+            return new Rect(0, 0, Sanitize(size.Width), Sanitize(size.Height));
+        }
+        finally
+        {
+            _context.EndBoundsEvaluation(objectId);
+        }
+    }
+
+    private CompositionContext CreateBoundsContext(MediaTime time)
+    {
+        // Clone the composition that began this evaluation so fonts, decoders and conditions survive;
+        // the shared expression state rides along so property and bounds cycles keep terminating
+        // across the resource boundary built here.
+        CompositionContext context = _context.OriginContext is CompositionContext composition
+            ? composition.WithTime(time)
+            : new CompositionContext(time) { PreviewTimeRange = _context.PreviewTimeRange };
+        context.SharedEvaluationState = _context.SharedState;
+        return context;
+    }
+
+    private static bool TryParseObjectId(string? objectId, out Guid id)
+    {
+        id = default;
+        if (string.IsNullOrWhiteSpace(objectId))
+        {
+            return false;
+        }
+
+        string trimmed = objectId.Trim();
+        int dotIndex = trimmed.IndexOf('.');
+        return Guid.TryParse(dotIndex >= 0 ? trimmed[..dotIndex] : trimmed, out id);
+    }
+
+    private static float Sanitize(float value) => float.IsFinite(value) ? MathF.Max(0, value) : 0;
 
     public T Sin<T>(T x) where T : ITrigonometricFunctions<T> => T.Sin(x);
     public T Cos<T>(T x) where T : ITrigonometricFunctions<T> => T.Cos(x);

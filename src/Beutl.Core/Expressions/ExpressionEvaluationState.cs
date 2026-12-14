@@ -24,22 +24,30 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
             (owner as IHierarchical)?.FindHierarchicalRoot() as ICoreObject ?? BeutlApplication.Current,
             owner as IHierarchical);
 
+        // A context carrying shared state was built by an outer expression evaluation (bounds
+        // measurement clones the composition context), so nested evaluations keep its stacks and
+        // cycles crossing the resource boundary terminate instead of restarting empty.
+        ExpressionEvaluationSharedState sharedState =
+            (context as ExpressionContext)?.SharedState
+            ?? context.SharedEvaluationState
+            ?? new ExpressionEvaluationSharedState();
+        if (sharedState.Properties.Contains(property))
+        {
+            value = property.DefaultValue;
+            return true;
+        }
+
         ExpressionContext expressionContext;
         if (context is ExpressionContext ec)
         {
-            if (ec.IsEvaluating(property))
-            {
-                value = property.DefaultValue;
-                return true;
-            }
-
             expressionContext = ec;
         }
         else
         {
-            expressionContext = new ExpressionContext(context.Time, property, lookup)
+            expressionContext = new ExpressionContext(context.Time, property, lookup, sharedState)
             {
-                PreviewTimeRange = context.PreviewTimeRange
+                PreviewTimeRange = context.PreviewTimeRange,
+                OriginContext = context
             };
         }
 
