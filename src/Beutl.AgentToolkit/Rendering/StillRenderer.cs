@@ -292,6 +292,7 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         IEnumerable<EngineObject> children = obj switch
         {
             DrawableGroup group => group.Children,
+            FlexDrawable flex => flex.Children,
             DrawableDecorator decorator => decorator.Children,
             _ => []
         };

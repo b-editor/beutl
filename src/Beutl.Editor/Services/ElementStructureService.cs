@@ -331,6 +331,7 @@ internal sealed class ElementStructureService : IElementStructureService
             IEnumerable<Drawable> children = drawable switch
             {
                 DrawableGroup group => group.Children,
+                FlexDrawable flex => flex.Children,
                 DrawableDecorator decorator => decorator.Children,
                 _ => [],
             };

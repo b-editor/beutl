@@ -157,6 +157,18 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:BlendMode>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:FlexAlignItems>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:FlexDirection>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:FlexJustifyContent>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:FlexWrap>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:Matrix>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
@@ -173,6 +185,9 @@ Beutl.Utilities
   sealed
   keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:Size>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:Thickness>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media.Source:VideoSource>
@@ -258,6 +273,18 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:BlendMode>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:FlexAlignItems>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:FlexDirection>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:FlexJustifyContent>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:FlexWrap>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:Matrix>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
@@ -274,6 +301,9 @@ Beutl.Utilities
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:Size>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:Thickness>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media.Source:VideoSource>
@@ -373,15 +403,15 @@ Beutl.Utilities
   keys: Animations, Depth, Expressions, Id, IsEnabled, Name, Rate
 [Beutl.Engine]Beutl.Audio:FallbackSound
   sealed
-  keys: Animations, CenterLevel, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, SurroundPan
+  keys: Animations, CenterLevel, Effect, Expressions, FadeCurve, FadeIn, FadeOut, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, SurroundPan
 [Beutl.Engine]Beutl.Audio:Sound
   abstract
 [Beutl.Engine]Beutl.Audio:SoundGroup
   sealed
-  keys: Animations, CenterLevel, Children, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, SurroundPan
+  keys: Animations, CenterLevel, Children, Effect, Expressions, FadeCurve, FadeIn, FadeOut, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, SurroundPan
 [Beutl.Engine]Beutl.Audio:SourceSound
   sealed
-  keys: Animations, CenterLevel, ChannelMap, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Source, Speed, SurroundPan
+  keys: Animations, CenterLevel, ChannelMap, Effect, Expressions, FadeCurve, FadeIn, FadeOut, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Source, Speed, SurroundPan
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:AudioSpectrogramDrawable
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FftSize, Fill, FilterEffect, FloorDb, FrequencyScale, Gain, Height, Id, IsEnabled, Name, Opacity, Source, TimeColumns, Transform, TransformOrigin, Width, WindowSeconds
@@ -885,6 +915,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics:FallbackDrawable
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
+[Beutl.Engine]Beutl.Graphics:FlexDrawable
+  sealed
+  keys: AlignItems, AlignmentX, AlignmentY, Animations, Background, BlendMode, Children, ColumnGap, CornerRadius, Direction, Expressions, FilterEffect, Gap, Height, Id, IsEnabled, JustifyContent, Name, Opacity, Padding, RowGap, Transform, TransformOrigin, Width, Wrap
 [Beutl.Engine]Beutl.Graphics:SourceBackdrop
   unsealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Clear, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
@@ -1724,7 +1757,7 @@ Beutl.Utilities
   keys: Color, Id, Name, Note, Position, Time
 [Beutl.ProjectSystem]:SceneSound
   sealed
-  keys: Animations, CenterLevel, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, ReferencedScene, Speed, SurroundPan
+  keys: Animations, CenterLevel, Effect, Expressions, FadeCurve, FadeIn, FadeOut, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, ReferencedScene, Speed, SurroundPan
 [Beutl.ProjectSystem]:TimelineLayer
   unsealed
   keys: Color, Id, IsAudioMuted, IsLocked, IsSolo, IsVideoMuted, Name, ZIndex
@@ -1872,6 +1905,12 @@ Beutl.Utilities
   Lagrange = 3
   Sinc16 = 4
   Sinc64 = 5
+[Beutl.Engine]Beutl.Audio:FadeCurve
+  numbers
+  EqualPower = 0
+  Linear = 1
+  Logarithmic = 2
+  SCurve = 3
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:DotsWaveformMode
   numbers
   MinMax = 0
@@ -2217,6 +2256,30 @@ Beutl.Utilities
   Saturation = 26
   Color = 27
   Luminosity = 28
+[Beutl.Engine]Beutl.Graphics:FlexAlignItems
+  numbers
+  Start = 0
+  Center = 1
+  End = 2
+  Stretch = 3
+[Beutl.Engine]Beutl.Graphics:FlexDirection
+  numbers
+  Column = 0
+  Row = 1
+  ColumnReverse = 2
+  RowReverse = 3
+[Beutl.Engine]Beutl.Graphics:FlexJustifyContent
+  numbers
+  Start = 0
+  Center = 1
+  End = 2
+  SpaceBetween = 3
+  SpaceAround = 4
+  SpaceEvenly = 5
+[Beutl.Engine]Beutl.Graphics:FlexWrap
+  numbers
+  NoWrap = 0
+  Wrap = 1
 [Beutl.Engine]Beutl.Graphics:MatteMode
   numbers
   None = 0

@@ -76,6 +76,49 @@ public sealed class SchemaGenerationTests
         });
     }
 
+    // The auto-layout container rides the LibraryService, so the schema describes it like any other drawable.
+    [Test]
+    public void FlexDrawable_is_in_the_schema_with_its_layout_properties()
+    {
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: nameof(FlexDrawable), includeExamples: false);
+        IReadOnlyList<PropertyDescriptor> properties =
+            schema.Types.Single(type => type.Type == typeof(FlexDrawable).FullName).Properties;
+
+        PropertyDescriptor Property(string name) => properties.Single(property => property.Name == name);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.Children)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.Direction)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.JustifyContent)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.AlignItems)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.Wrap)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.Gap)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.RowGap)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.ColumnGap)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.Padding)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.Width)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.Height)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.Background)));
+            Assert.That(properties.Select(property => property.Name), Does.Contain(nameof(FlexDrawable.CornerRadius)));
+            Assert.That(Property(nameof(FlexDrawable.Direction)).EnumValues, Is.EquivalentTo(new[]
+            {
+                nameof(FlexDirection.Row),
+                nameof(FlexDirection.Column),
+                nameof(FlexDirection.RowReverse),
+                nameof(FlexDirection.ColumnReverse),
+            }));
+            Assert.That(Property(nameof(FlexDrawable.JustifyContent)).EnumValues,
+                Does.Contain(nameof(FlexJustifyContent.SpaceBetween)));
+            Assert.That(Property(nameof(FlexDrawable.AlignItems)).EnumValues,
+                Does.Contain(nameof(FlexAlignItems.Stretch)));
+            Assert.That(Property(nameof(FlexDrawable.Wrap)).EnumValues,
+                Does.Contain(nameof(FlexWrap.Wrap)));
+            Assert.That(Property(nameof(FlexDrawable.Gap)).Animatable, Is.True);
+            Assert.That(Property(nameof(FlexDrawable.Children)).ElementType, Is.EqualTo(typeof(Drawable).FullName));
+            Assert.That(Property(nameof(FlexDrawable.Background)).ValueType, Is.EqualTo(typeof(Brush).FullName));
+        });
+    }
     [Test]
     public void A_property_declared_as_a_base_class_names_the_types_that_fit()
     {

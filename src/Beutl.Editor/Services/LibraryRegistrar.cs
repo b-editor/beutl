@@ -155,6 +155,11 @@ internal static class LibraryRegistrar
             );
 
         library
+            .AddMultiple(GraphicsStrings.FlexDrawable, GraphicsStrings.FlexDrawable_LibraryDescription, m => m
+                .BindDrawable<FlexDrawable>()
+            );
+
+        library
             .AddMultiple(AudioStrings.SoundGroup, AudioStrings.SoundGroup_LibraryDescription, m => m
                 .BindSound<SoundGroup>()
             );
