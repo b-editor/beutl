@@ -1,0 +1,197 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TutorialStep" xml:space="preserve">
+    <value>Krok {0} z {1}</value>
+  </data>
+  <data name="TutorialNext" xml:space="preserve">
+    <value>Dalej</value>
+  </data>
+  <data name="TutorialPrevious" xml:space="preserve">
+    <value>Wstecz</value>
+  </data>
+  <data name="TutorialFinish" xml:space="preserve">
+    <value>Zakończ</value>
+  </data>
+  <data name="TutorialSkip" xml:space="preserve">
+    <value>Pomiń samouczek</value>
+  </data>
+  <data name="LearnBeutlBasics" xml:space="preserve">
+    <value>Poznaj podstawy Beutl</value>
+  </data>
+  <data name="NoTutorialsAvailable" xml:space="preserve">
+    <value>Brak dostępnych samouczków</value>
+  </data>
+  <data name="Tutorial_Welcome_Title" xml:space="preserve">
+    <value>Witaj w Beutl</value>
+  </data>
+  <data name="Tutorial_Welcome_Content" xml:space="preserve">
+    <value>Beutl to wieloplatformowy edytor wideo. Ten samouczek przeprowadzi Cię przez podstawy.</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Title" xml:space="preserve">
+    <value>Pasek menu</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Content" xml:space="preserve">
+    <value>Pasek menu zawiera opcje zarządzania plikami, edycji i nie tylko.</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Title" xml:space="preserve">
+    <value>Utwórz nowy</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Content" xml:space="preserve">
+    <value>Kliknij tutaj, aby utworzyć nowy projekt i rozpocząć edycję.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Title" xml:space="preserve">
+    <value>Podstawy edycji sceny</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Description" xml:space="preserve">
+    <value>Dowiedz się, jak dodawać elementy, edytować właściwości i tworzyć animacje</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Title" xml:space="preserve">
+    <value>Dodaj elipsę</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Content" xml:space="preserve">
+    <value>Kliknij prawym przyciskiem myszy na osi czasu i dodaj element elipsy. Możesz też przeciągnąć go z biblioteki.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Title" xml:space="preserve">
+    <value>Zaznacz element</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Content" xml:space="preserve">
+    <value>Kliknij dodany właśnie element na osi czasu, aby go zaznaczyć.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Title" xml:space="preserve">
+    <value>Właściwości</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Content" xml:space="preserve">
+    <value>To jest karta właściwości. Możesz tutaj przeglądać i edytować właściwości zaznaczonego elementu.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Title" xml:space="preserve">
+    <value>Włącz animację</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Content" xml:space="preserve">
+    <value>Znajdź właściwość Szerokość i kliknij ikonę menu obok niej, aby włączyć animację. Możesz to zrobić poleceniem „Edytuj animację” lub „Edytuj animację w widoku wbudowanym”.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Title" xml:space="preserve">
+    <value>Dodaj klatkę kluczową</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Content" xml:space="preserve">
+    <value>Położenie odtwarzania zostało przesunięte do przodu. Kliknij ikonę rombu, aby dodać klatkę kluczową w tym miejscu.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Title" xml:space="preserve">
+    <value>Zmień wartość</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Content" xml:space="preserve">
+    <value>Wartość Szerokość została zmieniona na 300. Tworzy to animację od 100 do 300 w czasie.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Title" xml:space="preserve">
+    <value>Podejrzyj animację</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Content" xml:space="preserve">
+    <value>Naciśnij przycisk Odtwarzaj w odtwarzaczu, aby podejrzeć animację.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Title" xml:space="preserve">
+    <value>Samouczek ukończony!</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Content" xml:space="preserve">
+    <value>Gratulacje! Wiesz już, jak dodawać elementy, edytować właściwości i tworzyć animacje. Poznawaj kolejne funkcje na własną rękę!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Title" xml:space="preserve">
+    <value>Edycja animacji</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Description" xml:space="preserve">
+    <value>Poznaj zaawansowaną edycję animacji w edytorze wykresów</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Title" xml:space="preserve">
+    <value>Zaznacz obiekt</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Content" xml:space="preserve">
+    <value>Zaznacz na osi czasu element, który chcesz animować.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Title" xml:space="preserve">
+    <value>Dodaj przesunięcie</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Content" xml:space="preserve">
+    <value>Kliknij przycisk + we właściwości Przekształcenie i dodaj „Przesunięcie”.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Title" xml:space="preserve">
+    <value>Włącz animację X</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Content" xml:space="preserve">
+    <value>Kliknij ikonę menu przy właściwości X i wybierz „Edytuj animację”.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Title" xml:space="preserve">
+    <value>Dodaj klatkę kluczową</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Content" xml:space="preserve">
+    <value>Położenie odtwarzania zostało przesunięte do przodu. Kliknij ikonę rombu, aby dodać klatkę kluczową w tym miejscu.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Title" xml:space="preserve">
+    <value>Zastosuj easing</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Content" xml:space="preserve">
+    <value>Przeciągnięcie funkcji easing z panelu Biblioteka (karta Easing) i upuszczenie jej na edytorze wykresów dodaje klatki kluczowe z tą funkcją easing. Upuszczenie jej w tym samym miejscu co istniejąca klatka kluczowa zmienia funkcję easing tej klatki.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Title" xml:space="preserve">
+    <value>Przegląd edytora wykresów</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Content" xml:space="preserve">
+    <value>W edytorze wykresów okrągłe ikony oznaczają punkty kontrolne easing. Przesuń je w lewo lub w prawo, aby odsłonić poniżej ikony rombów (klatki kluczowe).</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Title" xml:space="preserve">
+    <value>Przesuń klatki kluczowe</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Content" xml:space="preserve">
+    <value>Możesz przeciągać ikony rombów, aby zmienić czas i wartość klatek kluczowych.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Title" xml:space="preserve">
+    <value>Podejrzyj animację</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Content" xml:space="preserve">
+    <value>Naciśnij przycisk Odtwarzaj, aby podejrzeć animację.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Title" xml:space="preserve">
+    <value>Kopiuj animację</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Content" xml:space="preserve">
+    <value>Kliknij prawym przyciskiem myszy tło edytora wykresów i wybierz „Kopiuj wszystko”, aby skopiować wszystkie klatki kluczowe.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Title" xml:space="preserve">
+    <value>Włącz animację Y</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Content" xml:space="preserve">
+    <value>Kliknij ikonę menu przy właściwości Y i wybierz „Edytuj animację”.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Title" xml:space="preserve">
+    <value>Wklej animację</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Content" xml:space="preserve">
+    <value>Kliknij prawym przyciskiem myszy edytor wykresów właściwości Y i wybierz „Wklej”, aby zastosować skopiowaną animację.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Title" xml:space="preserve">
+    <value>Końcowy podgląd</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Content" xml:space="preserve">
+    <value>Naciśnij ponownie przycisk Odtwarzaj, aby sprawdzić, czy animacje X i Y działają razem.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Title" xml:space="preserve">
+    <value>Samouczek ukończony!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Content" xml:space="preserve">
+    <value>Wiesz już, jak zaawansowanie edytować animacje w edytorze wykresów, stosować funkcje easing oraz kopiować i wklejać animacje. Poznawaj kolejne funkcje na własną rękę!</value>
+  </data>
+</root>

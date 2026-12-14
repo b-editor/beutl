@@ -1,0 +1,121 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Ressources du projet</value>
+  </data>
+  <data name="MenuLabel" xml:space="preserve">
+    <value>Organiser les ressources du projet</value>
+  </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Ouvrez une scène pour utiliser l'onglet Fichiers.</value>
+  </data>
+  <data name="Collect" xml:space="preserve">
+    <value>Rassembler les ressources</value>
+  </data>
+  <data name="Unused" xml:space="preserve">
+    <value>Ressources inutilisées</value>
+  </data>
+  <data name="Quarantined" xml:space="preserve">
+    <value>Mis de côté</value>
+  </data>
+  <data name="QuarantineFolder" xml:space="preserve">
+    <value>Dossier de stockage du projet</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copier et relier</value>
+  </data>
+  <data name="MoveAside" xml:space="preserve">
+    <value>Mettre de côté</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Restaurer</value>
+  </data>
+  <data name="DeletePermanently" xml:space="preserve">
+    <value>Supprimer définitivement</value>
+  </data>
+  <data name="DeleteConfirmation" xml:space="preserve">
+    <value>Supprimer définitivement les {0} fichiers sélectionnés ?</value>
+  </data>
+  <data name="CurrentPath" xml:space="preserve">
+    <value>De {0}</value>
+  </data>
+  <data name="Destination" xml:space="preserve">
+    <value>Vers {0}</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>{0}/{1} sélectionnés · {2}</value>
+  </data>
+  <data name="BundleSize" xml:space="preserve">
+    <value>{0} fichiers · {1}</value>
+  </data>
+  <data name="NoAssets" xml:space="preserve">
+    <value>Aucun fichier à afficher.</value>
+  </data>
+  <data name="Scanning" xml:space="preserve">
+    <value>Vérification des références du projet…</value>
+  </data>
+  <data name="Working" xml:space="preserve">
+    <value>Application des modifications…</value>
+  </data>
+  <data name="Finished" xml:space="preserve">
+    <value>Opération terminée.</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Opération annulée.</value>
+  </data>
+  <data name="DeleteCanceled" xml:space="preserve">
+    <value>Suppression annulée ({0} supprimés).</value>
+  </data>
+  <data name="PlanChanged" xml:space="preserve">
+    <value>Le projet ou ses fichiers ont changé. Examinez la liste actualisée avant d'appliquer à nouveau.</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Le fichier source ou une dépendance est manquant.</value>
+  </data>
+  <data name="ValidationFailed" xml:space="preserve">
+    <value>Impossible de lire la copie de {0}.</value>
+  </data>
+  <data name="UnsafePath" xml:space="preserve">
+    <value>Un chemin n'a pas pu être vérifié à l'intérieur du projet.</value>
+  </data>
+  <data name="SharedReference" xml:space="preserve">
+    <value>Un projet ou une scène peut partager cet emplacement.</value>
+  </data>
+  <data name="IncompleteReferences" xml:space="preserve">
+    <value>Certaines références du projet n'ont pas pu être vérifiées.</value>
+  </data>
+  <data name="EditHistory" xml:space="preserve">
+    <value>Le fichier est retenu par l'annulation ou le rétablissement.</value>
+  </data>
+  <data name="InUse" xml:space="preserve">
+    <value>Le fichier est référencé par un projet ou un éditeur ouvert.</value>
+  </data>
+  <data name="DestinationExists" xml:space="preserve">
+    <value>L'emplacement d'origine est déjà occupé.</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Impossible de lire le fichier ou ses dépendances.</value>
+  </data>
+  <data name="InvalidAction" xml:space="preserve">
+    <value>Choisissez rassembler, mettre en quarantaine, restaurer ou supprimer.</value>
+  </data>
+  <data name="SelectAssetPaths" xml:space="preserve">
+    <value>Sélectionnez des chemins de ressources issus de inspect_project_assets qui sont éligibles à cette opération.</value>
+  </data>
+  <data name="ConfirmPermanentDelete" xml:space="preserve">
+    <value>Définissez confirmDelete sur true pour supprimer définitivement le fichier sélectionné.</value>
+  </data>
+  <data name="DeleteOneAsset" xml:space="preserve">
+    <value>La suppression définitive accepte un seul fichier en quarantaine par appel.</value>
+  </data>
+  <data name="InvalidSceneId" xml:space="preserve">
+    <value>Fournissez un ID de scène valide du projet ouvert dans l'éditeur, ou omettez sceneId.</value>
+  </data>
+  <data name="SaveProjectBeforeCollecting" xml:space="preserve">
+    <value>Appelez save_project pour enregistrer les modifications en attente du projet avant de rassembler les ressources.</value>
+  </data>
+</root>

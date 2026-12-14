@@ -1,0 +1,106 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Relier les médias manquants</value>
+  </data>
+  <data name="NotificationMessage" xml:space="preserve">
+    <value>{0} : {1} références de médias sont introuvables. Ouvrez l'outil de réparation pour les relier à nouveau.</value>
+  </data>
+  <data name="OpenRepairTool" xml:space="preserve">
+    <value>Ouvrir l'outil de réparation</value>
+  </data>
+  <data name="NoMissingMedia" xml:space="preserve">
+    <value>Aucun média manquant.</value>
+  </data>
+  <data name="EmptyDescription" xml:space="preserve">
+    <value>Lorsque des médias sont déplacés et que leurs fichiers sont introuvables, vous pouvez réparer leurs références ici.</value>
+  </data>
+  <data name="PanelTitle" xml:space="preserve">
+    <value>Médias manquants</value>
+  </data>
+  <data name="Candidate" xml:space="preserve">
+    <value>Candidat</value>
+  </data>
+  <data name="FoundCandidate" xml:space="preserve">
+    <value>Fichier correspondant trouvé</value>
+  </data>
+  <data name="UseCandidate" xml:space="preserve">
+    <value>Utiliser ce candidat</value>
+  </data>
+  <data name="UseAllCandidates" xml:space="preserve">
+    <value>Utiliser tous les candidats</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>{0} manquants · {1} prêts · {2} candidats · {3} ignorés</value>
+  </data>
+  <data name="MediaActions" xml:space="preserve">
+    <value>Actions sur les médias</value>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Hors ligne</value>
+  </data>
+  <data name="NeedsAttention" xml:space="preserve">
+    <value>Vérifier le fichier</value>
+  </data>
+  <data name="OriginalReference" xml:space="preserve">
+    <value>Référence d'origine</value>
+  </data>
+  <data name="ReplacementFile" xml:space="preserve">
+    <value>Fichier de remplacement</value>
+  </data>
+  <data name="UsedBy" xml:space="preserve">
+    <value>Utilisé par</value>
+  </data>
+  <data name="Replace" xml:space="preserve">
+    <value>Remplacer…</value>
+  </data>
+  <data name="ReplaceAction" xml:space="preserve">
+    <value>Remplacer le fichier</value>
+  </data>
+  <data name="KeepOffline" xml:space="preserve">
+    <value>Garder hors ligne</value>
+  </data>
+  <data name="ApplyAndSave" xml:space="preserve">
+    <value>Appliquer et enregistrer</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Manquant</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Prêt à relier</value>
+  </data>
+  <data name="Unrecognized" xml:space="preserve">
+    <value>Impossible de lire le fichier : choisissez un autre fichier ou gardez-le hors ligne.</value>
+  </data>
+  <data name="NoUniqueMatch" xml:space="preserve">
+    <value>Aucune correspondance unique : choisissez un fichier ou gardez-le hors ligne.</value>
+  </data>
+  <data name="FontCopyFailed" xml:space="preserve">
+    <value>Impossible d'enregistrer la police sélectionnée dans le projet.</value>
+  </data>
+  <data name="Video" xml:space="preserve">
+    <value>Vidéo</value>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="Image" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="Model" xml:space="preserve">
+    <value>Modèle 3D</value>
+  </data>
+  <data name="Cube" xml:space="preserve">
+    <value>LUT</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Police</value>
+  </data>
+  <data name="SceneChanged" xml:space="preserve">
+    <value>La scène a changé, rien n'a donc été appliqué. Vérifiez la liste et réessayez.</value>
+  </data>
+</root>

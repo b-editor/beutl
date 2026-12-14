@@ -26,13 +26,18 @@ NATIVE_NAMES = {
     "zh-CN": "简体中文",
     "ko-KR": "한국어",
     "es": "Español",
+    "de": "Deutsch",
+    "fr": "Français",
+    "it": "Italiano",
+    "pl": "Polski",
+    "pt-BR": "Português (Brasil)",
+    "ru": "Русский",
     "tr": "Türkçe",
+    "vi": "Tiếng Việt",
 }
 
 # Languages the UI does not offer, kept for the documents listed: contributed translations.
-EXTRA_DOCUMENTS = {
-    "tr": ("README.md",),
-}
+EXTRA_DOCUMENTS = {}
 
 
 def ui_cultures(root):

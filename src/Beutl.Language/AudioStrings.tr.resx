@@ -1,0 +1,416 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SourceSound" xml:space="preserve">
+    <value>Ses</value>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>Ses</value>
+  </data>
+  <data name="SourceSound_Source" xml:space="preserve">
+    <value>Kaynak</value>
+  </data>
+  <data name="SoundGroup" xml:space="preserve">
+    <value>Ses grubu</value>
+  </data>
+  <data name="Sound_OffsetPosition" xml:space="preserve">
+    <value>Konum kaydırması</value>
+  </data>
+  <data name="Sound_Gain" xml:space="preserve">
+    <value>Kazanç</value>
+  </data>
+  <data name="Sound_Speed" xml:space="preserve">
+    <value>Hız</value>
+  </data>
+  <data name="AudioEffect" xml:space="preserve">
+    <value>Ses efekti</value>
+  </data>
+  <data name="DelayEffect" xml:space="preserve">
+    <value>Gecikme</value>
+  </data>
+  <data name="DelayEffect_DelayTime" xml:space="preserve">
+    <value>Gecikme süresi (ms)</value>
+  </data>
+  <data name="DelayEffect_Feedback" xml:space="preserve">
+    <value>Geri besleme (%)</value>
+  </data>
+  <data name="DelayEffect_DryMix" xml:space="preserve">
+    <value>Kuru karışım (%)</value>
+  </data>
+  <data name="DelayEffect_WetMix" xml:space="preserve">
+    <value>Islak karışım (%)</value>
+  </data>
+  <data name="AudioEffectGroup" xml:space="preserve">
+    <value>Grup</value>
+  </data>
+  <data name="SceneSound" xml:space="preserve">
+    <value>Sahne başvurusu (ses)</value>
+  </data>
+  <data name="SceneSound_ReferencedScene" xml:space="preserve">
+    <value>Başvurulan sahne</value>
+  </data>
+  <data name="Equalizer" xml:space="preserve">
+    <value>Ekolayzer</value>
+  </data>
+  <data name="Equalizer_Band" xml:space="preserve">
+    <value>Ekolayzer bandı</value>
+  </data>
+  <data name="Equalizer_FilterType" xml:space="preserve">
+    <value>Filtre türü</value>
+  </data>
+  <data name="Equalizer_Frequency" xml:space="preserve">
+    <value>Frekans (Hz)</value>
+  </data>
+  <data name="Equalizer_Q" xml:space="preserve">
+    <value>Q</value>
+  </data>
+  <data name="Equalizer_BandCount" xml:space="preserve">
+    <value>Bant sayısı</value>
+  </data>
+  <data name="Equalizer_Bands" xml:space="preserve">
+    <value>Bantlar</value>
+  </data>
+  <data name="Equalizer_Gain" xml:space="preserve">
+    <value>Kazanç</value>
+  </data>
+  <data name="CompressorEffect" xml:space="preserve">
+    <value>Kompresör</value>
+  </data>
+  <data name="CompressorEffect_Threshold" xml:space="preserve">
+    <value>Eşik (dB)</value>
+  </data>
+  <data name="CompressorEffect_Ratio" xml:space="preserve">
+    <value>Oran</value>
+  </data>
+  <data name="CompressorEffect_Attack" xml:space="preserve">
+    <value>Atak (ms)</value>
+  </data>
+  <data name="CompressorEffect_Release" xml:space="preserve">
+    <value>Bırakma (ms)</value>
+  </data>
+  <data name="CompressorEffect_Knee" xml:space="preserve">
+    <value>Knee (dB)</value>
+  </data>
+  <data name="CompressorEffect_MakeupGain" xml:space="preserve">
+    <value>Makeup gain (dB)</value>
+  </data>
+  <data name="CompressorEffect_Threshold_Description" xml:space="preserve">
+    <value>Sinyalin sıkıştırılmaya başladığı düzey.</value>
+  </data>
+  <data name="CompressorEffect_Ratio_Description" xml:space="preserve">
+    <value>Eşiğin üzerinde uygulanan sıkıştırma miktarı. Yüksek değerler daha güçlü sıkıştırır.</value>
+  </data>
+  <data name="CompressorEffect_Attack_Description" xml:space="preserve">
+    <value>Sinyal eşiği geçtikten sonra sıkıştırmanın ne kadar hızlı devreye girdiği.</value>
+  </data>
+  <data name="CompressorEffect_Release_Description" xml:space="preserve">
+    <value>Sinyal eşiğin altına düştükten sonra sıkıştırmanın ne kadar hızlı bırakıldığı.</value>
+  </data>
+  <data name="CompressorEffect_Knee_Description" xml:space="preserve">
+    <value>Sıkıştırmanın eşik çevresinde ne kadar kademeli devreye girdiği. 0 sert bir knee'dir; büyük değerler daha yumuşaktır.</value>
+  </data>
+  <data name="CompressorEffect_MakeupGain_Description" xml:space="preserve">
+    <value>Azalan düzeyi telafi etmek için sıkıştırmadan sonra uygulanan gain.</value>
+  </data>
+  <data name="CompressorEffect_Curve_ToolTip" xml:space="preserve">
+    <value>Eşiği ayarlamak için tutamacı yatay olarak, oranı ayarlamak için de üzerindeki eğriyi dikey olarak sürükleyin.</value>
+  </data>
+  <data name="LimiterEffect" xml:space="preserve">
+    <value>Sınırlayıcı</value>
+  </data>
+  <data name="LimiterEffect_Threshold" xml:space="preserve">
+    <value>Eşik (dB)</value>
+  </data>
+  <data name="LimiterEffect_Release" xml:space="preserve">
+    <value>Bırakma (ms)</value>
+  </data>
+  <data name="LimiterEffect_Lookahead" xml:space="preserve">
+    <value>Ön bakış (ms)</value>
+  </data>
+  <data name="LimiterEffect_MakeupGain" xml:space="preserve">
+    <value>Makeup gain (dB)</value>
+  </data>
+  <data name="LimiterEffect_Threshold_Description" xml:space="preserve">
+    <value>Çıkış tavanı. Ön bakış penceresindeki tepeler azaltılır, böylece çıkış bu düzeyde veya altında kalır.</value>
+  </data>
+  <data name="LimiterEffect_Release_Description" xml:space="preserve">
+    <value>Bir tepe geçtikten sonra gain'in ne kadar hızlı geri geldiği.</value>
+  </data>
+  <data name="LimiterEffect_Lookahead_Description" xml:space="preserve">
+    <value>Sınırlayıcının tepeleri gelmeden yakalamak için ne kadar ileriye baktığı. 0 ms sesi örnek doğruluğunda tutar; yüksek değerler sabit bir gecikme karşılığında daha yumuşak sınırlama sağlar.</value>
+  </data>
+  <data name="LimiterEffect_MakeupGain_Description" xml:space="preserve">
+    <value>Sınırlamadan sonra uygulanan gain. Son tepe Eşik + Makeup gain değerine ulaşabilir.</value>
+  </data>
+  <data name="GateEffect" xml:space="preserve">
+    <value>Gate</value>
+  </data>
+  <data name="GateEffect_Threshold" xml:space="preserve">
+    <value>Eşik (dB)</value>
+  </data>
+  <data name="GateEffect_Attack" xml:space="preserve">
+    <value>Atak (ms)</value>
+  </data>
+  <data name="GateEffect_Hold" xml:space="preserve">
+    <value>Tutma (ms)</value>
+  </data>
+  <data name="GateEffect_Release" xml:space="preserve">
+    <value>Bırakma (ms)</value>
+  </data>
+  <data name="GateEffect_Range" xml:space="preserve">
+    <value>Aralık (dB)</value>
+  </data>
+  <data name="GateEffect_Threshold_Description" xml:space="preserve">
+    <value>Gate'in kapanıp sinyali zayıflattığı düzeyin altı.</value>
+  </data>
+  <data name="GateEffect_Attack_Description" xml:space="preserve">
+    <value>Sinyal eşiğin üzerine çıktıktan sonra gate'in ne kadar hızlı açıldığı.</value>
+  </data>
+  <data name="GateEffect_Hold_Description" xml:space="preserve">
+    <value>Sinyal eşiğin altına düştükten sonra gate'in bırakmadan önce ne kadar süre açık kaldığı.</value>
+  </data>
+  <data name="GateEffect_Release_Description" xml:space="preserve">
+    <value>Hold süresi dolduktan sonra gate'in ne kadar hızlı kapandığı.</value>
+  </data>
+  <data name="GateEffect_Range_Description" xml:space="preserve">
+    <value>Gate kapalıyken uygulanan zayıflatma. 0 gate'i devre dışı bırakır; daha negatif değerler daha çok zayıflatır.</value>
+  </data>
+  <data name="TimeStretchEffect" xml:space="preserve">
+    <value>Zaman esnetme</value>
+  </data>
+  <data name="TimeStretchEffect_Speed" xml:space="preserve">
+    <value>Hız (%)</value>
+  </data>
+  <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
+    <value>Perdeyi koruyarak oynatma hızını değiştirir. %100 normal hız, %50 yarım hız, %200 çift hızdır.</value>
+  </data>
+  <data name="NoiseReductionEffect" xml:space="preserve">
+    <value>Gürültü azaltma</value>
+  </data>
+  <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
+    <value>Azaltma (dB)</value>
+  </data>
+  <data name="NoiseReductionEffect_Sensitivity" xml:space="preserve">
+    <value>Hassasiyet (dB)</value>
+  </data>
+  <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
+    <value>Yumuşatma (%)</value>
+  </data>
+  <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
+    <value>Uyum süresi (sn)</value>
+  </data>
+  <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
+    <value>Algılanan gürültünün ne kadar zayıflatıldığı. 0 dB sesi değiştirmez; yüksek değerler daha çok gürültü giderir ancak yapaylıkları daha belirgin hâle getirir.</value>
+  </data>
+  <data name="NoiseReductionEffect_Sensitivity_Description" xml:space="preserve">
+    <value>Öğrenilen gürültü düzeyine yakın seslerin ne kadar kolay gürültü sayıldığı. Dalgalanan gürültü için artırın; nefes veya ünsüz gibi sessiz ayrıntılar kayboluyorsa azaltın.</value>
+  </data>
+  <data name="NoiseReductionEffect_Smoothing_Description" xml:space="preserve">
+    <value>Azaltmanın zaman içinde sesi ne kadar yumuşak izlediği. Yüksek değerler kalan gürültüdeki titreşim yapaylıklarını önler; düşük değerler sessiz seslere daha hızlı tepki verir.</value>
+  </data>
+  <data name="NoiseReductionEffect_Adaptation_Description" xml:space="preserve">
+    <value>Gürültü düzeyinin ne kadar geçmiş sesten öğrenildiği. Bundan uzun süren sesler gürültü sayılır; bu yüzden müzik için daha uzun, değişen gürültü için daha kısa süreler kullanın.</value>
+  </data>
+  <data name="Sound_Pan" xml:space="preserve">
+    <value>Pan</value>
+  </data>
+  <data name="Sound_SurroundPan" xml:space="preserve">
+    <value>Ön / arka</value>
+  </data>
+  <data name="Sound_CenterLevel" xml:space="preserve">
+    <value>Merkez</value>
+  </data>
+  <data name="Sound_LfeLevel" xml:space="preserve">
+    <value>LFE</value>
+  </data>
+  <data name="SourceSound_ChannelMap" xml:space="preserve">
+    <value>Kanal ataması</value>
+  </data>
+  <data name="SourceSound_ChannelMap_Description" xml:space="preserve">
+    <value>Kaynak kanallarını bu sese atayın. JSON: {"Format":"Stereo","Sources":[2,3],"SourceLayout":{"ChannelCount":4,"Speakers":51}}. Format: Auto, Mono, Stereo, Surround51 veya Surround71. Sources, her ses kanalı için 0 tabanlı bir dizin içerir; sessizlik için -1 kullanılır. SourceLayout, kaynak kanal sayısını ve sayısal hoparlör maskesini kaydeder (ayrık kanallar için 0). Değişen bir kaynak düzeni Auto'ya döner. Auto: {"Format":"Auto","Sources":[]}.</value>
+  </data>
+  <data name="ChannelMap_Format" xml:space="preserve">
+    <value>Biçim</value>
+  </data>
+  <data name="ChannelMap_Auto" xml:space="preserve">
+    <value>Otomatik</value>
+  </data>
+  <data name="ChannelMap_Surround51" xml:space="preserve">
+    <value>5.1ch</value>
+  </data>
+  <data name="ChannelMap_Surround71" xml:space="preserve">
+    <value>7.1ch</value>
+  </data>
+  <data name="ChannelMap_None" xml:space="preserve">
+    <value>Yok</value>
+  </data>
+  <data name="Panner_Title" xml:space="preserve">
+    <value>Panlayıcı</value>
+  </data>
+  <data name="Panner_Help" xml:space="preserve">
+    <value>Panlamak için topu sürükleyin. Sıfırlamak için çift tıklayın.</value>
+  </data>
+  <data name="PitchShiftEffect" xml:space="preserve">
+    <value>Perde kaydırma</value>
+  </data>
+  <data name="PitchShiftEffect_Semitones" xml:space="preserve">
+    <value>Yarım tonlar</value>
+  </data>
+  <data name="ResamplingEffect" xml:space="preserve">
+    <value>Yeniden örnekleme</value>
+  </data>
+  <data name="ResamplingEffect_Method" xml:space="preserve">
+    <value>Yöntem</value>
+  </data>
+  <data name="ResamplingEffect_Method_Description" xml:space="preserve">
+    <value>Ses, projenin örnekleme hızına dönüştürülürken örnekler arasındaki boşlukların nasıl doldurulduğu. Hold en sert olanıdır, ardından Linear, sonra Catmull–Rom ve 4-point Lagrange gelir. Sinc 16 ve Sinc 64 ayrıca dönüşümün ekleyeceği veya geri katlayacağı frekansları da giderir ve en temiz sonucu verir. Bundan önceki efektler kaynağın örnekleme hızında, sonrakiler projeninkinde çalışır.</value>
+  </data>
+  <data name="ResamplingMethod_Hold" xml:space="preserve">
+    <value>Tut</value>
+  </data>
+  <data name="ResamplingMethod_Linear" xml:space="preserve">
+    <value>Doğrusal</value>
+  </data>
+  <data name="ResamplingMethod_CatmullRom" xml:space="preserve">
+    <value>Catmull–Rom</value>
+  </data>
+  <data name="ResamplingMethod_Lagrange" xml:space="preserve">
+    <value>4 noktalı Lagrange</value>
+  </data>
+  <data name="ResamplingMethod_Sinc16" xml:space="preserve">
+    <value>Sinc 16</value>
+  </data>
+  <data name="ResamplingMethod_Sinc64" xml:space="preserve">
+    <value>Sinc 64</value>
+  </data>
+  <data name="VibratoEffect" xml:space="preserve">
+    <value>Vibrato</value>
+  </data>
+  <data name="VibratoEffect_Rate" xml:space="preserve">
+    <value>Hız (Hz)</value>
+  </data>
+  <data name="VibratoEffect_Depth" xml:space="preserve">
+    <value>Derinlik (ms)</value>
+  </data>
+  <data name="RingModulatorEffect" xml:space="preserve">
+    <value>Halka modülatör</value>
+  </data>
+  <data name="RingModulatorEffect_Frequency" xml:space="preserve">
+    <value>Frekans (Hz)</value>
+  </data>
+  <data name="RingModulatorEffect_Mix" xml:space="preserve">
+    <value>Karışım (%)</value>
+  </data>
+  <data name="SourceSound_LibraryDescription" xml:space="preserve">
+    <value>Bir medya dosyasındaki sesi oynatır (ses klibi, ses kaynağı / audio clip, sound source).</value>
+  </data>
+  <data name="SceneSound_LibraryDescription" xml:space="preserve">
+    <value>Başka bir sahnenin ses karışımını oynatır (iç içe ses, ön bileşim sesi / nested audio, precomp audio).</value>
+  </data>
+  <data name="SoundGroup_LibraryDescription" xml:space="preserve">
+    <value>Birkaç sesi birlikte ayarlanabilmeleri için karıştırır (ses veriyolu, alt karışım, ses grubu / audio bus, submix, audio group).</value>
+  </data>
+  <data name="DelayEffect_LibraryDescription" xml:space="preserve">
+    <value>Sesi ayarlanabilir bir gecikmeden sonra tekrarlar (yankı, ses gecikmesi / echo, audio delay).</value>
+  </data>
+  <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
+    <value>Tek tek frekans bantlarının düzeyini yükseltir veya kısar (EQ, grafik ekolayzer, ton kontrolü / EQ, graphic equalizer, tone control).</value>
+  </data>
+  <data name="CompressorEffect_LibraryDescription" xml:space="preserve">
+    <value>Dinamik aralığı daraltmak için yüksek seslerin düzeyini azaltır (dinamik aralık sıkıştırma, ses kompresörü / dynamic range compression, audio compressor).</value>
+  </data>
+  <data name="LimiterEffect_LibraryDescription" xml:space="preserve">
+    <value>Ses tepelerini belirlenen düzeyin altında tutar (tepe sınırlayıcı, brickwall sınırlayıcı / peak limiter, brickwall limiter).</value>
+  </data>
+  <data name="GateEffect_LibraryDescription" xml:space="preserve">
+    <value>Ses belirlenen düzeyin altına düştüğünde onu zayıflatır (noise gate, expander / noise gate, expander).</value>
+  </data>
+  <data name="TimeStretchEffect_LibraryDescription" xml:space="preserve">
+    <value>Perdeyi koruyarak ses oynatma hızını değiştirir (zaman esnetme, hız değiştirme, perdeyi koruma / time stretch, speed change, preserve pitch).</value>
+  </data>
+  <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
+    <value>Tıslama veya uğultu gibi sabit arka plan gürültüsünü azaltır (gürültü giderme / denoise, noise removal).</value>
+  </data>
+  <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
+    <value>Sesin perdesini yarım ton adımlarıyla yükseltir veya alçaltır (perde kaydırıcı, aktarım / pitch shifter, transpose).</value>
+  </data>
+  <data name="ResamplingEffect_LibraryDescription" xml:space="preserve">
+    <value>Sesi projenin örnekleme hızına dönüştürür (örnekleme hızı dönüştürme, SRC / sample rate conversion, SRC).</value>
+  </data>
+  <data name="VibratoEffect_LibraryDescription" xml:space="preserve">
+    <value>Sesin perdesini düzenli bir desenle aşağı yukarı değiştirir (perde modülasyonu, perde titreşimi / pitch modulation, pitch wobble).</value>
+  </data>
+  <data name="RingModulatorEffect_LibraryDescription" xml:space="preserve">
+    <value>Sesi bir tonla çarparak metalik bir ses verir (halka modülasyonu, metalik ses / ring modulation, metallic voice).</value>
+  </data>
+  <data name="AudioEffectCategory_EqAndCleanup" xml:space="preserve">
+    <value>EQ ve temizlik</value>
+  </data>
+  <data name="AudioEffectCategory_Dynamics" xml:space="preserve">
+    <value>Dinamikler</value>
+  </data>
+  <data name="AudioEffectCategory_TimeAndPitch" xml:space="preserve">
+    <value>Zaman ve perde</value>
+  </data>
+  <data name="AudioEffectCategory_DelayAndModulation" xml:space="preserve">
+    <value>Gecikme ve modülasyon</value>
+  </data>
+  <data name="DuckingEffect" xml:space="preserve">
+    <value>Ducking</value>
+  </data>
+  <data name="DuckingEffect_LibraryDescription" xml:space="preserve">
+    <value>Seçili katmanlardaki ses eşiğin üzerindeyken bu sesi kısar.</value>
+  </data>
+  <data name="DuckingEffect_SourceLayers" xml:space="preserve">
+    <value>Kaynak katmanlar</value>
+  </data>
+  <data name="DuckingEffect_SourceLayers_Description" xml:space="preserve">
+    <value>Sesi bu sesi kısacak katmanları seçin.</value>
+  </data>
+  <data name="DuckingEffect_Threshold" xml:space="preserve">
+    <value>Eşik (dBFS)</value>
+  </data>
+  <data name="DuckingEffect_Threshold_Description" xml:space="preserve">
+    <value>Seçili katmanların en yüksek sesli olanı bu düzeyi aştığında ducking başlar.</value>
+  </data>
+  <data name="DuckingEffect_Reduction" xml:space="preserve">
+    <value>Azaltma (dB)</value>
+  </data>
+  <data name="DuckingEffect_Reduction_Description" xml:space="preserve">
+    <value>Ducking etkinken bu sesin ne kadar kısılacağı.</value>
+  </data>
+  <data name="DuckingEffect_Attack" xml:space="preserve">
+    <value>Atak (ms)</value>
+  </data>
+  <data name="DuckingEffect_Attack_Description" xml:space="preserve">
+    <value>Bir kaynak eşiği geçtikten sonra tam azaltmaya ulaşma süresi.</value>
+  </data>
+  <data name="DuckingEffect_Release" xml:space="preserve">
+    <value>Bırakma (ms)</value>
+  </data>
+  <data name="DuckingEffect_Release_Description" xml:space="preserve">
+    <value>Kaynaklar sessizleştikten sonra özgün düzeyin geri yüklenme süresi.</value>
+  </data>
+  <data name="DuckingEffect_NoSourceLayers" xml:space="preserve">
+    <value>Kullanılabilir başka katman yok.</value>
+  </data>
+  <data name="DuckingEffect_LayerNumber" xml:space="preserve">
+    <value>Katman {0}</value>
+  </data>
+</root>

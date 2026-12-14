@@ -1,6 +1,6 @@
 # 🎬 Beutl
 
-[English](../../../README.md) / [日本語](../ja-JP/README.md) / [简体中文](../zh-CN/README.md) / [한국어](../ko-KR/README.md) / [Español](../es/README.md) / __Türkçe__
+[English](../../../README.md) / [日本語](../ja-JP/README.md) / [简体中文](../zh-CN/README.md) / [한국어](../ko-KR/README.md) / [Español](../es/README.md) / [Deutsch](../de/README.md) / [Français](../fr/README.md) / [Italiano](../it/README.md) / [Polski](../pl/README.md) / [Português (Brasil)](../pt-BR/README.md) / [Русский](../ru/README.md) / __Türkçe__ / [Tiếng Việt](../vi/README.md)
 
 ![](https://img.shields.io/github/issues/b-editor/beutl)
 ![](https://img.shields.io/github/forks/b-editor/beutl)

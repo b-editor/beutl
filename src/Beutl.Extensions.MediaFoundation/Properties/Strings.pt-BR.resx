@@ -1,0 +1,85 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+      <xs:complexType>
+        <xs:choice maxOccurs="unbounded">
+          <xs:element name="data">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+                <xs:element name="comment" type="xsd:string" minOccurs="0" ns1:Ordinal="2" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" ns1:Ordinal="1" />
+              <xs:attribute name="type" type="xsd:string" ns1:Ordinal="3" />
+              <xs:attribute name="mimetype" type="xsd:string" ns1:Ordinal="4" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="resheader">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" />
+            </xs:complexType>
+          </xs:element>
+        </xs:choice>
+      </xs:complexType>
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DecodingName" xml:space="preserve">
+    <value>Decodificação do Media Foundation</value>
+  </data>
+  <data name="SeekThresholdInVideoStream" xml:space="preserve">
+    <value>Limite de busca no fluxo de vídeo</value>
+  </data>
+  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
+    <value>Se forem lidos quadros mais distantes que esse número de quadros, é feita uma busca.</value>
+  </data>
+  <data name="MaxVideoBufferSize" xml:space="preserve">
+    <value>Número de quadros em cache</value>
+  </data>
+  <data name="Cache" xml:space="preserve">
+    <value>Cache</value>
+  </data>
+  <data name="EncodingName" xml:space="preserve">
+    <value>Codificação do Media Foundation</value>
+  </data>
+  <data name="UseHardwareAcceleration" xml:space="preserve">
+    <value>Usar aceleração de hardware</value>
+  </data>
+  <data name="Codec" xml:space="preserve">
+    <value>Codec</value>
+  </data>
+  <data name="AutoByExtension" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="DisableStream" xml:space="preserve">
+    <value>Desativado</value>
+  </data>
+  <data name="VideoCodecDescription" xml:space="preserve">
+    <value>Auto seleciona um codec para a extensão do arquivo. O HEVC exige um codificador compatível no Windows. Arquivos somente de áudio omitem o vídeo. O AVI usa RGB32 sem compactação.</value>
+  </data>
+  <data name="AudioCodecDescription" xml:space="preserve">
+    <value>Auto seleciona um codec para a extensão do arquivo. O áudio compactado usa a taxa de bits compatível mais próxima; áudio sem perdas e PCM ignoram a taxa de bits.</value>
+  </data>
+  <data name="BitDepth" xml:space="preserve">
+    <value>Profundidade de bits</value>
+  </data>
+  <data name="BitDepthDescription" xml:space="preserve">
+    <value>Usada para PCM, FLAC e ALAC. As profundidades disponíveis dependem do codificador. O PCM de ponto flutuante sempre usa 32 bits.</value>
+  </data>
+</root>

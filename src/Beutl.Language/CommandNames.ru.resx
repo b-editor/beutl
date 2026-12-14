@@ -1,0 +1,236 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AddElement" xml:space="preserve">
+    <value>Добавить элемент</value>
+  </data>
+  <data name="CutElement" xml:space="preserve">
+    <value>Вырезать элемент</value>
+  </data>
+  <data name="DeleteElement" xml:space="preserve">
+    <value>Удалить элемент</value>
+  </data>
+  <data name="PasteElement" xml:space="preserve">
+    <value>Вставить элемент</value>
+  </data>
+  <data name="MoveElement" xml:space="preserve">
+    <value>Переместить элемент</value>
+  </data>
+  <data name="SlipElement" xml:space="preserve">
+    <value>Сдвинуть содержимое элемента</value>
+  </data>
+  <data name="RollElements" xml:space="preserve">
+    <value>Скользящая правка элементов</value>
+  </data>
+  <data name="SlideElements" xml:space="preserve">
+    <value>Слайд элементов</value>
+  </data>
+  <data name="SplitElement" xml:space="preserve">
+    <value>Разрезать элемент</value>
+  </data>
+  <data name="DuplicateElement" xml:space="preserve">
+    <value>Дублировать элемент</value>
+  </data>
+  <data name="ChangeElementColor" xml:space="preserve">
+    <value>Изменить цвет элемента</value>
+  </data>
+  <data name="ChangeElementEnabled" xml:space="preserve">
+    <value>Включить или выключить элемент</value>
+  </data>
+  <data name="ChangeElementUseNode" xml:space="preserve">
+    <value>Изменить использование узлов элементом</value>
+  </data>
+  <data name="GroupElements" xml:space="preserve">
+    <value>Сгруппировать элементы</value>
+  </data>
+  <data name="UngroupElements" xml:space="preserve">
+    <value>Разгруппировать элементы</value>
+  </data>
+  <data name="CloseGap" xml:space="preserve">
+    <value>Закрыть промежуток</value>
+  </data>
+  <data name="CloseAllGaps" xml:space="preserve">
+    <value>Закрыть все промежутки</value>
+  </data>
+  <data name="ChangeSceneDuration" xml:space="preserve">
+    <value>Изменить длительность сцены</value>
+  </data>
+  <data name="ChangeSceneStart" xml:space="preserve">
+    <value>Изменить начало сцены</value>
+  </data>
+  <data name="MoveMarker" xml:space="preserve">
+    <value>Переместить маркер</value>
+  </data>
+  <data name="EditMarker" xml:space="preserve">
+    <value>Изменить маркер</value>
+  </data>
+  <data name="RemoveMarker" xml:space="preserve">
+    <value>Удалить маркер</value>
+  </data>
+  <data name="MoveLayer" xml:space="preserve">
+    <value>Переместить слой</value>
+  </data>
+  <data name="ChangeLayerColor" xml:space="preserve">
+    <value>Изменить цвет слоя</value>
+  </data>
+  <data name="RenameLayer" xml:space="preserve">
+    <value>Переименовать слой</value>
+  </data>
+  <data name="ChangeLayerLocked" xml:space="preserve">
+    <value>Изменить блокировку слоя</value>
+  </data>
+  <data name="ChangeLayerAudioMuted" xml:space="preserve">
+    <value>Изменить отключение звука слоя</value>
+  </data>
+  <data name="ChangeLayerVideoMuted" xml:space="preserve">
+    <value>Изменить отключение видео слоя</value>
+  </data>
+  <data name="ChangeLayerSolo" xml:space="preserve">
+    <value>Изменить соло слоя</value>
+  </data>
+  <data name="ChangeElementLocked" xml:space="preserve">
+    <value>Изменить блокировку элемента</value>
+  </data>
+  <data name="InsertKeyFrame" xml:space="preserve">
+    <value>Вставить ключевой кадр</value>
+  </data>
+  <data name="RemoveKeyFrame" xml:space="preserve">
+    <value>Удалить ключевой кадр</value>
+  </data>
+  <data name="EditKeyFrame" xml:space="preserve">
+    <value>Изменить ключевой кадр</value>
+  </data>
+  <data name="MoveKeyFrame" xml:space="preserve">
+    <value>Переместить ключевой кадр</value>
+  </data>
+  <data name="ChangeEasing" xml:space="preserve">
+    <value>Изменить плавность</value>
+  </data>
+  <data name="PasteKeyFrame" xml:space="preserve">
+    <value>Вставить ключевой кадр из буфера</value>
+  </data>
+  <data name="PasteAnimation" xml:space="preserve">
+    <value>Вставить анимацию</value>
+  </data>
+  <data name="ChangeUseGlobalClock" xml:space="preserve">
+    <value>Изменить использование глобальных часов</value>
+  </data>
+  <data name="DeleteAnimation" xml:space="preserve">
+    <value>Удалить анимацию</value>
+  </data>
+  <data name="AddNode" xml:space="preserve">
+    <value>Добавить узел</value>
+  </data>
+  <data name="RemoveNode" xml:space="preserve">
+    <value>Удалить узел</value>
+  </data>
+  <data name="MoveNode" xml:space="preserve">
+    <value>Переместить узел</value>
+  </data>
+  <data name="ResizeNode" xml:space="preserve">
+    <value>Изменить размер узла</value>
+  </data>
+  <data name="ResetNodeSize" xml:space="preserve">
+    <value>Сбросить размер узла</value>
+  </data>
+  <data name="RenameNode" xml:space="preserve">
+    <value>Переименовать узел</value>
+  </data>
+  <data name="ConnectPort" xml:space="preserve">
+    <value>Соединить порт</value>
+  </data>
+  <data name="DisconnectPort" xml:space="preserve">
+    <value>Отсоединить порт</value>
+  </data>
+  <data name="MoveConnection" xml:space="preserve">
+    <value>Переместить соединение</value>
+  </data>
+  <data name="AddPort" xml:space="preserve">
+    <value>Добавить порт</value>
+  </data>
+  <data name="RemovePort" xml:space="preserve">
+    <value>Удалить порт</value>
+  </data>
+  <data name="RenamePort" xml:space="preserve">
+    <value>Переименовать порт</value>
+  </data>
+  <data name="ChangeUseNode" xml:space="preserve">
+    <value>Изменить использование узлов</value>
+  </data>
+  <data name="AddObject" xml:space="preserve">
+    <value>Добавить объект</value>
+  </data>
+  <data name="RemoveObject" xml:space="preserve">
+    <value>Удалить объект</value>
+  </data>
+  <data name="ChangeObjectEnabled" xml:space="preserve">
+    <value>Включить или выключить объект</value>
+  </data>
+  <data name="PasteObject" xml:space="preserve">
+    <value>Вставить объект</value>
+  </data>
+  <data name="MoveObject" xml:space="preserve">
+    <value>Переместить объект</value>
+  </data>
+  <data name="ChangeSceneSettings" xml:space="preserve">
+    <value>Изменить настройки сцены</value>
+  </data>
+  <data name="EditPathPoint" xml:space="preserve">
+    <value>Изменить точку контура</value>
+  </data>
+  <data name="TransformElement" xml:space="preserve">
+    <value>Трансформировать элемент</value>
+  </data>
+  <data name="EditProperty" xml:space="preserve">
+    <value>Изменить свойство</value>
+  </data>
+  <data name="ApplyTemplate" xml:space="preserve">
+    <value>Применить шаблон</value>
+  </data>
+  <data name="RenameElement" xml:space="preserve">
+    <value>Переименовать элемент</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>Добавить маркер</value>
+  </data>
+  <data name="AddTransition" xml:space="preserve">
+    <value>Добавить переход</value>
+  </data>
+  <data name="ChangeTransition" xml:space="preserve">
+    <value>Изменить переход</value>
+  </data>
+  <data name="RemoveTransition" xml:space="preserve">
+    <value>Удалить переход</value>
+  </data>
+  <data name="ChangeTransitionDuration" xml:space="preserve">
+    <value>Изменить длительность перехода</value>
+  </data>
+  <data name="ChangeTrackMatte" xml:space="preserve">
+    <value>Изменить трекинг-маску</value>
+  </data>
+  <data name="ChangeOutputVisibility" xml:space="preserve">
+    <value>Изменить видимость на выходе</value>
+  </data>
+  <data name="AutoSplitBySilence" xml:space="preserve">
+    <value>Автоматическое разделение по тишине</value>
+  </data>
+  <data name="AutoSplitByCuts" xml:space="preserve">
+    <value>Автоматическое разделение по склейкам</value>
+  </data>
+</root>

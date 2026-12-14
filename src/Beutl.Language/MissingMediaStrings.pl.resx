@@ -1,0 +1,106 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Połącz ponownie brakujące multimedia</value>
+  </data>
+  <data name="NotificationMessage" xml:space="preserve">
+    <value>{0}: nie znaleziono odwołań do multimediów: {1}. Otwórz narzędzie naprawy, aby połączyć je ponownie.</value>
+  </data>
+  <data name="OpenRepairTool" xml:space="preserve">
+    <value>Otwórz narzędzie naprawy</value>
+  </data>
+  <data name="NoMissingMedia" xml:space="preserve">
+    <value>Brak brakujących multimediów.</value>
+  </data>
+  <data name="EmptyDescription" xml:space="preserve">
+    <value>Gdy multimedia zostaną przeniesione i nie można znaleźć plików, możesz tutaj naprawić odwołania do nich.</value>
+  </data>
+  <data name="PanelTitle" xml:space="preserve">
+    <value>Brakujące multimedia</value>
+  </data>
+  <data name="Candidate" xml:space="preserve">
+    <value>Kandydat</value>
+  </data>
+  <data name="FoundCandidate" xml:space="preserve">
+    <value>Znaleziono pasujący plik</value>
+  </data>
+  <data name="UseCandidate" xml:space="preserve">
+    <value>Użyj tego kandydata</value>
+  </data>
+  <data name="UseAllCandidates" xml:space="preserve">
+    <value>Użyj wszystkich kandydatów</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>Brakujące: {0} · gotowe: {1} · kandydaci: {2} · zignorowane: {3}</value>
+  </data>
+  <data name="MediaActions" xml:space="preserve">
+    <value>Akcje multimediów</value>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="NeedsAttention" xml:space="preserve">
+    <value>Sprawdź plik</value>
+  </data>
+  <data name="OriginalReference" xml:space="preserve">
+    <value>Oryginalne odwołanie</value>
+  </data>
+  <data name="ReplacementFile" xml:space="preserve">
+    <value>Plik zastępczy</value>
+  </data>
+  <data name="UsedBy" xml:space="preserve">
+    <value>Używane przez</value>
+  </data>
+  <data name="Replace" xml:space="preserve">
+    <value>Zastąp…</value>
+  </data>
+  <data name="ReplaceAction" xml:space="preserve">
+    <value>Zastąp plik</value>
+  </data>
+  <data name="KeepOffline" xml:space="preserve">
+    <value>Pozostaw offline</value>
+  </data>
+  <data name="ApplyAndSave" xml:space="preserve">
+    <value>Zastosuj i zapisz</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Brakuje</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Gotowe do ponownego połączenia</value>
+  </data>
+  <data name="Unrecognized" xml:space="preserve">
+    <value>Nie można odczytać pliku — wybierz inny plik lub pozostaw offline.</value>
+  </data>
+  <data name="NoUniqueMatch" xml:space="preserve">
+    <value>Brak jednoznacznego dopasowania — wybierz plik lub pozostaw offline.</value>
+  </data>
+  <data name="FontCopyFailed" xml:space="preserve">
+    <value>Nie udało się zapisać wybranej czcionki w projekcie.</value>
+  </data>
+  <data name="Video" xml:space="preserve">
+    <value>Wideo</value>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>Dźwięk</value>
+  </data>
+  <data name="Image" xml:space="preserve">
+    <value>Obraz</value>
+  </data>
+  <data name="Model" xml:space="preserve">
+    <value>Model 3D</value>
+  </data>
+  <data name="Cube" xml:space="preserve">
+    <value>LUT</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Czcionka</value>
+  </data>
+  <data name="SceneChanged" xml:space="preserve">
+    <value>Scena uległa zmianie, więc nic nie zastosowano. Sprawdź listę i spróbuj ponownie.</value>
+  </data>
+</root>

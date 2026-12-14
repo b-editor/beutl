@@ -1,0 +1,960 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="GraphInputs" xml:space="preserve">
+    <value>Entradas do grafo</value>
+  </data>
+  <data name="GraphOutput" xml:space="preserve">
+    <value>Saída do grafo</value>
+  </data>
+  <data name="EffectInput" xml:space="preserve">
+    <value>Entrada do efeito</value>
+  </data>
+  <data name="InputAndOutput" xml:space="preserve">
+    <value>Entrada e saída</value>
+  </data>
+  <data name="Drawing" xml:space="preserve">
+    <value>Desenho</value>
+  </data>
+  <data name="Geometry" xml:space="preserve">
+    <value>Geometria</value>
+  </data>
+  <data name="OtherEffects" xml:space="preserve">
+    <value>Outros</value>
+  </data>
+  <data name="Groups" xml:space="preserve">
+    <value>Grupos</value>
+  </data>
+  <data name="GroupInputs" xml:space="preserve">
+    <value>Entradas do grupo</value>
+  </data>
+  <data name="GroupOutputs" xml:space="preserve">
+    <value>Saídas do grupo</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>Grupo</value>
+  </data>
+  <data name="Shaders" xml:space="preserve">
+    <value>Shaders</value>
+  </data>
+  <data name="ShaderCategory_Resources" xml:space="preserve">
+    <value>Recursos</value>
+  </data>
+  <data name="ShaderCategory_Operations" xml:space="preserve">
+    <value>Operações</value>
+  </data>
+  <data name="ShaderCategory_Loops" xml:space="preserve">
+    <value>Laços</value>
+  </data>
+  <data name="ShaderCategory_Inputs" xml:space="preserve">
+    <value>Entradas do passe</value>
+  </data>
+  <data name="ShaderCategory_PassSettings" xml:space="preserve">
+    <value>Configurações do passe</value>
+  </data>
+  <data name="ShaderFullscreenPassNode" xml:space="preserve">
+    <value>Passe de tela cheia (GLSL)</value>
+  </data>
+  <data name="ShaderComputePassNode" xml:space="preserve">
+    <value>Passe de computação (GLSL)</value>
+  </data>
+  <data name="ShaderRenderPassNode" xml:space="preserve">
+    <value>Passe de renderização (GLSL)</value>
+  </data>
+  <data name="ShaderExtendedRenderPassNode" xml:space="preserve">
+    <value>Passe de renderização com geometria e tesselação (GLSL)</value>
+  </data>
+  <data name="ShaderImageNode" xml:space="preserve">
+    <value>Imagem</value>
+  </data>
+  <data name="ShaderFixedImageNode" xml:space="preserve">
+    <value>Imagem de tamanho fixo</value>
+  </data>
+  <data name="ShaderImageViewNode" xml:space="preserve">
+    <value>Visualização de imagem</value>
+  </data>
+  <data name="ShaderBufferNode" xml:space="preserve">
+    <value>Buffer</value>
+  </data>
+  <data name="ShaderDataNode" xml:space="preserve">
+    <value>Dados a partir de texto</value>
+  </data>
+  <data name="ShaderPackNode" xml:space="preserve">
+    <value>Empacotar valores</value>
+  </data>
+  <data name="ShaderClearImageNode" xml:space="preserve">
+    <value>Limpar imagem</value>
+  </data>
+  <data name="ShaderClearBufferNode" xml:space="preserve">
+    <value>Limpar buffer</value>
+  </data>
+  <data name="ShaderCopyImageNode" xml:space="preserve">
+    <value>Copiar imagem</value>
+  </data>
+  <data name="ShaderCopyBufferNode" xml:space="preserve">
+    <value>Copiar buffer</value>
+  </data>
+  <data name="ShaderGenerateMipmapsNode" xml:space="preserve">
+    <value>Gerar mipmaps</value>
+  </data>
+  <data name="ShaderConvertColorNode" xml:space="preserve">
+    <value>Converter codificação de cor</value>
+  </data>
+  <data name="ShaderRepeatNode" xml:space="preserve">
+    <value>Repetir</value>
+  </data>
+  <data name="ShaderReplayNode" xml:space="preserve">
+    <value>Reproduzir simulação</value>
+  </data>
+  <data name="ShaderLoopInfoNode" xml:space="preserve">
+    <value>Informações da iteração</value>
+  </data>
+  <data name="ShaderSamplerNode" xml:space="preserve">
+    <value>Amostragem</value>
+  </data>
+  <data name="ShaderInputRegionNode" xml:space="preserve">
+    <value>Região de entrada</value>
+  </data>
+  <data name="ShaderImageParametersNode" xml:space="preserve">
+    <value>Parâmetros da imagem</value>
+  </data>
+  <data name="ShaderVectorNode" xml:space="preserve">
+    <value>Vetor</value>
+  </data>
+  <data name="ShaderColorNode" xml:space="preserve">
+    <value>Cor como vec4</value>
+  </data>
+  <data name="ShaderBlendNode" xml:space="preserve">
+    <value>Mesclagem</value>
+  </data>
+  <data name="ShaderDrawNode" xml:space="preserve">
+    <value>Desenhar</value>
+  </data>
+  <data name="ShaderDispatchNode" xml:space="preserve">
+    <value>Despachar</value>
+  </data>
+  <data name="ShaderRasterizerNode" xml:space="preserve">
+    <value>Rasterizador</value>
+  </data>
+  <data name="ShaderDepthNode" xml:space="preserve">
+    <value>Profundidade e stencil</value>
+  </data>
+  <data name="ShaderStencilNode" xml:space="preserve">
+    <value>Face do stencil</value>
+  </data>
+  <data name="ShaderVertexBufferNode" xml:space="preserve">
+    <value>Buffer de vértices</value>
+  </data>
+  <data name="ShaderVertexAttributeNode" xml:space="preserve">
+    <value>Atributo de vértice</value>
+  </data>
+  <data name="ShaderIndexBufferNode" xml:space="preserve">
+    <value>Buffer de índices</value>
+  </data>
+  <data name="ShaderLoadNode" xml:space="preserve">
+    <value>Conteúdo inicial da saída</value>
+  </data>
+  <data name="ShaderLoopInput" xml:space="preserve">
+    <value>Entradas do laço</value>
+  </data>
+  <data name="ShaderLoopOutput" xml:space="preserve">
+    <value>Saídas do laço</value>
+  </data>
+  <data name="ShaderPartialRenderingNode" xml:space="preserve">
+    <value>Renderização parcial</value>
+  </data>
+  <data name="ShaderPartialImagesNode" xml:space="preserve">
+    <value>Imagens parciais</value>
+  </data>
+  <data name="ShaderDrawMode_Vertices" xml:space="preserve">
+    <value>Vértices</value>
+  </data>
+  <data name="ShaderDrawMode_Indexed" xml:space="preserve">
+    <value>Indexado</value>
+  </data>
+  <data name="ShaderDrawMode_Indirect" xml:space="preserve">
+    <value>Indireto</value>
+  </data>
+  <data name="ShaderDrawMode_IndexedIndirect" xml:space="preserve">
+    <value>Indexado indireto</value>
+  </data>
+  <data name="ShaderDispatchMode_Image" xml:space="preserve">
+    <value>Todos os pixels de uma imagem</value>
+  </data>
+  <data name="ShaderDispatchMode_Workgroups" xml:space="preserve">
+    <value>Grupos de trabalho</value>
+  </data>
+  <data name="ShaderDispatchMode_Invocations" xml:space="preserve">
+    <value>Invocações</value>
+  </data>
+  <data name="ShaderDispatchMode_Indirect" xml:space="preserve">
+    <value>Indireto</value>
+  </data>
+  <data name="ShaderDataType_HexBytes" xml:space="preserve">
+    <value>Bytes hexadecimais</value>
+  </data>
+  <data name="ShaderPort_AddressU" xml:space="preserve">
+    <value>Endereço U</value>
+  </data>
+  <data name="ShaderPort_AddressV" xml:space="preserve">
+    <value>Endereço V</value>
+  </data>
+  <data name="ShaderPort_AddressW" xml:space="preserve">
+    <value>Endereço W</value>
+  </data>
+  <data name="ShaderPort_AlphaOperation" xml:space="preserve">
+    <value>Operação alfa</value>
+  </data>
+  <data name="ShaderPort_ArrayLayers" xml:space="preserve">
+    <value>Camadas do array</value>
+  </data>
+  <data name="ShaderPort_Attributes" xml:space="preserve">
+    <value>Atributos</value>
+  </data>
+  <data name="ShaderPort_BaseLayer" xml:space="preserve">
+    <value>Primeira camada</value>
+  </data>
+  <data name="ShaderPort_BaseMip" xml:space="preserve">
+    <value>Primeiro nível de mip</value>
+  </data>
+  <data name="ShaderPort_Binding" xml:space="preserve">
+    <value>Vinculação</value>
+  </data>
+  <data name="ShaderPort_Bounds" xml:space="preserve">
+    <value>Limites</value>
+  </data>
+  <data name="ShaderPort_Buffer" xml:space="preserve">
+    <value>Buffer</value>
+  </data>
+  <data name="ShaderPort_ClearDepth" xml:space="preserve">
+    <value>Limpar profundidade</value>
+  </data>
+  <data name="ShaderPort_ClearStencil" xml:space="preserve">
+    <value>Limpar stencil</value>
+  </data>
+  <data name="ShaderPort_Code" xml:space="preserve">
+    <value>Código</value>
+  </data>
+  <data name="ShaderPort_Color" xml:space="preserve">
+    <value>Cor</value>
+  </data>
+  <data name="ShaderPort_ColorOperation" xml:space="preserve">
+    <value>Operação de cor</value>
+  </data>
+  <data name="ShaderPort_Commands" xml:space="preserve">
+    <value>Comandos</value>
+  </data>
+  <data name="ShaderPort_Compare" xml:space="preserve">
+    <value>Comparar</value>
+  </data>
+  <data name="ShaderPort_CompareMask" xml:space="preserve">
+    <value>Máscara de comparação</value>
+  </data>
+  <data name="ShaderPort_Count" xml:space="preserve">
+    <value>Quantidade</value>
+  </data>
+  <data name="ShaderPort_Cull" xml:space="preserve">
+    <value>Descarte de faces</value>
+  </data>
+  <data name="ShaderPort_Data" xml:space="preserve">
+    <value>Dados</value>
+  </data>
+  <data name="ShaderPort_DataType" xml:space="preserve">
+    <value>Tipo de dados</value>
+  </data>
+  <data name="ShaderPort_Delta" xml:space="preserve">
+    <value>Passo de tempo</value>
+  </data>
+  <data name="ShaderPort_DepthOutput" xml:space="preserve">
+    <value>Profundidade</value>
+  </data>
+  <data name="ShaderPort_DepthTest" xml:space="preserve">
+    <value>Teste de profundidade</value>
+  </data>
+  <data name="ShaderPort_DepthWrite" xml:space="preserve">
+    <value>Gravação de profundidade</value>
+  </data>
+  <data name="ShaderPort_Destination" xml:space="preserve">
+    <value>Destino</value>
+  </data>
+  <data name="ShaderPort_DestinationAlpha" xml:space="preserve">
+    <value>Alfa de destino</value>
+  </data>
+  <data name="ShaderPort_DestinationColor" xml:space="preserve">
+    <value>Cor de destino</value>
+  </data>
+  <data name="ShaderPort_DrawCount" xml:space="preserve">
+    <value>Número de desenhos</value>
+  </data>
+  <data name="ShaderPort_ElementCount" xml:space="preserve">
+    <value>Número de elementos</value>
+  </data>
+  <data name="ShaderPort_Filter" xml:space="preserve">
+    <value>Filtro</value>
+  </data>
+  <data name="ShaderPort_FirstIndex" xml:space="preserve">
+    <value>Primeiro índice</value>
+  </data>
+  <data name="ShaderPort_FirstInstance" xml:space="preserve">
+    <value>Primeira instância</value>
+  </data>
+  <data name="ShaderPort_FirstVertex" xml:space="preserve">
+    <value>Primeiro vértice</value>
+  </data>
+  <data name="ShaderPort_Format" xml:space="preserve">
+    <value>Formato</value>
+  </data>
+  <data name="ShaderPort_FragmentCode" xml:space="preserve">
+    <value>Fragment shader</value>
+  </data>
+  <data name="ShaderPort_From" xml:space="preserve">
+    <value>De</value>
+  </data>
+  <data name="ShaderPort_Front" xml:space="preserve">
+    <value>Face frontal</value>
+  </data>
+  <data name="ShaderPort_GeometryCode" xml:space="preserve">
+    <value>Geometry shader</value>
+  </data>
+  <data name="ShaderPort_Image" xml:space="preserve">
+    <value>Imagem</value>
+  </data>
+  <data name="ShaderPort_Index" xml:space="preserve">
+    <value>Iteração</value>
+  </data>
+  <data name="ShaderPort_IndexCount" xml:space="preserve">
+    <value>Número de índices</value>
+  </data>
+  <data name="ShaderPort_InstanceCount" xml:space="preserve">
+    <value>Número de instâncias</value>
+  </data>
+  <data name="ShaderPort_Kind" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="ShaderPort_Like" xml:space="preserve">
+    <value>Mesmo tamanho que</value>
+  </data>
+  <data name="ShaderPort_Load" xml:space="preserve">
+    <value>Conteúdo inicial</value>
+  </data>
+  <data name="ShaderPort_Location" xml:space="preserve">
+    <value>Localização</value>
+  </data>
+  <data name="ShaderPort_MagFilter" xml:space="preserve">
+    <value>Filtro de ampliação</value>
+  </data>
+  <data name="ShaderPort_MaxLod" xml:space="preserve">
+    <value>LOD máximo</value>
+  </data>
+  <data name="ShaderPort_MinFilter" xml:space="preserve">
+    <value>Filtro de redução</value>
+  </data>
+  <data name="ShaderPort_MinLod" xml:space="preserve">
+    <value>LOD mínimo</value>
+  </data>
+  <data name="ShaderPort_MipLevels" xml:space="preserve">
+    <value>Níveis de mip</value>
+  </data>
+  <data name="ShaderPort_MipmapFilter" xml:space="preserve">
+    <value>Filtro de mipmap</value>
+  </data>
+  <data name="ShaderPort_Mode" xml:space="preserve">
+    <value>Modo</value>
+  </data>
+  <data name="ShaderPort_Offset" xml:space="preserve">
+    <value>Deslocamento</value>
+  </data>
+  <data name="ShaderPort_Padding" xml:space="preserve">
+    <value>Preenchimento</value>
+  </data>
+  <data name="ShaderPort_PatchControlPoints" xml:space="preserve">
+    <value>Pontos de controle do patch</value>
+  </data>
+  <data name="ShaderPort_Rate" xml:space="preserve">
+    <value>Taxa de passos</value>
+  </data>
+  <data name="ShaderPort_Reference" xml:space="preserve">
+    <value>Referência</value>
+  </data>
+  <data name="ShaderPort_ResetTime" xml:space="preserve">
+    <value>Hora de início (segundos)</value>
+  </data>
+  <data name="ShaderPort_ResolutionScale" xml:space="preserve">
+    <value>Escala de resolução</value>
+  </data>
+  <data name="ShaderPort_Settings" xml:space="preserve">
+    <value>Configurações</value>
+  </data>
+  <data name="ShaderPort_Source" xml:space="preserve">
+    <value>Origem</value>
+  </data>
+  <data name="ShaderPort_SourceAlpha" xml:space="preserve">
+    <value>Alfa de origem</value>
+  </data>
+  <data name="ShaderPort_SourceColor" xml:space="preserve">
+    <value>Cor de origem</value>
+  </data>
+  <data name="ShaderPort_Stencil" xml:space="preserve">
+    <value>Stencil</value>
+  </data>
+  <data name="ShaderPort_StencilBack" xml:space="preserve">
+    <value>Stencil (verso)</value>
+  </data>
+  <data name="ShaderPort_StencilDepthFail" xml:space="preserve">
+    <value>Em falha de profundidade</value>
+  </data>
+  <data name="ShaderPort_StencilFail" xml:space="preserve">
+    <value>Em falha de stencil</value>
+  </data>
+  <data name="ShaderPort_StencilFront" xml:space="preserve">
+    <value>Stencil (frente)</value>
+  </data>
+  <data name="ShaderPort_StencilPass" xml:space="preserve">
+    <value>Em aprovação</value>
+  </data>
+  <data name="ShaderPort_StepsPerSecond" xml:space="preserve">
+    <value>Passos por segundo</value>
+  </data>
+  <data name="ShaderPort_Stride" xml:space="preserve">
+    <value>Stride</value>
+  </data>
+  <data name="ShaderPort_Targets" xml:space="preserve">
+    <value>Alvos de renderização</value>
+  </data>
+  <data name="ShaderPort_TessellationControlCode" xml:space="preserve">
+    <value>Shader de controle de tesselação</value>
+  </data>
+  <data name="ShaderPort_TessellationEvaluationCode" xml:space="preserve">
+    <value>Shader de avaliação de tesselação</value>
+  </data>
+  <data name="ShaderPort_Text" xml:space="preserve">
+    <value>Valores</value>
+  </data>
+  <data name="ShaderPort_To" xml:space="preserve">
+    <value>Para</value>
+  </data>
+  <data name="ShaderPort_Topology" xml:space="preserve">
+    <value>Topologia</value>
+  </data>
+  <data name="ShaderPort_Transform" xml:space="preserve">
+    <value>Transformação</value>
+  </data>
+  <data name="ShaderPort_UseCompare" xml:space="preserve">
+    <value>Comparar com a profundidade</value>
+  </data>
+  <data name="ShaderPort_Value" xml:space="preserve">
+    <value>Valor</value>
+  </data>
+  <data name="ShaderPort_Values" xml:space="preserve">
+    <value>Valores</value>
+  </data>
+  <data name="ShaderPort_VertexCode" xml:space="preserve">
+    <value>Vertex shader</value>
+  </data>
+  <data name="ShaderPort_VertexCount" xml:space="preserve">
+    <value>Número de vértices</value>
+  </data>
+  <data name="ShaderPort_VertexOffset" xml:space="preserve">
+    <value>Deslocamento de vértice</value>
+  </data>
+  <data name="ShaderPort_Vec2" xml:space="preserve">
+    <value>vec2</value>
+  </data>
+  <data name="ShaderPort_Vec3" xml:space="preserve">
+    <value>vec3</value>
+  </data>
+  <data name="ShaderPort_Vec4" xml:space="preserve">
+    <value>vec4</value>
+  </data>
+  <data name="ShaderPort_W" xml:space="preserve">
+    <value>W</value>
+  </data>
+  <data name="ShaderPort_WriteMask" xml:space="preserve">
+    <value>Máscara de gravação</value>
+  </data>
+  <data name="ShaderPort_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="ShaderPort_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="ShaderPort_Z" xml:space="preserve">
+    <value>Z</value>
+  </data>
+  <data name="ShaderError_Cycle" xml:space="preserve">
+    <value>As conexões do shader formam um ciclo.</value>
+  </data>
+  <data name="ShaderError_DataSize" xml:space="preserve">
+    <value>'{0}' precisa de {1} bytes, mas foram fornecidos {2}.</value>
+  </data>
+  <data name="ShaderError_EmptyCode" xml:space="preserve">
+    <value>O código do shader está vazio.</value>
+  </data>
+  <data name="ShaderError_ImageParametersNeedUniformBlock" xml:space="preserve">
+    <value>Os parâmetros da imagem só podem preencher um bloco uniforme.</value>
+  </data>
+  <data name="ShaderError_InvalidReplayTime" xml:space="preserve">
+    <value>Os passos por segundo devem ser positivos e os tempos devem estar dentro do intervalo.</value>
+  </data>
+  <data name="ShaderError_NoDepthAttachment" xml:space="preserve">
+    <value>Este passe não tem imagem de profundidade.</value>
+  </data>
+  <data name="ShaderError_NotConnected" xml:space="preserve">
+    <value>'{0}' precisa estar conectado.</value>
+  </data>
+  <data name="ShaderError_BufferTooLarge" xml:space="preserve">
+    <value>Este buffer ocuparia {0} bytes; o limite é {1}.</value>
+  </data>
+  <data name="ShaderError_TooManySteps" xml:space="preserve">
+    <value>Isto executaria {0} iterações; o limite é {1}.</value>
+  </data>
+  <data name="ShaderError_ValueType" xml:space="preserve">
+    <value>'{0}' recebeu um valor do tipo errado.</value>
+  </data>
+  <data name="ToolsAndValues" xml:space="preserve">
+    <value>Ferramentas e valores</value>
+  </data>
+  <data name="Math" xml:space="preserve">
+    <value>Matemática</value>
+  </data>
+  <data name="Values" xml:space="preserve">
+    <value>Valores</value>
+  </data>
+  <data name="Debugging" xml:space="preserve">
+    <value>Depuração</value>
+  </data>
+  <data name="ConditionalSwitch" xml:space="preserve">
+    <value>Chave condicional</value>
+  </data>
+  <data name="MeasureBounds" xml:space="preserve">
+    <value>Medir limites</value>
+  </data>
+  <data name="ImagePreview" xml:space="preserve">
+    <value>Pré-visualização de imagem</value>
+  </data>
+  <data name="TimelineTime" xml:space="preserve">
+    <value>Tempo da linha do tempo</value>
+  </data>
+  <data name="CSharpExpression" xml:space="preserve">
+    <value>Expressão C#</value>
+  </data>
+  <data name="TransformMatrices" xml:space="preserve">
+    <value>Matrizes de transformação</value>
+  </data>
+  <data name="TranslationMatrix" xml:space="preserve">
+    <value>Matriz de translação</value>
+  </data>
+  <data name="RotationMatrix" xml:space="preserve">
+    <value>Matriz de rotação</value>
+  </data>
+  <data name="Rotation3DMatrix" xml:space="preserve">
+    <value>Matriz de rotação 3D</value>
+  </data>
+  <data name="ScaleMatrix" xml:space="preserve">
+    <value>Matriz de escala</value>
+  </data>
+  <data name="SkewMatrix" xml:space="preserve">
+    <value>Matriz de inclinação</value>
+  </data>
+  <data name="RandomNumbers" xml:space="preserve">
+    <value>Números aleatórios</value>
+  </data>
+  <data name="RandomFloat32" xml:space="preserve">
+    <value>Float aleatório (32 bits)</value>
+  </data>
+  <data name="RandomFloat64" xml:space="preserve">
+    <value>Float aleatório (64 bits)</value>
+  </data>
+  <data name="RandomInt32" xml:space="preserve">
+    <value>Inteiro aleatório (32 bits)</value>
+  </data>
+  <data name="RandomInt64" xml:space="preserve">
+    <value>Inteiro aleatório (64 bits)</value>
+  </data>
+  <data name="CoordinatesAndSizes" xml:space="preserve">
+    <value>Coordenadas e tamanhos</value>
+  </data>
+  <data name="Point" xml:space="preserve">
+    <value>Ponto</value>
+  </data>
+  <data name="Size" xml:space="preserve">
+    <value>Tamanho</value>
+  </data>
+  <data name="Rectangle" xml:space="preserve">
+    <value>Retângulo</value>
+  </data>
+  <data name="RelativePoint" xml:space="preserve">
+    <value>Ponto relativo</value>
+  </data>
+  <data name="RelativeRectangle" xml:space="preserve">
+    <value>Retângulo relativo</value>
+  </data>
+  <data name="PixelPoint" xml:space="preserve">
+    <value>Ponto em pixels</value>
+  </data>
+  <data name="PixelSize" xml:space="preserve">
+    <value>Tamanho em pixels</value>
+  </data>
+  <data name="PixelRectangle" xml:space="preserve">
+    <value>Retângulo em pixels</value>
+  </data>
+  <data name="Port_CenterX" xml:space="preserve">
+    <value>Centro X</value>
+  </data>
+  <data name="Port_CenterY" xml:space="preserve">
+    <value>Centro Y</value>
+  </data>
+  <data name="Port_CenterZ" xml:space="preserve">
+    <value>Centro Z</value>
+  </data>
+  <data name="Port_Depth" xml:space="preserve">
+    <value>Profundidade</value>
+  </data>
+  <data name="Port_Duration" xml:space="preserve">
+    <value>Duração</value>
+  </data>
+  <data name="Port_Error" xml:space="preserve">
+    <value>Erro</value>
+  </data>
+  <data name="Port_Expression" xml:space="preserve">
+    <value>Expressão</value>
+  </data>
+  <data name="Port_False" xml:space="preserve">
+    <value>Falso</value>
+  </data>
+  <data name="Port_Fill" xml:space="preserve">
+    <value>Preenchimento</value>
+  </data>
+  <data name="Port_Geometry" xml:space="preserve">
+    <value>Geometria</value>
+  </data>
+  <data name="Port_Height" xml:space="preserve">
+    <value>Altura</value>
+  </data>
+  <data name="Port_Input" xml:space="preserve">
+    <value>Entrada</value>
+  </data>
+  <data name="Port_Inputs" xml:space="preserve">
+    <value>Entradas</value>
+  </data>
+  <data name="Port_Matrix" xml:space="preserve">
+    <value>Matriz</value>
+  </data>
+  <data name="Port_Maximum" xml:space="preserve">
+    <value>Máximo</value>
+  </data>
+  <data name="Port_Minimum" xml:space="preserve">
+    <value>Mínimo</value>
+  </data>
+  <data name="Port_Output" xml:space="preserve">
+    <value>Saída</value>
+  </data>
+  <data name="Port_Pen" xml:space="preserve">
+    <value>Caneta</value>
+  </data>
+  <data name="Port_PixelPoint" xml:space="preserve">
+    <value>Ponto em pixels</value>
+  </data>
+  <data name="Port_PixelRect" xml:space="preserve">
+    <value>Retângulo em pixels</value>
+  </data>
+  <data name="Port_PixelSize" xml:space="preserve">
+    <value>Tamanho em pixels</value>
+  </data>
+  <data name="Port_Point" xml:space="preserve">
+    <value>Ponto</value>
+  </data>
+  <data name="Port_Position" xml:space="preserve">
+    <value>Posição</value>
+  </data>
+  <data name="Port_Preview" xml:space="preserve">
+    <value>Pré-visualização</value>
+  </data>
+  <data name="Port_Progress" xml:space="preserve">
+    <value>Progresso</value>
+  </data>
+  <data name="Port_Rect" xml:space="preserve">
+    <value>Retângulo</value>
+  </data>
+  <data name="Port_RelativePoint" xml:space="preserve">
+    <value>Ponto relativo</value>
+  </data>
+  <data name="Port_RelativeRect" xml:space="preserve">
+    <value>Retângulo relativo</value>
+  </data>
+  <data name="Port_Rotation" xml:space="preserve">
+    <value>Rotação</value>
+  </data>
+  <data name="Port_RotationX" xml:space="preserve">
+    <value>Rotação X</value>
+  </data>
+  <data name="Port_RotationY" xml:space="preserve">
+    <value>Rotação Y</value>
+  </data>
+  <data name="Port_RotationZ" xml:space="preserve">
+    <value>Rotação Z</value>
+  </data>
+  <data name="Port_Scale" xml:space="preserve">
+    <value>Escala</value>
+  </data>
+  <data name="Port_ScaleX" xml:space="preserve">
+    <value>Escala X</value>
+  </data>
+  <data name="Port_ScaleY" xml:space="preserve">
+    <value>Escala Y</value>
+  </data>
+  <data name="Port_Size" xml:space="preserve">
+    <value>Tamanho</value>
+  </data>
+  <data name="Port_SkewX" xml:space="preserve">
+    <value>Inclinação X</value>
+  </data>
+  <data name="Port_SkewY" xml:space="preserve">
+    <value>Inclinação Y</value>
+  </data>
+  <data name="Port_Source" xml:space="preserve">
+    <value>Origem</value>
+  </data>
+  <data name="Port_Start" xml:space="preserve">
+    <value>Início</value>
+  </data>
+  <data name="Port_Switch" xml:space="preserve">
+    <value>Chave</value>
+  </data>
+  <data name="Port_Time" xml:space="preserve">
+    <value>Tempo</value>
+  </data>
+  <data name="Port_TopLeft" xml:space="preserve">
+    <value>Superior esquerdo</value>
+  </data>
+  <data name="Port_True" xml:space="preserve">
+    <value>Verdadeiro</value>
+  </data>
+  <data name="Port_Unit" xml:space="preserve">
+    <value>Unidade</value>
+  </data>
+  <data name="Port_Value" xml:space="preserve">
+    <value>Valor</value>
+  </data>
+  <data name="Port_Width" xml:space="preserve">
+    <value>Largura</value>
+  </data>
+  <data name="Port_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="Port_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="AiGeneration" xml:space="preserve">
+    <value>Geração por IA</value>
+  </data>
+  <data name="AiImageGeneration" xml:space="preserve">
+    <value>Gerar imagem</value>
+  </data>
+  <data name="Generative_Stale" xml:space="preserve">
+    <value>Entradas alteradas — coloque na fila para gerar de novo</value>
+  </data>
+  <data name="Generative_Queued" xml:space="preserve">
+    <value>Na fila</value>
+  </data>
+  <data name="Generative_Running" xml:space="preserve">
+    <value>Gerando…</value>
+  </data>
+  <data name="Generative_Failed" xml:space="preserve">
+    <value>Falha na geração</value>
+  </data>
+  <data name="Generative_Blocked" xml:space="preserve">
+    <value>Ignorado porque uma geração anterior falhou</value>
+  </data>
+  <data name="Generative_Canceled" xml:space="preserve">
+    <value>Cancelado</value>
+  </data>
+  <data name="Generative_InputRenderFailed" xml:space="preserve">
+    <value>Não foi possível renderizar uma imagem de entrada</value>
+  </data>
+  <data name="Generative_PromptRequired" xml:space="preserve">
+    <value>Digite um prompt</value>
+  </data>
+  <data name="Generative_CachedResult" xml:space="preserve">
+    <value>Atualizado — o resultado anterior foi reutilizado</value>
+  </data>
+  <data name="Port_Prompt" xml:space="preserve">
+    <value>Prompt</value>
+  </data>
+  <data name="Port_Style" xml:space="preserve">
+    <value>Estilo</value>
+  </data>
+  <data name="Port_Composition" xml:space="preserve">
+    <value>Composição</value>
+  </data>
+  <data name="Port_Exclusions" xml:space="preserve">
+    <value>Exclusões</value>
+  </data>
+  <data name="Port_AspectRatio" xml:space="preserve">
+    <value>Proporção</value>
+  </data>
+  <data name="Port_Background" xml:space="preserve">
+    <value>Plano de fundo</value>
+  </data>
+  <data name="Port_Seed" xml:space="preserve">
+    <value>Semente</value>
+  </data>
+  <data name="Port_SeedControl" xml:space="preserve">
+    <value>Semente após gerar</value>
+  </data>
+  <data name="Port_Model" xml:space="preserve">
+    <value>Modelo</value>
+  </data>
+  <data name="Port_References" xml:space="preserve">
+    <value>Referências</value>
+  </data>
+  <data name="Port_Image" xml:space="preserve">
+    <value>Imagem</value>
+  </data>
+  <data name="Port_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Generative_RunQueue" xml:space="preserve">
+    <value>Executar nós de IA</value>
+  </data>
+  <data name="Generative_StopQueue" xml:space="preserve">
+    <value>Parar</value>
+  </data>
+  <data name="Generative_RegenerateNode" xml:space="preserve">
+    <value>Gerar este nó novamente</value>
+  </data>
+  <data name="Generative_ExecutorUnavailable" xml:space="preserve">
+    <value>A geração por IA não está disponível nesta janela</value>
+  </data>
+  <data name="AiPrompt" xml:space="preserve">
+    <value>Prompt</value>
+  </data>
+  <data name="Generative_History" xml:space="preserve">
+    <value>Histórico de gerações</value>
+  </data>
+  <data name="Generative_NoHistory" xml:space="preserve">
+    <value>Nenhuma geração ainda</value>
+  </data>
+  <data name="Generative_Pin" xml:space="preserve">
+    <value>Fixar geração atual</value>
+  </data>
+  <data name="Generative_Unpin" xml:space="preserve">
+    <value>Desafixar geração atual</value>
+  </data>
+  <data name="Generative_Pinned" xml:space="preserve">
+    <value>Fixada</value>
+  </data>
+  <data name="Generative_PruneHistory" xml:space="preserve">
+    <value>Excluir gerações mais antigas não fixadas</value>
+  </data>
+  <data name="Generative_PromptLibrary" xml:space="preserve">
+    <value>Biblioteca de prompts</value>
+  </data>
+  <data name="Generative_SaveTemplate" xml:space="preserve">
+    <value>Salvar como modelo…</value>
+  </data>
+  <data name="Generative_Loading" xml:space="preserve">
+    <value>Carregando...</value>
+  </data>
+  <data name="AiImageEdit" xml:space="preserve">
+    <value>Editar imagem</value>
+  </data>
+  <data name="Port_Task" xml:space="preserve">
+    <value>Tarefa</value>
+  </data>
+  <data name="Port_OutpaintExpansion" xml:space="preserve">
+    <value>Expansão</value>
+  </data>
+  <data name="Port_Motion" xml:space="preserve">
+    <value>Movimento</value>
+  </data>
+  <data name="SeedControl_Fixed" xml:space="preserve">
+    <value>Fixa</value>
+  </data>
+  <data name="SeedControl_Increment" xml:space="preserve">
+    <value>Incrementar</value>
+  </data>
+  <data name="SeedControl_Randomize" xml:space="preserve">
+    <value>Aleatória</value>
+  </data>
+  <data name="SeedControl_ModelDefault" xml:space="preserve">
+    <value>Deixar o modelo escolher</value>
+  </data>
+  <data name="AiVideoGeneration" xml:space="preserve">
+    <value>Gerar vídeo</value>
+  </data>
+  <data name="Port_Video" xml:space="preserve">
+    <value>Vídeo</value>
+  </data>
+  <data name="Port_Resolution" xml:space="preserve">
+    <value>Resolução</value>
+  </data>
+  <data name="Port_GenerateAudio" xml:space="preserve">
+    <value>Gerar áudio</value>
+  </data>
+  <data name="Port_FirstFrame" xml:space="preserve">
+    <value>Primeiro quadro</value>
+  </data>
+  <data name="Port_LastFrame" xml:space="preserve">
+    <value>Último quadro</value>
+  </data>
+  <data name="Port_ImageReferences" xml:space="preserve">
+    <value>Imagens de referência</value>
+  </data>
+  <data name="Port_VideoReferences" xml:space="preserve">
+    <value>Vídeos de referência</value>
+  </data>
+  <data name="AiVideoEdit" xml:space="preserve">
+    <value>Editar vídeo</value>
+  </data>
+  <data name="Port_CharacterImage" xml:space="preserve">
+    <value>Imagem do personagem</value>
+  </data>
+  <data name="Port_Orientation" xml:space="preserve">
+    <value>Orientação</value>
+  </data>
+  <data name="Port_Quality" xml:space="preserve">
+    <value>Qualidade</value>
+  </data>
+  <data name="Generative_ConfirmCancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="Generative_Variations" xml:space="preserve">
+    <value>Gerar variações</value>
+  </data>
+  <data name="Generative_VariationCount" xml:space="preserve">
+    <value>{0} variações</value>
+  </data>
+  <data name="Generative_Compare" xml:space="preserve">
+    <value>Comparar resultados…</value>
+  </data>
+  <data name="Generative_Adopt" xml:space="preserve">
+    <value>Usar este</value>
+  </data>
+  <data name="Template_SaveAs" xml:space="preserve">
+    <value>Salvar como modelo…</value>
+  </data>
+  <data name="Template_Templates" xml:space="preserve">
+    <value>Modelos</value>
+  </data>
+  <data name="Template_None" xml:space="preserve">
+    <value>Nenhum modelo ainda</value>
+  </data>
+  <data name="Template_SaveFailed" xml:space="preserve">
+    <value>Não foi possível salvar o modelo</value>
+  </data>
+  <data name="Template_LoadFailed" xml:space="preserve">
+    <value>Não foi possível carregar o modelo</value>
+  </data>
+</root>

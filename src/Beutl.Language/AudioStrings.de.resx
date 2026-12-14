@@ -1,0 +1,416 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SourceSound" xml:space="preserve">
+    <value>Sound</value>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>Sound</value>
+  </data>
+  <data name="SourceSound_Source" xml:space="preserve">
+    <value>Quelle</value>
+  </data>
+  <data name="SoundGroup" xml:space="preserve">
+    <value>Sound-Gruppe</value>
+  </data>
+  <data name="Sound_OffsetPosition" xml:space="preserve">
+    <value>Positionsversatz</value>
+  </data>
+  <data name="Sound_Gain" xml:space="preserve">
+    <value>Gain</value>
+  </data>
+  <data name="Sound_Speed" xml:space="preserve">
+    <value>Geschwindigkeit</value>
+  </data>
+  <data name="AudioEffect" xml:space="preserve">
+    <value>Audioeffekt</value>
+  </data>
+  <data name="DelayEffect" xml:space="preserve">
+    <value>Delay</value>
+  </data>
+  <data name="DelayEffect_DelayTime" xml:space="preserve">
+    <value>Verzögerungszeit (ms)</value>
+  </data>
+  <data name="DelayEffect_Feedback" xml:space="preserve">
+    <value>Feedback (%)</value>
+  </data>
+  <data name="DelayEffect_DryMix" xml:space="preserve">
+    <value>Trockenanteil (%)</value>
+  </data>
+  <data name="DelayEffect_WetMix" xml:space="preserve">
+    <value>Effektanteil (%)</value>
+  </data>
+  <data name="AudioEffectGroup" xml:space="preserve">
+    <value>Gruppe</value>
+  </data>
+  <data name="SceneSound" xml:space="preserve">
+    <value>Szenenreferenz (Audio)</value>
+  </data>
+  <data name="SceneSound_ReferencedScene" xml:space="preserve">
+    <value>Referenzierte Szene</value>
+  </data>
+  <data name="Equalizer" xml:space="preserve">
+    <value>Equalizer</value>
+  </data>
+  <data name="Equalizer_Band" xml:space="preserve">
+    <value>Equalizer-Band</value>
+  </data>
+  <data name="Equalizer_FilterType" xml:space="preserve">
+    <value>Filtertyp</value>
+  </data>
+  <data name="Equalizer_Frequency" xml:space="preserve">
+    <value>Frequenz (Hz)</value>
+  </data>
+  <data name="Equalizer_Q" xml:space="preserve">
+    <value>Q</value>
+  </data>
+  <data name="Equalizer_BandCount" xml:space="preserve">
+    <value>Bandanzahl</value>
+  </data>
+  <data name="Equalizer_Bands" xml:space="preserve">
+    <value>Bänder</value>
+  </data>
+  <data name="Equalizer_Gain" xml:space="preserve">
+    <value>Gain</value>
+  </data>
+  <data name="CompressorEffect" xml:space="preserve">
+    <value>Kompressor</value>
+  </data>
+  <data name="CompressorEffect_Threshold" xml:space="preserve">
+    <value>Schwellenwert (dB)</value>
+  </data>
+  <data name="CompressorEffect_Ratio" xml:space="preserve">
+    <value>Ratio</value>
+  </data>
+  <data name="CompressorEffect_Attack" xml:space="preserve">
+    <value>Attack (ms)</value>
+  </data>
+  <data name="CompressorEffect_Release" xml:space="preserve">
+    <value>Release (ms)</value>
+  </data>
+  <data name="CompressorEffect_Knee" xml:space="preserve">
+    <value>Knee (dB)</value>
+  </data>
+  <data name="CompressorEffect_MakeupGain" xml:space="preserve">
+    <value>Makeup-Gain (dB)</value>
+  </data>
+  <data name="CompressorEffect_Threshold_Description" xml:space="preserve">
+    <value>Der Pegel, ab dem das Signal komprimiert wird.</value>
+  </data>
+  <data name="CompressorEffect_Ratio_Description" xml:space="preserve">
+    <value>Wie stark oberhalb des Schwellenwerts komprimiert wird. Höhere Werte komprimieren stärker.</value>
+  </data>
+  <data name="CompressorEffect_Attack_Description" xml:space="preserve">
+    <value>Wie schnell die Kompression einsetzt, nachdem das Signal den Schwellenwert überschritten hat.</value>
+  </data>
+  <data name="CompressorEffect_Release_Description" xml:space="preserve">
+    <value>Wie schnell die Kompression nachlässt, nachdem das Signal unter den Schwellenwert gefallen ist.</value>
+  </data>
+  <data name="CompressorEffect_Knee_Description" xml:space="preserve">
+    <value>Wie allmählich die Kompression um den Schwellenwert herum einsetzt. 0 ist ein hartes Knee; größere Werte sind weicher.</value>
+  </data>
+  <data name="CompressorEffect_MakeupGain_Description" xml:space="preserve">
+    <value>Gain, der nach der Kompression angewendet wird, um den verringerten Pegel auszugleichen.</value>
+  </data>
+  <data name="CompressorEffect_Curve_ToolTip" xml:space="preserve">
+    <value>Ziehen Sie den Griff horizontal, um den Schwellenwert festzulegen, und die Kurve darüber vertikal, um die Ratio festzulegen.</value>
+  </data>
+  <data name="LimiterEffect" xml:space="preserve">
+    <value>Limiter</value>
+  </data>
+  <data name="LimiterEffect_Threshold" xml:space="preserve">
+    <value>Schwellenwert (dB)</value>
+  </data>
+  <data name="LimiterEffect_Release" xml:space="preserve">
+    <value>Release (ms)</value>
+  </data>
+  <data name="LimiterEffect_Lookahead" xml:space="preserve">
+    <value>Lookahead (ms)</value>
+  </data>
+  <data name="LimiterEffect_MakeupGain" xml:space="preserve">
+    <value>Makeup-Gain (dB)</value>
+  </data>
+  <data name="LimiterEffect_Threshold_Description" xml:space="preserve">
+    <value>Die Ausgangsobergrenze. Spitzen innerhalb des Lookahead-Fensters werden verringert, sodass der Ausgang auf oder unter diesem Pegel bleibt.</value>
+  </data>
+  <data name="LimiterEffect_Release_Description" xml:space="preserve">
+    <value>Wie schnell sich der Gain erholt, nachdem eine Spitze vorbei ist.</value>
+  </data>
+  <data name="LimiterEffect_Lookahead_Description" xml:space="preserve">
+    <value>Wie weit der Limiter vorausschaut, um Spitzen abzufangen, bevor sie eintreffen. 0 ms hält das Audio sample-genau; höhere Werte tauschen eine feste Verzögerung gegen sanftere Begrenzung.</value>
+  </data>
+  <data name="LimiterEffect_MakeupGain_Description" xml:space="preserve">
+    <value>Gain, der nach der Begrenzung angewendet wird. Die endgültige Spitze kann Schwellenwert + Makeup-Gain erreichen.</value>
+  </data>
+  <data name="GateEffect" xml:space="preserve">
+    <value>Gate</value>
+  </data>
+  <data name="GateEffect_Threshold" xml:space="preserve">
+    <value>Schwellenwert (dB)</value>
+  </data>
+  <data name="GateEffect_Attack" xml:space="preserve">
+    <value>Attack (ms)</value>
+  </data>
+  <data name="GateEffect_Hold" xml:space="preserve">
+    <value>Hold (ms)</value>
+  </data>
+  <data name="GateEffect_Release" xml:space="preserve">
+    <value>Release (ms)</value>
+  </data>
+  <data name="GateEffect_Range" xml:space="preserve">
+    <value>Bereich (dB)</value>
+  </data>
+  <data name="GateEffect_Threshold_Description" xml:space="preserve">
+    <value>Der Pegel, unter dem das Gate schließt und das Signal dämpft.</value>
+  </data>
+  <data name="GateEffect_Attack_Description" xml:space="preserve">
+    <value>Wie schnell das Gate öffnet, sobald das Signal über den Schwellenwert steigt.</value>
+  </data>
+  <data name="GateEffect_Hold_Description" xml:space="preserve">
+    <value>Wie lange das Gate geöffnet bleibt, nachdem das Signal unter den Schwellenwert gefallen ist, bevor es wieder loslässt.</value>
+  </data>
+  <data name="GateEffect_Release_Description" xml:space="preserve">
+    <value>Wie schnell das Gate schließt, nachdem die Hold-Zeit abgelaufen ist.</value>
+  </data>
+  <data name="GateEffect_Range_Description" xml:space="preserve">
+    <value>Dämpfung, die angewendet wird, solange das Gate geschlossen ist. 0 deaktiviert das Gating; negativere Werte dämpfen stärker.</value>
+  </data>
+  <data name="TimeStretchEffect" xml:space="preserve">
+    <value>Zeitdehnung</value>
+  </data>
+  <data name="TimeStretchEffect_Speed" xml:space="preserve">
+    <value>Geschwindigkeit (%)</value>
+  </data>
+  <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
+    <value>Ändert die Wiedergabegeschwindigkeit bei gleichbleibender Tonhöhe. 100 % ist normale Geschwindigkeit, 50 % halbe und 200 % doppelte Geschwindigkeit.</value>
+  </data>
+  <data name="NoiseReductionEffect" xml:space="preserve">
+    <value>Rauschminderung</value>
+  </data>
+  <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
+    <value>Minderung (dB)</value>
+  </data>
+  <data name="NoiseReductionEffect_Sensitivity" xml:space="preserve">
+    <value>Empfindlichkeit (dB)</value>
+  </data>
+  <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
+    <value>Glättung (%)</value>
+  </data>
+  <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
+    <value>Anpassungszeit (s)</value>
+  </data>
+  <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
+    <value>Wie stark das erkannte Rauschen gedämpft wird. 0 dB lässt das Audio unverändert; höhere Werte entfernen mehr Rauschen, machen aber Artefakte hörbarer.</value>
+  </data>
+  <data name="NoiseReductionEffect_Sensitivity_Description" xml:space="preserve">
+    <value>Wie bereitwillig Schall nahe dem gelernten Rauschpegel als Rauschen behandelt wird. Erhöhen Sie den Wert bei schwankendem Rauschen; senken Sie ihn, wenn leise Details wie Atemgeräusche oder Konsonanten verloren gehen.</value>
+  </data>
+  <data name="NoiseReductionEffect_Smoothing_Description" xml:space="preserve">
+    <value>Wie sanft die Minderung dem Audio über die Zeit folgt. Höhere Werte verhindern Zwitscher-Artefakte im verbleibenden Rauschen; niedrigere Werte reagieren schneller auf leise Geräusche.</value>
+  </data>
+  <data name="NoiseReductionEffect_Adaptation_Description" xml:space="preserve">
+    <value>Aus wie viel vergangenem Audio der Rauschpegel gelernt wird. Geräusche, die länger andauern, werden als Rauschen behandelt; verwenden Sie daher längere Zeiten für Musik und kürzere für sich änderndes Rauschen.</value>
+  </data>
+  <data name="Sound_Pan" xml:space="preserve">
+    <value>Panorama</value>
+  </data>
+  <data name="Sound_SurroundPan" xml:space="preserve">
+    <value>Vorn / hinten</value>
+  </data>
+  <data name="Sound_CenterLevel" xml:space="preserve">
+    <value>Center</value>
+  </data>
+  <data name="Sound_LfeLevel" xml:space="preserve">
+    <value>LFE</value>
+  </data>
+  <data name="SourceSound_ChannelMap" xml:space="preserve">
+    <value>Kanalzuweisung</value>
+  </data>
+  <data name="SourceSound_ChannelMap_Description" xml:space="preserve">
+    <value>Weist diesem Sound Quellkanäle zu. JSON: {"Format":"Stereo","Sources":[2,3],"SourceLayout":{"ChannelCount":4,"Speakers":51}}. Format: Auto, Mono, Stereo, Surround51 oder Surround71. Sources enthält pro Sound-Kanal einen nullbasierten Index oder -1 für Stille. SourceLayout hält die Anzahl der Quellkanäle und die numerische Lautsprechermaske fest (0 für diskrete Kanäle). Ein geändertes Quelllayout fällt auf Auto zurück. Auto: {"Format":"Auto","Sources":[]}.</value>
+  </data>
+  <data name="ChannelMap_Format" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="ChannelMap_Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="ChannelMap_Surround51" xml:space="preserve">
+    <value>5.1ch</value>
+  </data>
+  <data name="ChannelMap_Surround71" xml:space="preserve">
+    <value>7.1ch</value>
+  </data>
+  <data name="ChannelMap_None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="Panner_Title" xml:space="preserve">
+    <value>Panner</value>
+  </data>
+  <data name="Panner_Help" xml:space="preserve">
+    <value>Ziehen Sie den Puck, um zu panen. Doppelklick setzt zurück.</value>
+  </data>
+  <data name="PitchShiftEffect" xml:space="preserve">
+    <value>Tonhöhenverschiebung</value>
+  </data>
+  <data name="PitchShiftEffect_Semitones" xml:space="preserve">
+    <value>Halbtöne</value>
+  </data>
+  <data name="ResamplingEffect" xml:space="preserve">
+    <value>Resampling</value>
+  </data>
+  <data name="ResamplingEffect_Method" xml:space="preserve">
+    <value>Methode</value>
+  </data>
+  <data name="ResamplingEffect_Method_Description" xml:space="preserve">
+    <value>Wie die Lücken zwischen den Samples gefüllt werden, wenn das Audio in die Abtastrate des Projekts umgewandelt wird. „Hold“ ist am gröbsten, dann „Linear“, dann „Catmull–Rom“ und „4-Punkt-Lagrange“. „Sinc 16“ und „Sinc 64“ entfernen zusätzlich die Frequenzen, die die Umwandlung hinzufügen oder zurückfalten würde, für das sauberste Ergebnis. Effekte vor diesem laufen mit der Abtastrate der Quelle, die danach mit der des Projekts.</value>
+  </data>
+  <data name="ResamplingMethod_Hold" xml:space="preserve">
+    <value>Hold</value>
+  </data>
+  <data name="ResamplingMethod_Linear" xml:space="preserve">
+    <value>Linear</value>
+  </data>
+  <data name="ResamplingMethod_CatmullRom" xml:space="preserve">
+    <value>Catmull–Rom</value>
+  </data>
+  <data name="ResamplingMethod_Lagrange" xml:space="preserve">
+    <value>4-Punkt-Lagrange</value>
+  </data>
+  <data name="ResamplingMethod_Sinc16" xml:space="preserve">
+    <value>Sinc 16</value>
+  </data>
+  <data name="ResamplingMethod_Sinc64" xml:space="preserve">
+    <value>Sinc 64</value>
+  </data>
+  <data name="VibratoEffect" xml:space="preserve">
+    <value>Vibrato</value>
+  </data>
+  <data name="VibratoEffect_Rate" xml:space="preserve">
+    <value>Rate (Hz)</value>
+  </data>
+  <data name="VibratoEffect_Depth" xml:space="preserve">
+    <value>Tiefe (ms)</value>
+  </data>
+  <data name="RingModulatorEffect" xml:space="preserve">
+    <value>Ringmodulator</value>
+  </data>
+  <data name="RingModulatorEffect_Frequency" xml:space="preserve">
+    <value>Frequenz (Hz)</value>
+  </data>
+  <data name="RingModulatorEffect_Mix" xml:space="preserve">
+    <value>Mix (%)</value>
+  </data>
+  <data name="SourceSound_LibraryDescription" xml:space="preserve">
+    <value>Spielt Audio aus einer Mediendatei ab (Audioclip, Tonquelle / audio clip, sound source).</value>
+  </data>
+  <data name="SceneSound_LibraryDescription" xml:space="preserve">
+    <value>Spielt den Audiomix einer anderen Szene ab (verschachteltes Audio, Precomp-Audio / nested audio, precomp audio).</value>
+  </data>
+  <data name="SoundGroup_LibraryDescription" xml:space="preserve">
+    <value>Mischt mehrere Sounds, sodass sie gemeinsam angepasst werden können (Audiobus, Submix, Audiogruppe / audio bus, submix, audio group).</value>
+  </data>
+  <data name="DelayEffect_LibraryDescription" xml:space="preserve">
+    <value>Wiederholt den Sound nach einer einstellbaren Verzögerung (Echo, Audio-Delay / echo, audio delay).</value>
+  </data>
+  <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
+    <value>Hebt oder senkt den Pegel einzelner Frequenzbänder (EQ, grafischer Equalizer, Klangregelung / EQ, graphic equalizer, tone control).</value>
+  </data>
+  <data name="CompressorEffect_LibraryDescription" xml:space="preserve">
+    <value>Verringert den Pegel lauter Sounds, um den Dynamikumfang zu verengen (Dynamikkompression, Audiokompressor / dynamic range compression, audio compressor).</value>
+  </data>
+  <data name="LimiterEffect_LibraryDescription" xml:space="preserve">
+    <value>Hält Audiospitzen unter einem festgelegten Pegel (Spitzenbegrenzer, Brickwall-Limiter / peak limiter, brickwall limiter).</value>
+  </data>
+  <data name="GateEffect_LibraryDescription" xml:space="preserve">
+    <value>Dämpft Audio, wenn es unter einen festgelegten Pegel fällt (Noise-Gate, Expander / noise gate, expander).</value>
+  </data>
+  <data name="TimeStretchEffect_LibraryDescription" xml:space="preserve">
+    <value>Ändert die Wiedergabegeschwindigkeit von Audio bei gleichbleibender Tonhöhe (Zeitdehnung, Geschwindigkeitsänderung, Tonhöhe beibehalten / time stretch, speed change, preserve pitch).</value>
+  </data>
+  <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
+    <value>Verringert gleichmäßiges Hintergrundrauschen wie Rauschen oder Brummen (Entrauschen, Rauschentfernung / denoise, noise removal).</value>
+  </data>
+  <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
+    <value>Hebt oder senkt die Tonhöhe von Audio in Halbtonschritten (Pitch-Shifter, Transponieren / pitch shifter, transpose).</value>
+  </data>
+  <data name="ResamplingEffect_LibraryDescription" xml:space="preserve">
+    <value>Wandelt Audio in die Abtastrate des Projekts um (Abtastratenkonvertierung, SRC / sample rate conversion, SRC).</value>
+  </data>
+  <data name="VibratoEffect_LibraryDescription" xml:space="preserve">
+    <value>Lässt die Tonhöhe von Audio in einem regelmäßigen Muster auf- und abschwanken (Tonhöhenmodulation, Tonhöhenwackeln / pitch modulation, pitch wobble).</value>
+  </data>
+  <data name="RingModulatorEffect_LibraryDescription" xml:space="preserve">
+    <value>Multipliziert das Audio mit einem Ton, damit es metallisch klingt (Ringmodulation, metallische Stimme / ring modulation, metallic voice).</value>
+  </data>
+  <data name="AudioEffectCategory_EqAndCleanup" xml:space="preserve">
+    <value>EQ &amp; Bereinigung</value>
+  </data>
+  <data name="AudioEffectCategory_Dynamics" xml:space="preserve">
+    <value>Dynamik</value>
+  </data>
+  <data name="AudioEffectCategory_TimeAndPitch" xml:space="preserve">
+    <value>Zeit &amp; Tonhöhe</value>
+  </data>
+  <data name="AudioEffectCategory_DelayAndModulation" xml:space="preserve">
+    <value>Delay &amp; Modulation</value>
+  </data>
+  <data name="DuckingEffect" xml:space="preserve">
+    <value>Ducking</value>
+  </data>
+  <data name="DuckingEffect_LibraryDescription" xml:space="preserve">
+    <value>Senkt diesen Sound ab, solange Audio der ausgewählten Ebenen über dem Schwellenwert liegt.</value>
+  </data>
+  <data name="DuckingEffect_SourceLayers" xml:space="preserve">
+    <value>Quellebenen</value>
+  </data>
+  <data name="DuckingEffect_SourceLayers_Description" xml:space="preserve">
+    <value>Wählen Sie die Ebenen aus, deren Audio diesen Sound absenken soll.</value>
+  </data>
+  <data name="DuckingEffect_Threshold" xml:space="preserve">
+    <value>Schwellenwert (dBFS)</value>
+  </data>
+  <data name="DuckingEffect_Threshold_Description" xml:space="preserve">
+    <value>Das Ducking beginnt, wenn die lauteste ausgewählte Ebene diesen Pegel überschreitet.</value>
+  </data>
+  <data name="DuckingEffect_Reduction" xml:space="preserve">
+    <value>Absenkung (dB)</value>
+  </data>
+  <data name="DuckingEffect_Reduction_Description" xml:space="preserve">
+    <value>Wie weit dieser Sound abgesenkt wird, wenn das Ducking aktiv ist.</value>
+  </data>
+  <data name="DuckingEffect_Attack" xml:space="preserve">
+    <value>Attack (ms)</value>
+  </data>
+  <data name="DuckingEffect_Attack_Description" xml:space="preserve">
+    <value>Zeit bis zur vollen Absenkung, nachdem eine Quelle den Schwellenwert überschritten hat.</value>
+  </data>
+  <data name="DuckingEffect_Release" xml:space="preserve">
+    <value>Release (ms)</value>
+  </data>
+  <data name="DuckingEffect_Release_Description" xml:space="preserve">
+    <value>Zeit bis zur Wiederherstellung des ursprünglichen Pegels, nachdem die Quellen leise geworden sind.</value>
+  </data>
+  <data name="DuckingEffect_NoSourceLayers" xml:space="preserve">
+    <value>Keine weiteren Ebenen verfügbar.</value>
+  </data>
+  <data name="DuckingEffect_LayerNumber" xml:space="preserve">
+    <value>Ebene {0}</value>
+  </data>
+</root>

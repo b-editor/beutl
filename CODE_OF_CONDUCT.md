@@ -1,6 +1,6 @@
 # Contributor Covenant Code of Conduct
 
-__English__ / [日本語](docs/i18n/ja-JP/CODE_OF_CONDUCT.md) / [简体中文](docs/i18n/zh-CN/CODE_OF_CONDUCT.md) / [한국어](docs/i18n/ko-KR/CODE_OF_CONDUCT.md) / [Español](docs/i18n/es/CODE_OF_CONDUCT.md)
+__English__ / [日本語](docs/i18n/ja-JP/CODE_OF_CONDUCT.md) / [简体中文](docs/i18n/zh-CN/CODE_OF_CONDUCT.md) / [한국어](docs/i18n/ko-KR/CODE_OF_CONDUCT.md) / [Español](docs/i18n/es/CODE_OF_CONDUCT.md) / [Deutsch](docs/i18n/de/CODE_OF_CONDUCT.md) / [Français](docs/i18n/fr/CODE_OF_CONDUCT.md) / [Italiano](docs/i18n/it/CODE_OF_CONDUCT.md) / [Polski](docs/i18n/pl/CODE_OF_CONDUCT.md) / [Português (Brasil)](docs/i18n/pt-BR/CODE_OF_CONDUCT.md) / [Русский](docs/i18n/ru/CODE_OF_CONDUCT.md) / [Türkçe](docs/i18n/tr/CODE_OF_CONDUCT.md) / [Tiếng Việt](docs/i18n/vi/CODE_OF_CONDUCT.md)
 
 ## Our Pledge
 

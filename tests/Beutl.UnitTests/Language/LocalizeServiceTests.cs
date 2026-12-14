@@ -11,7 +11,7 @@ public class LocalizeServiceTests
     {
         string[] names = LocalizeService.Instance.SupportedCultures().Select(x => x.Name).ToArray();
 
-        Assert.That(names, Is.EquivalentTo(new[] { "en-US", "ja-JP", "zh-CN", "ko-KR", "es" }));
+        Assert.That(names, Is.EquivalentTo(new[] { "en-US", "ja-JP", "zh-CN", "ko-KR", "es", "de", "fr", "it", "pl", "pt-BR", "ru", "tr", "vi" }));
     }
 
     [TestCase("es-MX", "es")]
@@ -21,6 +21,11 @@ public class LocalizeServiceTests
     [TestCase("ja-JP", "ja-JP")]
     [TestCase("ko-KR", "ko-KR")]
     [TestCase("zh-CN", "zh-CN")]
+    [TestCase("de-DE", "de")]
+    [TestCase("fr-CA", "fr")]
+    [TestCase("pt-BR", "pt-BR")]
+    [TestCase("ru-RU", "ru")]
+    [TestCase("vi-VN", "vi")]
     public void ResolveSupportedCulture_maps_a_culture_onto_the_entry_the_picker_holds(string name, string expected)
     {
         CultureInfo? resolved = LocalizeService.Instance.ResolveSupportedCulture(CultureInfo.GetCultureInfo(name));
@@ -29,8 +34,9 @@ public class LocalizeServiceTests
         Assert.That(LocalizeService.Instance.SupportedCultures(), Does.Contain(resolved));
     }
 
-    [TestCase("fr-FR")]
-    [TestCase("de-DE")]
+    [TestCase("nl-NL")]
+    [TestCase("sv-SE")]
+    [TestCase("pt-PT")]
     [TestCase("en-GB")]
     [TestCase("")] // The invariant culture.
     public void ResolveSupportedCulture_returns_null_for_an_unsupported_culture(string name)

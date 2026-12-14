@@ -1,6 +1,6 @@
 ## Beutlへの貢献についてのガイドライン
 
-[English](../../../CONTRIBUTING.md) / __日本語__ / [简体中文](../zh-CN/CONTRIBUTING.md) / [한국어](../ko-KR/CONTRIBUTING.md) / [Español](../es/CONTRIBUTING.md)
+[English](../../../CONTRIBUTING.md) / __日本語__ / [简体中文](../zh-CN/CONTRIBUTING.md) / [한국어](../ko-KR/CONTRIBUTING.md) / [Español](../es/CONTRIBUTING.md) / [Deutsch](../de/CONTRIBUTING.md) / [Français](../fr/CONTRIBUTING.md) / [Italiano](../it/CONTRIBUTING.md) / [Polski](../pl/CONTRIBUTING.md) / [Português (Brasil)](../pt-BR/CONTRIBUTING.md) / [Русский](../ru/CONTRIBUTING.md) / [Türkçe](../tr/CONTRIBUTING.md) / [Tiếng Việt](../vi/CONTRIBUTING.md)
 
 貢献に興味を持っていただきありがとうございます。このガイドでは、ローカルでのビルド方法、テストとフォーマットの手順、そして従っている規約について説明します。
 

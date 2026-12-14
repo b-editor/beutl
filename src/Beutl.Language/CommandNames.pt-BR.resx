@@ -1,0 +1,236 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AddElement" xml:space="preserve">
+    <value>Adicionar elemento</value>
+  </data>
+  <data name="CutElement" xml:space="preserve">
+    <value>Recortar elemento</value>
+  </data>
+  <data name="DeleteElement" xml:space="preserve">
+    <value>Excluir elemento</value>
+  </data>
+  <data name="PasteElement" xml:space="preserve">
+    <value>Colar elemento</value>
+  </data>
+  <data name="MoveElement" xml:space="preserve">
+    <value>Mover elemento</value>
+  </data>
+  <data name="SlipElement" xml:space="preserve">
+    <value>Slip de elemento</value>
+  </data>
+  <data name="RollElements" xml:space="preserve">
+    <value>Roll de elementos</value>
+  </data>
+  <data name="SlideElements" xml:space="preserve">
+    <value>Slide de elementos</value>
+  </data>
+  <data name="SplitElement" xml:space="preserve">
+    <value>Dividir elemento</value>
+  </data>
+  <data name="DuplicateElement" xml:space="preserve">
+    <value>Duplicar elemento</value>
+  </data>
+  <data name="ChangeElementColor" xml:space="preserve">
+    <value>Alterar cor do elemento</value>
+  </data>
+  <data name="ChangeElementEnabled" xml:space="preserve">
+    <value>Alterar ativação do elemento</value>
+  </data>
+  <data name="ChangeElementUseNode" xml:space="preserve">
+    <value>Alterar uso de nós do elemento</value>
+  </data>
+  <data name="GroupElements" xml:space="preserve">
+    <value>Agrupar elementos</value>
+  </data>
+  <data name="UngroupElements" xml:space="preserve">
+    <value>Desagrupar elementos</value>
+  </data>
+  <data name="CloseGap" xml:space="preserve">
+    <value>Fechar intervalo</value>
+  </data>
+  <data name="CloseAllGaps" xml:space="preserve">
+    <value>Fechar todos os intervalos</value>
+  </data>
+  <data name="ChangeSceneDuration" xml:space="preserve">
+    <value>Alterar duração da cena</value>
+  </data>
+  <data name="ChangeSceneStart" xml:space="preserve">
+    <value>Alterar início da cena</value>
+  </data>
+  <data name="MoveMarker" xml:space="preserve">
+    <value>Mover marcador</value>
+  </data>
+  <data name="EditMarker" xml:space="preserve">
+    <value>Editar marcador</value>
+  </data>
+  <data name="RemoveMarker" xml:space="preserve">
+    <value>Remover marcador</value>
+  </data>
+  <data name="MoveLayer" xml:space="preserve">
+    <value>Mover camada</value>
+  </data>
+  <data name="ChangeLayerColor" xml:space="preserve">
+    <value>Alterar cor da camada</value>
+  </data>
+  <data name="RenameLayer" xml:space="preserve">
+    <value>Renomear camada</value>
+  </data>
+  <data name="ChangeLayerLocked" xml:space="preserve">
+    <value>Alterar bloqueio da camada</value>
+  </data>
+  <data name="ChangeLayerAudioMuted" xml:space="preserve">
+    <value>Alterar mudo de áudio da camada</value>
+  </data>
+  <data name="ChangeLayerVideoMuted" xml:space="preserve">
+    <value>Alterar mudo de vídeo da camada</value>
+  </data>
+  <data name="ChangeLayerSolo" xml:space="preserve">
+    <value>Alterar solo da camada</value>
+  </data>
+  <data name="ChangeElementLocked" xml:space="preserve">
+    <value>Alterar bloqueio do elemento</value>
+  </data>
+  <data name="InsertKeyFrame" xml:space="preserve">
+    <value>Inserir quadro-chave</value>
+  </data>
+  <data name="RemoveKeyFrame" xml:space="preserve">
+    <value>Remover quadro-chave</value>
+  </data>
+  <data name="EditKeyFrame" xml:space="preserve">
+    <value>Editar quadro-chave</value>
+  </data>
+  <data name="MoveKeyFrame" xml:space="preserve">
+    <value>Mover quadro-chave</value>
+  </data>
+  <data name="ChangeEasing" xml:space="preserve">
+    <value>Alterar suavização</value>
+  </data>
+  <data name="PasteKeyFrame" xml:space="preserve">
+    <value>Colar quadro-chave</value>
+  </data>
+  <data name="PasteAnimation" xml:space="preserve">
+    <value>Colar animação</value>
+  </data>
+  <data name="ChangeUseGlobalClock" xml:space="preserve">
+    <value>Alterar uso do relógio global</value>
+  </data>
+  <data name="DeleteAnimation" xml:space="preserve">
+    <value>Excluir animação</value>
+  </data>
+  <data name="AddNode" xml:space="preserve">
+    <value>Adicionar nó</value>
+  </data>
+  <data name="RemoveNode" xml:space="preserve">
+    <value>Remover nó</value>
+  </data>
+  <data name="MoveNode" xml:space="preserve">
+    <value>Mover nó</value>
+  </data>
+  <data name="ResizeNode" xml:space="preserve">
+    <value>Redimensionar nó</value>
+  </data>
+  <data name="ResetNodeSize" xml:space="preserve">
+    <value>Redefinir tamanho do nó</value>
+  </data>
+  <data name="RenameNode" xml:space="preserve">
+    <value>Renomear nó</value>
+  </data>
+  <data name="ConnectPort" xml:space="preserve">
+    <value>Conectar porta</value>
+  </data>
+  <data name="DisconnectPort" xml:space="preserve">
+    <value>Desconectar porta</value>
+  </data>
+  <data name="MoveConnection" xml:space="preserve">
+    <value>Mover conexão</value>
+  </data>
+  <data name="AddPort" xml:space="preserve">
+    <value>Adicionar porta</value>
+  </data>
+  <data name="RemovePort" xml:space="preserve">
+    <value>Remover porta</value>
+  </data>
+  <data name="RenamePort" xml:space="preserve">
+    <value>Renomear porta</value>
+  </data>
+  <data name="ChangeUseNode" xml:space="preserve">
+    <value>Alterar uso de nós</value>
+  </data>
+  <data name="AddObject" xml:space="preserve">
+    <value>Adicionar objeto</value>
+  </data>
+  <data name="RemoveObject" xml:space="preserve">
+    <value>Remover objeto</value>
+  </data>
+  <data name="ChangeObjectEnabled" xml:space="preserve">
+    <value>Alterar ativação do objeto</value>
+  </data>
+  <data name="PasteObject" xml:space="preserve">
+    <value>Colar objeto</value>
+  </data>
+  <data name="MoveObject" xml:space="preserve">
+    <value>Mover objeto</value>
+  </data>
+  <data name="ChangeSceneSettings" xml:space="preserve">
+    <value>Alterar configurações da cena</value>
+  </data>
+  <data name="EditPathPoint" xml:space="preserve">
+    <value>Editar ponto do caminho</value>
+  </data>
+  <data name="TransformElement" xml:space="preserve">
+    <value>Transformar elemento</value>
+  </data>
+  <data name="EditProperty" xml:space="preserve">
+    <value>Editar propriedade</value>
+  </data>
+  <data name="ApplyTemplate" xml:space="preserve">
+    <value>Aplicar modelo</value>
+  </data>
+  <data name="RenameElement" xml:space="preserve">
+    <value>Renomear elemento</value>
+  </data>
+  <data name="AddMarker" xml:space="preserve">
+    <value>Adicionar marcador</value>
+  </data>
+  <data name="AddTransition" xml:space="preserve">
+    <value>Adicionar transição</value>
+  </data>
+  <data name="ChangeTransition" xml:space="preserve">
+    <value>Alterar transição</value>
+  </data>
+  <data name="RemoveTransition" xml:space="preserve">
+    <value>Remover transição</value>
+  </data>
+  <data name="ChangeTransitionDuration" xml:space="preserve">
+    <value>Alterar duração da transição</value>
+  </data>
+  <data name="ChangeTrackMatte" xml:space="preserve">
+    <value>Alterar matte de faixa</value>
+  </data>
+  <data name="ChangeOutputVisibility" xml:space="preserve">
+    <value>Alterar visibilidade na exportação</value>
+  </data>
+  <data name="AutoSplitBySilence" xml:space="preserve">
+    <value>Dividir automaticamente por silêncio</value>
+  </data>
+  <data name="AutoSplitByCuts" xml:space="preserve">
+    <value>Dividir automaticamente por cortes</value>
+  </data>
+</root>

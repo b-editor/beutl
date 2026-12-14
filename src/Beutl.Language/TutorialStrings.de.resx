@@ -1,0 +1,197 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TutorialStep" xml:space="preserve">
+    <value>Schritt {0} von {1}</value>
+  </data>
+  <data name="TutorialNext" xml:space="preserve">
+    <value>Weiter</value>
+  </data>
+  <data name="TutorialPrevious" xml:space="preserve">
+    <value>Zurück</value>
+  </data>
+  <data name="TutorialFinish" xml:space="preserve">
+    <value>Fertig</value>
+  </data>
+  <data name="TutorialSkip" xml:space="preserve">
+    <value>Tutorial überspringen</value>
+  </data>
+  <data name="LearnBeutlBasics" xml:space="preserve">
+    <value>Die Grundlagen von Beutl lernen</value>
+  </data>
+  <data name="NoTutorialsAvailable" xml:space="preserve">
+    <value>Keine Tutorials verfügbar</value>
+  </data>
+  <data name="Tutorial_Welcome_Title" xml:space="preserve">
+    <value>Willkommen bei Beutl</value>
+  </data>
+  <data name="Tutorial_Welcome_Content" xml:space="preserve">
+    <value>Beutl ist ein plattformübergreifender Videoeditor. Dieses Tutorial führt Sie durch die Grundlagen.</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Title" xml:space="preserve">
+    <value>Menüleiste</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Content" xml:space="preserve">
+    <value>Die Menüleiste enthält Optionen für Dateiverwaltung, Bearbeitung und mehr.</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Title" xml:space="preserve">
+    <value>Neu erstellen</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Content" xml:space="preserve">
+    <value>Klicken Sie hier, um ein neues Projekt zu erstellen und mit der Bearbeitung zu beginnen.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Title" xml:space="preserve">
+    <value>Grundlagen der Szenenbearbeitung</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Description" xml:space="preserve">
+    <value>Elemente hinzufügen, Eigenschaften bearbeiten und Animationen erstellen</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Title" xml:space="preserve">
+    <value>Ellipse hinzufügen</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Content" xml:space="preserve">
+    <value>Klicken Sie mit der rechten Maustaste auf die Zeitleiste und fügen Sie ein Ellipsen-Element hinzu. Sie können es auch per Drag-and-drop aus der Bibliothek ziehen.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Title" xml:space="preserve">
+    <value>Element auswählen</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Content" xml:space="preserve">
+    <value>Klicken Sie in der Zeitleiste auf das soeben hinzugefügte Element, um es auszuwählen.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Title" xml:space="preserve">
+    <value>Eigenschaften</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Content" xml:space="preserve">
+    <value>Dies ist der Tab „Eigenschaften“. Hier können Sie die Eigenschaften des ausgewählten Elements ansehen und bearbeiten.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Title" xml:space="preserve">
+    <value>Animation aktivieren</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Content" xml:space="preserve">
+    <value>Suchen Sie die Eigenschaft „Width“ und klicken Sie auf das Menüsymbol daneben, um die Animation zu aktivieren. Sie können sie mit „Animation bearbeiten“ oder „Animation in Inline-Ansicht bearbeiten“ aktivieren.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Title" xml:space="preserve">
+    <value>Keyframe hinzufügen</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Content" xml:space="preserve">
+    <value>Die Abspielposition wurde nach vorn verschoben. Klicken Sie auf das Rautensymbol, um an dieser Position einen Keyframe hinzuzufügen.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Title" xml:space="preserve">
+    <value>Wert ändern</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Content" xml:space="preserve">
+    <value>Der Wert von „Width“ wurde auf 300 geändert. Dadurch entsteht im Zeitverlauf eine Animation von 100 auf 300.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Title" xml:space="preserve">
+    <value>Animation in der Vorschau ansehen</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Content" xml:space="preserve">
+    <value>Klicken Sie im Player auf die Wiedergabetaste, um Ihre Animation in der Vorschau anzusehen.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Title" xml:space="preserve">
+    <value>Tutorial abgeschlossen!</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Content" xml:space="preserve">
+    <value>Glückwunsch! Sie wissen jetzt, wie man Elemente hinzufügt, Eigenschaften bearbeitet und Animationen erstellt. Entdecken Sie weitere Funktionen auf eigene Faust!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Title" xml:space="preserve">
+    <value>Animationsbearbeitung</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Description" xml:space="preserve">
+    <value>Fortgeschrittene Animationsbearbeitung mit dem Graph-Editor</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Title" xml:space="preserve">
+    <value>Objekt auswählen</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Content" xml:space="preserve">
+    <value>Wählen Sie in der Zeitleiste das Element aus, das Sie animieren möchten.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Title" xml:space="preserve">
+    <value>Verschiebung hinzufügen</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Content" xml:space="preserve">
+    <value>Klicken Sie bei der Eigenschaft „Transform“ auf die Schaltfläche + und fügen Sie „Translate“ hinzu.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Title" xml:space="preserve">
+    <value>X-Animation aktivieren</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Content" xml:space="preserve">
+    <value>Klicken Sie bei der Eigenschaft „X“ auf das Menüsymbol und wählen Sie „Animation bearbeiten“.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Title" xml:space="preserve">
+    <value>Keyframe hinzufügen</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Content" xml:space="preserve">
+    <value>Die Abspielposition wurde nach vorn verschoben. Klicken Sie auf das Rautensymbol, um an dieser Position einen Keyframe hinzuzufügen.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Title" xml:space="preserve">
+    <value>Easing anwenden</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Content" xml:space="preserve">
+    <value>Wenn Sie eine Easing-Funktion aus dem Bibliotheksbereich (Tab „Easings“) auf den Graph-Editor ziehen und dort ablegen, werden Keyframes mit dieser Easing-Funktion hinzugefügt. Legen Sie sie an der Position eines vorhandenen Keyframes ab, ändert sich die Easing-Funktion dieses Keyframes.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Title" xml:space="preserve">
+    <value>Überblick über den Graph-Editor</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Content" xml:space="preserve">
+    <value>Im Graph-Editor stehen runde Symbole für die Kontrollpunkte des Easings. Verschieben Sie sie nach links oder rechts, um die darunterliegenden Rautensymbole (Keyframes) freizulegen.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Title" xml:space="preserve">
+    <value>Keyframes verschieben</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Content" xml:space="preserve">
+    <value>Sie können die Rautensymbole ziehen, um Zeit und Wert von Keyframes zu ändern.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Title" xml:space="preserve">
+    <value>Animation in der Vorschau ansehen</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Content" xml:space="preserve">
+    <value>Klicken Sie auf die Wiedergabetaste, um Ihre Animation in der Vorschau anzusehen.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Title" xml:space="preserve">
+    <value>Animation kopieren</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Content" xml:space="preserve">
+    <value>Klicken Sie mit der rechten Maustaste auf den Hintergrund des Graph-Editors und wählen Sie „Alles kopieren“, um alle Keyframes zu kopieren.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Title" xml:space="preserve">
+    <value>Y-Animation aktivieren</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Content" xml:space="preserve">
+    <value>Klicken Sie bei der Eigenschaft „Y“ auf das Menüsymbol und wählen Sie „Animation bearbeiten“.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Title" xml:space="preserve">
+    <value>Animation einfügen</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Content" xml:space="preserve">
+    <value>Klicken Sie mit der rechten Maustaste auf den Graph-Editor der Eigenschaft „Y“ und wählen Sie „Einfügen“, um die kopierte Animation anzuwenden.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Title" xml:space="preserve">
+    <value>Abschließende Vorschau</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Content" xml:space="preserve">
+    <value>Klicken Sie erneut auf die Wiedergabetaste, um zu prüfen, ob die X- und die Y-Animation zusammenwirken.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Title" xml:space="preserve">
+    <value>Tutorial abgeschlossen!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Content" xml:space="preserve">
+    <value>Sie haben die fortgeschrittene Animationsbearbeitung mit dem Graph-Editor, das Anwenden von Easing-Funktionen und das Kopieren und Einfügen von Animationen kennengelernt. Entdecken Sie weitere Funktionen auf eigene Faust!</value>
+  </data>
+</root>

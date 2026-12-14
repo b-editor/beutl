@@ -1,0 +1,197 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TutorialStep" xml:space="preserve">
+    <value>Шаг {0} из {1}</value>
+  </data>
+  <data name="TutorialNext" xml:space="preserve">
+    <value>Далее</value>
+  </data>
+  <data name="TutorialPrevious" xml:space="preserve">
+    <value>Назад</value>
+  </data>
+  <data name="TutorialFinish" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="TutorialSkip" xml:space="preserve">
+    <value>Пропустить обучение</value>
+  </data>
+  <data name="LearnBeutlBasics" xml:space="preserve">
+    <value>Изучите основы Beutl</value>
+  </data>
+  <data name="NoTutorialsAvailable" xml:space="preserve">
+    <value>Обучения недоступны</value>
+  </data>
+  <data name="Tutorial_Welcome_Title" xml:space="preserve">
+    <value>Добро пожаловать в Beutl</value>
+  </data>
+  <data name="Tutorial_Welcome_Content" xml:space="preserve">
+    <value>Beutl — кроссплатформенный видеоредактор. Это обучение познакомит вас с основами.</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Title" xml:space="preserve">
+    <value>Строка меню</value>
+  </data>
+  <data name="Tutorial_Welcome_MenuBar_Content" xml:space="preserve">
+    <value>В строке меню находятся параметры управления файлами, редактирования и многое другое.</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Title" xml:space="preserve">
+    <value>Создать</value>
+  </data>
+  <data name="Tutorial_Welcome_Create_Content" xml:space="preserve">
+    <value>Нажмите здесь, чтобы создать новый проект и начать редактирование.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Title" xml:space="preserve">
+    <value>Основы редактирования сцены</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Description" xml:space="preserve">
+    <value>Научитесь добавлять элементы, изменять свойства и создавать анимацию</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Title" xml:space="preserve">
+    <value>Добавьте эллипс</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step1_Content" xml:space="preserve">
+    <value>Щёлкните правой кнопкой мыши на таймлайне и добавьте элемент «Эллипс». Его также можно перетащить из библиотеки.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Title" xml:space="preserve">
+    <value>Выберите элемент</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step2_Content" xml:space="preserve">
+    <value>Щёлкните на таймлайне только что добавленный элемент, чтобы выбрать его.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Title" xml:space="preserve">
+    <value>Свойства</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step3_Content" xml:space="preserve">
+    <value>Это вкладка свойств. Здесь можно просматривать и изменять свойства выбранного элемента.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Title" xml:space="preserve">
+    <value>Включите анимацию</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step4_Content" xml:space="preserve">
+    <value>Найдите свойство «Ширина» и нажмите значок меню рядом с ним, чтобы включить анимацию. Её можно включить через «Изменить анимацию» или «Изменить анимацию во встроенном виде»</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Title" xml:space="preserve">
+    <value>Добавьте ключевой кадр</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step5_Content" xml:space="preserve">
+    <value>Позиция воспроизведения сдвинута вперёд. Нажмите значок ромба, чтобы добавить ключевой кадр в этой позиции.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Title" xml:space="preserve">
+    <value>Измените значение</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step6_Content" xml:space="preserve">
+    <value>Значение ширины изменено на 300. Так создаётся анимация от 100 до 300 с течением времени.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Title" xml:space="preserve">
+    <value>Просмотрите анимацию</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step7_Content" xml:space="preserve">
+    <value>Нажмите кнопку воспроизведения в плеере, чтобы просмотреть анимацию.</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Title" xml:space="preserve">
+    <value>Обучение завершено!</value>
+  </data>
+  <data name="Tutorial_SceneEdit_Step8_Content" xml:space="preserve">
+    <value>Поздравляем! Вы научились добавлять элементы, изменять свойства и создавать анимацию. Изучайте остальные возможности самостоятельно!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Title" xml:space="preserve">
+    <value>Редактирование анимации</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Description" xml:space="preserve">
+    <value>Изучите продвинутое редактирование анимации в редакторе графиков</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Title" xml:space="preserve">
+    <value>Выберите объект</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step1_Content" xml:space="preserve">
+    <value>Выберите на таймлайне элемент, который хотите анимировать.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Title" xml:space="preserve">
+    <value>Добавьте перемещение</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step2_Content" xml:space="preserve">
+    <value>Нажмите кнопку + у свойства «Трансформация» и добавьте «Перемещение».</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Title" xml:space="preserve">
+    <value>Включите анимацию X</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step3_Content" xml:space="preserve">
+    <value>Нажмите значок меню у свойства X и выберите «Изменить анимацию».</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Title" xml:space="preserve">
+    <value>Добавьте ключевой кадр</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step4_Content" xml:space="preserve">
+    <value>Позиция воспроизведения сдвинута вперёд. Нажмите значок ромба, чтобы добавить ключевой кадр в этой позиции.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Title" xml:space="preserve">
+    <value>Примените плавность</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step5_Content" xml:space="preserve">
+    <value>Если перетащить функцию плавности с панели «Библиотека» (вкладка «Плавность») в редактор графиков, будут добавлены ключевые кадры с этой функцией плавности. Если отпустить её в той же позиции, где уже есть ключевой кадр, функция плавности этого кадра изменится.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Title" xml:space="preserve">
+    <value>Обзор редактора графиков</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step6_Content" xml:space="preserve">
+    <value>В редакторе графиков круглые значки обозначают контрольные точки плавности. Сдвиньте их влево или вправо, чтобы увидеть ниже ромбовидные значки (ключевые кадры).</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Title" xml:space="preserve">
+    <value>Перемещайте ключевые кадры</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step7_Content" xml:space="preserve">
+    <value>Ромбовидные значки можно перетаскивать, меняя время и значение ключевых кадров.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Title" xml:space="preserve">
+    <value>Просмотрите анимацию</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step8_Content" xml:space="preserve">
+    <value>Нажмите кнопку воспроизведения, чтобы просмотреть анимацию.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Title" xml:space="preserve">
+    <value>Скопируйте анимацию</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step9_Content" xml:space="preserve">
+    <value>Щёлкните правой кнопкой мыши фон редактора графиков и выберите «Копировать всё», чтобы скопировать все ключевые кадры.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Title" xml:space="preserve">
+    <value>Включите анимацию Y</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step10_Content" xml:space="preserve">
+    <value>Нажмите значок меню у свойства Y и выберите «Изменить анимацию».</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Title" xml:space="preserve">
+    <value>Вставьте анимацию</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step11_Content" xml:space="preserve">
+    <value>Щёлкните правой кнопкой мыши редактор графиков свойства Y и выберите «Вставить», чтобы применить скопированную анимацию.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Title" xml:space="preserve">
+    <value>Итоговый просмотр</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step12_Content" xml:space="preserve">
+    <value>Снова нажмите кнопку воспроизведения, чтобы убедиться, что анимации X и Y работают вместе.</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Title" xml:space="preserve">
+    <value>Обучение завершено!</value>
+  </data>
+  <data name="Tutorial_AnimationEdit_Step13_Content" xml:space="preserve">
+    <value>Вы изучили продвинутое редактирование анимации в редакторе графиков, применение функций плавности и копирование и вставку анимации. Изучайте остальные возможности самостоятельно!</value>
+  </data>
+</root>

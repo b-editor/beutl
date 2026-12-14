@@ -1,0 +1,106 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Eksik medyayı yeniden bağla</value>
+  </data>
+  <data name="NotificationMessage" xml:space="preserve">
+    <value>{0}: {1} medya başvurusu bulunamadı. Yeniden bağlamak için onarım aracını açın.</value>
+  </data>
+  <data name="OpenRepairTool" xml:space="preserve">
+    <value>Onarım aracını aç</value>
+  </data>
+  <data name="NoMissingMedia" xml:space="preserve">
+    <value>Eksik medya yok.</value>
+  </data>
+  <data name="EmptyDescription" xml:space="preserve">
+    <value>Medya taşınıp dosyalar bulunamadığında başvurularını buradan onarabilirsiniz.</value>
+  </data>
+  <data name="PanelTitle" xml:space="preserve">
+    <value>Eksik medya</value>
+  </data>
+  <data name="Candidate" xml:space="preserve">
+    <value>Aday</value>
+  </data>
+  <data name="FoundCandidate" xml:space="preserve">
+    <value>Eşleşen dosya bulundu</value>
+  </data>
+  <data name="UseCandidate" xml:space="preserve">
+    <value>Bu adayı kullan</value>
+  </data>
+  <data name="UseAllCandidates" xml:space="preserve">
+    <value>Tüm adayları kullan</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>{0} eksik · {1} hazır · {2} aday · {3} yok sayıldı</value>
+  </data>
+  <data name="MediaActions" xml:space="preserve">
+    <value>Medya eylemleri</value>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Çevrimdışı</value>
+  </data>
+  <data name="NeedsAttention" xml:space="preserve">
+    <value>Dosyayı kontrol edin</value>
+  </data>
+  <data name="OriginalReference" xml:space="preserve">
+    <value>Özgün başvuru</value>
+  </data>
+  <data name="ReplacementFile" xml:space="preserve">
+    <value>Yedek dosya</value>
+  </data>
+  <data name="UsedBy" xml:space="preserve">
+    <value>Kullanan</value>
+  </data>
+  <data name="Replace" xml:space="preserve">
+    <value>Değiştir…</value>
+  </data>
+  <data name="ReplaceAction" xml:space="preserve">
+    <value>Dosyayı değiştir</value>
+  </data>
+  <data name="KeepOffline" xml:space="preserve">
+    <value>Çevrimdışı tut</value>
+  </data>
+  <data name="ApplyAndSave" xml:space="preserve">
+    <value>Uygula ve kaydet</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Eksik</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Yeniden bağlanmaya hazır</value>
+  </data>
+  <data name="Unrecognized" xml:space="preserve">
+    <value>Dosya okunamıyor — başka bir dosya seçin veya çevrimdışı tutun.</value>
+  </data>
+  <data name="NoUniqueMatch" xml:space="preserve">
+    <value>Benzersiz eşleşme yok — bir dosya seçin veya çevrimdışı tutun.</value>
+  </data>
+  <data name="FontCopyFailed" xml:space="preserve">
+    <value>Seçilen yazı tipi projeye kaydedilemedi.</value>
+  </data>
+  <data name="Video" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>Ses</value>
+  </data>
+  <data name="Image" xml:space="preserve">
+    <value>Görsel</value>
+  </data>
+  <data name="Model" xml:space="preserve">
+    <value>3B model</value>
+  </data>
+  <data name="Cube" xml:space="preserve">
+    <value>LUT</value>
+  </data>
+  <data name="Font" xml:space="preserve">
+    <value>Yazı tipi</value>
+  </data>
+  <data name="SceneChanged" xml:space="preserve">
+    <value>Sahne değişti, bu nedenle hiçbir şey uygulanmadı. Listeyi kontrol edip yeniden deneyin.</value>
+  </data>
+</root>

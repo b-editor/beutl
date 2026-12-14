@@ -1,6 +1,6 @@
 ## Beutl 기여 가이드라인
 
-[English](../../../CONTRIBUTING.md) / [日本語](../ja-JP/CONTRIBUTING.md) / [简体中文](../zh-CN/CONTRIBUTING.md) / __한국어__ / [Español](../es/CONTRIBUTING.md)
+[English](../../../CONTRIBUTING.md) / [日本語](../ja-JP/CONTRIBUTING.md) / [简体中文](../zh-CN/CONTRIBUTING.md) / __한국어__ / [Español](../es/CONTRIBUTING.md) / [Deutsch](../de/CONTRIBUTING.md) / [Français](../fr/CONTRIBUTING.md) / [Italiano](../it/CONTRIBUTING.md) / [Polski](../pl/CONTRIBUTING.md) / [Português (Brasil)](../pt-BR/CONTRIBUTING.md) / [Русский](../ru/CONTRIBUTING.md) / [Türkçe](../tr/CONTRIBUTING.md) / [Tiếng Việt](../vi/CONTRIBUTING.md)
 
 기여에 관심을 가져 주셔서 감사합니다! 이 가이드에서는 로컬 빌드를 준비하는 방법, 변경 사항을 테스트하고 포맷하는 방법, 그리고 우리가 따르는 규칙을 설명합니다.
 

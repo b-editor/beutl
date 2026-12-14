@@ -1,0 +1,952 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Agente</value>
+  </data>
+  <data name="ThreadPicker" xml:space="preserve">
+    <value>Thread</value>
+  </data>
+  <data name="NewThread" xml:space="preserve">
+    <value>Nuovo thread</value>
+  </data>
+  <data name="RenameThread" xml:space="preserve">
+    <value>Rinomina thread</value>
+  </data>
+  <data name="ThreadName" xml:space="preserve">
+    <value>Nome del thread</value>
+  </data>
+  <data name="DeleteThread" xml:space="preserve">
+    <value>Elimina thread</value>
+  </data>
+  <data name="DeleteConfirm" xml:space="preserve">
+    <value>Eliminare questo thread e la sua conversazione?</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Salva</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Elimina</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Annulla</value>
+  </data>
+  <data name="Provider" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="ProviderAvailable" xml:space="preserve">
+    <value>Disponibile</value>
+  </data>
+  <data name="SetUpProviders" xml:space="preserve">
+    <value>Configura i provider</value>
+  </data>
+  <data name="ProviderUnavailable" xml:space="preserve">
+    <value>Non disponibile</value>
+  </data>
+  <data name="PermissionMode" xml:space="preserve">
+    <value>Autorizzazioni</value>
+  </data>
+  <data name="Supervised" xml:space="preserve">
+    <value>Supervisionato</value>
+  </data>
+  <data name="AutoAcceptEdits" xml:space="preserve">
+    <value>Accetta modifiche automaticamente</value>
+  </data>
+  <data name="Auto" xml:space="preserve">
+    <value>Automatico</value>
+  </data>
+  <data name="FullAccess" xml:space="preserve">
+    <value>Accesso completo</value>
+  </data>
+  <data name="FollowEdits" xml:space="preserve">
+    <value>Segui le modifiche in tempo reale</value>
+  </data>
+  <data name="SceneContext" xml:space="preserve">
+    <value>Contesto della scena</value>
+  </data>
+  <data name="SceneContextTooltip" xml:space="preserve">
+    <value>Include la scena, l'indicatore di riproduzione e la selezione</value>
+  </data>
+  <data name="CurrentFrame" xml:space="preserve">
+    <value>Fotogramma corrente</value>
+  </data>
+  <data name="AttachCurrentFrame" xml:space="preserve">
+    <value>Allega il fotogramma corrente</value>
+  </data>
+  <data name="AttachFile" xml:space="preserve">
+    <value>Aggiungi file</value>
+  </data>
+  <data name="RemoveAttachment" xml:space="preserve">
+    <value>Rimuovi allegato</value>
+  </data>
+  <data name="Prompt" xml:space="preserve">
+    <value>Scrivi all'agente…</value>
+  </data>
+  <data name="Send" xml:space="preserve">
+    <value>Invia</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Interrompi</value>
+  </data>
+  <data name="Thinking" xml:space="preserve">
+    <value>Ragionamento</value>
+  </data>
+  <data name="Tool" xml:space="preserve">
+    <value>Strumento</value>
+  </data>
+  <data name="ToolInput" xml:space="preserve">
+    <value>Input</value>
+  </data>
+  <data name="ToolOutput" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="Plan" xml:space="preserve">
+    <value>Piano</value>
+  </data>
+  <data name="Pending" xml:space="preserve">
+    <value>In attesa</value>
+  </data>
+  <data name="Running" xml:space="preserve">
+    <value>In esecuzione</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>Completato</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Non riuscito</value>
+  </data>
+  <data name="Stopped" xml:space="preserve">
+    <value>Interrotto</value>
+  </data>
+  <data name="ToolImageUnavailable" xml:space="preserve">
+    <value>Anteprima dell'immagine non disponibile.</value>
+  </data>
+  <data name="PermissionRequest" xml:space="preserve">
+    <value>APPROVAZIONE RICHIESTA</value>
+  </data>
+  <data name="AllowOnce" xml:space="preserve">
+    <value>Consenti una volta</value>
+  </data>
+  <data name="AllowAlways" xml:space="preserve">
+    <value>Consenti per la sessione</value>
+  </data>
+  <data name="RejectOnce" xml:space="preserve">
+    <value>Rifiuta una volta</value>
+  </data>
+  <data name="RejectAlways" xml:space="preserve">
+    <value>Rifiuta sempre</value>
+  </data>
+  <data name="RequestClosed" xml:space="preserve">
+    <value>Richiesta chiusa</value>
+  </data>
+  <data name="Question" xml:space="preserve">
+    <value>INPUT RICHIESTO</value>
+  </data>
+  <data name="ChooseOption" xml:space="preserve">
+    <value>Scegli un'opzione</value>
+  </data>
+  <data name="YourAnswer" xml:space="preserve">
+    <value>Digita una risposta</value>
+  </data>
+  <data name="Submit" xml:space="preserve">
+    <value>Invia</value>
+  </data>
+  <data name="Answered" xml:space="preserve">
+    <value>Risposto</value>
+  </data>
+  <data name="TurnEditCount" xml:space="preserve">
+    <value>Modifiche alla scena in questo turno: {0}</value>
+  </data>
+  <data name="TurnEditCountByScene" xml:space="preserve">
+    <value>Modifiche alla scena in questo turno: {0} ({1})</value>
+  </data>
+  <data name="SceneEditCount" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="SceneListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="RevertTurn" xml:space="preserve">
+    <value>Annulla</value>
+  </data>
+  <data name="TurnReverted" xml:space="preserve">
+    <value>Turno annullato.</value>
+  </data>
+  <data name="TurnPartlyReverted" xml:space="preserve">
+    <value>Turno annullato, tranne in {0}, la cui cronologia è cambiata.</value>
+  </data>
+  <data name="HistoryChanged" xml:space="preserve">
+    <value>La cronologia della scena è cambiata. Questo turno non può più essere annullato come gruppo.</value>
+  </data>
+  <data name="RevertUnavailable" xml:space="preserve">
+    <value>La sessione originale dell'editor non è disponibile.</value>
+  </data>
+  <data name="TurnStopped" xml:space="preserve">
+    <value>Turno interrotto.</value>
+  </data>
+  <data name="TurnStoppedProjectLeft" xml:space="preserve">
+    <value>Questo turno è stato interrotto perché il suo progetto è stato chiuso, spostato in un'altra finestra o rinominato.</value>
+  </data>
+  <data name="HistorySaveFailed" xml:space="preserve">
+    <value>Impossibile salvare il conteggio delle modifiche del turno.</value>
+  </data>
+  <data name="EditorUnavailable" xml:space="preserve">
+    <value>L'editor della scena non è disponibile.</value>
+  </data>
+  <data name="ThreadBusy" xml:space="preserve">
+    <value>Questo thread dell'agente è già in esecuzione.</value>
+  </data>
+  <data name="FrameCaptureFailed" xml:space="preserve">
+    <value>Impossibile salvare il fotogramma corrente.</value>
+  </data>
+  <data name="McpLauncherMissing" xml:space="preserve">
+    <value>Impossibile trovare il launcher MCP di Beutl.</value>
+  </data>
+  <data name="McpNotReady" xml:space="preserve">
+    <value>Live MCP non si è avviato in tempo. L'agente può continuare mentre si avvia.</value>
+  </data>
+  <data name="TurnFailed" xml:space="preserve">
+    <value>Il turno dell'agente non è riuscito.</value>
+  </data>
+  <data name="ThreadActions" xml:space="preserve">
+    <value>Azioni del thread</value>
+  </data>
+  <data name="SearchThreads" xml:space="preserve">
+    <value>Cerca conversazioni…</value>
+  </data>
+  <data name="NoThreadsFound" xml:space="preserve">
+    <value>Nessuna conversazione trovata.</value>
+  </data>
+  <data name="RefreshThreads" xml:space="preserve">
+    <value>Aggiorna conversazioni</value>
+  </data>
+  <data name="RecentThreads" xml:space="preserve">
+    <value>Conversazioni recenti</value>
+  </data>
+  <data name="ProviderLocked" xml:space="preserve">
+    <value>Questa conversazione usa il provider con cui è stata avviata.</value>
+  </data>
+  <data name="NoProvider" xml:space="preserve">
+    <value>Nessun provider selezionato</value>
+  </data>
+  <data name="SupervisedDescription" xml:space="preserve">
+    <value>Chiede conferma prima di comandi e modifiche ai file.</value>
+  </data>
+  <data name="AutoAcceptEditsDescription" xml:space="preserve">
+    <value>Approva automaticamente le modifiche e chiede conferma per le altre azioni.</value>
+  </data>
+  <data name="AutoDescription" xml:space="preserve">
+    <value>I provider supportati approvano le azioni di routine; gli altri chiedono comunque conferma.</value>
+  </data>
+  <data name="FullAccessDescription" xml:space="preserve">
+    <value>Consente comandi e modifiche senza richieste.</value>
+  </data>
+  <data name="EmptyTitle" xml:space="preserve">
+    <value>Cosa vogliamo modificare?</value>
+  </data>
+  <data name="StarterReviewFrame" xml:space="preserve">
+    <value>Rivedi questo fotogramma</value>
+  </data>
+  <data name="StarterReviewFramePrompt" xml:space="preserve">
+    <value>Rivedi il fotogramma sotto l'indicatore di riproduzione e suggerisci come migliorare la composizione.</value>
+  </data>
+  <data name="StarterSuggestCuts" xml:space="preserve">
+    <value>Trova punti di taglio</value>
+  </data>
+  <data name="StarterSuggestCutsPrompt" xml:space="preserve">
+    <value>Osserva questa scena e suggerisci punti di taglio che migliorino il ritmo.</value>
+  </data>
+  <data name="StarterRefineTitle" xml:space="preserve">
+    <value>Perfeziona il titolo</value>
+  </data>
+  <data name="StarterRefineTitlePrompt" xml:space="preserve">
+    <value>Rivedi il titolo iniziale e suggerisci miglioramenti per la sua posizione e animazione.</value>
+  </data>
+  <data name="RunningPrompt" xml:space="preserve">
+    <value>Scrivi un messaggio di follow-up</value>
+  </data>
+  <data name="Working" xml:space="preserve">
+    <value>Generazione della risposta…</value>
+  </data>
+  <data name="CopyResponse" xml:space="preserve">
+    <value>Copia risposta</value>
+  </data>
+  <data name="ComposerAdd" xml:space="preserve">
+    <value>Aggiungi</value>
+  </data>
+  <data name="AttachSceneContext" xml:space="preserve">
+    <value>Allega il contesto della scena</value>
+  </data>
+  <data name="RemoveSceneContext" xml:space="preserve">
+    <value>Rimuovi il contesto della scena</value>
+  </data>
+  <data name="ModelPicker" xml:space="preserve">
+    <value>Scegli un modello</value>
+  </data>
+  <data name="ModelSearch" xml:space="preserve">
+    <value>Cerca modelli…</value>
+  </data>
+  <data name="ModelProviderDefault" xml:space="preserve">
+    <value>Predefinito del provider</value>
+  </data>
+  <data name="ModelShowMore" xml:space="preserve">
+    <value>Mostra altro</value>
+  </data>
+  <data name="UseCustomModel" xml:space="preserve">
+    <value>Usa “{0}”</value>
+  </data>
+  <data name="ReasoningEffort" xml:space="preserve">
+    <value>Ragionamento</value>
+  </data>
+  <data name="EffortDefault" xml:space="preserve">
+    <value>Predefinito</value>
+  </data>
+  <data name="EffortUnavailable" xml:space="preserve">
+    <value>Nessuna opzione di ragionamento</value>
+  </data>
+  <data name="EffortNone" xml:space="preserve">
+    <value>Nessuno</value>
+  </data>
+  <data name="EffortMinimal" xml:space="preserve">
+    <value>Minimo</value>
+  </data>
+  <data name="EffortLow" xml:space="preserve">
+    <value>Basso</value>
+  </data>
+  <data name="EffortMedium" xml:space="preserve">
+    <value>Medio</value>
+  </data>
+  <data name="EffortHigh" xml:space="preserve">
+    <value>Alto</value>
+  </data>
+  <data name="EffortExtraHigh" xml:space="preserve">
+    <value>Molto alto</value>
+  </data>
+  <data name="EffortMax" xml:space="preserve">
+    <value>Massimo</value>
+  </data>
+  <data name="EffortUltra" xml:space="preserve">
+    <value>Ultra</value>
+  </data>
+  <data name="AllowToolQuestion" xml:space="preserve">
+    <value>Consentire l'esecuzione di “{0}”?</value>
+  </data>
+  <data name="ApprovalAllowOnce" xml:space="preserve">
+    <value>Sì</value>
+  </data>
+  <data name="ApprovalAllowAlways" xml:space="preserve">
+    <value>Sì, e non chiedere più per questa sessione</value>
+  </data>
+  <data name="ApprovalReject" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="ApprovalSubmit" xml:space="preserve">
+    <value>Invia</value>
+  </data>
+  <data name="QuestionOther" xml:space="preserve">
+    <value>Altro</value>
+  </data>
+  <data name="QuestionBack" xml:space="preserve">
+    <value>Indietro</value>
+  </data>
+  <data name="QuestionSkip" xml:space="preserve">
+    <value>Salta</value>
+  </data>
+  <data name="QuestionSkipped" xml:space="preserve">
+    <value>Saltato</value>
+  </data>
+  <data name="QuestionNext" xml:space="preserve">
+    <value>Avanti</value>
+  </data>
+  <data name="Subagent" xml:space="preserve">
+    <value>Subagente</value>
+  </data>
+  <data name="Subagents" xml:space="preserve">
+    <value>Subagenti</value>
+  </data>
+  <data name="SubagentToolCount" xml:space="preserve">
+    <value>{0} chiamate a strumenti figlie</value>
+  </data>
+  <data name="BackgroundCommand" xml:space="preserve">
+    <value>Comando in background</value>
+  </data>
+  <data name="BackgroundCommands" xml:space="preserve">
+    <value>Comandi in background</value>
+  </data>
+  <data name="BackgroundWork" xml:space="preserve">
+    <value>Attività in background</value>
+  </data>
+  <data name="ExportingFile" xml:space="preserve">
+    <value>Esportazione di {0}</value>
+  </data>
+  <data name="SuggestionCommand" xml:space="preserve">
+    <value>Comando</value>
+  </data>
+  <data name="SuggestionSkill" xml:space="preserve">
+    <value>Skill</value>
+  </data>
+  <data name="ComposerSuggestions" xml:space="preserve">
+    <value>Comandi e skill</value>
+  </data>
+  <data name="QueuedMessages" xml:space="preserve">
+    <value>Messaggi in coda</value>
+  </data>
+  <data name="QueueMessage" xml:space="preserve">
+    <value>Accoda messaggio</value>
+  </data>
+  <data name="SendQueuedMessage" xml:space="preserve">
+    <value>Invia ora</value>
+  </data>
+  <data name="SteerNow" xml:space="preserve">
+    <value>Reindirizza ora</value>
+  </data>
+  <data name="SteerPromptShortcut" xml:space="preserve">
+    <value>Reindirizza il turno corrente ({0})</value>
+  </data>
+  <data name="EditQueuedMessage" xml:space="preserve">
+    <value>Modifica messaggio in coda</value>
+  </data>
+  <data name="RemoveQueuedMessage" xml:space="preserve">
+    <value>Rimuovi messaggio in coda</value>
+  </data>
+  <data name="ApprovalQueuePosition" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="PreviousApproval" xml:space="preserve">
+    <value>Approvazione precedente</value>
+  </data>
+  <data name="NextApproval" xml:space="preserve">
+    <value>Approvazione successiva</value>
+  </data>
+  <data name="ThreadNeedsAttention" xml:space="preserve">
+    <value>In attesa di una risposta</value>
+  </data>
+  <data name="SteerFailed" xml:space="preserve">
+    <value>Impossibile reindirizzare il turno. Il messaggio è ancora in coda.</value>
+  </data>
+  <data name="ReorderQueuedMessage" xml:space="preserve">
+    <value>Riordina messaggio</value>
+  </data>
+  <data name="ReorderQueuedMessageHint" xml:space="preserve">
+    <value>Trascinare per riordinare o usare ↑ e ↓</value>
+  </data>
+  <data name="ActiveRunSendAction" xml:space="preserve">
+    <value>Invio durante l'esecuzione di un turno</value>
+  </data>
+  <data name="QueuePromptShortcut" xml:space="preserve">
+    <value>Accoda follow-up ({0})</value>
+  </data>
+  <data name="MentionScene" xml:space="preserve">
+    <value>Scena</value>
+  </data>
+  <data name="MentionElement" xml:space="preserve">
+    <value>Elemento</value>
+  </data>
+  <data name="MentionFile" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="MentionSceneDetail" xml:space="preserve">
+    <value>{0} × {1} · {2:0.##} fps · {3:0.##} s</value>
+  </data>
+  <data name="MentionElementDetail" xml:space="preserve">
+    <value>{0:0.###}–{1:0.###} s · Livello {2}</value>
+  </data>
+  <data name="PastedImage" xml:space="preserve">
+    <value>Immagine incollata</value>
+  </data>
+  <data name="PastedText" xml:space="preserve">
+    <value>Testo incollato</value>
+  </data>
+  <data name="PastedTextDetail" xml:space="preserve">
+    <value>{0:N0} righe · {1:N0} caratteri</value>
+  </data>
+  <data name="PasteFailed" xml:space="preserve">
+    <value>Impossibile incollare dagli appunti.</value>
+  </data>
+  <data name="CopyMessage" xml:space="preserve">
+    <value>Copia messaggio</value>
+  </data>
+  <data name="EditFromHere" xml:space="preserve">
+    <value>Modifica da qui</value>
+  </data>
+  <data name="ForkFromHere" xml:space="preserve">
+    <value>Crea un fork da qui</value>
+  </data>
+  <data name="ForkedThreadTitle" xml:space="preserve">
+    <value>Fork di {0}</value>
+  </data>
+  <data name="RetryTurn" xml:space="preserve">
+    <value>Rigenera risposta</value>
+  </data>
+  <data name="ScrollToBottom" xml:space="preserve">
+    <value>Vai in fondo</value>
+  </data>
+  <data name="ThinkingInProgress" xml:space="preserve">
+    <value>Ragionamento in corso…</value>
+  </data>
+  <data name="ThinkingForSeconds" xml:space="preserve">
+    <value>Ragionamento… {0:0} s</value>
+  </data>
+  <data name="ThoughtForSeconds" xml:space="preserve">
+    <value>Ragionato per {0:0.#} s</value>
+  </data>
+  <data name="RunningTool" xml:space="preserve">
+    <value>Esecuzione di {0}…</value>
+  </data>
+  <data name="CompactingContext" xml:space="preserve">
+    <value>Compattazione del contesto…</value>
+  </data>
+  <data name="RetryingTurn" xml:space="preserve">
+    <value>Nuovo tentativo…</value>
+  </data>
+  <data name="TurnDuration" xml:space="preserve">
+    <value>{0:0.#} s</value>
+  </data>
+  <data name="TurnTokens" xml:space="preserve">
+    <value>{0} token</value>
+  </data>
+  <data name="TokensThousands" xml:space="preserve">
+    <value>{0:0.#}k</value>
+  </data>
+  <data name="TokensMillions" xml:space="preserve">
+    <value>{0:0.#}M</value>
+  </data>
+  <data name="TurnInputTokens" xml:space="preserve">
+    <value>Token di input · {0}</value>
+  </data>
+  <data name="TurnOutputTokens" xml:space="preserve">
+    <value>Token di output · {0}</value>
+  </data>
+  <data name="TurnCachedInputTokens" xml:space="preserve">
+    <value>Token di input in cache · {0}</value>
+  </data>
+  <data name="ToolGroupChecks" xml:space="preserve">
+    <value>{0:N0} controlli</value>
+  </data>
+  <data name="MoreHistoryChanges" xml:space="preserve">
+    <value>Altre {0:N0} modifiche</value>
+  </data>
+  <data name="CopyCode" xml:space="preserve">
+    <value>Copia codice</value>
+  </data>
+  <data name="WrapCode" xml:space="preserve">
+    <value>A capo automatico</value>
+  </data>
+  <data name="OpenImagePreview" xml:space="preserve">
+    <value>Apri anteprima immagine</value>
+  </data>
+  <data name="ImagePreview" xml:space="preserve">
+    <value>Anteprima immagine</value>
+  </data>
+  <data name="ImageDimensions" xml:space="preserve">
+    <value>{0:N0} × {1:N0} px</value>
+  </data>
+  <data name="CloseImagePreview" xml:space="preserve">
+    <value>Chiudi anteprima</value>
+  </data>
+  <data name="ZoomImageIn" xml:space="preserve">
+    <value>Ingrandisci</value>
+  </data>
+  <data name="ZoomImageOut" xml:space="preserve">
+    <value>Riduci</value>
+  </data>
+  <data name="FitImage" xml:space="preserve">
+    <value>Adatta</value>
+  </data>
+  <data name="FitImageTooltip" xml:space="preserve">
+    <value>Adatta l'immagine alla finestra</value>
+  </data>
+  <data name="ActualImageSize" xml:space="preserve">
+    <value>Mostra dimensione reale</value>
+  </data>
+  <data name="CopyImage" xml:space="preserve">
+    <value>Copia immagine</value>
+  </data>
+  <data name="CopyImagePath" xml:space="preserve">
+    <value>Copia percorso immagine</value>
+  </data>
+  <data name="StopTurn" xml:space="preserve">
+    <value>Interrompi turno</value>
+  </data>
+  <data name="StopBackgroundTask" xml:space="preserve">
+    <value>Interrompi attività</value>
+  </data>
+  <data name="StopBackgroundTaskFailed" xml:space="preserve">
+    <value>Impossibile interrompere l'attività.</value>
+  </data>
+  <data name="TurnWorkingFor" xml:space="preserve">
+    <value>In elaborazione da {0}</value>
+  </data>
+  <data name="TurnWorkedFor" xml:space="preserve">
+    <value>Elaborato per {0}</value>
+  </data>
+  <data name="TurnDurationMinutes" xml:space="preserve">
+    <value>{0} min {1} s</value>
+  </data>
+  <data name="TurnDurationHours" xml:space="preserve">
+    <value>{0} h {1} min {2} s</value>
+  </data>
+  <data name="ModelChangeNotice" xml:space="preserve">
+    <value>Modello · {0} → {1}</value>
+  </data>
+  <data name="EffortChangeNotice" xml:space="preserve">
+    <value>Ragionamento · {0} → {1}</value>
+  </data>
+  <data name="ContextCompacted" xml:space="preserve">
+    <value>Contesto compattato</value>
+  </data>
+  <data name="ContextMeterSummary" xml:space="preserve">
+    <value>Contesto · {0} / {1} ({2})</value>
+  </data>
+  <data name="CompactContext" xml:space="preserve">
+    <value>Compatta contesto</value>
+  </data>
+  <data name="ClearContext" xml:space="preserve">
+    <value>Cancella contesto</value>
+  </data>
+  <data name="ContextCleared" xml:space="preserve">
+    <value>Contesto cancellato</value>
+  </data>
+  <data name="ProviderChangeNotice" xml:space="preserve">
+    <value>Provider cambiato · {0} → {1}</value>
+  </data>
+  <data name="PinThread" xml:space="preserve">
+    <value>Fissa thread</value>
+  </data>
+  <data name="UnpinThread" xml:space="preserve">
+    <value>Sblocca thread</value>
+  </data>
+  <data name="ArchiveThread" xml:space="preserve">
+    <value>Archivia thread</value>
+  </data>
+  <data name="UnarchiveThread" xml:space="preserve">
+    <value>Ripristina thread dall'archivio</value>
+  </data>
+  <data name="ShowArchivedThreads" xml:space="preserve">
+    <value>Mostra archiviati</value>
+  </data>
+  <data name="ArchivedThread" xml:space="preserve">
+    <value>Archiviato</value>
+  </data>
+  <data name="UnreadThread" xml:space="preserve">
+    <value>Non letto</value>
+  </data>
+  <data name="RegenerateThreadTitle" xml:space="preserve">
+    <value>Rigenera titolo</value>
+  </data>
+  <data name="ForkThread" xml:space="preserve">
+    <value>Crea un fork del thread</value>
+  </data>
+  <data name="CompactionFailed" xml:space="preserve">
+    <value>Impossibile compattare il contesto.</value>
+  </data>
+  <data name="ToolGroupCommands" xml:space="preserve">
+    <value>{0} comandi eseguiti</value>
+  </data>
+  <data name="ToolGroupMixed" xml:space="preserve">
+    <value>{0} comandi · {1} strumenti</value>
+  </data>
+  <data name="ToolGroupTools" xml:space="preserve">
+    <value>{0} strumenti eseguiti</value>
+  </data>
+  <data name="ToolGroupWithThought" xml:space="preserve">
+    <value>{0} · 1 ragionamento</value>
+  </data>
+  <data name="ToolGroupWithThoughts" xml:space="preserve">
+    <value>{0} · {1} ragionamenti</value>
+  </data>
+  <data name="ToolGroupFailures" xml:space="preserve">
+    <value>Alcuni non riusciti</value>
+  </data>
+  <data name="AttentionTabHeader" xml:space="preserve">
+    <value>! {0}</value>
+  </data>
+  <data name="UnreadTabHeader" xml:space="preserve">
+    <value>• {0}</value>
+  </data>
+  <data name="BackgroundThreadActivity" xml:space="preserve">
+    <value>Attività in altri thread</value>
+  </data>
+  <data name="NotificationApproval" xml:space="preserve">
+    <value>Approvazione dell'agente richiesta</value>
+  </data>
+  <data name="NotificationQuestion" xml:space="preserve">
+    <value>Domanda dell'agente in attesa</value>
+  </data>
+  <data name="NotificationCompleted" xml:space="preserve">
+    <value>Agente terminato</value>
+  </data>
+  <data name="ShortcutTooltip" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="StopShortcutKeys" xml:space="preserve">
+    <value>Esc due volte</value>
+  </data>
+  <data name="EscapeStopHint" xml:space="preserve">
+    <value>Premere di nuovo Esc per interrompere</value>
+  </data>
+  <data name="ProviderOutdatedVersion" xml:space="preserve">
+    <value>v{0} · Aggiornamento necessario</value>
+  </data>
+  <data name="ProviderAvailableVersion" xml:space="preserve">
+    <value>v{0}</value>
+  </data>
+  <data name="DiagnosticCliMissing" xml:space="preserve">
+    <value>CLI non disponibile</value>
+  </data>
+  <data name="DiagnosticAuthRequired" xml:space="preserve">
+    <value>Accesso richiesto</value>
+  </data>
+  <data name="DiagnosticOutdatedCli" xml:space="preserve">
+    <value>Aggiornamento della CLI necessario</value>
+  </data>
+  <data name="DiagnosticRateLimited" xml:space="preserve">
+    <value>Limite del provider raggiunto</value>
+  </data>
+  <data name="DiagnosticMcpUnavailable" xml:space="preserve">
+    <value>MCP di Beutl non disponibile</value>
+  </data>
+  <data name="DiagnosticSessionUnavailable" xml:space="preserve">
+    <value>Impossibile riprendere la conversazione</value>
+  </data>
+  <data name="DiagnosticSessionResetHint" xml:space="preserve">
+    <value>La conversazione del provider non è più disponibile. Eseguire /clear per continuare in una nuova sessione.</value>
+  </data>
+  <data name="SessionResetNotice" xml:space="preserve">
+    <value>La conversazione precedente del provider non era disponibile. È stata avviata una nuova sessione con il contesto della conversazione recente.</value>
+  </data>
+  <data name="DiagnosticGeneric" xml:space="preserve">
+    <value>Errore dell'agente</value>
+  </data>
+  <data name="DiagnosticInstall" xml:space="preserve">
+    <value>Installare {0} in un terminale, quindi ricontrollare.</value>
+  </data>
+  <data name="DiagnosticExecutablePath" xml:space="preserve">
+    <value>Controllare il percorso dell'eseguibile di {0} nelle impostazioni dell'agente.</value>
+  </data>
+  <data name="DiagnosticSignIn" xml:space="preserve">
+    <value>Accedere a {0} in un terminale, quindi ricontrollare.</value>
+  </data>
+  <data name="DiagnosticCredentials" xml:space="preserve">
+    <value>Controllare le credenziali configurate per {0}.</value>
+  </data>
+  <data name="DiagnosticVersion" xml:space="preserve">
+    <value>Aggiornare {0} dalla v{1} alla v{2} o successiva, quindi ricontrollare.</value>
+  </data>
+  <data name="DiagnosticUpdate" xml:space="preserve">
+    <value>Aggiornare {0} a una versione supportata, quindi ricontrollare.</value>
+  </data>
+  <data name="DiagnosticRetryLater" xml:space="preserve">
+    <value>Attendere un momento e riprovare, oppure scegliere un altro modello o provider.</value>
+  </data>
+  <data name="DiagnosticCheckMcp" xml:space="preserve">
+    <value>Aprire le impostazioni dell'agente e controllare la configurazione MCP di Beutl.</value>
+  </data>
+  <data name="DiagnosticReviewDetails" xml:space="preserve">
+    <value>Esaminare i dettagli tecnici e riprovare.</value>
+  </data>
+  <data name="DiagnosticDismiss" xml:space="preserve">
+    <value>Ignora</value>
+  </data>
+  <data name="DiagnosticCopyCommand" xml:space="preserve">
+    <value>Copia comando</value>
+  </data>
+  <data name="DiagnosticOpenSettings" xml:space="preserve">
+    <value>Apri impostazioni</value>
+  </data>
+  <data name="DiagnosticOpenAiAgentSettings" xml:space="preserve">
+    <value>Apri impostazioni dell'agente</value>
+  </data>
+  <data name="DiagnosticRecheck" xml:space="preserve">
+    <value>Ricontrolla</value>
+  </data>
+  <data name="DiagnosticTechnicalDetails" xml:space="preserve">
+    <value>Dettagli tecnici</value>
+  </data>
+  <data name="SendToAgent" xml:space="preserve">
+    <value>Invia all'agente</value>
+  </data>
+  <data name="SendFrameToAgent" xml:space="preserve">
+    <value>Invia il fotogramma corrente all'agente</value>
+  </data>
+  <data name="MentionObject" xml:space="preserve">
+    <value>Oggetto</value>
+  </data>
+  <data name="LinkUnavailable" xml:space="preserve">
+    <value>Impossibile trovare o aprire l'elemento collegato.</value>
+  </data>
+  <data name="SurfaceSubtitlesTitle" xml:space="preserve">
+    <value>Sottotitoli</value>
+  </data>
+  <data name="SurfaceSubtitlesCount" xml:space="preserve">
+    <value>{0} sottotitoli</value>
+  </data>
+  <data name="SurfaceSubtitlesEmpty" xml:space="preserve">
+    <value>Nessun sottotitolo trovato nei livelli esaminati.</value>
+  </data>
+  <data name="SurfaceGapsTitle" xml:space="preserve">
+    <value>Spazi nella timeline</value>
+  </data>
+  <data name="SurfaceGapsCountLabel" xml:space="preserve">
+    <value>Spazi</value>
+  </data>
+  <data name="SurfaceGapsTotalLabel" xml:space="preserve">
+    <value>Durata totale</value>
+  </data>
+  <data name="SurfaceGapsEmpty" xml:space="preserve">
+    <value>Nessuno spazio trovato nei livelli esaminati.</value>
+  </data>
+  <data name="SurfaceLayer" xml:space="preserve">
+    <value>Livello {0}</value>
+  </data>
+  <data name="SurfaceJump" xml:space="preserve">
+    <value>Vai</value>
+  </data>
+  <data name="SurfaceMoreItems" xml:space="preserve">
+    <value>+{0} altri elementi</value>
+  </data>
+  <data name="SurfaceActionUnavailable" xml:space="preserve">
+    <value>Questa azione non è al momento disponibile.</value>
+  </data>
+  <data name="SurfaceActionDraftInUse" xml:space="preserve">
+    <value>Inviare o cancellare la bozza corrente prima di usare questa azione.</value>
+  </data>
+  <data name="SurfacePropertyUnavailable" xml:space="preserve">
+    <value>Non modificabile qui. L'oggetto è stato eliminato o si trova in un'altra scena.</value>
+  </data>
+  <data name="SurfaceNotFound" xml:space="preserve">
+    <value>Non trovato</value>
+  </data>
+  <data name="SurfaceOptionApply" xml:space="preserve">
+    <value>Applica</value>
+  </data>
+  <data name="SurfaceOptionApplied" xml:space="preserve">
+    <value>Applicato</value>
+  </data>
+  <data name="SurfaceOptionChosen" xml:space="preserve">
+    <value>Scelto</value>
+  </data>
+  <data name="SurfaceOptionPrompt" xml:space="preserve">
+    <value>Applica l'opzione “{0}” (id: {1}) da “{2}”.</value>
+  </data>
+  <data name="SurfaceImageUnavailable" xml:space="preserve">
+    <value>Anteprima non disponibile</value>
+  </data>
+  <data name="SurfaceNoPreview" xml:space="preserve">
+    <value>Nessuna anteprima</value>
+  </data>
+  <data name="SurfaceCompareBefore" xml:space="preserve">
+    <value>Prima</value>
+  </data>
+  <data name="SurfaceCompareAfter" xml:space="preserve">
+    <value>Dopo</value>
+  </data>
+  <data name="SurfaceCompareSideBySide" xml:space="preserve">
+    <value>Affiancati</value>
+  </data>
+  <data name="SurfaceCompareDivider" xml:space="preserve">
+    <value>Divisore del confronto. Trascinarlo o usare i tasti freccia.</value>
+  </data>
+  <data name="SurfaceEasingNotLive" xml:space="preserve">
+    <value>Non modificabile in tempo reale. Il fotogramma chiave è stato eliminato o si trova in un'altra scena.</value>
+  </data>
+  <data name="SurfaceNotEditable" xml:space="preserve">
+    <value>Non modificabile</value>
+  </data>
+  <data name="SurfaceEasingKeyFrameAt" xml:space="preserve">
+    <value>Fotogramma chiave a {0:0.##} s</value>
+  </data>
+  <data name="SurfaceEasingOpenGraphEditor" xml:space="preserve">
+    <value>Apri editor grafico</value>
+  </data>
+  <data name="SurfaceFormSubmit" xml:space="preserve">
+    <value>Invia</value>
+  </data>
+  <data name="SurfaceFormSkip" xml:space="preserve">
+    <value>Salta</value>
+  </data>
+  <data name="SurfaceFormSubmitted" xml:space="preserve">
+    <value>Inviato</value>
+  </data>
+  <data name="SurfaceFormSkipped" xml:space="preserve">
+    <value>Saltato</value>
+  </data>
+  <data name="SurfaceFormRequiredError" xml:space="preserve">
+    <value>Rispondere per poter inviare il modulo.</value>
+  </data>
+  <data name="SurfaceFormAnswersPrompt" xml:space="preserve">
+    <value>Le mie risposte a “{0}”:</value>
+  </data>
+  <data name="SurfaceFormSkippedPrompt" xml:space="preserve">
+    <value>Ho saltato “{0}” senza rispondere.</value>
+  </data>
+  <data name="SurfaceFormDurationInvalid" xml:space="preserve">
+    <value>Inserire un'ora come 00:00:02.50, 00:00:02:15, 75f o 2.5s.</value>
+  </data>
+  <data name="SurfaceFormOutOfRange" xml:space="preserve">
+    <value>Inserire un'ora da {0} a {1}.</value>
+  </data>
+  <data name="SurfaceFormPickColor" xml:space="preserve">
+    <value>Scegli un colore</value>
+  </data>
+  <data name="SurfaceFormPaletteAdd" xml:space="preserve">
+    <value>Aggiungi colore</value>
+  </data>
+  <data name="SurfaceFormPaletteRemove" xml:space="preserve">
+    <value>Rimuovi colore</value>
+  </data>
+  <data name="SurfaceFormChooseFont" xml:space="preserve">
+    <value>Scegli un font</value>
+  </data>
+  <data name="SurfaceFormFontNotInstalled" xml:space="preserve">
+    <value>Non installato</value>
+  </data>
+  <data name="SurfaceFormOn" xml:space="preserve">
+    <value>Attivo</value>
+  </data>
+  <data name="SurfaceFormOff" xml:space="preserve">
+    <value>Disattivo</value>
+  </data>
+  <data name="SurfaceFormNoAnswer" xml:space="preserve">
+    <value>Nessuna risposta</value>
+  </data>
+  <data name="SurfaceToolUnavailable" xml:space="preserve">
+    <value>Questo strumento non può essere mostrato qui.</value>
+  </data>
+  <data name="SurfaceToolNotShown" xml:space="preserve">
+    <value>Non disponibile</value>
+  </data>
+  <data name="SurfaceToolTargetUnavailable" xml:space="preserve">
+    <value>Non modificabile in tempo reale. L'oggetto è stato eliminato o si trova in un'altra scena o progetto.</value>
+  </data>
+  <data name="SurfaceToolNoSelection" xml:space="preserve">
+    <value>Selezionare un elemento con l'effetto di questo strumento per modificarlo qui.</value>
+  </data>
+  <data name="SurfaceToolNothingSelected" xml:space="preserve">
+    <value>Nessuna selezione</value>
+  </data>
+  <data name="SurfaceToolFollowSelection" xml:space="preserve">
+    <value>Segui la selezione</value>
+  </data>
+  <data name="SurfaceToolFollowSelectionTip" xml:space="preserve">
+    <value>Modifica l'oggetto selezionato invece di quello fissato dall'agente</value>
+  </data>
+  <data name="SurfaceToolOpenInTab" xml:space="preserve">
+    <value>Apri in una scheda</value>
+  </data>
+  <data name="SurfaceToolPaused" xml:space="preserve">
+    <value>In pausa</value>
+  </data>
+  <data name="SurfaceToolResume" xml:space="preserve">
+    <value>Altri monitor sono attivi. Fare clic per riprendere questo.</value>
+  </data>
+  <data name="SurfaceUnavailableTitle" xml:space="preserve">
+    <value>Scheda non disponibile</value>
+  </data>
+  <data name="SurfaceUnavailableMessage" xml:space="preserve">
+    <value>Questa scheda è stata creata da una versione di Beutl più recente o non disponibile.</value>
+  </data>
+</root>

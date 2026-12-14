@@ -1,6 +1,6 @@
 ## Guidelines for Contributing to Beutl
 
-__English__ / [日本語](docs/i18n/ja-JP/CONTRIBUTING.md) / [简体中文](docs/i18n/zh-CN/CONTRIBUTING.md) / [한국어](docs/i18n/ko-KR/CONTRIBUTING.md) / [Español](docs/i18n/es/CONTRIBUTING.md)
+__English__ / [日本語](docs/i18n/ja-JP/CONTRIBUTING.md) / [简体中文](docs/i18n/zh-CN/CONTRIBUTING.md) / [한국어](docs/i18n/ko-KR/CONTRIBUTING.md) / [Español](docs/i18n/es/CONTRIBUTING.md) / [Deutsch](docs/i18n/de/CONTRIBUTING.md) / [Français](docs/i18n/fr/CONTRIBUTING.md) / [Italiano](docs/i18n/it/CONTRIBUTING.md) / [Polski](docs/i18n/pl/CONTRIBUTING.md) / [Português (Brasil)](docs/i18n/pt-BR/CONTRIBUTING.md) / [Русский](docs/i18n/ru/CONTRIBUTING.md) / [Türkçe](docs/i18n/tr/CONTRIBUTING.md) / [Tiếng Việt](docs/i18n/vi/CONTRIBUTING.md)
 
 Thanks for your interest in contributing! This guide covers how to set up a
 local build, how to test and format your changes, and the conventions we follow.

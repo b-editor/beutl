@@ -1,0 +1,960 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="GraphInputs" xml:space="preserve">
+    <value>Đầu vào của đồ thị</value>
+  </data>
+  <data name="GraphOutput" xml:space="preserve">
+    <value>Đầu ra của đồ thị</value>
+  </data>
+  <data name="EffectInput" xml:space="preserve">
+    <value>Đầu vào hiệu ứng</value>
+  </data>
+  <data name="InputAndOutput" xml:space="preserve">
+    <value>Đầu vào và đầu ra</value>
+  </data>
+  <data name="Drawing" xml:space="preserve">
+    <value>Vẽ</value>
+  </data>
+  <data name="Geometry" xml:space="preserve">
+    <value>Hình học</value>
+  </data>
+  <data name="OtherEffects" xml:space="preserve">
+    <value>Khác</value>
+  </data>
+  <data name="Groups" xml:space="preserve">
+    <value>Nhóm</value>
+  </data>
+  <data name="GroupInputs" xml:space="preserve">
+    <value>Đầu vào của nhóm</value>
+  </data>
+  <data name="GroupOutputs" xml:space="preserve">
+    <value>Đầu ra của nhóm</value>
+  </data>
+  <data name="Group" xml:space="preserve">
+    <value>Nhóm</value>
+  </data>
+  <data name="Shaders" xml:space="preserve">
+    <value>Shader</value>
+  </data>
+  <data name="ShaderCategory_Resources" xml:space="preserve">
+    <value>Tài nguyên</value>
+  </data>
+  <data name="ShaderCategory_Operations" xml:space="preserve">
+    <value>Thao tác</value>
+  </data>
+  <data name="ShaderCategory_Loops" xml:space="preserve">
+    <value>Vòng lặp</value>
+  </data>
+  <data name="ShaderCategory_Inputs" xml:space="preserve">
+    <value>Đầu vào của pass</value>
+  </data>
+  <data name="ShaderCategory_PassSettings" xml:space="preserve">
+    <value>Cài đặt pass</value>
+  </data>
+  <data name="ShaderFullscreenPassNode" xml:space="preserve">
+    <value>Pass toàn màn hình (GLSL)</value>
+  </data>
+  <data name="ShaderComputePassNode" xml:space="preserve">
+    <value>Compute pass (GLSL)</value>
+  </data>
+  <data name="ShaderRenderPassNode" xml:space="preserve">
+    <value>Render pass (GLSL)</value>
+  </data>
+  <data name="ShaderExtendedRenderPassNode" xml:space="preserve">
+    <value>Render pass có geometry và tessellation (GLSL)</value>
+  </data>
+  <data name="ShaderImageNode" xml:space="preserve">
+    <value>Hình ảnh</value>
+  </data>
+  <data name="ShaderFixedImageNode" xml:space="preserve">
+    <value>Hình ảnh kích thước cố định</value>
+  </data>
+  <data name="ShaderImageViewNode" xml:space="preserve">
+    <value>Image view</value>
+  </data>
+  <data name="ShaderBufferNode" xml:space="preserve">
+    <value>Buffer</value>
+  </data>
+  <data name="ShaderDataNode" xml:space="preserve">
+    <value>Dữ liệu từ văn bản</value>
+  </data>
+  <data name="ShaderPackNode" xml:space="preserve">
+    <value>Đóng gói giá trị</value>
+  </data>
+  <data name="ShaderClearImageNode" xml:space="preserve">
+    <value>Xóa hình ảnh</value>
+  </data>
+  <data name="ShaderClearBufferNode" xml:space="preserve">
+    <value>Xóa buffer</value>
+  </data>
+  <data name="ShaderCopyImageNode" xml:space="preserve">
+    <value>Sao chép hình ảnh</value>
+  </data>
+  <data name="ShaderCopyBufferNode" xml:space="preserve">
+    <value>Sao chép buffer</value>
+  </data>
+  <data name="ShaderGenerateMipmapsNode" xml:space="preserve">
+    <value>Tạo mipmap</value>
+  </data>
+  <data name="ShaderConvertColorNode" xml:space="preserve">
+    <value>Chuyển mã hóa màu</value>
+  </data>
+  <data name="ShaderRepeatNode" xml:space="preserve">
+    <value>Lặp lại</value>
+  </data>
+  <data name="ShaderReplayNode" xml:space="preserve">
+    <value>Phát lại mô phỏng</value>
+  </data>
+  <data name="ShaderLoopInfoNode" xml:space="preserve">
+    <value>Thông tin lần lặp</value>
+  </data>
+  <data name="ShaderSamplerNode" xml:space="preserve">
+    <value>Lấy mẫu</value>
+  </data>
+  <data name="ShaderInputRegionNode" xml:space="preserve">
+    <value>Vùng đầu vào</value>
+  </data>
+  <data name="ShaderImageParametersNode" xml:space="preserve">
+    <value>Tham số hình ảnh</value>
+  </data>
+  <data name="ShaderVectorNode" xml:space="preserve">
+    <value>Vector</value>
+  </data>
+  <data name="ShaderColorNode" xml:space="preserve">
+    <value>Màu dạng vec4</value>
+  </data>
+  <data name="ShaderBlendNode" xml:space="preserve">
+    <value>Hòa trộn</value>
+  </data>
+  <data name="ShaderDrawNode" xml:space="preserve">
+    <value>Draw</value>
+  </data>
+  <data name="ShaderDispatchNode" xml:space="preserve">
+    <value>Dispatch</value>
+  </data>
+  <data name="ShaderRasterizerNode" xml:space="preserve">
+    <value>Rasterizer</value>
+  </data>
+  <data name="ShaderDepthNode" xml:space="preserve">
+    <value>Depth và stencil</value>
+  </data>
+  <data name="ShaderStencilNode" xml:space="preserve">
+    <value>Mặt stencil</value>
+  </data>
+  <data name="ShaderVertexBufferNode" xml:space="preserve">
+    <value>Vertex buffer</value>
+  </data>
+  <data name="ShaderVertexAttributeNode" xml:space="preserve">
+    <value>Vertex attribute</value>
+  </data>
+  <data name="ShaderIndexBufferNode" xml:space="preserve">
+    <value>Index buffer</value>
+  </data>
+  <data name="ShaderLoadNode" xml:space="preserve">
+    <value>Nội dung ban đầu của đầu ra</value>
+  </data>
+  <data name="ShaderLoopInput" xml:space="preserve">
+    <value>Đầu vào vòng lặp</value>
+  </data>
+  <data name="ShaderLoopOutput" xml:space="preserve">
+    <value>Đầu ra vòng lặp</value>
+  </data>
+  <data name="ShaderPartialRenderingNode" xml:space="preserve">
+    <value>Kết xuất từng phần</value>
+  </data>
+  <data name="ShaderPartialImagesNode" xml:space="preserve">
+    <value>Hình ảnh từng phần</value>
+  </data>
+  <data name="ShaderDrawMode_Vertices" xml:space="preserve">
+    <value>Vertices</value>
+  </data>
+  <data name="ShaderDrawMode_Indexed" xml:space="preserve">
+    <value>Indexed</value>
+  </data>
+  <data name="ShaderDrawMode_Indirect" xml:space="preserve">
+    <value>Indirect</value>
+  </data>
+  <data name="ShaderDrawMode_IndexedIndirect" xml:space="preserve">
+    <value>Indexed indirect</value>
+  </data>
+  <data name="ShaderDispatchMode_Image" xml:space="preserve">
+    <value>Mọi pixel của một hình ảnh</value>
+  </data>
+  <data name="ShaderDispatchMode_Workgroups" xml:space="preserve">
+    <value>Workgroup</value>
+  </data>
+  <data name="ShaderDispatchMode_Invocations" xml:space="preserve">
+    <value>Invocation</value>
+  </data>
+  <data name="ShaderDispatchMode_Indirect" xml:space="preserve">
+    <value>Indirect</value>
+  </data>
+  <data name="ShaderDataType_HexBytes" xml:space="preserve">
+    <value>Byte thập lục phân</value>
+  </data>
+  <data name="ShaderPort_AddressU" xml:space="preserve">
+    <value>Address U</value>
+  </data>
+  <data name="ShaderPort_AddressV" xml:space="preserve">
+    <value>Address V</value>
+  </data>
+  <data name="ShaderPort_AddressW" xml:space="preserve">
+    <value>Address W</value>
+  </data>
+  <data name="ShaderPort_AlphaOperation" xml:space="preserve">
+    <value>Phép toán alpha</value>
+  </data>
+  <data name="ShaderPort_ArrayLayers" xml:space="preserve">
+    <value>Số lớp mảng</value>
+  </data>
+  <data name="ShaderPort_Attributes" xml:space="preserve">
+    <value>Attribute</value>
+  </data>
+  <data name="ShaderPort_BaseLayer" xml:space="preserve">
+    <value>Lớp đầu tiên</value>
+  </data>
+  <data name="ShaderPort_BaseMip" xml:space="preserve">
+    <value>Mức mip đầu tiên</value>
+  </data>
+  <data name="ShaderPort_Binding" xml:space="preserve">
+    <value>Liên kết (binding)</value>
+  </data>
+  <data name="ShaderPort_Bounds" xml:space="preserve">
+    <value>Biên</value>
+  </data>
+  <data name="ShaderPort_Buffer" xml:space="preserve">
+    <value>Buffer</value>
+  </data>
+  <data name="ShaderPort_ClearDepth" xml:space="preserve">
+    <value>Xóa depth</value>
+  </data>
+  <data name="ShaderPort_ClearStencil" xml:space="preserve">
+    <value>Xóa stencil</value>
+  </data>
+  <data name="ShaderPort_Code" xml:space="preserve">
+    <value>Mã</value>
+  </data>
+  <data name="ShaderPort_Color" xml:space="preserve">
+    <value>Màu</value>
+  </data>
+  <data name="ShaderPort_ColorOperation" xml:space="preserve">
+    <value>Phép toán màu</value>
+  </data>
+  <data name="ShaderPort_Commands" xml:space="preserve">
+    <value>Lệnh</value>
+  </data>
+  <data name="ShaderPort_Compare" xml:space="preserve">
+    <value>So sánh</value>
+  </data>
+  <data name="ShaderPort_CompareMask" xml:space="preserve">
+    <value>Mặt nạ so sánh</value>
+  </data>
+  <data name="ShaderPort_Count" xml:space="preserve">
+    <value>Số lượng</value>
+  </data>
+  <data name="ShaderPort_Cull" xml:space="preserve">
+    <value>Loại bỏ mặt</value>
+  </data>
+  <data name="ShaderPort_Data" xml:space="preserve">
+    <value>Dữ liệu</value>
+  </data>
+  <data name="ShaderPort_DataType" xml:space="preserve">
+    <value>Kiểu dữ liệu</value>
+  </data>
+  <data name="ShaderPort_Delta" xml:space="preserve">
+    <value>Bước thời gian</value>
+  </data>
+  <data name="ShaderPort_DepthOutput" xml:space="preserve">
+    <value>Depth</value>
+  </data>
+  <data name="ShaderPort_DepthTest" xml:space="preserve">
+    <value>Kiểm tra depth</value>
+  </data>
+  <data name="ShaderPort_DepthWrite" xml:space="preserve">
+    <value>Ghi depth</value>
+  </data>
+  <data name="ShaderPort_Destination" xml:space="preserve">
+    <value>Đích</value>
+  </data>
+  <data name="ShaderPort_DestinationAlpha" xml:space="preserve">
+    <value>Alpha đích</value>
+  </data>
+  <data name="ShaderPort_DestinationColor" xml:space="preserve">
+    <value>Màu đích</value>
+  </data>
+  <data name="ShaderPort_DrawCount" xml:space="preserve">
+    <value>Số lần draw</value>
+  </data>
+  <data name="ShaderPort_ElementCount" xml:space="preserve">
+    <value>Số phần tử</value>
+  </data>
+  <data name="ShaderPort_Filter" xml:space="preserve">
+    <value>Bộ lọc</value>
+  </data>
+  <data name="ShaderPort_FirstIndex" xml:space="preserve">
+    <value>Index đầu tiên</value>
+  </data>
+  <data name="ShaderPort_FirstInstance" xml:space="preserve">
+    <value>Instance đầu tiên</value>
+  </data>
+  <data name="ShaderPort_FirstVertex" xml:space="preserve">
+    <value>Vertex đầu tiên</value>
+  </data>
+  <data name="ShaderPort_Format" xml:space="preserve">
+    <value>Định dạng</value>
+  </data>
+  <data name="ShaderPort_FragmentCode" xml:space="preserve">
+    <value>Fragment shader</value>
+  </data>
+  <data name="ShaderPort_From" xml:space="preserve">
+    <value>Từ</value>
+  </data>
+  <data name="ShaderPort_Front" xml:space="preserve">
+    <value>Mặt trước</value>
+  </data>
+  <data name="ShaderPort_GeometryCode" xml:space="preserve">
+    <value>Geometry shader</value>
+  </data>
+  <data name="ShaderPort_Image" xml:space="preserve">
+    <value>Hình ảnh</value>
+  </data>
+  <data name="ShaderPort_Index" xml:space="preserve">
+    <value>Lần lặp</value>
+  </data>
+  <data name="ShaderPort_IndexCount" xml:space="preserve">
+    <value>Số index</value>
+  </data>
+  <data name="ShaderPort_InstanceCount" xml:space="preserve">
+    <value>Số instance</value>
+  </data>
+  <data name="ShaderPort_Kind" xml:space="preserve">
+    <value>Loại</value>
+  </data>
+  <data name="ShaderPort_Like" xml:space="preserve">
+    <value>Cùng kích thước với</value>
+  </data>
+  <data name="ShaderPort_Load" xml:space="preserve">
+    <value>Nội dung ban đầu</value>
+  </data>
+  <data name="ShaderPort_Location" xml:space="preserve">
+    <value>Vị trí (location)</value>
+  </data>
+  <data name="ShaderPort_MagFilter" xml:space="preserve">
+    <value>Bộ lọc phóng to</value>
+  </data>
+  <data name="ShaderPort_MaxLod" xml:space="preserve">
+    <value>LOD tối đa</value>
+  </data>
+  <data name="ShaderPort_MinFilter" xml:space="preserve">
+    <value>Bộ lọc thu nhỏ</value>
+  </data>
+  <data name="ShaderPort_MinLod" xml:space="preserve">
+    <value>LOD tối thiểu</value>
+  </data>
+  <data name="ShaderPort_MipLevels" xml:space="preserve">
+    <value>Mức mip</value>
+  </data>
+  <data name="ShaderPort_MipmapFilter" xml:space="preserve">
+    <value>Bộ lọc mipmap</value>
+  </data>
+  <data name="ShaderPort_Mode" xml:space="preserve">
+    <value>Chế độ</value>
+  </data>
+  <data name="ShaderPort_Offset" xml:space="preserve">
+    <value>Độ lệch</value>
+  </data>
+  <data name="ShaderPort_Padding" xml:space="preserve">
+    <value>Đệm</value>
+  </data>
+  <data name="ShaderPort_PatchControlPoints" xml:space="preserve">
+    <value>Điểm điều khiển patch</value>
+  </data>
+  <data name="ShaderPort_Rate" xml:space="preserve">
+    <value>Tốc độ bước</value>
+  </data>
+  <data name="ShaderPort_Reference" xml:space="preserve">
+    <value>Tham chiếu</value>
+  </data>
+  <data name="ShaderPort_ResetTime" xml:space="preserve">
+    <value>Thời điểm bắt đầu (giây)</value>
+  </data>
+  <data name="ShaderPort_ResolutionScale" xml:space="preserve">
+    <value>Tỷ lệ độ phân giải</value>
+  </data>
+  <data name="ShaderPort_Settings" xml:space="preserve">
+    <value>Cài đặt</value>
+  </data>
+  <data name="ShaderPort_Source" xml:space="preserve">
+    <value>Nguồn</value>
+  </data>
+  <data name="ShaderPort_SourceAlpha" xml:space="preserve">
+    <value>Alpha nguồn</value>
+  </data>
+  <data name="ShaderPort_SourceColor" xml:space="preserve">
+    <value>Màu nguồn</value>
+  </data>
+  <data name="ShaderPort_Stencil" xml:space="preserve">
+    <value>Stencil</value>
+  </data>
+  <data name="ShaderPort_StencilBack" xml:space="preserve">
+    <value>Stencil (mặt sau)</value>
+  </data>
+  <data name="ShaderPort_StencilDepthFail" xml:space="preserve">
+    <value>Khi depth không đạt</value>
+  </data>
+  <data name="ShaderPort_StencilFail" xml:space="preserve">
+    <value>Khi stencil không đạt</value>
+  </data>
+  <data name="ShaderPort_StencilFront" xml:space="preserve">
+    <value>Stencil (mặt trước)</value>
+  </data>
+  <data name="ShaderPort_StencilPass" xml:space="preserve">
+    <value>Khi đạt</value>
+  </data>
+  <data name="ShaderPort_StepsPerSecond" xml:space="preserve">
+    <value>Số bước mỗi giây</value>
+  </data>
+  <data name="ShaderPort_Stride" xml:space="preserve">
+    <value>Bước nhảy (stride)</value>
+  </data>
+  <data name="ShaderPort_Targets" xml:space="preserve">
+    <value>Đích kết xuất</value>
+  </data>
+  <data name="ShaderPort_TessellationControlCode" xml:space="preserve">
+    <value>Tessellation control shader</value>
+  </data>
+  <data name="ShaderPort_TessellationEvaluationCode" xml:space="preserve">
+    <value>Tessellation evaluation shader</value>
+  </data>
+  <data name="ShaderPort_Text" xml:space="preserve">
+    <value>Giá trị</value>
+  </data>
+  <data name="ShaderPort_To" xml:space="preserve">
+    <value>Đến</value>
+  </data>
+  <data name="ShaderPort_Topology" xml:space="preserve">
+    <value>Topology</value>
+  </data>
+  <data name="ShaderPort_Transform" xml:space="preserve">
+    <value>Biến đổi</value>
+  </data>
+  <data name="ShaderPort_UseCompare" xml:space="preserve">
+    <value>So sánh với depth</value>
+  </data>
+  <data name="ShaderPort_Value" xml:space="preserve">
+    <value>Giá trị</value>
+  </data>
+  <data name="ShaderPort_Values" xml:space="preserve">
+    <value>Giá trị</value>
+  </data>
+  <data name="ShaderPort_VertexCode" xml:space="preserve">
+    <value>Vertex shader</value>
+  </data>
+  <data name="ShaderPort_VertexCount" xml:space="preserve">
+    <value>Số vertex</value>
+  </data>
+  <data name="ShaderPort_VertexOffset" xml:space="preserve">
+    <value>Độ lệch vertex</value>
+  </data>
+  <data name="ShaderPort_Vec2" xml:space="preserve">
+    <value>vec2</value>
+  </data>
+  <data name="ShaderPort_Vec3" xml:space="preserve">
+    <value>vec3</value>
+  </data>
+  <data name="ShaderPort_Vec4" xml:space="preserve">
+    <value>vec4</value>
+  </data>
+  <data name="ShaderPort_W" xml:space="preserve">
+    <value>W</value>
+  </data>
+  <data name="ShaderPort_WriteMask" xml:space="preserve">
+    <value>Mặt nạ ghi</value>
+  </data>
+  <data name="ShaderPort_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="ShaderPort_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="ShaderPort_Z" xml:space="preserve">
+    <value>Z</value>
+  </data>
+  <data name="ShaderError_Cycle" xml:space="preserve">
+    <value>Các kết nối của shader tạo thành một vòng.</value>
+  </data>
+  <data name="ShaderError_DataSize" xml:space="preserve">
+    <value>'{0}' cần {1} byte nhưng chỉ cung cấp {2}.</value>
+  </data>
+  <data name="ShaderError_EmptyCode" xml:space="preserve">
+    <value>Mã shader trống.</value>
+  </data>
+  <data name="ShaderError_ImageParametersNeedUniformBlock" xml:space="preserve">
+    <value>Tham số hình ảnh chỉ có thể điền vào một uniform block.</value>
+  </data>
+  <data name="ShaderError_InvalidReplayTime" xml:space="preserve">
+    <value>Số bước mỗi giây phải dương và các thời điểm phải nằm trong phạm vi.</value>
+  </data>
+  <data name="ShaderError_NoDepthAttachment" xml:space="preserve">
+    <value>Pass này không có hình ảnh depth.</value>
+  </data>
+  <data name="ShaderError_NotConnected" xml:space="preserve">
+    <value>'{0}' phải được kết nối.</value>
+  </data>
+  <data name="ShaderError_BufferTooLarge" xml:space="preserve">
+    <value>Buffer này sẽ chiếm {0} byte; giới hạn là {1}.</value>
+  </data>
+  <data name="ShaderError_TooManySteps" xml:space="preserve">
+    <value>Thao tác này sẽ chạy {0} lần lặp; giới hạn là {1}.</value>
+  </data>
+  <data name="ShaderError_ValueType" xml:space="preserve">
+    <value>'{0}' nhận được giá trị sai kiểu.</value>
+  </data>
+  <data name="ToolsAndValues" xml:space="preserve">
+    <value>Công cụ và giá trị</value>
+  </data>
+  <data name="Math" xml:space="preserve">
+    <value>Toán học</value>
+  </data>
+  <data name="Values" xml:space="preserve">
+    <value>Giá trị</value>
+  </data>
+  <data name="Debugging" xml:space="preserve">
+    <value>Gỡ lỗi</value>
+  </data>
+  <data name="ConditionalSwitch" xml:space="preserve">
+    <value>Công tắc điều kiện</value>
+  </data>
+  <data name="MeasureBounds" xml:space="preserve">
+    <value>Đo biên</value>
+  </data>
+  <data name="ImagePreview" xml:space="preserve">
+    <value>Xem trước hình ảnh</value>
+  </data>
+  <data name="TimelineTime" xml:space="preserve">
+    <value>Thời gian timeline</value>
+  </data>
+  <data name="CSharpExpression" xml:space="preserve">
+    <value>Biểu thức C#</value>
+  </data>
+  <data name="TransformMatrices" xml:space="preserve">
+    <value>Ma trận biến đổi</value>
+  </data>
+  <data name="TranslationMatrix" xml:space="preserve">
+    <value>Ma trận dịch chuyển</value>
+  </data>
+  <data name="RotationMatrix" xml:space="preserve">
+    <value>Ma trận xoay</value>
+  </data>
+  <data name="Rotation3DMatrix" xml:space="preserve">
+    <value>Ma trận xoay 3D</value>
+  </data>
+  <data name="ScaleMatrix" xml:space="preserve">
+    <value>Ma trận tỷ lệ</value>
+  </data>
+  <data name="SkewMatrix" xml:space="preserve">
+    <value>Ma trận nghiêng</value>
+  </data>
+  <data name="RandomNumbers" xml:space="preserve">
+    <value>Số ngẫu nhiên</value>
+  </data>
+  <data name="RandomFloat32" xml:space="preserve">
+    <value>Số thực ngẫu nhiên (32 bit)</value>
+  </data>
+  <data name="RandomFloat64" xml:space="preserve">
+    <value>Số thực ngẫu nhiên (64 bit)</value>
+  </data>
+  <data name="RandomInt32" xml:space="preserve">
+    <value>Số nguyên ngẫu nhiên (32 bit)</value>
+  </data>
+  <data name="RandomInt64" xml:space="preserve">
+    <value>Số nguyên ngẫu nhiên (64 bit)</value>
+  </data>
+  <data name="CoordinatesAndSizes" xml:space="preserve">
+    <value>Tọa độ và kích thước</value>
+  </data>
+  <data name="Point" xml:space="preserve">
+    <value>Điểm</value>
+  </data>
+  <data name="Size" xml:space="preserve">
+    <value>Kích thước</value>
+  </data>
+  <data name="Rectangle" xml:space="preserve">
+    <value>Hình chữ nhật</value>
+  </data>
+  <data name="RelativePoint" xml:space="preserve">
+    <value>Điểm tương đối</value>
+  </data>
+  <data name="RelativeRectangle" xml:space="preserve">
+    <value>Hình chữ nhật tương đối</value>
+  </data>
+  <data name="PixelPoint" xml:space="preserve">
+    <value>Điểm pixel</value>
+  </data>
+  <data name="PixelSize" xml:space="preserve">
+    <value>Kích thước pixel</value>
+  </data>
+  <data name="PixelRectangle" xml:space="preserve">
+    <value>Hình chữ nhật pixel</value>
+  </data>
+  <data name="Port_CenterX" xml:space="preserve">
+    <value>Tâm X</value>
+  </data>
+  <data name="Port_CenterY" xml:space="preserve">
+    <value>Tâm Y</value>
+  </data>
+  <data name="Port_CenterZ" xml:space="preserve">
+    <value>Tâm Z</value>
+  </data>
+  <data name="Port_Depth" xml:space="preserve">
+    <value>Độ sâu</value>
+  </data>
+  <data name="Port_Duration" xml:space="preserve">
+    <value>Thời lượng</value>
+  </data>
+  <data name="Port_Error" xml:space="preserve">
+    <value>Lỗi</value>
+  </data>
+  <data name="Port_Expression" xml:space="preserve">
+    <value>Biểu thức</value>
+  </data>
+  <data name="Port_False" xml:space="preserve">
+    <value>Sai</value>
+  </data>
+  <data name="Port_Fill" xml:space="preserve">
+    <value>Tô màu</value>
+  </data>
+  <data name="Port_Geometry" xml:space="preserve">
+    <value>Hình học</value>
+  </data>
+  <data name="Port_Height" xml:space="preserve">
+    <value>Chiều cao</value>
+  </data>
+  <data name="Port_Input" xml:space="preserve">
+    <value>Đầu vào</value>
+  </data>
+  <data name="Port_Inputs" xml:space="preserve">
+    <value>Đầu vào</value>
+  </data>
+  <data name="Port_Matrix" xml:space="preserve">
+    <value>Ma trận</value>
+  </data>
+  <data name="Port_Maximum" xml:space="preserve">
+    <value>Tối đa</value>
+  </data>
+  <data name="Port_Minimum" xml:space="preserve">
+    <value>Tối thiểu</value>
+  </data>
+  <data name="Port_Output" xml:space="preserve">
+    <value>Đầu ra</value>
+  </data>
+  <data name="Port_Pen" xml:space="preserve">
+    <value>Bút</value>
+  </data>
+  <data name="Port_PixelPoint" xml:space="preserve">
+    <value>Điểm pixel</value>
+  </data>
+  <data name="Port_PixelRect" xml:space="preserve">
+    <value>Hình chữ nhật pixel</value>
+  </data>
+  <data name="Port_PixelSize" xml:space="preserve">
+    <value>Kích thước pixel</value>
+  </data>
+  <data name="Port_Point" xml:space="preserve">
+    <value>Điểm</value>
+  </data>
+  <data name="Port_Position" xml:space="preserve">
+    <value>Vị trí</value>
+  </data>
+  <data name="Port_Preview" xml:space="preserve">
+    <value>Xem trước</value>
+  </data>
+  <data name="Port_Progress" xml:space="preserve">
+    <value>Tiến độ</value>
+  </data>
+  <data name="Port_Rect" xml:space="preserve">
+    <value>Hình chữ nhật</value>
+  </data>
+  <data name="Port_RelativePoint" xml:space="preserve">
+    <value>Điểm tương đối</value>
+  </data>
+  <data name="Port_RelativeRect" xml:space="preserve">
+    <value>Hình chữ nhật tương đối</value>
+  </data>
+  <data name="Port_Rotation" xml:space="preserve">
+    <value>Xoay</value>
+  </data>
+  <data name="Port_RotationX" xml:space="preserve">
+    <value>Xoay X</value>
+  </data>
+  <data name="Port_RotationY" xml:space="preserve">
+    <value>Xoay Y</value>
+  </data>
+  <data name="Port_RotationZ" xml:space="preserve">
+    <value>Xoay Z</value>
+  </data>
+  <data name="Port_Scale" xml:space="preserve">
+    <value>Tỷ lệ</value>
+  </data>
+  <data name="Port_ScaleX" xml:space="preserve">
+    <value>Tỷ lệ X</value>
+  </data>
+  <data name="Port_ScaleY" xml:space="preserve">
+    <value>Tỷ lệ Y</value>
+  </data>
+  <data name="Port_Size" xml:space="preserve">
+    <value>Kích thước</value>
+  </data>
+  <data name="Port_SkewX" xml:space="preserve">
+    <value>Nghiêng X</value>
+  </data>
+  <data name="Port_SkewY" xml:space="preserve">
+    <value>Nghiêng Y</value>
+  </data>
+  <data name="Port_Source" xml:space="preserve">
+    <value>Nguồn</value>
+  </data>
+  <data name="Port_Start" xml:space="preserve">
+    <value>Bắt đầu</value>
+  </data>
+  <data name="Port_Switch" xml:space="preserve">
+    <value>Công tắc</value>
+  </data>
+  <data name="Port_Time" xml:space="preserve">
+    <value>Thời gian</value>
+  </data>
+  <data name="Port_TopLeft" xml:space="preserve">
+    <value>Trên trái</value>
+  </data>
+  <data name="Port_True" xml:space="preserve">
+    <value>Đúng</value>
+  </data>
+  <data name="Port_Unit" xml:space="preserve">
+    <value>Đơn vị</value>
+  </data>
+  <data name="Port_Value" xml:space="preserve">
+    <value>Giá trị</value>
+  </data>
+  <data name="Port_Width" xml:space="preserve">
+    <value>Chiều rộng</value>
+  </data>
+  <data name="Port_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="Port_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="AiGeneration" xml:space="preserve">
+    <value>Tạo bằng AI</value>
+  </data>
+  <data name="AiImageGeneration" xml:space="preserve">
+    <value>Tạo ảnh</value>
+  </data>
+  <data name="Generative_Stale" xml:space="preserve">
+    <value>Đầu vào đã thay đổi — hãy xếp hàng để tạo lại</value>
+  </data>
+  <data name="Generative_Queued" xml:space="preserve">
+    <value>Đang chờ</value>
+  </data>
+  <data name="Generative_Running" xml:space="preserve">
+    <value>Đang tạo…</value>
+  </data>
+  <data name="Generative_Failed" xml:space="preserve">
+    <value>Tạo không thành công</value>
+  </data>
+  <data name="Generative_Blocked" xml:space="preserve">
+    <value>Đã bỏ qua vì một lượt tạo phía trước không thành công</value>
+  </data>
+  <data name="Generative_Canceled" xml:space="preserve">
+    <value>Đã hủy</value>
+  </data>
+  <data name="Generative_InputRenderFailed" xml:space="preserve">
+    <value>Không thể kết xuất ảnh đầu vào</value>
+  </data>
+  <data name="Generative_PromptRequired" xml:space="preserve">
+    <value>Hãy nhập câu lệnh</value>
+  </data>
+  <data name="Generative_CachedResult" xml:space="preserve">
+    <value>Đã cập nhật — dùng lại kết quả trước</value>
+  </data>
+  <data name="Port_Prompt" xml:space="preserve">
+    <value>Câu lệnh</value>
+  </data>
+  <data name="Port_Style" xml:space="preserve">
+    <value>Phong cách</value>
+  </data>
+  <data name="Port_Composition" xml:space="preserve">
+    <value>Bố cục</value>
+  </data>
+  <data name="Port_Exclusions" xml:space="preserve">
+    <value>Loại trừ</value>
+  </data>
+  <data name="Port_AspectRatio" xml:space="preserve">
+    <value>Tỷ lệ khung hình</value>
+  </data>
+  <data name="Port_Background" xml:space="preserve">
+    <value>Nền</value>
+  </data>
+  <data name="Port_Seed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="Port_SeedControl" xml:space="preserve">
+    <value>Seed sau khi tạo</value>
+  </data>
+  <data name="Port_Model" xml:space="preserve">
+    <value>Mô hình</value>
+  </data>
+  <data name="Port_References" xml:space="preserve">
+    <value>Tham chiếu</value>
+  </data>
+  <data name="Port_Image" xml:space="preserve">
+    <value>Hình ảnh</value>
+  </data>
+  <data name="Port_Status" xml:space="preserve">
+    <value>Trạng thái</value>
+  </data>
+  <data name="Generative_RunQueue" xml:space="preserve">
+    <value>Chạy các nút AI</value>
+  </data>
+  <data name="Generative_StopQueue" xml:space="preserve">
+    <value>Dừng</value>
+  </data>
+  <data name="Generative_RegenerateNode" xml:space="preserve">
+    <value>Tạo lại nút này</value>
+  </data>
+  <data name="Generative_ExecutorUnavailable" xml:space="preserve">
+    <value>Tính năng tạo bằng AI không khả dụng trong cửa sổ này</value>
+  </data>
+  <data name="AiPrompt" xml:space="preserve">
+    <value>Câu lệnh</value>
+  </data>
+  <data name="Generative_History" xml:space="preserve">
+    <value>Lịch sử tạo</value>
+  </data>
+  <data name="Generative_NoHistory" xml:space="preserve">
+    <value>Chưa có lần tạo nào</value>
+  </data>
+  <data name="Generative_Pin" xml:space="preserve">
+    <value>Ghim lần tạo hiện tại</value>
+  </data>
+  <data name="Generative_Unpin" xml:space="preserve">
+    <value>Bỏ ghim lần tạo hiện tại</value>
+  </data>
+  <data name="Generative_Pinned" xml:space="preserve">
+    <value>Đã ghim</value>
+  </data>
+  <data name="Generative_PruneHistory" xml:space="preserve">
+    <value>Xóa các lần tạo cũ chưa ghim</value>
+  </data>
+  <data name="Generative_PromptLibrary" xml:space="preserve">
+    <value>Thư viện câu lệnh</value>
+  </data>
+  <data name="Generative_SaveTemplate" xml:space="preserve">
+    <value>Lưu làm mẫu…</value>
+  </data>
+  <data name="Generative_Loading" xml:space="preserve">
+    <value>Đang tải...</value>
+  </data>
+  <data name="AiImageEdit" xml:space="preserve">
+    <value>Chỉnh sửa ảnh</value>
+  </data>
+  <data name="Port_Task" xml:space="preserve">
+    <value>Tác vụ</value>
+  </data>
+  <data name="Port_OutpaintExpansion" xml:space="preserve">
+    <value>Mức mở rộng</value>
+  </data>
+  <data name="Port_Motion" xml:space="preserve">
+    <value>Chuyển động</value>
+  </data>
+  <data name="SeedControl_Fixed" xml:space="preserve">
+    <value>Cố định</value>
+  </data>
+  <data name="SeedControl_Increment" xml:space="preserve">
+    <value>Tăng dần</value>
+  </data>
+  <data name="SeedControl_Randomize" xml:space="preserve">
+    <value>Ngẫu nhiên hóa</value>
+  </data>
+  <data name="SeedControl_ModelDefault" xml:space="preserve">
+    <value>Để mô hình chọn</value>
+  </data>
+  <data name="AiVideoGeneration" xml:space="preserve">
+    <value>Tạo video</value>
+  </data>
+  <data name="Port_Video" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="Port_Resolution" xml:space="preserve">
+    <value>Độ phân giải</value>
+  </data>
+  <data name="Port_GenerateAudio" xml:space="preserve">
+    <value>Tạo âm thanh</value>
+  </data>
+  <data name="Port_FirstFrame" xml:space="preserve">
+    <value>Khung hình đầu</value>
+  </data>
+  <data name="Port_LastFrame" xml:space="preserve">
+    <value>Khung hình cuối</value>
+  </data>
+  <data name="Port_ImageReferences" xml:space="preserve">
+    <value>Ảnh tham chiếu</value>
+  </data>
+  <data name="Port_VideoReferences" xml:space="preserve">
+    <value>Video tham chiếu</value>
+  </data>
+  <data name="AiVideoEdit" xml:space="preserve">
+    <value>Chỉnh sửa video</value>
+  </data>
+  <data name="Port_CharacterImage" xml:space="preserve">
+    <value>Ảnh nhân vật</value>
+  </data>
+  <data name="Port_Orientation" xml:space="preserve">
+    <value>Hướng</value>
+  </data>
+  <data name="Port_Quality" xml:space="preserve">
+    <value>Chất lượng</value>
+  </data>
+  <data name="Generative_ConfirmCancel" xml:space="preserve">
+    <value>Hủy</value>
+  </data>
+  <data name="Generative_Variations" xml:space="preserve">
+    <value>Tạo các biến thể</value>
+  </data>
+  <data name="Generative_VariationCount" xml:space="preserve">
+    <value>{0} biến thể</value>
+  </data>
+  <data name="Generative_Compare" xml:space="preserve">
+    <value>So sánh kết quả…</value>
+  </data>
+  <data name="Generative_Adopt" xml:space="preserve">
+    <value>Dùng cái này</value>
+  </data>
+  <data name="Template_SaveAs" xml:space="preserve">
+    <value>Lưu làm mẫu…</value>
+  </data>
+  <data name="Template_Templates" xml:space="preserve">
+    <value>Mẫu</value>
+  </data>
+  <data name="Template_None" xml:space="preserve">
+    <value>Chưa có mẫu nào</value>
+  </data>
+  <data name="Template_SaveFailed" xml:space="preserve">
+    <value>Không thể lưu mẫu</value>
+  </data>
+  <data name="Template_LoadFailed" xml:space="preserve">
+    <value>Không thể tải mẫu</value>
+  </data>
+</root>

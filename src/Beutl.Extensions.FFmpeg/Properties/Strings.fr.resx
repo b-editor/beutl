@@ -1,0 +1,200 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  
+  <xs:schema id="root">
+    <xs:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xs:element name="root" ns1:IsDataSet="true">
+      <xs:complexType>
+        <xs:choice maxOccurs="unbounded">
+          <xs:element name="metadata">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" />
+              </xs:sequence>
+              <xs:attribute name="name" use="required" type="xsd:string" />
+              <xs:attribute name="type" type="xsd:string" />
+              <xs:attribute name="mimetype" type="xsd:string" />
+              <xs:attribute ref="xml:space" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="assembly">
+            <xs:complexType>
+              <xs:attribute name="alias" type="xsd:string" />
+              <xs:attribute name="name" type="xsd:string" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="data">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+                <xs:element name="comment" type="xsd:string" minOccurs="0" ns1:Ordinal="2" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" ns1:Ordinal="1" />
+              <xs:attribute name="type" type="xsd:string" ns1:Ordinal="3" />
+              <xs:attribute name="mimetype" type="xsd:string" ns1:Ordinal="4" />
+              <xs:attribute ref="xml:space" />
+            </xs:complexType>
+          </xs:element>
+          <xs:element name="resheader">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="value" type="xsd:string" minOccurs="0" ns1:Ordinal="1" />
+              </xs:sequence>
+              <xs:attribute name="name" type="xsd:string" use="required" />
+            </xs:complexType>
+          </xs:element>
+        </xs:choice>
+      </xs:complexType>
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="FFmpegError" xml:space="preserve">
+    <value>Erreur FFmpeg</value>
+  </data>
+  <data name="Make_sure_you_have_FFmpeg_installed" xml:space="preserve">
+    <value>Assurez-vous que FFmpeg est installé.</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Installer</value>
+  </data>
+  <data name="Install_FFmpeg" xml:space="preserve">
+    <value>Installer FFmpeg</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>Préparation...</value>
+  </data>
+  <data name="Fetching_release_information" xml:space="preserve">
+    <value>Récupération des informations de version...</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
+    <value>Impossible de trouver une version de FFmpeg. Plateforme non prise en charge ou erreur réseau.</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
+    <value>GitHub limite le débit des requêtes. Réessayez après {0}.</value>
+  </data>
+  <data name="Failed_to_find_FFmpeg_release_rate_limited_unknown" xml:space="preserve">
+    <value>GitHub limite le débit des requêtes. Réessayez plus tard.</value>
+  </data>
+  <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
+    <value>Installation de FFmpeg via Homebrew...</value>
+  </data>
+  <data name="Installation_failed" xml:space="preserve">
+    <value>Échec de l'installation : {0}</value>
+  </data>
+  <data name="Failed_to_run_Homebrew" xml:space="preserve">
+    <value>Échec de l'exécution de Homebrew : {0}</value>
+  </data>
+  <data name="Download_FFmpeg_from_BtbN" xml:space="preserve">
+    <value>Télécharger FFmpeg 8.0 depuis BtbN/FFmpeg-Builds (GitHub)</value>
+  </data>
+  <data name="Install_FFmpeg_using_Homebrew" xml:space="preserve">
+    <value>Installer FFmpeg 8.0 avec Homebrew (brew install ffmpeg@8)</value>
+  </data>
+  <data name="Unknown_method" xml:space="preserve">
+    <value>Méthode inconnue</value>
+  </data>
+  <data name="Verifying_FFmpeg_installation" xml:space="preserve">
+    <value>Vérification de l'installation de FFmpeg...</value>
+  </data>
+  <data name="FFmpeg_installation_successful" xml:space="preserve">
+    <value>FFmpeg a été installé avec succès.</value>
+  </data>
+  <data name="FFmpeg_verification_failed" xml:space="preserve">
+    <value>L'installation de FFmpeg est terminée, mais la vérification a échoué. Veuillez redémarrer l'application.</value>
+  </data>
+  <data name="Installing_Homebrew" xml:space="preserve">
+    <value>Installation de Homebrew...</value>
+  </data>
+  <data name="Homebrew_not_found_installing" xml:space="preserve">
+    <value>Homebrew introuvable. Installation de Homebrew...</value>
+  </data>
+  <data name="Homebrew_installation_failed" xml:space="preserve">
+    <value>Échec de l'installation de Homebrew : {0}</value>
+  </data>
+  <data name="Homebrew_not_found_after_installation" xml:space="preserve">
+    <value>Homebrew introuvable après l'installation.</value>
+  </data>
+  <data name="Failed_to_install_Homebrew" xml:space="preserve">
+    <value>Échec de l'installation de Homebrew : {0}</value>
+  </data>
+  <data name="FFmpegEncoder" xml:space="preserve">
+    <value>Encodeur FFmpeg</value>
+  </data>
+  <data name="FFmpegDecoder" xml:space="preserve">
+    <value>Décodeur FFmpeg</value>
+  </data>
+  <data name="EncoderOptionsHeader" xml:space="preserve">
+    <value>Options d'encodage</value>
+  </data>
+  <data name="EncoderOptionsLoading" xml:space="preserve">
+    <value>Chargement des options disponibles…</value>
+  </data>
+  <data name="EncoderOptionsUnavailable" xml:space="preserve">
+    <value>Les options de l'encodeur n'ont pas pu être chargées. Vous pouvez toujours modifier les options avancées.</value>
+  </data>
+  <data name="EncoderOptionInvalidValue" xml:space="preserve">
+    <value>{0} : « {1} » n'est pas pris en charge par l'encodeur ou le format de pixel actuel.</value>
+  </data>
+  <data name="EncoderOptionsBitrateUnusedWithCrf" xml:space="preserve">
+    <value>Tant que crf est défini, H.264 et H.265 encodent à cette qualité et n'utilisent pas le débit. Supprimez crf pour exporter au débit indiqué.</value>
+  </data>
+  <data name="EncoderOptionsDuplicate" xml:space="preserve">
+    <value>Les noms d'options doivent être uniques.</value>
+  </data>
+  <data name="EncoderOptionsAdvanced" xml:space="preserve">
+    <value>Options avancées</value>
+  </data>
+  <data name="EncoderOptionsOptionName" xml:space="preserve">
+    <value>Nom de l'option</value>
+  </data>
+  <data name="EncoderOptionsEmptyName" xml:space="preserve">
+    <value>Le nom de l'option ne peut pas être vide.</value>
+  </data>
+  <data name="EncoderOptionsAdd" xml:space="preserve">
+    <value>Ajouter</value>
+  </data>
+  <data name="EncoderOptionsRemove" xml:space="preserve">
+    <value>Retirer l'option</value>
+  </data>
+  <data name="EncoderOptionsAutomatic" xml:space="preserve">
+    <value>Automatique</value>
+  </data>
+  <data name="EncoderOptionsPreset" xml:space="preserve">
+    <value>Préréglage de vitesse</value>
+  </data>
+  <data name="EncoderOptionsProfile" xml:space="preserve">
+    <value>Profil</value>
+  </data>
+  <data name="EncoderOptionsQuality" xml:space="preserve">
+    <value>Qualité</value>
+  </data>
+  <data name="EncoderOptionsLevel" xml:space="preserve">
+    <value>Niveau</value>
+  </data>
+  <data name="EncoderOptionsTune" xml:space="preserve">
+    <value>Réglage selon le contenu</value>
+  </data>
+  <data name="EncoderOptionsEnabled" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="EncoderOptionsDisabled" xml:space="preserve">
+    <value>Désactivé</value>
+  </data>
+  <data name="EncoderOptionsValue" xml:space="preserve">
+    <value>Valeur</value>
+  </data>
+  <data name="CodecPicker_NoResults" xml:space="preserve">
+    <value>Aucun codec correspondant</value>
+  </data>
+</root>

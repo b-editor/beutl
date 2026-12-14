@@ -1,0 +1,121 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Zasoby projektu</value>
+  </data>
+  <data name="MenuLabel" xml:space="preserve">
+    <value>Uporządkuj zasoby projektu</value>
+  </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Otwórz scenę, aby użyć karty Pliki.</value>
+  </data>
+  <data name="Collect" xml:space="preserve">
+    <value>Zbierz zasoby</value>
+  </data>
+  <data name="Unused" xml:space="preserve">
+    <value>Nieużywane zasoby</value>
+  </data>
+  <data name="Quarantined" xml:space="preserve">
+    <value>Odłożone na bok</value>
+  </data>
+  <data name="QuarantineFolder" xml:space="preserve">
+    <value>Folder przechowywania projektu</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Kopiuj i połącz ponownie</value>
+  </data>
+  <data name="MoveAside" xml:space="preserve">
+    <value>Odłóż na bok</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Przywróć</value>
+  </data>
+  <data name="DeletePermanently" xml:space="preserve">
+    <value>Usuń trwale</value>
+  </data>
+  <data name="DeleteConfirmation" xml:space="preserve">
+    <value>Trwale usunąć zaznaczone pliki: {0}?</value>
+  </data>
+  <data name="CurrentPath" xml:space="preserve">
+    <value>Z: {0}</value>
+  </data>
+  <data name="Destination" xml:space="preserve">
+    <value>Do: {0}</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>Zaznaczono: {0}/{1} · {2}</value>
+  </data>
+  <data name="BundleSize" xml:space="preserve">
+    <value>Pliki: {0} · {1}</value>
+  </data>
+  <data name="NoAssets" xml:space="preserve">
+    <value>Brak plików do wyświetlenia.</value>
+  </data>
+  <data name="Scanning" xml:space="preserve">
+    <value>Sprawdzanie odwołań w projekcie…</value>
+  </data>
+  <data name="Working" xml:space="preserve">
+    <value>Stosowanie zmian…</value>
+  </data>
+  <data name="Finished" xml:space="preserve">
+    <value>Operacja zakończona.</value>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>Operacja anulowana.</value>
+  </data>
+  <data name="DeleteCanceled" xml:space="preserve">
+    <value>Usuwanie anulowane (usunięto: {0}).</value>
+  </data>
+  <data name="PlanChanged" xml:space="preserve">
+    <value>Projekt lub jego pliki uległy zmianie. Przejrzyj odświeżoną listę przed ponownym zastosowaniem.</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Brakuje pliku źródłowego lub zależności.</value>
+  </data>
+  <data name="ValidationFailed" xml:space="preserve">
+    <value>Nie udało się odczytać kopii: {0}.</value>
+  </data>
+  <data name="UnsafePath" xml:space="preserve">
+    <value>Nie udało się zweryfikować, że ścieżka znajduje się w projekcie.</value>
+  </data>
+  <data name="SharedReference" xml:space="preserve">
+    <value>Projekt lub scena może współdzielić to położenie.</value>
+  </data>
+  <data name="IncompleteReferences" xml:space="preserve">
+    <value>Nie udało się zweryfikować niektórych odwołań w projekcie.</value>
+  </data>
+  <data name="EditHistory" xml:space="preserve">
+    <value>Plik jest zatrzymany przez cofanie lub ponawianie.</value>
+  </data>
+  <data name="InUse" xml:space="preserve">
+    <value>Plik jest używany przez otwarty projekt lub edytor.</value>
+  </data>
+  <data name="DestinationExists" xml:space="preserve">
+    <value>Oryginalne położenie jest już zajęte.</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Nie można odczytać pliku ani jego zależności.</value>
+  </data>
+  <data name="InvalidAction" xml:space="preserve">
+    <value>Wybierz zbieranie, odkładanie na bok, przywracanie lub usuwanie.</value>
+  </data>
+  <data name="SelectAssetPaths" xml:space="preserve">
+    <value>Wybierz ścieżki zasobów z inspect_project_assets, które kwalifikują się do tej operacji.</value>
+  </data>
+  <data name="ConfirmPermanentDelete" xml:space="preserve">
+    <value>Ustaw confirmDelete na true, aby trwale usunąć zaznaczony plik.</value>
+  </data>
+  <data name="DeleteOneAsset" xml:space="preserve">
+    <value>Trwałe usuwanie przyjmuje jeden odłożony plik na wywołanie.</value>
+  </data>
+  <data name="InvalidSceneId" xml:space="preserve">
+    <value>Podaj prawidłowy identyfikator sceny z otwartego projektu edytora lub pomiń sceneId.</value>
+  </data>
+  <data name="SaveProjectBeforeCollecting" xml:space="preserve">
+    <value>Wywołaj save_project, aby zapisać oczekujące zmiany projektu przed zbieraniem zasobów.</value>
+  </data>
+</root>

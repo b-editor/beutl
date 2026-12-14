@@ -1,0 +1,416 @@
+﻿<?xml version='1.0' encoding='utf-8'?>
+<root xmlns:ns1="urn:schemas-microsoft-com:xml-msdata" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:schema id="root">
+    <xs:element name="root" ns1:IsDataSet="true">
+
+    </xs:element>
+  </xs:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SourceSound" xml:space="preserve">
+    <value>Звук</value>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>Звук</value>
+  </data>
+  <data name="SourceSound_Source" xml:space="preserve">
+    <value>Источник</value>
+  </data>
+  <data name="SoundGroup" xml:space="preserve">
+    <value>Группа звуков</value>
+  </data>
+  <data name="Sound_OffsetPosition" xml:space="preserve">
+    <value>Смещение позиции</value>
+  </data>
+  <data name="Sound_Gain" xml:space="preserve">
+    <value>Усиление</value>
+  </data>
+  <data name="Sound_Speed" xml:space="preserve">
+    <value>Скорость</value>
+  </data>
+  <data name="AudioEffect" xml:space="preserve">
+    <value>Звуковой эффект</value>
+  </data>
+  <data name="DelayEffect" xml:space="preserve">
+    <value>Задержка</value>
+  </data>
+  <data name="DelayEffect_DelayTime" xml:space="preserve">
+    <value>Время задержки (мс)</value>
+  </data>
+  <data name="DelayEffect_Feedback" xml:space="preserve">
+    <value>Обратная связь (%)</value>
+  </data>
+  <data name="DelayEffect_DryMix" xml:space="preserve">
+    <value>Сухой сигнал (%)</value>
+  </data>
+  <data name="DelayEffect_WetMix" xml:space="preserve">
+    <value>Обработанный сигнал (%)</value>
+  </data>
+  <data name="AudioEffectGroup" xml:space="preserve">
+    <value>Группа</value>
+  </data>
+  <data name="SceneSound" xml:space="preserve">
+    <value>Ссылка на сцену (звук)</value>
+  </data>
+  <data name="SceneSound_ReferencedScene" xml:space="preserve">
+    <value>Связанная сцена</value>
+  </data>
+  <data name="Equalizer" xml:space="preserve">
+    <value>Эквалайзер</value>
+  </data>
+  <data name="Equalizer_Band" xml:space="preserve">
+    <value>Полоса эквалайзера</value>
+  </data>
+  <data name="Equalizer_FilterType" xml:space="preserve">
+    <value>Тип фильтра</value>
+  </data>
+  <data name="Equalizer_Frequency" xml:space="preserve">
+    <value>Частота (Гц)</value>
+  </data>
+  <data name="Equalizer_Q" xml:space="preserve">
+    <value>Q</value>
+  </data>
+  <data name="Equalizer_BandCount" xml:space="preserve">
+    <value>Число полос</value>
+  </data>
+  <data name="Equalizer_Bands" xml:space="preserve">
+    <value>Полосы</value>
+  </data>
+  <data name="Equalizer_Gain" xml:space="preserve">
+    <value>Усиление</value>
+  </data>
+  <data name="CompressorEffect" xml:space="preserve">
+    <value>Компрессор</value>
+  </data>
+  <data name="CompressorEffect_Threshold" xml:space="preserve">
+    <value>Порог (дБ)</value>
+  </data>
+  <data name="CompressorEffect_Ratio" xml:space="preserve">
+    <value>Степень сжатия</value>
+  </data>
+  <data name="CompressorEffect_Attack" xml:space="preserve">
+    <value>Атака (мс)</value>
+  </data>
+  <data name="CompressorEffect_Release" xml:space="preserve">
+    <value>Восстановление (мс)</value>
+  </data>
+  <data name="CompressorEffect_Knee" xml:space="preserve">
+    <value>Колено (дБ)</value>
+  </data>
+  <data name="CompressorEffect_MakeupGain" xml:space="preserve">
+    <value>Компенсирующее усиление (дБ)</value>
+  </data>
+  <data name="CompressorEffect_Threshold_Description" xml:space="preserve">
+    <value>Уровень, выше которого сигнал сжимается.</value>
+  </data>
+  <data name="CompressorEffect_Ratio_Description" xml:space="preserve">
+    <value>Величина сжатия выше порога. Чем больше значение, тем сильнее сжатие.</value>
+  </data>
+  <data name="CompressorEffect_Attack_Description" xml:space="preserve">
+    <value>Как быстро включается сжатие после того, как сигнал пересёк порог.</value>
+  </data>
+  <data name="CompressorEffect_Release_Description" xml:space="preserve">
+    <value>Как быстро сжатие отпускается после того, как сигнал упал ниже порога.</value>
+  </data>
+  <data name="CompressorEffect_Knee_Description" xml:space="preserve">
+    <value>Насколько плавно включается сжатие вокруг порога. 0 — жёсткое колено; большие значения мягче.</value>
+  </data>
+  <data name="CompressorEffect_MakeupGain_Description" xml:space="preserve">
+    <value>Усиление после сжатия для компенсации сниженного уровня.</value>
+  </data>
+  <data name="CompressorEffect_Curve_ToolTip" xml:space="preserve">
+    <value>Перетащите маркер по горизонтали, чтобы задать порог, а кривую над ним по вертикали — чтобы задать степень сжатия.</value>
+  </data>
+  <data name="LimiterEffect" xml:space="preserve">
+    <value>Лимитер</value>
+  </data>
+  <data name="LimiterEffect_Threshold" xml:space="preserve">
+    <value>Порог (дБ)</value>
+  </data>
+  <data name="LimiterEffect_Release" xml:space="preserve">
+    <value>Восстановление (мс)</value>
+  </data>
+  <data name="LimiterEffect_Lookahead" xml:space="preserve">
+    <value>Упреждение (мс)</value>
+  </data>
+  <data name="LimiterEffect_MakeupGain" xml:space="preserve">
+    <value>Компенсирующее усиление (дБ)</value>
+  </data>
+  <data name="LimiterEffect_Threshold_Description" xml:space="preserve">
+    <value>Потолок выходного уровня. Пики в окне упреждения снижаются, чтобы выход оставался на этом уровне или ниже.</value>
+  </data>
+  <data name="LimiterEffect_Release_Description" xml:space="preserve">
+    <value>Как быстро усиление восстанавливается после прохождения пика.</value>
+  </data>
+  <data name="LimiterEffect_Lookahead_Description" xml:space="preserve">
+    <value>На сколько вперёд лимитер заглядывает, чтобы поймать пики до их появления. 0 мс сохраняет точность до сэмпла; большие значения дают постоянную задержку в обмен на более плавное ограничение.</value>
+  </data>
+  <data name="LimiterEffect_MakeupGain_Description" xml:space="preserve">
+    <value>Усиление после ограничения. Итоговый пик может достигать значения «Порог + Компенсирующее усиление».</value>
+  </data>
+  <data name="GateEffect" xml:space="preserve">
+    <value>Гейт</value>
+  </data>
+  <data name="GateEffect_Threshold" xml:space="preserve">
+    <value>Порог (дБ)</value>
+  </data>
+  <data name="GateEffect_Attack" xml:space="preserve">
+    <value>Атака (мс)</value>
+  </data>
+  <data name="GateEffect_Hold" xml:space="preserve">
+    <value>Удержание (мс)</value>
+  </data>
+  <data name="GateEffect_Release" xml:space="preserve">
+    <value>Восстановление (мс)</value>
+  </data>
+  <data name="GateEffect_Range" xml:space="preserve">
+    <value>Диапазон (дБ)</value>
+  </data>
+  <data name="GateEffect_Threshold_Description" xml:space="preserve">
+    <value>Уровень, ниже которого гейт закрывается и ослабляет сигнал.</value>
+  </data>
+  <data name="GateEffect_Attack_Description" xml:space="preserve">
+    <value>Как быстро гейт открывается, когда сигнал поднимается выше порога.</value>
+  </data>
+  <data name="GateEffect_Hold_Description" xml:space="preserve">
+    <value>Как долго гейт остаётся открытым после падения сигнала ниже порога, прежде чем начать закрываться.</value>
+  </data>
+  <data name="GateEffect_Release_Description" xml:space="preserve">
+    <value>Как быстро гейт закрывается по истечении времени удержания.</value>
+  </data>
+  <data name="GateEffect_Range_Description" xml:space="preserve">
+    <value>Ослабление, применяемое при закрытом гейте. 0 отключает гейтинг; чем меньше (отрицательнее) значение, тем сильнее ослабление.</value>
+  </data>
+  <data name="TimeStretchEffect" xml:space="preserve">
+    <value>Растяжение времени</value>
+  </data>
+  <data name="TimeStretchEffect_Speed" xml:space="preserve">
+    <value>Скорость (%)</value>
+  </data>
+  <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
+    <value>Меняет скорость воспроизведения, сохраняя высоту тона. 100% — обычная скорость, 50% — вдвое медленнее, 200% — вдвое быстрее.</value>
+  </data>
+  <data name="NoiseReductionEffect" xml:space="preserve">
+    <value>Шумоподавление</value>
+  </data>
+  <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
+    <value>Подавление (дБ)</value>
+  </data>
+  <data name="NoiseReductionEffect_Sensitivity" xml:space="preserve">
+    <value>Чувствительность (дБ)</value>
+  </data>
+  <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
+    <value>Сглаживание (%)</value>
+  </data>
+  <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
+    <value>Время адаптации (с)</value>
+  </data>
+  <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
+    <value>Насколько ослабляется обнаруженный шум. 0 дБ оставляет звук без изменений; большие значения убирают больше шума, но делают артефакты заметнее.</value>
+  </data>
+  <data name="NoiseReductionEffect_Sensitivity_Description" xml:space="preserve">
+    <value>Насколько охотно звук с уровнем, близким к изученному уровню шума, считается шумом. Повышайте для плавающего шума; понижайте, если теряются тихие детали вроде дыхания или согласных.</value>
+  </data>
+  <data name="NoiseReductionEffect_Smoothing_Description" xml:space="preserve">
+    <value>Насколько плавно подавление следует за звуком во времени. Большие значения предотвращают «булькающие» артефакты в оставшемся шуме; меньшие быстрее реагируют на тихие звуки.</value>
+  </data>
+  <data name="NoiseReductionEffect_Adaptation_Description" xml:space="preserve">
+    <value>По какому объёму прошлого звука изучается уровень шума. Звуки, длящиеся дольше этого времени, считаются шумом, поэтому для музыки задавайте большее время, а для меняющегося шума — меньшее.</value>
+  </data>
+  <data name="Sound_Pan" xml:space="preserve">
+    <value>Панорама</value>
+  </data>
+  <data name="Sound_SurroundPan" xml:space="preserve">
+    <value>Спереди / сзади</value>
+  </data>
+  <data name="Sound_CenterLevel" xml:space="preserve">
+    <value>Центр</value>
+  </data>
+  <data name="Sound_LfeLevel" xml:space="preserve">
+    <value>LFE</value>
+  </data>
+  <data name="SourceSound_ChannelMap" xml:space="preserve">
+    <value>Назначение каналов</value>
+  </data>
+  <data name="SourceSound_ChannelMap_Description" xml:space="preserve">
+    <value>Назначьте исходные каналы этому звуку. JSON: {"Format":"Stereo","Sources":[2,3],"SourceLayout":{"ChannelCount":4,"Speakers":51}}. Format: Auto, Mono, Stereo, Surround51 или Surround71. Sources содержит по одному индексу (с нуля) на канал звука либо -1 для тишины. SourceLayout хранит число исходных каналов и числовую маску динамиков (0 для дискретных каналов). Если раскладка источника изменилась, используется Auto. Auto: {"Format":"Auto","Sources":[]}.</value>
+  </data>
+  <data name="ChannelMap_Format" xml:space="preserve">
+    <value>Формат</value>
+  </data>
+  <data name="ChannelMap_Auto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="ChannelMap_Surround51" xml:space="preserve">
+    <value>5.1ch</value>
+  </data>
+  <data name="ChannelMap_Surround71" xml:space="preserve">
+    <value>7.1ch</value>
+  </data>
+  <data name="ChannelMap_None" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="Panner_Title" xml:space="preserve">
+    <value>Панорамирование</value>
+  </data>
+  <data name="Panner_Help" xml:space="preserve">
+    <value>Перетащите шайбу для панорамирования. Двойной щелчок — сброс.</value>
+  </data>
+  <data name="PitchShiftEffect" xml:space="preserve">
+    <value>Сдвиг высоты тона</value>
+  </data>
+  <data name="PitchShiftEffect_Semitones" xml:space="preserve">
+    <value>Полутоны</value>
+  </data>
+  <data name="ResamplingEffect" xml:space="preserve">
+    <value>Ресемплинг</value>
+  </data>
+  <data name="ResamplingEffect_Method" xml:space="preserve">
+    <value>Метод</value>
+  </data>
+  <data name="ResamplingEffect_Method_Description" xml:space="preserve">
+    <value>Как заполняются промежутки между сэмплами при преобразовании звука в частоту дискретизации проекта. Hold — самый грубый, затем Linear, затем Catmull–Rom и 4-point Lagrange. Sinc 16 и Sinc 64 дополнительно убирают частоты, которые преобразование добавило бы или «сложило» обратно, и дают самый чистый результат. Эффекты до этого работают на частоте дискретизации источника, а после него — на частоте проекта.</value>
+  </data>
+  <data name="ResamplingMethod_Hold" xml:space="preserve">
+    <value>Удержание</value>
+  </data>
+  <data name="ResamplingMethod_Linear" xml:space="preserve">
+    <value>Линейная</value>
+  </data>
+  <data name="ResamplingMethod_CatmullRom" xml:space="preserve">
+    <value>Catmull–Rom</value>
+  </data>
+  <data name="ResamplingMethod_Lagrange" xml:space="preserve">
+    <value>4-точечный Лагранж</value>
+  </data>
+  <data name="ResamplingMethod_Sinc16" xml:space="preserve">
+    <value>Sinc 16</value>
+  </data>
+  <data name="ResamplingMethod_Sinc64" xml:space="preserve">
+    <value>Sinc 64</value>
+  </data>
+  <data name="VibratoEffect" xml:space="preserve">
+    <value>Вибрато</value>
+  </data>
+  <data name="VibratoEffect_Rate" xml:space="preserve">
+    <value>Частота (Гц)</value>
+  </data>
+  <data name="VibratoEffect_Depth" xml:space="preserve">
+    <value>Глубина (мс)</value>
+  </data>
+  <data name="RingModulatorEffect" xml:space="preserve">
+    <value>Кольцевой модулятор</value>
+  </data>
+  <data name="RingModulatorEffect_Frequency" xml:space="preserve">
+    <value>Частота (Гц)</value>
+  </data>
+  <data name="RingModulatorEffect_Mix" xml:space="preserve">
+    <value>Микс (%)</value>
+  </data>
+  <data name="SourceSound_LibraryDescription" xml:space="preserve">
+    <value>Воспроизводит звук из медиафайла (звуковой клип, источник звука / audio clip, sound source).</value>
+  </data>
+  <data name="SceneSound_LibraryDescription" xml:space="preserve">
+    <value>Воспроизводит звуковой микс другой сцены (вложенный звук, звук предкомпозиции / nested audio, precomp audio).</value>
+  </data>
+  <data name="SoundGroup_LibraryDescription" xml:space="preserve">
+    <value>Смешивает несколько звуков, чтобы их можно было настраивать вместе (звуковая шина, подмикс, группа звуков / audio bus, submix, audio group).</value>
+  </data>
+  <data name="DelayEffect_LibraryDescription" xml:space="preserve">
+    <value>Повторяет звук с настраиваемой задержкой (эхо, звуковая задержка / echo, audio delay).</value>
+  </data>
+  <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
+    <value>Повышает или понижает уровень отдельных полос частот (эквалайзер, графический эквалайзер, тембр / EQ, graphic equalizer, tone control).</value>
+  </data>
+  <data name="CompressorEffect_LibraryDescription" xml:space="preserve">
+    <value>Снижает уровень громких звуков, сужая динамический диапазон (сжатие динамического диапазона, аудиокомпрессор / dynamic range compression, audio compressor).</value>
+  </data>
+  <data name="LimiterEffect_LibraryDescription" xml:space="preserve">
+    <value>Удерживает пики звука ниже заданного уровня (пиковый лимитер, жёсткий лимитер / peak limiter, brickwall limiter).</value>
+  </data>
+  <data name="GateEffect_LibraryDescription" xml:space="preserve">
+    <value>Ослабляет звук, когда он опускается ниже заданного уровня (шумовой гейт, экспандер / noise gate, expander).</value>
+  </data>
+  <data name="TimeStretchEffect_LibraryDescription" xml:space="preserve">
+    <value>Меняет скорость воспроизведения звука с сохранением высоты тона (растяжение времени, изменение скорости, сохранение высоты тона / time stretch, speed change, preserve pitch).</value>
+  </data>
+  <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
+    <value>Уменьшает постоянный фоновый шум, например шипение или гул (шумоподавление, удаление шума / denoise, noise removal).</value>
+  </data>
+  <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
+    <value>Повышает или понижает высоту звука шагами в полутон (сдвиг высоты тона, транспонирование / pitch shifter, transpose).</value>
+  </data>
+  <data name="ResamplingEffect_LibraryDescription" xml:space="preserve">
+    <value>Преобразует звук в частоту дискретизации проекта (преобразование частоты дискретизации, SRC / sample rate conversion, SRC).</value>
+  </data>
+  <data name="VibratoEffect_LibraryDescription" xml:space="preserve">
+    <value>Периодически изменяет высоту звука вверх и вниз (модуляция высоты тона, колебание высоты / pitch modulation, pitch wobble).</value>
+  </data>
+  <data name="RingModulatorEffect_LibraryDescription" xml:space="preserve">
+    <value>Умножает звук на тон, придавая ему металлическое звучание (кольцевая модуляция, металлический голос / ring modulation, metallic voice).</value>
+  </data>
+  <data name="AudioEffectCategory_EqAndCleanup" xml:space="preserve">
+    <value>Эквалайзер и очистка</value>
+  </data>
+  <data name="AudioEffectCategory_Dynamics" xml:space="preserve">
+    <value>Динамика</value>
+  </data>
+  <data name="AudioEffectCategory_TimeAndPitch" xml:space="preserve">
+    <value>Время и высота тона</value>
+  </data>
+  <data name="AudioEffectCategory_DelayAndModulation" xml:space="preserve">
+    <value>Задержка и модуляция</value>
+  </data>
+  <data name="DuckingEffect" xml:space="preserve">
+    <value>Даккинг</value>
+  </data>
+  <data name="DuckingEffect_LibraryDescription" xml:space="preserve">
+    <value>Понижает громкость этого звука, пока звук выбранных слоёв выше порога.</value>
+  </data>
+  <data name="DuckingEffect_SourceLayers" xml:space="preserve">
+    <value>Исходные слои</value>
+  </data>
+  <data name="DuckingEffect_SourceLayers_Description" xml:space="preserve">
+    <value>Выберите слои, звук которых должен понижать громкость этого звука.</value>
+  </data>
+  <data name="DuckingEffect_Threshold" xml:space="preserve">
+    <value>Порог (dBFS)</value>
+  </data>
+  <data name="DuckingEffect_Threshold_Description" xml:space="preserve">
+    <value>Даккинг начинается, когда самый громкий из выбранных слоёв превышает этот уровень.</value>
+  </data>
+  <data name="DuckingEffect_Reduction" xml:space="preserve">
+    <value>Снижение (дБ)</value>
+  </data>
+  <data name="DuckingEffect_Reduction_Description" xml:space="preserve">
+    <value>На сколько понижать громкость этого звука, пока даккинг активен.</value>
+  </data>
+  <data name="DuckingEffect_Attack" xml:space="preserve">
+    <value>Атака (мс)</value>
+  </data>
+  <data name="DuckingEffect_Attack_Description" xml:space="preserve">
+    <value>Время достижения полного снижения после того, как источник пересёк порог.</value>
+  </data>
+  <data name="DuckingEffect_Release" xml:space="preserve">
+    <value>Восстановление (мс)</value>
+  </data>
+  <data name="DuckingEffect_Release_Description" xml:space="preserve">
+    <value>Время возврата к исходному уровню после того, как источники стихли.</value>
+  </data>
+  <data name="DuckingEffect_NoSourceLayers" xml:space="preserve">
+    <value>Нет других доступных слоёв.</value>
+  </data>
+  <data name="DuckingEffect_LayerNumber" xml:space="preserve">
+    <value>Слой {0}</value>
+  </data>
+</root>
