@@ -34,6 +34,54 @@ public class RepositoryWatcherTests
         Assert.That(RepositoryWatcher.ShouldExcludePath(_tempDirectory, path), Is.True);
     }
 
+    [Test]
+    public void Watcher_lists_the_project_ancestors_once_for_many_path_events()
+    {
+        string projectRoot = Path.Combine(_tempDirectory, "project");
+        string scenesDirectory = Path.Combine(projectRoot, "scenes");
+        Directory.CreateDirectory(scenesDirectory);
+        string clip = Path.Combine(scenesDirectory, "main.scene");
+        File.WriteAllText(clip, string.Empty);
+
+        var listedDirectories = new List<string>();
+        var context = new FilePathComparison.ResolutionContext(path =>
+        {
+            listedDirectories.Add(Path.TrimEndingDirectorySeparator(path));
+            return Directory.GetFileSystemEntries(path);
+        });
+        using var watcher = new RepositoryWatcher(
+            new RepositoryInfo(projectRoot, projectRoot),
+            new FakeTimeProvider(),
+            startWatching: false,
+            pathContext: context);
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.That(watcher.ShouldExcludeWatchedPath(clip), Is.False);
+        }
+
+        string parent = Path.TrimEndingDirectorySeparator(_tempDirectory);
+        Assert.That(
+            listedDirectories.Count(path => string.Equals(path, parent, StringComparison.Ordinal)),
+            Is.EqualTo(1),
+            "Ancestor listings belong to the one root resolution, not to each file event.");
+    }
+
+    [TestCase("scenes/main.scene", false)]
+    [TestCase(".git/index", true)]
+    [TestCase(".beutl/view-state.json", true)]
+    [TestCase("project.bep.abc.tmp", true)]
+    public void Watcher_keeps_the_exclusion_rules_with_a_cached_root(string relativePath, bool expected)
+    {
+        using var watcher = new RepositoryWatcher(
+            new RepositoryInfo(_tempDirectory, _tempDirectory),
+            new FakeTimeProvider(),
+            startWatching: false);
+        string path = Path.Combine(_tempDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
+
+        Assert.That(watcher.ShouldExcludeWatchedPath(path), Is.EqualTo(expected));
+    }
+
     [TestCase(false, nameof(RepositoryChangeKind.Worktree))]
     [TestCase(true, nameof(RepositoryChangeKind.All))]
     public async Task Debouncing_preserves_metadata_changes_in_a_worktree_burst(bool attributesChanged, string expectedKind)
