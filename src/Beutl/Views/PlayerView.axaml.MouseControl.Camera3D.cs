@@ -361,11 +361,17 @@ public partial class PlayerView
             if (resources.Count == 0)
                 return (Vector3.Zero, Quaternion.Identity, false);
 
-            primaryRes ??= resources[^1];
-            Vector3 pivot = resources.Count > 1
-                ? Renderer3D.ComputeSelectionPivot(sceneResource.Objects, resources)
-                : Renderer3D.GetWorldPosition(sceneResource.Objects, primaryRes);
-            Quaternion orientation = Renderer3D.GetWorldOrientation(sceneResource.Objects, primaryRes);
+            List<Object3D.Resource> topmost = Renderer3D.FilterTopmostSelected(sceneResource.Objects, resources);
+            if (topmost.Count == 0)
+                topmost = resources;
+
+            primaryRes ??= topmost[^1];
+            Vector3 pivot = topmost.Count > 1
+                ? Renderer3D.ComputeSelectionPivot(sceneResource.Objects, topmost)
+                : Renderer3D.GetWorldPosition(sceneResource.Objects, topmost[0]);
+            Quaternion orientation = Renderer3D.GetWorldOrientation(
+                sceneResource.Objects,
+                topmost.Count == 1 ? topmost[0] : primaryRes);
             return (pivot, orientation, true);
         }
 
