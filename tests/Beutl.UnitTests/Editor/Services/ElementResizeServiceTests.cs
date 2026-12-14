@@ -2040,6 +2040,54 @@ public class ElementResizeServiceTests
     }
 
     [Test]
+    public void ResizeToOriginalDuration_SeveralElementsOnOneLayerWithRipple_ShiftsLaterSelectedClips()
+    {
+        // Both clips hold 3 s of media. Growing them in place would leave 0-3 s and 1-4 s overlapping.
+        Element first = AddVideoElement(MediaTime.Zero, MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element second = AddVideoElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element follower = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1));
+        IElementResizeService service = _service;
+        int before = _history.UndoCount;
+
+        bool resized = service.ResizeToOriginalDuration(_scene, [first, second], ripple: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resized, Is.True);
+            Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(3))));
+            Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(3))));
+            Assert.That(follower.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))));
+            Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
+        });
+
+        _history.Undo();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1))));
+            Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1))));
+            Assert.That(follower.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))));
+        });
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_SeveralElementsOnOneLayerWithoutRipple_StopAtTheNextClip()
+    {
+        Element first = AddVideoElement(MediaTime.Zero, MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element second = AddVideoElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        IElementResizeService service = _service;
+
+        bool resized = service.ResizeToOriginalDuration(_scene, [first, second]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resized, Is.True);
+            Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1))));
+            Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3))));
+        });
+    }
+
+    [Test]
     public void ResizeToOriginalDuration_SeveralElementsNoneResizable_NoCommit()
     {
         Element withoutMedia = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1));
