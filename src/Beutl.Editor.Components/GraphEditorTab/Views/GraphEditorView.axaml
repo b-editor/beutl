@@ -107,6 +107,11 @@
                                              Text="{x:Static lang:Strings.GraphVelocityMenu}"
                                              IsEnabled="{Binding CanEdit.Value}"
                                              Tag="Velocity" />
+                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="GraphEditor.Spring"
+                                             Click="GraphActionClick"
+                                             Text="{x:Static lang:Strings.GraphSpringMenu}"
+                                             IsEnabled="{Binding CanEditSpringSelection.Value}"
+                                             Tag="Spring" />
                         <ui:FAMenuFlyoutSeparator />
                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="GraphEditor.DistributeEvenly"
                                              Click="GraphActionClick"
@@ -440,6 +445,15 @@
                             Tag="Velocity"
                             ToolTip.Tip="{x:Static lang:Strings.GraphVelocity}">
                         <Path Data="M2,14 L2,2 M2,12 C8,12 6,4 12,4 M10,7 L14,7 M12,5 L12,9" />
+                    </Button>
+                    <Button x:Name="SpringButton"
+                            usage:UsageTracking.Feature="GraphEditor.Spring"
+                            AutomationProperties.Name="{x:Static lang:Strings.GraphSpring}"
+                            Click="GraphActionClick"
+                            IsEnabled="{Binding CanEditSpringSelection.Value}"
+                            Tag="Spring"
+                            ToolTip.Tip="{x:Static lang:Strings.GraphSpring}">
+                        <Path Data="M1,8 L3,8 C4,2 6,2 7,8 C8,14 10,14 11,8 L13,8" />
                     </Button>
                     <Button Tag="TangentMode" ToolTip.Tip="{x:Static lang:Strings.GraphHandleMode}" AutomationProperties.Name="{x:Static lang:Strings.GraphHandleMode}">
                         <Path Data="M1,12 L15,4 M1,10 L1,14 M15,2 L15,6 M8,6 L10,8 8,10 6,8 Z" />

@@ -4224,6 +4224,12 @@ quando o registro do histórico está ativado.</value>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Velocidade do quadro-chave</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>Mola</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>Mola…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alfa</value>
   </data>

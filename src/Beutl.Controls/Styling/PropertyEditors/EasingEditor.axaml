@@ -137,7 +137,7 @@
                                                  HorizontalAlignment="Stretch"
                                                  Easing="{TemplateBinding Value}"
                                                  IsReadOnly="{TemplateBinding IsReadOnly}" />
-                        <StackPanel Name="PART_SpringPanel" Grid.Row="2" Grid.ColumnSpan="4" Margin="4,0,4,4" IsVisible="False" Spacing="4">
+                        <StackPanel Name="PART_SpringPanel" Grid.Row="2" Grid.ColumnSpan="4" Margin="-4,0,-4,0" IsVisible="False">
                             <local:NumberEditor Name="PART_SpringMassEditor"
                                                 x:TypeArguments="x:Single"
                                                 Header="{x:Static lang:GraphicsStrings.SpringEasing_Mass}"
@@ -209,7 +209,7 @@
                                                      HorizontalAlignment="Stretch"
                                                      Easing="{TemplateBinding Value}"
                                                      IsReadOnly="{TemplateBinding IsReadOnly}" />
-                            <StackPanel Name="PART_SpringPanel" Grid.Row="3" Grid.ColumnSpan="2" Margin="4,0,4,4" IsVisible="False" Spacing="4">
+                            <StackPanel Name="PART_SpringPanel" Grid.Row="3" Grid.ColumnSpan="2" Margin="-4,0,-4,0" IsVisible="False">
                                 <local:NumberEditor Name="PART_SpringMassEditor"
                                                     x:TypeArguments="x:Single"
                                                     Header="{x:Static lang:GraphicsStrings.SpringEasing_Mass}"
@@ -266,7 +266,7 @@
                                                      HorizontalAlignment="Stretch"
                                                      Easing="{TemplateBinding Value}"
                                                      IsReadOnly="{TemplateBinding IsReadOnly}" />
-                            <StackPanel Name="PART_SpringPanel" Grid.Row="2" Grid.Column="1" Margin="0,0,0,4" IsVisible="False" Spacing="4">
+                            <StackPanel Name="PART_SpringPanel" Grid.Row="2" Grid.Column="1" Margin="-4,0,-4,0" IsVisible="False">
                                 <local:NumberEditor Name="PART_SpringMassEditor"
                                                     x:TypeArguments="x:Single"
                                                     Header="{x:Static lang:GraphicsStrings.SpringEasing_Mass}"
@@ -316,7 +316,7 @@
                                                          HorizontalAlignment="Stretch"
                                                          Easing="{Binding Value, RelativeSource={RelativeSource AncestorType={x:Type local:EasingEditor}}}"
                                                          IsReadOnly="{Binding IsReadOnly, RelativeSource={RelativeSource AncestorType={x:Type local:EasingEditor}}}" />
-                                <StackPanel Name="PART_SpringPanel"  IsVisible="False" Spacing="4">
+                                <StackPanel Name="PART_SpringPanel" Margin="-4,0,-4,0" IsVisible="False">
                                     <local:NumberEditor Name="PART_SpringMassEditor"
                                                         x:TypeArguments="x:Single"
                                                         Header="{x:Static lang:GraphicsStrings.SpringEasing_Mass}"

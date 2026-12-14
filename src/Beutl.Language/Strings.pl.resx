@@ -4224,6 +4224,12 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Prędkość klatki kluczowej</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>Sprężyna</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>Sprężyna…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alfa</value>
   </data>

@@ -361,7 +361,7 @@ public partial class GraphEditorView
 
     private void OnGraphKeyDown(object? sender, KeyEventArgs e)
     {
-        if (VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true) return;
+        if (VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true || SpringFlyout?.IsOpen == true) return;
         if (e.Source is TextBox || DataContext is not GraphEditorViewModel { SelectedView.Value: not null }) return;
         if (_space.HandleRepeat(e)) return;
 
@@ -475,6 +475,12 @@ public partial class GraphEditorView
         {
             if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(ShowVelocityFlyout);
             else ShowVelocityFlyout();
+            return;
+        }
+        else if (action == "Spring")
+        {
+            if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(ShowSpringFlyout);
+            else ShowSpringFlyout();
             return;
         }
         else if (action == "ScaleValues")

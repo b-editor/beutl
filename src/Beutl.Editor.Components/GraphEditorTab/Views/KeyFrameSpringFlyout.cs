@@ -1,0 +1,132 @@
+﻿using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Language;
+using FluentAvalonia.UI.Controls.Primitives;
+
+namespace Beutl.Editor.Components.GraphEditorTab.Views;
+
+internal readonly record struct KeyFrameSpringValues(
+    float Mass, float Stiffness, float Damping, float InitialVelocity);
+
+internal sealed class KeyFrameSpringFlyout : FAPickerFlyoutBase
+{
+    private readonly NumericUpDown _mass;
+    private readonly NumericUpDown _stiffness;
+    private readonly NumericUpDown _damping;
+    private readonly NumericUpDown _initialVelocity;
+    private readonly StackPanel _content;
+    private readonly KeyFrameSpringValues _initialValues;
+
+    public KeyFrameSpringFlyout(KeyFrameSpringValues values)
+    {
+        Placement = PlacementMode.Top;
+        _initialValues = new KeyFrameSpringValues(
+            Math.Clamp(values.Mass, 0.001f, 1e9f),
+            Math.Clamp(values.Stiffness, 0.001f, 1e9f),
+            Math.Clamp(values.Damping, 0f, 1e9f),
+            Math.Clamp(values.InitialVelocity, -1e9f, 1e9f));
+        _mass = Number("Mass", GraphicsStrings.SpringEasing_Mass, values.Mass, 0.001f, 1e9f, 0.1m);
+        _stiffness = Number("Stiffness", GraphicsStrings.SpringEasing_Stiffness, values.Stiffness, 0.001f, 1e9f, 1m);
+        _damping = Number("Damping", GraphicsStrings.SpringEasing_Damping, values.Damping, 0f, 1e9f, 0.1m);
+        _initialVelocity = Number("InitialVelocity", GraphicsStrings.SpringEasing_InitialVelocity, values.InitialVelocity, -1e9f, 1e9f, 0.1m);
+        _content = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                Row(GraphicsStrings.SpringEasing_Mass, _mass),
+                Row(GraphicsStrings.SpringEasing_Stiffness, _stiffness),
+                Row(GraphicsStrings.SpringEasing_Damping, _damping),
+                Row(GraphicsStrings.SpringEasing_InitialVelocity, _initialVelocity)
+            }
+        };
+        foreach (var number in new[] { _mass, _stiffness, _damping, _initialVelocity })
+            number.ValueChanged += (_, _) =>
+            {
+                if (IsOpen) ValuesChanged?.Invoke(this, Values);
+            };
+    }
+
+    public event EventHandler<KeyFrameSpringValues>? ValuesChanged;
+
+    public bool IsConfirmed { get; private set; }
+
+    public KeyFrameSpringValues Values => new(
+        (float)(_mass.Value ?? (decimal)_initialValues.Mass),
+        (float)(_stiffness.Value ?? (decimal)_initialValues.Stiffness),
+        (float)(_damping.Value ?? (decimal)_initialValues.Damping),
+        (float)(_initialVelocity.Value ?? (decimal)_initialValues.InitialVelocity));
+
+    protected override Control CreatePresenter()
+    {
+        var presenter = new DraggablePickerFlyoutPresenter
+        {
+            Width = 320,
+            Padding = new Thickness(8, 40, 8, 4),
+            ShowHideButtons = true,
+            Content = _content
+        };
+        presenter.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<Panel>("DragArea") is { } header)
+                header.Children.Add(new TextBlock
+                {
+                    Text = Strings.GraphSpring,
+                    FontWeight = FontWeight.SemiBold,
+                    Margin = new Thickness(8, 0, 40, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    IsHitTestVisible = false
+                });
+            if (e.NameScope.Find<Button>("CloseButton") is { } close) close.IsVisible = true;
+        };
+        ScrollViewer.SetHorizontalScrollBarVisibility(presenter, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
+        presenter.Confirmed += (_, _) => OnConfirmed();
+        presenter.Dismissed += (_, _) => Hide();
+        presenter.CloseClicked += (_, _) => Hide();
+        presenter.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            Hide();
+        };
+        return presenter;
+    }
+
+    protected override void OnConfirmed()
+    {
+        if (!IsOpen) return;
+        IsConfirmed = true;
+        Hide();
+    }
+
+    private static StackPanel Row(string label, NumericUpDown number) => new()
+    {
+        Spacing = 4,
+        Children =
+        {
+            new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap },
+            number
+        }
+    };
+
+    private static NumericUpDown Number(string name, string label, float value, float min, float max, decimal increment)
+    {
+        var number = new NumericUpDown
+        {
+            Name = name,
+            Value = (decimal)Math.Clamp(value, min, max),
+            Minimum = (decimal)min,
+            Maximum = (decimal)max,
+            Increment = increment,
+            FormatString = "0.###",
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        AutomationProperties.SetName(number, label);
+        return number;
+    }
+}

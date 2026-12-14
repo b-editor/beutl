@@ -128,6 +128,7 @@ public partial class GraphEditorView : UserControl
         obj.SetClipboardViewContext(null);
         VelocityFlyout?.Hide();
         ValueScaleFlyout?.Hide();
+        SpringFlyout?.Hide();
         FinishInteraction(obj, cancel: true);
         graphPanel.ContextFlyout?.Hide();
         _disposables.Clear();

@@ -4224,6 +4224,12 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Velocità del fotogramma chiave</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>Molla</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>Molla…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alfa</value>
   </data>

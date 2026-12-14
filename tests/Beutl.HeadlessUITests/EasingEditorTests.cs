@@ -359,6 +359,57 @@ public sealed class EasingEditorTests
         }
     }
 
+    // The spring rows are ordinary NumberEditors, so they carry their own inset and height: the panel
+    // around them cancels their default horizontal margin and adds no spacing of its own, so the rows
+    // line up with the curve and stack exactly as property editors do in the inspector.
+    [AvaloniaTest]
+    public void Spring_parameter_rows_align_with_the_curve_without_extra_spacing()
+    {
+        var holder = new EasingHolder();
+        holder.Curve.Value = new SpringEasing(1f, 100f, 10f, 0f);
+        using var scope = new CurveEditorScope(holder, holder.Curve, height: 400);
+        EasingEditor editor = scope.Editor;
+        Window window = scope.Window;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            var panel = editor.GetVisualDescendants().OfType<StackPanel>()
+                .Single(candidate => candidate.Name == "PART_SpringPanel");
+            NumberEditor<float>[] springEditors = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Where(candidate => candidate.Name?.StartsWith("PART_Spring", StringComparison.Ordinal) == true)
+                .ToArray();
+            EasingCurveEditor curve = editor.GetVisualDescendants().OfType<EasingCurveEditor>().Single();
+            NumberEditor<float> massEditor = springEditors.Single(x => x.Name == "PART_SpringMassEditor");
+            TextBlock massHeader = massEditor.GetVisualDescendants().OfType<TextBlock>()
+                .Single(text => text.Text == GraphicsStrings.SpringEasing_Mass);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(panel.Margin, Is.EqualTo(new Thickness(-4, 0, -4, 0)));
+                Assert.That(panel.Spacing, Is.Zero);
+                Assert.That(springEditors, Has.Length.EqualTo(4));
+                Assert.That(springEditors.Select(x => x.Margin),
+                    Is.All.EqualTo(new Thickness(4, 0, 4, 0)),
+                    "Each spring row keeps the standard PropertyEditor margin the panel cancels.");
+                double Left(Control control) => control.TranslatePoint(default, window)!.Value.X;
+                Assert.That(Left(massHeader), Is.EqualTo(Left(curve)).Within(0.5),
+                    "The first spring header starts where the curve starts.");
+                for (int i = 1; i < springEditors.Length; i++)
+                {
+                    Assert.That(springEditors[i].Bounds.Y - springEditors[i - 1].Bounds.Y,
+                        Is.EqualTo(springEditors[i - 1].Bounds.Height).Within(0.5),
+                        "Rows stack back to back, as property editors do.");
+                }
+            });
+            HeadlessCapture.SaveIfRequested(window, nameof(EasingEditorTests), "spring-parameters");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTest]
     public void Rejected_drag_steps_keep_showing_the_property_value()
     {
