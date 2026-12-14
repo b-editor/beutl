@@ -87,6 +87,7 @@ public class BrowserReviewLifecycleTests
     [TestCase("blob:https://safe.example/object", true, true)]
     [TestCase("blob:null/generated", false, true)]
     [TestCase("blob:https://safe.example/object", true, false)]
+    [TestCase("https://safe.example/policy", true, true)]
     public void GeneratedBlobNavigationIsLeftToWebKitOnLinux(
         string address, bool includesSubframes, bool adoptionHook)
     {
@@ -95,7 +96,7 @@ public class BrowserReviewLifecycleTests
         using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
         using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
             navigationStartedIncludesSubframes: includesSubframes,
-            generatedDownloadAdoption: adoptionHook);
+            generatedDownloadAdoptionOverride: adoptionHook);
         view.DataContext = vm;
         vm.SetWebViewUnavailable("prior error", false);
         string? priorError = vm.ErrorMessage.Value;
@@ -103,16 +104,39 @@ public class BrowserReviewLifecycleTests
 
         view.OnNavigationStarted(null, request);
 
-        bool leftUndecided = includesSubframes && adoptionHook;
+        bool isBlob = address.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);
+        bool leftUndecided = isBlob && includesSubframes && adoptionHook;
         Assert.Multiple(() =>
         {
             // WebKit turns the undecided policy decision into a download only when the Linux handler
             // can adopt it; otherwise WebKit would save the file outside the app's download flow.
-            Assert.That(request.Cancel, Is.EqualTo(!leftUndecided));
+            // A plain http request passes through either way, with the adoption hook installed or not.
+            Assert.That(request.Cancel, Is.EqualTo(isBlob && !leftUndecided));
             Assert.That(vm.CurrentUri, Is.EqualTo(safe));
         });
         // A canceled or undecided blob decision must not clear an error the tab already showed.
         if (leftUndecided) Assert.That(vm.ErrorMessage.Value, Is.EqualTo(priorError));
+    }
+
+    [AvaloniaTest]
+    public void NavigationWithNoRequestIsLeftAloneWhenAdoptionIsAvailableOnLinux()
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        var safe = new Uri("https://safe.example/");
+        using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
+        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+            navigationStartedIncludesSubframes: true,
+            generatedDownloadAdoptionOverride: true);
+        view.DataContext = vm;
+        var request = new WebViewNavigationStartingEventArgs();
+
+        view.OnNavigationStarted(null, request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(request.Cancel, Is.False);
+            Assert.That(vm.CurrentUri, Is.EqualTo(safe));
+        });
     }
 
     [AvaloniaTest]
