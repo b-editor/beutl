@@ -43,7 +43,14 @@ public static partial class UiMotion
     // Whether the target is shown in a window where motion is not reduced, so that what moves in it is seen moving.
     internal static bool CanMove(Visual target)
     {
-        return target.IsEffectivelyVisible && TopLevel.GetTopLevel(target) is not null && !IsReduced(target);
+        return CanFade(target) && !IsReduced(target);
+    }
+
+    // Whether the target is shown in a window, so that what fades in it is seen fading. Motion may
+    // still be reduced there: appearing content fades in place even then.
+    internal static bool CanFade(Visual target)
+    {
+        return target.IsEffectivelyVisible && TopLevel.GetTopLevel(target) is not null;
     }
 
     // Calls apply with eased progress from 0 to 1 on each frame, then completed. A newer run on the same target

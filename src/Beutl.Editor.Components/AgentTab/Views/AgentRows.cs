@@ -18,7 +18,8 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 /// Rows that come in rise out of the row above them and fade in. Rows that go fade out as the rest closes up. Rows that take
 /// the place of others fade in over them as the difference between their heights closes. All of it is layout, so the rest of
 /// the timeline and its scroll offset go along in every frame, and it follows the same spring as <see cref="SmoothHeight"/>
-/// and <see cref="RevealHost"/>, so what opens and what closes by as much leaves the rest where it is.
+/// and <see cref="RevealHost"/>, so what opens and what closes by as much leaves the rest where it is. Where motion is
+/// reduced, a row that comes in still fades in, at its full height; one that goes is gone at once.
 /// </para>
 /// <para>
 /// A row that goes over to another list of the same timeline in one update, as the reply does when its turn ends, stays the
@@ -55,8 +56,11 @@ internal sealed class AgentRows : Panel
     /// <summary>Raised in the layout in which all items gave way to others at once: see <see cref="ReplacesAtOnce"/>.</summary>
     public event Action? Replaced;
 
-    // Changes show at once while nobody has seen the list, or can see it now, and where motion is reduced.
+    // Height changes show at once while nobody has seen the list, or can see it now, and where motion is
+    // reduced; a row that comes in still fades there, as UiMotion promises.
     private bool CanMove => _laidOut && UiMotion.CanMove(this);
+
+    private bool CanFade => _laidOut && UiMotion.CanFade(this);
 
     protected override void OnAttachedToLogicalTree(LogicalTreeAttachmentEventArgs e)
     {
@@ -181,6 +185,9 @@ internal sealed class AgentRows : Panel
         Run? run = at < _runs.Count ? _runs[at] : null;
         if (moves)
             row.FadeIn(inPlace: run is { IsFresh: true, Leaving.Count: > 0 });
+        else if (!rests && CanFade)
+            // Where motion is reduced the room is already its own: the row fades in where it lands.
+            row.FadeIn(inPlace: false);
         else
             row.Show();
 

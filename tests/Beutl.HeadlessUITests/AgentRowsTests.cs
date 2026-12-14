@@ -2,6 +2,8 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.NUnit;
+using Beutl.Configuration;
+using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Testing.Headless;
 
@@ -155,6 +157,56 @@ public sealed class AgentRowsTests
                     list.Insert(index, added);
                     return [added.Height];
             }
+        }
+    }
+
+    // With motion reduced (#5274), a row that comes in is at its full height at once and still fades in,
+    // as UiMotion promises; the rows that were there stay at once, and rows shown at first fade not at all.
+    [AvaloniaTest]
+    public void ARowsThatComeInFadeInPlaceWhileMotionIsReduced()
+    {
+        var configuration = new GlobalConfiguration();
+        configuration.ViewConfig.ReduceMotion.Value = true;
+        ObservableCollection<object> items = [new Item(20, 0), new Item(20, 0)];
+        var rows = new AgentRows { ItemsSource = items };
+        var stack = new StackPanel();
+        stack.Children.Add(rows);
+        var timeline = new AgentTimelineView { Content = stack };
+        timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
+        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        ControlConfiguration.SetConfiguration(window, configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+            AgentRow[] shown = [.. rows.Children.Cast<AgentRow>()];
+            Assert.That(shown.Select(row => row.Opacity), Is.All.EqualTo(1d), "Rows shown at first are there at once.");
+
+            var added = new Item(20, 0);
+            items.Add(added);
+            clock.Advance(TimeSpan.FromMilliseconds(50));
+
+            AgentRow coming = rows.Children.Cast<AgentRow>().Single(row => Equals(row.DataContext, added));
+            Assert.Multiple(() =>
+            {
+                Assert.That(coming.Opacity, Is.InRange(0.02, 0.98), "The row that came in faded in.");
+                Assert.That(rows.Bounds.Height, Is.EqualTo(60).Within(0.01), "The room is its full height at once.");
+                Assert.That(shown.Select(row => row.Opacity), Is.All.EqualTo(1d));
+            });
+
+            clock.Advance(TimeSpan.FromMilliseconds(250));
+            HeadlessTestHelpers.Render(1);
+            Assert.Multiple(() =>
+            {
+                Assert.That(coming.Opacity, Is.EqualTo(1d), "The row finished fading in.");
+                Assert.That(coming.IsHitTestVisible, Is.True);
+                Assert.That(rows.Bounds.Height, Is.EqualTo(60).Within(0.01));
+            });
+        }
+        finally
+        {
+            window.Close();
         }
     }
 }
