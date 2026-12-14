@@ -172,7 +172,8 @@ public sealed class AgentHostStoreToolsTests
     [TestCase("missing-file", "invalid_image", "icon")]
     [TestCase("relative-path", "invalid_value", "icon")]
     [TestCase("unknown-type", "invalid_value", "packageType")]
-    [TestCase("unknown-language", "invalid_value", "translations")]
+    [TestCase("duplicate-language", "invalid_value", "translations")]
+    [TestCase("missing-language", "invalid_value", "translations")]
     [TestCase("nothing", "invalid_value", null)]
     public async Task What_would_be_refused_changes_nothing(string problem, string code, string? target)
     {
@@ -201,7 +202,13 @@ public sealed class AgentHostStoreToolsTests
             ? await tools.UpdateStoreProject(PackageId).WaitAsync(s_timeout)
             : await tools.UpdateStoreProject(PackageId, displayName: "Changed", @public: true, icon: icon, screenshots: screenshots,
                 packageType: problem == "unknown-type" ? "plugin" : null,
-                translations: problem == "unknown-language" ? [new AgentHostStoreTools.ProjectTranslation("fr", "Sonde")] : null)
+                translations: problem switch
+                {
+                    "duplicate-language" => [new AgentHostStoreTools.ProjectTranslation("ja", "A"),
+                        new AgentHostStoreTools.ProjectTranslation("ja", "B")],
+                    "missing-language" => [new AgentHostStoreTools.ProjectTranslation("", "A")],
+                    _ => null,
+                })
                 .WaitAsync(s_timeout);
 
         Assert.Multiple(() =>
@@ -213,6 +220,31 @@ public sealed class AgentHostStoreToolsTests
             Assert.That(store.Requests.Select(request => request.ToString()),
                 Is.EqualTo(problem is "unknown-id" or "listed-twice" ? new[] { $"GET {Root}" } : Array.Empty<string>()));
             Assert.That(store.Find(PackageId)!.DisplayName, Is.Empty);
+        });
+    }
+
+    // The API owns the language list, so a language added there needs no change to these tools.
+    [AvaloniaTest]
+    [TestCase("fr")]
+    [TestCase("zh-CN")]
+    [TestCase("pt-BR")]
+    public async Task A_translation_in_any_store_language_reaches_the_store(string lang)
+    {
+        await TestReset.ResetShellAsync();
+        var store = new FakeDeveloperStore();
+        store.Add(PackageId);
+        await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
+        var tools = new AgentHostStoreTools(editor);
+
+        var result = await tools.UpdateStoreProject(PackageId,
+            translations: [new AgentHostStoreTools.ProjectTranslation(lang, "Sonde")]).WaitAsync(s_timeout);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error, Is.Null, result.Error?.Message);
+            Assert.That(store.Changes.Select(change => change.ToString()), Is.EqualTo(new[] { $"PATCH {Root}" }));
+            Assert.That(store.Changes[0].Json["translations"]!.AsArray().Single()!["lang"]!.GetValue<string>(), Is.EqualTo(lang));
+            Assert.That(result.Value?.Translations, Is.EqualTo(new[] { new AgentHostStoreTools.ProjectTranslation(lang, "Sonde") }));
         });
     }
 
@@ -252,6 +284,7 @@ public sealed class AgentHostStoreToolsTests
     [AvaloniaTest]
     [TestCase(HttpStatusCode.BadRequest, "invalidRequestBody", "shortDescription", "invalid_value", "shortDescription")]
     [TestCase(HttpStatusCode.BadRequest, "invalidRequestBody", "published", "invalid_value", "public")]
+    [TestCase(HttpStatusCode.BadRequest, "invalidRequestBody", "translations", "invalid_value", "translations")]
     [TestCase(HttpStatusCode.NotFound, "packageNotFound", null, "store_project_not_found", "packageId")]
     [TestCase(HttpStatusCode.Forbidden, "doNotHavePermissions", null, "store_project_not_owned", "packageId")]
     [TestCase(HttpStatusCode.Unauthorized, "authenticationIsRequired", null, "sign_in_required", null)]
@@ -389,6 +422,30 @@ public sealed class AgentHostStoreToolsTests
             Assert.That(release.Translations, Is.EqualTo(new[] { new AgentHostStoreTools.ReleaseTranslation("ja", "グローを追加。") }));
             Assert.That(notifications.Single().Message,
                 Is.EqualTo(string.Format(ExtensionsStrings.StoreProject_ReleaseUpdated, PackageId, "1.2.0")));
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase("fr")]
+    [TestCase("zh-CN")]
+    public async Task A_release_takes_a_translation_in_any_store_language(string lang)
+    {
+        await TestReset.ResetShellAsync();
+        var store = new FakeDeveloperStore();
+        store.Add(PackageId, project => project.Releases.Add(new FakeDeveloperStore.Release { Version = "1.0.0" }));
+        await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
+        var tools = new AgentHostStoreTools(editor);
+
+        var result = await tools.UpdateStoreRelease(PackageId, "1.0.0",
+            translations: [new AgentHostStoreTools.ReleaseTranslation(lang, "Notes.")]).WaitAsync(s_timeout);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error, Is.Null, result.Error?.Message);
+            Assert.That(store.Changes.Select(change => change.ToString()), Is.EqualTo(new[] { $"PATCH {Root}/releases/1.0.0" }));
+            Assert.That(store.Changes[0].Json["translations"]!.AsArray().Single()!["lang"]!.GetValue<string>(), Is.EqualTo(lang));
+            Assert.That(result.Value?.Release.Translations,
+                Is.EqualTo(new[] { new AgentHostStoreTools.ReleaseTranslation(lang, "Notes.") }));
         });
     }
 

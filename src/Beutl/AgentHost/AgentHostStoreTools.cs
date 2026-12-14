@@ -58,7 +58,7 @@ internal sealed class AgentHostStoreTools(EditorService editor)
 
     [McpServerTool(Name = "read_store_project", ReadOnly = true, OpenWorld = true)]
     [Description("Reads one of the signed-in user's Beutl Store projects as its owner sees it, hidden parts included: whether it is public, "
-        + "the listing text with its ja and en translations, tags, package type, icon, the screenshots with the ids update_store_project takes, "
+        + "the listing text with its translations in the Store's languages, tags, package type, icon, the screenshots with the ids update_store_project takes, "
         + "and every release with whether it is public and has a file. missing lists what the listing of a store project still lacks "
         + "among displayName, shortDescription, description, icon and screenshots. "
         + "Errors: sign_in_required, store_project_not_found, store_project_not_owned, store_request_failed.")]
@@ -91,7 +91,8 @@ internal sealed class AgentHostStoreTools(EditorService editor)
         [Description("true lists the project in the Store; false hides it.")] bool? @public = null,
         [Description("Absolute path to the icon image.")] string? icon = null,
         [Description("Every screenshot the project keeps, in order: the id of a screenshot it has, or an absolute path to an image to upload. [] deletes them all.")] string[]? screenshots = null,
-        [Description("Listing text per language: [{\"lang\": \"ja\" or \"en\", \"displayName\", \"shortDescription\", \"description\"}]. "
+        [Description("Listing text per language: [{\"lang\": a language code the Store supports, such as \"ja\", \"en\" or \"zh-CN\", "
+            + "\"displayName\", \"shortDescription\", \"description\"}]. The Store rejects a language it does not support. "
             + "A field left out stays as it is; \"\" removes that language's text, so the Store shows the original instead.")] ProjectTranslation[]? translations = null,
         CancellationToken cancellationToken = default)
     {
@@ -109,7 +110,7 @@ internal sealed class AgentHostStoreTools(EditorService editor)
             if (packageType is not null && !s_packageTypes.Contains(packageType))
                 throw InvalidValue("packageType must be extension, material, template or both.", "packageType");
             if (translations is not null)
-                RequireLanguages(translations.Select(translation => translation?.Lang));
+                RequireUniqueLanguages(translations.Select(translation => translation?.Lang));
             if (icon is not null && !Path.IsPathFullyQualified(icon))
                 throw InvalidValue("Provide an absolute path to the icon image.", "icon");
             if (screenshots?.Any(string.IsNullOrWhiteSpace) == true)
@@ -246,7 +247,7 @@ internal sealed class AgentHostStoreTools(EditorService editor)
     }
 
     [McpServerTool(Name = "update_store_release", Destructive = false, OpenWorld = true)]
-    [Description("Changes a release of one of the signed-in user's Beutl Store projects: its title, its release notes and their ja and en translations, "
+    [Description("Changes a release of one of the signed-in user's Beutl Store projects: its title, its release notes and their translations in the Store's languages, "
         + "the Beutl versions it targets, and whether it is public. Pass only what should change, at least one. "
         + "A public release is listed in the Store only while its project is public too. Returns the release. "
         + "Errors: sign_in_required, store_project_not_found, store_project_not_owned, release_not_found, "
@@ -258,7 +259,8 @@ internal sealed class AgentHostStoreTools(EditorService editor)
         [Description("Release notes, at most 1000 characters.")] string? releaseNotes = null,
         [Description("Beutl versions the release supports: a version or a NuGet version range. A store project's release keeps one.")] string? targetVersion = null,
         [Description("true makes the release public; false hides it.")] bool? @public = null,
-        [Description("Release notes per language: [{\"lang\": \"ja\" or \"en\", \"releaseNotes\"}]. "
+        [Description("Release notes per language: [{\"lang\": a language code the Store supports, such as \"ja\", \"en\" or \"zh-CN\", \"releaseNotes\"}]. "
+            + "The Store rejects a language it does not support. "
             + "\"\" removes that language's notes, so the Store shows releaseNotes instead.")] ReleaseTranslation[]? translations = null,
         CancellationToken cancellationToken = default)
         => RunAsync(async (app, token) =>
@@ -268,7 +270,7 @@ internal sealed class AgentHostStoreTools(EditorService editor)
             if (title is null && releaseNotes is null && targetVersion is null && @public is null && translations is null)
                 throw InvalidValue("Pass at least one change.", null);
             if (translations is not null)
-                RequireLanguages(translations.Select(translation => translation?.Lang));
+                RequireUniqueLanguages(translations.Select(translation => translation?.Lang));
 
             DeveloperReleaseResponse release = await StoreProjects.UpdateReleaseAsync(app, packageId, normalized,
                 new UpdateDeveloperReleaseRequest
@@ -475,14 +477,14 @@ internal sealed class AgentHostStoreTools(EditorService editor)
         }
     }
 
-    // The Store keeps listing text in ja and en, one entry per language.
-    private static void RequireLanguages(IEnumerable<string?> languages)
+    // One entry of listing text per language; the API decides which languages it accepts, so the list is not kept here.
+    private static void RequireUniqueLanguages(IEnumerable<string?> languages)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (string? language in languages)
         {
-            if (language is not ("ja" or "en"))
-                throw InvalidValue("Each translation's lang must be ja or en.", "translations");
+            if (string.IsNullOrWhiteSpace(language))
+                throw InvalidValue("Each translation needs a lang.", "translations");
             if (!seen.Add(language))
                 throw InvalidValue($"The translation for {language} is given twice.", "translations");
         }
