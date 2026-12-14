@@ -81,7 +81,8 @@ public class MultiElementPropertyTests
         }
     }
 
-    // #4289: the editors edit the copy, which lies on no timeline, so the lengths used to stay as they were.
+    // #4289: the editors edit the copy, which lies on no timeline, so the lengths used to stay as they were, and the
+    // other elements got a source that opened no file.
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
@@ -112,7 +113,9 @@ public class MultiElementPropertyTests
                 .RoundToFrame(new Rational(30), MidpointRounding.ToNegativeInfinity);
             Assert.Multiple(() =>
             {
-                Assert.That(videos.Select(video => video.Source.Value), Is.All.Not.Null);
+                // Each element opens the picked file: a copy of the source made from its properties would name no file.
+                Assert.That(videos.Select(video => video.Source.Value?.HasUri), Is.All.True);
+                Assert.That(videos.Select(video => video.Source.Value!.Uri).Distinct().Count(), Is.EqualTo(1));
                 Assert.That(elements.Select(element => element.Start.Value),
                     Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(1) }));
                 Assert.That(elements.Select(element => element.Length.Value), Is.All.EqualTo(expected));

@@ -8,8 +8,11 @@ using Beutl.Editor.Observers;
 using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Graphics3D.Models;
+using Beutl.IO;
 using Beutl.Logging;
 using Beutl.Media;
+using Beutl.Media.Source;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -101,6 +104,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
     {
         switch (value)
         {
+            case IFileSource file when value is CoreObject obj && IsOwned(obj):
+                return CopyFileSource(file);
             case CoreObject obj when IsOwned(obj):
                 return exact ? CopyExactly(obj) : CopyWithNewIds(obj);
             case SplineEasing easing:
@@ -547,6 +552,17 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         => obj is not IHierarchical hierarchical
            || hierarchical.HierarchicalParent is null
            || ReferenceEquals(hierarchical.HierarchicalRoot, ((IHierarchical)_copy).HierarchicalRoot);
+
+    // A file source, such as a video picked in a media editor, keeps its file outside its properties, so a copy made from
+    // its properties would open no file. Each element opens the same file instead.
+    private static IFileSource CopyFileSource(IFileSource source)
+    {
+        var copy = (IFileSource)Activator.CreateInstance(source.GetType())!;
+        if (source is not (MediaSource { HasUri: false } or ModelSource { HasUri: false }))
+            copy.ReadFrom(source.Uri);
+
+        return copy;
+    }
 
     private static CoreObject CopyExactly(CoreObject obj)
     {
