@@ -24,6 +24,8 @@ internal sealed partial class AppRuntime
     private int _restartRequested;
     // 1 when a restart should relaunch Beutl directly if no package changes wait to be applied.
     private int _relaunchDirectly;
+    // 1 once an update installer has started during this shutdown, so a direct relaunch does not race it.
+    private int _updateStarted;
 
     // Whether the package hand-off carries a restart on.
     public bool IsRestartRequested
@@ -108,7 +110,12 @@ internal sealed partial class AppRuntime
             return true;
 
         if (_startInstaller is { } startInstaller)
-            return startInstaller();
+        {
+            bool started = startInstaller();
+            if (started)
+                Volatile.Write(ref _updateStarted, 1);
+            return started;
+        }
 
         StartUpdateOnQuit();
         return true;
@@ -128,7 +135,11 @@ internal sealed partial class AppRuntime
         try
         {
             // Once only: a save that fails after this step can leave the close to be tried again.
-            Interlocked.Exchange(ref _updateOnQuit, null)?.Invoke();
+            if (Interlocked.Exchange(ref _updateOnQuit, null) is { } startInstaller)
+            {
+                startInstaller();
+                Volatile.Write(ref _updateStarted, 1);
+            }
         }
         catch (Exception ex)
         {
@@ -207,7 +218,12 @@ internal sealed partial class AppRuntime
     private void PerformShutdownHandoff(BeutlApiApplication clients)
     {
         PackageChangesQueue queue = clients.GetResource<PackageChangesQueue>();
-        if (CreateHandoffStartInfo(queue, IsRestartRequested, SessionId, IsDirectRelaunchRequested) is { } startInfo)
+        if (CreateHandoffStartInfo(
+                queue,
+                IsRestartRequested,
+                SessionId,
+                IsDirectRelaunchRequested,
+                updateStarted: Volatile.Read(ref _updateStarted) != 0) is { } startInfo)
         {
             using Process? _ = Process.Start(startInfo);
         }
@@ -221,7 +237,8 @@ internal sealed partial class AppRuntime
         bool restart,
         string sessionId,
         bool relaunchDirectly = false,
-        int? processId = null)
+        int? processId = null,
+        bool updateStarted = false)
     {
         bool hasPackageChanges = queue.GetInstalls().Any() || queue.GetUninstalls().Any();
         if (!restart && !hasPackageChanges)
@@ -229,20 +246,25 @@ internal sealed partial class AppRuntime
             return null;
         }
 
-        // PackageTools.UI reads the changes from the queue's file, and from arguments when the last save failed.
-        ProcessStartInfo startInfo = DotNetProcess.CreateBesideApplication("Beutl.PackageTools.UI");
-
         // When restarting with nothing to apply (for example after a language change), wait for this process
-        // to exit and start Beutl directly without opening the package tools window.
+        // to exit and start Beutl directly without opening the package tools window — unless an update
+        // installer already started for this exit, in which case the updater owns restarting Beutl.
         if (restart && relaunchDirectly && !hasPackageChanges)
         {
-            startInfo.ArgumentList.AddRange([
+            if (updateStarted)
+                return null;
+
+            ProcessStartInfo relaunchStartInfo = DotNetProcess.CreateBesideApplication("Beutl.PackageTools.UI");
+            relaunchStartInfo.ArgumentList.AddRange([
                 "--relaunch",
                 "--wait-pid",
                 (processId ?? Environment.ProcessId).ToString(CultureInfo.InvariantCulture)
             ]);
-            return startInfo;
+            return relaunchStartInfo;
         }
+
+        // PackageTools.UI reads the changes from the queue's file, and from arguments when the last save failed.
+        ProcessStartInfo startInfo = DotNetProcess.CreateBesideApplication("Beutl.PackageTools.UI");
 
         startInfo.ArgumentList.AddRange(queue.GetUnsavedArguments());
         startInfo.ArgumentList.AddRange(["--session-id", sessionId]);

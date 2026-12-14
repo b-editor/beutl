@@ -39,8 +39,18 @@ internal sealed partial class AppRuntime
 
     private async Task<bool> RestartCoreAsync(bool relaunchDirectly)
     {
-        IsRestartRequested = true;
-        IsDirectRelaunchRequested = relaunchDirectly;
+        bool joinedExistingRestart = IsRestartRequested;
+        if (!joinedExistingRestart)
+        {
+            IsRestartRequested = true;
+            IsDirectRelaunchRequested = relaunchDirectly;
+        }
+        else if (!relaunchDirectly)
+        {
+            // A package-tools restart takes precedence over a direct relaunch.
+            IsDirectRelaunchRequested = false;
+        }
+
         bool accepted = false;
         try
         {
@@ -48,7 +58,7 @@ internal sealed partial class AppRuntime
         }
         finally
         {
-            if (!accepted)
+            if (!accepted && !joinedExistingRestart)
             {
                 IsRestartRequested = false;
                 IsDirectRelaunchRequested = false;

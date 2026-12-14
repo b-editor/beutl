@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
@@ -58,13 +58,16 @@ public sealed class LanguageRestartPromptTests
             CultureInfo.CurrentUICulture = previous;
         }
 
+        Button restartButton = page.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Name == "RestartForLanguageButton");
+
         Assert.Multiple(() =>
         {
             Assert.That(CultureInfo.CurrentUICulture, Is.EqualTo(english));
             Assert.That(config.UICulture.Value, Is.EqualTo(japanese));
             Assert.That(restartItem.IsVisible, Is.True);
             Assert.That(restartItem.Header, Is.EqualTo(expectedMessage));
-            Assert.That(viewModel.LanguageRestartButtonText.Value, Is.EqualTo(expectedButton));
+            Assert.That(restartButton.Content, Is.EqualTo(expectedButton));
         });
 
         // Switching back to the running language hides the inline prompt.
@@ -89,12 +92,10 @@ public sealed class LanguageRestartPromptTests
                 return Task.FromResult(true);
             },
             promptsRestartOnLanguageChange: true,
-            runningCulture: english)
-        {
-            BeforeRestart = () => events.Add("before-restart"),
-        };
+            runningCulture: english);
         var page = new ViewSettingsPage { DataContext = viewModel };
         using var host = new ControlHost(page, 900, 700);
+        host.Window.Closed += (_, _) => events.Add("window-closed");
 
         viewModel.SelectedLanguage.Value = japanese;
         HeadlessTestHelpers.Render(2);
@@ -104,7 +105,7 @@ public sealed class LanguageRestartPromptTests
         restartButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await HeadlessTestHelpers.WaitUntilAsync(() => events.Contains("restart"));
 
-        Assert.That(events, Is.EqualTo(new[] { "before-restart", "restart" }));
+        Assert.That(events, Is.EqualTo(new[] { "window-closed", "restart" }));
     }
 
     [AvaloniaTest, SetUICulture("en-US")]
@@ -145,6 +146,18 @@ public sealed class LanguageRestartPromptTests
             Assert.That(startInfo.ArgumentList, Is.SupersetOf(new[] { "--wait-pid", "12345" }));
             Assert.That(startInfo.ArgumentList, Does.Not.Contain("--restart"));
         });
+    }
+
+    [Test]
+    public void Direct_relaunch_handoff_is_skipped_when_an_update_installer_already_started()
+    {
+        var queue = new PackageChangesQueue(
+            Path.Combine(Path.GetTempPath(), "beutl-relaunch-" + Guid.NewGuid().ToString("N"), "packageChanges.json"));
+
+        ProcessStartInfo? startInfo = AppRuntime.CreateHandoffStartInfo(
+            queue, restart: true, "session", relaunchDirectly: true, processId: 12345, updateStarted: true);
+
+        Assert.That(startInfo, Is.Null);
     }
 
     [Test]

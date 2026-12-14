@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using Beutl.Helpers;
 
@@ -9,19 +9,18 @@ internal static class RelaunchMode
 {
     public const string Flag = "--relaunch";
     public const string WaitPidOption = "--wait-pid";
-    private static readonly TimeSpan s_waitTimeout = TimeSpan.FromSeconds(30);
 
     public static bool TryRun(string[] args)
         => TryRun(args, WaitForProcessExit, StartBeutl);
 
-    internal static bool TryRun(string[] args, Func<int, bool> waitForExit, Action startBeutl)
+    internal static bool TryRun(string[] args, Action<int> waitForExit, Action startBeutl)
     {
         if (!args.Contains(Flag, StringComparer.Ordinal))
             return false;
 
         int? pid = ParseWaitPid(args);
-        if (pid is { } processId && !waitForExit(processId))
-            return true;
+        if (pid is { } processId)
+            waitForExit(processId);
 
         startBeutl();
         return true;
@@ -41,21 +40,19 @@ internal static class RelaunchMode
         return null;
     }
 
-    private static bool WaitForProcessExit(int processId)
+    private static void WaitForProcessExit(int processId)
     {
         try
         {
             using Process process = Process.GetProcessById(processId);
-            return process.WaitForExit(s_waitTimeout);
+            process.WaitForExit();
         }
         catch (ArgumentException)
         {
             // Already exited.
-            return true;
         }
         catch (InvalidOperationException)
         {
-            return true;
         }
     }
 
