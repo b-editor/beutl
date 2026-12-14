@@ -1,4 +1,6 @@
-﻿using Avalonia.Controls;
+﻿using System.Runtime.Versioning;
+
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -101,10 +103,12 @@ public class BrowserReviewLifecycleTests
         vm.SetWebViewUnavailable("prior error", false);
         string? priorError = vm.ErrorMessage.Value;
         var request = new WebViewNavigationStartingEventArgs { Request = new Uri(address) };
+        bool isBlob = address.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);
+        Button? seededOffer = isBlob ? null : SeedUnbackedDownloadOffer(view);
 
         view.OnNavigationStarted(null, request);
+        Dispatcher.UIThread.RunJobs();
 
-        bool isBlob = address.StartsWith("blob:", StringComparison.OrdinalIgnoreCase);
         bool leftUndecided = isBlob && includesSubframes && adoptionHook;
         Assert.Multiple(() =>
         {
@@ -116,9 +120,12 @@ public class BrowserReviewLifecycleTests
         });
         // A canceled or undecided blob decision must not clear an error the tab already showed.
         if (leftUndecided) Assert.That(vm.ErrorMessage.Value, Is.EqualTo(priorError));
+        // A non-blob navigation reaches the normal path, which invalidates the pending offer
+        // instead of leaving it stale; returning early in the blob guard would keep it shown.
+        if (seededOffer != null) Assert.That(seededOffer.IsVisible, Is.False);
     }
 
-    [AvaloniaTest]
+    [AvaloniaTest, Platform("Linux"), SupportedOSPlatform("linux")]
     [TestCase("blob:https://safe.example/object")]
     public void BlobNavigationWithoutARegisteredHandlerIsCanceledOnLinux(string address)
     {
@@ -145,7 +152,7 @@ public class BrowserReviewLifecycleTests
         });
     }
 
-    [AvaloniaTest]
+    [AvaloniaTest, Platform("Linux"), SupportedOSPlatform("linux")]
     public void AdoptionRequiresALiveNonWpeHandlerWithTheDownloadHookOnLinux()
     {
         if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
@@ -169,15 +176,32 @@ public class BrowserReviewLifecycleTests
             navigationStartedIncludesSubframes: true,
             generatedDownloadAdoptionOverride: true);
         view.DataContext = vm;
+        Button seededOffer = SeedUnbackedDownloadOffer(view);
         var request = new WebViewNavigationStartingEventArgs();
 
         view.OnNavigationStarted(null, request);
+        Dispatcher.UIThread.RunJobs();
 
         Assert.Multiple(() =>
         {
             Assert.That(request.Cancel, Is.False);
             Assert.That(vm.CurrentUri, Is.EqualTo(safe));
+            Assert.That(seededOffer.IsVisible, Is.False);
         });
+    }
+
+    // Queues a download offer with no source behind it, as a page download link does, and shows it.
+    private static Button SeedUnbackedDownloadOffer(WebBrowserTabView view)
+    {
+        view.OpensPageDownloadOptionsDirectly = false;
+        view.OnWebMessageReceived(null, new WebMessageReceivedEventArgs
+        {
+            Body = """{"kind":"beutl-download","url":"https://safe.example/file.zip","name":"file.zip"}"""
+        });
+        Dispatcher.UIThread.RunJobs();
+        var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
+        Assert.That(confirm.IsVisible, Is.True, "The seeded download offer is shown before navigation.");
+        return confirm;
     }
 
     [AvaloniaTest]
