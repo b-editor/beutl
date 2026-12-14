@@ -179,8 +179,7 @@ internal sealed class AgentRows : Panel
         Room room = default;
         Row? taken = Timeline?.LeavingRows.GetValueOrDefault(item)?.Release(item, out room);
         Row row = taken ?? new Row(item, Build(item));
-        // A row still fading in or out is not at rest, so a taken one goes on fading where it lands.
-        bool rests = taken is { IsNew: false, IsFading: false } && Math.Abs(room.Height - row.Height) < 0.01 && Math.Abs(room.Speed) < 0.01;
+        bool rests = taken is { IsNew: false } && Math.Abs(room.Height - row.Height) < 0.01 && Math.Abs(room.Speed) < 0.01;
         bool moves = !rests && CanMove;
         int at = FindRun(index, moves, out int offset);
         Run? run = at < _runs.Count ? _runs[at] : null;
@@ -189,6 +188,9 @@ internal sealed class AgentRows : Panel
         else if (!rests && CanFade)
             // Where motion is reduced the room is already its own: the row fades in where it lands.
             row.FadeIn(inPlace: false);
+        else if (taken is { IsComingIn: true })
+            // At rest but still coming in: its fade goes on here, so Show() would jump it to full opacity.
+            row.View.IsHitTestVisible = true;
         else
             row.Show();
 
