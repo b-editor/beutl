@@ -52,8 +52,8 @@ public sealed record ListAiModelsResponse(string Operation, IReadOnlyList<AiMode
 /// <summary>
 /// AI generation for agents, in the in-app host only: it runs on the signed-in account and the
 /// same executor as the AI nodes, and saves results next to the scene the call names by sceneId,
-/// or without one next to the scene of the calling Agent tab thread, or else of the selected tab.
-/// New jobs are paid. Input
+/// or without one, during a turn of the thread, next to the thread's own scene or another open
+/// scene of its project, and in any other call next to the selected tab's. New jobs are paid. Input
 /// files are named by absolute path and uploaded to the service.
 /// </summary>
 [McpServerToolType]
@@ -71,6 +71,13 @@ internal sealed class AgentHostAiTools(
 
     private const string RequestKeyDescription =
         "Optional key of 1-128 characters (for example a UUID). Choose one before the first call, reuse it and the same arguments to recover the original job in this app session, and use a new key for a new result. Keys are scoped to the account and operation.";
+
+    // Where a call without sceneId saves its result, as AgentRequestEditor.Resolve decides it: a call
+    // made during a thread's turn — from the Agent tab or from a phone, whose turn has no editor of
+    // its own — keeps to that thread's project and never falls back to the selected tab, which can
+    // be of another project; any other call uses the selected tab.
+    private const string NoSceneIdDescription =
+        "without sceneId, during a turn of your thread the thread's own scene or another open scene of its project; in any other call, the selected tab's";
 
     private static readonly string[] s_imageTasks = ["remove_background", "upscale", "restyle", "remove_object", "outpaint"];
 
@@ -103,7 +110,7 @@ internal sealed class AgentHostAiTools(
     }
 
     [McpServerTool(Name = "generate_image")]
-    [Description("Generates a picture from a prompt with the signed-in account's AI credits and saves it as a PNG next to the scene sceneId names (without sceneId, the scene of your Agent tab thread, or else the selected tab's). Returns the file path when done; place it with apply_edit.")]
+    [Description("Generates a picture from a prompt with the signed-in account's AI credits and saves it as a PNG next to the scene sceneId names (" + NoSceneIdDescription + "). Returns the file path when done; place it with apply_edit.")]
     public ValueTask<ToolResult<AgentAiJobSnapshot>> GenerateImage(
         [Description("What to draw.")]
         string prompt,
@@ -158,7 +165,7 @@ internal sealed class AgentHostAiTools(
     }
 
     [McpServerTool(Name = "edit_image")]
-    [Description("Edits a picture with AI credits and saves the result as a PNG next to the scene sceneId names (without sceneId, the scene of your Agent tab thread, or else the selected tab's): remove_background, upscale, restyle (prompt required), remove_object (prompt names what to remove) or outpaint (prompt describes the extension).")]
+    [Description("Edits a picture with AI credits and saves the result as a PNG next to the scene sceneId names (" + NoSceneIdDescription + "): remove_background, upscale, restyle (prompt required), remove_object (prompt names what to remove) or outpaint (prompt describes the extension).")]
     public ValueTask<ToolResult<AgentAiJobSnapshot>> EditImage(
         [Description("Absolute path of the picture to edit.")]
         string sourcePath,
@@ -214,7 +221,7 @@ internal sealed class AgentHostAiTools(
     }
 
     [McpServerTool(Name = "generate_video")]
-    [Description("Generates a video clip from a prompt, optionally starting on and ending at given pictures, and saves it next to the scene sceneId names (without sceneId, the scene of your Agent tab thread, or else the selected tab's). Takes minutes: returns a running job unless it finishes within waitSeconds. Longer and higher-resolution clips cost more AI credits.")]
+    [Description("Generates a video clip from a prompt, optionally starting on and ending at given pictures, and saves it next to the scene sceneId names (" + NoSceneIdDescription + "). Takes minutes: returns a running job unless it finishes within waitSeconds. Longer and higher-resolution clips cost more AI credits.")]
     public ValueTask<ToolResult<AgentAiJobSnapshot>> GenerateVideo(
         [Description("What happens in the clip.")]
         string prompt,
@@ -279,7 +286,7 @@ internal sealed class AgentHostAiTools(
     }
 
     [McpServerTool(Name = "edit_video")]
-    [Description("Uses AI credits to remake a clip (mode edit) or continue it (mode extend), and saves the result next to the scene sceneId names (without sceneId, the scene of your Agent tab thread, or else the selected tab's). An extension comes back as the whole clip with the new part added at the end. Accepts mp4 or webm up to 32 MB. Takes minutes.")]
+    [Description("Uses AI credits to remake a clip (mode edit) or continue it (mode extend), and saves the result next to the scene sceneId names (" + NoSceneIdDescription + "). An extension comes back as the whole clip with the new part added at the end. Accepts mp4 or webm up to 32 MB. Takes minutes.")]
     public ValueTask<ToolResult<AgentAiJobSnapshot>> EditVideo(
         [Description("Absolute path of the clip to edit or extend.")]
         string sourcePath,
@@ -714,7 +721,8 @@ internal sealed class AgentHostAiTools(
 
     // Results are kept with the scene, so they are saved and moved with the project. A sceneId names
     // the scene as on the scene tools: the scene router resolves it for this request. A call without
-    // one uses the scene of the calling Agent tab thread, or for another client the selected tab's.
+    // one uses, during a turn of the thread, the thread's own scene or another open scene of its
+    // project; for another client, the selected tab's.
     private async Task<Scene> RequireSceneAsync()
     {
         if (sessions.CurrentSession is { } session && session.ReadOnSession(() => session.Root) is Scene target)
