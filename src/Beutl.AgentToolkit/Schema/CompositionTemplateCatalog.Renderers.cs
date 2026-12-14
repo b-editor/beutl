@@ -1200,7 +1200,8 @@ public sealed partial class CompositionTemplateCatalog
             }));
         }
 
-        var underlinePen = CreatePen(palette.Accent, 5f);
+        float scale = MathF.Min(sx, sy);
+        var underlinePen = CreatePen(palette.Accent, MathF.Max(1f, 5f * scale));
         underlinePen.TrimEnd.Value = 0f;
         Element underlineElement = CreateElement(
             "Editorial underline stroke",
@@ -1218,7 +1219,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            new TranslateTransform(0, 56)
+                            new TranslateTransform(0, 56f * sy)
                         }
                     }
                 }
@@ -1243,8 +1244,8 @@ public sealed partial class CompositionTemplateCatalog
             {
                 Name = { Value = "Editorial headline" },
                 Text = { Value = title },
-                Size = { Value = 104 },
-                Spacing = { Value = 6 },
+                Size = { Value = 104f * scale },
+                Spacing = { Value = 6f * scale },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform =
                 {
@@ -1252,7 +1253,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            new TranslateTransform(0, -18)
+                            new TranslateTransform(0, -18f * sy)
                         }
                     }
                 },
@@ -1262,7 +1263,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            CreateDropShadow(0, 10, 12, "#88000000")
+                            CreateDropShadow(0, 10f * scale, 12f * scale, "#88000000")
                         }
                     }
                 }
@@ -1284,13 +1285,13 @@ public sealed partial class CompositionTemplateCatalog
             AddFloatAnimation(
                 titleJson,
                 nameof(TextBlock.Spacing),
-                (0, 18, typeof(CubicEaseOut)),
-                (edTitleSpacingEnd, 6, typeof(CubicEaseOut)));
+                (0, 18f * scale, typeof(CubicEaseOut)),
+                (edTitleSpacingEnd, 6f * scale, typeof(CubicEaseOut)));
             AddFloatAnimation(
                 GetTransformChildJson(titleJson, typeof(TranslateTransform)),
                 nameof(TranslateTransform.Y),
-                (0, 26, typeof(CubicEaseOut)),
-                (edTitleMoveEnd, -18, typeof(ExponentialEaseOut)));
+                (0, 26f * sy, typeof(CubicEaseOut)),
+                (edTitleMoveEnd, -18f * sy, typeof(ExponentialEaseOut)));
         }));
 
         Element subtitleElement = CreateElement(
@@ -1301,8 +1302,8 @@ public sealed partial class CompositionTemplateCatalog
             {
                 Name = { Value = "Editorial subhead" },
                 Text = { Value = subtitle },
-                Size = { Value = 34 },
-                Spacing = { Value = 4 },
+                Size = { Value = 34f * scale },
+                Spacing = { Value = 4f * scale },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform =
                 {
@@ -1310,7 +1311,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            new TranslateTransform(0, 106)
+                            new TranslateTransform(0, 106f * sy)
                         }
                     }
                 }
@@ -1333,8 +1334,8 @@ public sealed partial class CompositionTemplateCatalog
             AddFloatAnimation(
                 GetTransformChildJson(subtitleJson, typeof(TranslateTransform)),
                 nameof(TranslateTransform.Y),
-                (edSubHold, 134, typeof(CubicEaseOut)),
-                (edSubMoveEnd, 106, typeof(CubicEaseOut)));
+                (edSubHold, 134f * sy, typeof(CubicEaseOut)),
+                (edSubMoveEnd, 106f * sy, typeof(CubicEaseOut)));
         }));
 
         return CreateRender(context, elements, includeDimensions: true);
@@ -1353,6 +1354,9 @@ public sealed partial class CompositionTemplateCatalog
         double payoffStart = beat1End + ((duration - beat1End) * 0.55);
         double beat1Length = beat1End - hookEnd;
         double beat2Length = duration - beat1End;
+        float sx = context.Metadata.Width / 1080f;
+        float sy = context.Metadata.Height / 1920f;
+        float scale = MathF.Min(sx, sy);
 
         List<Element> elements =
         [
@@ -1378,7 +1382,7 @@ public sealed partial class CompositionTemplateCatalog
             {
                 Name = { Value = "Hook emphasis card" },
                 Width = { Value = MathF.Round(context.Metadata.Width * 0.84f) },
-                Height = { Value = 260 },
+                Height = { Value = MathF.Round(260f * sy) },
                 Fill = { Value = CreateLinearGradient(palette.Accent, palette.SecondaryAccent) },
                 Transform =
                 {
@@ -1386,7 +1390,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            new TranslateTransform(0, -180),
+                            new TranslateTransform(0, -180f * sy),
                             new ScaleTransform { Scale = { Value = 100f } }
                         }
                     }
@@ -1397,7 +1401,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            CreateDropShadow(0, 18, 22, "#aa000000")
+                            CreateDropShadow(0, 18f * scale, 22f * scale, "#aa000000")
                         }
                     }
                 }
@@ -1420,8 +1424,8 @@ public sealed partial class CompositionTemplateCatalog
             {
                 Name = { Value = "Hook headline" },
                 Text = { Value = title },
-                Size = { Value = 92 },
-                Spacing = { Value = 2 },
+                Size = { Value = 92f * scale },
+                Spacing = { Value = 2f * scale },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform =
                 {
@@ -1429,7 +1433,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            new TranslateTransform(0, -180),
+                            new TranslateTransform(0, -180f * sy),
                             new ScaleTransform { Scale = { Value = 100f } }
                         }
                     }
@@ -1440,7 +1444,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            CreateDropShadow(0, 10, 14, "#cc000000")
+                            CreateDropShadow(0, 10f * scale, 14f * scale, "#cc000000")
                         }
                     }
                 }
@@ -1463,8 +1467,8 @@ public sealed partial class CompositionTemplateCatalog
             {
                 Name = { Value = "Tension beat headline" },
                 Text = { Value = subtitle },
-                Size = { Value = 64 },
-                Spacing = { Value = 2 },
+                Size = { Value = 64f * scale },
+                Spacing = { Value = 2f * scale },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform =
                 {
@@ -1472,7 +1476,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            new TranslateTransform(0, -120)
+                            new TranslateTransform(0, -120f * sy)
                         }
                     }
                 },
@@ -1482,7 +1486,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            CreateDropShadow(0, 8, 12, "#bb000000")
+                            CreateDropShadow(0, 8f * scale, 12f * scale, "#bb000000")
                         }
                     }
                 }
@@ -1492,8 +1496,8 @@ public sealed partial class CompositionTemplateCatalog
             AddFloatAnimation(
                 GetTransformChildJson(beatJson, typeof(TranslateTransform)),
                 nameof(TranslateTransform.Y),
-                (0, -84f, typeof(CubicEaseOut)),
-                (Math.Min(0.32, beat1Length * 0.5), -120f, typeof(CubicEaseOut)));
+                (0, -84f * sy, typeof(CubicEaseOut)),
+                (Math.Min(0.32, beat1Length * 0.5), -120f * sy, typeof(CubicEaseOut)));
             AddFloatAnimation(
                 beatJson,
                 nameof(Drawable.Opacity),
@@ -1510,8 +1514,8 @@ public sealed partial class CompositionTemplateCatalog
             {
                 Name = { Value = "Payoff beat headline" },
                 Text = { Value = "Own the hook, edit, and payoff" },
-                Size = { Value = 64 },
-                Spacing = { Value = 2 },
+                Size = { Value = 64f * scale },
+                Spacing = { Value = 2f * scale },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform =
                 {
@@ -1519,7 +1523,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            new TranslateTransform(0, -120)
+                            new TranslateTransform(0, -120f * sy)
                         }
                     }
                 },
@@ -1529,7 +1533,7 @@ public sealed partial class CompositionTemplateCatalog
                     {
                         Children =
                         {
-                            CreateDropShadow(0, 8, 12, "#bb000000")
+                            CreateDropShadow(0, 8f * scale, 12f * scale, "#bb000000")
                         }
                     }
                 }
@@ -1539,8 +1543,8 @@ public sealed partial class CompositionTemplateCatalog
             AddFloatAnimation(
                 GetTransformChildJson(beatJson, typeof(TranslateTransform)),
                 nameof(TranslateTransform.Y),
-                (0, -84f, typeof(CubicEaseOut)),
-                (Math.Min(0.32, beat2Length * 0.5), -120f, typeof(CubicEaseOut)));
+                (0, -84f * sy, typeof(CubicEaseOut)),
+                (Math.Min(0.32, beat2Length * 0.5), -120f * sy, typeof(CubicEaseOut)));
             AddFloatAnimation(
                 beatJson,
                 nameof(Drawable.Opacity),
@@ -1568,8 +1572,8 @@ public sealed partial class CompositionTemplateCatalog
                 {
                     Name = { Value = $"Mobile safe caption {i + 1}" },
                     Text = { Value = cue.Caption },
-                    Size = { Value = 52 },
-                    Spacing = { Value = 1 },
+                    Size = { Value = 52f * scale },
+                    Spacing = { Value = 1f * scale },
                     Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                     Transform =
                     {
@@ -1587,7 +1591,7 @@ public sealed partial class CompositionTemplateCatalog
                         {
                             Children =
                             {
-                                CreateDropShadow(0, 6, 10, "#dd000000")
+                                CreateDropShadow(0, 6f * scale, 10f * scale, "#dd000000")
                             }
                         }
                     }
