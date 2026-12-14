@@ -64,6 +64,10 @@ public sealed class SpringEasingOperationObserver : IOperationObserver
     {
         if (PublishingSuppression.IsSuppressed)
         {
+            _mass = _easing.Mass;
+            _stiffness = _easing.Stiffness;
+            _damping = _easing.Damping;
+            _initialVelocity = _easing.InitialVelocity;
             return;
         }
 

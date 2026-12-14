@@ -76,10 +76,10 @@ public partial class GraphEditorView
             if (!SpringEasing.IsValid(values.Mass, values.Stiffness, values.Damping, values.InitialVelocity)) return;
             foreach (var spring in springs)
             {
-                spring.Mass = values.Mass;
-                spring.Stiffness = values.Stiffness;
-                spring.Damping = values.Damping;
-                spring.InitialVelocity = values.InitialVelocity;
+                if (flyout.HasMassEdit) spring.Mass = values.Mass;
+                if (flyout.HasStiffnessEdit) spring.Stiffness = values.Stiffness;
+                if (flyout.HasDampingEdit) spring.Damping = values.Damping;
+                if (flyout.HasInitialVelocityEdit) spring.InitialVelocity = values.InitialVelocity;
             }
         }
 

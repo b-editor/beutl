@@ -65,6 +65,14 @@ internal sealed class KeyFrameSpringFlyout : FAPickerFlyoutBase
 
     public bool IsConfirmed { get; private set; }
 
+    public bool HasMassEdit => _massEdited;
+
+    public bool HasStiffnessEdit => _stiffnessEdited;
+
+    public bool HasDampingEdit => _dampingEdited;
+
+    public bool HasInitialVelocityEdit => _initialVelocityEdited;
+
     public KeyFrameSpringValues Values => new(
         _massEdited && _mass.Value is { } mass ? (float)mass : _initialValues.Mass,
         _stiffnessEdited && _stiffness.Value is { } stiffness ? (float)stiffness : _initialValues.Stiffness,
