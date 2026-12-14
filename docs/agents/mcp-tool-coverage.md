@@ -118,6 +118,7 @@ Pass `sceneId` for live saves and applications. For a file-backed session, use `
 | --- | --- | --- |
 | Use existing media in a scene | `get_schema`, `apply_edit` | Add or edit the file source of a media object. |
 | Scan and relink missing media | `scan_missing_media`, `relink_missing_media` | Lists missing media and fonts by scene. Relink a batch by absolute path pairs or search a folder using the editor's matching rules. |
+| Probe media files before placing them | `probe_media` | Inspects local files through Beutl's registered decoders and Skia, with no session or timeline placement. Reports kind, dimensions, frame rate, duration, codecs, sample rate/channels and image format per file; missing or unreadable files carry their own `error` while the rest of the batch still reports. |
 | Organize project assets | `inspect_project_assets`, `organize_project_assets` | Lists the Project Assets view's external, unused, and quarantined files and the referenced assets inside the project. Collects external assets, moves unused files aside, restores them, and permanently deletes quarantined files. File-backed and live. |
 | Manage proxy media | `generate_proxies`, `read_proxy_status`, `remove_proxies` | Live editor tools. Queue generation for elements or video paths, poll jobs, and remove cached proxies. |
 | Analyze audio rhythm | `analyze_audio_rhythm` | Reports estimated beats and onsets. |
