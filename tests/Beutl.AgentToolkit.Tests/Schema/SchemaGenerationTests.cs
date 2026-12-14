@@ -319,6 +319,31 @@ public sealed class SchemaGenerationTests
     }
 
     [Test]
+    public void FadeEffect_IsDiscoveredWithItsFadesAndCurve()
+    {
+        CapabilitySchema schema = new SchemaGenerator(_library).Generate(typeFilter: nameof(FadeEffect));
+        TypeDescriptor descriptor = schema.Types.Single(type => type.Type == typeof(FadeEffect).FullName);
+        PropertyDescriptor Property(string name) => descriptor.Properties.Single(property => property.Name == name);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(descriptor.Category, Is.EqualTo(KnownLibraryItemFormats.AudioEffect));
+            Assert.That(descriptor.Properties.Select(property => property.Name), Is.EquivalentTo(new[]
+            {
+                nameof(FadeEffect.FadeIn), nameof(FadeEffect.FadeOut), nameof(FadeEffect.Curve),
+            }));
+            Assert.That(Property(nameof(FadeEffect.FadeIn)).ValueType, Is.EqualTo(typeof(MediaTime).FullName));
+            Assert.That(Property(nameof(FadeEffect.FadeIn)).Default, Is.EqualTo("00:00:00"));
+            Assert.That(Property(nameof(FadeEffect.FadeOut)).ValueType, Is.EqualTo(typeof(MediaTime).FullName));
+            Assert.That(Property(nameof(FadeEffect.FadeOut)).Default, Is.EqualTo("00:00:00"));
+            Assert.That(Property(nameof(FadeEffect.Curve)).ValueType, Is.EqualTo(typeof(FadeCurve).FullName));
+            Assert.That(Property(nameof(FadeEffect.Curve)).Default, Is.EqualTo(FadeCurve.Linear));
+            Assert.That(Property(nameof(FadeEffect.Curve)).EnumValues, Is.EqualTo(Enum.GetNames<FadeCurve>()));
+            Assert.That(descriptor.Properties, Has.All.Matches<PropertyDescriptor>(property => property.SupportsExpression));
+        });
+    }
+
+    [Test]
     public void LensChromaticAberration_IsListedWithItsAnimatedProperties()
     {
         var generator = new SchemaGenerator(_library);

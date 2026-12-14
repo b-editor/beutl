@@ -409,4 +409,40 @@
   <data name="DuckingEffect_LayerNumber" xml:space="preserve">
     <value>レイヤー {0}</value>
   </data>
+  <data name="FadeEffect" xml:space="preserve">
+    <value>フェード</value>
+  </data>
+  <data name="FadeEffect_LibraryDescription" xml:space="preserve">
+    <value>クリップの始まりで徐々に音量を上げ、終わりで徐々に下げます（フェードイン、フェードアウト / fade in, fade out）。</value>
+  </data>
+  <data name="FadeEffect_FadeIn" xml:space="preserve">
+    <value>フェードイン</value>
+  </data>
+  <data name="FadeEffect_FadeIn_Description" xml:space="preserve">
+    <value>クリップの始まりで無音から徐々に音量が上がる際の長さ。</value>
+  </data>
+  <data name="FadeEffect_FadeOut" xml:space="preserve">
+    <value>フェードアウト</value>
+  </data>
+  <data name="FadeEffect_FadeOut_Description" xml:space="preserve">
+    <value>クリップの終わりで徐々に無音へ下がる際の長さ。</value>
+  </data>
+  <data name="FadeEffect_Curve" xml:space="preserve">
+    <value>カーブ</value>
+  </data>
+  <data name="FadeEffect_Curve_Description" xml:space="preserve">
+    <value>フェードの形状。</value>
+  </data>
+  <data name="FadeCurve_Linear" xml:space="preserve">
+    <value>線形</value>
+  </data>
+  <data name="FadeCurve_Exponential" xml:space="preserve">
+    <value>指数</value>
+  </data>
+  <data name="FadeCurve_Logarithmic" xml:space="preserve">
+    <value>対数</value>
+  </data>
+  <data name="FadeCurve_SCurve" xml:space="preserve">
+    <value>S字カーブ</value>
+  </data>
 </root>

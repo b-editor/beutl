@@ -414,4 +414,40 @@
   <data name="DuckingEffect_LayerNumber" xml:space="preserve">
     <value>Layer {0}</value>
   </data>
+  <data name="FadeEffect" xml:space="preserve">
+    <value>Fade</value>
+  </data>
+  <data name="FadeEffect_LibraryDescription" xml:space="preserve">
+    <value>Gradually raises audio at the start and lowers it at the end (fade in, fade out, audio fade).</value>
+  </data>
+  <data name="FadeEffect_FadeIn" xml:space="preserve">
+    <value>Fade In</value>
+  </data>
+  <data name="FadeEffect_FadeIn_Description" xml:space="preserve">
+    <value>Duration over which the audio gradually rises from silence at the start of the clip.</value>
+  </data>
+  <data name="FadeEffect_FadeOut" xml:space="preserve">
+    <value>Fade Out</value>
+  </data>
+  <data name="FadeEffect_FadeOut_Description" xml:space="preserve">
+    <value>Duration over which the audio gradually falls to silence at the end of the clip.</value>
+  </data>
+  <data name="FadeEffect_Curve" xml:space="preserve">
+    <value>Curve</value>
+  </data>
+  <data name="FadeEffect_Curve_Description" xml:space="preserve">
+    <value>Shape of the fade envelope.</value>
+  </data>
+  <data name="FadeCurve_Linear" xml:space="preserve">
+    <value>Linear</value>
+  </data>
+  <data name="FadeCurve_Exponential" xml:space="preserve">
+    <value>Exponential</value>
+  </data>
+  <data name="FadeCurve_Logarithmic" xml:space="preserve">
+    <value>Logarithmic</value>
+  </data>
+  <data name="FadeCurve_SCurve" xml:space="preserve">
+    <value>S-Curve</value>
+  </data>
 </root>
