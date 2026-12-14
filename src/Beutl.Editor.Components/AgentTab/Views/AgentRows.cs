@@ -179,7 +179,8 @@ internal sealed class AgentRows : Panel
         Room room = default;
         Row? taken = Timeline?.LeavingRows.GetValueOrDefault(item)?.Release(item, out room);
         Row row = taken ?? new Row(item, Build(item));
-        bool rests = taken is { IsNew: false } && Math.Abs(room.Height - row.Height) < 0.01 && Math.Abs(room.Speed) < 0.01;
+        // A row still fading in or out is not at rest, so a taken one goes on fading where it lands.
+        bool rests = taken is { IsNew: false, IsFading: false } && Math.Abs(room.Height - row.Height) < 0.01 && Math.Abs(room.Speed) < 0.01;
         bool moves = !rests && CanMove;
         int at = FindRun(index, moves, out int offset);
         Run? run = at < _runs.Count ? _runs[at] : null;

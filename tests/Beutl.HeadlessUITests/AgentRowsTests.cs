@@ -252,4 +252,52 @@ public sealed class AgentRowsTests
             window.Close();
         }
     }
+
+    // A row still fading in when it goes over to the other list goes on fading there instead of
+    // jumping to full opacity (#5274).
+    [AvaloniaTest]
+    public void ARowStillFadingInGoesOnFadingInTheListItIsHandedTo()
+    {
+        var configuration = new GlobalConfiguration();
+        configuration.ViewConfig.ReduceMotion.Value = true;
+        var reply = new Item(20, 0);
+        ObservableCollection<object>[] lists = [[], []];
+        AgentRows[] rows = [.. lists.Select(list => new AgentRows { ItemsSource = list })];
+        var stack = new StackPanel();
+        stack.Children.AddRange(rows);
+        var timeline = new AgentTimelineView { Content = stack };
+        timeline.DataTemplates.Insert(0, new FuncDataTemplate<Item>((item, _) => item.View));
+        var window = new Window { Content = timeline, Width = 200, Height = 600 };
+        ControlConfiguration.SetConfiguration(window, configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            using var clock = new FrameClock(window);
+
+            lists[0].Add(reply);
+            clock.Advance(TimeSpan.FromMilliseconds(50));
+            AgentRow coming = rows[0].Children.Cast<AgentRow>().Single();
+            double before = coming.Opacity;
+            Assert.That(before, Is.InRange(0.02, 0.98), "The row was still fading in.");
+
+            lists[0].Remove(reply);
+            lists[1].Add(reply);
+            clock.NextFrame();
+
+            AgentRow handed = rows[1].Children.Cast<AgentRow>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(handed.Opacity, Is.LessThan(1d), "The handed-over row did not jump to full opacity.");
+                Assert.That(handed.Opacity, Is.GreaterThanOrEqualTo(before - 0.01), "Its fade went on from where it was.");
+            });
+
+            clock.Advance(TimeSpan.FromMilliseconds(250));
+            Assert.That(handed.Opacity, Is.EqualTo(1d), "The row finished fading in in its new list.");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }
