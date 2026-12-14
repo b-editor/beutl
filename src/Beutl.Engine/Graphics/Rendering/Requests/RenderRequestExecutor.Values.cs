@@ -239,8 +239,8 @@ internal sealed partial class RenderRequestExecutor
             MaterializedRenderValue value,
             ImmediateCanvas destination)
         {
-            if (_activeLayerDepthCollector is not null && value.Depth is not null)
-                _activeLayerDepthCollector(value);
+            if (_activeLayerDepthCollector is not null)
+                _activeLayerDepthCollector(value, destination);
 
             if (value.PreserveImperativeRasterPlacement
                 && value.EffectiveScale.Value == 1f

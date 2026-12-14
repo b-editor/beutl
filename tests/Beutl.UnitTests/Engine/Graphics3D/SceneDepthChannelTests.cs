@@ -96,28 +96,55 @@ public class SceneDepthChannelTests
     }
 
     [Test]
-    public void RenderGraph_PropagatesDepthMetadata_ThroughDepthMaskAndDisplacementMap()
+    public void RenderGraph_PropagatesDepthMetadata_ThroughBloomAndStopsAtDepthMask()
     {
-        var scene = CreateBasicScene();
-        var group = (FilterEffectGroup)scene.FilterEffect.Value!;
-        group.Children.Add(new DepthMask { NearDistance = { Value = 100f }, FarDistance = { Value = 1500f } });
-        group.Children.Add(new DisplacementMapEffect
+        // Bloom preserves depth for downstream DisplacementMapEffect (two depth-reading stages).
+        var bloomScene = CreateBasicScene();
+        var bloomGroup = (FilterEffectGroup)bloomScene.FilterEffect.Value!;
+        bloomGroup.Children.Add(new Bloom { Radius = { Value = 8f }, UseDepth = { Value = true } });
+        bloomGroup.Children.Add(new DisplacementMapEffect
         {
             MapSource = { Value = DisplacementMapSource.SceneDepth },
             DepthNear = { Value = 100f },
             DepthFar = { Value = 1500f },
         });
 
-        using Scene3D.Resource resource = scene.ToResource(CompositionContext.Default);
-        using var root = new ContainerRenderNode();
-        using (var graphics = new GraphicsContext2D(root, new Size(128, 128)))
+        using (Scene3D.Resource resource = bloomScene.ToResource(CompositionContext.Default))
+        using (var root = new ContainerRenderNode())
         {
-            graphics.DrawDrawable(resource);
+            using (var graphics = new GraphicsContext2D(root, new Size(128, 128)))
+            {
+                graphics.DrawDrawable(resource);
+            }
+
+            using CompiledRenderRequest compiled = CompileRequest(root);
+            Assert.That(compiled.Graph.Fragments.Count(static f => f.RequestsDepth), Is.EqualTo(2));
+            Assert.That(compiled.DepthRequiredFragments, Is.Not.Empty);
         }
 
-        using CompiledRenderRequest compiled = CompileRequest(root);
-        Assert.That(compiled.Graph.Fragments.Count(static f => f.RequestsDepth), Is.EqualTo(2));
-        Assert.That(compiled.DepthRequiredFragments, Is.Not.Empty);
+        // DepthMask removes masked-out pixels, so it does not advertise unchanged depth downstream.
+        var maskScene = CreateBasicScene();
+        var maskGroup = (FilterEffectGroup)maskScene.FilterEffect.Value!;
+        maskGroup.Children.Add(new DepthMask { NearDistance = { Value = 100f }, FarDistance = { Value = 1500f } });
+        maskGroup.Children.Add(new DisplacementMapEffect
+        {
+            MapSource = { Value = DisplacementMapSource.SceneDepth },
+            DepthNear = { Value = 100f },
+            DepthFar = { Value = 1500f },
+        });
+
+        using (Scene3D.Resource resource = maskScene.ToResource(CompositionContext.Default))
+        using (var root = new ContainerRenderNode())
+        {
+            using (var graphics = new GraphicsContext2D(root, new Size(128, 128)))
+            {
+                graphics.DrawDrawable(resource);
+            }
+
+            using CompiledRenderRequest compiled = CompileRequest(root);
+            Assert.That(compiled.Graph.Fragments.Count(static f => f.RequestsDepth), Is.EqualTo(1));
+            Assert.That(compiled.DepthRequiredFragments, Is.Not.Empty);
+        }
     }
 
     [Test]

@@ -626,26 +626,33 @@ internal sealed partial class RenderRequestExecutor
                         int backdropSourceCount = _backdropSources?.Count ?? 0;
                         if (backdropSourceCount != 0)
                             _backdropSources!.Add(currentTarget);
-                        Action<MaterializedRenderValue>? previousDepthCollector = _activeLayerDepthCollector;
+                        Action<MaterializedRenderValue, ImmediateCanvas>? previousDepthCollector = _activeLayerDepthCollector;
                         Action? previousDepthClear = _activeLayerDepthClear;
                         try
                         {
                             Backend.IGraphicsContext? gfx = collectDepth ? Backend.GraphicsContextFactory.SharedContext : null;
                             if (gfx is not null)
                             {
+                                Matrix baseLayerTransform = canvas.Transform;
+                                bool hasInverseBase = baseLayerTransform.TryInvert(out Matrix invBaseLayerTransform);
                                 _activeLayerDepthClear = () =>
                                 {
                                     accumulatedDepth?.Dispose();
                                     accumulatedDepth = null;
                                 };
-                                _activeLayerDepthCollector = inputVal =>
+                                _activeLayerDepthCollector = (inputVal, drawDestination) =>
                                 {
-                                    if (inputVal.Depth is not { } inputDepth)
-                                        return;
-
+                                    Matrix relativeTransform = hasInverseBase
+                                        ? drawDestination.Transform * invBaseLayerTransform
+                                        : Matrix.Identity;
+                                    RenderDepthSnapshot? inputDepth = inputVal.Depth;
                                     if (accumulatedDepth is null)
                                     {
-                                        if (fragment.Inputs.Length == 1
+                                        if (inputDepth is null)
+                                            return;
+
+                                        if (relativeTransform.IsIdentity
+                                            && fragment.Inputs.Length == 1
                                             && inputDepth.Frame.PixelSize == dstFrame.PixelSize
                                             && inputDepth.Frame.RasterBounds == dstFrame.RasterBounds
                                             && inputDepth.Frame.Scale == dstFrame.Scale)
@@ -655,12 +662,14 @@ internal sealed partial class RenderRequestExecutor
                                         else
                                         {
                                             accumulatedDepth = DepthTransformPasses.Transform(
-                                                gfx, inputDepth, Matrix.Identity, dstFrame);
+                                                gfx, inputDepth, relativeTransform, dstFrame);
                                         }
                                     }
                                     else
                                     {
                                         Backend.ITexture2D? colorTex = inputVal.Target.Texture;
+                                        if (inputDepth is null && colorTex is null)
+                                            return;
                                         if (colorTex is not null)
                                             inputVal.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
 
@@ -675,6 +684,7 @@ internal sealed partial class RenderRequestExecutor
                                             inputDepth,
                                             colorTex,
                                             colorFrame,
+                                            relativeTransform,
                                             dstFrame);
                                         if (composited is not null)
                                         {

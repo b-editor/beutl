@@ -3033,7 +3033,7 @@
     <value>距离</value>
   </data>
   <data name="PerspectiveCamera_FocusDistance" xml:space="preserve">
-    <value>焦距</value>
+    <value>对焦距离</value>
   </data>
   <data name="PerspectiveCamera_FocusRange" xml:space="preserve">
     <value>对焦范围</value>

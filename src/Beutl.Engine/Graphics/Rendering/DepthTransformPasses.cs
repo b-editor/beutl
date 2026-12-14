@@ -94,17 +94,23 @@ internal static class DepthTransformPasses
     }
 
     /// <summary>
-    /// Composites <paramref name="overDepth"/> over <paramref name="underDepth"/> in 2D paint order using
-    /// <paramref name="overColor"/> alpha coverage so later layers override occluded earlier depth.
+    /// Composites <paramref name="overDepth"/> (or depthless coverage when <see langword="null"/>) over
+    /// <paramref name="underDepth"/> in 2D paint order using <paramref name="overColor"/> alpha coverage and
+    /// <paramref name="overTransform"/> so later visible layers (including transformed ones) override occluded
+    /// earlier depth while invisible over-layers preserve underlying depth.
     /// </summary>
     public static RenderDepthSnapshot? CompositeOver(
         IGraphicsContext context,
         RenderDepthSnapshot underDepth,
-        RenderDepthSnapshot overDepth,
+        RenderDepthSnapshot? overDepth,
         ITexture2D? overColor,
         ShaderImageFrame overColorFrame,
+        Matrix overTransform,
         ShaderImageFrame destinationFrame)
     {
+        if (!overTransform.TryInvert(out Matrix inverseOver))
+            return underDepth.AddRef();
+
         int width = destinationFrame.PixelSize.Width;
         int height = destinationFrame.PixelSize.Height;
         if (width <= 0 || height <= 0)
@@ -118,28 +124,35 @@ internal static class DepthTransformPasses
         {
             framebuffer = context.CreateFramebuffer3D(programs.RenderPass, [merged], depthTexture: null);
             underDepth.Texture.PrepareForSampling();
-            overDepth.Texture.PrepareForSampling();
+            ITexture2D overDepthTex = overDepth?.Texture ?? programs.ZeroDepthTexture;
+            if (overDepth is not null)
+                overDepth.Texture.PrepareForSampling();
             ITexture2D colorTex = overColor ?? programs.TransparentColorTexture;
             if (overColor is not null)
                 overColor.PrepareForSampling();
 
             descriptors = programs.CompositeDescriptors.Acquire();
             descriptors.UpdateTexture(0, underDepth.Texture, programs.NearestSampler);
-            descriptors.UpdateTexture(1, overDepth.Texture, programs.NearestSampler);
+            descriptors.UpdateTexture(1, overDepthTex, programs.NearestSampler);
             descriptors.UpdateTexture(2, colorTex, programs.NearestSampler);
 
             var push = new CompositePushConstants
             {
+                InvOverCol0 = new Vector4(inverseOver.M11, inverseOver.M21, inverseOver.M31, 0f),
+                InvOverCol1 = new Vector4(inverseOver.M12, inverseOver.M22, inverseOver.M32, 0f),
+                InvOverCol2 = new Vector4(inverseOver.M13, inverseOver.M23, inverseOver.M33, 0f),
                 SrcRasterA = new Vector4(
                     underDepth.Frame.RasterBounds.X,
                     underDepth.Frame.RasterBounds.Y,
                     underDepth.Frame.RasterBounds.Width,
                     underDepth.Frame.RasterBounds.Height),
-                SrcRasterB = new Vector4(
-                    overDepth.Frame.RasterBounds.X,
-                    overDepth.Frame.RasterBounds.Y,
-                    overDepth.Frame.RasterBounds.Width,
-                    overDepth.Frame.RasterBounds.Height),
+                SrcRasterB = overDepth is not null
+                    ? new Vector4(
+                        overDepth.Frame.RasterBounds.X,
+                        overDepth.Frame.RasterBounds.Y,
+                        overDepth.Frame.RasterBounds.Width,
+                        overDepth.Frame.RasterBounds.Height)
+                    : Vector4.Zero,
                 ColorRasterB = overColor is not null
                     ? new Vector4(
                         overColorFrame.RasterBounds.X,
@@ -169,7 +182,7 @@ internal static class DepthTransformPasses
             }
 
             merged.PrepareForSampling();
-            return RenderDepthSnapshot.TakeOwnership(merged, destinationFrame, overDepth.Metadata);
+            return RenderDepthSnapshot.TakeOwnership(merged, destinationFrame, overDepth?.Metadata ?? underDepth.Metadata);
         }
         catch
         {
@@ -258,6 +271,9 @@ internal static class DepthTransformPasses
     [StructLayout(LayoutKind.Sequential)]
     private struct CompositePushConstants
     {
+        public Vector4 InvOverCol0;
+        public Vector4 InvOverCol1;
+        public Vector4 InvOverCol2;
         public Vector4 SrcRasterA;
         public Vector4 SrcRasterB;
         public Vector4 ColorRasterB;
@@ -442,6 +458,9 @@ internal static class DepthTransformPasses
         layout(binding = 1) uniform sampler2D depthB;
         layout(binding = 2) uniform sampler2D colorB;
         layout(push_constant) uniform PushConstants {
+            vec4 invOverCol0;
+            vec4 invOverCol1;
+            vec4 invOverCol2;
             vec4 srcRasterA;
             vec4 srcRasterB;
             vec4 colorRasterB;
@@ -470,15 +489,28 @@ internal static class DepthTransformPasses
         void main() {
             vec2 pos = pc.dstRaster.xy + gl_FragCoord.xy / pc.dstRaster.z;
             float da = sampleValidDepth(depthA, pos, pc.srcRasterA);
-            float db = sampleValidDepth(depthB, pos, pc.srcRasterB);
+            float w = pos.x * pc.invOverCol2.x + pos.y * pc.invOverCol2.y + pc.invOverCol2.z;
+            if (abs(w) < 1e-6) {
+                outDepth = da;
+                return;
+            }
+            vec2 posB = vec2(
+                pos.x * pc.invOverCol0.x + pos.y * pc.invOverCol0.y + pc.invOverCol0.z,
+                pos.x * pc.invOverCol1.x + pos.y * pc.invOverCol1.y + pc.invOverCol1.z) / w;
+            float alphaB = sampleCoverage(colorB, posB, pc.colorRasterB);
+            if (pc.dstRaster.w >= 0.5 && alphaB <= 1e-4) {
+                // Invisible over-layer (e.g. PushOpacity(0) or transparent background): preserve underlying depth.
+                outDepth = da;
+                return;
+            }
+            float db = sampleValidDepth(depthB, posB, pc.srcRasterB);
             if (db > 0.0) {
-                // Later layer painted geometry on top in 2D paint order.
+                // Later layer painted visible geometry on top in 2D paint order.
                 outDepth = db;
                 return;
             }
-            float alphaB = sampleCoverage(colorB, pos, pc.colorRasterB);
             if (alphaB >= 0.5) {
-                // Later layer's opaque background or surface occludes the earlier scene.
+                // Later layer's opaque background or depthless 2D surface occludes the earlier scene.
                 outDepth = 0.0;
                 return;
             }

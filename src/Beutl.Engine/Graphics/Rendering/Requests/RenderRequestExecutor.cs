@@ -762,17 +762,32 @@ internal sealed partial class RenderRequestExecutor
         {
             float opacity = ((OpacityRenderFragmentPayload)fragment.Payload!).Opacity;
             RenderFragmentReference child = fragment.Inputs.Single();
-            using (destination.CanUseDirectOpacity
-                   && !fragment.HasTargetEffects
-                   && CanReplayWithDirectOpacity(child)
-                ? destination.PushDirectOpacity(opacity)
-                : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment)))
+            Action<MaterializedRenderValue, ImmediateCanvas>? savedCollector = _activeLayerDepthCollector;
+            Action? savedClear = _activeLayerDepthClear;
+            if (opacity <= 1e-4f)
             {
-                Replay(child, destination, callerScale);
+                _activeLayerDepthCollector = null;
+                _activeLayerDepthClear = null;
+            }
+            try
+            {
+                using (destination.CanUseDirectOpacity
+                       && !fragment.HasTargetEffects
+                       && CanReplayWithDirectOpacity(child)
+                    ? destination.PushDirectOpacity(opacity)
+                    : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment)))
+                {
+                    Replay(child, destination, callerScale);
+                }
+            }
+            finally
+            {
+                _activeLayerDepthCollector = savedCollector;
+                _activeLayerDepthClear = savedClear;
             }
         }
 
-        private Action<MaterializedRenderValue>? _activeLayerDepthCollector;
+        private Action<MaterializedRenderValue, ImmediateCanvas>? _activeLayerDepthCollector;
         private Action? _activeLayerDepthClear;
 
         private void ReplayBlend(

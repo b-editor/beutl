@@ -300,7 +300,13 @@ internal static class DepthOfFieldGraph
                 outFar = behindWeight > 1e-5 ? behindAccum / behindWeight : vec4(0.0);
             }
             if (nearWeight > 1e-5 && nearTotal > 1e-5) {
-                float cov = clamp(nearWeight / nearTotal, 0.0, 1.0);
+                float rawCov = clamp(nearWeight / nearTotal, 0.0, 1.0);
+                // On a uniform foreground interior (no background samples in the disk), keep full coverage so
+                // solid foregrounds stay opaque and translucent foreground cards preserve their exact alpha.
+                float bgFrac = clamp(behindWeight / nearTotal, 0.0, 1.0);
+                float cov = centerCoc < 0.0
+                    ? mix(1.0, rawCov, smoothstep(0.0, 0.25, bgFrac))
+                    : rawCov;
                 // Smooth fade-in near the focus plane so barely-near pixels stay crisp.
                 float nearFade = smoothstep(0.25, 1.5, nearRadius);
                 vec4 avg = nearAccum / nearWeight;
