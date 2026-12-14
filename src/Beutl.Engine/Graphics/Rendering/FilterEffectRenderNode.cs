@@ -149,7 +149,7 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
             if (!requiresInputIsolation
                 && effectInputs.Count > 1
                 && HasDistinctDepthMetadata(context, effectInputs)
-                && !items.OfType<IFEItem_Custom>().Any(static i => i.Options.HasFlag(CustomFilterEffectOptions.AccessesTarget))
+                && !items.OfType<IFEItem_Custom>().Any()
                 && !items.OfType<FEItem_ShaderGraph>().Any(static g => g.Description.UsesGroupOrigin))
             {
                 RenderInputStamp? perInputStamp = AnyReusesWorkForUnchangedInput(items)

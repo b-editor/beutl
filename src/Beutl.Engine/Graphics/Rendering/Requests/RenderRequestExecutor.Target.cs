@@ -631,6 +631,7 @@ internal sealed partial class RenderRequestExecutor
                         Action? previousDepthClear = _activeLayerDepthClear;
                         float previousLayerOpacity = _activeLayerOpacity;
                         bool previousAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
+                        bool previousDstOver = _activeLayerDstOver;
                         try
                         {
                             Backend.IGraphicsContext? gfx = collectDepth ? Backend.GraphicsContextFactory.SharedContext : null;
@@ -641,6 +642,7 @@ internal sealed partial class RenderRequestExecutor
                                 _activeLayerDepthCanvas = canvas.Canvas;
                                 _activeLayerOpacity = 1f;
                                 _activeLayerAllowsDepthlessCoverage = true;
+                                _activeLayerDstOver = false;
                                 _activeLayerDepthClear = () =>
                                 {
                                     accumulatedDepth?.Dispose();
@@ -695,7 +697,8 @@ internal sealed partial class RenderRequestExecutor
                                             colorFrame,
                                             relativeTransform,
                                             dstFrame,
-                                            _activeLayerOpacity);
+                                            _activeLayerOpacity,
+                                            _activeLayerDstOver);
                                         if (composited is not null)
                                         {
                                             accumulatedDepth.Dispose();
@@ -711,6 +714,7 @@ internal sealed partial class RenderRequestExecutor
                                 _activeLayerDepthClear = null;
                                 _activeLayerOpacity = 1f;
                                 _activeLayerAllowsDepthlessCoverage = true;
+                                _activeLayerDstOver = false;
                             }
 
                             foreach (RenderFragmentReference input in fragment.Inputs)
@@ -725,6 +729,7 @@ internal sealed partial class RenderRequestExecutor
                             _activeLayerDepthClear = previousDepthClear;
                             _activeLayerOpacity = previousLayerOpacity;
                             _activeLayerAllowsDepthlessCoverage = previousAllowsDepthless;
+                            _activeLayerDstOver = previousDstOver;
                             RemoveBackdropSources(backdropSourceCount);
                         }
                     }

@@ -107,7 +107,8 @@ internal static class DepthTransformPasses
         ShaderImageFrame overColorFrame,
         Matrix overTransform,
         ShaderImageFrame destinationFrame,
-        float overAlphaScale = 1f)
+        float overAlphaScale = 1f,
+        bool dstOver = false)
     {
         if (!overTransform.TryInvert(out Matrix inverseOver))
             return underDepth.AddRef();
@@ -140,7 +141,7 @@ internal static class DepthTransformPasses
             float clampedAlphaScale = overColor is not null ? Math.Clamp(overAlphaScale, 0f, 1f) : 0f;
             var push = new CompositePushConstants
             {
-                InvOverCol0 = new Vector4(inverseOver.M11, inverseOver.M21, inverseOver.M31, 0f),
+                InvOverCol0 = new Vector4(inverseOver.M11, inverseOver.M21, inverseOver.M31, dstOver ? 1f : 0f),
                 InvOverCol1 = new Vector4(inverseOver.M12, inverseOver.M22, inverseOver.M32, 0f),
                 InvOverCol2 = new Vector4(inverseOver.M13, inverseOver.M23, inverseOver.M33, 0f),
                 SrcRasterA = new Vector4(
@@ -506,6 +507,11 @@ internal static class DepthTransformPasses
                 return;
             }
             float db = sampleValidDepth(depthB, posB, pc.srcRasterB);
+            if (pc.invOverCol0.w >= 0.5) {
+                // DstOver: later layer draws behind existing pixels, filling only transparent holes.
+                outDepth = da > 0.0 ? da : db;
+                return;
+            }
             if (db > 0.0) {
                 // Later layer painted visible geometry on top in 2D paint order.
                 outDepth = db;

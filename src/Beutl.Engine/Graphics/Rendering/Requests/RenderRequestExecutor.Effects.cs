@@ -18,6 +18,29 @@ internal sealed partial class RenderRequestExecutor
             if (fragment.Inputs.Length != 1)
                 throw new InvalidOperationException("An opacity mask requires exactly one input.");
 
+            if (_activeLayerDepthCollector is not null
+                && ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas)
+                && fragment.Inputs[0].CanBeUsedAsValueInput
+                && fragment.Bounds.Width > 0
+                && fragment.Bounds.Height > 0)
+            {
+                // Materialize the masked result so depth collection sees the exact post-mask alpha coverage.
+                IReadOnlyList<MaterializedRenderValue> maskedValues = MaterializeOpacityComposite(
+                    fragment,
+                    destination,
+                    fragment.EffectiveScale.IsUnbounded ? callerScale : null);
+                try
+                {
+                    DrawValues(maskedValues, destination);
+                }
+                finally
+                {
+                    foreach (MaterializedRenderValue masked in maskedValues)
+                        ReleaseUnpublished(masked);
+                }
+                return;
+            }
+
             var payload = (OpacityMaskRenderFragmentPayload)fragment.Payload!;
             bool savedAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
             if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))

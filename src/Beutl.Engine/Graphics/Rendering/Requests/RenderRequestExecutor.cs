@@ -765,6 +765,9 @@ internal sealed partial class RenderRequestExecutor
             Action<MaterializedRenderValue, ImmediateCanvas>? savedCollector = _activeLayerDepthCollector;
             Action? savedClear = _activeLayerDepthClear;
             float savedOpacity = _activeLayerOpacity;
+            bool useDirectOpacity = destination.CanUseDirectOpacity
+                && !fragment.HasTargetEffects
+                && CanReplayWithDirectOpacity(child);
             if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
             {
                 _activeLayerOpacity = savedOpacity * Math.Clamp(opacity, 0f, 1f);
@@ -773,12 +776,15 @@ internal sealed partial class RenderRequestExecutor
                     _activeLayerDepthCollector = null;
                     _activeLayerDepthClear = null;
                 }
+                else if (!useDirectOpacity)
+                {
+                    // Inside an isolated SaveLayer, a nested BlendMode.Src only clears the inner SaveLayer, not the outer layer.
+                    _activeLayerDepthClear = null;
+                }
             }
             try
             {
-                using (destination.CanUseDirectOpacity
-                       && !fragment.HasTargetEffects
-                       && CanReplayWithDirectOpacity(child)
+                using (useDirectOpacity
                     ? destination.PushDirectOpacity(opacity)
                     : destination.PushOpacity(opacity, ResolveSaveLayerBounds(fragment)))
                 {
@@ -798,6 +804,7 @@ internal sealed partial class RenderRequestExecutor
         private Action? _activeLayerDepthClear;
         private float _activeLayerOpacity = 1f;
         private bool _activeLayerAllowsDepthlessCoverage = true;
+        private bool _activeLayerDstOver;
 
         private void ReplayBlend(
             RenderFragmentReference fragment,
@@ -810,16 +817,22 @@ internal sealed partial class RenderRequestExecutor
             Action<MaterializedRenderValue, ImmediateCanvas>? savedCollector = _activeLayerDepthCollector;
             Action? savedClear = _activeLayerDepthClear;
             bool savedAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
+            bool savedDstOver = _activeLayerDstOver;
             if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
             {
                 if (blendMode == BlendMode.Src)
                 {
                     _activeLayerDepthClear?.Invoke();
                 }
-                else if (blendMode is BlendMode.Dst or BlendMode.DstOver)
+                else if (blendMode == BlendMode.Dst)
                 {
                     _activeLayerDepthCollector = null;
                     _activeLayerDepthClear = null;
+                }
+                else if (blendMode == BlendMode.DstOver)
+                {
+                    _activeLayerDstOver = true;
+                    _activeLayerAllowsDepthlessCoverage = false;
                 }
                 else if (blendMode != BlendMode.SrcOver)
                 {
@@ -856,6 +869,7 @@ internal sealed partial class RenderRequestExecutor
                 _activeLayerDepthCollector = savedCollector;
                 _activeLayerDepthClear = savedClear;
                 _activeLayerAllowsDepthlessCoverage = savedAllowsDepthless;
+                _activeLayerDstOver = savedDstOver;
             }
         }
 
