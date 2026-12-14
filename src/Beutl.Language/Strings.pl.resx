@@ -5034,6 +5034,72 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Zaktualizuj Git LFS do wersji 3.5 lub nowszej, aby bezpiecznie wyczyścić jego pamięć podręczną.</value>
   </data>
+  <data name="Gizmo_Space" xml:space="preserve">
+    <value>Przestrzeń transformacji</value>
+  </data>
+  <data name="Gizmo_SpaceWorld" xml:space="preserve">
+    <value>Świat</value>
+  </data>
+  <data name="Gizmo_SpaceLocal" xml:space="preserve">
+    <value>Lokalna</value>
+  </data>
+  <data name="Gizmo_ToggleSpace" xml:space="preserve">
+    <value>Przełącz przestrzeń Świat / Lokalna</value>
+  </data>
+  <data name="Viewport3D_Snap" xml:space="preserve">
+    <value>Przyciąganie 3D</value>
+  </data>
+  <data name="Viewport3D_ToggleSnap" xml:space="preserve">
+    <value>Przełącz przyciąganie 3D</value>
+  </data>
+  <data name="Viewport3D_SnapSettings" xml:space="preserve">
+    <value>Ustawienia przyciągania 3D</value>
+  </data>
+  <data name="Viewport3D_SnapTranslateStep" xml:space="preserve">
+    <value>Krok siatki</value>
+  </data>
+  <data name="Viewport3D_SnapRotateStep" xml:space="preserve">
+    <value>Krok kąta (°)</value>
+  </data>
+  <data name="Viewport3D_SnapScaleStep" xml:space="preserve">
+    <value>Krok skali</value>
+  </data>
+  <data name="Viewport3D_FrameSelected" xml:space="preserve">
+    <value>Dopasuj zaznaczenie</value>
+  </data>
+  <data name="Viewport3D_Perspective" xml:space="preserve">
+    <value>Perspektywa</value>
+  </data>
+  <data name="Viewport3D_Orthographic" xml:space="preserve">
+    <value>Ortograficzny</value>
+  </data>
+  <data name="Viewport3D_ToggleOrthographic" xml:space="preserve">
+    <value>Przełącz widok ortograficzny</value>
+  </data>
+  <data name="Viewport3D_ViewFront" xml:space="preserve">
+    <value>Przód</value>
+  </data>
+  <data name="Viewport3D_ViewBack" xml:space="preserve">
+    <value>Tył</value>
+  </data>
+  <data name="Viewport3D_ViewRight" xml:space="preserve">
+    <value>Prawa</value>
+  </data>
+  <data name="Viewport3D_ViewLeft" xml:space="preserve">
+    <value>Lewa</value>
+  </data>
+  <data name="Viewport3D_ViewTop" xml:space="preserve">
+    <value>Góra</value>
+  </data>
+  <data name="Viewport3D_ViewBottom" xml:space="preserve">
+    <value>Dół</value>
+  </data>
+  <data name="Viewport3D_SelectedObjectsCount" xml:space="preserve">
+    <value>{0} obiektów</value>
+  </data>
+  <data name="Viewport3D_TransformHud" xml:space="preserve">
+    <value>Transformacja 3D</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Kolor akcentu</value>
   </data>

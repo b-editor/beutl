@@ -463,4 +463,74 @@
 
     </ControlTheme>
 
+    <!--
+        Only the three boxes with their X/Y/Z component headers, without the property header or keyframe buttons:
+        for compact overlays such as the 3D viewport transform HUD.
+    -->
+    <ControlTheme x:Key="HeaderlessVector3EditorTheme"
+                  BasedOn="{StaticResource {x:Type local:Vector3Editor}}"
+                  TargetType="local:Vector3Editor">
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <DataValidationErrors>
+                    <Grid ColumnDefinitions="Auto,*,1,Auto,*,1,Auto,*">
+                        <Border Name="PART_BackgroundBorder"
+                                Grid.ColumnSpan="8"
+                                Background="{DynamicResource TextControlBackground}"
+                                BorderBrush="{DynamicResource TextControlBorderBrush}"
+                                BorderThickness="{DynamicResource TextControlBorderThemeThickness}"
+                                CornerRadius="{DynamicResource ControlCornerRadius}" />
+
+                        <TextBlock Name="PART_HeaderFirstTextBlock"
+                                   Margin="8,0,-8,3"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding FirstHeader, RelativeSource={RelativeSource AncestorType={x:Type local:Vector3Editor}}}" />
+
+                        <TextBox x:Name="PART_InnerFirstTextBox"
+                                 Grid.Column="1"
+                                 HorizontalContentAlignment="Right"
+                                 AutomationProperties.Name="{TemplateBinding FirstHeader}"
+                                 IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                 Text="{TemplateBinding FirstText, Mode=TwoWay}"
+                                 Theme="{StaticResource VectorElementTextBox}" />
+
+                        <Separator Grid.Column="2" Theme="{StaticResource VectorComponentSeparator}" />
+
+                        <TextBlock Name="PART_HeaderSecondTextBlock"
+                                   Grid.Column="3"
+                                   Margin="8,0,-8,3"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding SecondHeader, RelativeSource={RelativeSource AncestorType={x:Type local:Vector3Editor}}}" />
+
+                        <TextBox x:Name="PART_InnerSecondTextBox"
+                                 Grid.Column="4"
+                                 HorizontalContentAlignment="Right"
+                                 AutomationProperties.Name="{TemplateBinding SecondHeader}"
+                                 IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                 Text="{TemplateBinding SecondText, Mode=TwoWay}"
+                                 Theme="{StaticResource VectorElementTextBox}" />
+
+                        <Separator Grid.Column="5" Theme="{StaticResource VectorComponentSeparator}" />
+
+                        <TextBlock Name="PART_HeaderThirdTextBlock"
+                                   Grid.Column="6"
+                                   Margin="8,0,-8,3"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding ThirdHeader, RelativeSource={RelativeSource AncestorType={x:Type local:Vector3Editor}}}" />
+
+                        <TextBox x:Name="PART_InnerThirdTextBox"
+                                 Grid.Column="7"
+                                 HorizontalContentAlignment="Right"
+                                 AutomationProperties.Name="{TemplateBinding ThirdHeader}"
+                                 IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                 Text="{TemplateBinding ThirdText, Mode=TwoWay}"
+                                 Theme="{StaticResource VectorElementTextBox}" />
+                    </Grid>
+                </DataValidationErrors>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
 </ResourceDictionary>

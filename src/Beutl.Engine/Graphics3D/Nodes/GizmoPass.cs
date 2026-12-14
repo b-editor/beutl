@@ -37,6 +37,10 @@ public sealed class GizmoPass : GraphicsNode3D
     private IBuffer? _scaleIndexBuffer;
     private int _scaleIndexCount;
 
+    private IBuffer? _markerVertexBuffer;
+    private IBuffer? _markerIndexBuffer;
+    private int _markerIndexCount;
+
     private bool _geometryInitialized;
 
     public GizmoPass(IGraphicsContext context, IShaderCompiler shaderCompiler, ITexture2D depthTexture)
@@ -165,6 +169,11 @@ public sealed class GizmoPass : GraphicsNode3D
         _scaleIndexBuffer = CreateIndexBuffer(scaleIndices);
         _scaleIndexCount = scaleIndices.Length;
 
+        GizmoMesh.CreateSelectionMarker(out var markerVertices, out var markerIndices);
+        _markerVertexBuffer = CreateVertexBuffer(markerVertices);
+        _markerIndexBuffer = CreateIndexBuffer(markerIndices);
+        _markerIndexCount = markerIndices.Length;
+
         _geometryInitialized = true;
     }
 
@@ -195,6 +204,30 @@ public sealed class GizmoPass : GraphicsNode3D
         GizmoMode gizmoMode,
         float aspectRatio,
         bool clearColor = false)
+        => Execute(
+            camera,
+            gizmoTarget,
+            position,
+            orientation,
+            gizmoMode,
+            gizmoMode == GizmoMode.Translate ? GizmoSpace.World : GizmoSpace.Local,
+            aspectRatio,
+            clearColor,
+            secondaryMarkerPositions: null);
+
+    /// <summary>
+    /// Executes the gizmo pass with explicit coordinate space and optional multi-select marker positions.
+    /// </summary>
+    public void Execute(
+        Camera.Camera3D.Resource camera,
+        Object3D.Resource? gizmoTarget,
+        Vector3 position,
+        Quaternion orientation,
+        GizmoMode gizmoMode,
+        GizmoSpace gizmoSpace,
+        float aspectRatio,
+        bool clearColor = false,
+        IReadOnlyList<Vector3>? secondaryMarkerPositions = null)
     {
         if (Framebuffer == null || RenderPass == null || _pipeline == null || _descriptorSet == null)
             return;
@@ -230,7 +263,7 @@ public sealed class GizmoPass : GraphicsNode3D
 
         var scaleMatrix = Matrix4x4.CreateScale(GizmoHitTester.GetWorldScale(camera, position, aspectRatio));
         Matrix4x4 modelMatrix;
-        if (gizmoMode is GizmoMode.Rotate or GizmoMode.Scale)
+        if (GizmoHitTester.ShouldUseLocalOrientation(gizmoMode, gizmoSpace))
         {
             var rotationMatrix = Matrix4x4.CreateFromQuaternion(orientation);
             modelMatrix = scaleMatrix * rotationMatrix * Matrix4x4.CreateTranslation(position);
@@ -242,7 +275,6 @@ public sealed class GizmoPass : GraphicsNode3D
 
         var ubo = new GizmoUBO
         {
-            Model = modelMatrix,
             View = camera.GetViewMatrix(),
             Projection = camera.GetProjectionMatrix(aspectRatio)
         };
@@ -255,11 +287,17 @@ public sealed class GizmoPass : GraphicsNode3D
             _clearRenderPass!.Begin(_clearFramebuffer!, clearColors, 1.0f);
             try
             {
-                _clearRenderPass.BindPipeline(_clearPipeline!);
-                _clearRenderPass.BindDescriptorSet(_clearPipeline!, _clearDescriptorSet!);
-                _clearRenderPass.BindVertexBuffer(vertexBuffer);
-                _clearRenderPass.BindIndexBuffer(indexBuffer);
-                _clearRenderPass.DrawIndexed((uint)indexCount);
+                DrawGizmoGeometry(
+                    _clearRenderPass,
+                    _clearPipeline!,
+                    _clearDescriptorSet!,
+                    camera,
+                    aspectRatio,
+                    vertexBuffer,
+                    indexBuffer,
+                    indexCount,
+                    modelMatrix,
+                    secondaryMarkerPositions);
             }
             finally
             {
@@ -271,14 +309,60 @@ public sealed class GizmoPass : GraphicsNode3D
         // Begin pass (loadOp is set to Load in CreateGizmoResources, so content is preserved)
         using (UsePass(clearColors, 1.0f))
         {
-            RenderPass.BindPipeline(_pipeline);
-            RenderPass.BindDescriptorSet(_pipeline, _descriptorSet);
-
-            RenderPass.BindVertexBuffer(vertexBuffer);
-            RenderPass.BindIndexBuffer(indexBuffer);
-
-            RenderPass.DrawIndexed((uint)indexCount);
+            DrawGizmoGeometry(
+                RenderPass,
+                _pipeline,
+                _descriptorSet,
+                camera,
+                aspectRatio,
+                vertexBuffer,
+                indexBuffer,
+                indexCount,
+                modelMatrix,
+                secondaryMarkerPositions);
         }
+    }
+
+    private void DrawGizmoGeometry(
+        IRenderPass3D pass,
+        IPipeline3D pipeline,
+        IDescriptorSet descriptorSet,
+        Camera.Camera3D.Resource camera,
+        float aspectRatio,
+        IBuffer vertexBuffer,
+        IBuffer indexBuffer,
+        int indexCount,
+        Matrix4x4 mainModelMatrix,
+        IReadOnlyList<Vector3>? secondaryMarkerPositions)
+    {
+        pass.BindPipeline(pipeline);
+        pass.BindDescriptorSet(pipeline, descriptorSet);
+
+        if (secondaryMarkerPositions is { Count: > 0 }
+            && _markerVertexBuffer is not null
+            && _markerIndexBuffer is not null
+            && _markerIndexCount > 0)
+        {
+            pass.BindVertexBuffer(_markerVertexBuffer);
+            pass.BindIndexBuffer(_markerIndexBuffer);
+            for (int i = 0; i < secondaryMarkerPositions.Count; i++)
+            {
+                Vector3 markerPos = secondaryMarkerPositions[i];
+                float markerScale = GizmoHitTester.GetWorldScale(camera, markerPos, aspectRatio);
+                var markerPush = new GizmoPushConstants
+                {
+                    Model = Matrix4x4.CreateScale(markerScale) * Matrix4x4.CreateTranslation(markerPos),
+                };
+                pass.SetPushConstants(markerPush);
+                pass.DrawIndexed((uint)_markerIndexCount);
+            }
+        }
+
+        var mainPush = new GizmoPushConstants { Model = mainModelMatrix };
+        pass.SetPushConstants(mainPush);
+        pass.BindVertexBuffer(vertexBuffer);
+        pass.BindIndexBuffer(indexBuffer);
+        pass.DrawIndexed((uint)indexCount);
     }
 
     private void EnsureClearPass()
@@ -323,7 +407,8 @@ public sealed class GizmoPass : GraphicsNode3D
     {
         DisposeResources([_descriptorSet, _pipeline, _clearDescriptorSet, _clearPipeline, _uniformBuffer,
             _translateVertexBuffer, _translateIndexBuffer, _rotateVertexBuffer, _rotateIndexBuffer,
-            _scaleVertexBuffer, _scaleIndexBuffer, _clearFramebuffer, _clearRenderPass, Framebuffer, RenderPass]);
+            _scaleVertexBuffer, _scaleIndexBuffer, _markerVertexBuffer, _markerIndexBuffer,
+            _clearFramebuffer, _clearRenderPass, Framebuffer, RenderPass]);
     }
 
     private static string GizmoVertexShader => """
@@ -333,15 +418,18 @@ public sealed class GizmoPass : GraphicsNode3D
         layout(location = 1) in vec3 inColor;
 
         layout(binding = 0) uniform GizmoUBO {
-            mat4 model;
             mat4 view;
             mat4 projection;
         } ubo;
 
+        layout(push_constant) uniform GizmoPush {
+            mat4 model;
+        } pc;
+
         layout(location = 0) out vec3 fragColor;
 
         void main() {
-            gl_Position = ubo.projection * ubo.view * ubo.model * vec4(inPosition, 1.0);
+            gl_Position = ubo.projection * ubo.view * pc.model * vec4(inPosition, 1.0);
             fragColor = inColor;
         }
         """;
@@ -360,8 +448,13 @@ public sealed class GizmoPass : GraphicsNode3D
     [StructLayout(LayoutKind.Sequential)]
     private struct GizmoUBO
     {
-        public Matrix4x4 Model;
         public Matrix4x4 View;
         public Matrix4x4 Projection;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GizmoPushConstants
+    {
+        public Matrix4x4 Model;
     }
 }

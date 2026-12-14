@@ -12,6 +12,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:models="using:Beutl.Models"
              xmlns:pathEditor="using:Beutl.Editor.Components.PathEditorTab.Views"
+             xmlns:pe="using:Beutl.Controls.PropertyEditors"
              xmlns:scaleConverters="using:Beutl.Editor.Components.Converters"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:vm="using:Beutl.ViewModels"
@@ -76,25 +77,156 @@
                     <Border Margin="0,8,0,0"
                             BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                             BorderThickness="0,1,0,0" />
-                    <RadioButton Margin="0,8,0,0"
+                    <RadioButton Name="gizmoTranslateButton"
+                                 Margin="0,8,0,0"
                                  GroupName="GizmoMode"
                                  IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsTranslate}}"
                                  AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Translate}"
                                  ToolTip.Tip="{x:Static lang:Strings.Gizmo_Translate}">
                         <icons:FluentIcon Icon="ArrowMove" />
                     </RadioButton>
-                    <RadioButton GroupName="GizmoMode"
+                    <RadioButton Name="gizmoRotateButton"
+                                 GroupName="GizmoMode"
                                  IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsRotate}}"
                                  AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Rotate}"
                                  ToolTip.Tip="{x:Static lang:Strings.Gizmo_Rotate}">
                         <icons:FluentIcon Icon="ArrowRotateClockwise" />
                     </RadioButton>
-                    <RadioButton GroupName="GizmoMode"
+                    <RadioButton Name="gizmoScaleButton"
+                                 GroupName="GizmoMode"
                                  IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsScale}}"
                                  AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Scale}"
                                  ToolTip.Tip="{x:Static lang:Strings.Gizmo_Scale}">
                         <icons:FluentIcon Icon="ArrowExpand" />
                     </RadioButton>
+                    <Border Margin="0,8,0,8"
+                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,1,0,0" />
+                    <ToggleButton Name="gizmoSpaceToggle"
+                                  Padding="5,6,5,6"
+                                  Click="OnGizmoSpaceToggleClick"
+                                  Focusable="False"
+                                  IsChecked="{Binding IsLocalGizmoSpace.Value, Mode=OneWay}"
+                                  Theme="{StaticResource TransparentToggleButton}"
+                                  AutomationProperties.Name="{x:Static lang:Strings.Gizmo_ToggleSpace}"
+                                  ToolTip.Tip="{x:Static lang:Strings.Gizmo_ToggleSpace}">
+                        <icons:FluentIcon Icon="Cube" />
+                    </ToggleButton>
+                    <ToggleButton Name="viewport3DSnapToggle"
+                                  Padding="5,6,5,6"
+                                  Focusable="False"
+                                  IsChecked="{Binding IsViewport3DSnapEnabled.Value, Mode=TwoWay}"
+                                  Theme="{StaticResource TransparentToggleButton}"
+                                  AutomationProperties.Name="{x:Static lang:Strings.Viewport3D_ToggleSnap}"
+                                  ToolTip.Tip="{x:Static lang:Strings.Viewport3D_ToggleSnap}">
+                        <Path Width="14"
+                              Height="14"
+                              Margin="1"
+                              Data="M3,2 L3,9 C3,15 13,15 13,9 L13,2 M3,5 L6,5 M10,5 L13,5"
+                              Stretch="Uniform"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentPresenter}}"
+                              StrokeJoin="Round"
+                              StrokeLineCap="Round"
+                              StrokeThickness="1.5" />
+                    </ToggleButton>
+                    <Button Name="viewport3DSnapSettingsButton"
+                            Padding="5,6,5,6"
+                            Focusable="False"
+                            Theme="{StaticResource TransparentButton}"
+                            AutomationProperties.Name="{x:Static lang:Strings.Viewport3D_SnapSettings}"
+                            ToolTip.Tip="{x:Static lang:Strings.Viewport3D_SnapSettings}">
+                        <Button.Flyout>
+                            <Flyout Placement="RightEdgeAlignedTop">
+                                <StackPanel Width="190" Spacing="8">
+                                    <TextBlock FontWeight="SemiBold"
+                                               Text="{x:Static lang:Strings.Viewport3D_SnapSettings}" />
+                                    <Grid ColumnDefinitions="*,72" ColumnSpacing="8">
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Text="{x:Static lang:Strings.Viewport3D_SnapTranslateStep}" />
+                                        <TextBox Name="snapTranslateStepBox"
+                                                 Grid.Column="1"
+                                                 Padding="6,3"
+                                                 MinHeight="26"
+                                                 KeyDown="OnSnapStepKeyDown"
+                                                 LostFocus="OnSnapStepLostFocus" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,72" ColumnSpacing="8">
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Text="{x:Static lang:Strings.Viewport3D_SnapRotateStep}" />
+                                        <TextBox Name="snapRotateStepBox"
+                                                 Grid.Column="1"
+                                                 Padding="6,3"
+                                                 MinHeight="26"
+                                                 KeyDown="OnSnapStepKeyDown"
+                                                 LostFocus="OnSnapStepLostFocus" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,72" ColumnSpacing="8">
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Text="{x:Static lang:Strings.Viewport3D_SnapScaleStep}" />
+                                        <TextBox Name="snapScaleStepBox"
+                                                 Grid.Column="1"
+                                                 Padding="6,3"
+                                                 MinHeight="26"
+                                                 KeyDown="OnSnapStepKeyDown"
+                                                 LostFocus="OnSnapStepLostFocus" />
+                                    </Grid>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                        <icons:FluentIcon Icon="Options" />
+                    </Button>
+                    <Button Name="frameSelected3DButton"
+                            Padding="5,6,5,6"
+                            Click="OnFrameSelected3DClick"
+                            Focusable="False"
+                            Theme="{StaticResource TransparentButton}"
+                            AutomationProperties.Name="{x:Static lang:Strings.Viewport3D_FrameSelected}"
+                            ToolTip.Tip="{x:Static lang:Strings.Viewport3D_FrameSelected}">
+                        <icons:FluentIcon Icon="ArrowFitIn" />
+                    </Button>
+                    <ToggleButton Name="viewport3DProjectionToggle"
+                                  Padding="5,6,5,6"
+                                  Click="OnToggleOrthographicPreviewClick"
+                                  Focusable="False"
+                                  IsChecked="{Binding IsOrthographicPreview.Value, Mode=OneWay}"
+                                  Theme="{StaticResource TransparentToggleButton}"
+                                  AutomationProperties.Name="{x:Static lang:Strings.Viewport3D_ToggleOrthographic}"
+                                  ToolTip.Tip="{x:Static lang:Strings.Viewport3D_ToggleOrthographic}">
+                        <icons:FluentIcon Icon="Grid" />
+                    </ToggleButton>
+                    <Button Name="viewport3DViewsButton"
+                            Padding="5,4,5,4"
+                            Focusable="False"
+                            Theme="{StaticResource TransparentButton}"
+                            AutomationProperties.Name="{x:Static lang:Strings.Viewport3D_Orthographic}"
+                            ToolTip.Tip="{x:Static lang:Strings.Viewport3D_Orthographic}">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="RightEdgeAlignedTop">
+                                <MenuItem Click="OnViewport3DPresetClick"
+                                          Header="{x:Static lang:Strings.Viewport3D_ViewFront}"
+                                          Tag="Front" />
+                                <MenuItem Click="OnViewport3DPresetClick"
+                                          Header="{x:Static lang:Strings.Viewport3D_ViewBack}"
+                                          Tag="Back" />
+                                <MenuItem Click="OnViewport3DPresetClick"
+                                          Header="{x:Static lang:Strings.Viewport3D_ViewRight}"
+                                          Tag="Right" />
+                                <MenuItem Click="OnViewport3DPresetClick"
+                                          Header="{x:Static lang:Strings.Viewport3D_ViewLeft}"
+                                          Tag="Left" />
+                                <MenuItem Click="OnViewport3DPresetClick"
+                                          Header="{x:Static lang:Strings.Viewport3D_ViewTop}"
+                                          Tag="Top" />
+                                <MenuItem Click="OnViewport3DPresetClick"
+                                          Header="{x:Static lang:Strings.Viewport3D_ViewBottom}"
+                                          Tag="Bottom" />
+                                <Separator />
+                                <MenuItem Click="OnToggleOrthographicPreviewClick"
+                                          Header="{x:Static lang:Strings.Viewport3D_ToggleOrthographic}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <icons:FluentIcon FontSize="12" Icon="ChevronDown" />
+                    </Button>
                 </StackPanel>
                 <StackPanel controls:RevealMotion.IsShown="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                             controls:RevealMotion.From="0,-8"
@@ -421,6 +553,85 @@
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                Text="{Binding PreviewRenderWarning.Value, Converter={x:Static controlsConverters:KeepLastConverter.Instance}}"
                                TextWrapping="Wrap" />
+                </Border>
+
+                <Border Name="viewport3DProjectionBadge"
+                        Margin="12"
+                        Padding="8,4"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        controls:RevealMotion.IsShown="{Binding ShowViewport3DProjectionBadge.Value, FallbackValue=False}"
+                        controls:RevealMotion.From="0,-12"
+                        controls:RevealMotion.Mode="Slide">
+                    <Button Padding="2,0"
+                            Click="OnToggleOrthographicPreviewClick"
+                            Focusable="False"
+                            Theme="{StaticResource TransparentButton}"
+                            ToolTip.Tip="{x:Static lang:Strings.Viewport3D_ToggleOrthographic}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <icons:FluentIcon FontSize="13" Icon="Grid" />
+                            <TextBlock FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Text="{Binding Viewport3DProjectionLabel.Value}" />
+                        </StackPanel>
+                    </Button>
+                </Border>
+
+                <Border Name="gizmoTransformHud"
+                        Margin="12"
+                        Padding="10,6"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        AutomationProperties.Name="{x:Static lang:Strings.Viewport3D_TransformHud}"
+                        controls:RevealMotion.IsShown="{Binding ShowGizmoTransformHud.Value, FallbackValue=False}"
+                        controls:RevealMotion.From="0,12"
+                        controls:RevealMotion.Mode="Slide">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock MaxWidth="130"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Text="{Binding Selected3DObjectLabel.Value}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Button Name="gizmoHudSpaceButton"
+                                Padding="6,2"
+                                VerticalAlignment="Center"
+                                Click="OnGizmoSpaceToggleClick"
+                                Focusable="False"
+                                FontSize="11"
+                                Theme="{StaticResource TransparentButton}"
+                                ToolTip.Tip="{x:Static lang:Strings.Gizmo_ToggleSpace}"
+                                Content="{Binding GizmoSpaceLabel.Value}" />
+                        <Border Width="1"
+                                Margin="0,2"
+                                Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                        <pe:Vector3Editor x:Name="gizmoHudEditor"
+                                          x:TypeArguments="x:Single"
+                                          Width="270"
+                                          VerticalAlignment="Center"
+                                          FirstHeader="X"
+                                          LargeChange="10"
+                                          NumberFormat="0.###"
+                                          SecondHeader="Y"
+                                          SmallChange="1"
+                                          Theme="{StaticResource HeaderlessVector3EditorTheme}"
+                                          ThirdHeader="Z"
+                                          ValueChanged="OnGizmoHudValueChanged"
+                                          ValueConfirmed="OnGizmoHudValueConfirmed" />
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   IsVisible="{Binding GizmoHudUnit.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Text="{Binding GizmoHudUnit.Value}" />
+                    </StackPanel>
                 </Border>
 
                 <Border Name="previewWorkingScaleIndicator"

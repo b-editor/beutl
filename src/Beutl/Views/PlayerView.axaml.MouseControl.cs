@@ -239,7 +239,18 @@ public partial class PlayerView
 
     private void OnFrameKeyDown(object? sender, KeyEventArgs e)
     {
-        _mouseState?.OnKeyDown(e);
+        if (_mouseState is not null)
+        {
+            _mouseState.OnKeyDown(e);
+            return;
+        }
+
+        if (e.Key == Key.Escape
+            && DataContext is PlayerViewModel { IsCameraMode.Value: true, HasSelected3DObject.Value: true } vm)
+        {
+            vm.Clear3DSelection();
+            e.Handled = true;
+        }
     }
 
     private void OnFrameKeyUp(object? sender, KeyEventArgs e)

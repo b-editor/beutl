@@ -5034,6 +5034,72 @@ khi bật ghi lịch sử.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Hãy cập nhật Git LFS lên phiên bản 3.5 trở lên để dọn dẹp bộ nhớ đệm an toàn.</value>
   </data>
+  <data name="Gizmo_Space" xml:space="preserve">
+    <value>Không gian biến đổi</value>
+  </data>
+  <data name="Gizmo_SpaceWorld" xml:space="preserve">
+    <value>Thế giới</value>
+  </data>
+  <data name="Gizmo_SpaceLocal" xml:space="preserve">
+    <value>Cục bộ</value>
+  </data>
+  <data name="Gizmo_ToggleSpace" xml:space="preserve">
+    <value>Chuyển không gian Thế giới / Cục bộ</value>
+  </data>
+  <data name="Viewport3D_Snap" xml:space="preserve">
+    <value>Bắt dính 3D</value>
+  </data>
+  <data name="Viewport3D_ToggleSnap" xml:space="preserve">
+    <value>Bật/tắt bắt dính 3D</value>
+  </data>
+  <data name="Viewport3D_SnapSettings" xml:space="preserve">
+    <value>Cài đặt bắt dính 3D</value>
+  </data>
+  <data name="Viewport3D_SnapTranslateStep" xml:space="preserve">
+    <value>Bước lưới</value>
+  </data>
+  <data name="Viewport3D_SnapRotateStep" xml:space="preserve">
+    <value>Bước góc (°)</value>
+  </data>
+  <data name="Viewport3D_SnapScaleStep" xml:space="preserve">
+    <value>Bước tỉ lệ</value>
+  </data>
+  <data name="Viewport3D_FrameSelected" xml:space="preserve">
+    <value>Căn khung mục chọn</value>
+  </data>
+  <data name="Viewport3D_Perspective" xml:space="preserve">
+    <value>Phối cảnh</value>
+  </data>
+  <data name="Viewport3D_Orthographic" xml:space="preserve">
+    <value>Trực giao</value>
+  </data>
+  <data name="Viewport3D_ToggleOrthographic" xml:space="preserve">
+    <value>Bật/tắt góc nhìn trực giao</value>
+  </data>
+  <data name="Viewport3D_ViewFront" xml:space="preserve">
+    <value>Trước</value>
+  </data>
+  <data name="Viewport3D_ViewBack" xml:space="preserve">
+    <value>Sau</value>
+  </data>
+  <data name="Viewport3D_ViewRight" xml:space="preserve">
+    <value>Phải</value>
+  </data>
+  <data name="Viewport3D_ViewLeft" xml:space="preserve">
+    <value>Trái</value>
+  </data>
+  <data name="Viewport3D_ViewTop" xml:space="preserve">
+    <value>Trên</value>
+  </data>
+  <data name="Viewport3D_ViewBottom" xml:space="preserve">
+    <value>Dưới</value>
+  </data>
+  <data name="Viewport3D_SelectedObjectsCount" xml:space="preserve">
+    <value>{0} đối tượng</value>
+  </data>
+  <data name="Viewport3D_TransformHud" xml:space="preserve">
+    <value>Biến đổi 3D</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Màu nhấn</value>
   </data>

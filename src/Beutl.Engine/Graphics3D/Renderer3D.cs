@@ -277,7 +277,9 @@ internal sealed class Renderer3D : IRenderer3D
         GizmoMode gizmoMode,
         Skybox3D.Resource? skybox,
         bool exportDepth,
-        bool separateGizmoOverlay = false)
+        bool separateGizmoOverlay = false,
+        GizmoSpace? gizmoSpace = null,
+        IReadOnlyList<Object3D.Resource>? gizmoTargets = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -353,14 +355,48 @@ internal sealed class Renderer3D : IRenderer3D
                     gizmoMode,
                     skybox,
                     exportDepth,
-                    separateGizmoOverlay);
+                    separateGizmoOverlay,
+                    gizmoSpace,
+                    gizmoTargets);
                 return;
             }
         }
 
         bool hasGizmo = gizmoTarget != null && gizmoMode != GizmoMode.None;
+        GizmoSpace effectiveGizmoSpace = gizmoSpace ?? (gizmoMode == GizmoMode.Translate ? GizmoSpace.World : GizmoSpace.Local);
+        Vector3 gizmoPosition = Vector3.Zero;
+        Quaternion gizmoOrientation = Quaternion.Identity;
+        List<Vector3>? secondaryMarkerPositions = null;
         if (hasGizmo)
         {
+            if (gizmoTargets is { Count: > 1 })
+            {
+                List<Object3D.Resource> topmost = FilterTopmostSelected(objects, gizmoTargets);
+                if (topmost.Count > 1)
+                {
+                    gizmoPosition = ComputeSelectionPivot(objects, topmost);
+                    secondaryMarkerPositions = new List<Vector3>(topmost.Count);
+                    foreach (Object3D.Resource item in topmost)
+                        secondaryMarkerPositions.Add(GetWorldPosition(objects, item));
+                    gizmoOrientation = GetWorldOrientation(objects, gizmoTarget!);
+                }
+                else if (topmost.Count == 1)
+                {
+                    gizmoPosition = GetWorldPosition(objects, topmost[0]);
+                    gizmoOrientation = GetWorldOrientation(objects, topmost[0]);
+                }
+                else
+                {
+                    gizmoPosition = GetWorldPosition(objects, gizmoTarget!);
+                    gizmoOrientation = GetWorldOrientation(objects, gizmoTarget!);
+                }
+            }
+            else
+            {
+                gizmoPosition = GetWorldPosition(objects, gizmoTarget!);
+                gizmoOrientation = GetWorldOrientation(objects, gizmoTarget!);
+            }
+
             // Snapshot scene depth before GizmoPass clears Geometry.DepthTexture for its handles.
             try
             {
@@ -382,7 +418,9 @@ internal sealed class Renderer3D : IRenderer3D
                     gizmoMode,
                     skybox,
                     exportDepth,
-                    separateGizmoOverlay);
+                    separateGizmoOverlay,
+                    gizmoSpace,
+                    gizmoTargets);
                 return;
             }
 
@@ -391,10 +429,13 @@ internal sealed class Renderer3D : IRenderer3D
                 viewport.Gizmo.Execute(
                     camera,
                     gizmoTarget,
-                    GetWorldPosition(objects, gizmoTarget!),
-                    GetWorldOrientation(objects, gizmoTarget!),
+                    gizmoPosition,
+                    gizmoOrientation,
                     gizmoMode,
-                    aspectRatio);
+                    effectiveGizmoSpace,
+                    aspectRatio,
+                    clearColor: false,
+                    secondaryMarkerPositions: secondaryMarkerPositions);
             }
         }
 
@@ -409,11 +450,13 @@ internal sealed class Renderer3D : IRenderer3D
             viewport.Gizmo.Execute(
                 camera,
                 gizmoTarget,
-                GetWorldPosition(objects, gizmoTarget!),
-                GetWorldOrientation(objects, gizmoTarget!),
+                gizmoPosition,
+                gizmoOrientation,
                 gizmoMode,
+                effectiveGizmoSpace,
                 aspectRatio,
-                clearColor: true);
+                clearColor: true,
+                secondaryMarkerPositions: secondaryMarkerPositions);
             viewport.Lighting.OutputTexture!.PrepareForSampling();
             viewport.Flip.Execute();
             viewport.Flip.PrepareForSampling();
@@ -567,7 +610,7 @@ internal sealed class Renderer3D : IRenderer3D
     }
 
     // The rotation part of a transform that may also scale unevenly or shear: its axes made orthonormal.
-    private static Quaternion GetRotation(Matrix4x4 matrix)
+    internal static Quaternion GetRotation(Matrix4x4 matrix)
     {
         var x = new Vector3(matrix.M11, matrix.M12, matrix.M13);
         var y = new Vector3(matrix.M21, matrix.M22, matrix.M23);
@@ -619,6 +662,145 @@ internal sealed class Renderer3D : IRenderer3D
 
             parent = default;
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Removes any selected object that is a descendant of another selected object so batch transforms do not
+    /// double-apply to nested children.
+    /// </summary>
+    internal static List<Object3D.Resource> FilterTopmostSelected(
+        IReadOnlyList<Object3D.Resource> roots,
+        IReadOnlyList<Object3D.Resource> selected)
+    {
+        if (selected.Count <= 1)
+            return [.. selected];
+
+        var selectedSet = new HashSet<Object3D.Resource>(selected, ReferenceEqualityComparer.Instance);
+        var topmost = new List<Object3D.Resource>(selected.Count);
+        CollectTopmost(roots, selectedSet, ancestorSelected: false, topmost);
+        return topmost;
+
+        static void CollectTopmost(
+            IReadOnlyList<Object3D.Resource> nodes,
+            HashSet<Object3D.Resource> selectedSet,
+            bool ancestorSelected,
+            List<Object3D.Resource> output)
+        {
+            foreach (Object3D.Resource obj in nodes)
+            {
+                if (!obj.IsEnabled)
+                    continue;
+
+                bool isSelected = selectedSet.Contains(obj);
+                if (isSelected && !ancestorSelected)
+                    output.Add(obj);
+
+                CollectTopmost(obj.GetChildResources(), selectedSet, ancestorSelected || isSelected, output);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Computes the shared world-space pivot (centroid of world origins) for the given selected objects.
+    /// </summary>
+    internal static Vector3 ComputeSelectionPivot(
+        IReadOnlyList<Object3D.Resource> roots,
+        IReadOnlyList<Object3D.Resource> selected)
+    {
+        if (selected.Count == 0)
+            return Vector3.Zero;
+
+        List<Object3D.Resource> topmost = FilterTopmostSelected(roots, selected);
+        if (topmost.Count == 0)
+            topmost = [.. selected];
+
+        Vector3 sum = Vector3.Zero;
+        foreach (Object3D.Resource obj in topmost)
+            sum += GetWorldPosition(roots, obj);
+
+        return sum / topmost.Count;
+    }
+
+    /// <summary>
+    /// Computes the combined world-space bounding box of <paramref name="targets"/> (including all nested children),
+    /// or of all enabled objects in <paramref name="roots"/> when <paramref name="targets"/> is null or empty.
+    /// </summary>
+    internal static bool TryComputeWorldBounds(
+        IReadOnlyList<Object3D.Resource> roots,
+        IReadOnlyList<Object3D.Resource>? targets,
+        out BoundingBox bounds)
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        bool hasAnyPoint = false;
+
+        HashSet<Object3D.Resource>? targetSet = targets is { Count: > 0 }
+            ? new HashSet<Object3D.Resource>(targets, ReferenceEqualityComparer.Instance)
+            : null;
+
+        AccumulateBounds(roots, Matrix4x4.Identity, targetSet, inTargetSubtree: targetSet is null, ref min, ref max, ref hasAnyPoint);
+
+        if (!hasAnyPoint)
+        {
+            bounds = default;
+            return false;
+        }
+
+        bounds = new BoundingBox(min, max);
+        return true;
+
+        static void AccumulateBounds(
+            IReadOnlyList<Object3D.Resource> nodes,
+            Matrix4x4 parentMatrix,
+            HashSet<Object3D.Resource>? targetSet,
+            bool inTargetSubtree,
+            ref Vector3 min,
+            ref Vector3 max,
+            ref bool hasAnyPoint)
+        {
+            foreach (Object3D.Resource obj in nodes)
+            {
+                if (!obj.IsEnabled)
+                    continue;
+
+                Matrix4x4 world = obj.GetWorldMatrix() * parentMatrix;
+                bool include = inTargetSubtree || (targetSet != null && targetSet.Contains(obj));
+
+                if (include)
+                {
+                    bool addedMesh = false;
+                    for (int part = 0; part < obj.PartCount; part++)
+                    {
+                        if (obj.GetPartMesh(part) is { VertexCount: > 0 } mesh)
+                        {
+                            BoundingBox box = mesh.GetBoundingBox();
+                            for (int i = 0; i < 8; i++)
+                            {
+                                var corner = new Vector3(
+                                    (i & 1) == 0 ? box.Min.X : box.Max.X,
+                                    (i & 2) == 0 ? box.Min.Y : box.Max.Y,
+                                    (i & 4) == 0 ? box.Min.Z : box.Max.Z);
+                                Vector3 transformed = Vector3.Transform(corner, world);
+                                min = Vector3.Min(min, transformed);
+                                max = Vector3.Max(max, transformed);
+                                hasAnyPoint = true;
+                                addedMesh = true;
+                            }
+                        }
+                    }
+
+                    if (!addedMesh && obj.GetChildResources().Count == 0)
+                    {
+                        Vector3 pos = world.Translation;
+                        min = Vector3.Min(min, pos);
+                        max = Vector3.Max(max, pos);
+                        hasAnyPoint = true;
+                    }
+                }
+
+                AccumulateBounds(obj.GetChildResources(), world, targetSet, include, ref min, ref max, ref hasAnyPoint);
+            }
         }
     }
 
@@ -728,6 +910,29 @@ internal sealed class Renderer3D : IRenderer3D
             GetWorldPosition(_lastObjects ?? [], gizmoTarget),
             GetWorldOrientation(_lastObjects ?? [], gizmoTarget),
             gizmoMode);
+    }
+
+    public GizmoAxis GizmoHitTest(
+        Point screenPoint,
+        Vector3 gizmoPosition,
+        Quaternion gizmoOrientation,
+        GizmoMode gizmoMode,
+        GizmoSpace gizmoSpace)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_lastCamera == null || gizmoMode == GizmoMode.None)
+            return GizmoAxis.None;
+
+        return GizmoHitTester.HitTest(
+            ToDevice(screenPoint),
+            Width,
+            Height,
+            _lastCamera,
+            gizmoPosition,
+            gizmoOrientation,
+            gizmoMode,
+            gizmoSpace);
     }
 
     // Logical input -> device px to match Width/Height (see SurfaceDensity).

@@ -282,6 +282,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             .DisposeWith(_disposables);
 
         EditorConfig editorConfig = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        InitializeCamera3D(editorConfig);
 
         IsPreviewGuideEnabled = SettingBinding.Bind(editorConfig.IsPreviewGuideEnabled, _disposables);
         IsOnionSkinEnabled = SettingBinding.Bind(editorConfig.IsOnionSkinEnabled, _disposables);
@@ -321,19 +322,24 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     private void ClearAllGizmoTargets()
     {
-        if (Scene == null) return;
-
-        foreach (var element in Scene.Children)
+        if (Scene != null)
         {
-            foreach (var obj in element.Objects)
+            foreach (var element in Scene.Children)
             {
-                if (obj is Graphics3D.Scene3D scene3D)
+                foreach (var obj in element.Objects)
                 {
-                    scene3D.GizmoTarget.Value = null;
-                    scene3D.GizmoMode.Value = GizmoMode.None;
+                    if (obj is Graphics3D.Scene3D scene3D)
+                    {
+                        scene3D.GizmoTarget.Value = null;
+                        scene3D.GizmoTargets.Value = null;
+                        scene3D.GizmoMode.Value = GizmoMode.None;
+                        scene3D.PreviewCameraOverride.Value = null;
+                    }
                 }
             }
         }
+
+        ClearAllCamera3DEditorState();
     }
 
     private void UpdateAllGizmoModes(GizmoMode mode)
@@ -374,6 +380,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         if (Scene is null)
         {
             return;
+        }
+
+        if (IsCameraMode.Value && _selected3DObjects.Count > 0 && _gizmoHudSession is null && !IsDragging3DGizmo)
+        {
+            RefreshGizmoHud();
         }
 
         // IsPlaying and the onion-skin config are read here, at handling time, so the off-thread

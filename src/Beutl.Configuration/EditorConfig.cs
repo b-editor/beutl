@@ -252,6 +252,21 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsPreviewCheckerboardEnabled { get; } = Property.CreateValue(false);
 
+    [SyncScope(SettingSyncScope.PerEnvironment)]
+    public IProperty<bool> IsViewport3DSnapEnabled { get; } = Property.CreateValue(false);
+
+    [Range(0.001f, 10000f)]
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<float> Viewport3DTranslateSnapStep { get; } = Property.CreateValue(10f);
+
+    [Range(0.1f, 180f)]
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<float> Viewport3DRotateSnapStep { get; } = Property.CreateValue(15f);
+
+    [Range(0.001f, 100f)]
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<float> Viewport3DScaleSnapStep { get; } = Property.CreateValue(0.1f);
+
     /// <summary>Sets <see cref="PreviewSourceMode"/> from a <c>ComboBox.SelectedIndex</c>.</summary>
     /// <remarks>Out-of-range indices, such as the <c>-1</c> of a transient no-selection, are ignored.</remarks>
     public void SetPreviewSourceModeFromIndex(int index)

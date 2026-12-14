@@ -61,8 +61,9 @@ public static class GizmoHitTester
     /// <param name="height">The viewport height.</param>
     /// <param name="camera">The camera resource.</param>
     /// <param name="gizmoPosition">The world position of the gizmo (target object's position).</param>
-    /// <param name="gizmoOrientation">The object's orientation in world space. Used for Rotate and Scale modes.</param>
+    /// <param name="gizmoOrientation">The object's orientation in world space. Used for local space and Scale mode.</param>
     /// <param name="gizmoMode">The current gizmo mode.</param>
+    /// <param name="gizmoSpace">The coordinate space for Translate and Rotate modes.</param>
     /// <returns>The axis that was hit, or None if no axis was hit.</returns>
     public static GizmoAxis HitTest(
         Point screenPoint,
@@ -72,6 +73,28 @@ public static class GizmoHitTester
         Vector3 gizmoPosition,
         Quaternion gizmoOrientation,
         GizmoMode gizmoMode)
+        => HitTest(
+            screenPoint,
+            width,
+            height,
+            camera,
+            gizmoPosition,
+            gizmoOrientation,
+            gizmoMode,
+            gizmoMode == GizmoMode.Translate ? GizmoSpace.World : GizmoSpace.Local);
+
+    /// <summary>
+    /// Performs a hit test on the gizmo at the specified screen point in the requested coordinate space.
+    /// </summary>
+    public static GizmoAxis HitTest(
+        Point screenPoint,
+        int width,
+        int height,
+        Camera3D.Resource camera,
+        Vector3 gizmoPosition,
+        Quaternion gizmoOrientation,
+        GizmoMode gizmoMode,
+        GizmoSpace gizmoSpace)
     {
         if (gizmoMode == GizmoMode.None)
             return GizmoAxis.None;
@@ -82,7 +105,7 @@ public static class GizmoHitTester
 
         // Hit tests run in the gizmo's unit-sized geometry, so scale the ray origin into it.
         float scale = GetWorldScale(camera, gizmoPosition, (float)width / height);
-        Ray3D localRay = ToGizmoSpace(ray, gizmoPosition, gizmoOrientation, gizmoMode, scale);
+        Ray3D localRay = ToGizmoSpace(ray, gizmoPosition, gizmoOrientation, gizmoMode, gizmoSpace, scale);
 
         GizmoAxis closestAxis = GizmoAxis.None;
         float closestDistance = float.MaxValue;
@@ -125,15 +148,19 @@ public static class GizmoHitTester
         return closestAxis;
     }
 
+    internal static bool ShouldUseLocalOrientation(GizmoMode gizmoMode, GizmoSpace gizmoSpace)
+        => gizmoMode == GizmoMode.Scale || gizmoSpace == GizmoSpace.Local;
+
     /// <summary>Transforms a world-space ray into the gizmo's unit-sized local space.</summary>
     private static Ray3D ToGizmoSpace(
         Ray3D ray,
         Vector3 gizmoPosition,
         Quaternion gizmoOrientation,
         GizmoMode gizmoMode,
+        GizmoSpace gizmoSpace,
         float scale)
     {
-        if (gizmoMode is GizmoMode.Rotate or GizmoMode.Scale)
+        if (ShouldUseLocalOrientation(gizmoMode, gizmoSpace))
         {
             var rotationMatrix = Matrix4x4.CreateFromQuaternion(gizmoOrientation);
 

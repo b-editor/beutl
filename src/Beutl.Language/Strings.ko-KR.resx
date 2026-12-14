@@ -5035,6 +5035,72 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>캐시를 안전하게 정리하려면 Git LFS 3.5 이상으로 업데이트하세요.</value>
   </data>
+  <data name="Gizmo_Space" xml:space="preserve">
+    <value>변환 공간</value>
+  </data>
+  <data name="Gizmo_SpaceWorld" xml:space="preserve">
+    <value>월드</value>
+  </data>
+  <data name="Gizmo_SpaceLocal" xml:space="preserve">
+    <value>로컬</value>
+  </data>
+  <data name="Gizmo_ToggleSpace" xml:space="preserve">
+    <value>월드 / 로컬 공간 전환</value>
+  </data>
+  <data name="Viewport3D_Snap" xml:space="preserve">
+    <value>3D 스냅</value>
+  </data>
+  <data name="Viewport3D_ToggleSnap" xml:space="preserve">
+    <value>3D 스냅 전환</value>
+  </data>
+  <data name="Viewport3D_SnapSettings" xml:space="preserve">
+    <value>3D 스냅 설정</value>
+  </data>
+  <data name="Viewport3D_SnapTranslateStep" xml:space="preserve">
+    <value>그리드 간격</value>
+  </data>
+  <data name="Viewport3D_SnapRotateStep" xml:space="preserve">
+    <value>각도 단계 (°)</value>
+  </data>
+  <data name="Viewport3D_SnapScaleStep" xml:space="preserve">
+    <value>스케일 단계</value>
+  </data>
+  <data name="Viewport3D_FrameSelected" xml:space="preserve">
+    <value>선택 항목에 초점</value>
+  </data>
+  <data name="Viewport3D_Perspective" xml:space="preserve">
+    <value>원근</value>
+  </data>
+  <data name="Viewport3D_Orthographic" xml:space="preserve">
+    <value>직교</value>
+  </data>
+  <data name="Viewport3D_ToggleOrthographic" xml:space="preserve">
+    <value>직교 뷰 전환</value>
+  </data>
+  <data name="Viewport3D_ViewFront" xml:space="preserve">
+    <value>정면</value>
+  </data>
+  <data name="Viewport3D_ViewBack" xml:space="preserve">
+    <value>후면</value>
+  </data>
+  <data name="Viewport3D_ViewRight" xml:space="preserve">
+    <value>우측면</value>
+  </data>
+  <data name="Viewport3D_ViewLeft" xml:space="preserve">
+    <value>좌측면</value>
+  </data>
+  <data name="Viewport3D_ViewTop" xml:space="preserve">
+    <value>평면</value>
+  </data>
+  <data name="Viewport3D_ViewBottom" xml:space="preserve">
+    <value>저면</value>
+  </data>
+  <data name="Viewport3D_SelectedObjectsCount" xml:space="preserve">
+    <value>{0}개 개체</value>
+  </data>
+  <data name="Viewport3D_TransformHud" xml:space="preserve">
+    <value>3D 변환</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>강조 색상</value>
   </data>

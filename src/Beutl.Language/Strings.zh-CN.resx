@@ -5035,6 +5035,72 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>请将 Git LFS 升级到 3.5 或更高版本，以便安全清理缓存。</value>
   </data>
+  <data name="Gizmo_Space" xml:space="preserve">
+    <value>变换空间</value>
+  </data>
+  <data name="Gizmo_SpaceWorld" xml:space="preserve">
+    <value>世界</value>
+  </data>
+  <data name="Gizmo_SpaceLocal" xml:space="preserve">
+    <value>局部</value>
+  </data>
+  <data name="Gizmo_ToggleSpace" xml:space="preserve">
+    <value>切换世界 / 局部空间</value>
+  </data>
+  <data name="Viewport3D_Snap" xml:space="preserve">
+    <value>3D 吸附</value>
+  </data>
+  <data name="Viewport3D_ToggleSnap" xml:space="preserve">
+    <value>切换 3D 吸附</value>
+  </data>
+  <data name="Viewport3D_SnapSettings" xml:space="preserve">
+    <value>3D 吸附设置</value>
+  </data>
+  <data name="Viewport3D_SnapTranslateStep" xml:space="preserve">
+    <value>网格步长</value>
+  </data>
+  <data name="Viewport3D_SnapRotateStep" xml:space="preserve">
+    <value>角度步长 (°)</value>
+  </data>
+  <data name="Viewport3D_SnapScaleStep" xml:space="preserve">
+    <value>缩放步长</value>
+  </data>
+  <data name="Viewport3D_FrameSelected" xml:space="preserve">
+    <value>聚焦所选</value>
+  </data>
+  <data name="Viewport3D_Perspective" xml:space="preserve">
+    <value>透视</value>
+  </data>
+  <data name="Viewport3D_Orthographic" xml:space="preserve">
+    <value>正交</value>
+  </data>
+  <data name="Viewport3D_ToggleOrthographic" xml:space="preserve">
+    <value>切换正交视图</value>
+  </data>
+  <data name="Viewport3D_ViewFront" xml:space="preserve">
+    <value>前视图</value>
+  </data>
+  <data name="Viewport3D_ViewBack" xml:space="preserve">
+    <value>后视图</value>
+  </data>
+  <data name="Viewport3D_ViewRight" xml:space="preserve">
+    <value>右视图</value>
+  </data>
+  <data name="Viewport3D_ViewLeft" xml:space="preserve">
+    <value>左视图</value>
+  </data>
+  <data name="Viewport3D_ViewTop" xml:space="preserve">
+    <value>顶视图</value>
+  </data>
+  <data name="Viewport3D_ViewBottom" xml:space="preserve">
+    <value>底视图</value>
+  </data>
+  <data name="Viewport3D_SelectedObjectsCount" xml:space="preserve">
+    <value>{0} 个对象</value>
+  </data>
+  <data name="Viewport3D_TransformHud" xml:space="preserve">
+    <value>3D 变换</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>强调色</value>
   </data>
