@@ -54,7 +54,7 @@ Beutl.Utilities
   abstract
 [Beutl.Configuration]:EditorConfig
   sealed
-  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, DisplayPeakLuminance, EnablePointerLockInProperty, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview
+  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, DisplayPeakLuminance, EnablePointerLockInProperty, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
 [Beutl.Configuration]:ExtensionConfig
   sealed
   keys: DecoderPriority, EditorExtensions
@@ -2694,6 +2694,10 @@ dockLayout.renameDockLayout
 dockLayout.saveDockLayout
 editor.addMarker
 editor.compareFilterEffect
+editor.frameSelected3D
+editor.gizmoRotate
+editor.gizmoScale
+editor.gizmoTranslate
 editor.goToMarker
 editor.gotoTimecode
 editor.next
@@ -2718,12 +2722,21 @@ editor.shuttleBackwardFine
 editor.shuttleForward
 editor.shuttleForwardFine
 editor.shuttleStop
+editor.toggleGizmoSpace
 editor.toggleLoop
 editor.toggleMarker
 editor.toggleOnionSkin
 editor.togglePreviewCheckerboard
 editor.togglePreviewFrameOnly
 editor.togglePreviewGuides
+editor.toggleViewport3DOrtho
+editor.toggleViewport3DSnap
+editor.viewport3DBackView
+editor.viewport3DBottomView
+editor.viewport3DFrontView
+editor.viewport3DLeftView
+editor.viewport3DRightView
+editor.viewport3DTopView
 extensions.refresh
 graphEditor.cancel
 graphEditor.copy

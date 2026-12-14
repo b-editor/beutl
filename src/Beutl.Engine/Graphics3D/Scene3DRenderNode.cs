@@ -54,7 +54,10 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             return;
 
         Scene3D.Resource scene = sceneSnapshot.Resource;
-        Camera3D.Resource? camera = scene.Camera;
+        bool usePreviewOverride = context.Intent == RenderIntent.Preview
+            && !context.SuppressGizmos
+            && scene.PreviewCameraOverride is not null;
+        Camera3D.Resource? camera = usePreviewOverride ? scene.PreviewCameraOverride : scene.Camera;
         float width = scene.RenderWidth;
         float height = scene.RenderHeight;
         if (camera is null
@@ -65,6 +68,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         {
             return;
         }
+
+        if (usePreviewOverride)
+            context.DisableRenderCache();
 
         Rect bounds = new(0, 0, width, height);
         if (!context.Supports3DRendering)
@@ -118,11 +124,32 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         Light3D.Resource[] lights = scene.Lights.Where(static item => item.IsEnabled).ToArray();
         // The gizmo is camera mode's handle on the selected object, drawn for the editor. An export renders the
         // same scene while camera mode may still have something selected, and must not carry the handle.
-        Object3D.Resource? gizmoTarget = context.Intent == RenderIntent.Preview
-            && !context.SuppressGizmos && scene.GizmoTarget is { } targetId
-            ? FindObjectById(objects, targetId)
-            : null;
+        bool allowGizmo = context.Intent == RenderIntent.Preview && !context.SuppressGizmos;
+        Object3D.Resource[]? gizmoTargets = null;
+        Object3D.Resource? gizmoTarget = null;
+        if (allowGizmo)
+        {
+            if (scene.GizmoTargets is { Length: > 0 } targetIds)
+            {
+                var found = new List<Object3D.Resource>(targetIds.Length);
+                foreach (Guid id in targetIds)
+                {
+                    if (FindObjectById(objects, id) is { } match && !found.Contains(match))
+                        found.Add(match);
+                }
+
+                if (found.Count > 0)
+                    gizmoTargets = found.ToArray();
+            }
+
+            if (scene.GizmoTarget is { } targetId)
+                gizmoTarget = FindObjectById(objects, targetId);
+
+            gizmoTarget ??= gizmoTargets is { Length: > 0 } ? gizmoTargets[^1] : null;
+        }
+
         GizmoMode gizmoMode = gizmoTarget is null ? GizmoMode.None : scene.GizmoMode;
+        GizmoSpace gizmoSpace = scene.GizmoSpace;
         Skybox3D.Resource? skybox = scene.Skybox is { IsEnabled: true, Opacity: > 0 } activeSkybox
             && activeSkybox.HasContent
             ? activeSkybox
@@ -156,6 +183,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             scene.AntiAliasing,
             gizmoTarget,
             gizmoMode,
+            gizmoSpace,
+            gizmoTargets,
             textureBindings,
             depthMetadata,
             separateGizmo);
@@ -342,6 +371,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         AntiAliasingMode AntiAliasing,
         Object3D.Resource? GizmoTarget,
         GizmoMode GizmoMode,
+        GizmoSpace GizmoSpace,
+        Object3D.Resource[]? GizmoTargets,
         SceneTextureBinding[] TextureBindings,
         SceneDepthMetadata DepthMetadata,
         bool SeparateGizmoOverlay);
@@ -508,7 +539,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             snapshot.GizmoMode,
             snapshot.Skybox,
             exportDepth: exportDepth,
-            separateGizmoOverlay: snapshot.SeparateGizmoOverlay);
+            separateGizmoOverlay: snapshot.SeparateGizmoOverlay,
+            gizmoSpace: snapshot.GizmoSpace,
+            gizmoTargets: snapshot.GizmoTargets);
 
         using SKSurface? surface = renderer.CreateSkiaSurface();
         if (surface is null)

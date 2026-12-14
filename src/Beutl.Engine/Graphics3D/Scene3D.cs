@@ -24,6 +24,9 @@ public partial class Scene3D : Drawable, IFlowInputOperator
         ScanProperties<Scene3D>();
         HideProperty(GizmoMode);
         HideProperty(GizmoTarget);
+        HideProperty(GizmoTargets);
+        HideProperty(GizmoSpace);
+        HideProperty(PreviewCameraOverride);
         Camera.Value = new PerspectiveCamera();
     }
 
@@ -116,6 +119,33 @@ public partial class Scene3D : Drawable, IFlowInputOperator
     [NotAutoSerialized]
     [NotTracked]
     public IExpressionProperty<GizmoMode> GizmoMode { get; } = Property.CreateExpression(Gizmo.GizmoMode.None);
+
+    /// <summary>
+    /// Gets all selected object IDs for multi-select gizmo visualization.
+    /// </summary>
+    /// <remarks>Editor state, like <see cref="GizmoTarget"/>.</remarks>
+    [NotAutoSerialized]
+    [NotTracked]
+    public IExpressionProperty<Guid[]?> GizmoTargets { get; } = Property.CreateExpression<Guid[]?>();
+
+    /// <summary>
+    /// Gets the coordinate space used for gizmo visualization and manipulation.
+    /// </summary>
+    /// <remarks>Editor state, like <see cref="GizmoTarget"/>.</remarks>
+    [NotAutoSerialized]
+    [NotTracked]
+    public IExpressionProperty<GizmoSpace> GizmoSpace { get; } = Property.CreateExpression(Gizmo.GizmoSpace.World);
+
+    /// <summary>
+    /// Gets an optional preview-only camera override (for example, an orthographic viewport camera).
+    /// </summary>
+    /// <remarks>
+    /// Editor state, like <see cref="GizmoTarget"/>: it is never saved, never recorded in history, and
+    /// only applied when rendering a preview, never during delivery/export.
+    /// </remarks>
+    [NotAutoSerialized]
+    [NotTracked]
+    public IExpressionProperty<Camera3D?> PreviewCameraOverride { get; } = Property.CreateExpression<Camera3D?>();
 
     public partial class Resource
     {

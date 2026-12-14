@@ -5034,4 +5034,70 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Обновите Git LFS до версии 3.5 или новее, чтобы безопасно очистить его кэш.</value>
   </data>
+  <data name="Gizmo_Space" xml:space="preserve">
+    <value>Пространство преобразования</value>
+  </data>
+  <data name="Gizmo_SpaceWorld" xml:space="preserve">
+    <value>Мировое</value>
+  </data>
+  <data name="Gizmo_SpaceLocal" xml:space="preserve">
+    <value>Локальное</value>
+  </data>
+  <data name="Gizmo_ToggleSpace" xml:space="preserve">
+    <value>Переключить мировое / локальное пространство</value>
+  </data>
+  <data name="Viewport3D_Snap" xml:space="preserve">
+    <value>3D-привязка</value>
+  </data>
+  <data name="Viewport3D_ToggleSnap" xml:space="preserve">
+    <value>Переключить 3D-привязку</value>
+  </data>
+  <data name="Viewport3D_SnapSettings" xml:space="preserve">
+    <value>Настройки 3D-привязки</value>
+  </data>
+  <data name="Viewport3D_SnapTranslateStep" xml:space="preserve">
+    <value>Шаг сетки</value>
+  </data>
+  <data name="Viewport3D_SnapRotateStep" xml:space="preserve">
+    <value>Шаг угла (°)</value>
+  </data>
+  <data name="Viewport3D_SnapScaleStep" xml:space="preserve">
+    <value>Шаг масштаба</value>
+  </data>
+  <data name="Viewport3D_FrameSelected" xml:space="preserve">
+    <value>Фокус на выбранном</value>
+  </data>
+  <data name="Viewport3D_Perspective" xml:space="preserve">
+    <value>Перспектива</value>
+  </data>
+  <data name="Viewport3D_Orthographic" xml:space="preserve">
+    <value>Ортография</value>
+  </data>
+  <data name="Viewport3D_ToggleOrthographic" xml:space="preserve">
+    <value>Переключить ортографический вид</value>
+  </data>
+  <data name="Viewport3D_ViewFront" xml:space="preserve">
+    <value>Спереди</value>
+  </data>
+  <data name="Viewport3D_ViewBack" xml:space="preserve">
+    <value>Сзади</value>
+  </data>
+  <data name="Viewport3D_ViewRight" xml:space="preserve">
+    <value>Справа</value>
+  </data>
+  <data name="Viewport3D_ViewLeft" xml:space="preserve">
+    <value>Слева</value>
+  </data>
+  <data name="Viewport3D_ViewTop" xml:space="preserve">
+    <value>Сверху</value>
+  </data>
+  <data name="Viewport3D_ViewBottom" xml:space="preserve">
+    <value>Снизу</value>
+  </data>
+  <data name="Viewport3D_SelectedObjectsCount" xml:space="preserve">
+    <value>{0} объектов</value>
+  </data>
+  <data name="Viewport3D_TransformHud" xml:space="preserve">
+    <value>3D-трансформация</value>
+  </data>
 </root>

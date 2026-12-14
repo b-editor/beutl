@@ -5034,4 +5034,70 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Aggiornare Git LFS alla versione 3.5 o successiva per pulire la cache in sicurezza.</value>
   </data>
+  <data name="Gizmo_Space" xml:space="preserve">
+    <value>Spazio di trasformazione</value>
+  </data>
+  <data name="Gizmo_SpaceWorld" xml:space="preserve">
+    <value>Mondo</value>
+  </data>
+  <data name="Gizmo_SpaceLocal" xml:space="preserve">
+    <value>Locale</value>
+  </data>
+  <data name="Gizmo_ToggleSpace" xml:space="preserve">
+    <value>Cambia spazio Mondo / Locale</value>
+  </data>
+  <data name="Viewport3D_Snap" xml:space="preserve">
+    <value>Aggancio 3D</value>
+  </data>
+  <data name="Viewport3D_ToggleSnap" xml:space="preserve">
+    <value>Attiva/disattiva aggancio 3D</value>
+  </data>
+  <data name="Viewport3D_SnapSettings" xml:space="preserve">
+    <value>Impostazioni aggancio 3D</value>
+  </data>
+  <data name="Viewport3D_SnapTranslateStep" xml:space="preserve">
+    <value>Passo griglia</value>
+  </data>
+  <data name="Viewport3D_SnapRotateStep" xml:space="preserve">
+    <value>Passo angolo (°)</value>
+  </data>
+  <data name="Viewport3D_SnapScaleStep" xml:space="preserve">
+    <value>Passo scala</value>
+  </data>
+  <data name="Viewport3D_FrameSelected" xml:space="preserve">
+    <value>Inquadra selezione</value>
+  </data>
+  <data name="Viewport3D_Perspective" xml:space="preserve">
+    <value>Prospettica</value>
+  </data>
+  <data name="Viewport3D_Orthographic" xml:space="preserve">
+    <value>Ortografica</value>
+  </data>
+  <data name="Viewport3D_ToggleOrthographic" xml:space="preserve">
+    <value>Attiva/disattiva vista ortografica</value>
+  </data>
+  <data name="Viewport3D_ViewFront" xml:space="preserve">
+    <value>Fronte</value>
+  </data>
+  <data name="Viewport3D_ViewBack" xml:space="preserve">
+    <value>Retro</value>
+  </data>
+  <data name="Viewport3D_ViewRight" xml:space="preserve">
+    <value>Destra</value>
+  </data>
+  <data name="Viewport3D_ViewLeft" xml:space="preserve">
+    <value>Sinistra</value>
+  </data>
+  <data name="Viewport3D_ViewTop" xml:space="preserve">
+    <value>Alto</value>
+  </data>
+  <data name="Viewport3D_ViewBottom" xml:space="preserve">
+    <value>Basso</value>
+  </data>
+  <data name="Viewport3D_SelectedObjectsCount" xml:space="preserve">
+    <value>{0} oggetti</value>
+  </data>
+  <data name="Viewport3D_TransformHud" xml:space="preserve">
+    <value>Trasformazione 3D</value>
+  </data>
 </root>

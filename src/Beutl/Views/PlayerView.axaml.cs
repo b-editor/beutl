@@ -94,6 +94,7 @@ public partial class PlayerView : UserControl
         ConfigurePreviewToolButton(handToolButton, PreviewTool.Hand, SceneEditorExtension.SelectPreviewHandToolCommandId);
         ConfigurePreviewToolButton(cropToolButton, PreviewTool.Crop, SceneEditorExtension.SelectPreviewCropToolCommandId);
         ConfigurePreviewToolButton(cameraToolButton, PreviewTool.Camera3D, SceneEditorExtension.SelectPreviewCameraToolCommandId);
+        SetupCamera3DControls();
         ShowShortcutInToolTip(guidesToggle, "editor.togglePreviewGuides");
         ShowShortcutInToolTip(onionSkinToggle, "editor.toggleOnionSkin");
         ShowShortcutInToolTip(checkerboardToggle, "editor.togglePreviewCheckerboard");
@@ -111,6 +112,14 @@ public partial class PlayerView : UserControl
     internal bool CanUsePreviewToolShortcut(Visual source)
         => !IsFrameOnlyView
             && _mouseState is null
+            && _temporaryHandPlayer is null
+            && !source.GetSelfAndVisualAncestors().Any(visual => visual == pathEditorView || visual == pathToolsHost);
+
+    // Camera3D shortcuts stay scoped to the preview while not flying with right-mouse WASD/QE.
+    internal bool CanUseCamera3DShortcut(Visual source)
+        => !IsFrameOnlyView
+            && DataContext is PlayerViewModel { IsCameraMode.Value: true }
+            && _mouseState is not MouseControl3DCamera { IsRightMouseFlying: true }
             && _temporaryHandPlayer is null
             && !source.GetSelfAndVisualAncestors().Any(visual => visual == pathEditorView || visual == pathToolsHost);
 
@@ -333,6 +342,7 @@ public partial class PlayerView : UserControl
 
         if (DataContext is PlayerViewModel vm)
         {
+            SubscribeCamera3DControls(vm);
             vm.PreviewInvalidated += Player_PreviewInvalidated;
             Disposable.Create(vm, x => x.PreviewInvalidated -= Player_PreviewInvalidated)
                 .DisposeWith(_disposables);

@@ -5034,4 +5034,70 @@ indirilen medya burada görünür.</value>
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>Önbelleğini güvenle temizlemek için Git LFS'yi 3.5 veya daha yeni bir sürüme güncelleyin.</value>
   </data>
+  <data name="Gizmo_Space" xml:space="preserve">
+    <value>Dönüşüm uzayı</value>
+  </data>
+  <data name="Gizmo_SpaceWorld" xml:space="preserve">
+    <value>Dünya</value>
+  </data>
+  <data name="Gizmo_SpaceLocal" xml:space="preserve">
+    <value>Yerel</value>
+  </data>
+  <data name="Gizmo_ToggleSpace" xml:space="preserve">
+    <value>Dünya / Yerel uzayı değiştir</value>
+  </data>
+  <data name="Viewport3D_Snap" xml:space="preserve">
+    <value>3B yakalama</value>
+  </data>
+  <data name="Viewport3D_ToggleSnap" xml:space="preserve">
+    <value>3B yakalamayı aç/kapat</value>
+  </data>
+  <data name="Viewport3D_SnapSettings" xml:space="preserve">
+    <value>3B yakalama ayarları</value>
+  </data>
+  <data name="Viewport3D_SnapTranslateStep" xml:space="preserve">
+    <value>Izgara adımı</value>
+  </data>
+  <data name="Viewport3D_SnapRotateStep" xml:space="preserve">
+    <value>Açı adımı (°)</value>
+  </data>
+  <data name="Viewport3D_SnapScaleStep" xml:space="preserve">
+    <value>Ölçek adımı</value>
+  </data>
+  <data name="Viewport3D_FrameSelected" xml:space="preserve">
+    <value>Seçileni odakla</value>
+  </data>
+  <data name="Viewport3D_Perspective" xml:space="preserve">
+    <value>Perspektif</value>
+  </data>
+  <data name="Viewport3D_Orthographic" xml:space="preserve">
+    <value>Ortografik</value>
+  </data>
+  <data name="Viewport3D_ToggleOrthographic" xml:space="preserve">
+    <value>Ortografik görünümü aç/kapat</value>
+  </data>
+  <data name="Viewport3D_ViewFront" xml:space="preserve">
+    <value>Ön</value>
+  </data>
+  <data name="Viewport3D_ViewBack" xml:space="preserve">
+    <value>Arka</value>
+  </data>
+  <data name="Viewport3D_ViewRight" xml:space="preserve">
+    <value>Sağ</value>
+  </data>
+  <data name="Viewport3D_ViewLeft" xml:space="preserve">
+    <value>Sol</value>
+  </data>
+  <data name="Viewport3D_ViewTop" xml:space="preserve">
+    <value>Üst</value>
+  </data>
+  <data name="Viewport3D_ViewBottom" xml:space="preserve">
+    <value>Alt</value>
+  </data>
+  <data name="Viewport3D_SelectedObjectsCount" xml:space="preserve">
+    <value>{0} nesne</value>
+  </data>
+  <data name="Viewport3D_TransformHud" xml:space="preserve">
+    <value>3B dönüşüm</value>
+  </data>
 </root>

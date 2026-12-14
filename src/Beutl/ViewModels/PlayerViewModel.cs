@@ -282,6 +282,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             .DisposeWith(_disposables);
 
         EditorConfig editorConfig = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        InitializeCamera3D(editorConfig);
 
         IsPreviewGuideEnabled = SettingBinding.Bind(editorConfig.IsPreviewGuideEnabled, _disposables);
         IsOnionSkinEnabled = SettingBinding.Bind(editorConfig.IsOnionSkinEnabled, _disposables);
@@ -321,19 +322,24 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     private void ClearAllGizmoTargets()
     {
-        if (Scene == null) return;
-
-        foreach (var element in Scene.Children)
+        if (Scene != null)
         {
-            foreach (var obj in element.Objects)
+            foreach (var element in Scene.Children)
             {
-                if (obj is Graphics3D.Scene3D scene3D)
+                foreach (var obj in element.Objects)
                 {
-                    scene3D.GizmoTarget.Value = null;
-                    scene3D.GizmoMode.Value = GizmoMode.None;
+                    if (obj is Graphics3D.Scene3D scene3D)
+                    {
+                        scene3D.GizmoTarget.Value = null;
+                        scene3D.GizmoTargets.Value = null;
+                        scene3D.GizmoMode.Value = GizmoMode.None;
+                        scene3D.PreviewCameraOverride.Value = null;
+                    }
                 }
             }
         }
+
+        ClearAllCamera3DEditorState();
     }
 
     private void UpdateAllGizmoModes(GizmoMode mode)
@@ -402,6 +408,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     private bool IsEditAffectingPreview(IReadOnlyList<TimeRange> affectedRange)
     {
         EditorConfig editorConfig = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        InitializeCamera3D(editorConfig);
         Scene? scene = Scene;
         // A comparison shows no onion skin, so edits confined to its sample frames do not change the preview.
         bool onionSkinEnabled = editorConfig.IsOnionSkinEnabled.Value && !IsPlaying.Value && scene is not null

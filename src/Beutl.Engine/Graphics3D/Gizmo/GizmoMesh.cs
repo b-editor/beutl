@@ -71,6 +71,7 @@ internal static class GizmoMesh
     public static readonly Vector3 YZPlaneColor = XAxisColor;
     public static readonly Vector3 ZXPlaneColor = YAxisColor;
     public static readonly Vector3 CenterColor = new(0.9f, 0.9f, 0.9f); // White/Gray for center
+    public static readonly Vector3 SelectionMarkerColor = new(1f, 0.78f, 0.2f); // Warm amber for multi-select markers
 
     // Gizmo dimensions (the lengths shared with GizmoHitTester are in GizmoDimensions)
     private const float ArrowShaftRadius = 0.02f;
@@ -159,6 +160,32 @@ internal static class GizmoMesh
 
         vertices = vertexList.ToArray();
         indices = indexList.ToArray();
+    }
+
+    /// <summary>
+    /// Creates a small diamond marker placed at each selected object's origin during multi-select.
+    /// </summary>
+    public static void CreateSelectionMarker(out GizmoVertex[] vertices, out uint[] indices)
+    {
+        const float r = 0.085f;
+        vertices =
+        [
+            new(new Vector3(0, r, 0), SelectionMarkerColor),
+            new(new Vector3(r, 0, 0), SelectionMarkerColor),
+            new(new Vector3(0, 0, r), SelectionMarkerColor),
+            new(new Vector3(-r, 0, 0), SelectionMarkerColor),
+            new(new Vector3(0, 0, -r), SelectionMarkerColor),
+            new(new Vector3(0, -r, 0), SelectionMarkerColor),
+        ];
+
+        indices =
+        [
+            0, 1, 2,  0, 2, 3,  0, 3, 4,  0, 4, 1,
+            5, 2, 1,  5, 3, 2,  5, 4, 3,  5, 1, 4,
+            // Back faces so the marker renders regardless of cull winding
+            0, 2, 1,  0, 3, 2,  0, 4, 3,  0, 1, 4,
+            5, 1, 2,  5, 2, 3,  5, 3, 4,  5, 4, 1,
+        ];
     }
 
     private static void CreateArrow(Vector3 origin, Vector3 direction, Vector3 color, List<GizmoVertex> vertices, List<uint> indices)

@@ -143,4 +143,15 @@ public interface IRenderer3D : IDisposable
     /// <param name="gizmoMode">The current gizmo mode.</param>
     /// <returns>The gizmo axis that was hit, or None if no axis was hit.</returns>
     GizmoAxis GizmoHitTest(Point screenPoint, Object3D.Resource? gizmoTarget, GizmoMode gizmoMode);
+
+    /// <summary>
+    /// Performs a gizmo hit test at an explicit world pivot and orientation in the requested coordinate space.
+    /// </summary>
+    GizmoAxis GizmoHitTest(
+        Point screenPoint,
+        System.Numerics.Vector3 gizmoPosition,
+        System.Numerics.Quaternion gizmoOrientation,
+        GizmoMode gizmoMode,
+        GizmoSpace gizmoSpace)
+        => GizmoAxis.None;
 }

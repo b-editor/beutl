@@ -5030,4 +5030,70 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_PruneLocalLfsUpgrade" xml:space="preserve">
     <value>安全にキャッシュを整理するには、Git LFS を 3.5 以降に更新してください。</value>
   </data>
+  <data name="Gizmo_Space" xml:space="preserve">
+    <value>変換空間</value>
+  </data>
+  <data name="Gizmo_SpaceWorld" xml:space="preserve">
+    <value>ワールド</value>
+  </data>
+  <data name="Gizmo_SpaceLocal" xml:space="preserve">
+    <value>ローカル</value>
+  </data>
+  <data name="Gizmo_ToggleSpace" xml:space="preserve">
+    <value>ワールド / ローカル空間を切り替え</value>
+  </data>
+  <data name="Viewport3D_Snap" xml:space="preserve">
+    <value>3D スナップ</value>
+  </data>
+  <data name="Viewport3D_ToggleSnap" xml:space="preserve">
+    <value>3D スナップを切り替え</value>
+  </data>
+  <data name="Viewport3D_SnapSettings" xml:space="preserve">
+    <value>3D スナップ設定</value>
+  </data>
+  <data name="Viewport3D_SnapTranslateStep" xml:space="preserve">
+    <value>グリッド間隔</value>
+  </data>
+  <data name="Viewport3D_SnapRotateStep" xml:space="preserve">
+    <value>角度ステップ (°)</value>
+  </data>
+  <data name="Viewport3D_SnapScaleStep" xml:space="preserve">
+    <value>スケールステップ</value>
+  </data>
+  <data name="Viewport3D_FrameSelected" xml:space="preserve">
+    <value>選択対象にフォーカス</value>
+  </data>
+  <data name="Viewport3D_Perspective" xml:space="preserve">
+    <value>透視投影</value>
+  </data>
+  <data name="Viewport3D_Orthographic" xml:space="preserve">
+    <value>平行投影</value>
+  </data>
+  <data name="Viewport3D_ToggleOrthographic" xml:space="preserve">
+    <value>平行投影ビューを切り替え</value>
+  </data>
+  <data name="Viewport3D_ViewFront" xml:space="preserve">
+    <value>正面</value>
+  </data>
+  <data name="Viewport3D_ViewBack" xml:space="preserve">
+    <value>背面</value>
+  </data>
+  <data name="Viewport3D_ViewRight" xml:space="preserve">
+    <value>右側面</value>
+  </data>
+  <data name="Viewport3D_ViewLeft" xml:space="preserve">
+    <value>左側面</value>
+  </data>
+  <data name="Viewport3D_ViewTop" xml:space="preserve">
+    <value>上面</value>
+  </data>
+  <data name="Viewport3D_ViewBottom" xml:space="preserve">
+    <value>下面</value>
+  </data>
+  <data name="Viewport3D_SelectedObjectsCount" xml:space="preserve">
+    <value>{0} 個のオブジェクト</value>
+  </data>
+  <data name="Viewport3D_TransformHud" xml:space="preserve">
+    <value>3D トランスフォーム</value>
+  </data>
 </root>
