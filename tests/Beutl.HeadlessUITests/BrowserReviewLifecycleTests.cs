@@ -66,7 +66,6 @@ public class BrowserReviewLifecycleTests
     [TestCase("file:///tmp/media.html", true)]
     [TestCase("data:text/html,hello", false)]
     [TestCase("data:text/html,hello", true)]
-    [TestCase("blob:https://safe.example/object", true)]
     [TestCase("custom:open", false)]
     [TestCase("custom:open", true)]
     public void UnsupportedNativeNavigationIsCanceled(string address, bool includesSubframes)
@@ -82,6 +81,38 @@ public class BrowserReviewLifecycleTests
         Assert.That(vm.CurrentUri, Is.EqualTo(safe));
         Assert.That(vm.IsLoading.Value, Is.EqualTo(includesSubframes));
         if (includesSubframes) Assert.That(vm.ErrorMessage.Value, Is.Null);
+    }
+
+    [AvaloniaTest]
+    [TestCase("blob:https://safe.example/object", true, true)]
+    [TestCase("blob:null/generated", false, true)]
+    [TestCase("blob:https://safe.example/object", true, false)]
+    public void GeneratedBlobNavigationIsLeftToWebKitOnLinux(
+        string address, bool includesSubframes, bool adoptionHook)
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
+        var safe = new Uri("https://safe.example/");
+        using var vm = new WebBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, safe);
+        using var view = new WebBrowserTabView(uri => new NativeWebView { Source = uri }, () => (true, null, false),
+            navigationStartedIncludesSubframes: includesSubframes,
+            generatedDownloadAdoption: adoptionHook);
+        view.DataContext = vm;
+        vm.SetWebViewUnavailable("prior error", false);
+        string? priorError = vm.ErrorMessage.Value;
+        var request = new WebViewNavigationStartingEventArgs { Request = new Uri(address) };
+
+        view.OnNavigationStarted(null, request);
+
+        bool leftUndecided = includesSubframes && adoptionHook;
+        Assert.Multiple(() =>
+        {
+            // WebKit turns the undecided policy decision into a download only when the Linux handler
+            // can adopt it; otherwise WebKit would save the file outside the app's download flow.
+            Assert.That(request.Cancel, Is.EqualTo(!leftUndecided));
+            Assert.That(vm.CurrentUri, Is.EqualTo(safe));
+        });
+        // A canceled or undecided blob decision must not clear an error the tab already showed.
+        if (leftUndecided) Assert.That(vm.ErrorMessage.Value, Is.EqualTo(priorError));
     }
 
     [AvaloniaTest]

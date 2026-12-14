@@ -57,6 +57,10 @@ internal sealed partial class LinuxBrowserDownloadHandler : IDisposable
         return handler;
     }
 
+    // WPE installs no download-started hook, so it cannot adopt a generated download; leaving a
+    // blob: policy decision undecided there would let WebKit save the file outside the app's flow.
+    internal bool CanAdoptGeneratedDownloads => !_disposed && !_api.IsWpe && _api.DownloadHookInstalled;
+
     internal Task InstallAsync() => OnGlibAsync(() =>
     {
         if (_disposed) return;
@@ -167,6 +171,7 @@ internal sealed partial class LinuxBrowserDownloadHandler : IDisposable
         internal static readonly Lazy<Api?> Gtk = new(() => Create(wpe: false));
         internal static readonly Lazy<Api?> Wpe = new(() => Create(wpe: true));
         internal bool IsWpe { get; }
+        internal bool DownloadHookInstalled => _downloadHookInstalled;
         private bool _policyHookInstalled, _downloadHookInstalled, _createHookInstalled;
 
         private static Api? Create(bool wpe)

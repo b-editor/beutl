@@ -75,6 +75,14 @@ internal partial class WebBrowserTabView
         // <iframe srcdoc="..."> arrives as about:srcdoc. Allow it when subframes share this
         // callback, and leave top-level navigation and download state untouched.
         if (_navigationStartedIncludesSubframes && request == SrcdocPage) return;
+        // A page script's blob: link reaches WebKit's policy decision, which the GTK adapter
+        // forwards to webkit_policy_decision_ignore when canceled. Leaving it undecided lets WebKit
+        // turn a download link into a download that LinuxBrowserDownloadHandler adopts, but only
+        // when that handler's adoption hook is installed. data: stays canceled: a page can
+        // otherwise show a data:text/html document in the tab.
+        if (OperatingSystem.IsLinux() && _navigationStartedIncludesSubframes
+            && _generatedDownloadAdoption == true
+            && string.Equals(request?.Scheme, "blob", StringComparison.OrdinalIgnoreCase)) return;
         if (request is { } unsupportedRequest && unsupportedRequest != WebBrowserTabViewModel.BlankPage
             && !BrowserMediaDownload.IsHttpUri(unsupportedRequest))
         {
@@ -158,6 +166,8 @@ internal partial class WebBrowserTabView
         if (sender is NativeWebView webView && !ReferenceEquals(webView, _webView)) return;
         // Avalonia drops the navigation ID; the Windows handler filters superseded completions.
         if (_nativeBrowserHandler is WindowsBrowserDownloadHandler { HandlesNavigation: true }) return;
+        // A blob: URL shown as a document, or one whose navigation failed, still completes here so
+        // the tab's address, history and page tools follow what WebKit actually did.
         CompleteNavigation(e.Request, e.IsSuccess);
     }
 
