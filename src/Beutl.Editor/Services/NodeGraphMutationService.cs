@@ -15,7 +15,8 @@ internal enum NodeConnectionRejection
     WouldCloseCycle,
     NotDynamicPortNode,
     WrongSide,
-    NoPortType
+    NoPortType,
+    IncompatibleType
 }
 
 internal sealed class NodeGraphMutationService : INodeGraphMutationService
@@ -334,6 +335,10 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
 
         NodeConnectionRejection rejection = CheckInput(input);
         if (rejection != NodeConnectionRejection.None) return rejection;
+
+        // An output without a type is not checked; its values are known only at run time.
+        if (output.AssociatedType is { } outputType && !input.CanReceive(outputType))
+            return NodeConnectionRejection.IncompatibleType;
 
         return WouldCloseCycle(graph, input, output)
             ? NodeConnectionRejection.WouldCloseCycle

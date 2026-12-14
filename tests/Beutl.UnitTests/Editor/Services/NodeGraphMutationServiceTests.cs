@@ -282,6 +282,71 @@ public class NodeGraphMutationServiceTests
     }
 
     [Test]
+    public void TryConnect_AnOutputTheInputCannotConvert_IsRefused()
+    {
+        var source = new TypedPortsNode();
+        var target = new TypedPortsNode();
+        _graph.Nodes.AddRange([source, target]);
+        _history.Commit("Seed");
+        int beforeUndo = _history.UndoCount;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(NodeGraphMutationService.CheckConnect(_graph, source.ColorOutput, target.FloatInput, out _, out _),
+                Is.EqualTo(NodeConnectionRejection.IncompatibleType));
+            Assert.That(_service.CanConnect(_graph, source, source.ColorOutput, target, target.FloatInput), Is.False);
+            Assert.That(_service.CanConnect(_graph, target, target.FloatInput, source, source.ColorOutput), Is.False, "Either way round");
+            Assert.That(_service.TryConnect(_graph, source, source.ColorOutput, target, target.FloatInput),
+                Is.EqualTo(NodeConnectOutcome.None));
+            Assert.That(_graph.AllConnections, Is.Empty);
+            Assert.That(_history.UndoCount, Is.EqualTo(beforeUndo));
+        });
+    }
+
+    [Test]
+    public void TryConnect_AnOutputTheInputMayConvert_IsAccepted()
+    {
+        var source = new TypedPortsNode();
+        var target = new TypedPortsNode();
+        _graph.Nodes.AddRange([source, target]);
+
+        Assert.Multiple(() =>
+        {
+            // A string becomes a point when it parses, which only evaluation can tell.
+            Assert.That(_service.TryConnect(_graph, source, source.StringOutput, target, target.PointInput),
+                Is.EqualTo(NodeConnectOutcome.Connected));
+            Assert.That(_service.TryConnect(_graph, source, source.FloatOutput, target, target.FloatInput),
+                Is.EqualTo(NodeConnectOutcome.Connected));
+            Assert.That(_service.CanConnect(_graph, source, source.ObjectOutput, target, target.ColorInput), Is.True,
+                "An object output gives its type only at evaluation.");
+            Assert.That(_graph.AllConnections, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void RewireListSlot_ToAnOutputTheListCannotCollect_KeepsTheConnection()
+    {
+        var source = new TypedPortsNode();
+        var target = new TypedPortsNode();
+        _graph.Nodes.AddRange([source, target]);
+        Assert.That(_service.TryConnect(_graph, source, source.FloatOutput, target, target.FloatList),
+            Is.EqualTo(NodeConnectOutcome.Connected));
+        Connection connection = _graph.AllConnections.Single();
+        int beforeUndo = _history.UndoCount;
+
+        bool rewired = _service.RewireListSlot(_graph, connection, source, source.ColorOutput);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rewired, Is.False);
+            Assert.That(_graph.AllConnections, Is.EqualTo(new[] { connection }));
+            Assert.That(connection.Output.Value.Value, Is.SameAs(source.FloatOutput));
+            Assert.That(target.FloatList.Connections.Select(c => c.Value), Is.EqualTo(new[] { connection }));
+            Assert.That(_history.UndoCount, Is.EqualTo(beforeUndo));
+        });
+    }
+
+    [Test]
     public void CanConnect_WithAnUndecidedPort_AnswersWhatTryConnectDoes()
     {
         var input = new GroupInput();
@@ -825,4 +890,35 @@ internal sealed partial class RecordingGroupInput : GroupInput
         AddPortCalls++;
         return base.AddNodePort(port, out connection);
     }
+}
+
+internal sealed partial class TypedPortsNode : GraphNode
+{
+    public TypedPortsNode()
+    {
+        ColorOutput = AddOutput<Color>("ColorOutput");
+        StringOutput = AddOutput<string>("StringOutput");
+        FloatOutput = AddOutput<float>("FloatOutput");
+        ObjectOutput = AddOutput<object>("ObjectOutput");
+        FloatInput = AddInput<float>("FloatInput");
+        PointInput = AddInput<Beutl.Graphics.Point>("PointInput");
+        ColorInput = AddInput<Color>("ColorInput");
+        FloatList = AddListInput<float>("FloatList");
+    }
+
+    public OutputPort<Color> ColorOutput { get; }
+
+    public OutputPort<string> StringOutput { get; }
+
+    public OutputPort<float> FloatOutput { get; }
+
+    public OutputPort<object> ObjectOutput { get; }
+
+    public InputPort<float> FloatInput { get; }
+
+    public InputPort<Beutl.Graphics.Point> PointInput { get; }
+
+    public InputPort<Color> ColorInput { get; }
+
+    public ListInputPort<float> FloatList { get; }
 }

@@ -266,6 +266,9 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
                 NodeConnectionRejection.WouldCloseCycle => ReconcileException.Rejected(
                     $"Connecting '{Describe(output)}' to '{Describe(input)}' would close a cycle.",
                     hint: "A graph runs its nodes in the order its connections give. To feed a result back, use a ShaderRepeatNode or ShaderReplayNode."),
+                NodeConnectionRejection.IncompatibleType => ReconcileException.Rejected(
+                    $"{NodeGraphMembers.FormatType(NodeGraphMembers.ValueTypeOf(output!))} from '{Describe(output)}' does not convert to {NodeGraphMembers.FormatType(NodeGraphMembers.ValueTypeOf(input!))} of '{Describe(input)}'.",
+                    hint: "Connect an output whose type the input converts from, or put a node that converts the value in between."),
                 _ => throw new InvalidOperationException($"Unexpected connection rejection: {rejection}.")
             };
         }

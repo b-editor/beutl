@@ -238,18 +238,19 @@ public sealed class EditNodeGraphTests
     public void A_value_of_another_type_on_the_wire_is_refused()
     {
         using var scene = new NodeGraphTestScene();
+        string before = scene.Capture();
         NodeGraphOperation[] operations = [.. OnePass(TintCode), Add("time", "TimeNode"), Connect("time.Time", "pass.In.params.tint")];
 
         ToolResult<EditNodeGraphResponse> result = scene.Edit(operations);
 
-        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        NodeGraphDiagnostic error = result.Value!.Diagnostics.Single(d => d.Connection is not null);
+        // The input converts no float, so the connection is refused before the graph runs.
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value.Applied, Is.False);
-            Assert.That(error.Connection, Is.EqualTo("time.Time -> pass.In.params.tint"));
-            Assert.That(error.Message, Does.Contain("float").And.Contain("Vector4"));
-            Assert.That(scene.Graph.Nodes, Is.Empty);
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(result.Error?.Message, Does.StartWith($"operations[{operations.Length - 1}]")
+                .And.Contain("float").And.Contain("Vector4").And.Contain("does not convert"));
+            Assert.That(scene.Capture(), Is.EqualTo(before));
         });
     }
 

@@ -16,6 +16,13 @@ public class InputPort<T> : NodePort<T>, IInputPort
         return Connection.GetObservable();
     }
 
+    // The value comes through CreateItemValue, so the default receivers decide what can arrive.
+    public virtual bool CanReceive(Type outputType)
+    {
+        ArgumentNullException.ThrowIfNull(outputType);
+        return ItemValueHelper.CanReceive(typeof(T), outputType);
+    }
+
     private protected virtual void OnConnectionChanged()
     {
         RaiseTopologyChanged();

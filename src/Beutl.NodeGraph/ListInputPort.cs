@@ -25,6 +25,13 @@ public class ListInputPort<T> : NodePort<T>, IListInputPort
     [NotAutoSerialized]
     public IListProperty<Reference<Connection>> Connections { get; } = new ListProperty<Reference<Connection>> { AffectsRender = false };
 
+    // A list collects the outputs' values as they are, without the receivers a single input has.
+    public virtual bool CanReceive(Type outputType)
+    {
+        ArgumentNullException.ThrowIfNull(outputType);
+        return ItemValueHelper.CanReceiveInList(typeof(T), outputType);
+    }
+
     public override void NotifyConnected(Connection connection)
     {
         base.NotifyConnected(connection);
