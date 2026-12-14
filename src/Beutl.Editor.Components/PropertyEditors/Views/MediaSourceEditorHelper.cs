@@ -33,10 +33,10 @@ internal static class MediaSourceEditorHelper
     public static void MatchElementToOriginalDuration(PropertyEditorViewModel vm)
     {
         // While the element property tab edits several elements, its editors edit a copy that lies on no timeline, and
-        // the new media reached each selected element instead.
+        // the new media reached the selected elements instead: each of them, or only one for a node graph's input.
         if (vm.GetService<MultiElementEditSession>() is { } session)
         {
-            MatchElementsToOriginalDuration(vm, session.Elements);
+            MatchElementsToOriginalDuration(vm, session.ReachedByLastValueEdit);
             return;
         }
 

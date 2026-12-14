@@ -57,6 +57,10 @@ public sealed class MultiElementEditSession : IDisposable
     // The selected elements, the one shown first when it can be edited.
     public IReadOnlyList<Element> Elements { get; }
 
+    // The elements the latest change of a value in the tab reached: all the editable ones, or only the shown one for an
+    // edit inside a node graph. It outlives a new copy, which an edit can cause.
+    internal IReadOnlyList<Element> ReachedByLastValueEdit { get; private set; } = [];
+
     // The element the copy was made from, whose values the tab shows.
     public Element Shown { get; private set; }
 
@@ -140,6 +144,7 @@ public sealed class MultiElementEditSession : IDisposable
         var replicator = new MultiElementReplicator(
             correspondence, shown, [.. Elements.Where(element => element != shown)], IsEditable,
             _services.GetService<IFrameCacheInvalidator>());
+        replicator.ValueReached += reached => ReachedByLastValueEdit = [.. reached];
         var mirror = new MultiElementMirror(replicator, correspondence, compared, _valuesChanged, _services);
         return new CopyState(copy, root, correspondence, replicator, mirror, compared, _changed);
     }

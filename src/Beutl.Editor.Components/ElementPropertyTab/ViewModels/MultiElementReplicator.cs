@@ -65,6 +65,10 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
     // Raised after a change of what objects the elements hold, which can change what the copy has in common with them.
     public event Action? StructureChanged;
 
+    // Raised after a value of the copy changed, with the elements the change reached. An edit inside a node graph
+    // reaches only the element the copy was made from.
+    public event Action<IReadOnlyList<Element>>? ValueReached;
+
     // The elements other than the one the copy was made from that an edit can change now.
     public IEnumerable<Element> EditableOthers() => _others.Where(_isEditable);
 
@@ -198,6 +202,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         }
 
         _replaced = replaced != null && update.OldValue is CoreObject old ? (old, replaced) : null;
+        // The elements that ran the edit themselves took the value too.
+        if (slot == PropertyPathSlot.Value) ValueReached?.Invoke([.. written, .. RanThemselves.Except(written)]);
 
         // A new object, a new chain or a keyframe at another time changes what stands where.
         if (slot != PropertyPathSlot.Value || update.NewValue is CoreObject || update.OldValue is CoreObject || movesKeyFrame)
@@ -221,6 +227,7 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         {
             case PropertyPathSlot.Value:
                 property.SetValue(CopyValue(operation.NewValue, exact: true));
+                ValueReached?.Invoke([_shown]);
                 break;
             case PropertyPathSlot.Animation when property is IAnimatablePropertyAdapter animatable:
                 animatable.Animation = CopyValue(operation.NewValue, exact: true) as IKeyFrameAnimation;

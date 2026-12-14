@@ -116,6 +116,7 @@ public class MultiElementPropertyTests
                 // Each element opens the picked file: a copy of the source made from its properties would name no file.
                 Assert.That(videos.Select(video => video.Source.Value?.HasUri), Is.All.True);
                 Assert.That(videos.Select(video => video.Source.Value!.Uri).Distinct().Count(), Is.EqualTo(1));
+                Assert.That(tab.MultipleElements.Value!.ReachedByLastValueEdit, Is.EquivalentTo(elements));
                 Assert.That(elements.Select(element => element.Start.Value),
                     Is.EqualTo(new[] { MediaTime.Zero, MediaTime.FromSeconds(1) }));
                 Assert.That(elements.Select(element => element.Length.Value), Is.All.EqualTo(expected));
@@ -966,6 +967,8 @@ public class MultiElementPropertyTests
         {
             Assert.That(ports.Select(port => (float)port.Property!.GetValue()!), Is.EqualTo(new[] { 42f, 0f }));
             Assert.That(tab.DisplayedElement.Value, Is.SameAs(copy), "the copy keeps the edit");
+            // A new file picked for such an input takes the length of that one element only.
+            Assert.That(tab.MultipleElements.Value!.ReachedByLastValueEdit, Is.EqualTo(new[] { elements[0] }));
         });
     }
 
