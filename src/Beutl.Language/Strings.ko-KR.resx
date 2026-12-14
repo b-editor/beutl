@@ -5104,4 +5104,16 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="ElementAccentColor" xml:space="preserve">
     <value>강조 색상</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>마커 검색…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>이름 또는 메모로 검색</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>마커를 찾을 수 없습니다.</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>이름 없는 마커</value>
+  </data>
 </root>

@@ -5104,4 +5104,16 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="ElementAccentColor" xml:space="preserve">
     <value>强调色</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>搜索标记…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>按名称或备注搜索</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>未找到标记。</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>未命名标记</value>
+  </data>
 </root>

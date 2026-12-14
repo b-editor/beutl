@@ -136,7 +136,18 @@ public class TimelineToolBarTests
                     Assert.That(boxes[i].Left, Is.GreaterThanOrEqualTo(boxes[i - 1].Right), s_buttonNames[i]);
             }
 
-            Assert.That(boxes[^1].Right, Is.EqualTo(headerWidth - 4), "Ripple and snap keep to the right.");
+            Button search = host.View.FindControl<Button>("SearchMarkersButton")!;
+            Assert.That(search.IsVisible, Is.EqualTo(headerWidth == 275));
+            Rect last = boxes[^1];
+            if (search.IsVisible)
+            {
+                Rect searchBox = Box(search, host.View);
+                Assert.That(searchBox.Top, Is.EqualTo(boxes[0].Top));
+                Assert.That(searchBox.Left, Is.GreaterThanOrEqualTo(last.Right));
+                last = searchBox;
+            }
+
+            Assert.That(last.Right, Is.EqualTo(headerWidth - 4), "The last visible control stays at the right edge.");
         });
     }
 

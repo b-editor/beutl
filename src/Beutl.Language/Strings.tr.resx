@@ -5103,4 +5103,16 @@ indirilen medya burada görünür.</value>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Vurgu rengi</value>
   </data>
+  <data name="MarkerSearch_Title" xml:space="preserve">
+    <value>İşaretçileri ara…</value>
+  </data>
+  <data name="MarkerSearch_Prompt" xml:space="preserve">
+    <value>Ada veya nota göre ara</value>
+  </data>
+  <data name="MarkerSearch_Empty" xml:space="preserve">
+    <value>İşaretçi bulunamadı.</value>
+  </data>
+  <data name="MarkerSearch_Unnamed" xml:space="preserve">
+    <value>Adsız işaretçi</value>
+  </data>
 </root>
