@@ -3,6 +3,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
@@ -16,6 +17,65 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public sealed class ScenePlacementPropertyMenuTests
 {
+    [AvaloniaTest]
+    public async Task Placement_menu_lists_overrides_and_reset_only_changes_the_placement()
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("scene-override-menu");
+        var template = new Scene(320, 180, "Template");
+        var shape = new RectShape { Width = { Value = 100 } };
+        var source = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
+        source.AddObject(shape);
+        template.Children.Add(source);
+
+        var exposure = new SceneExposedProperty
+        {
+            ElementId = { Value = source.Id.Value },
+            ObjectId = { Value = shape.Id.Value },
+            PropertyName = { Value = shape.Width.Name },
+            DisplayName = { Value = "Card width" }
+        };
+        template.ExposedProperties.Add(exposure);
+        var placement = new SceneDrawable { ReferencedScene = { Value = template } };
+        var clip = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
+        clip.Uri = new Uri(scene.Uri!, "placement.belm");
+        clip.AddObject(placement);
+        scene.Children.Add(clip);
+        Assert.That(placement.TrySetPropertyOverride(exposure.Id.Value, "250"), Is.True);
+        editor.HistoryManager.Commit("Fixture");
+
+        using var tab = new ElementPropertyTabViewModel(editor);
+        tab.Element.Value = clip;
+        HeadlessTestHelpers.Settle();
+        var view = new EngineObjectPropertyView { DataContext = tab.Items.Single() };
+        var window = new Window { Width = 420, Height = 300, Content = view };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            Grid header = view.FindControl<Grid>("headerPanel")!;
+            var menu = (FAMenuFlyout)header.ContextFlyout!;
+            menu.ShowAt(header);
+            HeadlessTestHelpers.Settle();
+            var category = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => Equals(item.Text, Strings.SceneProps_Overrides));
+            var entry = category.Items.OfType<FAMenuFlyoutSubItem>().Single(item => Equals(item.Text, "Card width"));
+            FAMenuFlyoutItem reset = entry.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.Reset));
+
+            int undoCount = editor.HistoryManager.UndoCount;
+            Assert.That(reset.IsEnabled, Is.True);
+            reset.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            Assert.Multiple(() =>
+            {
+                Assert.That(placement.PropertyOverrides, Is.Empty);
+                Assert.That(shape.Width.Value, Is.EqualTo(100));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Property_menu_can_remove_an_exposure_and_records_history()
     {
