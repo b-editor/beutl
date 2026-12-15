@@ -52,7 +52,7 @@ public abstract class PropertyEditorViewModel<TValue, TEdit> : PropertyEditorVie
 
     public bool TryGetFocusedEditValue([MaybeNullWhen(false)] out TEdit value)
     {
-        if (!IsDisposed && HasExpression.Value && CanEditUnderExpression)
+        if (!IsDisposed && HasExpression.Value && !BlocksValueEdit)
         {
             value = ToEdit(GetEditingValue()!);
             return true;
