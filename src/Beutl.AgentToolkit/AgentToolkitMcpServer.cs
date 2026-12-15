@@ -127,6 +127,7 @@ public static class AgentToolkitMcpServer
         return builder
             .WithTools<SessionTools>(serializerOptions)
             .WithTools<SceneTools>(serializerOptions)
+            .WithTools<ScenePropertyTools>(serializerOptions)
             .WithTools<VersionControlTools>(serializerOptions)
             .WithTools<QueryTools>(serializerOptions)
             .WithTools<EditTools>(serializerOptions)
