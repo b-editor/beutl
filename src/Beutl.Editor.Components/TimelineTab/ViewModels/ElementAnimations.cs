@@ -14,7 +14,8 @@ internal static class ElementAnimations
 {
     // The distinct keyframe times relative to the element's start, in order. Watch empty animations too so the
     // marks update when their first key is added.
-    internal static IReadOnlyList<MediaTime> ReadMarkTimes(Element element, Action<IKeyFrameAnimation> watch)
+    internal static IReadOnlyList<MediaTime> ReadMarkTimes(
+        Element element, Action<IKeyFrameAnimation> watch, Action<Scene> watchParameterSource)
     {
         MediaTime start = element.Start.Value;
         var times = new List<MediaTime>();
@@ -26,7 +27,7 @@ internal static class ElementAnimations
             {
                 times.Add(origin + key.KeyTime.Value - start);
             }
-        });
+        }, watchParameterSource);
         foreach (EngineObject obj in element.Objects)
         {
             walker.Visit(obj);
@@ -226,7 +227,7 @@ internal static class ElementAnimations
     // Goes below each object along ChildObjects once, through an engine object's properties in the order its panel
     // shows them, then the rest, and calls found for each animation once, with keys or without. Keyframes are not
     // walked into, as nothing below them holds an animation.
-    private sealed class Walker(Action<IKeyFrameAnimation> found)
+    private sealed class Walker(Action<IKeyFrameAnimation> found, Action<Scene> watchParameterSource)
     {
         private readonly HashSet<object> _visited = new(ReferenceEqualityComparer.Instance);
         private readonly HashSet<IKeyFrameAnimation> _animations = new(ReferenceEqualityComparer.Instance);
@@ -258,6 +259,11 @@ internal static class ElementAnimations
                 // but are not active tracks for the element's current source.
                 if (engineObject is SceneDrawable placement && placement.TryGetReferencedScene() is { } source)
                 {
+                    // Keep watching after a delete so the retained animation can reappear on Undo.
+                    if (placement.ParameterOverrides.Any(slot => slot.SourceSceneId.Value == source.Id.Value
+                                                                 && slot.Animation.Value is not null))
+                        watchParameterSource(source);
+
                     foreach (SceneParameter parameter in source.Parameters)
                     {
                         if (placement.FindParameterInputProperty(parameter) is { } input)

@@ -15,6 +15,7 @@ using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.SceneSettingsTab.Views;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Shapes;
@@ -182,6 +183,11 @@ public sealed class SceneParameterEditorTests
             });
             HeadlessCapture.SaveIfRequested(view, nameof(SceneParameterEditorTests), "animated-placement");
 
+            var timeline = destinationEditor.FindToolTab<TimelineTabViewModel>()!;
+            ElementViewModel clip = timeline.GetViewModelFor(editedClip)!;
+            clip.SetTimelineViewAttached(true);
+            Assert.That(clip.KeyFrameMarkTimes.Value, Is.Not.Empty);
+
             Guid parameterId = parameter.Id.Value;
             window.Content = settings;
             HeadlessTestHelpers.Render(3);
@@ -207,7 +213,11 @@ public sealed class SceneParameterEditorTests
             optionsFlyout.Hide();
             Assert.That(source.Parameters, Is.Empty);
             Assert.That(edited.GetEffectiveParameterJson(parameter), Is.Null);
+            HeadlessTestHelpers.Settle();
+            Assert.That(clip.KeyFrameMarkTimes.Value, Is.Empty, "Deleting the source parameter removes the placement’s timeline marks.");
             Assert.That(sourceEditor.HistoryManager.Undo(), Is.True);
+            HeadlessTestHelpers.Settle();
+            Assert.That(clip.KeyFrameMarkTimes.Value, Is.Not.Empty, "Undo restores the original track marks.");
             Assert.That(source.Parameters.Single().Id.Value, Is.EqualTo(parameterId));
             Assert.That(edited.FindParameterInputProperty(source.Parameters.Single())?.GetKeyFrameAnimation(), Is.SameAs(animation));
         }

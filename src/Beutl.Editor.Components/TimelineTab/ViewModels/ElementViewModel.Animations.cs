@@ -1,18 +1,20 @@
 ﻿using System.Collections.Specialized;
 using Avalonia.Threading;
 using Beutl.Animation;
+using Beutl.ProjectSystem;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 
 // What the clip shows of its objects' animations, and the inline layers its "Animation" menu opens. The marks are read
-// from this element alone, after an edit of it, and only while its clip is on screen.
+// from this element alone, after an edit of it or a referenced parameter list, only while its clip is on screen.
 public sealed partial class ElementViewModel
 {
     // Adding or removing a key raises no Edited, so the keys of each animation the marks were read from are watched.
     private readonly Dictionary<IKeyFrameAnimation, NotifyCollectionChangedEventHandler> _watchedAnimations =
         new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<Scene> _watchedParameterSources = new(ReferenceEqualityComparer.Instance);
     private bool _animationMarksStale = true;
     private bool _animationMarksQueued;
 
@@ -59,7 +61,19 @@ public sealed partial class ElementViewModel
         _animationMarksStale = false;
         AnimationMarksReadCount++;
         var found = new HashSet<IKeyFrameAnimation>(ReferenceEqualityComparer.Instance);
-        IReadOnlyList<MediaTime> times = ElementAnimations.ReadMarkTimes(Model, animation => found.Add(animation));
+        var sources = new HashSet<Scene>(ReferenceEqualityComparer.Instance);
+        IReadOnlyList<MediaTime> times = ElementAnimations.ReadMarkTimes(
+            Model, animation => found.Add(animation), source => sources.Add(source));
+        foreach (Scene source in _watchedParameterSources.Where(source => !sources.Contains(source)).ToArray())
+        {
+            source.Parameters.CollectionChanged -= OnParameterListChanged;
+            _watchedParameterSources.Remove(source);
+        }
+        foreach (Scene source in sources)
+        {
+            if (_watchedParameterSources.Add(source))
+                source.Parameters.CollectionChanged += OnParameterListChanged;
+        }
 
         foreach (IKeyFrameAnimation animation in _watchedAnimations.Keys.Where(item => !found.Contains(item)).ToArray())
         {
@@ -80,8 +94,15 @@ public sealed partial class ElementViewModel
             KeyFrameMarkTimes.Value = times;
     }
 
+    private void OnParameterListChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        => InvalidateAnimationMarks();
+
     private void UnwatchAnimations()
     {
+        foreach (Scene source in _watchedParameterSources)
+            source.Parameters.CollectionChanged -= OnParameterListChanged;
+
+        _watchedParameterSources.Clear();
         foreach ((IKeyFrameAnimation animation, NotifyCollectionChangedEventHandler handler) in _watchedAnimations)
         {
             animation.KeyFrames.CollectionChanged -= handler;
