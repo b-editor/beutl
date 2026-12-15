@@ -428,7 +428,7 @@ Deseja reiniciar o aplicativo?</value>
     <value>Vinculado a "{0}" de "{1}"</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>Vinculado a uma propriedade que não está nesta cena</value>
+    <value>A propriedade vinculada não está disponível nesta cena</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Há atualizações de pacotes disponíveis.</value>
