@@ -428,7 +428,7 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
     <value>Đã liên kết với "{0}" của "{1}"</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>Đã liên kết với một thuộc tính không có trong cảnh này</value>
+    <value>Thuộc tính được liên kết không khả dụng trong cảnh này</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Có bản cập nhật gói.</value>

@@ -547,6 +547,25 @@ public sealed class LinkedPropertyRowTests
     }
 
     [AvaloniaTest]
+    public async Task The_menu_of_the_own_editor_says_where_the_links_end()
+    {
+        using RowHost host = await RowHost.OpenAsync();
+        var (_, _, element, a, b, _, _, view) = host;
+        element.Name.Value = "Title";
+        await LinkAsync(view, a.Number, b.Number);
+
+        // A host that makes a menu of its own shows the own editor of a linked property.
+        var menu = new PropertyEditorMenu { DataContext = RowWrapperOf(view, a.Number).Editor.DataContext };
+        Assert.That(ToolTip.GetTip(menu) as string, Does.Contain(string.Format(
+            CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty, "Number", "Title")));
+
+        b.Number.Expression = new ReferenceExpression<float>(a.Id.Value, nameof(RowHolder.Number));
+        HeadlessTestHelpers.Settle();
+        Assert.That(ToolTip.GetTip(menu) as string, Does.Contain(MessageStrings.LinkedPropertyNotInScene),
+            "Links that lead back end nowhere.");
+    }
+
+    [AvaloniaTest]
     public async Task Linked_rows_and_image_rows_can_be_picked_as_link_targets_and_the_link_names_the_rows_own_property()
     {
         using RowHost host = await RowHost.OpenAsync();

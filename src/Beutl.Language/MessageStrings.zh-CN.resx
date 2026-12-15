@@ -428,7 +428,7 @@
     <value>已链接到“{1}”的“{0}”</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>链接到的属性不在此场景中</value>
+    <value>链接到的属性在此场景中不可用</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>有可用的包更新。</value>

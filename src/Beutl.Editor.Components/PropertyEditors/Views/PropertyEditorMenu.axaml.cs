@@ -96,20 +96,28 @@ public sealed partial class PropertyEditorMenu : UserControl
             return tip;
         });
 
-    // What the property's expression does: it follows the property this editor edits, or one that was not found, or it is
-    // any other expression.
+    // What the property's expression does: it follows another property, or it is any other expression. An editor that takes
+    // the place of the property's own edits the followed property itself; the own one asks where the links end.
     private static IObservable<string?> ObserveExpressionState(PropertyEditorViewModel viewModel)
     {
-        if (viewModel.LinkedFrom is null)
-        {
-            return viewModel.HasExpression.CombineLatest(viewModel.HasLink, (hasExpression, hasLink)
-                => hasLink ? MessageStrings.LinkedPropertyNotInScene
-                    : hasExpression ? MessageStrings.ExpressionIsSet
-                    : null);
-        }
+        if (viewModel.LinkedFrom is not null)
+            return DescribeLink(viewModel.PropertyAdapter.GetEngineProperty());
 
-        string property = viewModel.PropertyAdapter.DisplayName;
-        return ToolTabHeaderHelper.ObserveElementLabel(viewModel.GetService<Element>())
+        return viewModel.HasExpression
+            .CombineLatest(viewModel.HasLink, (hasExpression, hasLink) => (hasExpression, hasLink))
+            .Select(state => state.hasLink && viewModel.PropertyAdapter.GetEngineProperty() is { } property
+                ? PropertyLinks.ObserveEdited(property).Select(DescribeLink).Switch()
+                : Observable.ReturnThenNever(state.hasExpression ? MessageStrings.ExpressionIsSet : null))
+            .Switch();
+    }
+
+    private static IObservable<string?> DescribeLink(IProperty? followed)
+    {
+        if (followed is null) return Observable.ReturnThenNever<string?>(MessageStrings.LinkedPropertyNotInScene);
+
+        string property = Property.GetLocalizedName(followed);
+        return ToolTabHeaderHelper
+            .ObserveElementLabel((followed.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true))
             .Select(label => string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty,
                 property, string.IsNullOrWhiteSpace(label) ? Strings.Element : label));
     }

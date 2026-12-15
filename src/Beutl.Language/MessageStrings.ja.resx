@@ -423,7 +423,7 @@
     <value>「{1}」の「{0}」にリンクしています</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>リンク先のプロパティがこのシーンにありません</value>
+    <value>リンク先のプロパティをこのシーンでは利用できません</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>パッケージの更新が利用可能です。</value>
