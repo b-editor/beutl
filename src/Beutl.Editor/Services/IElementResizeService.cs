@@ -38,10 +38,54 @@ public interface IElementResizeService
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(element);
-        if (scene.IsElementLocked(element)
-            || SlippableMedia.GetOriginalDuration(element, Decoders) is not { } originalDuration)
+        return ResizeToOriginalDuration(scene, [element], ripple);
+    }
+
+    /// <summary>
+    /// Sets the length of each of <paramref name="elements"/> to its own media's original duration, as
+    /// <see cref="ResizeToOriginalDuration(Scene, Element, bool)"/> does for one element. Locked elements and
+    /// elements whose media has no original duration are left as they are. The latest clip grows first, so
+    /// with <paramref name="ripple"/> an earlier selected clip's growth moves the selected clips after it
+    /// instead of growing over them. The default records one history entry per resized element; the
+    /// editor's service records one for all of them. Returns <see langword="false"/> without a history
+    /// entry when none of them can be resized.
+    /// </summary>
+    bool ResizeToOriginalDuration(Scene scene, IReadOnlyList<Element> elements, bool ripple = false)
+    {
+        bool resized = false;
+        foreach (Element element in OrderForOriginalDuration(scene, elements))
         {
-            return false;
+            if (CreateOriginalDurationRequest(scene, element, ripple, Decoders) is { } request)
+            {
+                Resize(scene, [request], ripple);
+                resized = true;
+            }
+        }
+
+        return resized;
+    }
+
+    // Latest first: growing a clip never moves the selected clips before it, and with ripple an earlier
+    // clip's growth then shifts the later ones, which already have their new length.
+    internal static Element[] OrderForOriginalDuration(Scene scene, IReadOnlyList<Element> elements)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(elements);
+        foreach (Element element in elements)
+        {
+            ArgumentNullException.ThrowIfNull(element, nameof(elements));
+        }
+
+        return [.. elements.Distinct().OrderByDescending(element => element.Start.Value)];
+    }
+
+    internal static ElementResizeRequest? CreateOriginalDurationRequest(
+        Scene scene, Element element, bool ripple, DecoderRegistry? decoders)
+    {
+        if (scene.IsElementLocked(element)
+            || SlippableMedia.GetOriginalDuration(element, decoders) is not { } originalDuration)
+        {
+            return null;
         }
 
         MediaTime duration = originalDuration.RoundToFrame(scene.GetFrameRate(), MidpointRounding.ToNegativeInfinity);
@@ -54,9 +98,7 @@ public interface IElementResizeService
             }
         }
 
-        var request = new ElementResizeRequest(element, element.Start.Value, duration, element.ZIndex.Value) { ClampToSource = true };
-        Resize(scene, [request], ripple);
-        return true;
+        return new ElementResizeRequest(element, element.Start.Value, duration, element.ZIndex.Value) { ClampToSource = true };
     }
 
     /// <summary>

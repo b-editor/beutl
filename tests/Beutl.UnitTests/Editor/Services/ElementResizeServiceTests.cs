@@ -2005,6 +2005,143 @@ public class ElementResizeServiceTests
         });
     }
 
+    [Test]
+    public void ResizeToOriginalDuration_SeveralElements_ResizesEachToItsOwnMediaInOneCommit()
+    {
+        // 37 frames at 25 fps floors to 44 frames at 30 fps; 90 frames at 30 fps is 3 s.
+        Element first = AddVideoElement(MediaTime.Zero, MediaTime.FromSeconds(1), new Rational(25, 1), 37);
+        Element second = AddVideoElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element withoutMedia = AddElement(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1));
+        Element locked = AddVideoElement(MediaTime.FromSeconds(15), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        locked.IsLocked.Value = true;
+        IElementResizeService service = _service;
+        int before = _history.UndoCount;
+
+        bool resized = service.ResizeToOriginalDuration(_scene, [first, second, withoutMedia, locked]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resized, Is.True);
+            Assert.That(first.Length.Value, Is.EqualTo(MediaTime.FromSeconds(44d / 30)));
+            Assert.That(second.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
+            Assert.That(second.Length.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+            Assert.That(withoutMedia.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(locked.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
+        });
+
+        _history.Undo();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(second.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        });
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_SeveralElementsOnOneLayerWithRipple_ShiftsLaterSelectedClips()
+    {
+        // Both clips hold 3 s of media. Growing them in place would leave 0-3 s and 1-4 s overlapping.
+        Element first = AddVideoElement(MediaTime.Zero, MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element second = AddVideoElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element follower = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1));
+        IElementResizeService service = _service;
+        int before = _history.UndoCount;
+
+        bool resized = service.ResizeToOriginalDuration(_scene, [first, second], ripple: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resized, Is.True);
+            Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(3))));
+            Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(3))));
+            Assert.That(follower.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))));
+            Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
+        });
+
+        _history.Undo();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1))));
+            Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1))));
+            Assert.That(follower.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))));
+        });
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_SeveralElementsOnOneLayerWithoutRipple_StopAtTheNextClip()
+    {
+        Element first = AddVideoElement(MediaTime.Zero, MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element second = AddVideoElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        IElementResizeService service = _service;
+
+        bool resized = service.ResizeToOriginalDuration(_scene, [first, second]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resized, Is.True);
+            Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1))));
+            Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3))));
+        });
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_DefaultImplementation_ShiftsLaterSelectedClipsOneEntryEach()
+    {
+        Element first = AddVideoElement(MediaTime.Zero, MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element second = AddVideoElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        Element withoutMedia = AddElement(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1));
+        IElementResizeService service = new ResizeOnlyService(_service, _decoders);
+        int before = _history.UndoCount;
+
+        bool resized = service.ResizeToOriginalDuration(_scene, [first, second, withoutMedia, first], ripple: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resized, Is.True);
+            Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(3))));
+            Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(3))));
+            Assert.That(withoutMedia.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(_history.UndoCount, Is.EqualTo(before + 2));
+            Assert.That(service.ResizeToOriginalDuration(_scene, [withoutMedia]), Is.False);
+            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, [first, null!]));
+        });
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_NullArguments_Throw()
+    {
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1));
+        IElementResizeService service = _service;
+
+        Assert.Multiple(() =>
+        {
+            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(null!, element));
+            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, (Element)null!));
+            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(null!, [element]));
+            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, (IReadOnlyList<Element>)null!));
+        });
+    }
+
+    [Test]
+    public void ResizeToOriginalDuration_SeveralElementsNoneResizable_NoCommit()
+    {
+        Element withoutMedia = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1));
+        Element locked = AddVideoElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
+        locked.IsLocked.Value = true;
+        IElementResizeService service = _service;
+        int before = _history.UndoCount;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.ResizeToOriginalDuration(_scene, [withoutMedia, locked]), Is.False);
+            Assert.That(service.ResizeToOriginalDuration(_scene, Array.Empty<Element>()), Is.False);
+            Assert.That(_history.UndoCount, Is.EqualTo(before));
+        });
+    }
+
     private Element AddVideoElement(MediaTime start, MediaTime length, Rational frameRate, int frameCount)
     {
         var source = new VideoSource();
@@ -2012,5 +2149,20 @@ public class ElementResizeServiceTests
         Element element = AddElement(start, length);
         element.Objects.Add(new SourceVideo { Source = { Value = source } });
         return element;
+    }
+
+    // Implements only Resize, so the interface's own ResizeToOriginalDuration runs.
+    private sealed class ResizeOnlyService(IElementResizeService inner, DecoderRegistry decoders) : IElementResizeService
+    {
+        DecoderRegistry? IElementResizeService.Decoders => decoders;
+
+        public void Resize(Scene scene, IReadOnlyList<ElementResizeRequest> requests, bool ripple = false)
+            => inner.Resize(scene, requests, ripple);
+
+        public bool Roll(Scene scene, IReadOnlyList<ElementTrimPair> pairs, MediaTime delta)
+            => throw new NotSupportedException();
+
+        public bool Slide(Scene scene, IReadOnlyList<ElementSlideLane> lanes, MediaTime delta)
+            => throw new NotSupportedException();
     }
 }

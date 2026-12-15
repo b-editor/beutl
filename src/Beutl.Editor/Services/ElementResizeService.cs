@@ -26,8 +26,39 @@ internal sealed partial class ElementResizeService : IElementResizeService
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(requests);
 
+        if (ApplyResize(scene, requests, ripple))
+        {
+            _historyManager.Commit(CommandNames.MoveElement);
+        }
+    }
+
+    public bool ResizeToOriginalDuration(Scene scene, IReadOnlyList<Element> elements, bool ripple = false)
+    {
+        Element[] ordered = IElementResizeService.OrderForOriginalDuration(scene, elements);
+
+        // Each request is made just before it is applied, so it starts where an earlier ripple left the
+        // clip, and one commit records every element, as Resize does for its requests.
+        bool resized = false;
+        foreach (Element element in ordered)
+        {
+            if (IElementResizeService.CreateOriginalDurationRequest(scene, element, ripple, _decoders) is { } request)
+            {
+                resized |= ApplyResize(scene, [request], ripple);
+            }
+        }
+
+        if (resized)
+        {
+            _historyManager.Commit(CommandNames.MoveElement);
+        }
+
+        return resized;
+    }
+
+    private bool ApplyResize(Scene scene, IReadOnlyList<ElementResizeRequest> requests, bool ripple)
+    {
         var (prepared, rippleRanges) = PrepareResize(scene, requests, ripple);
-        if (prepared.Length == 0) return;
+        if (prepared.Length == 0) return false;
 
         if (rippleRanges != null)
         {
@@ -41,7 +72,7 @@ internal sealed partial class ElementResizeService : IElementResizeService
             }
         }
 
-        _historyManager.Commit(CommandNames.MoveElement);
+        return true;
     }
 
     internal (TimeRange Range, int Layer) PreviewResize(Scene scene, IReadOnlyList<ElementResizeRequest> requests,
