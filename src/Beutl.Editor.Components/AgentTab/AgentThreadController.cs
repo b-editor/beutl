@@ -23,6 +23,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     private bool _loadingTimeline;
     private bool _restoringTranscript;
     private readonly List<AgentUiSurfaceStateChanged> _pendingSurfaceStates = [];
+    private readonly List<TaskCompletionSource<bool>> _transcriptWaiters = [];
     private Task? _loading;
     private Task? _run;
     private ActiveTurn? _active;
@@ -93,6 +94,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         {
             _loadingTimeline = false;
             FlushPendingSurfaceStates();
+            CompleteTranscriptWaiters();
         }
     }
 
@@ -169,6 +171,28 @@ internal sealed partial class AgentThreadController : AgentBindable
             return;
         }
         _transcript.ApplyEntry(entry);
+    }
+
+    // Completes once the transcript is loaded and any rewind restoration has finished, so a phone response can be
+    // applied and stored after the truncation instead of being buffered only in memory.
+    public Task WaitForTranscriptAsync(CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (!_loadingTimeline && !_restoringTranscript)
+            return Task.CompletedTask;
+        var waiter = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _transcriptWaiters.Add(waiter);
+        return waiter.Task.WaitAsync(cancellationToken);
+    }
+
+    private void CompleteTranscriptWaiters()
+    {
+        if (_transcriptWaiters.Count == 0)
+            return;
+        TaskCompletionSource<bool>[] waiters = [.. _transcriptWaiters];
+        _transcriptWaiters.Clear();
+        foreach (TaskCompletionSource<bool> waiter in waiters)
+            waiter.TrySetResult(true);
     }
 
     // A card response that arrived while the transcript was loaded or restored is applied on top of it.
@@ -275,6 +299,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             _restoringTranscript = false;
             FlushPendingSurfaceStates();
             EndConfiguration();
+            CompleteTranscriptWaiters();
         }
 
         if (retry is not null && !cancellationToken.IsCancellationRequested)

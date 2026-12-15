@@ -63,7 +63,7 @@ internal static class AgentThreadRemoteControl
 
     // Records an option applied or a form finished on a Generative UI card from the phone, as the desktop's card keeps it,
     // so reopened threads and open tabs show the same choice and answers.
-    public static Task RespondSurfaceAsync(IAgentWorkspaceHost host, string projectPath, Guid threadId, Guid? surfaceTurnId,
+    public static async Task RespondSurfaceAsync(IAgentWorkspaceHost host, string projectPath, Guid threadId, Guid? surfaceTurnId,
         string toolCallId, string surfaceId, string? optionId, JsonElement? formValues, bool formSkipped,
         CancellationToken cancellationToken)
     {
@@ -74,7 +74,13 @@ internal static class AgentThreadRemoteControl
             FormValues = formSkipped ? null : formValues,
             FormSkipped = formSkipped
         };
-        host.ThreadSessions.ForProject(projectPath).Find(threadId)?.ApplySurfaceState(entry);
-        return host.Runtime.RecordUiSurfaceStateAsync(projectPath, entry, cancellationToken);
+        if (host.ThreadSessions.ForProject(projectPath).Find(threadId) is { } controller)
+        {
+            // Wait for an initial load or a rewind to restore the transcript, so the response is applied afterwards and
+            // stored after truncation rather than being removed by it.
+            await controller.WaitForTranscriptAsync(cancellationToken);
+            controller.ApplySurfaceState(entry);
+        }
+        await host.Runtime.RecordUiSurfaceStateAsync(projectPath, entry, cancellationToken);
     }
 }
