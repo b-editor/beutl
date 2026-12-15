@@ -40,6 +40,38 @@ public sealed class RemoteDeviceStore
         lock (_gate) return _state.Devices.Any(device => device.Key == key.Value);
     }
 
+    // Approved phones belong to the signed-in account. Signing in to another account forgets them, so a later
+    // account does not inherit the earlier account's trusted phones; signing out keeps them for the same account.
+    // A state file written before accounts were recorded keeps its phones for the first account that signs in.
+    public void SetAccount(string? account)
+    {
+        account = string.IsNullOrWhiteSpace(account) ? null : account;
+        if (account is null) return;
+        bool devicesChanged = false;
+        Exception? failure = null;
+        lock (_gate)
+        {
+            Reload();
+            if (string.Equals(_state.Account, account, StringComparison.Ordinal)) return;
+            State next = _state.Account is null
+                ? _state with { Account = account }
+                : new State { AllowControl = _state.AllowControl, Account = account, Devices = [] };
+            devicesChanged = next.Devices.Count != _state.Devices.Count;
+            _state = next;
+            try
+            {
+                WriteFile(Path.Combine(_directory, StateFile), JsonSerializer.SerializeToUtf8Bytes(next, s_options), secret: false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                failure = ex;
+            }
+        }
+        if (devicesChanged) Changed?.Invoke(this, EventArgs.Empty);
+        if (failure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
     // Creates the key pair on first use. Only this user may read the file.
     public RemoteIdentity LoadOrCreateIdentity()
     {
@@ -148,6 +180,9 @@ public sealed class RemoteDeviceStore
     {
         [JsonPropertyName("allowControl")]
         public bool AllowControl { get; init; }
+
+        [JsonPropertyName("account")]
+        public string? Account { get; init; }
 
         [JsonPropertyName("devices")]
         public IReadOnlyList<RemoteTrustedDevice> Devices { get; init; } = [];

@@ -73,6 +73,33 @@ public sealed class RemoteDeviceStoreTests
     }
 
     [Test]
+    public void ApprovedPhonesBelongToTheSignedInAccount()
+    {
+        var store = new RemoteDeviceStore(_directory);
+        using var phone = RemoteIdentity.Create();
+        store.SetAccount("alice");
+        store.SetAllowControl(true);
+        store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "Phone", "iOS", DateTimeOffset.UnixEpoch));
+
+        var same = new RemoteDeviceStore(_directory);
+        same.SetAccount("alice");
+        Assert.That(same.IsTrusted(phone.PublicKey), Is.True);
+
+        // Signing out keeps the account's phones; signing in as another account forgets them.
+        same.SetAccount(null);
+        Assert.That(same.IsTrusted(phone.PublicKey), Is.True);
+        same.SetAccount("bob");
+        Assert.That(same.Devices, Is.Empty);
+        Assert.That(same.IsTrusted(phone.PublicKey), Is.False);
+        Assert.That(same.AllowControl, Is.True);
+        same.SetAccount("alice");
+        Assert.That(same.Devices, Is.Empty, "the earlier account's approvals were forgotten on the change");
+        var restored = new RemoteDeviceStore(_directory);
+        restored.SetAccount("bob");
+        Assert.That(restored.Devices, Is.Empty);
+    }
+
+    [Test]
     public void ADamagedFileApprovesNobody()
     {
         Directory.CreateDirectory(_directory);

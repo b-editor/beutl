@@ -35,7 +35,11 @@ internal sealed class FakeRelay : IAsyncDisposable
             Connections++;
             _loops.Add(Task.Run(() => RunAsync(device)));
         }
-        foreach (var old in replaced) old.Socket.Abort();
+        foreach (var old in replaced)
+        {
+            try { await old.Socket.CloseOutputAsync((WebSocketCloseStatus)RemoteRelayClient.ReplacedCloseCode, "Replaced by a newer connection", default); }
+            catch { old.Socket.Abort(); }
+        }
         await AnnounceAsync();
         return client;
     }
