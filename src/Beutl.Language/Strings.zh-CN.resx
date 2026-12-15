@@ -863,6 +863,9 @@
   <data name="NewSceneInput" xml:space="preserve">
     <value>新输入</value>
   </data>
+  <data name="AddSceneInput" xml:space="preserve">
+    <value>添加输入</value>
+  </data>
   <data name="Unlink" xml:space="preserve">
     <value>取消链接</value>
   </data>
@@ -871,6 +874,12 @@
   </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>已连接的属性…</value>
+  </data>
+  <data name="ConnectProperties" xml:space="preserve">
+    <value>连接属性…</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>已完成</value>
   </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>更改为原始长度</value>

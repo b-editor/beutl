@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -14,6 +15,8 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 // show. The overlay that picks the row as a link target lies over either.
 internal sealed class PropertyLinkRow : Panel
 {
+    private const double FadedOpacity = 0.4;
+    private static readonly TimeSpan s_fadeDuration = TimeSpan.FromSeconds(0.15);
     private readonly PropertyEditorViewModel _viewModel;
     private readonly IPropertyLinkSelection? _selection;
     private PropertyLinkSelectionOverlay? _overlay;
@@ -28,9 +31,13 @@ internal sealed class PropertyLinkRow : Panel
         Editor = editor;
         _viewModel = viewModel;
         _selection = selection;
+        PrepareEditor(editor);
         Children.Add(editor);
         if (selection is not null && selection.IsSelectingLinkTarget.Value)
+        {
             EnsureOverlay();
+            UpdateFade();
+        }
     }
 
     // The editor of the row's own property, hidden while another takes its place.
@@ -39,16 +46,13 @@ internal sealed class PropertyLinkRow : Panel
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (_overlay is null && _selection is not null)
+        if (_selection is not null)
         {
             _overlaySubscription ??= _selection.IsSelectingLinkTarget.Subscribe(selecting =>
             {
                 if (selecting)
-                {
                     EnsureOverlay();
-                    _overlaySubscription?.Dispose();
-                    _overlaySubscription = null;
-                }
+                UpdateFade();
             });
         }
 
@@ -111,6 +115,8 @@ internal sealed class PropertyLinkRow : Panel
         _linkedControl = control;
         Children.Insert(1, control);
         Editor.IsVisible = false;
+        PrepareEditor(control);
+        UpdateFade();
     }
 
     private void CloseLinkedEditor()
@@ -123,6 +129,7 @@ internal sealed class PropertyLinkRow : Panel
             Children.Remove(control);
         linked?.Dispose();
         Editor.IsVisible = true;
+        UpdateFade();
     }
 
     private void EnsureOverlay()
@@ -130,6 +137,39 @@ internal sealed class PropertyLinkRow : Panel
         if (_overlay is not null || _selection is null) return;
         _overlay = new PropertyLinkSelectionOverlay(_viewModel, _selection);
         Children.Add(_overlay);
+    }
+
+    // Rows a click cannot take fade out of the way; the row the property being linked started from stays visible.
+    private void UpdateFade()
+    {
+        if (_selection is null) return;
+
+        double opacity = 1;
+        if (_selection.IsSelectingLinkTarget.Value)
+        {
+            bool canTake = _selection.Picker is not null
+                ? _selection.CanLinkTo(_viewModel)
+                : _selection.CanLinkTo(_viewModel) || _selection.IsSource(_viewModel);
+            if (!canTake)
+                opacity = FadedOpacity;
+        }
+
+        SetOpacity(Editor, opacity);
+        if (_linkedControl is not null)
+            SetOpacity(_linkedControl, opacity);
+    }
+
+    private static void SetOpacity(Control control, double opacity)
+    {
+        if (control.Opacity != opacity)
+            control.Opacity = opacity;
+    }
+
+    private static void PrepareEditor(Control control)
+    {
+        control.Transitions ??= [];
+        if (!control.Transitions.OfType<DoubleTransition>().Any(transition => transition.Property == OpacityProperty))
+            control.Transitions.Add(new DoubleTransition { Property = OpacityProperty, Duration = s_fadeDuration });
     }
 
     // The services of the editor that takes the row's place: those of the row's own editor, with the element that holds

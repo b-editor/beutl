@@ -66,6 +66,8 @@ public sealed class CombinedEditorViewModel<T, TTuple> : VectorEditorViewModel<T
 
     internal override IObservable<IReadOnlyList<IPropertyAdapter>?> SeparatedProperties => _separatedProperties;
 
+    internal override bool CanLinkToSceneInput() => !_adapter.IsSeparated.Value && base.CanLinkToSceneInput();
+
     // Each property has a name of its own, so its row needs none above it, and its menu joins the two again. In a node
     // each has an input port of its own and stays apart.
     internal override bool ShowsSeparatedHeader => false;

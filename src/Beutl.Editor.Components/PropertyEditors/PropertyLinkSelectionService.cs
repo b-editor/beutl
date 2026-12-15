@@ -12,11 +12,14 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
     private readonly ReactivePropertySlim<bool> _isSelecting = new();
     private readonly ReactivePropertySlim<PropertyLinkFailure?> _failure = new();
     private PropertyLinkSource? _source;
+    private IPropertyPicker? _picker;
     private bool _disposed;
 
     public IReadOnlyReactiveProperty<bool> IsSelectingLinkTarget => _isSelecting;
 
     public IReadOnlyReactiveProperty<PropertyLinkFailure?> Failure => _failure;
+
+    public IPropertyPicker? Picker => _picker;
 
     public bool IsSource(PropertyEditorViewModel editor)
         => _source is { } source && source.Matches(editor);
@@ -41,16 +44,37 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
         _isSelecting.Value = true;
     }
 
+    public void BeginPicking(IPropertyPicker picker)
+    {
+        CancelLinkSelection();
+        if (_disposed) return;
+
+        _picker = picker;
+        _isSelecting.Value = true;
+    }
+
     public void CancelLinkSelection()
     {
         UnsubscribeSource();
+        _picker = null;
         if (!_disposed)
             _isSelecting.Value = false;
     }
 
+    public void FinishLinkSelection()
+    {
+        IPropertyPicker? picker = _picker;
+        CancelLinkSelection();
+        picker?.OnFinished();
+    }
+
     public bool CanLinkTo(PropertyEditorViewModel target)
     {
-        if (_disposed || !_isSelecting.Value || _source is not { } source || target.IsDisposed)
+        if (_disposed || !_isSelecting.Value || target.IsDisposed)
+            return false;
+        if (_picker is { } picker)
+            return picker.CanPick(target);
+        if (_source is not { } source)
             return false;
         if (target.EditsSeveralElements)
             return false;
@@ -67,6 +91,17 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
 
     public bool TryChooseLinkTarget(PropertyEditorViewModel target)
     {
+        if (_picker is { } picker)
+        {
+            if (!CanLinkTo(target)) return false;
+
+            picker.Pick(target);
+            // The rows that can be taken have changed, so tell them to update their fading.
+            if (!_disposed && _isSelecting.Value)
+                _isSelecting.ForceNotify();
+            return true;
+        }
+
         // CanLinkTo has checked the property and its owner; these only bind them.
         if (!CanLinkTo(target) || _source is not { } source
             || target.PropertyAdapter.GetEngineProperty() is not { } targetProperty
@@ -119,6 +154,7 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
     {
         _disposed = true;
         UnsubscribeSource();
+        _picker = null;
         _isSelecting.Dispose();
         _failure.Dispose();
     }

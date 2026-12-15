@@ -938,6 +938,9 @@
   <data name="NewSceneInput" xml:space="preserve">
     <value>Nova entrada</value>
   </data>
+  <data name="AddSceneInput" xml:space="preserve">
+    <value>Adicionar entrada</value>
+  </data>
   <data name="Unlink" xml:space="preserve">
     <value>Desvincular</value>
   </data>
@@ -946,6 +949,12 @@
   </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Propriedades conectadas…</value>
+  </data>
+  <data name="ConnectProperties" xml:space="preserve">
+    <value>Conectar propriedades…</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Concluído</value>
   </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Alterar para o comprimento original</value>

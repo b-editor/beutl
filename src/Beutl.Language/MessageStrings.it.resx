@@ -431,7 +431,13 @@ Riavviare l'applicazione?</value>
     <value>Collegato all'input della scena "{0}"</value>
   </data>
   <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Per aggiungere un input, apri il menu di una proprietà e scegli "Collega all'input della scena".</value>
+    <value>Per aggiungere un input, premi + e fai clic su una proprietà, oppure scegli "Collega all'input della scena" nel menu di una proprietà.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Selezionare un elemento e fare clic sulle proprietà da trasformare in input. Premere Esc per terminare.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Selezionare un elemento e fare clic sulle proprietà da collegare a "{0}". Premere Esc per terminare.</value>
   </data>
   <data name="SceneInput_NoConnections" xml:space="preserve">
     <value>Nessuna proprietà è collegata a questo input.</value>

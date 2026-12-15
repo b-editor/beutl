@@ -701,10 +701,9 @@ public sealed partial class PropertyEditorMenu : UserControl
         linkToSceneInputMenu.Items.Clear();
         if (DataContext is not PropertyEditorViewModel model) return;
         PropertyEditorViewModel own = RowEditor(model);
-        if (own.IsDisposed || own.GetService<Scene>() is not { } scene) return;
+        if (!own.CanLinkToSceneInput() || own.GetService<Scene>() is not { } scene) return;
 
         IReadOnlyList<IProperty> properties = own.EngineProperties;
-        if (!SceneInputOperations.CanLink(scene, properties)) return;
 
         SceneInput? followed = SceneInputOperations.FindFollowed(properties);
         int count = 0;
@@ -818,11 +817,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             && !isSceneInput;
         linkToAnotherPropertyItem.DataContext = own;
 
-        bool canLinkToSceneInput = supportsExpression
-            && !isSceneInput
-            && own is { EditsSeveralElements: false }
-            && own.GetService<GraphNode>() is null
-            && SceneInputOperations.CanLink(own.GetService<Scene>(), ownProperties);
+        bool canLinkToSceneInput = own is not null && own.CanLinkToSceneInput();
         linkToSceneInputMenu!.IsVisible = canLinkToSceneInput;
         linkToSceneInputMenu.DataContext = own;
         unlinkSceneInputItem!.IsVisible = supportsExpression && followsInput && own is { EditsSeveralElements: false }

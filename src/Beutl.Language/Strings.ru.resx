@@ -938,6 +938,9 @@
   <data name="NewSceneInput" xml:space="preserve">
     <value>Новый вход</value>
   </data>
+  <data name="AddSceneInput" xml:space="preserve">
+    <value>Добавить вход</value>
+  </data>
   <data name="Unlink" xml:space="preserve">
     <value>Разорвать связь</value>
   </data>
@@ -946,6 +949,12 @@
   </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Связанные свойства…</value>
+  </data>
+  <data name="ConnectProperties" xml:space="preserve">
+    <value>Связать свойства…</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Готово</value>
   </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Вернуть исходную длину</value>

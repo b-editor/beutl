@@ -431,7 +431,13 @@ Podrás seguir editando cuando termine.</value>
     <value>Vinculado a la entrada de la escena «{0}»</value>
   </data>
   <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Para añadir una entrada, abre el menú de una propiedad y elige «Vincular a una entrada de la escena».</value>
+    <value>Para añadir una entrada, pulsa + y haz clic en una propiedad, o elige «Vincular a una entrada de la escena» en el menú de una propiedad.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Selecciona un elemento y haz clic en las propiedades que quieras convertir en entradas. Pulsa Esc para terminar.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Selecciona un elemento y haz clic en las propiedades que quieras conectar a «{0}». Pulsa Esc para terminar.</value>
   </data>
   <data name="SceneInput_NoConnections" xml:space="preserve">
     <value>Ninguna propiedad está conectada a esta entrada.</value>

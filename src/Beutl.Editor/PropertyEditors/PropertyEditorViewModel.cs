@@ -208,6 +208,19 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         }
     }
 
+    // Whether the row's properties can follow an input of its scene, as the property menu offers.
+    internal virtual bool CanLinkToSceneInput()
+    {
+        IReadOnlyList<IProperty> properties = EngineProperties;
+        return !IsDisposed
+            && !EditsSeveralElements
+            && PropertyAdapter is IExpressionPropertyAdapter
+            && PropertyAdapter.GetEngineProperty() is not IExpressionProperty { IsReference: true }
+            && SeparatedComponents.Value is null
+            && this.GetService<GraphNode>() is null
+            && SceneInputOperations.CanLink(EditingScene, properties);
+    }
+
     // The properties nested editors show in place of the combined control, or null while that control shows.
     internal virtual IObservable<IReadOnlyList<IPropertyAdapter>?> SeparatedProperties => SeparatedComponents
         .Select(IReadOnlyList<IPropertyAdapter>? (animation) => animation is CoreObject obj

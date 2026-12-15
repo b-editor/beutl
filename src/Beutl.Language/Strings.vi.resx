@@ -938,6 +938,9 @@
   <data name="NewSceneInput" xml:space="preserve">
     <value>Đầu vào mới</value>
   </data>
+  <data name="AddSceneInput" xml:space="preserve">
+    <value>Thêm đầu vào</value>
+  </data>
   <data name="Unlink" xml:space="preserve">
     <value>Bỏ liên kết</value>
   </data>
@@ -946,6 +949,12 @@
   </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Thuộc tính được kết nối…</value>
+  </data>
+  <data name="ConnectProperties" xml:space="preserve">
+    <value>Kết nối thuộc tính…</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Xong</value>
   </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Đổi về độ dài gốc</value>

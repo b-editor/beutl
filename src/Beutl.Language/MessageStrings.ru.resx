@@ -431,7 +431,13 @@
     <value>Связано с входом сцены «{0}»</value>
   </data>
   <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Чтобы добавить вход, откройте меню свойства и выберите «Связать с входом сцены».</value>
+    <value>Чтобы добавить вход, нажмите + и щёлкните свойство или выберите «Связать с входом сцены» в меню свойства.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Выберите элемент и щёлкните свойства, которые должны стать входами. Esc завершает выбор.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Выберите элемент и щёлкните свойства, которые нужно связать с «{0}». Esc завершает выбор.</value>
   </data>
   <data name="SceneInput_NoConnections" xml:space="preserve">
     <value>С этим входом не связано ни одного свойства.</value>

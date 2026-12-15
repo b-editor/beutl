@@ -431,7 +431,13 @@ Möchten Sie die Anwendung neu starten?</value>
     <value>Verknüpft mit der Szeneneingabe „{0}“</value>
   </data>
   <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Um eine Eingabe hinzuzufügen, öffne das Menü einer Eigenschaft und wähle „Mit Szeneneingabe verknüpfen“.</value>
+    <value>Um eine Eingabe hinzuzufügen, drücken Sie + und klicken Sie auf eine Eigenschaft, oder wählen Sie „Mit Szeneneingabe verknüpfen“ im Menü einer Eigenschaft.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Wählen Sie ein Element aus und klicken Sie auf die Eigenschaften, die zu Eingaben werden sollen. Drücken Sie Esc zum Beenden.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Wählen Sie ein Element aus und klicken Sie auf die Eigenschaften, die mit „{0}“ verbunden werden sollen. Drücken Sie Esc zum Beenden.</value>
   </data>
   <data name="SceneInput_NoConnections" xml:space="preserve">
     <value>Keine Eigenschaft ist mit dieser Eingabe verbunden.</value>

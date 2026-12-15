@@ -431,7 +431,13 @@ Czy chcesz uruchomić aplikację ponownie?</value>
     <value>Połączono z wejściem sceny „{0}”</value>
   </data>
   <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Aby dodać wejście, otwórz menu właściwości i wybierz „Połącz z wejściem sceny”.</value>
+    <value>Aby dodać wejście, naciśnij + i kliknij właściwość albo wybierz „Połącz z wejściem sceny” w menu właściwości.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Wybierz element i kliknij właściwości, które mają stać się wejściami. Naciśnij Esc, aby zakończyć.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Wybierz element i kliknij właściwości, które chcesz połączyć z „{0}”. Naciśnij Esc, aby zakończyć.</value>
   </data>
   <data name="SceneInput_NoConnections" xml:space="preserve">
     <value>Żadna właściwość nie jest połączona z tym wejściem.</value>

@@ -426,7 +426,13 @@
     <value>シーンの入力「{0}」にリンクしています</value>
   </data>
   <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>入力を追加するには、プロパティのメニューで「シーンの入力にリンク」を選びます。</value>
+    <value>＋ を押してプロパティをクリックすると、入力を追加できます。プロパティのメニューの「シーンの入力にリンク」からも追加できます。</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>要素を選択し、入力にするプロパティをクリックしてください。Esc で終了します。</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>要素を選択し、「{0}」に接続するプロパティをクリックしてください。Esc で終了します。</value>
   </data>
   <data name="SceneInput_NoConnections" xml:space="preserve">
     <value>この入力に接続されているプロパティはありません。</value>

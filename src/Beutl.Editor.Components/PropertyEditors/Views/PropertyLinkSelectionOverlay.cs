@@ -8,7 +8,7 @@ using Beutl.Editor.PropertyEditors;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
-// Lies over a property row while a link target is picked: blocks the row's own editing, highlights it when its
+// Lies over a property row while a property row is picked: blocks the row's own editing, highlights it when its
 // property can be the target and chooses it on a click. The right inset leaves the row's menu usable.
 internal sealed class PropertyLinkSelectionOverlay : Border
 {
@@ -94,8 +94,10 @@ internal sealed class PropertyLinkSelectionOverlay : Border
         if (e.InitialPressMouseButton != MouseButton.Left)
             return;
 
-        // A click on a row that cannot be the target changes nothing, and one that can ends the selection.
-        _selection.TryChooseLinkTarget(_editor);
+        // A click on a row that cannot be the target changes nothing, and one that can is taken.
+        bool picker = _selection.Picker is not null;
+        if (_selection.TryChooseLinkTarget(_editor) && picker)
+            EditFlash.Run((Control?)Parent ?? this);
     }
 
     private void UpdateState()

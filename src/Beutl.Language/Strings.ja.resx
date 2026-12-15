@@ -933,6 +933,9 @@
   <data name="NewSceneInput" xml:space="preserve">
     <value>新しい入力を作成</value>
   </data>
+  <data name="AddSceneInput" xml:space="preserve">
+    <value>入力を追加</value>
+  </data>
   <data name="Unlink" xml:space="preserve">
     <value>リンクを解除</value>
   </data>
@@ -941,6 +944,12 @@
   </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>接続先を表示…</value>
+  </data>
+  <data name="ConnectProperties" xml:space="preserve">
+    <value>プロパティを接続…</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>完了</value>
   </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>オリジナルの長さに変更</value>

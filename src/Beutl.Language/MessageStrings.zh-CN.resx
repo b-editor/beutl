@@ -431,7 +431,13 @@
     <value>已链接到场景输入“{0}”</value>
   </data>
   <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>要添加输入，请打开属性的菜单并选择“链接到场景输入”。</value>
+    <value>要添加输入，请按 + 并单击属性，或在属性菜单中选择“链接到场景输入”。</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>选择一个元素并单击要设为输入的属性。按 Esc 结束。</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>选择一个元素并单击要连接到“{0}”的属性。按 Esc 结束。</value>
   </data>
   <data name="SceneInput_NoConnections" xml:space="preserve">
     <value>没有属性连接到此输入。</value>

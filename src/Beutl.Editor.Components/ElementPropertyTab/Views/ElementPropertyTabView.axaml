@@ -5,7 +5,6 @@
              xmlns:converters="using:Beutl.Controls.Converters"
              xmlns:pe="using:Beutl.Controls.PropertyEditors"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:lang="using:Beutl.Language"
              xmlns:local="using:Beutl.Editor.Components.ElementPropertyTab.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:pev="using:Beutl.Editor.Components.PropertyEditors.Views"
@@ -25,15 +24,8 @@
         </Style>
     </UserControl.Styles>
     <DockPanel>
-        <!--  Says what a click does while a property waits for the one it should follow.  -->
-        <controls:RevealHost x:Name="linkSelectionPrompt" DockPanel.Dock="Top">
-            <Border Padding="12,6"
-                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                    BorderThickness="0,0,0,1">
-                <TextBlock Text="{x:Static lang:Strings.LinkToAnotherProperty_Prompt}" TextWrapping="Wrap" />
-            </Border>
-        </controls:RevealHost>
+        <!--  Says what a click does while a property row is picked.  -->
+        <pev:PropertyLinkSelectionPrompt x:Name="linkSelectionPrompt" DockPanel.Dock="Top" />
 
         <!--  While several elements are selected, says what an edit leaves out: the locked ones, or all of them when they share nothing.  -->
         <controls:RevealHost x:Name="multipleElementsBanner"

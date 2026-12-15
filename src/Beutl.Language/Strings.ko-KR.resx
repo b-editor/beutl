@@ -863,6 +863,9 @@
   <data name="NewSceneInput" xml:space="preserve">
     <value>새 입력</value>
   </data>
+  <data name="AddSceneInput" xml:space="preserve">
+    <value>입력 추가</value>
+  </data>
   <data name="Unlink" xml:space="preserve">
     <value>연결 해제</value>
   </data>
@@ -871,6 +874,12 @@
   </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>연결된 속성…</value>
+  </data>
+  <data name="ConnectProperties" xml:space="preserve">
+    <value>속성 연결…</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>완료</value>
   </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>원본 길이로 변경</value>

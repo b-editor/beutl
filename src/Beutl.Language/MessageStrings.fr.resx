@@ -431,7 +431,13 @@ Voulez-vous redémarrer l'application ?</value>
     <value>Lié à l'entrée de la scène « {0} »</value>
   </data>
   <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Pour ajouter une entrée, ouvrez le menu d'une propriété et choisissez « Lier à une entrée de la scène ».</value>
+    <value>Pour ajouter une entrée, appuyez sur + et cliquez sur une propriété, ou choisissez « Lier à une entrée de la scène » dans le menu d'une propriété.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Sélectionnez un élément et cliquez sur les propriétés à transformer en entrées. Appuyez sur Esc pour terminer.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Sélectionnez un élément et cliquez sur les propriétés à connecter à « {0} ». Appuyez sur Esc pour terminer.</value>
   </data>
   <data name="SceneInput_NoConnections" xml:space="preserve">
     <value>Aucune propriété n'est connectée à cette entrée.</value>

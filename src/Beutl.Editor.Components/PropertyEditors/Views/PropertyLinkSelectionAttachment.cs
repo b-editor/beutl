@@ -3,25 +3,26 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using Beutl.Controls;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
-// Shows the picking prompt at the top of a property tab and ends picking on Esc, on a press outside the rows or
-// when the tab goes away.
+// Shows the picking prompt at the top of a tab and ends picking on Esc, on a press outside the rows when no picker is
+// on, or when the tab goes away unless the tab keeps picking while it is away.
 internal sealed class PropertyLinkSelectionAttachment : IDisposable
 {
     private readonly Control _view;
-    private readonly RevealHost _prompt;
+    private readonly PropertyLinkSelectionPrompt _prompt;
+    private readonly bool _keepsSelection;
     private IPropertyLinkSelection? _selection;
     private IDisposable? _subscription;
     private TopLevel? _topLevel;
     private bool _attached;
 
-    public PropertyLinkSelectionAttachment(Control view, RevealHost prompt)
+    public PropertyLinkSelectionAttachment(Control view, PropertyLinkSelectionPrompt prompt, bool keepsSelection = false)
     {
         _view = view;
         _prompt = prompt;
+        _keepsSelection = keepsSelection;
         _prompt.IsOpen = false;
         _view.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel,
             handledEventsToo: true);
@@ -32,10 +33,11 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
     public void SetDataContext(object? dataContext)
     {
         Unsubscribe();
-        // Another tab replaces this one's picking rather than retargeting it.
-        _selection?.CancelLinkSelection();
+        // A property tab replaces this one's picking rather than retargeting it.
+        if (!_keepsSelection)
+            _selection?.CancelLinkSelection();
         _selection = (dataContext as IPropertyLinkSelectionHost)?.LinkSelection;
-        _prompt.IsOpen = false;
+        _prompt.ClosePrompt();
         if (_attached)
             Subscribe();
     }
@@ -44,7 +46,13 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
     {
         Unsubscribe();
         if (_selection is { } selection)
-            _subscription = selection.IsSelectingLinkTarget.Subscribe(selecting => _prompt.IsOpen = selecting);
+            _subscription = selection.IsSelectingLinkTarget.Subscribe(selecting =>
+            {
+                if (selecting)
+                    _prompt.ShowFor(selection);
+                else
+                    _prompt.ClosePrompt();
+            });
     }
 
     private void Unsubscribe()
@@ -72,23 +80,25 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
             _topLevel = null;
         }
 
-        // A detached view keeps no reference from the service, and picking ends without changes.
+        // A detached view stops following the service, and picking ends without changes unless this tab keeps it.
         Unsubscribe();
-        _prompt.IsOpen = false;
-        _selection?.CancelLinkSelection();
+        _prompt.ClosePrompt();
+        if (!_keepsSelection)
+            _selection?.CancelLinkSelection();
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape || _selection is not { IsSelectingLinkTarget.Value: true }) return;
 
-        _selection.CancelLinkSelection();
+        _selection.FinishLinkSelection();
         e.Handled = true;
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_selection is not { IsSelectingLinkTarget.Value: true }) return;
+        if (_selection is not { IsSelectingLinkTarget.Value: true } selection) return;
+        if (_keepsSelection || selection.Picker is not null) return;
         // The rows' overlays take their own presses, and their menus must stay usable to cancel.
         if (e.Source is Visual source
             && source.GetSelfAndVisualAncestors().Any(v => v is PropertyLinkSelectionOverlay or PropertyEditorMenu))
@@ -96,7 +106,7 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
             return;
         }
 
-        _selection.CancelLinkSelection();
+        selection.CancelLinkSelection();
     }
 
     public void Dispose()
