@@ -932,6 +932,15 @@
   <data name="LinkToAnotherProperty_Prompt" xml:space="preserve">
     <value>Kliknij właściwość, z którą chcesz połączyć. Naciśnij Esc, aby anulować.</value>
   </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Połącz z wejściem sceny</value>
+  </data>
+  <data name="NewSceneInput" xml:space="preserve">
+    <value>Nowe wejście</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>Rozłącz</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Przywróć oryginalną długość</value>
   </data>

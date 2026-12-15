@@ -427,6 +427,9 @@
   <data name="LinkedToProperty" xml:space="preserve">
     <value>Связано со свойством «{0}» элемента «{1}»</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Связано с входом сцены «{0}»</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Связано со свойством, которого нет в этой сцене</value>
   </data>

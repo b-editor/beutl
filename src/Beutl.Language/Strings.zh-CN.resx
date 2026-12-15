@@ -857,6 +857,15 @@
   <data name="LinkToAnotherProperty_Prompt" xml:space="preserve">
     <value>单击要链接到的属性。按 Esc 取消。</value>
   </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>链接到场景输入</value>
+  </data>
+  <data name="NewSceneInput" xml:space="preserve">
+    <value>新输入</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>取消链接</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>更改为原始长度</value>
   </data>

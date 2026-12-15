@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Threading;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
@@ -201,6 +202,8 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
     private readonly ReactivePropertySlim<bool> _canStandAsOne = new();
     private readonly ReactivePropertySlim<bool> _isSeparated = new();
     private readonly ReactivePropertySlim<IKeyFrameAnimation?> _animation = new();
+    private readonly SerialDisposable _followedSubscription = new();
+    private PropertyPair? _followedPair;
     private int _editDepth;
     private bool _syncing;
     private bool _updatePending;
@@ -216,6 +219,8 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
         joined.SetParent(owner);
         owner.AttachedToHierarchy += (_, e) => joined.NotifyAttachedToHierarchy(new HierarchyAttachmentEventArgs(e.Root, owner));
         owner.DetachedFromHierarchy += (_, e) => joined.NotifyDetachedFromHierarchy(new HierarchyAttachmentEventArgs(e.Root, owner));
+        owner.AttachedToHierarchy += (_, _) => ScheduleUpdate();
+        owner.DetachedFromHierarchy += (_, _) => ScheduleUpdate();
 
         _joined.Edited += (_, _) => WriteToProperties();
         _joined.KeyFrames.CollectionChanged += (_, _) => WriteToProperties();
@@ -350,6 +355,13 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
     {
         if (_syncing || _editDepth > 0) return;
 
+        PropertyPair? followed = FindFollowedPair();
+        if (!ReferenceEquals(followed, _followedPair))
+        {
+            _followedPair = followed;
+            _followedSubscription.Disposable = followed?.IsSeparated.Skip(1).Subscribe(_ => ScheduleUpdate());
+        }
+
         bool canStand = CanStand();
         bool separated = KeepsSeparated.Value || !canStand;
         _canStandAsOne.Value = canStand;
@@ -368,7 +380,12 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
     // Each property has what the first has: keyframes at the same times with the same easings and clock, or none.
     private bool CanStand()
     {
-        if (_properties.Any(property => property.HasExpression) && !ShareOneExpression()) return false;
+        if (_properties.Any(property => property.HasExpression))
+        {
+            // The keyframes below a link do not show, so only the followed pair decides.
+            if (FindFollowedPair() is { } followed) return !followed.IsSeparated.Value;
+            if (!ShareOneExpression()) return false;
+        }
 
         KeyFrameAnimation<T>? first = _properties[0].Animation;
         for (int p = 1; p < _properties.Length; p++)
@@ -397,6 +414,26 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
         }
 
         return true;
+    }
+
+    private PropertyPair? FindFollowedPair()
+    {
+        if (PropertyLinks.FindEdited(Properties[0]) is not { } first
+            || Properties.Any(property => ReferenceEquals(property, first))
+            || PropertyPair.Find(first) is not { } pair
+            || ReferenceEquals(pair, this)
+            || pair.Properties.Count != Properties.Count)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < Properties.Count; i++)
+        {
+            if (!ReferenceEquals(PropertyLinks.FindEdited(Properties[i]), pair.Properties[i]))
+                return null;
+        }
+
+        return pair;
     }
 
     // Each property has its own component of the one expression.

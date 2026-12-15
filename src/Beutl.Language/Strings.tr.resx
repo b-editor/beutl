@@ -932,6 +932,15 @@
   <data name="LinkToAnotherProperty_Prompt" xml:space="preserve">
     <value>Bağlanacak özelliğe tıklayın. İptal etmek için Esc tuşuna basın.</value>
   </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Sahne girişine bağla</value>
+  </data>
+  <data name="NewSceneInput" xml:space="preserve">
+    <value>Yeni giriş</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>Bağlantıyı kaldır</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Özgün uzunluğa döndür</value>
   </data>

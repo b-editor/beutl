@@ -932,6 +932,15 @@
   <data name="LinkToAnotherProperty_Prompt" xml:space="preserve">
     <value>Klicken Sie auf die Eigenschaft, mit der verknüpft werden soll. Esc bricht ab.</value>
   </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Mit Szeneneingabe verknüpfen</value>
+  </data>
+  <data name="NewSceneInput" xml:space="preserve">
+    <value>Neue Eingabe</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>Verknüpfung aufheben</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Auf Originallänge ändern</value>
   </data>

@@ -932,6 +932,15 @@
   <data name="LinkToAnotherProperty_Prompt" xml:space="preserve">
     <value>Click the property to link to. Press Esc to cancel.</value>
   </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Link to Scene Input</value>
+  </data>
+  <data name="NewSceneInput" xml:space="preserve">
+    <value>New Input</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>Unlink</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Change to Original Length</value>
   </data>

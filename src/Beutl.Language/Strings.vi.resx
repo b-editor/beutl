@@ -932,6 +932,15 @@
   <data name="LinkToAnotherProperty_Prompt" xml:space="preserve">
     <value>Nhấp vào thuộc tính cần liên kết. Nhấn Esc để hủy.</value>
   </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Liên kết với đầu vào của cảnh</value>
+  </data>
+  <data name="NewSceneInput" xml:space="preserve">
+    <value>Đầu vào mới</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>Bỏ liên kết</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Đổi về độ dài gốc</value>
   </data>

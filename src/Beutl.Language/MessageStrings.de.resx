@@ -427,6 +427,9 @@ Möchten Sie die Anwendung neu starten?</value>
   <data name="LinkedToProperty" xml:space="preserve">
     <value>Verknüpft mit „{0}“ von „{1}“</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Verknüpft mit der Szeneneingabe „{0}“</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Verknüpft mit einer Eigenschaft, die nicht in dieser Szene ist</value>
   </data>

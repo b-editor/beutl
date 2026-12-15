@@ -427,6 +427,9 @@
   <data name="LinkedToProperty" xml:space="preserve">
     <value>已链接到“{1}”的“{0}”</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>已链接到场景输入“{0}”</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>链接到的属性不在此场景中</value>
   </data>

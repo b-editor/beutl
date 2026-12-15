@@ -927,6 +927,15 @@
   <data name="LinkToAnotherProperty_Prompt" xml:space="preserve">
     <value>リンク先のプロパティをクリックしてください。Esc でキャンセルします。</value>
   </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>シーンの入力にリンク</value>
+  </data>
+  <data name="NewSceneInput" xml:space="preserve">
+    <value>新しい入力を作成</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>リンクを解除</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>オリジナルの長さに変更</value>
   </data>

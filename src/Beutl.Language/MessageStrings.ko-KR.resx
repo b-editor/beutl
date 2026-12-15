@@ -427,6 +427,9 @@
   <data name="LinkedToProperty" xml:space="preserve">
     <value>"{1}"의 "{0}"에 연결됨</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>장면 입력 "{0}"에 연결됨</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>이 장면에 없는 속성에 연결됨</value>
   </data>

@@ -427,6 +427,9 @@ Do you want to restart the application?</value>
   <data name="LinkedToProperty" xml:space="preserve">
     <value>Linked to {0} of {1}</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Linked to the scene input "{0}"</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Linked to a property that is not in this scene</value>
   </data>

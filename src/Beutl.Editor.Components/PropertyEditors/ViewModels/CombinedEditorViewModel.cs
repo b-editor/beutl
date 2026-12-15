@@ -229,7 +229,7 @@ public sealed class CombinedEditorViewModel<T, TTuple> : VectorEditorViewModel<T
 
 // The properties as the one value of the row, which is PropertyPair unless the row is in a node.
 internal sealed class CombinedPropertyAdapter<T, TTuple>
-    : IPropertyAdapter<TTuple>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter, IDisposable
+    : IPropertyAdapter<TTuple>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter, IJoinedPropertyAdapter, IDisposable
     where T : struct, INumber<T>
     where TTuple : struct
 {
@@ -293,6 +293,16 @@ internal sealed class CombinedPropertyAdapter<T, TTuple>
     public bool HasExpression => Expression != null;
 
     public IObservable<IExpression?> ObserveExpression => PropertyPair.NullWhile(_isSeparated, Pair.ObserveExpression);
+
+    public IObservable<bool> ObserveIsLinked
+        => _isSeparated
+            .Select(separated => separated
+                ? Observable.Return(false)
+                : Properties
+                    .Select(property => ((IExpressionPropertyAdapter)property).ObserveExpression
+                        .Select(_ => PropertyLinks.IsLinked(property.GetEngineProperty())))
+                    .CombineLatest(links => links.All(linked => linked)))
+            .Switch();
 
     Attribute[] IPropertyAdapter.GetAttributes() => _first.GetAttributes();
 

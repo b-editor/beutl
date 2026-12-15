@@ -427,6 +427,9 @@ Podrás seguir editando cuando termine.</value>
   <data name="LinkedToProperty" xml:space="preserve">
     <value>Vinculado a «{0}» de «{1}»</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Vinculado a la entrada de escena «{0}»</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Vinculado a una propiedad que no está en esta escena</value>
   </data>

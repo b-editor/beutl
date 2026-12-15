@@ -427,6 +427,9 @@ Deseja reiniciar o aplicativo?</value>
   <data name="LinkedToProperty" xml:space="preserve">
     <value>Vinculado a "{0}" de "{1}"</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Vinculado à entrada da cena "{0}"</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Vinculado a uma propriedade que não está nesta cena</value>
   </data>

@@ -422,6 +422,9 @@
   <data name="LinkedToProperty" xml:space="preserve">
     <value>「{1}」の「{0}」にリンクしています</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>シーンの入力「{0}」にリンクしています</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>リンク先のプロパティがこのシーンにありません</value>
   </data>

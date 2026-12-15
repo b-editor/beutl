@@ -427,6 +427,9 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
   <data name="LinkedToProperty" xml:space="preserve">
     <value>"{1}" öğesinin "{0}" özelliğine bağlı</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>"{0}" sahne girişine bağlı</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Bu sahnede olmayan bir özelliğe bağlı</value>
   </data>
