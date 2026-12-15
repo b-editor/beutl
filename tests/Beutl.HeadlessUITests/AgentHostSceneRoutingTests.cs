@@ -145,7 +145,7 @@ public sealed class AgentHostSceneRoutingTests
                 "apply_edit", "read_document", "search_elements", "undo", "render_still", "add_scene", "save_project",
                 "split_elements", "slip_elements", "ripple_delete", "ripple_trim", "close_gap",
                 "duplicate_elements", "roll_elements", "slide_elements",
-                "split_on_silence", "find_gaps", "close_all_gaps", "save_object_template", "apply_object_template",
+                "split_on_silence", "split_on_cuts", "find_gaps", "close_all_gaps", "save_object_template", "apply_object_template",
                 "import_subtitles", "list_subtitles", "export_subtitles",
                 "list_markers", "add_marker", "edit_marker", "remove_marker"
             ];
@@ -156,6 +156,15 @@ public sealed class AgentHostSceneRoutingTests
                     Does.Contain("sceneId").And.Not.Contain("session"), name);
                 Assert.That(schema.GetProperty("properties").TryGetProperty("session", out _), Is.False, name);
             }
+            JsonElement detectSchema = tools.Single(tool => tool.Name == "detect_cuts").JsonSchema;
+            Assert.Multiple(() =>
+            {
+                Assert.That(detectSchema.GetProperty("properties").TryGetProperty("sceneId", out _), Is.True);
+                string?[] requiredFields = detectSchema.TryGetProperty("required", out JsonElement detectRequired)
+                    ? detectRequired.EnumerateArray().Select(item => item.GetString()).ToArray()
+                    : [];
+                Assert.That(requiredFields, Does.Not.Contain("sceneId"));
+            });
         });
 
         JsonObject listing = Success(await client.CallToolAsync("list_scenes"));

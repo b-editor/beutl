@@ -90,6 +90,7 @@ public sealed class ToolSurfaceTests
             "find_gaps",
             "close_all_gaps",
             "split_on_silence",
+            "split_on_cuts",
             "list_element_templates",
             "save_element_template",
             "add_element_from_template",
@@ -116,6 +117,7 @@ public sealed class ToolSurfaceTests
             "measure_frame_differences",
             "check_scene",
             "analyze_audio_rhythm",
+            "detect_cuts",
             "measure_audio_loudness",
             "export_video",
             "read_render_job",
@@ -143,7 +145,7 @@ public sealed class ToolSurfaceTests
             Assert.That(sessionTools, Is.SupersetOf(new[]
             {
                 "apply_edit", "undo", "render_still", "duplicate_elements", "ripple_trim", "roll_elements", "slide_elements",
-                "find_gaps", "close_all_gaps", "split_on_silence", "scan_missing_media", "relink_missing_media",
+                "find_gaps", "close_all_gaps", "split_on_silence", "split_on_cuts", "detect_cuts", "scan_missing_media", "relink_missing_media",
                 "save_object_template", "apply_object_template", "import_subtitles", "list_subtitles", "export_subtitles",
                 "list_markers", "add_marker", "edit_marker", "remove_marker"
             }));
