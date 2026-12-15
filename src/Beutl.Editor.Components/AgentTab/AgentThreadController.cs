@@ -21,6 +21,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     private readonly AgentThreadTimeline _transcript;
     private int _drainScheduled;
     private bool _loadingTimeline;
+    private bool _restoringTranscript;
     private readonly List<AgentUiSurfaceStateChanged> _pendingSurfaceStates = [];
     private Task? _loading;
     private Task? _run;
@@ -91,14 +92,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         finally
         {
             _loadingTimeline = false;
-            // A card response that arrived while the thread loaded is applied on top of the restored transcript.
-            if (_pendingSurfaceStates.Count > 0)
-            {
-                AgentUiSurfaceStateChanged[] pending = [.. _pendingSurfaceStates];
-                _pendingSurfaceStates.Clear();
-                foreach (AgentUiSurfaceStateChanged pendingState in pending)
-                    _transcript.ApplyEntry(pendingState);
-            }
+            FlushPendingSurfaceStates();
         }
     }
 
@@ -169,12 +163,23 @@ internal sealed partial class AgentThreadController : AgentBindable
     public void ApplySurfaceState(AgentUiSurfaceStateChanged entry)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (_loadingTimeline)
+        if (_loadingTimeline || _restoringTranscript)
         {
             _pendingSurfaceStates.Add(entry);
             return;
         }
         _transcript.ApplyEntry(entry);
+    }
+
+    // A card response that arrived while the transcript was loaded or restored is applied on top of it.
+    private void FlushPendingSurfaceStates()
+    {
+        if (_pendingSurfaceStates.Count == 0)
+            return;
+        AgentUiSurfaceStateChanged[] pending = [.. _pendingSurfaceStates];
+        _pendingSurfaceStates.Clear();
+        foreach (AgentUiSurfaceStateChanged pendingState in pending)
+            _transcript.ApplyEntry(pendingState);
     }
 
     private async Task RecordSurfaceStateAsync(AgentUiSurfaceStateChanged entry, CancellationToken cancellationToken)
@@ -252,6 +257,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         if (!TryBeginConfiguration())
             return;
 
+        _restoringTranscript = true;
         try
         {
             var (thread, entries) = await _host.Runtime.RewindTurnAsync(_project.ProjectPath, ThreadId, turnId, cancellationToken);
@@ -266,6 +272,8 @@ internal sealed partial class AgentThreadController : AgentBindable
         }
         finally
         {
+            _restoringTranscript = false;
+            FlushPendingSurfaceStates();
             EndConfiguration();
         }
 
