@@ -191,6 +191,22 @@ internal sealed class CutDetectionResult(
     public int SampleStride { get; init; } = 1;
 
     // Re-filters the stored scores, so changing a slider never decodes the clip again.
+    // The stretches between the analyzed range's ends and the cuts.
+    public IReadOnlyList<TimeRange> GetShots(double threshold, MediaTime minimumInterval)
+    {
+        IReadOnlyList<MediaTime> cuts = GetCuts(threshold, minimumInterval);
+        var shots = new List<TimeRange>(cuts.Count + 1);
+        MediaTime start = ClipRange.Start;
+        foreach (MediaTime cut in cuts)
+        {
+            shots.Add(TimeRange.FromRange(start, cut));
+            start = cut;
+        }
+
+        shots.Add(TimeRange.FromRange(start, ClipRange.End));
+        return shots;
+    }
+
     public IReadOnlyList<MediaTime> GetCuts(double threshold, MediaTime minimumInterval)
         => CutDetector.Detect(Frames, ClipRange, SceneFrameRate, threshold, minimumInterval);
 
