@@ -424,6 +424,12 @@ Riavviare l'applicazione?</value>
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>L'espressione è impostata</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>Collegato a "{0}" di "{1}"</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>Collegato a una proprietà che non è in questa scena</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Sono disponibili aggiornamenti dei pacchetti.</value>
   </data>
