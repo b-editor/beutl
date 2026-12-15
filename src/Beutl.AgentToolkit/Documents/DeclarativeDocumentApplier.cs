@@ -234,7 +234,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             inputsArray = RequireArrayMember(inputsNode, nameof(Scene.Inputs));
             for (int index = 0; index < inputsArray.Count; index++)
             {
-                if (inputsArray[index] is not JsonObject)
+                if (inputsArray[index] is not JsonObject inputJson)
                 {
                     string entryPath = CreateIdentityListItemPath(nameof(Scene.Inputs), index);
                     throw new ReconcileException(new ToolError(
@@ -242,6 +242,17 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                         $"List entry at '{entryPath}' is not an object.",
                         entryPath,
                         "Each Inputs member must be a JSON object; remove null/primitive entries."));
+                }
+
+                // A text would name a file to read the holder from and to save it to.
+                if (inputJson[nameof(SceneInput.Holder)] is not (null or JsonObject))
+                {
+                    string holderPath = $"{CreateIdentityListItemPath(nameof(Scene.Inputs), index)}/{nameof(SceneInput.Holder)}";
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"'{holderPath}' is not an object.",
+                        holderPath,
+                        "Give the holder as a JSON object of a concrete type from get_schema."));
                 }
             }
         }
