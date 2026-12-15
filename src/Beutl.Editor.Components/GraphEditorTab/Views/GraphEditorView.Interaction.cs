@@ -405,11 +405,11 @@ public partial class GraphEditorView
         Disposable.Create(() => model.Animation.Edited -= onEdited).DisposeWith(pendingEdits);
         model.Animation.KeyFrames.CollectionChangedAsObservable()
             .Subscribe(_ => edited = true).DisposeWith(pendingEdits);
-        // Spline handles can change without replacing the key's Easing property.
-        foreach (var spline in copied.Select(key => key.Easing.Value).OfType<SplineEasing>().Distinct())
+        // Parameterized easings can change in place without replacing the key's Easing property.
+        foreach (Easing easing in copied.Select(key => key.Easing.Value).OfType<Easing>().Distinct())
         {
-            spline.Changed += onEdited;
-            Disposable.Create(() => spline.Changed -= onEdited).DisposeWith(pendingEdits);
+            easing.Changed += onEdited;
+            Disposable.Create(() => easing.Changed -= onEdited).DisposeWith(pendingEdits);
         }
         // Keep the clipboard copy, but abandon deletion after any edit or navigation,
         // including edits/selections/channels that have since returned to their initial state.

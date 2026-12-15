@@ -317,6 +317,7 @@ public sealed class EasingEditorTests
             HeadlessCapture.SaveIfRequested(window, nameof(EasingEditorTests), "spring-parameters");
 
             // An out-of-range edit (a mass of 0) is not written and leaves no history.
+            massEditor.Value = 0f;
             massEditor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(0f, 1f, PropertyEditor.ValueChangedEvent));
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
@@ -352,6 +353,123 @@ public sealed class EasingEditorTests
             Assert.That(holder.Curve.Value, Is.SameAs(original));
             Assert.That(scope.History.Redo(), Is.True);
             Assert.That(holder.Curve.Value, Is.SameAs(edited));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void Returning_a_spring_parameter_to_its_start_value_discards_the_preview()
+    {
+        var holder = new EasingHolder();
+        var original = new SpringEasing(1f, 100f, 10f, 0f);
+        holder.Curve.Value = original;
+        using var scope = new CurveEditorScope(holder, holder.Curve, height: 400);
+        EasingEditor editor = scope.Editor;
+        Window window = scope.Window;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            NumberEditor<float> massEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Single(candidate => candidate.Name == "PART_SpringMassEditor");
+            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
+            TextBox massBox = massEditor.GetVisualDescendants().OfType<TextBox>().Single();
+            TextBox stiffnessBox = stiffnessEditor.GetVisualDescendants().OfType<TextBox>().Single();
+
+            massBox.Focus();
+            massBox.SelectAll();
+            window.KeyTextInput("2");
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.Value, Is.Not.SameAs(original));
+                Assert.That(((SpringEasing)editor.Value!).Mass, Is.EqualTo(2f));
+            });
+
+            massBox.SelectAll();
+            window.KeyTextInput("1");
+            HeadlessTestHelpers.Settle();
+            stiffnessBox.Focus();
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(holder.Curve.Value, Is.SameAs(original));
+                Assert.That(editor.Value, Is.SameAs(original));
+                Assert.That(massEditor.Value, Is.EqualTo(1f));
+                Assert.That(scope.History.UndoCount, Is.Zero);
+                Assert.That(scope.History.RedoCount, Is.Zero);
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void Editing_a_replacement_spring_commits_after_an_abandoned_invalid_preview()
+    {
+        var holder = new EasingHolder();
+        var original = new SpringEasing(5f, 100f, 10f, 0f);
+        holder.Curve.Value = original;
+        using var scope = new CurveEditorScope(holder, holder.Curve, height: 400);
+        EasingEditor editor = scope.Editor;
+        Window window = scope.Window;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            ComboBox comboBox = editor.GetVisualDescendants().OfType<ComboBox>().Single();
+            NumberEditor<float> massEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Single(candidate => candidate.Name == "PART_SpringMassEditor");
+            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
+            TextBox massBox = massEditor.GetVisualDescendants().OfType<TextBox>().Single();
+            TextBox stiffnessBox = stiffnessEditor.GetVisualDescendants().OfType<TextBox>().Single();
+
+            massBox.Focus();
+            massBox.SelectAll();
+            window.KeyTextInput("6");
+            HeadlessTestHelpers.Settle();
+            Assert.That(((SpringEasing)editor.Value!).Mass, Is.EqualTo(6f));
+
+            massBox.SelectAll();
+            window.KeyTextInput("x");
+            HeadlessTestHelpers.Settle();
+            // The invalid text leaves the preview pending without a confirmation.
+            comboBox.Focus();
+            HeadlessTestHelpers.Settle();
+
+            comboBox.SelectedItem = editor.Items!.Single(item => item.Type == typeof(LinearEasing));
+            HeadlessTestHelpers.Settle();
+            comboBox.SelectedItem = editor.Items!.Single(item => item.Type == typeof(SpringEasing));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(holder.Curve.Value, Is.TypeOf<SpringEasing>());
+                Assert.That(((SpringEasing)holder.Curve.Value!).Mass, Is.EqualTo(1f));
+                Assert.That(massEditor.Value, Is.EqualTo(1f));
+            });
+
+            int undoBeforeEdit = scope.History.UndoCount;
+            massBox.Focus();
+            massBox.SelectAll();
+            window.KeyTextInput("5");
+            HeadlessTestHelpers.Settle();
+            stiffnessBox.Focus();
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(holder.Curve.Value, Is.TypeOf<SpringEasing>());
+                Assert.That(((SpringEasing)holder.Curve.Value!).Mass, Is.EqualTo(5f));
+                Assert.That(scope.History.UndoCount, Is.EqualTo(undoBeforeEdit + 1));
+            });
         }
         finally
         {

@@ -100,9 +100,23 @@ public class SplineEasing : Easing
     }
 
     // A new easing with the same control points. Subclasses that override Ease without overriding
-    // Copy stay untouched so snapshots never downgrade them to a plain SplineEasing.
+    // Copy get an independent instance of their own type when they can be constructed without
+    // arguments, so snapshots never downgrade or alias them.
     public override Easing Copy()
-        => GetType() == typeof(SplineEasing) ? new SplineEasing(X1, Y1, X2, Y2) : this;
+    {
+        if (GetType() == typeof(SplineEasing)) return new SplineEasing(X1, Y1, X2, Y2);
+        if (GetType().GetConstructor(Type.EmptyTypes) is not null
+            && Activator.CreateInstance(GetType()) is SplineEasing copy)
+        {
+            copy.X1 = X1;
+            copy.Y1 = Y1;
+            copy.X2 = X2;
+            copy.Y2 = Y2;
+            return copy;
+        }
+
+        return this;
+    }
 
     public override bool ValuesEqual(Easing? other)
         => other is SplineEasing spline

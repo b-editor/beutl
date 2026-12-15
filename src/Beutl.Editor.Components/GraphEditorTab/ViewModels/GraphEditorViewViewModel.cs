@@ -201,6 +201,18 @@ public sealed class GraphEditorViewViewModel : IDisposable
                 max = Math.Max(max, c2);
                 min = Math.Min(min, c2);
             }
+            else if (item.Model.Easing.Value is Beutl.Animation.Easings.SpringEasing spring)
+            {
+                double difference = item.EndY.Value - item.StartY.Value;
+                for (int sample = 0; sample <= 128; sample++)
+                {
+                    float eased = spring.Ease(sample / 128f);
+                    if (!float.IsFinite(eased)) continue;
+                    double y = item.StartY.Value + eased * difference;
+                    max = Math.Max(max, y);
+                    min = Math.Min(min, y);
+                }
+            }
         }
     }
 

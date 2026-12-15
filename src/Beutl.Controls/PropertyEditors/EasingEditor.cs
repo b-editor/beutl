@@ -52,6 +52,8 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     private SpringEasing? _observedSpring;
     // The spring as it was before the current panel edit began, so a confirmed edit can name it as the old value.
     private SpringEasing? _springEditOrigin;
+    // The copy written by a panel preview, so Value changes from that copy keep _springEditOrigin.
+    private SpringEasing? _springPreview;
     private bool _syncingSelection;
 
     [GeneratedStyledProperty(DefaultBindingMode = BindingMode.TwoWay)]
@@ -126,12 +128,19 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             return;
         }
 
-        _springEditOrigin ??= spring;
-
         if (copy.ValuesEqual(spring)) return;
 
-        Value = copy;
-        RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(copy, spring, ValueChangedEvent));
+        _springEditOrigin ??= spring;
+        _springPreview = copy;
+        try
+        {
+            Value = copy;
+            RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(copy, spring, ValueChangedEvent));
+        }
+        finally
+        {
+            _springPreview = null;
+        }
     }
 
     private void OnSpringEditorConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
@@ -268,6 +277,12 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 
         if (change.Property == ValueProperty)
         {
+            if (Value is not SpringEasing
+                || (_springPreview is null && !ReferenceEquals(Value, _springEditOrigin)))
+            {
+                _springEditOrigin = null;
+            }
+
             ObserveSpring(VisualRoot is not null ? Value as SpringEasing : null);
         }
 

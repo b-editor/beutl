@@ -58,10 +58,17 @@ public abstract class Easing
     /// </summary>
     internal virtual bool TryReadParameters(JsonObject source)
     {
+        var values = new List<(string Name, float Value)>();
         foreach (string name in ParameterNames)
         {
             if (!source.TryGetPropertyValue(name, out JsonNode? node)) continue;
-            if (!TryReadNumber(node, out float value) || !TrySetParameter(name, value)) return false;
+            if (!TryReadNumber(node, out float value) || !float.IsFinite(value)) return false;
+            values.Add((name, value));
+        }
+
+        foreach ((string name, float value) in values)
+        {
+            if (!TrySetParameter(name, value)) return false;
         }
 
         return true;

@@ -158,6 +158,28 @@ public class GraphEditorSpringFlyoutTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task Value_graph_scroll_extent_includes_spring_overshoot()
+    {
+        using var graph = await GraphScope.CreateAsync(separateHandles: true);
+        var spring = new SpringEasing(1f, 100f, 0f, 0f);
+        graph.Second.Easing.Value = spring;
+        graph.Model.RefreshVerticalRange();
+        GraphEditorViewViewModel channel = graph.Model.SelectedView.Value!;
+        double min = 0, max = 0;
+        channel.GetVerticalRange(ref min, ref max);
+        GraphEditorKeyFrameViewModel last = channel.KeyFrames.Single(x => x.Model == graph.Second);
+        double maxEased = Enumerable.Range(0, 129).Max(i => spring.Ease(i / 128f));
+        double expected = last.StartY.Value + maxEased * (last.EndY.Value - last.StartY.Value);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(maxEased, Is.GreaterThan(1.5), "The undamped spring overshoots the segment.");
+            Assert.That(max, Is.GreaterThanOrEqualTo(expected - 1e-6));
+            Assert.That(graph.Model.MinHeight.Value, Is.GreaterThan(expected + graph.Model.Padding));
+        });
+    }
+
     // Menu items bind only while the flyout is shown, so read the item with the menu open.
     private static bool MenuItemEnabled(GraphScope graph)
     {

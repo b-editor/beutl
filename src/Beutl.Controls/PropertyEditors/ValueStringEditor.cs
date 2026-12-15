@@ -23,6 +23,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     private TextBlock? _headerText;
     private IValueEditorContext<TValue>? _valueContext;
     private bool _absoluteEdit;
+    private bool _textEditPreviewed;
 
     // canScrub makes dragging the header change the value.
     private protected ValueStringEditor(TValue value, bool canScrub)
@@ -110,11 +111,15 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         }
     }
 
-    // Raises ValueConfirmed when Value has moved away from oldValue, as the end of a scrub does.
+    // Raises ValueConfirmed when Value has moved away from oldValue, as the end of a scrub does,
+    // or when a text edit previewed a value even if it returned to the focus-start value.
     internal void ConfirmValue(TValue oldValue)
     {
-        if (HasUnconfirmedEdit || Differs(Value, oldValue))
+        if (HasUnconfirmedEdit || _textEditPreviewed || Differs(Value, oldValue))
+        {
+            _textEditPreviewed = false;
             RaiseEvent(new PropertyEditorValueChangedEventArgs<TValue>(Value, oldValue, ValueConfirmedEvent));
+        }
     }
 
     // One step of a scrub of target, the header or a box that is also a slider.
@@ -214,6 +219,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     protected override void OnTextBoxGotFocus(FocusChangedEventArgs e)
     {
         if (InnerTextBox == null) return;
+        _textEditPreviewed = false;
         if (!DataValidationErrors.GetHasErrors(InnerTextBox))
         {
             _oldValue = Value;
@@ -244,6 +250,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         {
             using var edit = new PropertyEditorEditScope(ref _editSource, InnerTextBox);
             Value = newValue2;
+            _textEditPreviewed = true;
             RaiseEvent(new PropertyEditorValueChangedEventArgs<TValue>(newValue2, oldValue2, ValueChangedEvent));
         }
 

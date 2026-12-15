@@ -68,6 +68,7 @@ public class GraphEditorEditingTests
     [TestCase("time")]
     [TestCase("easing")]
     [TestCase("tangent")]
+    [TestCase("spring")]
     [TestCase("selection")]
     [TestCase("selection-back")]
     [TestCase("failure")]
@@ -83,6 +84,12 @@ public class GraphEditorEditingTests
         clipboard.Setup(x => x.SetDataAsync(It.IsAny<IAsyncDataTransfer?>()))
             .Callback<IAsyncDataTransfer?>(value => data = value).Returns(completed.Task);
         int undo = graph.Model.HistoryManager.UndoCount;
+        if (change == "spring")
+        {
+            graph.Second.Easing.Value = new SpringEasing(1f, 100f, 10f, 0f);
+            graph.Model.HistoryManager.Commit();
+            undo = graph.Model.HistoryManager.UndoCount;
+        }
         try
         {
             Task cut = graph.View.CutSelectionAsync(new AvaloniaClipboardGateway(clipboard.Object));
@@ -114,6 +121,7 @@ public class GraphEditorEditingTests
                 case "time": graph.First.KeyTime.Value = MediaTime.FromSeconds(0.7); break;
                 case "easing": graph.Second.Easing.Value = new CubicEaseIn(); break;
                 case "tangent": ((SplineEasing)graph.Second.Easing.Value).Y1 = 0.1f; break;
+                case "spring": ((SpringEasing)graph.Second.Easing.Value).Mass = 2f; break;
                 case "selection": graph.Model.SelectedView.Value!.SetSelection([graph.First]); break;
                 case "selection-back":
                     graph.Model.SelectedView.Value!.SetSelection([]);
