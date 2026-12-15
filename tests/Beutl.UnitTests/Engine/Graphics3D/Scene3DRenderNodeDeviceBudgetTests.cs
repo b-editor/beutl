@@ -11,9 +11,9 @@ using static Beutl.UnitTests.Engine.Graphics3D.Scene3DRenderNodeTestScenes;
 
 namespace Beutl.UnitTests.Engine.Graphics3D;
 
-// A preview drops a 3D scene the device cannot allocate, so its recording must not answer hits either. The
-// scene is larger than the fixed shadow extents, so a refusal is about its size; the tiny-scene cases cover
-// devices too small for any 3D.
+// A preview replaces a 3D scene the device cannot allocate with a placeholder, so its recording still has
+// bounds and answers hits. The scene is larger than the fixed shadow extents, so a refusal is about its size;
+// the tiny-scene cases cover devices too small for any 3D.
 [NonParallelizable]
 [TestFixture]
 public sealed class Scene3DRenderNodeDeviceBudgetTests
@@ -28,14 +28,18 @@ public sealed class Scene3DRenderNodeDeviceBudgetTests
     private static readonly Rect s_tinySceneBounds = new(0, 0, 64, 48);
 
     [Test]
-    public void HitTest_OverTheDeviceAttachmentBudget_ReportsNoHit()
+    public void HitTest_OverTheDeviceAttachmentBudget_HitsThePlaceholderInPreview()
     {
+        RenderNodeRenderRequest overRequest = CreateRequest(Budget(attachment: SceneWidth / 2), s_sceneBounds);
+        RenderNodeRenderRequest withinRequest = CreateRequest(Budget(attachment: SceneWidth), s_sceneBounds);
+        string expected = string.Format(MessageStrings.Scene3DExtentLimitExceeded, SceneWidth, SceneHeight, SceneWidth / 2);
+
         Assert.Multiple(() =>
         {
             Assert.That(
                 HitTestSceneCenter(Budget(attachment: SceneWidth / 2)),
-                Is.False,
-                "a scene whose surface the device cannot attach is never drawn, so it must not answer a hit");
+                Is.True,
+                "the preview placeholder over a refused scene answers a hit over its bounds");
             Assert.That(
                 HitTestSceneCenter(Budget(attachment: SceneWidth)),
                 Is.True,
@@ -44,42 +48,55 @@ public sealed class Scene3DRenderNodeDeviceBudgetTests
                 HitTestSceneCenter(Device3DExtentBudget.Unreported),
                 Is.True,
                 "the control: unreported limits refuse nothing, and the allocation still decides");
+            Assert.That(RenderFrameWarning(s_sceneBounds, overRequest), Is.EqualTo(expected),
+                "the budget still refuses the frame with the extent message");
+            Assert.That(RenderFrameWarning(s_sceneBounds, withinRequest), Is.Not.EqualTo(expected),
+                "the control: within the budget the frame reaches execution instead of the extent refusal");
         });
     }
 
     [Test]
-    public void Recording_OverTheDeviceAttachmentBudget_PublishesNothing()
+    public void Recording_OverTheDeviceAttachmentBudget_RecordsThePlaceholderBounds()
     {
-        using RenderNodeMeasurementProbe over = MeasureScene(
-            s_sceneBounds,
-            CreateRequest(Budget(attachment: SceneWidth / 2), s_sceneBounds));
-        using RenderNodeMeasurementProbe within = MeasureScene(
-            s_sceneBounds,
-            CreateRequest(Budget(attachment: SceneWidth), s_sceneBounds));
+        RenderNodeRenderRequest overRequest = CreateRequest(Budget(attachment: SceneWidth / 2), s_sceneBounds);
+        RenderNodeRenderRequest withinRequest = CreateRequest(Budget(attachment: SceneWidth), s_sceneBounds);
+        using RenderNodeMeasurementProbe over = MeasureScene(s_sceneBounds, overRequest);
+        using RenderNodeMeasurementProbe within = MeasureScene(s_sceneBounds, withinRequest);
+        string expected = string.Format(MessageStrings.Scene3DExtentLimitExceeded, SceneWidth, SceneHeight, SceneWidth / 2);
 
         Assert.Multiple(() =>
         {
-            Assert.That(over.Measurement.HasFragments, Is.False,
-                "a scene the request cannot allocate records no fragment at all");
-            Assert.That(over.Measurement.OutputBounds.IsEmpty, Is.True);
+            Assert.That(over.Measurement.HasFragments, Is.True,
+                "the preview placeholder records a fragment over the refused scene");
+            Assert.That(over.Measurement.OutputBounds, Is.EqualTo(s_sceneBounds));
             Assert.That(within.Measurement.HasFragments, Is.True,
                 "the control: within the budget the scene records its value");
             Assert.That(within.Measurement.OutputBounds, Is.EqualTo(s_sceneBounds));
+            Assert.That(RenderFrameWarning(s_sceneBounds, overRequest), Is.EqualTo(expected));
+            Assert.That(RenderFrameWarning(s_sceneBounds, withinRequest), Is.Not.EqualTo(expected),
+                "the control: within the budget the frame is not refused as over the extent limit");
         });
     }
 
     [Test]
-    public void Recording_MeasuresTheBudgetInDevicePixels()
+    public void Recording_MeasuresTheBudgetInDevicePixelsAndRefusesOnlyOverTheLimit()
     {
         using RenderNodeMeasurementProbe atOne = MeasureScene(s_sceneBounds, AtScale(1f));
         using RenderNodeMeasurementProbe atTwo = MeasureScene(s_sceneBounds, AtScale(2f));
+        string expected = string.Format(MessageStrings.Scene3DExtentLimitExceeded, SceneWidth * 2, SceneHeight * 2, SceneWidth);
 
         Assert.Multiple(() =>
         {
             Assert.That(atOne.Measurement.HasFragments, Is.True,
                 "4096x3072 logical units at one device pixel each fit a 4096 pixel attachment");
-            Assert.That(atTwo.Measurement.HasFragments, Is.False,
-                "the same scene at two device pixels per unit is 8192x6144, which does not");
+            Assert.That(atOne.Measurement.OutputBounds, Is.EqualTo(s_sceneBounds));
+            Assert.That(atTwo.Measurement.HasFragments, Is.True,
+                "the preview placeholder covers the refused 8192x6144 scene");
+            Assert.That(atTwo.Measurement.OutputBounds, Is.EqualTo(s_sceneBounds));
+            Assert.That(RenderFrameWarning(s_sceneBounds, AtScale(1f)), Is.Not.EqualTo(expected),
+                "the control: at one device pixel per unit the extent limit is not reached");
+            Assert.That(RenderFrameWarning(s_sceneBounds, AtScale(2f)), Is.EqualTo(expected),
+                "at two device pixels per unit the same scene is refused as over the limit");
         });
 
         static RenderNodeRenderRequest AtScale(float outputScale)
@@ -128,7 +145,10 @@ public sealed class Scene3DRenderNodeDeviceBudgetTests
         RenderNodeRenderRequest auxiliary = request with { Purpose = RenderRequestPurpose.Auxiliary };
         Assert.That(renderer.RenderWithDiagnostics(canvas, null, default).Warning, Is.EqualTo(expected));
         Assert.That(renderer.RenderWithDiagnostics(canvas, auxiliary, default).Warning, Is.Null);
-        Assert.That(renderer.HitTest(s_sceneCenter), Is.False);
+        Assert.That(renderer.HitTest(s_sceneCenter), Is.True,
+            "the preview placeholder over the refused scene answers a hit");
+        Assert.That(RenderFrameWarning(s_sceneBounds, request), Is.EqualTo(expected),
+            "the frame request still carries the extent warning");
     }
 
     [TestCase(false, false)]
@@ -162,51 +182,75 @@ public sealed class Scene3DRenderNodeDeviceBudgetTests
     // The fixed shadow extents refuse every scene on a device too small for them, however small the scene is,
     // so a footprint check alone would leave exactly the same stale hit answer behind.
     [Test]
-    public void HitTest_OnADeviceThatCannotAttachTheShadowMaps_ReportsNoHitForEvenATinyScene()
+    public void HitTest_OnADeviceThatCannotAttachTheShadowMaps_HitsThePlaceholderForEvenATinyScene()
     {
+        Device3DExtentBudget overBudget = new(ShadowMapBudget - 1, CubeFaceBudget);
+        Device3DExtentBudget withinBudget = new(ShadowMapBudget, CubeFaceBudget);
+        string expected = string.Format(MessageStrings.Scene3DExtentLimitExceeded, ShadowMapBudget, ShadowMapBudget, ShadowMapBudget - 1);
+
         Assert.Multiple(() =>
         {
             Assert.That(
-                HitTestTinySceneCenter(new Device3DExtentBudget(ShadowMapBudget - 1, CubeFaceBudget)),
-                Is.False,
-                "the shadow maps every scene allocates do not fit, so no scene is ever drawn");
+                HitTestTinySceneCenter(overBudget),
+                Is.True,
+                "the preview placeholder over the refused tiny scene answers over its bounds");
             Assert.That(
-                HitTestTinySceneCenter(new Device3DExtentBudget(ShadowMapBudget, CubeFaceBudget)),
+                HitTestTinySceneCenter(withinBudget),
                 Is.True,
                 "the control: one pixel more and the same tiny scene is drawn, so it answers");
+            Assert.That(RenderFrameWarning(s_tinySceneBounds, CreateRequest(overBudget, s_tinySceneBounds)), Is.EqualTo(expected),
+                "the shadow maps every scene allocates still refuse the frame");
+            Assert.That(RenderFrameWarning(s_tinySceneBounds, CreateRequest(withinBudget, s_tinySceneBounds)), Is.Not.EqualTo(expected),
+                "the control: within the shadow budget the extent limit is not reached");
         });
     }
 
     [Test]
-    public void HitTest_OnADeviceThatCannotBuildTheShadowCube_ReportsNoHitForEvenATinyScene()
+    public void HitTest_OnADeviceThatCannotBuildTheShadowCube_HitsThePlaceholderForEvenATinyScene()
     {
+        Device3DExtentBudget overBudget = new(ShadowMapBudget, CubeFaceBudget - 1);
+        Device3DExtentBudget withinBudget = new(ShadowMapBudget, CubeFaceBudget);
+        int cubeLimit = Math.Min(CubeFaceBudget - 1, ShadowMapBudget);
+        string expected = string.Format(MessageStrings.Scene3DExtentLimitExceeded, CubeFaceBudget, CubeFaceBudget, cubeLimit);
+
         Assert.Multiple(() =>
         {
             Assert.That(
-                HitTestTinySceneCenter(new Device3DExtentBudget(ShadowMapBudget, CubeFaceBudget - 1)),
-                Is.False,
-                "the shadow cube faces do not fit, and a cube answers to its own limit");
+                HitTestTinySceneCenter(overBudget),
+                Is.True,
+                "the preview placeholder over the refused tiny scene answers over its bounds");
             Assert.That(
-                HitTestTinySceneCenter(new Device3DExtentBudget(ShadowMapBudget, CubeFaceBudget)),
+                HitTestTinySceneCenter(withinBudget),
                 Is.True,
                 "the control: one pixel more and the same tiny scene is drawn, so it answers");
+            Assert.That(RenderFrameWarning(s_tinySceneBounds, CreateRequest(overBudget, s_tinySceneBounds)), Is.EqualTo(expected),
+                "the shadow cube faces still refuse the frame");
+            Assert.That(RenderFrameWarning(s_tinySceneBounds, CreateRequest(withinBudget, s_tinySceneBounds)), Is.Not.EqualTo(expected),
+                "the control: within the cube face budget the extent limit is not reached");
         });
     }
 
     [Test]
-    public void HitTest_UnderADeviceThatCannotAttachTheScene_ReportsNoHit()
+    public void HitTest_UnderADeviceThatCannotAttachTheScene_HitsThePlaceholder()
     {
         // The production path: no request value is stated, so the renderer predicts the budget from the
         // process-wide graphics state.
         bool overTheLimit = HitTestSceneCenterUnder(CreateDevice(attachment: SceneWidth / 2));
         bool withinTheLimit = HitTestSceneCenterUnder(CreateDevice(attachment: SceneWidth));
+        string expected = string.Format(MessageStrings.Scene3DExtentLimitExceeded, SceneWidth, SceneHeight, SceneWidth / 2);
+        RenderNodeRenderRequest overRequest = CreateRequest(Budget(attachment: SceneWidth / 2), s_sceneBounds);
+        RenderNodeRenderRequest withinRequest = CreateRequest(Budget(attachment: SceneWidth), s_sceneBounds);
 
         Assert.Multiple(() =>
         {
-            Assert.That(overTheLimit, Is.False,
-                "an installed device that cannot attach the scene's surface leaves it undrawn");
+            Assert.That(overTheLimit, Is.True,
+                "an installed device that cannot attach the scene's surface previews a placeholder that answers");
             Assert.That(withinTheLimit, Is.True,
                 "the control: a device that can attach it draws it, so it answers");
+            Assert.That(RenderFrameWarning(s_sceneBounds, overRequest), Is.EqualTo(expected),
+                "an installed device that cannot attach the scene's surface still refuses the frame");
+            Assert.That(RenderFrameWarning(s_sceneBounds, withinRequest), Is.Not.EqualTo(expected),
+                "the control: within the device's budget the frame is not refused as over the limit");
         });
     }
 
@@ -304,6 +348,34 @@ public sealed class Scene3DRenderNodeDeviceBudgetTests
         using var node = new Scene3DRenderNode(scene);
         using var renderer = new RenderNodeRenderer(node, CreateRequest(budget, sceneBounds));
         return renderer.HitTest(point);
+    }
+
+    private static string? RenderFrameWarning(Rect sceneBounds, RenderNodeRenderRequest request)
+    {
+        // With no shared context, a request that passes the budget fails fast in execution instead of
+        // allocating 3D, while a request refused by the budget still carries the extent warning.
+        InstalledGraphics previous = GraphicsContextFactory.ExchangeInstalledGraphics(
+            new InstalledGraphics(null, null, null, FailedToInitialize: false));
+        try
+        {
+            using Scene3D.Resource scene = CreateScene(sceneBounds);
+            using var node = new Scene3DRenderNode(scene);
+            using var renderer = new RenderNodeRenderer(node,
+                request with { Purpose = RenderRequestPurpose.Frame });
+            using var target = new CpuRenderTarget(new PixelSize(64, 48));
+            float density = request.OutputScale is > 0 and var outputScale && float.IsFinite(outputScale)
+                ? outputScale
+                : 1f;
+            float maxWorkingScale = float.IsFinite(request.MaxWorkingScale) && request.MaxWorkingScale > 0
+                ? request.MaxWorkingScale
+                : float.PositiveInfinity;
+            using var canvas = new ImmediateCanvas(target, RenderIntent.Preview, density, maxWorkingScale);
+            return renderer.RenderWithDiagnostics(canvas, null, default).Warning;
+        }
+        finally
+        {
+            GraphicsContextFactory.ExchangeInstalledGraphics(previous);
+        }
     }
 
     private static RenderNodeMeasurementProbe MeasureScene(Rect sceneBounds, RenderNodeRenderRequest request)

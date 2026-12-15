@@ -18,6 +18,7 @@ using Beutl.Serialization;
 using Beutl.UnitTests.Engine.Graphics.Backend;
 using Beutl.UnitTests.TestInfrastructure;
 using Moq;
+using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics3D;
 
@@ -168,8 +169,57 @@ public sealed class Scene3DGizmoStateTests
                 using Bitmap preview = renderer.Snapshot();
                 using Bitmap clean = renderer.SnapshotWithoutGizmos()!;
                 Assert.That(clean, Is.Not.Null);
-                Assert.That(clean.GetPixelSpan().ToArray(), Is.EqualTo(preview.GetPixelSpan().ToArray()));
-                Assert.That(clean.GetPixelSpan().ToArray(), Has.Some.Not.Zero, "The 2D content must still be drawn.");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(clean.GetPixelSpan().ToArray(), Is.Not.EqualTo(preview.GetPixelSpan().ToArray()),
+                        "The preview has the placeholder while the clean snapshot does not.");
+                    Assert.That(clean.GetPixelSpan().ToArray(), Has.Some.Not.Zero, "The 2D content must still be drawn.");
+                });
+
+                SKBitmap previewPixels = preview.SKBitmap;
+                SKBitmap cleanPixels = clean.SKBitmap;
+                int cleanDrawn = 0;
+                int placeholderLikePixels = 0;
+                int previewPlaceholderPixels = 0;
+                int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
+                for (int y = 0; y < clean.Height; y++)
+                {
+                    for (int x = 0; x < clean.Width; x++)
+                    {
+                        SKColor cleanPixel = cleanPixels.GetPixel(x, y);
+                        SKColor previewPixel = previewPixels.GetPixel(x, y);
+                        if (cleanPixel.Alpha != 0)
+                        {
+                            cleanDrawn++;
+                            minX = Math.Min(minX, x);
+                            minY = Math.Min(minY, y);
+                            maxX = Math.Max(maxX, x);
+                            maxY = Math.Max(maxY, y);
+                            if (!(cleanPixel.Red > cleanPixel.Green && cleanPixel.Red > cleanPixel.Blue))
+                                placeholderLikePixels++;
+                        }
+                        else if (previewPixel.Alpha != 0)
+                        {
+                            previewPlaceholderPixels++;
+                        }
+                    }
+                }
+
+                int centerX = (minX + maxX) / 2;
+                int centerY = (minY + maxY) / 2;
+                SKColor cleanCenter = cleanPixels.GetPixel(centerX, centerY);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(cleanDrawn, Is.GreaterThan(0), "The 2D content must still be drawn.");
+                    Assert.That(cleanCenter.Red, Is.GreaterThan(200),
+                        "The 2D red rectangle is at the center of what the clean snapshot draws.");
+                    Assert.That(previewPixels.GetPixel(centerX, centerY), Is.EqualTo(cleanCenter),
+                        "The 2D red rectangle is in both pictures.");
+                    Assert.That(placeholderLikePixels, Is.Zero,
+                        "The clean snapshot must not contain any placeholder pixels.");
+                    Assert.That(previewPlaceholderPixels, Is.GreaterThan(0),
+                        "The control: the preview has placeholder pixels where the clean snapshot is empty.");
+                });
                 device.Verify(c => c.CreateTextureArray(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<uint>(), It.IsAny<TextureFormat>()),
                     Times.AtLeastOnce, "The control must exercise a real 3D allocation failure.");
             }
