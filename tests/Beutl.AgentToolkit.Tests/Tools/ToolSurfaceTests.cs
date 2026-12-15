@@ -68,6 +68,7 @@ public sealed class ToolSurfaceTests
             "redo",
             "read_history",
             "read_document_summary",
+            "search_elements",
             "measure_object_bounds",
             "read_document",
             "apply_edit",
