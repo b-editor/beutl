@@ -116,6 +116,126 @@ internal static class SceneInputOperations
         return input;
     }
 
+    // The properties of the scene that follow input, each row's together, in the order of the elements.
+    public static IReadOnlyList<IReadOnlyList<IProperty>> FindFollowers(Scene scene, SceneInput input)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(input);
+        IReadOnlyList<IProperty> valueProperties = input.GetValueProperties();
+        if (valueProperties.Count == 0) return [];
+
+        var result = new List<IReadOnlyList<IProperty>>();
+        foreach (object item in ChildObjects.Walk(scene.Children, static obj => obj is ProjectItem))
+        {
+            if (item is not CoreObject obj) continue;
+
+            var followers = new List<IProperty>();
+            foreach (IProperty property in obj.Properties)
+            {
+                if (property is not IExpressionProperty) continue;
+                if (PropertyLinks.FindFollowed(property) is not { } followed) continue;
+                if (valueProperties.Any(value => ReferenceEquals(value, followed)))
+                    followers.Add(property);
+            }
+
+            if (followers.Count == 0) continue;
+            AppendFollowers(result, followers, valueProperties);
+        }
+
+        return result;
+    }
+
+    private static void AppendFollowers(
+        List<IReadOnlyList<IProperty>> result,
+        List<IProperty> followers,
+        IReadOnlyList<IProperty> valueProperties)
+    {
+        if (valueProperties.Count == 1)
+        {
+            foreach (IProperty follower in followers)
+                result.Add([follower]);
+            return;
+        }
+
+        // A joined row is one entry when each property follows the input's value at its own place.
+        var groups = new Dictionary<IProperty, IProperty[]>(ReferenceEqualityComparer.Instance);
+        foreach (IProperty start in followers)
+        {
+            if (groups.ContainsKey(start)) continue;
+            if (!ReferenceEquals(PropertyLinks.FindFollowed(start), valueProperties[0])) continue;
+            if (start.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is not { } attribute) continue;
+
+            string[] otherNames = attribute.OtherNames;
+            if (otherNames.Length + 1 != valueProperties.Count) continue;
+
+            var group = new IProperty[valueProperties.Count];
+            group[0] = start;
+            bool joined = true;
+            for (int i = 1; i < group.Length; i++)
+            {
+                IProperty? other = followers.FirstOrDefault(property =>
+                    property.Name == otherNames[i - 1] && !groups.ContainsKey(property));
+                if (other is null
+                    || !ReferenceEquals(PropertyLinks.FindFollowed(other), valueProperties[i]))
+                {
+                    joined = false;
+                    break;
+                }
+
+                group[i] = other;
+            }
+
+            if (!joined) continue;
+            foreach (IProperty property in group)
+                groups[property] = group;
+        }
+
+        var emitted = new HashSet<IProperty[]>(ReferenceEqualityComparer.Instance);
+        foreach (IProperty follower in followers)
+        {
+            if (groups.TryGetValue(follower, out IProperty[]? group))
+            {
+                if (emitted.Add(group))
+                    result.Add(group);
+            }
+            else
+            {
+                result.Add([follower]);
+            }
+        }
+    }
+
+    // Removes input after giving every property that follows it what it shows. The properties of locked elements cannot
+    // take it: with any of these it changes nothing and gives their elements.
+    public static IReadOnlyList<Element> Delete(Scene scene, SceneInput input, MediaTime time)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(input);
+
+        IReadOnlyList<IReadOnlyList<IProperty>> followers = FindFollowers(scene, input);
+        var locked = new List<Element>();
+        foreach (IReadOnlyList<IProperty> row in followers)
+        {
+            foreach (IProperty property in row)
+            {
+                if ((property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
+                    is { } element
+                    && !ElementEditability.IsEditable(element, scene)
+                    && !locked.Contains(element))
+                {
+                    locked.Add(element);
+                }
+            }
+        }
+
+        if (locked.Count > 0) return locked;
+
+        foreach (IReadOnlyList<IProperty> row in followers)
+            Unlink(row, time);
+        scene.Inputs.Remove(input);
+        return [];
+    }
+
     // Adds an input that holds what properties show at time, and their keyframes. It does not link them.
     public static SceneInput Create(Scene scene, IReadOnlyList<IProperty> properties, MediaTime time)
     {
