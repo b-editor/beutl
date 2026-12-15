@@ -169,7 +169,7 @@ public sealed partial class EditTools(AgentSessionManager sessions) : ToolBase
         }
 
         SchemaVersion.Stamp(mergedObject);
-        HashSet<Guid> knownNewIds = CollectionReconciler.CollectInsertedIds(current, mergedObject);
+        HashSet<Guid> knownNewIds = CollectionReconciler.CollectInsertedIds(current, mergedObject, mintedIds);
         knownNewIds.UnionWith(mintedIds);
         return new ResolvedEdit(mergedObject, knownNewIds);
     }

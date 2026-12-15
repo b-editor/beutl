@@ -1191,6 +1191,29 @@ public class ProxySourceEnumeratorTests
             Is.SupersetOf(new[] { "current.mov", "animated.mov" }));
     }
 
+    [Test]
+    public void EnumerateVideoSources_FollowsAVideoInputThatAClipLinksTo()
+    {
+        Scene scene = CreateScene("input-video.scene");
+        var holder = new SourceVideo();
+        holder.Source.Value = CreateVideoSource("input-video.mov");
+        var input = new SceneInput { Name = { Value = "Video" } };
+        input.PropertyNames.Add(nameof(SourceVideo.Source));
+        input.Holder.Value = holder;
+        scene.Inputs.Add(input);
+
+        var linked = new SourceVideo();
+        linked.Source.Expression = new ReferenceExpression<VideoSource?>(holder.Id.Value, nameof(SourceVideo.Source));
+        Element element = ElementWith(linked);
+        scene.Children.Add(element);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(FileNames(element), Is.EqualTo(new[] { "input-video.mov" }));
+            Assert.That(ProxySourceEnumerator.EnumerateFileSources(scene).Select(Path.GetFileName), Does.Contain("input-video.mov"));
+        });
+    }
+
     private static IEnumerable<string> FileNames(Element element)
         => ProxySourceEnumerator.EnumerateVideoSources(element).Select(FileName);
 

@@ -127,7 +127,13 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 }
 
                 NormalizeRegisteredPropertyValues(target, payload);
+                List<(CoreObject Value, JsonObject Desired)> changedValues = TakeChangedValuesOfTheSameObject(target, payload);
                 CoreSerializer.PopulateFromJsonObject(target, target.GetType(), payload, CreateOptions(target));
+                foreach ((CoreObject value, JsonObject valueDesired) in changedValues)
+                {
+                    ApplyCoreObject(value, valueDesired, isNew);
+                }
+
                 break;
         }
     }
@@ -225,7 +231,25 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             }
         }
 
-        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers)];
+        JsonArray? inputsArray = null;
+        if (desired.TryGetPropertyValue(nameof(Scene.Inputs), out JsonNode? inputsNode))
+        {
+            inputsArray = RequireArrayMember(inputsNode, nameof(Scene.Inputs));
+            for (int index = 0; index < inputsArray.Count; index++)
+            {
+                if (inputsArray[index] is not JsonObject)
+                {
+                    string entryPath = CreateIdentityListItemPath(nameof(Scene.Inputs), index);
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"List entry at '{entryPath}' is not an object.",
+                        entryPath,
+                        "Each Inputs member must be a JSON object; remove null/primitive entries."));
+                }
+            }
+        }
+
+        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers), nameof(Scene.Inputs)];
         if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
             && IsUnchangedDocumentTime(durationNode, MediaTimeJsonConverter.LengthToWrite(scene.Start.Value, scene.Duration.Value)))
         {
@@ -241,6 +265,17 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             ? heightNode!.GetValue<int>()
             : scene.FrameSize.Value.Height;
         scene.FrameSize.Value = new PixelSize(width, height);
+
+        // Inputs are [NotAutoSerialized] but custom-serialized by Scene, so reconcile them by Id before the elements
+        // that link to them.
+        if (inputsArray is not null)
+        {
+            ApplyIdentityList(scene.Inputs, typeof(SceneInput), nameof(Scene.Inputs), inputsArray, scene);
+        }
+        else
+        {
+            scene.Inputs.Clear();
+        }
 
         if (desired.TryGetPropertyValue("Elements", out JsonNode? elementsNode))
         {
@@ -471,7 +506,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // The populate would replace these values with new objects. A value saved as text is left out when unchanged, so no
     // edit is recorded; a changed value of the same type and Id is taken out to apply in place and keep unknown members.
     private List<(CoreObject Value, JsonObject Desired)> TakeChangedValuesOfTheSameObject(
-        EngineObject target, JsonObject payload)
+        CoreObject target, JsonObject payload)
     {
         var values = new List<(CoreObject, JsonObject)>();
         JsonObject? current = null;
@@ -616,7 +651,8 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     }
 
     // A merge patch's null deletes the member, so an absent member is how a property is cleared. It returns the
-    // property to its default, not to null, since some defaults are not null.
+    // property to its default, not to null, since some defaults are not null. A property that is not saved never appears
+    // in a document, so its absence carries no intent.
     private static void ResetAbsentObjectProperties(
         EngineObject target,
         JsonObject desired,
@@ -625,6 +661,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         foreach (IProperty property in target.Properties.Where(property => !target.IsBaseField(property)))
         {
             if (property is IListProperty
+                || !target.SavesProperty(property)
                 || property.ValueType.IsValueType
                 || property.ValueType == typeof(string)
                 || desired.ContainsKey(property.Name)

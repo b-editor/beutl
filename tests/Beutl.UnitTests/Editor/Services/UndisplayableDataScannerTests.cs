@@ -122,6 +122,25 @@ public sealed class UndisplayableDataScannerTests
     }
 
     [Test]
+    public void ReportsAFallbackHeldByASceneInput()
+    {
+        var scene = NewScene();
+        var input = new SceneInput { Name = { Value = "Width" } };
+        input.PropertyNames.Add(nameof(RectShape.Width));
+        var fallback = new FallbackEngineObject { Json = new JsonObject { ["$type"] = Missing } };
+        input.Holder.Value = fallback;
+        scene.Inputs.Add(input);
+
+        UndisplayableDataEntry entry = UndisplayableDataScanner.Scan(scene).Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(entry.Kind, Is.EqualTo(UndisplayableDataKind.TypeNotFound));
+            Assert.That(entry.TargetObject, Is.SameAs(fallback));
+            Assert.That(entry.Scene, Is.SameAs(scene));
+        });
+    }
+
+    [Test]
     public void ReportsUnknownGroupsOnKnownObjectsAndOrdersProjectScope()
     {
         var project = new Project { Uri = new Uri(Path.Combine(_directory, "project.bep")) };
