@@ -364,7 +364,8 @@ so compaction can move its position undetected.
 
 Starting threads and turns, answering an agent's permission requests and questions, and stopping turns. What the
 phone does here goes through the same thread sessions as the desktop's Agent tab, so the results reach the phone as
-`threads/event`s of the threads it subscribed to (the `threads` capability).
+`threads/event`s of the threads it subscribed to (the `threads` capability). A desktop that also advertises
+`threads.surface` answers Generative UI cards with `threads/respondSurface`; older desktops reject it.
 
 | Method | Direction | Parameters | Result |
 |---|---|---|---|
@@ -374,6 +375,7 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
 | `threads/respondPermission` | client → host | `RemotePermissionResponseParams` | none |
 | `threads/answerQuestion` | client → host | `RemoteQuestionAnswerParams` | none |
 | `threads/cancelTurn` | client → host | `RemoteThreadParams` | none |
+| `threads/respondSurface` | client → host | `RemoteSurfaceResponseParams` | none (needs `threads.surface`) |
 
 - **Providers:** `agents/providers` lists the providers set up on the host as its Agent tab offers them, whether each
   one's CLI was found, and their models as the provider last reported them (the built-in ones before that), with the
@@ -393,6 +395,12 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
   to a question are keyed by question ID; a question left out is skipped.
 - **Stopping:** `threads/cancelTurn` stops the running turn as the Agent tab's Stop button does; messages queued
   behind it stay queued. It does nothing when no turn runs.
+- **Generative UI cards:** `threads/respondSurface` records the option applied in an `optionGallery` card (`optionId`)
+  or the answers of a `form` card (`formValues` or `formSkipped: true`) as the desktop's card does, emitting the
+  matching `uiSurfaceStateChanged` event to subscribers. An option's or form's action, or a card's own action, runs in
+  the same call: `prompt` sends the message as `threads/send` does, and `navigateUri` opens a safe `beutl://` link on
+  the desktop; either can be sent without recording state. The project must be loaded (`-32017` otherwise). The card's
+  state reaches open Agent tabs and reopened threads.
 
 ### Playback (`playback`)
 
