@@ -1,4 +1,5 @@
 ﻿using Avalonia.Threading;
+using System.Text.Json;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 
@@ -58,5 +59,21 @@ internal static class AgentThreadRemoteControl
         return host.ThreadSessions.ForProject(projectPath).Find(threadId) is { IsRunning: true } controller
             ? controller.StopAsync()
             : host.Runtime.CancelTurnAsync(threadId, cancellationToken);
+    }
+
+    // Records an option applied or a form finished on a Generative UI card from the phone, as the desktop's card keeps it,
+    // so reopened threads and open tabs show the same choice and answers.
+    public static Task RespondSurfaceAsync(IAgentWorkspaceHost host, string projectPath, Guid threadId, Guid? surfaceTurnId,
+        string toolCallId, string surfaceId, string? optionId, JsonElement? formValues, bool formSkipped,
+        CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        var entry = new AgentUiSurfaceStateChanged(threadId, null, DateTimeOffset.UtcNow, surfaceTurnId, toolCallId, surfaceId,
+            optionId)
+        {
+            FormValues = formSkipped ? null : formValues,
+            FormSkipped = formSkipped
+        };
+        return host.Runtime.RecordUiSurfaceStateAsync(projectPath, entry, cancellationToken);
     }
 }

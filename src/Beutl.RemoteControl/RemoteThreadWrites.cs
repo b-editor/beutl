@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Beutl.RemoteControl;
@@ -21,6 +22,8 @@ public static class RemoteThreadWriteMethods
     public const string AnswerQuestion = "threads/answerQuestion";
     // Request: RemoteThreadParams; no result.
     public const string CancelTurn = "threads/cancelTurn";
+    // Request: RemoteSurfaceResponseParams; no result.
+    public const string RespondSurface = "threads/respondSurface";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<RemotePermissionDecision>))]
@@ -102,3 +105,16 @@ public sealed record RemoteQuestionAnswerParams(
     [property: Description("The thread's ID.")] string ThreadId,
     [property: Description("The request's ID, from its userQuestionRequested event.")] string RequestId,
     [property: Description("The answers by question ID: the chosen options' labels, or the text typed. A question left out is skipped; an empty object skips them all.")] IReadOnlyDictionary<string, string[]> Answers);
+
+[Description("The parameters of threads/respondSurface: an option applied in an optionGallery card or a form completed in a form card, and optionally the message or link the card's action runs.")]
+public sealed record RemoteSurfaceResponseParams(
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The thread's ID.")] string ThreadId,
+    [property: Description("The present_ui call's ID, from its toolCallCompleted event.")] string ToolCallId,
+    [property: Description("The card's surfaceId.")] string SurfaceId,
+    [property: Description("The turn that holds the present_ui call, from the surface's state event or the tool call's event; absent when the call has no turn.")] string? SurfaceTurnId = null,
+    [property: Description("The option applied in an optionGallery card. Absent when completing the card's form.")] string? OptionId = null,
+    [property: Description("The form's answers keyed by field ID, as the agent receives them. Absent when skipping the form or applying an option.")] JsonElement? FormValues = null,
+    [property: Description("The form was skipped without answers.")] bool FormSkipped = false,
+    [property: Description("The message the answer sends to the agent, such as a form's summary or an option's sendPrompt action; absent when the answer only records a choice or opens a link.")] string? Prompt = null,
+    [property: Description("The beutl:// link an option's navigate action opens on the desktop; absent unless the card's action opens one.")] string? NavigateUri = null);

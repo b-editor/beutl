@@ -1,6 +1,7 @@
 ﻿using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.RemoteControl;
+using System.Text.Json;
 
 namespace Beutl.Services;
 
@@ -93,6 +94,72 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
         await hosts.RunWithAgentHostAsync<object?>(file, false, async (host, _) =>
         {
             await AgentThreadRemoteControl.CancelTurnAsync(host, file, thread.Id, cancellationToken);
+            return null;
+        }, cancellationToken).ConfigureAwait(false);
+        return null;
+    }
+
+    public async Task<object?> RespondSurfaceAsync(RemoteSurfaceResponseParams parameters, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(parameters.ToolCallId) || string.IsNullOrWhiteSpace(parameters.SurfaceId))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "toolCallId and surfaceId are required.");
+        bool hasOption = !string.IsNullOrWhiteSpace(parameters.OptionId);
+        bool hasFormValues = parameters.FormValues is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined };
+        bool hasForm = hasFormValues || parameters.FormSkipped;
+        if (hasOption && hasForm)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "An answer is an option choice or a form result, not both.");
+        if (!hasOption && !hasForm)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "Send optionId, formValues or formSkipped: true.");
+        if (parameters.FormSkipped && hasFormValues)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "A skipped form has no answers.");
+        Guid? surfaceTurnId = null;
+        if (!string.IsNullOrWhiteSpace(parameters.SurfaceTurnId))
+        {
+            if (!Guid.TryParse(parameters.SurfaceTurnId, out Guid parsed))
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "surfaceTurnId is not a UUID.");
+            surfaceTurnId = parsed;
+        }
+        bool hasPrompt = !string.IsNullOrWhiteSpace(parameters.Prompt);
+        bool hasNavigate = !string.IsNullOrWhiteSpace(parameters.NavigateUri);
+        if (hasPrompt && hasNavigate)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "A surface response runs a prompt or opens a link, not both.");
+
+        var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        await hosts.RunWithAgentHostAsync<object?>(file, true, async (host, editor) =>
+        {
+            if (hasNavigate)
+            {
+                if (!AgentUiSurfaceValidator.IsSafeNavigationUri(parameters.NavigateUri)
+                    || !Uri.TryCreate(parameters.NavigateUri, UriKind.Absolute, out Uri? uri)
+                    || AgentMarkdownLink.Parse(uri) is not { } link)
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                        "The surface action's link is not a beutl:// link.");
+                if (editor is null)
+                    throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen,
+                        "The project has no open editor on the desktop to show the link in.");
+                if (!await host.TryOpenMarkdownLinkAsync(editor, file, link, cancellationToken).ConfigureAwait(false))
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                        "The link could not be opened on the desktop.");
+            }
+            if (hasPrompt)
+            {
+                try
+                {
+                    await AgentThreadRemoteControl.SendAsync(host, file, thread, FindProvider(host, thread.ProviderId),
+                        parameters.Prompt!, editor, cancellationToken).ConfigureAwait(false);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    throw new RemoteRpcException(RemoteErrorCodes.ThreadBusy, ex.Message);
+                }
+            }
+            await AgentThreadRemoteControl.RespondSurfaceAsync(host, file, thread.Id, surfaceTurnId, parameters.ToolCallId,
+                parameters.SurfaceId, hasOption ? parameters.OptionId : null,
+                hasFormValues ? parameters.FormValues : null, parameters.FormSkipped, cancellationToken).ConfigureAwait(false);
             return null;
         }, cancellationToken).ConfigureAwait(false);
         return null;
