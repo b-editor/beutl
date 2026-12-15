@@ -396,9 +396,10 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
   behind it stay queued. It does nothing when no turn runs.
 - **Generative UI cards:** `threads/respondSurface` records the option applied in an `optionGallery` card (`optionId`)
   or the answers of a `form` card (`formValues` or `formSkipped: true`) as the desktop's card does, emitting the
-  matching `uiSurfaceStateChanged` event to subscribers. An option's or form's action runs in the same call: `prompt`
-  sends the message as `threads/send` does, and `navigateUri` opens a safe `beutl://` link on the desktop. The project
-  must be loaded (`-32017` otherwise). The card's state reaches open Agent tabs and reopened threads.
+  matching `uiSurfaceStateChanged` event to subscribers. An option's or form's action, or a card's own action, runs in
+  the same call: `prompt` sends the message as `threads/send` does, and `navigateUri` opens a safe `beutl://` link on
+  the desktop; either can be sent without recording state. The project must be loaded (`-32017` otherwise). The card's
+  state reaches open Agent tabs and reopened threads.
 
 ### Playback (`playback`)
 

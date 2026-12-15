@@ -106,12 +106,10 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
         bool hasOption = !string.IsNullOrWhiteSpace(parameters.OptionId);
         bool hasFormValues = parameters.FormValues is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined };
         bool hasForm = hasFormValues || parameters.FormSkipped;
+        bool hasState = hasOption || hasForm;
         if (hasOption && hasForm)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                 "An answer is an option choice or a form result, not both.");
-        if (!hasOption && !hasForm)
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                "Send optionId, formValues or formSkipped: true.");
         if (parameters.FormSkipped && hasFormValues)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                 "A skipped form has no answers.");
@@ -127,6 +125,9 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
         if (hasPrompt && hasNavigate)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                 "A surface response runs a prompt or opens a link, not both.");
+        if (!hasState && !hasPrompt && !hasNavigate)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "Send an option choice, form result, prompt or navigateUri.");
 
         var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
         await hosts.RunWithAgentHostAsync<object?>(file, true, async (host, editor) =>
@@ -157,9 +158,12 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
                     throw new RemoteRpcException(RemoteErrorCodes.ThreadBusy, ex.Message);
                 }
             }
-            await AgentThreadRemoteControl.RespondSurfaceAsync(host, file, thread.Id, surfaceTurnId, parameters.ToolCallId,
-                parameters.SurfaceId, hasOption ? parameters.OptionId : null,
-                hasFormValues ? parameters.FormValues : null, parameters.FormSkipped, cancellationToken).ConfigureAwait(false);
+            if (hasState)
+            {
+                await AgentThreadRemoteControl.RespondSurfaceAsync(host, file, thread.Id, surfaceTurnId, parameters.ToolCallId,
+                    parameters.SurfaceId, hasOption ? parameters.OptionId : null,
+                    hasFormValues ? parameters.FormValues : null, parameters.FormSkipped, cancellationToken).ConfigureAwait(false);
+            }
             return null;
         }, cancellationToken).ConfigureAwait(false);
         return null;
