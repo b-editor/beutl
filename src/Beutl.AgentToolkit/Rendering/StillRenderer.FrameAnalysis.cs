@@ -407,7 +407,7 @@ public sealed partial class StillRenderer
         return table;
     }
 
-    private static int Rec709Luma(byte r, byte g, byte b)
+    internal static int Rec709Luma(byte r, byte g, byte b)
     {
         return (int)Math.Round((0.2126 * r) + (0.7152 * g) + (0.0722 * b));
     }
