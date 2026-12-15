@@ -59,10 +59,13 @@ public sealed partial class GraphEditorTabViewModel
                         AppendValue(obj, null, "", roots, used, ancestors);
                     break;
                 case SceneInput input:
-                    foreach (IProperty property in input.GetValueProperties())
+                    IReadOnlyList<IProperty> values = input.GetValueProperties();
+                    foreach (IProperty property in values)
                     {
-                        AppendPropertyRow(property, null, $"/input:{input.Id.Value}/property:{property.Name}",
-                            roots, used, ancestors, input.Name.Value);
+                        // An input can hold one of two joined properties, which then stands alone.
+                        PropertyPair? pair = PropertyPair.Find(property);
+                        AppendPropertyRow(property, pair?.Properties.SequenceEqual(values) == true ? pair : null, null,
+                            $"/input:{input.Id.Value}/property:{property.Name}", roots, used, ancestors, input.Name.Value);
                     }
                     break;
             }
@@ -187,13 +190,13 @@ public sealed partial class GraphEditorTabViewModel
         foreach (IProperty property in obj.GetDisplayProperties())
         {
             string path = $"{parent.Key}/property:{property.Name}";
-            AppendPropertyRow(property, parent, path, children, used, ancestors);
+            AppendPropertyRow(property, PropertyPair.Find(property), parent, path, children, used, ancestors);
         }
         AppendCoreChildren(obj, parent, parent.Key, children, used, ancestors);
         Synchronize(parent.Children, children);
     }
 
-    private void AppendPropertyRow(IProperty property, GraphEditorTreeItemViewModel? parent, string path,
+    private void AppendPropertyRow(IProperty property, PropertyPair? pair, GraphEditorTreeItemViewModel? parent, string path,
         List<GraphEditorTreeItemViewModel> result, HashSet<string> used, HashSet<object> ancestors, string? name = null)
     {
         if (property is IListProperty { Name: "Children" } list
@@ -204,7 +207,7 @@ public sealed partial class GraphEditorTabViewModel
             return;
         }
 
-        if (PropertyPair.Find(property) is { } pair)
+        if (pair is not null)
         {
             // The row of the first property stands for both.
             if (!ReferenceEquals(property, pair.Properties[0])) return;

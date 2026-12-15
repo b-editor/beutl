@@ -31,7 +31,9 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
         _owner = properties[0].GetOwnerObject();
         _element = (_owner as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true);
 
-        ElementLabel = _element is null ? Strings.Element : GetElementLabel(_element);
+        ElementLabel = _element is not null
+            ? GetElementLabel(_element)
+            : (_owner as IHierarchical)?.FindHierarchicalParent<SceneInput>()?.Name.Value ?? Strings.Element;
         PropertyPath = string.Join(" › ", [.. GetOwnerNames(), SceneInputOperations.GetRowName(properties)]);
         CanUnlink = true;
         _editability = _element is null ? null : ElementEditability.Observe(_element, scene).Subscribe(SetCanUnlink);
@@ -39,6 +41,7 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    // The element, or another input whose value follows this one.
     public string ElementLabel { get; }
 
     // The way from the element's object to the property, such as "Fill › Color".
@@ -88,7 +91,7 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
     {
         var names = new List<string>();
         for (CoreObject? current = _owner;
-             current is IHierarchical { HierarchicalParent: CoreObject parent } && parent is not Element;
+             current is IHierarchical { HierarchicalParent: CoreObject parent } && parent is not (Element or SceneInput);
              current = parent)
         {
             names.Insert(0, GetChildName(parent, current));

@@ -438,17 +438,69 @@ public sealed class SceneInputListTests
         SceneInput input = SceneInputOperations.Create(scene, [plain.X], MediaTime.Zero);
         SceneInputOperations.Link(input, [plain.X]);
         SceneInputOperations.Link(input, [named.X]);
+        SceneInput other = SceneInputOperations.Create(scene, [plain.X], MediaTime.Zero);
+        other.Name.Value = "Other Input";
+        SceneInputOperations.Link(input, [((TranslateTransform)other.Holder.Value!).X]);
         editor.HistoryManager.Commit("test setup");
 
         using var connections = new SceneInputConnectionsViewModel(editor, scene, input);
 
         string transform = Property.GetLocalizedName(shape.Transform);
         string x = Property.GetLocalizedName(plain.X);
-        Assert.That(connections.Entries.Select(entry => entry.PropertyPath), Is.EqualTo(new[]
+        Assert.Multiple(() =>
         {
-            $"{transform} › {TypeDisplayHelpers.GetLocalizedName(typeof(TranslateTransform))} › {x}",
-            $"{transform} › Slide › {x}",
-        }));
+            Assert.That(connections.Entries.Select(entry => entry.PropertyPath), Is.EqualTo(new[]
+            {
+                $"{transform} › {TypeDisplayHelpers.GetLocalizedName(typeof(TranslateTransform))} › {x}",
+                $"{transform} › Slide › {x}",
+                x,
+            }));
+            Assert.That(connections.Entries[^1].ElementLabel, Is.EqualTo("Other Input"), "Another input can follow this one.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_separated_input_keeps_its_name_and_commands_above_the_rows_of_its_properties()
+    {
+        (Project project, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync("scene-input-list-separated", duration: MediaTime.FromSeconds(6));
+        var shape = new RectShape();
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5));
+        SceneInput input = SceneInputOperations.Create(scene, [shape.Width, shape.Height], MediaTime.Zero);
+        input.Name.Value = "Card Size";
+        SceneInputOperations.Link(input, [shape.Width, shape.Height]);
+        editor.HistoryManager.Commit("test setup");
+        using TabHost host = await TabHost.AttachAsync(project, scene, editor, width: 560, height: 1000);
+        await RevealHostTests.UntilSettled(host.View);
+
+        FAMenuFlyout flyout = await OpenRowMenuAsync(host, input);
+        flyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "separateComponentsItem")
+            .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        flyout.Hide();
+        SceneInputItemView row = await RowOfAsync(host, input);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return row.GetVisualDescendants().OfType<PropertyEditorMenu>().Count(menu => menu.IsEffectivelyVisible) == 3;
+        }, message: "The input did not separate into a header and two rows.");
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(SceneInputListTests), "separated");
+
+        PropertyEditorMenu[] menus = [.. row.GetVisualDescendants().OfType<PropertyEditorMenu>().Where(menu => menu.IsEffectivelyVisible)];
+        bool[] hasCommands = [.. menus.Select(menu =>
+        {
+            FAMenuFlyout menuFlyout = OpenMenu(menu);
+            bool shows = menuFlyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "deleteSceneInputItem").IsVisible;
+            bool links = menuFlyout.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "linkToAnotherPropertyItem").IsVisible;
+            menuFlyout.Hide();
+            Assert.That(links, Is.False, "The value of an input does not link elsewhere.");
+            return shows;
+        })];
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text),
+                Has.Some.EqualTo("Card Size"));
+            Assert.That(hasCommands, Is.EqualTo(new[] { true, false, false }), "The commands are on the input's own row.");
+        });
     }
 
     [AvaloniaTest]

@@ -3,6 +3,7 @@ using Beutl.Animation;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
+using Beutl.IO;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -21,14 +22,15 @@ internal static class SceneInputOperations
         .Single(m => m.Name == nameof(SetReference) && m.IsGenericMethodDefinition);
 
     // Whether properties can follow an input of scene: objects in that scene hold them, they take expressions other than references
-    // to objects, and none of them is an input's own value.
+    // to objects, and none of them is an input's own value. An object with properties of its own, such as a brush or a
+    // node graph, is left to the rows of these properties.
     public static bool CanLink(Scene? scene, IReadOnlyList<IProperty> properties)
     {
         if (scene is null || properties.Count == 0) return false;
 
         foreach (IProperty property in properties)
         {
-            if (property is not IExpressionProperty { IsReference: false }) return false;
+            if (property is not IExpressionProperty { IsReference: false } || HoldsObject(property.ValueType)) return false;
 
             if (property.GetOwnerObject() is not IHierarchical owner
                 || !ReferenceEquals(owner.FindHierarchicalParent<Scene>(includeSelf: true), scene))
@@ -41,6 +43,9 @@ internal static class SceneInputOperations
 
         return true;
     }
+
+    private static bool HoldsObject(Type valueType)
+        => valueType.IsAssignableTo(typeof(EngineObject)) && !valueType.IsAssignableTo(typeof(IFileSource));
 
     // Whether an input can hold the value of properties: one object that can be created again holds them all.
     public static bool CanCreate(IReadOnlyList<IProperty> properties)
@@ -116,7 +121,8 @@ internal static class SceneInputOperations
         return input;
     }
 
-    // The properties of the scene that follow input, each row's together, in the order of the elements.
+    // The properties of the scene that follow input, each row's together, in the order of the elements and then of the
+    // other inputs.
     public static IReadOnlyList<IReadOnlyList<IProperty>> FindFollowers(Scene scene, SceneInput input)
     {
         ArgumentNullException.ThrowIfNull(scene);
@@ -125,7 +131,7 @@ internal static class SceneInputOperations
         if (valueProperties.Count == 0) return [];
 
         var result = new List<IReadOnlyList<IProperty>>();
-        foreach (object item in ChildObjects.Walk(scene.Children, static obj => obj is ProjectItem))
+        foreach (object item in ChildObjects.Walk(new object[] { scene.Children, scene.Inputs }, static obj => obj is ProjectItem))
         {
             if (item is not CoreObject obj) continue;
 

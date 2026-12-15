@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
@@ -196,6 +197,64 @@ public sealed class GraphEditorSceneInputTests
             Assert.That(row.Name.Value, Is.EqualTo("Rectangle Size"));
             Assert.That(row.Children.Select(child => child.Property), Is.EqualTo(new IProperty[] { holder.Width, holder.Height }));
             Assert.That(row.Children.Select(child => child.ChannelName), Is.All.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase(nameof(RectShape.Width))]
+    [TestCase(nameof(RectShape.Height))]
+    public async Task An_input_of_one_of_two_joined_properties_shows_that_one_alone(string name)
+    {
+        (_, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync($"scene-input-graph-{name}", duration: MediaTime.FromSeconds(8));
+        RectShape shape = CreateSizeShape();
+        Element element = (await TestShell.AddElementAsync(
+            editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        IProperty property = shape.Properties.Single(candidate => candidate.Name == name);
+        SceneInput input = SceneInputOperations.Create(scene, [property], MediaTime.Zero);
+        input.Name.Value = "One Side";
+        editor.HistoryManager.Commit("test setup");
+
+        using var host = await GraphHost.AttachAsync(editor, scene, element, model => model.Input.Value = input);
+
+        GraphEditorTreeItemViewModel row = host.Model.TreeItems.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.Name.Value, Is.EqualTo("One Side"));
+            Assert.That(row.Property, Is.SameAs(input.GetValueProperties().Single()));
+            Assert.That(row.Children, Is.Empty);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Edit_animation_on_a_color_inside_the_brush_of_an_input_opens_the_input()
+    {
+        (_, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync("scene-input-graph-brush", duration: MediaTime.FromSeconds(8));
+        // An input of a whole brush, as a document can have.
+        var brush = new SolidColorBrush(Colors.White);
+        var input = new SceneInput
+        {
+            Name = { Value = "Card Fill" },
+            PropertyNames = { nameof(RectShape.Fill) },
+            Holder = { Value = new RectShape { Fill = { Value = brush } } },
+        };
+        scene.Inputs.Add(input);
+        editor.HistoryManager.Commit("test setup");
+
+        using var host = await SettingsHost.OpenAsync(editor);
+        SceneInputItemView inputRow = await host.RowOfAsync(input);
+        ToggleButton expand = inputRow.GetVisualDescendants().OfType<BrushEditor>().Single().FindControl<ToggleButton>("expandToggle")!;
+        await RevealHostTests.UntilSettled(host.View);
+        HeadlessTestHelpers.Click(expand);
+        await RevealHostTests.UntilSettled(host.View);
+        await ClickEditAnimationAsync(host.View, await ScrollToRowAsync(host.View, brush.Color));
+
+        GraphEditorTabViewModel tab = editor.FindToolTab<GraphEditorTabViewModel>()!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(tab.Input.Value, Is.SameAs(input));
+            Assert.That(tab.SelectedAnimation.Value?.Animation, Is.SameAs(brush.Color.GetKeyFrameAnimation()).And.Not.Null);
         });
     }
 

@@ -68,11 +68,11 @@ public sealed class CombinedEditorViewModel<T, TTuple> : VectorEditorViewModel<T
 
     internal override bool CanLinkToSceneInput() => !_adapter.IsSeparated.Value && base.CanLinkToSceneInput();
 
-    // Each property has a name of its own, so its row needs none above it, and its menu joins the two again. In a node
-    // each has an input port of its own and stays apart.
-    internal override bool ShowsSeparatedHeader => false;
+    // Each property has a name of its own, so its row needs none above it, unless the host named the two together, and its
+    // menu joins the two again. In a node each has an input port of its own and stays apart.
+    internal override bool ShowsSeparatedHeader => RowName is not null;
 
-    internal override bool UnseparatesFromNestedEditors => !_adapter.IsInNode.Value;
+    internal override bool UnseparatesFromNestedEditors => !ShowsSeparatedHeader && !_adapter.IsInNode.Value;
 
     internal override string? ExpressionError
         => _adapter.Components.Select(component => component.ExpressionError).FirstOrDefault(error => error != null);

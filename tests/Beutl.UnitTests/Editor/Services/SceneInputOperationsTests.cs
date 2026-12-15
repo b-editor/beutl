@@ -589,6 +589,63 @@ public sealed class SceneInputOperationsTests
     }
 
     [Test]
+    public void Values_of_other_inputs_are_followers_too_and_take_what_they_show_on_delete()
+    {
+        using var harness = new SceneHistoryHarness("scene-input-operations-input-followers");
+        Scene scene = SceneOf(harness);
+        var shape = new RectShape { Opacity = { Value = 40 }, Fill = { Value = new SolidColorBrush(Colors.Red) } };
+        harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4)).AddObject(shape);
+        SceneInput first = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
+        SceneInput second = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
+        SceneInput color = SceneInputOperations.Create(scene, [((SolidColorBrush)shape.Fill.Value!).Color], MediaTime.Zero);
+        var secondValue = (RectShape)second.Holder.Value!;
+        secondValue.Opacity.Expression = new ReferenceExpression<float>(first.Holder.Value!.Id.Value, nameof(RectShape.Opacity));
+        // An input of a whole brush, as a document can have.
+        var brush = new SolidColorBrush(Colors.Blue);
+        scene.Inputs.Add(new SceneInput
+        {
+            PropertyNames = { nameof(RectShape.Fill) },
+            Holder = { Value = new RectShape { Fill = { Value = brush } } },
+        });
+        SceneInputOperations.Link(color, [brush.Color]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(SceneInputOperations.FindFollowers(scene, first), Is.EqualTo(new[] { new IProperty[] { secondValue.Opacity } }));
+            Assert.That(SceneInputOperations.FindFollowers(scene, color), Is.EqualTo(new[] { new IProperty[] { brush.Color } }));
+        });
+
+        SceneInputOperations.Delete(scene, first, MediaTime.Zero);
+        SceneInputOperations.Delete(scene, color, MediaTime.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(secondValue.Opacity.HasExpression, Is.False);
+            Assert.That(secondValue.Opacity.Value, Is.EqualTo(40f));
+            Assert.That(brush.Color.HasExpression, Is.False);
+            Assert.That(brush.Color.Value, Is.EqualTo(Colors.Red));
+        });
+    }
+
+    [Test]
+    public void An_object_with_properties_of_its_own_cannot_link_but_a_file_can()
+    {
+        using var harness = new SceneHistoryHarness("scene-input-operations-objects");
+        Scene scene = SceneOf(harness);
+        var shape = new RectShape();
+        var image = new SourceImage();
+        Element element = harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        element.AddObject(shape);
+        element.AddObject(image);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(SceneInputOperations.CanLink(scene, [shape.Fill]), Is.False);
+            Assert.That(SceneInputOperations.CanLink(scene, [shape.Transform]), Is.False);
+            Assert.That(SceneInputOperations.CanLink(scene, [image.Source]), Is.True);
+        });
+    }
+
+    [Test]
     public void Delete_gives_followers_what_they_show_and_undo_restores_the_scene_in_one_step()
     {
         using var harness = new SceneHistoryHarness("scene-input-operations-delete");

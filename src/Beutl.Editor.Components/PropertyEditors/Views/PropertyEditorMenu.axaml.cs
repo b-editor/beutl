@@ -796,6 +796,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         PropertyEditorViewModel? own = model is not null ? RowEditor(model) : null;
         IReadOnlyList<IProperty> ownProperties = own?.EngineProperties ?? [];
         bool isSceneInput = SceneInputCommandsOf(own) is not null;
+        bool holdsInputValue = ownProperties.Any(property => SceneInput.Find(property) is not null);
         bool followsInput = own is not null && ownProperties.Count > 0
             && (SceneInputOperations.FindFollowed(ownProperties) is not null
                 || ownProperties.All(property => property is IExpressionProperty
@@ -814,14 +815,14 @@ public sealed partial class PropertyEditorMenu : UserControl
         linkToAnotherPropertyItem!.IsVisible = supportsExpression && isEngineProperty
             && own is { EditsSeveralElements: false }
             && own.GetService<IPropertyLinkSelection>() != null
-            && !isSceneInput;
+            && !holdsInputValue;
         linkToAnotherPropertyItem.DataContext = own;
 
         bool canLinkToSceneInput = own is not null && own.CanLinkToSceneInput();
         linkToSceneInputMenu!.IsVisible = canLinkToSceneInput;
         linkToSceneInputMenu.DataContext = own;
         unlinkSceneInputItem!.IsVisible = supportsExpression && followsInput && own is { EditsSeveralElements: false }
-            && !isSceneInput;
+            && !holdsInputValue;
         unlinkSceneInputItem.DataContext = own;
         expressionSeparator!.IsVisible = editExpressionItem.IsVisible || removeExpressionItem.IsVisible
             || linkToAnotherPropertyItem.IsVisible || linkToSceneInputMenu.IsVisible || unlinkSceneInputItem.IsVisible;
@@ -928,7 +929,10 @@ public sealed partial class PropertyEditorMenu : UserControl
 
             // Shows the animation in a graph editor tab.
             var animation = animatableProperty.Animation as IKeyFrameAnimation;
-            SceneInput? input = viewModel.EngineProperties is [var property, ..] ? SceneInput.Find(property) : null;
+            // The value of an input, or a property of an object that is its value.
+            SceneInput? input = viewModel.EngineProperties is [var property, ..]
+                ? (property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<SceneInput>()
+                : null;
             Element? element = input is null ? viewModel.GetService<Element>() : null;
             GraphEditorTabViewModel graphEditorTab =
                 GraphEditorTabViewModel.FindReusable(editorContext, (Hierarchical?)input ?? element, animation)
@@ -1093,9 +1097,13 @@ public sealed partial class PropertyEditorMenu : UserControl
             viewModel.UnlinkFromSceneInput();
     }
 
-    // The commands of the input whose value the row edits, or null for the row of any other property.
+    // The commands of the input whose whole value the row edits. A row of a part of it, such as one of two separated
+    // properties, has none, as the input's own row lies above it.
     private static ISceneInputCommands? SceneInputCommandsOf(PropertyEditorViewModel? own)
-        => own is { IsDisposed: false } ? own.GetService<ISceneInputCommands>() : null;
+        => own is { IsDisposed: false, EngineProperties: [var first, ..] properties }
+           && SceneInput.Find(first)?.GetValueProperties().SequenceEqual(properties) == true
+            ? own.GetService<ISceneInputCommands>()
+            : null;
 
     private ISceneInputCommands? SceneInputCommands
         => DataContext is PropertyEditorViewModel model ? SceneInputCommandsOf(RowEditor(model)) : null;
