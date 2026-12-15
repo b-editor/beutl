@@ -48,7 +48,7 @@ public sealed partial class EngineObjectPropertyView
                 var input = new TextBox
                 {
                     Text = usePlainText ? DecodeEditorText(initial) : initial,
-                    Watermark = usePlainText ? null : "JSON"
+                    PlaceholderText = usePlainText ? null : "JSON"
                 };
                 var invalid = new TextBlock { Text = Strings.SceneProps_InvalidValue, IsVisible = false, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                 var content = new StackPanel { Spacing = 8, Children = { input, invalid } };

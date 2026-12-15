@@ -49,7 +49,7 @@ public sealed partial class PropertyEditorMenu
         var edit = new FAMenuFlyoutItem { Text = existing is null ? Strings.SceneProps_Expose : Strings.Edit };
         edit.Click += async (_, _) =>
         {
-            var field = new TextBox { Text = existing?.DisplayName.Value ?? model.PropertyAdapter.DisplayName, Watermark = Strings.Name };
+            var field = new TextBox { Text = existing?.DisplayName.Value ?? model.PropertyAdapter.DisplayName, PlaceholderText = Strings.Name };
             var dialog = new FAContentDialog
             {
                 Title = Strings.SceneProps_Expose,
