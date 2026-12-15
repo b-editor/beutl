@@ -5130,6 +5130,12 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="SceneProps_Overrides" xml:space="preserve">
     <value>Parametri della scena</value>
   </data>
+  <data name="SceneProps_Inherited" xml:space="preserve">
+    <value>Ereditato dalla scena sorgente</value>
+  </data>
+  <data name="SceneProps_Overridden" xml:space="preserve">
+    <value>Sovrascritto</value>
+  </data>
   <data name="SceneProps_InvalidValue" xml:space="preserve">
     <value>Inserisci un valore del tipo corretto.</value>
   </data>

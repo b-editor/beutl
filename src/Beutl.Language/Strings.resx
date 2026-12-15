@@ -5131,6 +5131,12 @@ when history recording is enabled.</value>
   <data name="SceneProps_Overrides" xml:space="preserve">
     <value>Scene parameters</value>
   </data>
+  <data name="SceneProps_Inherited" xml:space="preserve">
+    <value>Inherited from source</value>
+  </data>
+  <data name="SceneProps_Overridden" xml:space="preserve">
+    <value>Overridden</value>
+  </data>
   <data name="SceneProps_InvalidValue" xml:space="preserve">
     <value>Enter a value matching the parameter type.</value>
   </data>

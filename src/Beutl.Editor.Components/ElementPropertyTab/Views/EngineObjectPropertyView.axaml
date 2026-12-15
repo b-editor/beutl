@@ -31,7 +31,6 @@
                   ColumnDefinitions="Auto,Auto,*">
                 <Grid.ContextFlyout>
                     <ui:FAMenuFlyout Opening="ObjectMenu_Opening">
-                        <ui:FAMenuFlyoutSubItem x:Name="sceneOverridesMenu" IsVisible="False" Text="{x:Static lang:Strings.SceneProps_Overrides}" />
                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="ElementProperty.Remove"
                                              Click="Remove_Click"
                                              Text="{x:Static lang:Strings.Remove}"
@@ -86,7 +85,10 @@
         </Expander.Header>
 
         <StackPanel x:Name="panel">
-            <!--  ここに何か追加する場合、OnDataContextChangedでIndex、Countをハードコードしているので、考慮する  -->
+            <StackPanel x:Name="sceneParameterPanel" IsVisible="False" Margin="8,8,8,10" Spacing="8">
+                <TextBlock Text="{x:Static lang:Strings.SceneProps_Overrides}" FontWeight="SemiBold" />
+                <StackPanel x:Name="sceneParameterRows" Spacing="10" />
+            </StackPanel>
             <ItemsControl x:Name="propertiesList"
                           ItemTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}"
                           ItemsSource="{Binding Properties}" />

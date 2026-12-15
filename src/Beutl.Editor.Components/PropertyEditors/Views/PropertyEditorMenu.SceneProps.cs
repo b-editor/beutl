@@ -10,7 +10,7 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 public sealed partial class PropertyEditorMenu
 {
-    private FAMenuFlyoutSubItem? _sceneExposureMenu;
+    private Control? _sceneExposureMenu;
 
     private void RefreshSceneExposureItems(FAMenuFlyout menu)
     {
@@ -45,7 +45,6 @@ public sealed partial class PropertyEditorMenu
         if (existing is null && !ScenePropertyOverrideCodec.IsSupported(property))
             return;
 
-        _sceneExposureMenu = new FAMenuFlyoutSubItem { Text = Strings.SceneProps_Exposure };
         var edit = new FAMenuFlyoutItem { Text = existing is null ? Strings.SceneProps_Expose : Strings.Edit };
         edit.Click += async (_, _) =>
         {
@@ -80,10 +79,15 @@ public sealed partial class PropertyEditorMenu
                 scene.ExposedProperties.Add(target);
             history.Commit(Strings.SceneProps_Exposure);
         };
-        _sceneExposureMenu.Items.Add(edit);
-
-        if (existing is not null)
+        if (existing is null)
         {
+            _sceneExposureMenu = edit;
+            menu.Items.Insert(0, edit);
+        }
+        else
+        {
+            var submenu = new FAMenuFlyoutSubItem { Text = Strings.SceneProps_Exposure };
+            submenu.Items.Add(edit);
             var remove = new FAMenuFlyoutItem { Text = Strings.Remove };
             remove.Click += (_, _) =>
             {
@@ -91,9 +95,9 @@ public sealed partial class PropertyEditorMenu
                     && scene.ExposedProperties.Remove(existing))
                     history.Commit(Strings.SceneProps_Exposure);
             };
-            _sceneExposureMenu.Items.Add(remove);
+            submenu.Items.Add(remove);
+            _sceneExposureMenu = submenu;
+            menu.Items.Insert(0, submenu);
         }
-
-        menu.Items.Add(_sceneExposureMenu);
     }
 }

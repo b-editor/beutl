@@ -5130,6 +5130,12 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="SceneProps_Overrides" xml:space="preserve">
     <value>Paramètres de scène</value>
   </data>
+  <data name="SceneProps_Inherited" xml:space="preserve">
+    <value>Hérité de la scène source</value>
+  </data>
+  <data name="SceneProps_Overridden" xml:space="preserve">
+    <value>Remplacé</value>
+  </data>
   <data name="SceneProps_InvalidValue" xml:space="preserve">
     <value>Saisissez une valeur du type approprié.</value>
   </data>

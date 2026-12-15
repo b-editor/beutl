@@ -5130,6 +5130,12 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="SceneProps_Overrides" xml:space="preserve">
     <value>Szenenparameter</value>
   </data>
+  <data name="SceneProps_Inherited" xml:space="preserve">
+    <value>Von der Quelle übernommen</value>
+  </data>
+  <data name="SceneProps_Overridden" xml:space="preserve">
+    <value>Überschrieben</value>
+  </data>
   <data name="SceneProps_InvalidValue" xml:space="preserve">
     <value>Geben Sie einen Wert des passenden Typs ein.</value>
   </data>

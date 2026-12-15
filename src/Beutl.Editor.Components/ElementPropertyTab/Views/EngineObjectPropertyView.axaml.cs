@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Avalonia.Xaml.Interactivity;
 using Beutl.Controls;
 using Beutl.Controls.Behaviors;
@@ -21,6 +22,8 @@ namespace Beutl.Editor.Components.ElementPropertyTab.Views;
 
 public sealed partial class EngineObjectPropertyView : UserControl
 {
+    private FallbackObjectView? _fallbackView;
+
     private bool TryGetAgentTarget([NotNullWhen(true)] out IEditorContext? editor, [NotNullWhen(true)] out EngineObject? obj)
     {
         if (DataContext is EngineObjectPropertyViewModel { Model: { } model } viewModel
@@ -41,7 +44,6 @@ public sealed partial class EngineObjectPropertyView : UserControl
     {
         sendToAgent.IsEnabled = TryGetAgentTarget(out var editor, out _)
             && AgentComposerLauncher.IsAvailable(editor);
-        RefreshSceneOverrideItems();
     }
 
     private async void SendToAgent_Click(object? sender, RoutedEventArgs e)
@@ -115,6 +117,7 @@ public sealed partial class EngineObjectPropertyView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        BindSceneParameters();
         if (DataContext is EngineObjectPropertyViewModel viewModel)
         {
             if (!viewModel.IsFallback.Value)
@@ -124,21 +127,35 @@ public sealed partial class EngineObjectPropertyView : UserControl
                 headerText.Text = viewModel.TypeNames ?? TypeDisplayHelpers.GetLocalizedName(type);
                 ToolTip.SetTip(headerPanel, TypeDisplayHelpers.GetLocalizedDescription(type));
 
-                if (panel.Children.Count == 2)
+                if (_fallbackView is not null)
                 {
-                    panel.Children.RemoveAt(0);
+                    panel.Children.Remove(_fallbackView);
+                    _fallbackView = null;
                 }
             }
             else
             {
                 headerText.Text = Strings.Unknown;
 
-                if (panel.Children.Count == 1)
+                if (_fallbackView is null)
                 {
-                    panel.Children.Insert(0, new FallbackObjectView());
+                    _fallbackView = new FallbackObjectView();
+                    panel.Children.Insert(0, _fallbackView);
                 }
             }
         }
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        BindSceneParameters();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        UnbindSceneParameters();
+        base.OnDetachedFromVisualTree(e);
     }
 
     private sealed class _DragBehavior : GenericDragBehavior

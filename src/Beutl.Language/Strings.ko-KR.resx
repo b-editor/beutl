@@ -5131,6 +5131,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="SceneProps_Overrides" xml:space="preserve">
     <value>장면 매개변수</value>
   </data>
+  <data name="SceneProps_Inherited" xml:space="preserve">
+    <value>원본 장면에서 상속</value>
+  </data>
+  <data name="SceneProps_Overridden" xml:space="preserve">
+    <value>재정의됨</value>
+  </data>
   <data name="SceneProps_InvalidValue" xml:space="preserve">
     <value>매개변수 유형과 일치하는 값을 입력하세요.</value>
   </data>

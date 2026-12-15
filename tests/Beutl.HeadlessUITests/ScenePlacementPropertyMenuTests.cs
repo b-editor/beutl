@@ -10,7 +10,7 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
-using Beutl.Graphics.Shapes;
+using RectShape = Beutl.Graphics.Shapes.RectShape;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
@@ -23,7 +23,7 @@ namespace Beutl.HeadlessUITests;
 public sealed class ScenePlacementPropertyMenuTests
 {
     [AvaloniaTest]
-    public async Task Placement_menu_lists_overrides_and_reset_only_changes_the_placement()
+    public async Task Placement_inspector_edits_and_resets_without_opening_a_menu()
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("scene-override-menu");
         var template = new Scene(320, 180, "Template");
@@ -54,32 +54,42 @@ public sealed class ScenePlacementPropertyMenuTests
         EngineObjectPropertyViewModel objectEditor = tab.Items.Single();
         Assert.That(objectEditor.Properties.OfType<PropertyEditorViewModel>().Select(item => item.PropertyAdapter)
             .Any(adapter => ReferenceEquals(adapter.GetEngineProperty(), placement.PropertyOverrides)), Is.False,
-            "The raw override list must not bypass the typed parameter menu.");
+            "The raw override list must not bypass the parameter controls.");
         var view = new EngineObjectPropertyView { DataContext = objectEditor };
-        var window = new Window { Width = 420, Height = 300, Content = view };
+        var window = new Window { Width = 440, Height = 340, Content = view };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            Grid header = view.FindControl<Grid>("headerPanel")!;
-            var menu = (FAMenuFlyout)header.ContextFlyout!;
-            menu.ShowAt(header);
-            HeadlessTestHelpers.Settle();
-            var category = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => Equals(item.Text, Strings.SceneProps_Overrides));
-            var entry = category.Items.OfType<FAMenuFlyoutSubItem>().Single(item => Equals(item.Text, "Card width"));
-            FAMenuFlyoutItem reset = entry.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.Reset));
+            StackPanel rows = view.FindControl<StackPanel>("sceneParameterRows")!;
+            Grid row = (Grid)rows.Children.Single();
+            string[] shown = row.GetVisualDescendants().OfType<TextBlock>().Select(label => label.Text!).ToArray();
+            Assert.That(shown, Does.Contain("Card width").And.Contain("250").And.Contain(Strings.SceneProps_Overridden));
+            Button reset = row.Children.OfType<Button>().Single(button => Equals(button.Content, Strings.Reset));
+            Button edit = row.Children.OfType<Button>().Single(button => Equals(button.Content, Strings.Edit));
+            HeadlessCapture.SaveIfRequested(view, nameof(ScenePlacementPropertyMenuTests), "placement-override");
 
-            if (HeadlessCapture.IsRequested)
-            {
-                await OpenSubmenuAsync(category, entry);
-                HeadlessCapture.SaveIfRequested(entry, nameof(ScenePlacementPropertyMenuTests), "placement-parameters");
-                await OpenSubmenuAsync(entry, reset);
-                HeadlessCapture.SaveIfRequested(reset, nameof(ScenePlacementPropertyMenuTests), "placement-override");
-            }
+            HeadlessTestHelpers.Click(edit, ticks: 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() => window.GetVisualDescendants().OfType<FAContentDialog>().Any());
+            FAContentDialog dialog = window.GetVisualDescendants().OfType<FAContentDialog>().Single();
+            var input = dialog.GetVisualDescendants().OfType<TextBox>().Single();
+            Assert.That(input.Text, Is.EqualTo("250"));
+            input.Text = "320";
+            Button apply = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton");
+            HeadlessTestHelpers.Click(apply, ticks: 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                rows.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "320")
+                && !window.GetVisualDescendants().OfType<FAContentDialog>().Any());
 
+            reset = ((Grid)rows.Children.Single()).Children.OfType<Button>().Single(button => Equals(button.Content, Strings.Reset));
             int undoCount = editor.HistoryManager.UndoCount;
             Assert.That(reset.IsEnabled, Is.True);
-            reset.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            HeadlessTestHelpers.Click(reset, ticks: 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                rows.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == Strings.SceneProps_Inherited));
+            Assert.That(rows.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "100"), Is.True);
+            HeadlessTestHelpers.Render();
+            HeadlessCapture.SaveIfRequested(view, nameof(ScenePlacementPropertyMenuTests), "placement-inherited");
             Assert.Multiple(() =>
             {
                 Assert.That(placement.PropertyOverrides, Is.Empty);
@@ -94,7 +104,7 @@ public sealed class ScenePlacementPropertyMenuTests
     }
 
     [AvaloniaTest]
-    public async Task Property_menu_can_remove_an_exposure_and_records_history()
+    public async Task Property_menu_can_publish_directly_and_remove_with_history()
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("scene-property-menu");
         var shape = new RectShape();
@@ -144,6 +154,23 @@ public sealed class ScenePlacementPropertyMenuTests
                 Assert.That(scene.ExposedProperties, Is.Empty);
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(prior + 1));
             });
+
+            flyout.Hide();
+            HeadlessTestHelpers.Settle();
+            flyout.ShowAt(button);
+            HeadlessTestHelpers.Settle();
+            var expose = (FAMenuFlyoutItem)flyout.Items[0]!;
+            Assert.That(expose.Text, Is.EqualTo(Strings.SceneProps_Expose),
+                "An eligible property must offer publishing directly, not in a submenu.");
+            HeadlessCapture.SaveIfRequested(expose, nameof(ScenePlacementPropertyMenuTests), "source-expose-direct");
+            HeadlessTestHelpers.Click(expose, ticks: 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() => window.GetVisualDescendants().OfType<FAContentDialog>().Any());
+            FAContentDialog dialog = window.GetVisualDescendants().OfType<FAContentDialog>().Single();
+            dialog.GetVisualDescendants().OfType<TextBox>().Single().Text = "Card width";
+            Button save = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton");
+            HeadlessTestHelpers.Click(save, ticks: 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() => scene.ExposedProperties.Count == 1);
+            Assert.That(scene.ExposedProperties.Single().DisplayName.Value, Is.EqualTo("Card width"));
         }
         finally
         {

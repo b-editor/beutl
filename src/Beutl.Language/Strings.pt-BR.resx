@@ -5130,6 +5130,12 @@ quando o registro do histórico está ativado.</value>
   <data name="SceneProps_Overrides" xml:space="preserve">
     <value>Parâmetros da cena</value>
   </data>
+  <data name="SceneProps_Inherited" xml:space="preserve">
+    <value>Herdado da cena de origem</value>
+  </data>
+  <data name="SceneProps_Overridden" xml:space="preserve">
+    <value>Substituído</value>
+  </data>
   <data name="SceneProps_InvalidValue" xml:space="preserve">
     <value>Insira um valor do tipo correto.</value>
   </data>
