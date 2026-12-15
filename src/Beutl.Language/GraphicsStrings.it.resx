@@ -1487,6 +1487,21 @@
   <data name="Skybox3D_Intensity" xml:space="preserve">
     <value>Intensità</value>
   </data>
+  <data name="Skybox3D_ShowBackground" xml:space="preserve">
+    <value>Mostra sfondo</value>
+  </data>
+  <data name="Skybox3D_ShowBackground_Description" xml:space="preserve">
+    <value>Disegna lo skybox dietro la scena. Disattivalo per usarlo solo per illuminare la scena.</value>
+  </data>
+  <data name="Skybox3D_LightsScene" xml:space="preserve">
+    <value>Illumina la scena</value>
+  </data>
+  <data name="Skybox3D_LightsScene_Description" xml:space="preserve">
+    <value>Illumina gli oggetti con i colori dello skybox e mostra il loro riflesso.</value>
+  </data>
+  <data name="Skybox3D_LightingIntensity" xml:space="preserve">
+    <value>Intensità illuminazione</value>
+  </data>
   <data name="EquirectangularSkybox" xml:space="preserve">
     <value>Skybox equirettangolare</value>
   </data>

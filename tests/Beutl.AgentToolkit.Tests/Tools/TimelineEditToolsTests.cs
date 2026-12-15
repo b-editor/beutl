@@ -34,7 +34,9 @@ public sealed partial class TimelineEditToolsTests
             ["close_gap"] = (["elementId"], []),
             ["find_gaps"] = ([], ["layers"]),
             ["close_all_gaps"] = ([], ["layers"]),
-            ["split_on_silence"] = ([], ["elementIds", "layers", "thresholdDb", "minimumMilliseconds", "paddingMilliseconds", "mode", "includeLinked"])
+            ["split_on_silence"] = ([], ["elementIds", "layers", "thresholdDb", "minimumMilliseconds", "paddingMilliseconds", "mode", "includeLinked"]),
+            ["split_on_cuts"] = ([], ["elementIds", "layers", "threshold", "minIntervalSeconds", "includeLinked"]),
+            ["detect_cuts"] = ([], ["path", "elementId", "threshold", "minIntervalSeconds", "startSeconds", "durationSeconds"])
         };
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
         IList<McpClientTool> tools = await server.Client.ListToolsAsync();
@@ -281,7 +283,7 @@ public sealed partial class TimelineEditToolsTests
     [Test]
     public async Task Timeline_tools_never_modify_a_user_locked_element_or_layer(
         [Values("split_elements", "slip_elements", "ripple_delete", "duplicate_elements", "ripple_trim",
-            "roll_elements", "slide_elements", "close_gap", "split_on_silence", "close_all_gaps")] string tool,
+            "roll_elements", "slide_elements", "close_gap", "split_on_silence", "split_on_cuts", "close_all_gaps")] string tool,
         [Values] bool layerLocked)
     {
         Scene scene = TestWorkspace.CreateScene();
@@ -342,7 +344,7 @@ public sealed partial class TimelineEditToolsTests
 
         foreach (string tool in new[]
         {
-            "split_elements", "slip_elements", "duplicate_elements", "ripple_trim", "roll_elements", "slide_elements", "split_on_silence"
+            "split_elements", "slip_elements", "duplicate_elements", "ripple_trim", "roll_elements", "slide_elements", "split_on_silence", "split_on_cuts"
         })
         {
             var result = await CallAsync(server.Client, tool, EditArguments(tool, target, anchor));
@@ -412,6 +414,7 @@ public sealed partial class TimelineEditToolsTests
             "close_gap" => [("elementId", Id(anchor))],
             "close_all_gaps" => [],
             "split_on_silence" => [("elementIds", new[] { Id(target) })],
+            "split_on_cuts" => [("elementIds", new[] { Id(target) })],
             _ => throw new ArgumentOutOfRangeException(nameof(tool))
         };
 

@@ -32,6 +32,7 @@ public sealed class Scene3DGoldenTests
     [TestCase("point-shadow")]
     [TestCase("spot-shadow")]
     [TestCase("skybox")]
+    [TestCase("environment-lighting")]
     [TestCase("transparency")]
     [TestCase("primitives")]
     [TestCase("extrusion")]
@@ -112,6 +113,7 @@ public sealed class Scene3DGoldenTests
         "point-shadow" => CreateShadowScene(CreatePointShadowLight()),
         "spot-shadow" => CreateShadowScene(CreateSpotShadowLight()),
         "skybox" => CreateSkyboxScene(),
+        "environment-lighting" => CreateEnvironmentLightingScene(),
         "transparency" => CreateTransparencyScene(),
         "primitives" => CreatePrimitivesScene(AntiAliasingMode.Msaa4x),
         "extrusion" => CreateExtrusionScene(),
@@ -377,6 +379,35 @@ public sealed class Scene3DGoldenTests
             Color = { Value = Color.FromRgb(255, 248, 235) },
             Intensity = { Value = 0.75f },
         });
+        return scene;
+    }
+
+    private static Scene3D CreateEnvironmentLightingScene()
+    {
+        Scene3D scene = CreateSceneBase(Color.FromRgb(32, 44, 64), ambientIntensity: 0.15f);
+        scene.Camera.Value = CreateCamera(new Vector3(0, 0, -560), Vector3.Zero, 60f);
+        scene.Skybox.Value = new ProceduralSkybox
+        {
+            SunIntensity = { Value = 0.5f },
+            ShowBackground = { Value = false },
+            LightsScene = { Value = true },
+        };
+        float[] roughnesses = [0.05f, 0.45f, 0.9f];
+        for (int row = 0; row < 2; row++)
+        {
+            for (int column = 0; column < 3; column++)
+            {
+                scene.Objects.Add(new Sphere3D
+                {
+                    Radius = { Value = 100f },
+                    Segments = { Value = 32 },
+                    Rings = { Value = 16 },
+                    Position = { Value = new Vector3((column - 1) * 230f, row == 0 ? -115f : 115f, 0f) },
+                    Material = { Value = Pbr(230, 190, 120, roughnesses[column], metallic: row) },
+                });
+            }
+        }
+
         return scene;
     }
 
