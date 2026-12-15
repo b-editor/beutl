@@ -39,6 +39,7 @@ public sealed class AgentHostSceneRoutingTests
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("live-context", 720, 480, 24,
             duration: MediaTime.FromSeconds(6));
         var element = new Element { Length = { Value = MediaTime.FromSeconds(2) } };
+        element.Uri = new Uri(scene.Uri!, $"{element.Id.Value:N}.belm");
         var shape = new RectShape();
         element.Objects.Add(shape);
         scene.Children.Add(element);
