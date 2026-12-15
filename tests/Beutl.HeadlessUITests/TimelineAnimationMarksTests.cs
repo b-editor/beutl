@@ -445,6 +445,11 @@ public class TimelineAnimationMarksTests
             _ = Draw();
             Assert.That(replacement.Calls, Is.GreaterThan(0), "replacing the easing must resample");
 
+            calls = replacement.Calls;
+            animation.UseGlobalClock.Value = !animation.UseGlobalClock.Value;
+            _ = Draw();
+            Assert.That(replacement.Calls, Is.GreaterThan(calls), "clock changes can change sampled values");
+
             window.Content = null;
             window.Content = graph;
             HeadlessTestHelpers.Render(2);

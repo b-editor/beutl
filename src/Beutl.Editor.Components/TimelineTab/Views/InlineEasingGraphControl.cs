@@ -87,7 +87,11 @@ public sealed class InlineEasingGraphControl : Control
 
         _subscriptions = [];
         SubscribeToItems(viewModel, _subscriptions);
-        viewModel.Property.ObserveAnimation.Subscribe(_ => InvalidateSamples()).DisposeWith(_subscriptions);
+        viewModel.Property.ObserveAnimation
+            .Select(animation => animation?.UseGlobalClock.GetObservable() ?? Observable.Return(false))
+            .Switch()
+            .Subscribe(_ => InvalidateSamples())
+            .DisposeWith(_subscriptions);
 
         // These change only where the value holds outside the keys, not the samples between them.
         viewModel.LeftMargin.Subscribe(_ => InvalidateVisual()).DisposeWith(_subscriptions);
@@ -178,12 +182,19 @@ public sealed class InlineEasingGraphControl : Control
         double usable = Bounds.Height - ValuePadding * 2;
         if (usable <= 0) return;
 
+        // A separated relative track can consult a unit schedule at scene time during interpolation.
+        MediaTime sampleOrigin = animation.HierarchicalParent is IComponentAnimation components
+                                 && (components.ValueType == typeof(Graphics.RelativePoint)
+                                     || components.ValueType == typeof(Graphics.RelativeRect))
+            ? animation.ToScene(MediaTime.Zero)
+            : MediaTime.Zero;
         ValueSamples samples = _valueSamples is { } cached
                                && ReferenceEquals(cached.Animation, animation)
                                && ReferenceEquals(cached.Owner, animation.HierarchicalParent)
                                && ReferenceEquals(cached.Factory, factory)
+                               && cached.Origin == sampleOrigin
             ? cached
-            : SampleValues(viewModel.Items, animation, factory);
+            : SampleValues(viewModel.Items, animation, factory, sampleOrigin);
         if (_subscriptions is not null)
             _valueSamples = samples;
 
@@ -245,7 +256,7 @@ public sealed class InlineEasingGraphControl : Control
     }
 
     private static ValueSamples SampleValues(CoreList<InlineKeyFrameViewModel> items, IKeyFrameAnimation animation,
-        GraphEditorViewViewModelFactory factory)
+        GraphEditorViewViewModelFactory factory, MediaTime origin)
     {
         var keys = new (double X, IKeyFrame Model)[items.Count];
         for (int i = 0; i < items.Count; i++)
@@ -263,11 +274,12 @@ public sealed class InlineEasingGraphControl : Control
         for (int channel = 0; channel < lastValues.Length; channel++)
             lastValues[channel] = readers[channel](lastValue);
 
-        return new ValueSamples(animation, animation.HierarchicalParent, factory, lines, firstX, lastX, lastValues, min, max);
+        return new ValueSamples(animation, animation.HierarchicalParent, factory, origin, lines, firstX, lastX, lastValues,
+            min, max);
     }
 
     private sealed record ValueSamples(IKeyFrameAnimation Animation, object? Owner, GraphEditorViewViewModelFactory Factory,
-        ValueLine[] Lines, double FirstX, double LastX, double[] LastValues, double Min, double Max);
+        MediaTime Origin, ValueLine[] Lines, double FirstX, double LastX, double[] LastValues, double Min, double Max);
 
     // A value with one channel, and a color's alpha, take the row's foreground; the other channels take the colors the
     // graph editor draws them in.
