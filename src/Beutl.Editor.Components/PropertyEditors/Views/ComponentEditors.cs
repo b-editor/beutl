@@ -111,8 +111,12 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
         var subscriptions = new CompositeDisposable();
         EnumEditor? unitEditor = _owner is IRelativeUnitEditor unit ? CreateUnitEditor(unit, subscriptions) : null;
         // Each component row binds its own IsReadOnly so its menu stays clickable for copy/repair when read-only;
-        // only an expression on the composite owner disables the whole component list.
-        subscriptions.Add(_owner.HasExpression.Subscribe(hasExpression => components.IsEnabled = !hasExpression));
+        // only an expression on the composite owner, or a lock on the row whose place it takes, disables the whole
+        // component list.
+        IObservable<bool> rowCanEdit = (IObservable<bool>?)_owner.LinkedFrom?.CanEditProperty ?? Observable.ReturnThenNever(true);
+        subscriptions.Add(_owner.HasExpression
+            .CombineLatest(rowCanEdit, (hasExpression, canEdit) => !hasExpression && canEdit)
+            .Subscribe(enabled => components.IsEnabled = enabled));
         return _chrome = new SeparatedChrome(header, tree, components, unitEditor, subscriptions);
     }
 
