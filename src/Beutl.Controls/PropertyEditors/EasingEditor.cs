@@ -100,7 +100,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         }
 
         SyncSelection();
-        ObserveSpring(Value as SpringEasing);
+        ObserveSpring(VisualRoot is not null ? Value as SpringEasing : null);
         UpdateSpringPanel();
     }
 
