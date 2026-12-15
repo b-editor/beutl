@@ -13,7 +13,7 @@ Before placing clips or styling effects, map the narrative on the timeline with 
 
 - **Hook (0.0–2.0 s):** Open mid-action with an immediate visual or textual question, unexpected contrast, or proof of stakes. Avoid slow logo intros, throat-clearing preambles, or early product pitches that feel like an ad. If the user has not locked the opening line, propose 3–5 concrete hook options (with visual + spoken/on-screen text) before committing to one.
 - **Tension via "But" and "Therefore":** Connect beats by causality or contrast (*setup -> but complication -> therefore twist/action -> payoff*) rather than flat "and then" lists. Place a scene marker at every beat shift and state the visual change planned there.
-- **Format ground truth:** When the user supplies a reference video or rough cut, measure its pacing first (shot durations via `detect_cuts(path: ...)`, beats via `analyze_audio_rhythm`, and speech via `transcribe_audio` + `read_ai_job` when targeting a running editor—directly or via stdio with `instanceId`—or an existing timed transcript/subtitle file in headless file-backed sessions) and map those structural beats onto markers before rebuilding with the user's story.
+- **Format ground truth:** When the user supplies a reference video or rough cut, measure its pacing first (shot durations via `detect_cuts(path: ...)`, beats via `analyze_audio_rhythm`, and speech via `transcribe_audio` + `read_ai_job` when targeting a running editor—directly or via stdio with `instanceId`—or an existing timed transcript/subtitle file in headless file-backed sessions) and map those structural beats onto markers before rebuilding with the user's story. For following a reference closely, read `beutl-agent-reanimate`.
 
 ## 2. Compress dead air and tighten pacing
 

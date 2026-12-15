@@ -36,6 +36,7 @@ public sealed class AgentToolkitInstallerTests
                 {
                     "beutl-agent-timeline-from-shotlist/SKILL.md", "beutl-agent-look-effect-chain/SKILL.md",
                     "beutl-agent-motion-direction/SKILL.md", "beutl-agent-motion-direction/references/anti-slop.md",
+                    "beutl-agent-reanimate/SKILL.md",
                     "beutl-agent-shortform-director/SKILL.md",
                     "beutl-agent-source-grounding/SKILL.md", "beutl-agent-source-grounding/agents/openai.yaml"
                 }));
