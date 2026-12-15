@@ -20,6 +20,10 @@ public sealed partial class SceneCompositor
     /// </remarks>
     internal event EventHandler<ElementEditedEventArgs>? NestedSceneEdited;
 
+    // A former dynamic reference is no longer listening to edits of its source. Drop cached images that
+    // may show it without treating the switch itself as an edit or scheduling another render.
+    internal event EventHandler<ElementEditedEventArgs>? NestedFrameCacheInvalidated;
+
     // Moves with every edit that can change the sound, in this scene or in one nested in it.
     internal int PlaybackVersion => AudioEligibilityVersion + Volatile.Read(ref _nestedEdits);
 
@@ -50,17 +54,33 @@ public sealed partial class SceneCompositor
         }
     }
 
+    internal void InvalidateOuterFrameCache()
+    {
+        if (_outer is { } outer
+            && outer.Compositor.TryGetTarget(out SceneCompositor? compositor)
+            && outer.Element.TryGetTarget(out Element? element))
+        {
+            compositor.InvalidateOuterFrameCache();
+            if (compositor.NestedFrameCacheInvalidated is { } handler)
+                handler(compositor, compositor.GetNestedElementRanges(element));
+        }
+    }
+
     private void OnNestedSceneEdited(Element element)
     {
         Interlocked.Increment(ref _nestedEdits);
         NotifyOuter();
-        if (NestedSceneEdited is not { } handler) return;
+        if (NestedSceneEdited is { } handler)
+            handler(this, GetNestedElementRanges(element));
+    }
 
+    private ElementEditedEventArgs GetNestedElementRanges(Element element)
+    {
         TimeRange range = element.Range;
         // A transition draws the element past its own range.
-        handler(this, new ElementEditedEventArgs
+        return new ElementEditedEventArgs
         {
             AffectedRange = [range, .. ElementTransitions.GetRegionsNear(Scene, range)]
-        });
+        };
     }
 }

@@ -114,6 +114,9 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
             using (scope)
             {
+                if (_compositor is { } previous && previous.Scene != scene && SceneReference.IsDynamic(obj.ReferencedScene))
+                    previous.InvalidateOuterFrameCache();
+
                 SceneCompositor.Refresh(ref _compositor, scene, obj, context);
                 CapturedCompositionFrame? oldFrame = Frame != null ? new CapturedCompositionFrame(Frame.Value) : null;
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching

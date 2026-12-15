@@ -319,6 +319,25 @@ public class NestedScenePreviewTests
         player.ToggleEffectComparison();
     }
 
+    [AvaloniaTest]
+    public async Task A_cycle_present_on_the_first_draw_does_not_stall_the_paused_preview([Values] bool frameCache)
+    {
+        (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache);
+        (EditViewModel inner, SolidColorBrush fill) = OpenFilledScene(project, "inner", Colors.Red);
+        // Install both references before rendering either reference, as when opening already linked scenes.
+        AddElement(outer.Scene, CreateSceneDrawable(inner.Scene), s_nestedRange);
+        Element back = AddElement(inner.Scene, CreateSceneDrawable(outer.Scene), s_nestedRange, zIndex: 1);
+
+        await ShowAsync(outer, Colors.Red);
+        Assert.That(outer.Player.PreviewRenderError.Value, Is.Null);
+
+        inner.Scene.Children.Remove(back);
+        inner.HistoryManager.Commit();
+        Edit(inner, fill, Colors.Lime);
+        await WaitForPreviewAsync(outer, Colors.Lime);
+        Assert.That(outer.Player.PreviewRenderError.Value, Is.Null);
+    }
+
     // Two scenes that draw each other draw one copy of each. An edit shows in the preview and its renders end, and
     // edits keep showing once one of them is taken out.
     [AvaloniaTest]
@@ -351,6 +370,49 @@ public class NestedScenePreviewTests
         inner.HistoryManager.Commit();
         Edit(inner, fill, Colors.Blue);
         await WaitForPreviewAsync(outer, Colors.Blue);
+    }
+
+    [AvaloniaTest]
+    public async Task Seeking_back_after_an_expression_switch_refreshes_the_previously_referenced_scene()
+    {
+        (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache: true);
+        (EditViewModel first, SolidColorBrush fill) = OpenFilledScene(project, "first", Colors.Red);
+        (EditViewModel second, _) = OpenFilledScene(project, "second", Colors.Blue);
+        var drawable = new SceneDrawable
+        {
+            ReferencedScene = { Expression = new SwitchSceneAtOneSecond(first.Scene, second.Scene) }
+        };
+        AddElement(outer.Scene, drawable, s_nestedRange);
+        // The test expression is not stored in the project. Keep this sample in memory.
+        await ShowAsync(outer, Colors.Red);
+        FrameCacheManager cache = outer.FrameCacheManager.Value;
+        Assert.That(IsCached(cache, 0), Is.True);
+        const int Outside = 3 * Rate;
+        AddCachedFrame(cache, Outside, Colors.Blue);
+
+        IEditorClock clock = outer.GetRequiredService<IEditorClock>();
+        clock.Seek(MediaTime.FromSeconds(1.5));
+        await WaitForPreviewAsync(outer, Colors.Blue);
+        DrainRenders();
+
+        Edit(first, fill, Colors.Lime);
+        clock.Seek(MediaTime.Zero);
+        await WaitForPreviewAsync(outer, Colors.Lime);
+        Assert.That(IsCached(cache, Outside), Is.True, "a reference switch must not clear unrelated frames");
+    }
+
+    private sealed class SwitchSceneAtOneSecond(Scene first, Scene second) : IExpression<Scene?>
+    {
+        public string ExpressionString => "test scene switch";
+
+        public bool Validate(out string? error)
+        {
+            error = null;
+            return true;
+        }
+
+        public Scene Evaluate(ExpressionContext context)
+            => context.Time < MediaTime.FromSeconds(1) ? first : second;
     }
 
     // Opens a project whose scene is the outer one, with nothing in it yet.
