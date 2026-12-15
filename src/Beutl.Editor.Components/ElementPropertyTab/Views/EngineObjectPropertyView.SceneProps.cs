@@ -16,7 +16,7 @@ public sealed partial class EngineObjectPropertyView
         sceneOverridesMenu.Items.Clear();
         sceneOverridesMenu.IsVisible = false;
         if (DataContext is not EngineObjectPropertyViewModel { Model: SceneDrawable placement } model
-            || placement.ReferencedScene.Value is not { } template
+            || placement.ResolveSourceScene() is not { } template
             || model.GetService<HistoryManager>() is not { } history)
         {
             return;
@@ -88,7 +88,7 @@ public sealed partial class EngineObjectPropertyView
             sceneOverridesMenu.Items.Add(entry);
 
             bool StillEditable() => ReferenceEquals(DataContext, model) && model.CanEdit.Value
-                && ReferenceEquals(placement.ReferencedScene.Value, template) && template.ExposedProperties.Contains(exposure)
+                && ReferenceEquals(placement.ResolveSourceScene(), template) && template.ExposedProperties.Contains(exposure)
                 && ReferenceEquals(template.ResolveExposedProperty(exposure), property);
         }
 
