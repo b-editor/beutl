@@ -20,6 +20,8 @@ internal sealed partial class AgentThreadController : AgentBindable
     private readonly ConcurrentQueue<(ActiveTurn Turn, AgentTimelineEvent Entry)> _pendingTimeline = new();
     private readonly AgentThreadTimeline _transcript;
     private int _drainScheduled;
+    private bool _loadingTimeline;
+    private readonly List<AgentUiSurfaceStateChanged> _pendingSurfaceStates = [];
     private Task? _loading;
     private Task? _run;
     private ActiveTurn? _active;
@@ -65,23 +67,39 @@ internal sealed partial class AgentThreadController : AgentBindable
 
     private async Task LoadCoreAsync(AgentThreadMetadata thread)
     {
-        UpdateTitle(thread.Title);
-        var entries = await _host.Runtime.LoadTimelineAsync(_project.ProjectPath, ThreadId, _project.Lifetime);
-        var draft = await _project.LoadDraftAsync(ThreadId, _project.Lifetime);
-        _project.Lifetime.ThrowIfCancellationRequested();
-        PromptHistory = draft.History;
-        if (PromptHistory.Count == 0 && ExtractPromptHistory(entries) is { Count: > 0 } history)
+        _loadingTimeline = true;
+        try
         {
-            // A fork has no saved prompt history yet; take it from the copied transcript.
-            PromptHistory = history;
-            _project.SeedHistory(ThreadId, history);
+            UpdateTitle(thread.Title);
+            var entries = await _host.Runtime.LoadTimelineAsync(_project.ProjectPath, ThreadId, _project.Lifetime);
+            var draft = await _project.LoadDraftAsync(ThreadId, _project.Lifetime);
+            _project.Lifetime.ThrowIfCancellationRequested();
+            PromptHistory = draft.History;
+            if (PromptHistory.Count == 0 && ExtractPromptHistory(entries) is { Count: > 0 } history)
+            {
+                // A fork has no saved prompt history yet; take it from the copied transcript.
+                PromptHistory = history;
+                _project.SeedHistory(ThreadId, history);
+            }
+            IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
+                () => AgentThreadTimeline.MergeAdjacentDeltas(entries), _project.Lifetime);
+            _project.Lifetime.ThrowIfCancellationRequested();
+            _transcript.RestorePrepared(entries, merged);
+            if (thread.RestorePreviousMessages && thread.ExternalSessionId is null)
+                _transcript.ResetContextUsage();
         }
-        IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
-            () => AgentThreadTimeline.MergeAdjacentDeltas(entries), _project.Lifetime);
-        _project.Lifetime.ThrowIfCancellationRequested();
-        _transcript.RestorePrepared(entries, merged);
-        if (thread.RestorePreviousMessages && thread.ExternalSessionId is null)
-            _transcript.ResetContextUsage();
+        finally
+        {
+            _loadingTimeline = false;
+            // A card response that arrived while the thread loaded is applied on top of the restored transcript.
+            if (_pendingSurfaceStates.Count > 0)
+            {
+                AgentUiSurfaceStateChanged[] pending = [.. _pendingSurfaceStates];
+                _pendingSurfaceStates.Clear();
+                foreach (AgentUiSurfaceStateChanged pendingState in pending)
+                    _transcript.ApplyEntry(pendingState);
+            }
+        }
     }
 
     private static List<string> ExtractPromptHistory(IReadOnlyList<AgentTimelineEvent> entries)
@@ -147,7 +165,17 @@ internal sealed partial class AgentThreadController : AgentBindable
         }, cancellationToken);
 
     // Applies a card response recorded by a phone to the open thread, so its cards show the choice or answers now.
-    public void ApplySurfaceState(AgentUiSurfaceStateChanged entry) => _transcript.ApplyEntry(entry);
+    // While the thread loads, the response waits so restoring the stored timeline does not drop it.
+    public void ApplySurfaceState(AgentUiSurfaceStateChanged entry)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (_loadingTimeline)
+        {
+            _pendingSurfaceStates.Add(entry);
+            return;
+        }
+        _transcript.ApplyEntry(entry);
+    }
 
     private async Task RecordSurfaceStateAsync(AgentUiSurfaceStateChanged entry, CancellationToken cancellationToken)
     {
