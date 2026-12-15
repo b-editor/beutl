@@ -4,37 +4,56 @@ Companion reference for `beutl-agent-motion-direction`. Use these tables as conc
 
 ---
 
-## 1. Easing curve presets, `SpringEasing` support, and overshoot budget
+## 1. Easing curve presets, `SpringEasing`, and overshoot budget
 
-- **`$kf` shorthand** accepts **string easing names only** (e.g. `"CubicEaseOut"`, `"BackEaseOut"`, or bare `"SpringEasing"` when `get_schema(type: "SpringEasing")` is available in the running build). Passing a JSON object inside `$kf` is rejected by `apply_edit`.
-- **Long-form `KeyFrames` entries** additionally accept a **`SplineEasing` object** under `Easing` (`{"X1": ..., "Y1": ..., "X2": ..., "Y2": ...}` with `X1`/`X2` in `[0, 1]` and finite `Y1`/`Y2`):
+- **`$kf` shorthand** in `apply_edit` accepts **easing names only** (e.g. `"CubicEaseOut"`, `"BackEaseOut"`, or bare `"SpringEasing"` for the default spring). It rejects a JSON object.
+- **Long-form `KeyFrames` entries** also accept an object under `Easing`: a **`SplineEasing`** (`{"X1": ..., "Y1": ..., "X2": ..., "Y2": ...}` with `X1`/`X2` in `[0, 1]` and finite `Y1`/`Y2`) or a **`SpringEasing`** with its `$type` and parameters:
 
 ```json
 {
   "$type": "[Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:Single>",
-  "KeyTime": "00:00:00.4000000",
+  "KeyTime": "00:00:00.8000000",
   "Value": 100,
-  "Easing": { "X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2 }
+  "Easing": {
+    "$type": "[Beutl.Engine]Beutl.Animation.Easings:SpringEasing",
+    "Mass": 1,
+    "Stiffness": 300,
+    "Damping": 24,
+    "InitialVelocity": 0
+  }
 }
 ```
 
-Do **not** pass parameterized `SpringEasing` JSON objects (`$type`, `Mass`, `Stiffness`, `Damping`, `InitialVelocity`) through `apply_edit`—keyframe deserialization currently treats easing JSON objects as `SplineEasing`-only and ignores spring parameters (falling back to a linear curve). Use the supported `SplineEasing` and named easing presets below until typed easing objects are supported in keyframe loading.
+`Mass` and `Stiffness` must be above 0 and `Damping` 0 or more; omitted parameters take the defaults (1, 100, 10, 0). The spring plays over the whole segment as one nominal second, so the parameters set the shape and the gap between keyframes sets the speed. The springs below reach 90% of the target in the first 15–40% of the segment and spend the rest settling, so give them a longer segment than a plain ease-out (e.g. 0.6–1.0 s).
 
-### Supported feel presets
+### Spring presets (`Mass` 1, `InitialVelocity` 0)
 
-| Feel / Role | Supported `Easing` value | Typical behavior | Use for |
+| Feel / Role | `Stiffness` / `Damping` | Overshoot | Use for |
+| --- | --- | --- | --- |
+| Crisp settle | 300 / 35 | 0% | Buttons, toggles, tight UI cards |
+| Gentle settle | 100 / 20 | 0% | Calm brands, ambient settles |
+| Hero payoff | 300 / 24 | ~5% | 1–2 payoff moments per film |
+| Strong payoff | 250 / 20 | ~8% | A single tactile hit |
+| Playful | 200 / 15 | ~14% | Playful/character promos only |
+| Default (bare `"SpringEasing"`) | 100 / 10 | ~16% | Playful/character promos only |
+
+To tune further, work from the damping ratio, `Damping / (2 * sqrt(Stiffness * Mass))`: 1 or more never overshoots, ~0.7 gives ~5%, ~0.5 gives ~16%. These figures need `InitialVelocity` 0 and `Stiffness / Mass` of 75 or more. Keep the ratio at 0.5 or more: below that, or with a softer spring, the motion may not settle before the segment ends and can stop abruptly.
+
+### Spline and named presets
+
+| Feel / Role | `Easing` value | Typical behavior | Use for |
 | --- | --- | --- | --- |
 | Crisp / Snappy UI | `{"X1": 0.16, "Y1": 1, "X2": 0.3, "Y2": 1}` | Fast arrival, 0% overshoot | Buttons, toggles, badges, tight UI cards |
 | Standard settle | `{"X1": 0.22, "Y1": 1, "X2": 0.36, "Y2": 1.04}` | Decisive with subtle settle (~1%) | Hero cards, callouts, modal reveals |
 | Tactile payoff | `{"X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2}` | Noticeable single bounce (~6%) | 1–2 payoff moments per film |
-| Playful / Elastic | `"BackEaseOut"` (~37.5% overshoot), `"ElasticEaseOut"`, or bare `"SpringEasing"` (if in schema) | Large bounce / multi-oscillation spring | Playful/character promos only |
+| Playful / Elastic | `"BackEaseOut"` (~37.5% overshoot) or `"ElasticEaseOut"` | Large bounce / multi-oscillation | Playful/character promos only |
 | Gentle / Calm | `{"X1": 0.25, "Y1": 0.1, "X2": 0.25, "Y2": 1}` or `"CubicEaseOut"` | Smooth, damped, 0% bounce | Calm brands, ambient settles |
 
 ### Overshoot budget
 
 | Context | Overshoot target | Notes |
 | --- | --- | --- |
-| Data, charts, error states, calm luxury | 0% | Use critically/over-damped spring or `CubicEaseOut`/`ExponentialEaseOut` |
+| Data, charts, error states, calm luxury | 0% | Use a 0% spring preset or `CubicEaseOut`/`ExponentialEaseOut` |
 | Standard UI feedback | 0–4% | Keep fast and unobtrusive |
 | Hero payoff (1–2 per film max) | 4–8% | Reserve visible bounce so it carries emphasis |
 | Playful celebration | 10–20% | Only when the brand voice is explicitly playful |

@@ -32,4 +32,8 @@
     <ProjectReference Include="..\..\src\Beutl.Engine\Beutl.Engine.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Golden\Images\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
