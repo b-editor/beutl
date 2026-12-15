@@ -55,7 +55,10 @@ public class ScenePropertyOverrideTests
         var template = new Scene(240, 160, "Template");
         var rect = new RectShape();
         SceneExposedProperty exposed = AddExposure(template, AddClip(template, rect), rect);
-        JsonObject sceneJson = CoreSerializer.SerializeToJsonObject(template);
+        JsonObject sceneJson = CoreSerializer.SerializeToJsonObject(template, new CoreSerializerOptions
+        {
+            Mode = CoreSerializationMode.Write | CoreSerializationMode.EmbedReferencedObjects
+        });
         JsonObject definition = sceneJson[nameof(Scene.ExposedProperties)]!.AsArray().Single()!.AsObject();
         var restoredDefinition = (SceneExposedProperty)CoreSerializer.DeserializeFromJsonObject(definition, typeof(SceneExposedProperty));
         Assert.That(restoredDefinition.Id.Value, Is.EqualTo(exposed.Id.Value));
