@@ -27,6 +27,13 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
     internal JsonObject? UnknownAnimations => _unknownAnimations;
     internal JsonObject? UnknownExpressions => _unknownExpressions;
 
+    // When set, only these properties are saved: an object that only holds the value of a scene's input uses no other.
+    internal IReadOnlyCollection<string>? SavedPropertyNames { get; set; }
+
+    internal override bool SavesProperty(IProperty property)
+        => (SavedPropertyNames is null || SavedPropertyNames.Contains(property.Name))
+           && base.SavesProperty(property);
+
     public event EventHandler? Edited;
 
     public EngineObject()

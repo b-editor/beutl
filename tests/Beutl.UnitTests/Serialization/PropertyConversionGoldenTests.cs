@@ -85,6 +85,11 @@ public partial class PropertyConversionGoldenTests
             Name = { Value = "layer" },
         });
         scene.Markers.Add(new SceneMarker { Time = { Value = MediaTime.FromSeconds(3) }, Color = { Value = Colors.Green }, Note = { Value = "note" } });
+        var holder = new TextBlock { Text = { Value = "Golden input" } };
+        var input = new SceneInput { Name = { Value = "Title" } };
+        input.PropertyNames.Add(nameof(TextBlock.Text));
+        input.Holder.Value = holder;
+        scene.Inputs.Add(input);
 
         AssertGolden(CoreSerializer.SerializeToJsonObject(scene), "scene");
         AssertGolden(

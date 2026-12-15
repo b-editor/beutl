@@ -37,6 +37,23 @@
       "$type": "[Beutl.ProjectSystem]:SceneMarker"
     }
   ],
+  "Inputs": [
+    {
+      "Holder": {
+        "Id": "00000000-0000-0000-0000-000000000006",
+        "Name": "",
+        "Animations": {},
+        "Expressions": {},
+        "Text": "Golden input",
+        "$type": "[Beutl.Engine]Beutl.Graphics.Shapes:TextBlock"
+      },
+      "Id": "00000000-0000-0000-0000-000000000007",
+      "Name": "Title",
+      "PropertyNames": [
+        "Text"
+      ]
+    }
+  ],
   "Elements": {
     "Include": "**/*.belm"
   },

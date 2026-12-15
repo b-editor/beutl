@@ -37,6 +37,23 @@
       "$type": "[Beutl.ProjectSystem]:SceneMarker"
     }
   ],
+  "Inputs": [
+    {
+      "Holder": {
+        "Id": "00000000-0000-0000-0000-000000000006",
+        "Name": "",
+        "Animations": {},
+        "Expressions": {},
+        "Text": "Golden input",
+        "$type": "[Beutl.Engine]Beutl.Graphics.Shapes:TextBlock"
+      },
+      "Id": "00000000-0000-0000-0000-000000000007",
+      "Name": "Title",
+      "PropertyNames": [
+        "Text"
+      ]
+    }
+  ],
   "Elements": [
     {
       "Start": 705600000,
@@ -54,7 +71,7 @@
       "Objects": [
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000006",
+          "Id": "00000000-0000-0000-0000-000000000008",
           "Name": "",
           "Start": 705600000,
           "Duration": 2822400000,
@@ -62,13 +79,13 @@
           "Animations": {
             "Width": {
               "UseGlobalClock": false,
-              "Id": "00000000-0000-0000-0000-000000000007",
+              "Id": "00000000-0000-0000-0000-000000000009",
               "Name": "",
               "KeyFrames": [
                 {
                   "Value": 10,
                   "KeyTime": 0,
-                  "Id": "00000000-0000-0000-0000-000000000008",
+                  "Id": "00000000-0000-0000-0000-000000000010",
                   "Name": "",
                   "Easing": "[Beutl.Engine]Beutl.Animation.Easings:LinearEasing",
                   "$type": "[Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:Single>"
@@ -76,7 +93,7 @@
                 {
                   "Value": 20,
                   "KeyTime": 705600000,
-                  "Id": "00000000-0000-0000-0000-000000000009",
+                  "Id": "00000000-0000-0000-0000-000000000011",
                   "Name": "",
                   "Easing": {
                     "X1": 0.1,
@@ -89,7 +106,7 @@
                 {
                   "Value": 30,
                   "KeyTime": 1411200000,
-                  "Id": "00000000-0000-0000-0000-000000000010",
+                  "Id": "00000000-0000-0000-0000-000000000012",
                   "Name": "",
                   "Easing": "[Beutl.Engine]Beutl.Animation.Easings:SineEaseIn",
                   "$type": "[Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:Single>"
@@ -99,13 +116,13 @@
             },
             "Height": {
               "UseGlobalClock": true,
-              "Id": "00000000-0000-0000-0000-000000000011",
+              "Id": "00000000-0000-0000-0000-000000000013",
               "Name": "",
               "KeyFrames": [
                 {
                   "Value": 40,
                   "KeyTime": 705600000,
-                  "Id": "00000000-0000-0000-0000-000000000012",
+                  "Id": "00000000-0000-0000-0000-000000000014",
                   "Name": "",
                   "Easing": "[Beutl.Engine]Beutl.Animation.Easings:LinearEasing",
                   "$type": "[Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:Single>"
@@ -120,7 +137,7 @@
           "Pen": null,
           "Fill": {
             "IsEnabled": true,
-            "Id": "00000000-0000-0000-0000-000000000013",
+            "Id": "00000000-0000-0000-0000-000000000015",
             "Name": "",
             "Animations": {},
             "Expressions": {},
@@ -132,7 +149,7 @@
           },
           "Transform": {
             "IsEnabled": true,
-            "Id": "00000000-0000-0000-0000-000000000014",
+            "Id": "00000000-0000-0000-0000-000000000016",
             "Name": "",
             "Animations": {},
             "Expressions": {},
@@ -144,7 +161,7 @@
           "TransformOrigin": "50%, 50%",
           "FilterEffect": {
             "IsEnabled": true,
-            "Id": "00000000-0000-0000-0000-000000000015",
+            "Id": "00000000-0000-0000-0000-000000000017",
             "Name": "",
             "Animations": {},
             "Expressions": {},
@@ -158,7 +175,7 @@
       ],
       "EnterTransition": {
         "IsEnabled": true,
-        "Id": "00000000-0000-0000-0000-000000000016",
+        "Id": "00000000-0000-0000-0000-000000000018",
         "Name": "",
         "Animations": {},
         "Expressions": {},
@@ -170,7 +187,7 @@
       },
       "ExitTransition": {
         "IsEnabled": true,
-        "Id": "00000000-0000-0000-0000-000000000017",
+        "Id": "00000000-0000-0000-0000-000000000019",
         "Name": "",
         "Animations": {},
         "Expressions": {},
@@ -188,16 +205,16 @@
           "Time": 705600000,
           "Color": "Blue",
           "Note": "note",
-          "Id": "00000000-0000-0000-0000-000000000018",
+          "Id": "00000000-0000-0000-0000-000000000020",
           "Name": "clip"
         },
         {
-          "ObjectId": "00000000-0000-0000-0000-000000000006",
+          "ObjectId": "00000000-0000-0000-0000-000000000008",
           "PropertyName": "Width",
           "Time": 1411200000,
           "Color": "Yellow",
           "Note": "",
-          "Id": "00000000-0000-0000-0000-000000000019",
+          "Id": "00000000-0000-0000-0000-000000000021",
           "Name": "width"
         }
       ],
