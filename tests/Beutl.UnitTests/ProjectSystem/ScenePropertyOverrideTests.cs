@@ -33,8 +33,8 @@ public class ScenePropertyOverrideTests
         int edits = 0;
         rect.Width.Edited += (_, _) => edits++;
 
-        using var compositor = new SceneCompositor(host);
-        using var sourceCompositor = new SceneCompositor(template);
+        using var compositor = new SceneCompositor(host, SceneRenderServices.Empty);
+        using var sourceCompositor = new SceneCompositor(template, SceneRenderServices.Empty);
         CompositionFrame frame = compositor.EvaluateGraphics(MediaTime.Zero);
         Assert.That(frame.Objects.OfType<SceneDrawable.Resource>().Select(Width), Is.EqualTo(new[] { 20f, 30f }));
         Assert.That(((RectShape.Resource)sourceCompositor.EvaluateGraphics(MediaTime.Zero).Objects.Single()).Width, Is.EqualTo(10));
