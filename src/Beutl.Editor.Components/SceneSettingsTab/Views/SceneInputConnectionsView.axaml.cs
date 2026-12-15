@@ -11,14 +11,15 @@ internal sealed partial class SceneInputConnectionsView : UserControl
         InitializeComponent();
     }
 
-    // Raised before an entry shows its property, so that the popup closes first and does not take the focus back.
-    public event EventHandler? Revealing;
+    // Raised before an entry shows its property or properties are picked, so that the popup closes first and does not take
+    // the focus back.
+    public event EventHandler? Leaving;
 
     private void Entry_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { DataContext: SceneInputConnectionViewModel entry }) return;
 
-        Revealing?.Invoke(this, EventArgs.Empty);
+        Leaving?.Invoke(this, EventArgs.Empty);
         entry.Reveal();
     }
 
@@ -32,7 +33,7 @@ internal sealed partial class SceneInputConnectionsView : UserControl
     {
         if (DataContext is not SceneInputConnectionsViewModel connections) return;
 
-        Revealing?.Invoke(this, EventArgs.Empty);
-        connections.ConnectProperties();
+        Leaving?.Invoke(this, EventArgs.Empty);
+        connections.PickProperties();
     }
 }

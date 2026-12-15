@@ -11,7 +11,7 @@ namespace Beutl.Controls;
 // Open, it goes along with the child's height at once.
 //
 // From the left or the right it opens its width, for a child that comes in beside something.
-public partial class RevealHost : HeightMotionHost
+public sealed partial class RevealHost : HeightMotionHost
 {
     // Whether the host has been laid out. What it starts with shows at once.
     private bool _laidOut;

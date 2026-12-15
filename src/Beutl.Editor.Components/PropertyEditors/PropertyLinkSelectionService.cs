@@ -72,8 +72,8 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
     {
         if (_disposed || !_isSelecting.Value || target.IsDisposed)
             return false;
-        if (_picker is { } picker)
-            return picker.CanPick(target);
+        if (_picker is not null)
+            return _picker.CanPick(target);
         if (_source is not { } source)
             return false;
         if (target.EditsSeveralElements)
@@ -96,9 +96,8 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
             if (!CanLinkTo(target)) return false;
 
             picker.Pick(target);
-            // The rows that can be taken have changed, so tell them to update their fading.
-            if (!_disposed && _isSelecting.Value)
-                _isSelecting.ForceNotify();
+            // Other rows can be taken after it, so tell them.
+            _isSelecting.ForceNotify();
             return true;
         }
 

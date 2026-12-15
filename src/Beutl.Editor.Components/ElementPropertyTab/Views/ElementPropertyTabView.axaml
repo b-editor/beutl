@@ -25,7 +25,7 @@
     </UserControl.Styles>
     <DockPanel>
         <!--  Says what a click does while a property row is picked.  -->
-        <pev:PropertyLinkSelectionPrompt x:Name="linkSelectionPrompt" DockPanel.Dock="Top" />
+        <controls:RevealHost x:Name="linkSelectionPrompt" DockPanel.Dock="Top" />
 
         <!--  While several elements are selected, says what an edit leaves out: the locked ones, or all of them when they share nothing.  -->
         <controls:RevealHost x:Name="multipleElementsBanner"

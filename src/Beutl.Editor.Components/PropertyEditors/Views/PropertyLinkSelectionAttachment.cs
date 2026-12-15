@@ -3,27 +3,30 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
-// Shows the picking prompt at the top of a tab and ends picking on Esc, on a press outside the rows when no picker is
-// on, or when the tab goes away unless the tab keeps picking while it is away.
+// Shows what a click does while a property is picked, at the top of a tab, and ends the picking on Esc. It also ends when
+// the tab goes away, and a link to another property on a press beside the rows, except in a tab that only starts pickings:
+// a property tab can cover that one.
 internal sealed class PropertyLinkSelectionAttachment : IDisposable
 {
     private readonly Control _view;
-    private readonly PropertyLinkSelectionPrompt _prompt;
-    private readonly bool _keepsSelection;
+    private readonly RevealHost _promptHost;
+    private readonly PropertyLinkSelectionPrompt _prompt = new();
+    private readonly bool _hasRows;
     private IPropertyLinkSelection? _selection;
     private IDisposable? _subscription;
     private TopLevel? _topLevel;
     private bool _attached;
 
-    public PropertyLinkSelectionAttachment(Control view, PropertyLinkSelectionPrompt prompt, bool keepsSelection = false)
+    public PropertyLinkSelectionAttachment(Control view, RevealHost promptHost, bool hasRows = true)
     {
         _view = view;
-        _prompt = prompt;
-        _keepsSelection = keepsSelection;
-        _prompt.IsOpen = false;
+        _promptHost = promptHost;
+        _promptHost.Child = _prompt;
+        _hasRows = hasRows;
         _view.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel,
             handledEventsToo: true);
         _view.AttachedToVisualTree += OnAttachedToVisualTree;
@@ -33,11 +36,11 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
     public void SetDataContext(object? dataContext)
     {
         Unsubscribe();
-        // A property tab replaces this one's picking rather than retargeting it.
-        if (!_keepsSelection)
+        // Another tab replaces this one's picking rather than retargeting it.
+        if (_hasRows)
             _selection?.CancelLinkSelection();
         _selection = (dataContext as IPropertyLinkSelectionHost)?.LinkSelection;
-        _prompt.ClosePrompt();
+        _promptHost.IsOpen = false;
         if (_attached)
             Subscribe();
     }
@@ -46,13 +49,14 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
     {
         Unsubscribe();
         if (_selection is { } selection)
+        {
             _subscription = selection.IsSelectingLinkTarget.Subscribe(selecting =>
             {
                 if (selecting)
-                    _prompt.ShowFor(selection);
-                else
-                    _prompt.ClosePrompt();
+                    _prompt.Show(selection);
+                _promptHost.IsOpen = selecting;
             });
+        }
     }
 
     private void Unsubscribe()
@@ -80,10 +84,10 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
             _topLevel = null;
         }
 
-        // A detached view stops following the service, and picking ends without changes unless this tab keeps it.
+        // A detached view keeps no reference from the service, and picking ends without changes.
         Unsubscribe();
-        _prompt.ClosePrompt();
-        if (!_keepsSelection)
+        _promptHost.IsOpen = false;
+        if (_hasRows)
             _selection?.CancelLinkSelection();
     }
 
@@ -97,8 +101,8 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_selection is not { IsSelectingLinkTarget.Value: true } selection) return;
-        if (_keepsSelection || selection.Picker is not null) return;
+        // A picker goes on while the person opens sections and scrolls to the next row.
+        if (!_hasRows || _selection is not { IsSelectingLinkTarget.Value: true, Picker: null }) return;
         // The rows' overlays take their own presses, and their menus must stay usable to cancel.
         if (e.Source is Visual source
             && source.GetSelfAndVisualAncestors().Any(v => v is PropertyLinkSelectionOverlay or PropertyEditorMenu))
@@ -106,7 +110,7 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
             return;
         }
 
-        selection.CancelLinkSelection();
+        _selection.CancelLinkSelection();
     }
 
     public void Dispose()

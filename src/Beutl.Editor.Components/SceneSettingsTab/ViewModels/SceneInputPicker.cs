@@ -1,56 +1,51 @@
 ﻿using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
-using Beutl.Engine;
 using Beutl.ProjectSystem;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 
-// Picks property rows for scene inputs: to make new inputs, or to connect the rows to one input.
+// Makes inputs of the properties clicked, or connects them to input.
 internal sealed class SceneInputPicker(IEditorContext editorContext, Scene scene, SceneInput? input) : IPropertyPicker
 {
+    public bool CreatesInputs => input is null;
+
     public string Prompt => input is null
         ? MessageStrings.SceneInputs_PickNew
         : string.Format(CultureInfo.CurrentCulture, MessageStrings.SceneInput_PickConnections, input.Name.Value);
 
-    public bool CreatesInputs => input is null;
+    // Brings the rows to click, those of the selected element, to the front.
+    public static void Start(IEditorContext editorContext, Scene scene, SceneInput? input)
+    {
+        editorContext.GetService<IPropertyLinkSelection>()?.BeginPicking(new SceneInputPicker(editorContext, scene, input));
+        if (editorContext.GetService<IEditorSelection>() is { SelectedObject.Value: Element element } selection)
+            selection.Select(element, notifyIfSelected: true);
+    }
 
     public bool CanPick(PropertyEditorViewModel row)
     {
         if (!row.CanEditProperty.Value || !row.CanLinkToSceneInput()) return false;
 
         IReadOnlyList<IProperty> properties = row.EngineProperties;
-        if (input is null)
-        {
-            return SceneInputOperations.CanCreate(properties)
-                && SceneInputOperations.FindFollowed(properties) is null;
-        }
-
-        if (SceneInputOperations.FindFollowed(properties) is { } followed && ReferenceEquals(followed, input))
-            return false;
-        return SceneInputOperations.FindCompatible(scene, properties).Contains(input);
+        SceneInput? followed = SceneInputOperations.FindFollowed(properties);
+        return input is null
+            ? followed is null && SceneInputOperations.CanCreate(properties)
+            : !ReferenceEquals(followed, input) && SceneInputOperations.FindCompatible(scene, properties).Contains(input);
     }
 
     public void Pick(PropertyEditorViewModel row)
     {
-        if (!CanPick(row)) return;
-
         if (input is null)
             row.LinkToNewSceneInput();
         else
             row.LinkToSceneInput(input);
     }
 
+    // The property tab can have covered the list that the picking started from.
     public void OnFinished()
     {
         if (editorContext.FindToolTab<SceneSettingsTabViewModel>() is { } tab)
-        {
             editorContext.OpenToolTab(tab);
-            return;
-        }
-
-        var created = new SceneSettingsTabViewModel(editorContext);
-        if (!editorContext.OpenToolTab(created))
-            created.Dispose();
     }
 }

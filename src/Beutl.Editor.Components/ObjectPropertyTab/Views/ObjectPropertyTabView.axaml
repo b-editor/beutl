@@ -24,7 +24,7 @@
     </UserControl.Styles>
     <DockPanel>
         <!--  Says what a click does while a property row is picked.  -->
-        <pev:PropertyLinkSelectionPrompt x:Name="linkSelectionPrompt" DockPanel.Dock="Top" />
+        <controls:RevealHost x:Name="linkSelectionPrompt" DockPanel.Dock="Top" />
 
         <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping.  -->
         <ScrollViewer controls:ImplicitMotion.AnimatesClamps="True"

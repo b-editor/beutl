@@ -109,7 +109,7 @@
                     </Button>
                 </Grid>
             </controls:ToolTabBar>
-            <pev:PropertyLinkSelectionPrompt x:Name="linkSelectionPrompt" />
+            <controls:RevealHost x:Name="linkSelectionPrompt" />
             <ItemsControl x:Name="InputsList"
                           controls:ItemsMotion.RevealsAddedItems="True"
                           ItemsSource="{Binding Inputs.Items}">

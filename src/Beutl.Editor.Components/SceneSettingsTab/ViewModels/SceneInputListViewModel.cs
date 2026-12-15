@@ -1,7 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using Beutl.Editor.Components.PropertyEditors;
-using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -26,18 +25,13 @@ internal sealed class SceneInputListViewModel : IDisposable
 
     public IReadOnlyReactiveProperty<bool> IsEmpty => _isEmpty;
 
-    public void TogglePickingNewInputs()
+    // Starts making inputs of the properties clicked, or ends it while it is on.
+    public void TogglePicking()
     {
-        if (_editorContext.GetService<IPropertyLinkSelection>() is not { } linkSelection) return;
-        if (linkSelection.IsSelectingLinkTarget.Value && linkSelection.Picker is SceneInputPicker { CreatesInputs: true })
-        {
-            linkSelection.FinishLinkSelection();
-            return;
-        }
-
-        linkSelection.BeginPicking(new SceneInputPicker(_editorContext, _scene, null));
-        if (_editorContext.GetService<IEditorSelection>() is { SelectedObject.Value: Element element } selection)
-            selection.Select(element, notifyIfSelected: true);
+        if (_editorContext.GetService<IPropertyLinkSelection>() is { Picker: SceneInputPicker { CreatesInputs: true } } selection)
+            selection.FinishLinkSelection();
+        else
+            SceneInputPicker.Start(_editorContext, _scene, input: null);
     }
 
     public void Move(int oldIndex, int newIndex)

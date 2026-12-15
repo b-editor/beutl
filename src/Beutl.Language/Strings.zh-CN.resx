@@ -879,7 +879,7 @@
     <value>连接属性…</value>
   </data>
   <data name="Done" xml:space="preserve">
-    <value>已完成</value>
+    <value>完成</value>
   </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>更改为原始长度</value>

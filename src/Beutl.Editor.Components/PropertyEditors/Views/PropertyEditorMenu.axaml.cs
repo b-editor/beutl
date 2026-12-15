@@ -1112,7 +1112,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         SceneInputConnectionsViewModel connections = commands.CreateConnections();
         var view = new SceneInputConnectionsView { DataContext = connections };
         var flyout = new Flyout { Content = view, Placement = PlacementMode.BottomEdgeAlignedRight };
-        view.Revealing += (_, _) => flyout.Hide();
+        view.Leaving += (_, _) => flyout.Hide();
         flyout.Closed += (_, _) => connections.Dispose();
         flyout.ShowAt(menuButton);
     }

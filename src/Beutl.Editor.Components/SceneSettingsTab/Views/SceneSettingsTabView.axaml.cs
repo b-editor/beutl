@@ -20,7 +20,7 @@ public partial class SceneSettingsTabView : UserControl
     public SceneSettingsTabView()
     {
         InitializeComponent();
-        _linkSelection = new PropertyLinkSelectionAttachment(this, linkSelectionPrompt, keepsSelection: true);
+        _linkSelection = new PropertyLinkSelectionAttachment(this, linkSelectionPrompt, hasRows: false);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -52,6 +52,6 @@ public partial class SceneSettingsTabView : UserControl
     private void AddInput_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SceneSettingsTabViewModel viewModel)
-            viewModel.Inputs.TogglePickingNewInputs();
+            viewModel.Inputs.TogglePicking();
     }
 }

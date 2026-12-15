@@ -17,6 +17,7 @@ internal sealed class PropertyLinkRow : Panel
 {
     private const double FadedOpacity = 0.4;
     private static readonly TimeSpan s_fadeDuration = TimeSpan.FromSeconds(0.15);
+
     private readonly PropertyEditorViewModel _viewModel;
     private readonly IPropertyLinkSelection? _selection;
     private PropertyLinkSelectionOverlay? _overlay;
@@ -31,7 +32,6 @@ internal sealed class PropertyLinkRow : Panel
         Editor = editor;
         _viewModel = viewModel;
         _selection = selection;
-        PrepareEditor(editor);
         Children.Add(editor);
         if (selection is not null && selection.IsSelectingLinkTarget.Value)
         {
@@ -115,7 +115,6 @@ internal sealed class PropertyLinkRow : Panel
         _linkedControl = control;
         Children.Insert(1, control);
         Editor.IsVisible = false;
-        PrepareEditor(control);
         UpdateFade();
     }
 
@@ -139,37 +138,27 @@ internal sealed class PropertyLinkRow : Panel
         Children.Add(_overlay);
     }
 
-    // Rows a click cannot take fade out of the way; the row the property being linked started from stays visible.
+    // While a property is picked, the rows a click cannot take step back, except the one the link starts from.
     private void UpdateFade()
     {
-        if (_selection is null) return;
+        bool fades = _selection is { IsSelectingLinkTarget.Value: true } selection
+            && !selection.CanLinkTo(_viewModel) && !selection.IsSource(_viewModel);
+        Fade(Editor, fades);
+        if (_linkedControl is not null)
+            Fade(_linkedControl, fades);
+    }
 
-        double opacity = 1;
-        if (_selection.IsSelectingLinkTarget.Value)
+    private static void Fade(Control control, bool fades)
+    {
+        if (!fades)
         {
-            bool canTake = _selection.Picker is not null
-                ? _selection.CanLinkTo(_viewModel)
-                : _selection.CanLinkTo(_viewModel) || _selection.IsSource(_viewModel);
-            if (!canTake)
-                opacity = FadedOpacity;
+            control.ClearValue(OpacityProperty);
+            return;
         }
 
-        SetOpacity(Editor, opacity);
-        if (_linkedControl is not null)
-            SetOpacity(_linkedControl, opacity);
-    }
-
-    private static void SetOpacity(Control control, double opacity)
-    {
-        if (control.Opacity != opacity)
-            control.Opacity = opacity;
-    }
-
-    private static void PrepareEditor(Control control)
-    {
-        control.Transitions ??= [];
-        if (!control.Transitions.OfType<DoubleTransition>().Any(transition => transition.Property == OpacityProperty))
-            control.Transitions.Add(new DoubleTransition { Property = OpacityProperty, Duration = s_fadeDuration });
+        // Most rows never fade, so only those that do get the transition.
+        control.Transitions ??= [new DoubleTransition { Property = OpacityProperty, Duration = s_fadeDuration }];
+        control.Opacity = FadedOpacity;
     }
 
     // The services of the editor that takes the row's place: those of the row's own editor, with the element that holds
