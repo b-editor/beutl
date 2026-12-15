@@ -1,4 +1,8 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -60,6 +64,13 @@ public sealed class ScenePlacementPropertyMenuTests
             var entry = category.Items.OfType<FAMenuFlyoutSubItem>().Single(item => Equals(item.Text, "Card width"));
             FAMenuFlyoutItem reset = entry.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.Reset));
 
+            if (HeadlessCapture.IsRequested)
+            {
+                await OpenSubmenuAsync(category, entry);
+                await OpenSubmenuAsync(entry, reset);
+                HeadlessCapture.SaveIfRequested(reset, nameof(ScenePlacementPropertyMenuTests), "placement-override");
+            }
+
             int undoCount = editor.HistoryManager.UndoCount;
             Assert.That(reset.IsEnabled, Is.True);
             reset.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
@@ -112,6 +123,12 @@ public sealed class ScenePlacementPropertyMenuTests
             FAMenuFlyoutItem remove = exposureMenu.Items.OfType<FAMenuFlyoutItem>()
                 .Single(item => Equals(item.Text, Strings.Remove));
 
+            if (HeadlessCapture.IsRequested)
+            {
+                await OpenSubmenuAsync(exposureMenu, remove);
+                HeadlessCapture.SaveIfRequested(remove, nameof(ScenePlacementPropertyMenuTests), "source-exposure");
+            }
+
             editor.HistoryManager.Commit("Fixture");
             int prior = editor.HistoryManager.UndoCount;
             remove.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
@@ -125,5 +142,15 @@ public sealed class ScenePlacementPropertyMenuTests
         {
             window.Close();
         }
+    }
+
+    private static async Task OpenSubmenuAsync(FAMenuFlyoutSubItem submenu, Visual child)
+    {
+        Assert.That(submenu.Focus(), Is.True);
+        TopLevel root = TopLevel.GetTopLevel(submenu)!;
+        root.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        root.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        await HeadlessTestHelpers.WaitUntilAsync(() => TopLevel.GetTopLevel(child) is not null);
+        HeadlessTestHelpers.Render(3);
     }
 }
