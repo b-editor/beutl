@@ -208,6 +208,10 @@ public class ShadowSettingsTests
                     Assert.That(renderer.ShadowMap2DSize, Is.EqualTo(2048));
                     Assert.That(renderer.ShadowCubeFaceSize, Is.EqualTo(2048));
                 });
+
+                renderer.EnsureShadowResolution(ShadowResolution.Standard, []);
+                Assert.That(renderer.ShadowCubeFaceSize, Is.EqualTo(1024),
+                    "Maps that no light needs any more must not keep their large size.");
             }
         });
     }
@@ -369,8 +373,7 @@ public class ShadowSettingsTests
                 points.Add((y, edge));
         }
 
-        if (points.Count < 8)
-            return 0;
+        Assert.That(points, Has.Count.GreaterThanOrEqualTo(8), "The picture shows no shadow edge to measure.");
 
         // Fit x = a * y + b.
         double meanY = 0, meanX = 0;

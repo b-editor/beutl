@@ -138,26 +138,26 @@ internal sealed class Renderer3D : IRenderer3D
     }
 
     /// <summary>
-    /// Brings the shadow maps to <paramref name="resolution"/>, but only those that <paramref name="lights"/> need,
-    /// because the large ones take hundreds of megabytes.
+    /// Brings the shadow maps to <paramref name="resolution"/>. Maps that <paramref name="lights"/> do not need only
+    /// shrink, because the large ones take hundreds of megabytes.
     /// </summary>
     internal void EnsureShadowResolution(ShadowResolution resolution, IReadOnlyList<Light3D.Resource> lights)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        bool needs2D = false;
-        bool needsCube = false;
+        bool resize2D = ShadowMap2DSize > ShadowManager.GetShadowMapSize(resolution);
+        bool resizeCube = ShadowCubeFaceSize > ShadowManager.GetCubeFaceSize(resolution);
         foreach (Light3D.Resource light in lights)
         {
             if (light is { IsEnabled: true, CastsShadow: true })
             {
-                needsCube |= light is PointLight3D.Resource;
-                needs2D |= light is DirectionalLight3D.Resource or SpotLight3D.Resource;
+                resizeCube |= light is PointLight3D.Resource;
+                resize2D |= light is DirectionalLight3D.Resource or SpotLight3D.Resource;
             }
         }
 
-        if (needs2D)
+        if (resize2D)
             _shadowManager?.EnsureShadowMap2DResolution(resolution);
-        if (needsCube)
+        if (resizeCube)
             _shadowManager?.EnsureCubeResolution(resolution);
     }
 
