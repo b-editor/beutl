@@ -137,6 +137,22 @@ public partial class PlayerView
                 property.Value = newValue;
         }
 
+        // Axes that follow the same property change it once, by the larger change: the other axis would take it back.
+        private void WriteAxes(
+            (IProperty<float>? Property, KeyFrameState<float>? Kf, (float prev, float next) KfStart) x, float deltaX, float newX,
+            (IProperty<float>? Property, KeyFrameState<float>? Kf, (float prev, float next) KfStart) y, float deltaY, float newY)
+        {
+            bool shared = ReferenceEquals(x.Property, y.Property);
+            bool prefersX = MathF.Abs(deltaX) >= MathF.Abs(deltaY);
+            if (!shared || prefersX) WriteScalar(x.Property, x.Kf, x.KfStart, deltaX, newX);
+            if (!shared || !prefersX) WriteScalar(y.Property, y.Kf, y.KfStart, deltaY, newY);
+        }
+
+        private void WriteTranslate(EnsuredState ensured, float deltaX, float newX, float deltaY, float newY)
+            => WriteAxes(
+                (ensured.EditedTransX, ensured.KfTransX, ensured.KfStartTransX), deltaX, newX,
+                (ensured.EditedTransY, ensured.KfTransY, ensured.KfStartTransY), deltaY, newY);
+
         public void OnPressed(PointerPressedEventArgs e)
         {
             if (StopForPlayback())
@@ -531,8 +547,7 @@ public partial class PlayerView
                     newX, newY);
                 return;
             }
-            WriteScalar(ensured.EditedTransX, ensured.KfTransX, ensured.KfStartTransX, dx, newX);
-            WriteScalar(ensured.EditedTransY, ensured.KfTransY, ensured.KfStartTransY, dy, newY);
+            WriteTranslate(ensured, dx, newX, dy, newY);
         }
 
         private void HandleCorner(PressState press, EnsuredState ensured, AvaPoint currentImg)
@@ -647,21 +662,9 @@ public partial class PlayerView
                     newScaleX, newScaleY);
                 return;
             }
-            float deltaScaleX = newScaleX - ensured.StartScaleX;
-            float deltaScaleY = newScaleY - ensured.StartScaleY;
-            if (ReferenceEquals(ensured.EditedScaleX, ensured.EditedScaleY))
-            {
-                bool useX = MathF.Abs(deltaScaleX) >= MathF.Abs(deltaScaleY);
-                WriteScalar(
-                    ensured.EditedScaleX,
-                    useX ? ensured.KfScaleX : ensured.KfScaleY,
-                    useX ? ensured.KfStartScaleX : ensured.KfStartScaleY,
-                    useX ? deltaScaleX : deltaScaleY,
-                    useX ? newScaleX : newScaleY);
-                return;
-            }
-            WriteScalar(ensured.EditedScaleX, ensured.KfScaleX, ensured.KfStartScaleX, deltaScaleX, newScaleX);
-            WriteScalar(ensured.EditedScaleY, ensured.KfScaleY, ensured.KfStartScaleY, deltaScaleY, newScaleY);
+            WriteAxes(
+                (ensured.EditedScaleX, ensured.KfScaleX, ensured.KfStartScaleX), newScaleX - ensured.StartScaleX, newScaleX,
+                (ensured.EditedScaleY, ensured.KfScaleY, ensured.KfStartScaleY), newScaleY - ensured.StartScaleY, newScaleY);
         }
 
         // Keeps the anchor in place by solving the Translate from the whole group at the new scale. A group
@@ -692,8 +695,7 @@ public partial class PlayerView
                 return;
             }
 
-            WriteScalar(ensured.EditedTransX, ensured.KfTransX, ensured.KfStartTransX, deltaTx, newTx);
-            WriteScalar(ensured.EditedTransY, ensured.KfTransY, ensured.KfStartTransY, deltaTy, newTy);
+            WriteTranslate(ensured, deltaTx, newTx, deltaTy, newTy);
         }
 
         // The operative Translate's change from its start value that draws the anchor where the press-time box did,

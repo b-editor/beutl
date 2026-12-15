@@ -178,6 +178,32 @@ public sealed class LinkedTransformHandleTests
     }
 
     [AvaloniaTest]
+    public async Task Translate_x_and_y_linked_to_one_property_change_it_once_when_the_body_is_dragged()
+    {
+        using PreviewHost host = await PreviewHost.OpenAsync();
+        var (editor, view, window, _, target, _, _, sourceTranslate, _, _, _, _) = host;
+        string link = PropertyPaths.GetPropertyCode(target, target.Width);
+        float start = target.Width.Value;
+        sourceTranslate.X.Expression = new StringExpression<float>(link);
+        sourceTranslate.Y.Expression = new StringExpression<float>(link);
+        editor.HistoryManager.Commit("test setup");
+        HeadlessTestHelpers.Settle();
+        await RenderPreviewAsync(editor);
+
+        TransformHandlesOverlay overlay = view.transformHandlesOverlay;
+        AvaPoint from = Midpoint(overlay.PivotImage, Corners(overlay)[0]);
+        AvaPoint to = from + new Avalonia.Vector(40, 0);
+        Assert.That(overlay.HitTest(from), Is.EqualTo(TransformHandlesOverlay.HandleKind.None));
+        (float expectedDelta, _) = LocalDelta(overlay, from, to);
+
+        Drag(view, window, from, to);
+        await RenderPreviewAsync(editor);
+
+        Assert.That(target.Width.Value, Is.EqualTo(start + expectedDelta).Within(0.5),
+            "The axis that does not move leaves the change of the other.");
+    }
+
+    [AvaloniaTest]
     public async Task A_bound_editing_handle_with_a_linked_property_moves_the_followed_property()
     {
         TestGpu.RequireAnyDevice();

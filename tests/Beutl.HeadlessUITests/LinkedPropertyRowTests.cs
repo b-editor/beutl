@@ -328,6 +328,28 @@ public sealed class LinkedPropertyRowTests
     }
 
     [AvaloniaTest]
+    public async Task A_locked_source_takes_no_edit_of_the_targets_separated_components()
+    {
+        using CrossElementHost host = await CrossElementHost.OpenAsync();
+        var (_, editor, sourceElement, source, _, target, _, view) = host;
+        ComponentAnimations.Separate(target.TransformOrigin);
+        source.TransformOrigin.Expression = new ReferenceExpression<Beutl.Graphics.RelativePoint>(
+            target.Id.Value, nameof(target.TransformOrigin));
+        editor.HistoryManager.Commit("test setup");
+        HeadlessTestHelpers.Settle();
+        await ScrollToEditorAsync(view, source.TransformOrigin);
+        bool[] ComponentsTakeEdits() => [.. RowWrapperOf(view, source.TransformOrigin)
+            .GetVisualDescendants().OfType<PropertyEditor>()
+            .Where(row => row.IsEffectivelyVisible)
+            .Select(row => row.IsEffectivelyEnabled)];
+        Assert.That(ComponentsTakeEdits(), Has.Length.GreaterThan(1).And.All.True);
+
+        sourceElement.IsLocked.Value = true;
+        HeadlessTestHelpers.Settle();
+        Assert.That(ComponentsTakeEdits(), Has.Length.GreaterThan(1).And.All.False);
+    }
+
+    [AvaloniaTest]
     public async Task Removing_the_target_element_shows_the_own_editor_read_only_and_undo_brings_the_linked_editor_back()
     {
         using CrossElementHost host = await CrossElementHost.OpenAsync();
