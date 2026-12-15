@@ -102,6 +102,8 @@ public sealed class SceneInputApplyTests
         using var source = new FileSessionSource(TestFonts.Manager);
         FileEditingSession session = CreateSession(source);
         (SceneInput input, TextBlock holder, _, TextBlock text) = AddLinkedInput(session);
+        Beutl.Media.Brush? fill = holder.Fill.Value;
+        Assert.That(fill, Is.Not.Null);
         var manager = new AgentSessionManager();
         manager.UseSource(source);
         var tools = new EditTools(manager);
@@ -124,8 +126,9 @@ public sealed class SceneInputApplyTests
         {
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
             Assert.That(session.Scene.Inputs.Single(), Is.SameAs(input));
-            Assert.That(((TextBlock)input.Holder.Value!).Id.Value, Is.EqualTo(holder.Id.Value));
-            Assert.That(((TextBlock)input.Holder.Value!).Text.Value, Is.EqualTo("Updated"));
+            Assert.That(input.Holder.Value, Is.SameAs(holder));
+            Assert.That(holder.Text.Value, Is.EqualTo("Updated"));
+            Assert.That(holder.Fill.Value, Is.SameAs(fill), "The properties an input does not use stay as they are.");
             Assert.That(((IReferenceExpression)text.Text.Expression!).ObjectId, Is.EqualTo(holder.Id.Value));
             Assert.That(text.Text.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo("Updated"));
         });
