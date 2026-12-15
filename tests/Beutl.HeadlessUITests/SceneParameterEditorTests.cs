@@ -112,6 +112,19 @@ public sealed class SceneParameterEditorTests
             });
             HeadlessCapture.SaveIfRequested(view, nameof(SceneParameterEditorTests), "placement-override");
 
+            // A rename from the source scene reaches an already open placement inspector,
+            // including when the source history replays the old name.
+            parameter.Name.Value = "External rename";
+            sourceEditor.HistoryManager.Commit("Rename from source");
+            HeadlessTestHelpers.Settle();
+            Assert.That(placementPanel.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(item => item.Text),
+                Does.Contain("External rename"));
+            Assert.That(sourceEditor.HistoryManager.Undo(), Is.True);
+            HeadlessTestHelpers.Settle();
+            Assert.That(placementPanel.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(item => item.Text),
+                Does.Contain("Card width"));
+            inline = placementPanel.GetVisualDescendants().OfType<NumberEditor<float>>().Single();
+
             Button reset = placementPanel.GetVisualDescendants().OfType<Button>().Single(item => item.Name == "ResetSceneParameter");
             HeadlessTestHelpers.Click(reset);
             HeadlessTestHelpers.Settle();

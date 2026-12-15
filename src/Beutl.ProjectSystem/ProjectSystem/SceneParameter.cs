@@ -10,6 +10,7 @@ public sealed partial class SceneParameter : Hierarchical, INotifyEdited
     {
         ScanProperties<SceneParameter>();
         Id.ValueChanged += RaiseEdited;
+        Name.ValueChanged += RaiseEdited;
         ValueKind.Edited += RaiseEdited;
         DefaultJson.Edited += RaiseEdited;
         Targets.Edited += RaiseEdited;
