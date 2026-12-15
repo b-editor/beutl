@@ -20,6 +20,10 @@ internal sealed partial class AgentThreadController : AgentBindable
     private readonly ConcurrentQueue<(ActiveTurn Turn, AgentTimelineEvent Entry)> _pendingTimeline = new();
     private readonly AgentThreadTimeline _transcript;
     private int _drainScheduled;
+    private bool _loadingTimeline;
+    private bool _restoringTranscript;
+    private readonly List<AgentUiSurfaceStateChanged> _pendingSurfaceStates = [];
+    private readonly List<TaskCompletionSource<bool>> _transcriptWaiters = [];
     private Task? _loading;
     private Task? _run;
     private ActiveTurn? _active;
@@ -65,23 +69,33 @@ internal sealed partial class AgentThreadController : AgentBindable
 
     private async Task LoadCoreAsync(AgentThreadMetadata thread)
     {
-        UpdateTitle(thread.Title);
-        var entries = await _host.Runtime.LoadTimelineAsync(_project.ProjectPath, ThreadId, _project.Lifetime);
-        var draft = await _project.LoadDraftAsync(ThreadId, _project.Lifetime);
-        _project.Lifetime.ThrowIfCancellationRequested();
-        PromptHistory = draft.History;
-        if (PromptHistory.Count == 0 && ExtractPromptHistory(entries) is { Count: > 0 } history)
+        _loadingTimeline = true;
+        try
         {
-            // A fork has no saved prompt history yet; take it from the copied transcript.
-            PromptHistory = history;
-            _project.SeedHistory(ThreadId, history);
+            UpdateTitle(thread.Title);
+            var entries = await _host.Runtime.LoadTimelineAsync(_project.ProjectPath, ThreadId, _project.Lifetime);
+            var draft = await _project.LoadDraftAsync(ThreadId, _project.Lifetime);
+            _project.Lifetime.ThrowIfCancellationRequested();
+            PromptHistory = draft.History;
+            if (PromptHistory.Count == 0 && ExtractPromptHistory(entries) is { Count: > 0 } history)
+            {
+                // A fork has no saved prompt history yet; take it from the copied transcript.
+                PromptHistory = history;
+                _project.SeedHistory(ThreadId, history);
+            }
+            IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
+                () => AgentThreadTimeline.MergeAdjacentDeltas(entries), _project.Lifetime);
+            _project.Lifetime.ThrowIfCancellationRequested();
+            _transcript.RestorePrepared(entries, merged);
+            if (thread.RestorePreviousMessages && thread.ExternalSessionId is null)
+                _transcript.ResetContextUsage();
         }
-        IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
-            () => AgentThreadTimeline.MergeAdjacentDeltas(entries), _project.Lifetime);
-        _project.Lifetime.ThrowIfCancellationRequested();
-        _transcript.RestorePrepared(entries, merged);
-        if (thread.RestorePreviousMessages && thread.ExternalSessionId is null)
-            _transcript.ResetContextUsage();
+        finally
+        {
+            _loadingTimeline = false;
+            FlushPendingSurfaceStates();
+            CompleteTranscriptWaiters();
+        }
     }
 
     private static List<string> ExtractPromptHistory(IReadOnlyList<AgentTimelineEvent> entries)
@@ -145,6 +159,52 @@ internal sealed partial class AgentThreadController : AgentBindable
             FormValues = result.Skipped ? null : result.Values,
             FormSkipped = result.Skipped
         }, cancellationToken);
+
+    // Applies a card response recorded by a phone to the open thread, so its cards show the choice or answers now.
+    // While the thread loads, the response waits so restoring the stored timeline does not drop it.
+    public void ApplySurfaceState(AgentUiSurfaceStateChanged entry)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (_loadingTimeline || _restoringTranscript)
+        {
+            _pendingSurfaceStates.Add(entry);
+            return;
+        }
+        _transcript.ApplyEntry(entry);
+    }
+
+    // Completes once the transcript is loaded and any rewind restoration has finished, so a phone response can be
+    // applied and stored after the truncation instead of being buffered only in memory.
+    public Task WaitForTranscriptAsync(CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (!_loadingTimeline && !_restoringTranscript)
+            return Task.CompletedTask;
+        var waiter = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _transcriptWaiters.Add(waiter);
+        return waiter.Task.WaitAsync(cancellationToken);
+    }
+
+    private void CompleteTranscriptWaiters()
+    {
+        if (_transcriptWaiters.Count == 0)
+            return;
+        TaskCompletionSource<bool>[] waiters = [.. _transcriptWaiters];
+        _transcriptWaiters.Clear();
+        foreach (TaskCompletionSource<bool> waiter in waiters)
+            waiter.TrySetResult(true);
+    }
+
+    // A card response that arrived while the transcript was loaded or restored is applied on top of it.
+    private void FlushPendingSurfaceStates()
+    {
+        if (_pendingSurfaceStates.Count == 0)
+            return;
+        AgentUiSurfaceStateChanged[] pending = [.. _pendingSurfaceStates];
+        _pendingSurfaceStates.Clear();
+        foreach (AgentUiSurfaceStateChanged pendingState in pending)
+            _transcript.ApplyEntry(pendingState);
+    }
 
     private async Task RecordSurfaceStateAsync(AgentUiSurfaceStateChanged entry, CancellationToken cancellationToken)
     {
@@ -221,6 +281,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         if (!TryBeginConfiguration())
             return;
 
+        _restoringTranscript = true;
         try
         {
             var (thread, entries) = await _host.Runtime.RewindTurnAsync(_project.ProjectPath, ThreadId, turnId, cancellationToken);
@@ -235,7 +296,10 @@ internal sealed partial class AgentThreadController : AgentBindable
         }
         finally
         {
+            _restoringTranscript = false;
+            FlushPendingSurfaceStates();
             EndConfiguration();
+            CompleteTranscriptWaiters();
         }
 
         if (retry is not null && !cancellationToken.IsCancellationRequested)

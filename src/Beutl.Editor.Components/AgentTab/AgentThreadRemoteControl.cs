@@ -1,4 +1,5 @@
-﻿using Avalonia.Threading;
+﻿using System.Text.Json;
+using Avalonia.Threading;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 
@@ -58,5 +59,41 @@ internal static class AgentThreadRemoteControl
         return host.ThreadSessions.ForProject(projectPath).Find(threadId) is { IsRunning: true } controller
             ? controller.StopAsync()
             : host.Runtime.CancelTurnAsync(threadId, cancellationToken);
+    }
+
+    // Records an option applied or a form finished on a Generative UI card from the phone, as the desktop's card keeps it,
+    // so reopened threads and open tabs show the same choice and answers.
+    public static async Task RespondSurfaceAsync(IAgentWorkspaceHost host, string projectPath, Guid threadId, Guid? surfaceTurnId,
+        string toolCallId, string surfaceId, string? optionId, JsonElement? formValues, bool formSkipped,
+        CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        var entry = new AgentUiSurfaceStateChanged(threadId, null, DateTimeOffset.UtcNow, surfaceTurnId, toolCallId, surfaceId,
+            optionId)
+        {
+            FormValues = formSkipped ? null : formValues,
+            FormSkipped = formSkipped
+        };
+        if (host.ThreadSessions.ForProject(projectPath).Find(threadId) is { } controller)
+        {
+            // Wait for an initial load or a rewind to restore the transcript, so the response is applied afterwards and
+            // stored after truncation rather than being removed by it. The controller can be released and replaced
+            // while waiting, so resolve it again after the wait and apply to the one that is open now.
+            while (true)
+            {
+                await controller.WaitForTranscriptAsync(cancellationToken);
+                AgentThreadController? current = host.ThreadSessions.ForProject(projectPath).Find(threadId);
+                if (current is null)
+                    break;
+                if (!ReferenceEquals(current, controller))
+                {
+                    controller = current;
+                    continue;
+                }
+                controller.ApplySurfaceState(entry);
+                break;
+            }
+        }
+        await host.Runtime.RecordUiSurfaceStateAsync(projectPath, entry, cancellationToken);
     }
 }
