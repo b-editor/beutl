@@ -1244,6 +1244,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>Intensidade da sombra</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>Suavidade da sombra</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>O quanto a borda da sombra é desfocada. 0 produz uma borda nítida.</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>Linha</value>
   </data>
@@ -1558,6 +1564,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>Suaviza as bordas dos objetos 3D. Mais amostras ficam mais suaves, mas usam mais memória e tempo da GPU.</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>Resolução da sombra</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>O nível de detalhe das sombras nesta cena. Configurações mais altas deixam as sombras mais nítidas, mas usam mais memória e tempo da GPU.</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>Baixa</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>Padrão</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>Alta</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>Desativado</value>

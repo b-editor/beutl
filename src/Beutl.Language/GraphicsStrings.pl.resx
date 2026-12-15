@@ -1244,6 +1244,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>Siła cienia</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>Miękkość cienia</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>Określa, jak bardzo rozmyta jest krawędź cienia. 0 daje ostrą krawędź.</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>Linia</value>
   </data>
@@ -1558,6 +1564,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>Wygładza krawędzie obiektów 3D. Więcej próbek daje gładszy obraz, ale zużywa więcej pamięci GPU i czasu.</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>Rozdzielczość cienia</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>Poziom szczegółowości cieni w tej scenie. Wyższe ustawienia dają ostrzejsze cienie, ale zużywają więcej pamięci GPU i czasu.</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>Niska</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>Standardowa</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>Wysoka</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>Wyłączone</value>

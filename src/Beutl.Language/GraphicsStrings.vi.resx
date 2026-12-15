@@ -1244,6 +1244,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>Độ đậm bóng</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>Độ mềm bóng</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>Mức độ làm mờ cạnh của bóng. 0 cho cạnh sắc nét.</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>Đường thẳng</value>
   </data>
@@ -1558,6 +1564,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>Làm mượt cạnh của các đối tượng 3D. Càng nhiều mẫu thì càng mượt nhưng tốn nhiều bộ nhớ GPU và thời gian hơn.</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>Độ phân giải bóng</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>Mức chi tiết của bóng trong cảnh này. Cài đặt cao hơn cho bóng sắc nét hơn nhưng dùng nhiều bộ nhớ và thời gian GPU hơn.</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>Thấp</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>Tiêu chuẩn</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>Cao</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>Tắt</value>

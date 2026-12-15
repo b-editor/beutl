@@ -137,7 +137,15 @@ void main() {
     protected override void OnInitialize(int width, int height)
     {
         // Shadow pass uses its own fixed size
-        CreateShadowMap(DefaultShadowMapSize, DefaultShadowMapSize);
+        ShadowMapAllocation allocation = PrepareShadowMap(DefaultShadowMapSize, DefaultShadowMapSize);
+        try
+        {
+            CommitShadowMap(allocation);
+        }
+        finally
+        {
+            allocation.Dispose();
+        }
         CompileShaders();
         CreatePipeline();
     }
@@ -154,27 +162,117 @@ void main() {
     /// </exception>
     public void ResizeShadowMap(int size)
     {
-        CreateShadowMap(size, size);
+        ShadowMapAllocation allocation = PrepareShadowMap(size, size);
+        try
+        {
+            CommitShadowMap(allocation);
+        }
+        finally
+        {
+            allocation.Dispose();
+        }
     }
 
-    private void CreateShadowMap(int width, int height)
+    /// <summary>A complete set of shadow map targets, created before the current ones are replaced.</summary>
+    internal sealed class ShadowMapAllocation : IDisposable
+    {
+        private bool _disposed;
+        private bool _transferred;
+
+        internal ShadowMapAllocation(
+            int size,
+            IRenderPass3D renderPass,
+            IFramebuffer3D framebuffer,
+            ITexture2D depthTexture,
+            ITexture2D dummyColorTexture,
+            bool createdRenderPass)
+        {
+            Size = size;
+            RenderPass = renderPass;
+            Framebuffer = framebuffer;
+            DepthTexture = depthTexture;
+            DummyColorTexture = dummyColorTexture;
+            CreatedRenderPass = createdRenderPass;
+        }
+
+        internal int Size { get; }
+        internal IRenderPass3D RenderPass { get; }
+        internal IFramebuffer3D Framebuffer { get; }
+        internal ITexture2D DepthTexture { get; }
+        internal ITexture2D DummyColorTexture { get; }
+        internal bool CreatedRenderPass { get; }
+
+        internal void MarkTransferred() => _transferred = true;
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (_transferred) return;
+            RenderNode3D.DisposeResources([
+                Framebuffer, DepthTexture, DummyColorTexture, CreatedRenderPass ? RenderPass : null]);
+        }
+    }
+
+    internal ShadowMapAllocation PrepareShadowMap(int width, int height)
     {
         // The extent this pass allocates is the shadow map size, not the width and height Initialize was
-        // handed, so the device limit is asked here. Refuse before disposing, so a refused resize keeps
+        // handed, so the device limit is asked here. Refuse before allocating, so a refused resize keeps
         // the map it had.
         DeviceExtentLimits.ThrowIfCannotAttach(Context, width, height);
 
-        DisposeShadowMap();
+        ITexture2D? depth = null;
+        ITexture2D? dummy = null;
+        IFramebuffer3D? framebuffer = null;
+        IRenderPass3D? renderPass = null;
+        bool createdRenderPass = false;
+        try
+        {
+            if (RenderPass == null)
+            {
+                renderPass = Context.CreateRenderPass3D(ShadowPassFormats, TextureFormat.Depth32Float);
+                createdRenderPass = true;
+            }
+            else
+            {
+                // The pipelines were made for this pass, so a resize keeps it and replaces only the targets.
+                renderPass = RenderPass;
+            }
 
-        ShadowDepthTexture = Context.CreateTexture2D(width, height, TextureFormat.Depth32Float);
+            depth = Context.CreateTexture2D(width, height, TextureFormat.Depth32Float);
+            dummy = Context.CreateTexture2D(width, height, TextureFormat.R8Unorm);
+            framebuffer = Context.CreateFramebuffer3D(renderPass, [dummy], depth);
+            return new ShadowMapAllocation(width, renderPass, framebuffer, depth, dummy, createdRenderPass);
+        }
+        catch (Exception failure)
+        {
+            try
+            {
+                RenderNode3D.DisposeResources([
+                    framebuffer, depth, dummy, createdRenderPass ? renderPass : null]);
+            }
+            catch (Exception disposal)
+            {
+                throw new AggregateException(failure, disposal);
+            }
 
-        DummyColorTexture = Context.CreateTexture2D(width, height, TextureFormat.R8Unorm);
+            throw;
+        }
+    }
 
-        RenderPass = Context.CreateRenderPass3D(ShadowPassFormats, TextureFormat.Depth32Float);
-        Framebuffer = Context.CreateFramebuffer3D(
-            RenderPass,
-            [DummyColorTexture],
-            ShadowDepthTexture);
+    internal void CommitShadowMap(ShadowMapAllocation allocation)
+    {
+        var oldFramebuffer = Framebuffer;
+        var oldDepth = ShadowDepthTexture;
+        var oldDummy = DummyColorTexture;
+
+        RenderPass = allocation.RenderPass;
+        Framebuffer = allocation.Framebuffer;
+        ShadowDepthTexture = allocation.DepthTexture;
+        DummyColorTexture = allocation.DummyColorTexture;
+        allocation.MarkTransferred();
+
+        RenderNode3D.DisposeResources([oldFramebuffer, oldDepth, oldDummy]);
     }
 
     private void CompileShaders()
@@ -293,11 +391,6 @@ void main() {
         ShadowCasterPipelines.SetPushConstants(RenderPass!, worldMatrix, lightVP);
 
         MeshDrawHelper.Draw(RenderPass!, meshResource);
-    }
-
-    private void DisposeShadowMap()
-    {
-        DisposeResources([Framebuffer, RenderPass, ShadowDepthTexture, DummyColorTexture]);
     }
 
     protected override void OnDispose()

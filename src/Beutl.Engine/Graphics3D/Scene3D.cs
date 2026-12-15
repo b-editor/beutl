@@ -91,6 +91,12 @@ public partial class Scene3D : Drawable, IFlowInputOperator
         Description = nameof(GraphicsStrings.Scene3D_AntiAliasing_Description), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<AntiAliasingMode> AntiAliasing { get; } = Property.CreateExpression(AntiAliasingMode.Msaa4x);
 
+    /// <summary>Gets the shadow map resolution for this scene.</summary>
+    [Display(Name = nameof(GraphicsStrings.Scene3D_ShadowResolution),
+        Description = nameof(GraphicsStrings.Scene3D_ShadowResolution_Description), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<ShadowResolution> ShadowResolution { get; } =
+        Property.CreateExpression(Beutl.Graphics3D.ShadowResolution.Standard);
+
     /// <summary>
     /// Gets the background color of the 3D scene.
     /// </summary>

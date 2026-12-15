@@ -1240,6 +1240,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>影の強度</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>影のぼかし</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>影の輪郭をどれだけぼかすかを指定します。0 ではくっきりした輪郭になります。</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>直線</value>
   </data>
@@ -1554,6 +1560,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>3D の物体の輪郭を滑らかにします。サンプル数を増やすほど滑らかになりますが、GPU メモリと描画時間が増えます。</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>影の解像度</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>このシーンの影の細かさです。高くすると影がくっきりしますが、GPU メモリと処理時間が増えます。</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>高</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>オフ</value>

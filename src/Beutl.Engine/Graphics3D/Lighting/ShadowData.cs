@@ -71,9 +71,13 @@ public struct ShadowInfo
     /// </summary>
     public float ShadowStrength;           // 4 bytes, offset 96
 
+    /// <summary>
+    /// Shadow softness (blur radius in texels of a Standard shadow map).
+    /// </summary>
+    public float Softness;                 // 4 bytes, offset 100
+
     // Padding to align struct to 128 bytes (GLSL std140 requires struct arrays
     // to have elements aligned to 16 bytes, and vec3 requires 16-byte alignment)
-    private float _pad1;                   // 4 bytes, offset 100
     private float _pad2;                   // 4 bytes, offset 104
     private float _pad3;                   // 4 bytes, offset 108
     private float _pad4;                   // 4 bytes, offset 112

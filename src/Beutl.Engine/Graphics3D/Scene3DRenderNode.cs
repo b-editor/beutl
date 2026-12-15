@@ -181,6 +181,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             scene.AmbientColor,
             scene.AmbientIntensity,
             scene.AntiAliasing,
+            scene.ShadowResolution,
             gizmoTarget,
             gizmoMode,
             gizmoSpace,
@@ -369,6 +370,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         Color AmbientColor,
         float AmbientIntensity,
         AntiAliasingMode AntiAliasing,
+        ShadowResolution ShadowResolution,
         Object3D.Resource? GizmoTarget,
         GizmoMode GizmoMode,
         GizmoSpace GizmoSpace,
@@ -459,7 +461,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
         bool needsResize = renderer.Width != deviceWidth || renderer.Height != deviceHeight || renderer.RequestedSampleCount != requestedSamples;
         bool needsSkyboxTarget = snapshot.Skybox is not null && (needsResize || !renderer.HasSkyboxTarget);
-        if (needsResize || needsSkyboxTarget)
+        bool needsShadowResolution = renderer.RequestedShadowResolution != snapshot.ShadowResolution;
+        if (needsResize || needsSkyboxTarget || needsShadowResolution)
         {
             if (needsResize && deviceWidth > 0 && deviceHeight > 0
                 && Renderer3D.FindExceededExtentLimit(Device3DExtentBudget.FromContext(graphicsContext), deviceWidth, deviceHeight)
@@ -481,6 +484,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
                 if (needsSkyboxTarget)
                     renderer.EnsureSkyboxTarget();
+
+                if (needsShadowResolution)
+                    renderer.EnsureShadowResolution(snapshot.ShadowResolution, snapshot.Lights);
             }
             catch (Exception ex)
             {

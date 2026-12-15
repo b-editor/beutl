@@ -1244,6 +1244,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>Schattenstärke</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>Schattenweichheit</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>Gibt an, wie stark der Rand des Schattens verwischt wird. 0 ergibt eine harte Kante.</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>Linie</value>
   </data>
@@ -1558,6 +1564,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>Glättet die Kanten von 3D-Objekten. Mehr Samples sehen glatter aus, benötigen aber mehr GPU-Speicher und Zeit.</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>Schattenauflösung</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>Die Detailstufe der Schatten in dieser Szene. Höhere Einstellungen ergeben schärfere Schatten, benötigen aber mehr GPU-Speicher und Zeit.</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>Niedrig</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>Hoch</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>Aus</value>

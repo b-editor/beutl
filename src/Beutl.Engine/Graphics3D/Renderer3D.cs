@@ -52,6 +52,9 @@ internal sealed class Renderer3D : IRenderer3D
     internal int RequestedSampleCount { get; private set; }
     internal Exception? LastSampleAllocationFailure { get; private set; }
     internal bool HasSkyboxTarget => _viewport?.HasSkyboxTarget == true;
+    internal ShadowResolution RequestedShadowResolution { get; private set; } = ShadowResolution.Standard;
+    internal int ShadowMap2DSize => _shadowManager?.ShadowMapSize2D ?? 0;
+    internal int ShadowCubeFaceSize => _shadowManager?.CubeFaceSize ?? 0;
 
     /// <summary>
     /// Device px per logical unit. Hit-test entry points multiply logical coordinates by this.
@@ -135,6 +138,38 @@ internal sealed class Renderer3D : IRenderer3D
         _viewport?.EnsureSkyboxTarget();
     }
 
+    internal void EnsureShadowResolution(ShadowResolution resolution, IReadOnlyList<Light3D.Resource> lights)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_shadowManager is not { } shadowManager)
+            return;
+
+        bool needs2D = false;
+        bool needsCube = false;
+        foreach (Light3D.Resource light in lights)
+        {
+            if (!light.IsEnabled || !light.CastsShadow)
+                continue;
+
+            switch (light)
+            {
+                case DirectionalLight3D.Resource:
+                case SpotLight3D.Resource:
+                    needs2D = true;
+                    break;
+                case PointLight3D.Resource:
+                    needsCube = true;
+                    break;
+            }
+        }
+
+        if (needs2D)
+            shadowManager.EnsureShadowMap2DResolution(resolution);
+        if (needsCube)
+            shadowManager.EnsureCubeResolution(resolution);
+        RequestedShadowResolution = resolution;
+    }
+
     private void ReplaceResources(
         int width,
         int height,
@@ -209,6 +244,8 @@ internal sealed class Renderer3D : IRenderer3D
         // Replacements need an owner even if retiring the old viewport throws.
         _viewport = viewport;
         _shadowManager = shadows ?? _shadowManager;
+        if (initializeShadows)
+            RequestedShadowResolution = ShadowResolution.Standard;
         Width = width;
         Height = height;
         RequestedSampleCount = requested;
