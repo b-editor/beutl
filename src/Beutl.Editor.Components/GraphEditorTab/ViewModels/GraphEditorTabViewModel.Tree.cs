@@ -52,9 +52,20 @@ public sealed partial class GraphEditorTabViewModel
         try
         {
             var roots = new List<GraphEditorTreeItemViewModel>();
-            if (Element.Value is { } element)
-                foreach (var obj in element.Objects)
-                    AppendValue(obj, null, "", roots, used, ancestors);
+            switch (Shown)
+            {
+                case Element element:
+                    foreach (var obj in element.Objects)
+                        AppendValue(obj, null, "", roots, used, ancestors);
+                    break;
+                case SceneInput input:
+                    foreach (IProperty property in input.GetValueProperties())
+                    {
+                        AppendPropertyRow(property, null, $"/input:{input.Id.Value}/property:{property.Name}",
+                            roots, used, ancestors, input.Name.Value);
+                    }
+                    break;
+            }
             Synchronize(TreeItems, roots);
 
             var animations = new List<GraphEditorItemViewModel>();
@@ -176,32 +187,39 @@ public sealed partial class GraphEditorTabViewModel
         foreach (IProperty property in obj.GetDisplayProperties())
         {
             string path = $"{parent.Key}/property:{property.Name}";
-            if (property is IListProperty { Name: "Children" } list
-                && typeof(EngineObject).IsAssignableFrom(list.ElementType))
-            {
-                // Flatten the collection row while retaining property paths used by saved selections.
-                AppendValue(list.Value, parent, path, children, used, ancestors);
-                continue;
-            }
-            if (PropertyPair.Find(property) is { } pair)
-            {
-                // The row of the first property stands for both.
-                if (!ReferenceEquals(property, pair.Properties[0])) continue;
-
-                var pairItem = GetTreeItem(path, pair.DisplayName, parent, used);
-                pairItem.Adapter = pair;
-                UpdatePropertyItem(pairItem, !pair.IsReadOnly, used, ancestors);
-                children.Add(pairItem);
-                continue;
-            }
-
-            var item = GetTreeItem(path, Property.GetLocalizedName(property), parent, used);
-            item.Property = property;
-            UpdatePropertyItem(item, property is IExpressionProperty { IsAnimatable: true }, used, ancestors);
-            children.Add(item);
+            AppendPropertyRow(property, parent, path, children, used, ancestors);
         }
         AppendCoreChildren(obj, parent, parent.Key, children, used, ancestors);
         Synchronize(parent.Children, children);
+    }
+
+    private void AppendPropertyRow(IProperty property, GraphEditorTreeItemViewModel? parent, string path,
+        List<GraphEditorTreeItemViewModel> result, HashSet<string> used, HashSet<object> ancestors, string? name = null)
+    {
+        if (property is IListProperty { Name: "Children" } list
+            && typeof(EngineObject).IsAssignableFrom(list.ElementType))
+        {
+            // Flatten the collection row while retaining property paths used by saved selections.
+            AppendValue(list.Value, parent, path, result, used, ancestors);
+            return;
+        }
+
+        if (PropertyPair.Find(property) is { } pair)
+        {
+            // The row of the first property stands for both.
+            if (!ReferenceEquals(property, pair.Properties[0])) return;
+
+            var pairItem = GetTreeItem(path, name ?? pair.DisplayName, parent, used);
+            pairItem.Adapter = pair;
+            UpdatePropertyItem(pairItem, !pair.IsReadOnly, used, ancestors);
+            result.Add(pairItem);
+            return;
+        }
+
+        var item = GetTreeItem(path, name ?? Property.GetLocalizedName(property), parent, used);
+        item.Property = property;
+        UpdatePropertyItem(item, property is IExpressionProperty { IsAnimatable: true }, used, ancestors);
+        result.Add(item);
     }
 
     private void AppendCoreChildren(CoreObject obj, GraphEditorTreeItemViewModel? parent, string path,
@@ -309,8 +327,8 @@ public sealed partial class GraphEditorTabViewModel
     private void UpdateKeyFrameStates()
     {
         if (_disposed) return;
-        var element = Element.Value;
-        Rational rate = (element?.FindHierarchicalParent<Scene>()).GetFrameRate();
+        Scene? scene = (Shown as IHierarchical)?.FindHierarchicalParent<Scene>() ?? _editorContext.GetService<Scene>();
+        Rational rate = scene.GetFrameRate();
         MediaTime globalTime = _clock.CurrentTime.Value;
         foreach (var item in _treeCache.Values)
         {
@@ -328,7 +346,7 @@ public sealed partial class GraphEditorTabViewModel
 
     public void ToggleComponentSeparation(GraphEditorTreeItemViewModel item)
     {
-        if (!item.CanSeparateComponents.Value || Element.Value == null || !ElementEditability.IsEditable(Element.Value)
+        if (!item.CanSeparateComponents.Value || Shown == null || !ElementEditability.IsEditable(Shown as Element)
             || !_treeCache.TryGetValue(item.Key, out var current) || current != item) return;
 
         bool separated;
@@ -398,8 +416,8 @@ public sealed partial class GraphEditorTabViewModel
     public void EnableAnimation(GraphEditorTreeItemViewModel item)
     {
         var property = item.PropertyItem ?? item;
-        if (!property.CanAnimate.Value || Element.Value == null || property.ValueType is not { } type
-            || !ElementEditability.IsEditable(Element.Value)
+        if (!property.CanAnimate.Value || Shown == null || property.ValueType is not { } type
+            || !ElementEditability.IsEditable(Shown as Element)
             || !_treeCache.TryGetValue(property.Key, out var current) || current != property) return;
         if (property.Animation == null)
         {

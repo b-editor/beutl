@@ -315,7 +315,8 @@
                         HorizontalAlignment="Left"
                         VerticalAlignment="Stretch"
                         BorderBrush="{Binding ElementColor.Value}"
-                        BorderThickness="1,0" />
+                        BorderThickness="1,0"
+                        IsVisible="{Binding Element, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
             </Panel>
         </ScrollViewer>
