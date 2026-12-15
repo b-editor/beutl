@@ -93,9 +93,11 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         _springInitialVelocityEditor = e.NameScope.Find<NumberEditor<float>>("PART_SpringInitialVelocityEditor");
         foreach ((NumberEditor<float>? editor, _) in SpringEditors())
         {
-            editor?.AddDisposableHandler(ValueChangedEvent, OnSpringEditorPreview)
+            if (editor == null) continue;
+            editor.ConfirmPreviewedText = true;
+            editor.AddDisposableHandler(ValueChangedEvent, OnSpringEditorPreview)
                 .DisposeWith(_templateDisposables);
-            editor?.AddDisposableHandler(ValueConfirmedEvent, OnSpringEditorConfirmed)
+            editor.AddDisposableHandler(ValueConfirmedEvent, OnSpringEditorConfirmed)
                 .DisposeWith(_templateDisposables);
         }
 

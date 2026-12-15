@@ -111,11 +111,15 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         }
     }
 
+    // A composite editor that previews through child editors needs their end-of-edit signal even when
+    // a text edit comes back to the value it started from.
+    internal bool ConfirmPreviewedText { get; set; }
+
     // Raises ValueConfirmed when Value has moved away from oldValue, as the end of a scrub does,
-    // or when a text edit previewed a value even if it returned to the focus-start value.
+    // or when a text edit previewed a value and this editor asks to confirm it even if unchanged.
     internal void ConfirmValue(TValue oldValue)
     {
-        if (HasUnconfirmedEdit || _textEditPreviewed || Differs(Value, oldValue))
+        if (HasUnconfirmedEdit || (_textEditPreviewed && ConfirmPreviewedText) || Differs(Value, oldValue))
         {
             _textEditPreviewed = false;
             RaiseEvent(new PropertyEditorValueChangedEventArgs<TValue>(Value, oldValue, ValueConfirmedEvent));
