@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.PropertyEditors;
+﻿using Avalonia.Threading;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Language;
 using Beutl.Services;
 using Reactive.Bindings;
@@ -13,6 +14,7 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
     private readonly ReactivePropertySlim<PropertyLinkFailure?> _failure = new();
     private PropertyLinkSource? _source;
     private IPropertyPicker? _picker;
+    private int _viewsWithRows;
     private bool _disposed;
 
     public IReadOnlyReactiveProperty<bool> IsSelectingLinkTarget => _isSelecting;
@@ -59,6 +61,21 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
         _picker = null;
         if (!_disposed)
             _isSelecting.Value = false;
+    }
+
+    public IDisposable ShowRows()
+    {
+        _viewsWithRows++;
+        return Disposable.Create(() =>
+        {
+            _viewsWithRows--;
+            // Another property tab can take the place of this one: selecting an element shows it in one after the other.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_viewsWithRows == 0)
+                    CancelLinkSelection();
+            }, DispatcherPriority.Background);
+        });
     }
 
     public void FinishLinkSelection()

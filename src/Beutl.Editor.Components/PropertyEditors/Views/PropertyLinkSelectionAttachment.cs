@@ -8,8 +8,8 @@ using Beutl.Controls;
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 // Shows what a click does while a property is picked, at the top of a tab, and ends the picking on Esc. It also ends when
-// the tab goes away, and a link to another property on a press beside the rows, except in a tab that only starts pickings:
-// a property tab can cover that one.
+// the last tab with rows to click goes away, and a link to another property on a press beside the rows. A tab that only
+// starts pickings does neither: a property tab can cover it.
 internal sealed class PropertyLinkSelectionAttachment : IDisposable
 {
     private readonly Control _view;
@@ -18,6 +18,7 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
     private readonly bool _hasRows;
     private IPropertyLinkSelection? _selection;
     private IDisposable? _subscription;
+    private IDisposable? _shownRows;
     private TopLevel? _topLevel;
     private bool _attached;
 
@@ -36,9 +37,6 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
     public void SetDataContext(object? dataContext)
     {
         Unsubscribe();
-        // Another tab replaces this one's picking rather than retargeting it.
-        if (_hasRows)
-            _selection?.CancelLinkSelection();
         _selection = (dataContext as IPropertyLinkSelectionHost)?.LinkSelection;
         _promptHost.IsOpen = false;
         if (_attached)
@@ -56,6 +54,8 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
                     _prompt.Show(selection);
                 _promptHost.IsOpen = selecting;
             });
+            if (_hasRows)
+                _shownRows = selection.ShowRows();
         }
     }
 
@@ -63,6 +63,8 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
     {
         _subscription?.Dispose();
         _subscription = null;
+        _shownRows?.Dispose();
+        _shownRows = null;
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -84,11 +86,9 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
             _topLevel = null;
         }
 
-        // A detached view keeps no reference from the service, and picking ends without changes.
+        // A detached view keeps no reference from the service.
         Unsubscribe();
         _promptHost.IsOpen = false;
-        if (_hasRows)
-            _selection?.CancelLinkSelection();
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

@@ -10,6 +10,8 @@ using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
+using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
+using Beutl.Editor.Components.ObjectPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
@@ -468,6 +470,74 @@ public sealed class SceneInputPickingTests
                 Assert.That(FrontTool(settingsTool), Is.Not.SameAs(settingsTool.ToolContext),
                     $"Closing the property tab must not bring Scene Settings to the front (was {FrontTool(settingsTool)?.GetType().Name}).");
             });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // Selecting an element shows it in both property tabs, one after the other in the dock they share.
+    [AvaloniaTest]
+    public async Task Picking_goes_on_while_one_property_tab_takes_the_place_of_the_other_and_ends_without_either()
+    {
+        (_, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync("scene-input-picking-two-tabs", duration: MediaTime.FromSeconds(6));
+        Element first = (await TestShell.AddElementAsync(
+            editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(5), layer: 0)).Elements.Single();
+        Element second = (await TestShell.AddElementAsync(
+            editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(5), layer: 1)).Elements.Single();
+        editor.HistoryManager.Commit("test setup");
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1280,
+            Height = 900,
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(5);
+            IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
+            selection.Select(first);
+            ObjectPropertyTabViewModel.Open(editor, first.Objects[0], null);
+            editor.DockHost.OpenToolTab(new SceneSettingsTabViewModel(editor));
+            HeadlessTestHelpers.Render(5);
+            BeutlToolDockable[] tools = [.. editor.DockHost.Factory.EnumerateTools()];
+            BeutlToolDockable elementTool = tools.Single(tool => tool.ToolContext is ElementPropertyTabViewModel);
+            BeutlToolDockable objectTool = tools.Single(tool => tool.ToolContext is ObjectPropertyTabViewModel);
+            Assert.That(objectTool.Owner, Is.SameAs(elementTool.Owner), "The property tabs share a dock.");
+
+            SceneInputPicker.Start(editor, scene, null);
+            HeadlessTestHelpers.Render(5);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Selection(editor).Picker, Is.Not.Null);
+                Assert.That(FrontTool(elementTool), Is.SameAs(elementTool.ToolContext));
+            });
+
+            selection.Select(second);
+            HeadlessTestHelpers.Render(5);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Selection(editor).Picker, Is.Not.Null, "Selecting another element ended the picking.");
+                Assert.That(FrontTool(elementTool), Is.SameAs(elementTool.ToolContext));
+                Assert.That(GetPrompt(Visible<ElementPropertyTabView>(window)).IsOpen, Is.True);
+            });
+
+            editor.DockHost.OpenToolTab((IToolContext)objectTool.ToolContext);
+            HeadlessTestHelpers.Render(5);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Selection(editor).Picker, Is.Not.Null, "The other property tab has rows to click too.");
+                Assert.That(GetPrompt(Visible<ObjectPropertyTabView>(window)).IsOpen, Is.True);
+            });
+
+            editor.DockHost.OpenToolTab(editor.FindToolTab<SceneSettingsTabViewModel>()!);
+            HeadlessTestHelpers.Render(5);
+            Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.False, "No rows to click are left.");
         }
         finally
         {
