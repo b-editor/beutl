@@ -20,6 +20,10 @@ public static class BundledAgentToolkitAssets
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-motion-direction.SKILL.md"),
         new(
             AgentToolkitAssetKind.Skill,
+            "beutl-agent-motion-direction/references/anti-slop.md",
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-motion-direction.references.anti-slop.md"),
+        new(
+            AgentToolkitAssetKind.Skill,
             "beutl-agent-shortform-director/SKILL.md",
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-shortform-director.SKILL.md"),
         new(

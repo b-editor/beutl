@@ -65,7 +65,7 @@ public sealed partial class QueryTools(
         [
             RecommendSkill("beutl-agent-timeline-from-shotlist", "Making a video from a brief, even a one-line request such as a teaser, trailer, promo, or title sequence, or editing timeline structure, timing, transforms, groups, and keyframes.", "Read before the first edit for the editing API contract."),
             RecommendSkill("beutl-agent-look-effect-chain", "Adding or editing effect chains, masks, shader properties, and node graphs of GPU passes.", "Read before adding effects for effect and shader mechanics."),
-            RecommendSkill("beutl-agent-motion-direction", "Directing motion graphics—choosing easing curves, timing, choreography, 3D depth staging, typography hierarchy, and running visual de-slop reviews.", "Read when authoring original motion design or upgrading slideshow-like pacing."),
+            RecommendSkill("beutl-agent-motion-direction", "Directing motion graphics—anti-slop craft rules, timing, easing and SpringEasing curves, camera grammar, choreography, 3D depth staging, typography hierarchy, and honest visual reviews.", "Read when authoring original motion design or upgrading slideshow-like pacing."),
             RecommendSkill("beutl-agent-shortform-director", "Planning, pacing, captioning, and verifying vertical short-form social videos (9:16 Reels, Shorts, TikTok) with strong opening hooks and tight beat structure.", "Read when structuring or editing short-form social cuts."),
             RecommendSkill("beutl-agent-source-grounding", "Checking coordinates, units, bounds, and runtime behavior.", "Source inspection is optional.")
         ];
@@ -81,7 +81,7 @@ public sealed partial class QueryTools(
             SchemaVersion.Current,
             [
                 "In live MCP, call list_instances and list_scenes, then pass instanceId and sceneId on each scene tool call. The visible editor selection stays unchanged; no attach is required. In stdio MCP, create_project/open_project starts a file session. read_operation_status reports persistence behavior.",
-                "Read read_document_summary for scene and element handles; read_document returns the editable data (or writes it to outputPath to keep responses compact). Use get_schema(type=...) for the specific types and properties needed by the edit.",
+                "Read read_document_summary for scene and element handles, or search_elements for specific clips or objects; read_document returns the editable data (or writes it to outputPath to keep responses compact). Use get_schema(type=...) for the specific types and properties needed by the edit.",
                 "Use read_scene_props for a scene or a SceneDrawable placement, and set_scene_prop_override to change or reset a value on that placement without editing its source.",
                 "Use list_markers, add_marker, edit_marker, and remove_marker to read and leave notes on the scene timeline, points on the preview frame, elements, or specific properties. read_document_summary reports marker counts when markers are present.",
                 "Use apply_edit with schemaVersion=1 and an Id-based merge patch (inline or via patchPath for large script-generated JSON files). Unmentioned siblings are preserved; full desired documents (inline or via desiredPath) are authoritative. undo/redo operate on the session history.",

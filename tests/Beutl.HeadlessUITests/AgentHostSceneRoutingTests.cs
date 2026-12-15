@@ -9,6 +9,10 @@ using Beutl.AgentHost;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -18,6 +22,7 @@ using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using Moq;
 using Reactive.Bindings;
@@ -29,6 +34,97 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class AgentHostSceneRoutingTests
 {
+    [AvaloniaTest]
+    public async Task Read_editor_context_tracks_live_selection_playhead_and_timeline_without_changing_them()
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("live-context", 720, 480, 24,
+            duration: MediaTime.FromSeconds(6));
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(2) } };
+        element.Uri = new Uri(scene.Uri!, $"{element.Id.Value:N}.belm");
+        var shape = new RectShape();
+        element.Objects.Add(shape);
+        scene.Children.Add(element);
+        var clock = editor.GetRequiredService<IEditorClock>();
+        var selection = editor.GetRequiredService<IEditorSelection>();
+        selection.Select(element);
+        clock.Seek(MediaTime.FromSeconds(1.5));
+
+        await using var host = CreateHost();
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+
+        var tool = (await client.ListToolsAsync()).Single(tool => tool.Name == "read_editor_context");
+        Assert.That(tool.ProtocolTool.Annotations?.ReadOnlyHint, Is.True);
+        Assert.That(tool.JsonSchema.GetProperty("properties").TryGetProperty("sceneId", out _), Is.False);
+
+        var timeline = editor.FindToolTab<TimelineTabViewModel>()!;
+        timeline.IsSelected.Value = true;
+        var timelineView = new TimelineTabView { DataContext = timeline };
+        var window = new Window { Content = timelineView, Width = 400, Height = 300 };
+        window.Show();
+        try
+        {
+            timeline.Options.Value = timeline.Options.Value with
+            {
+                Scale = 2,
+                Offset = new System.Numerics.Vector2((float)(2 * FrameNumberHelper.SecondWidth), 0)
+            };
+            HeadlessTestHelpers.Render();
+            ScrollViewer scroll = timelineView.FindControl<ScrollViewer>("ContentScroll")!;
+            await HeadlessTestHelpers.WaitUntilAsync(() => scroll.Viewport.Width > 0);
+            JsonObject context = Success(await client.CallToolAsync("read_editor_context"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(context["sceneId"]!.GetValue<Guid>(), Is.EqualTo(scene.Id.Value));
+                Assert.That(context["selectedElementIds"]!.AsArray().Select(value => value!.GetValue<Guid>()),
+                    Is.EqualTo(new[] { element.Id.Value }));
+                Assert.That(context["selectedObjectId"], Is.Null);
+                Assert.That(context["playheadSeconds"]!.GetValue<double>(), Is.EqualTo(1.5));
+                Assert.That(context["playheadFrame"]!.GetValue<long>(), Is.EqualTo(36));
+                Assert.That(context["timeline"]!["startSeconds"]!.GetValue<double>(), Is.EqualTo(scroll.Offset.X.PixelToTime(2).ToSeconds()));
+                Assert.That(context["timeline"]!["endSeconds"]!.GetValue<double>(), Is.EqualTo((scroll.Offset.X + scroll.Viewport.Width).PixelToTime(2).ToSeconds()));
+                Assert.That(context["timeline"]!["zoom"]!.GetValue<float>(), Is.EqualTo(2));
+                Assert.That(selection.SelectedObject.Value, Is.SameAs(element));
+                Assert.That(SelectedScene(), Is.SameAs(scene));
+            });
+
+            selection.Select(shape);
+            clock.Seek(MediaTime.FromSeconds(2));
+            timelineView.IsVisible = false;
+            Assert.That(timeline.IsSelected.Value, Is.True, "A selected tab can still have a hidden view.");
+            JsonObject updated = Success(await client.CallToolAsync("read_editor_context"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(updated["selectedObjectId"]!.GetValue<Guid>(), Is.EqualTo(shape.Id.Value));
+                Assert.That(updated["playheadFrame"]!.GetValue<long>(), Is.EqualTo(48));
+                Assert.That(updated["timeline"], Is.Null);
+            });
+        }
+        finally
+        {
+            window.Close();
+            timelineView.DataContext = null;
+        }
+
+        await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false);
+        AssertError(await client.CallToolAsync("read_editor_context"), ErrorCode.NoActiveEditorSession);
+    }
+
+    [AvaloniaTest]
+    public async Task Read_editor_context_does_not_report_a_cached_viewport_without_a_visible_timeline()
+    {
+        var (_, _, editor) = await TestShell.OpenNewSceneAsync("hidden-live-context");
+        var timeline = editor.FindToolTab<TimelineTabViewModel>()!;
+        timeline.IsSelected.Value = true;
+        timeline.ViewportWidth.Value = 400;
+        await using var host = CreateHost();
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+
+        JsonObject context = Success(await client.CallToolAsync("read_editor_context"));
+        Assert.That(context["timeline"], Is.Null);
+    }
+
     [AvaloniaTest]
     public async Task Scene_calls_require_a_target_and_preserve_the_visible_editor()
     {
@@ -46,7 +142,7 @@ public sealed class AgentHostSceneRoutingTests
             Assert.That(tools.Select(tool => tool.Name), Does.Not.Contain("attach_active_editor"));
             string[] sceneTools =
             [
-                "apply_edit", "read_document", "undo", "render_still", "add_scene", "save_project",
+                "apply_edit", "read_document", "search_elements", "undo", "render_still", "add_scene", "save_project",
                 "split_elements", "slip_elements", "ripple_delete", "ripple_trim", "close_gap",
                 "duplicate_elements", "roll_elements", "slide_elements",
                 "split_on_silence", "find_gaps", "close_all_gaps", "save_object_template", "apply_object_template",
@@ -108,6 +204,11 @@ public sealed class AgentHostSceneRoutingTests
         };
         Success(await client.CallToolAsync("apply_edit", seed));
         Element clip = second.Children.Single();
+
+        AssertError(await client.CallToolAsync("search_elements"), ErrorCode.ValidationRejected);
+        JsonArray matches = Success(await client.CallToolAsync("search_elements", Target(second.Id.Value)))["matches"]!.AsArray();
+        Assert.That(matches.Single()!["elementId"]!.GetValue<string>(), Is.EqualTo(clip.Id.Value.ToString()));
+        Assert.That(SelectedScene(), Is.SameAs(first), "Searching the background scene must not activate its tab.");
 
         var split = Target(second.Id.Value);
         split["elementIds"] = new[] { clip.Id.Value.ToString() };

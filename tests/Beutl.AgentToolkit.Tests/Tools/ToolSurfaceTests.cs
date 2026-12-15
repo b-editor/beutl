@@ -27,6 +27,7 @@ public sealed class ToolSurfaceTests
         typeof(HistoryTools),
         typeof(MissingMediaTools),
         typeof(ProjectAssetTools),
+        typeof(MediaProbeTools),
         typeof(SubtitleTools),
         typeof(FeedbackTools),
         typeof(RenderTools)
@@ -69,6 +70,7 @@ public sealed class ToolSurfaceTests
             "redo",
             "read_history",
             "read_document_summary",
+            "search_elements",
             "read_scene_props",
             "set_scene_prop_override",
             "measure_object_bounds",
@@ -105,6 +107,7 @@ public sealed class ToolSurfaceTests
             "scan_missing_media",
             "relink_missing_media",
             "inspect_project_assets",
+            "probe_media",
             "organize_project_assets",
             "import_subtitles",
             "list_subtitles",

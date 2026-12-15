@@ -139,6 +139,7 @@ public static class AgentToolkitMcpServer
             .WithTools<HistoryTools>(serializerOptions)
             .WithTools<MissingMediaTools>(serializerOptions)
             .WithTools<ProjectAssetTools>(serializerOptions)
+            .WithTools<MediaProbeTools>(serializerOptions)
             .WithTools<SubtitleTools>(serializerOptions)
             .WithTools<FeedbackTools>(serializerOptions)
             .WithTools<RenderTools>(serializerOptions);

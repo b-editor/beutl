@@ -201,7 +201,7 @@ public sealed class UndisplayableDataToolTests
     }
 
     [AvaloniaTest]
-    public async Task LocatingANestedPropertyFlashesItAndRepairClearsTheToolAndTimelineBadge()
+    public async Task LocatingANestedPropertyFlashesItAndHiddenToolDefersRefreshWithoutFreezingTimelineBadge()
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("undisplayable-badge");
         var fallback = new FallbackBrush { Json = new JsonObject { ["$type"] = Missing } };
@@ -241,9 +241,21 @@ public sealed class UndisplayableDataToolTests
                 Assert.That(editor.GetRequiredService<IEditorClock>().CurrentTime.Value, Is.EqualTo(clip.Start.Value));
             });
 
+            tool.IsSelected.Value = false;
             shape.Fill.Value = new SolidColorBrush();
-            await HeadlessTestHelpers.WaitUntilAsync(() => !dataBadge.IsVisible && tool.Rows.Value.Count == 0);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !dataBadge.IsVisible);
             Assert.That(clipModel.ClipToolTip.Value, Is.Null);
+            // Let the diagnostics tab's edit debounce elapse as well.
+            await Task.Delay(500);
+            HeadlessTestHelpers.Settle();
+            Assert.That(tool.IsSelected.Value, Is.False);
+            Assert.That(tool.Rows.Value, Has.Count.EqualTo(1), "a hidden tool must not scan on edits");
+
+            tool.IsSelected.Value = true;
+            await HeadlessTestHelpers.WaitUntilAsync(() => tool.Rows.Value.Count == 0);
+
+            shape.Fill.Value = new FallbackBrush { Json = new JsonObject { ["$type"] = Missing } };
+            await HeadlessTestHelpers.WaitUntilAsync(() => dataBadge.IsVisible && tool.Rows.Value.Count == 1);
         }
         finally
         {

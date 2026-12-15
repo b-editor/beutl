@@ -76,16 +76,18 @@ public sealed class UndisplayableDataViewModel : IToolContext
             .Select(WatchScope)
             .Switch();
         var history = editor.GetService<HistoryManager>()?.StateChanged.Select(_ => Unit.Default) ?? Observable.Empty<Unit>();
-        edits.Merge(history)
-            .Throttle(TimeSpan.FromMilliseconds(250))
+        var editRefreshes = edits.Skip(1).Merge(history).Throttle(TimeSpan.FromMilliseconds(250));
+        // Refresh immediately on selection, then watch edits only while this tab is selected.
+        // Switching to the empty stream also cancels any pending throttled refresh.
+        IsSelected.Select(selected => selected
+                ? editRefreshes.StartWith(Unit.Default)
+                : Observable.Empty<Unit>())
+            .Switch()
             .ObserveOnUIDispatcher()
+            .Where(_ => IsSelected.Value)
             .Subscribe(_ => Refresh())
             .DisposeWith(_disposables);
         CurrentSceneOnly.Skip(1).Subscribe(_ => Refresh()).DisposeWith(_disposables);
-        IsSelected.Where(selected => selected).Skip(1)
-            .ObserveOnUIDispatcher()
-            .Subscribe(_ => Refresh())
-            .DisposeWith(_disposables);
         Refresh();
     }
 

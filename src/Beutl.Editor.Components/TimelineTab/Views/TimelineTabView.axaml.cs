@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -129,8 +130,22 @@ public sealed partial class TimelineTabView : UserControl
         overlay.SetDragReadout(null);
     }
 
+    internal (double Offset, double Width)? ReadVisibleViewport(TimelineTabViewModel model)
+    {
+        if (!ReferenceEquals(ViewModel, model) || !this.IsAttachedToVisualTree() || !IsEffectivelyVisible
+            || !ContentScroll.IsEffectivelyVisible || ContentScroll.Viewport.Width is not (> 0 and < double.PositiveInfinity)
+            || !double.IsFinite(ContentScroll.Offset.X))
+        {
+            return null;
+        }
+
+        return (ContentScroll.Offset.X, ContentScroll.Viewport.Width);
+    }
+
     private void OnDataContextDetached(TimelineTabViewModel obj)
     {
+        if (obj.ViewportView?.TryGetTarget(out TimelineTabView? view) == true && ReferenceEquals(view, this))
+            obj.ViewportView = null;
         ClearDragReadout();
         if (_mouseFlag == MouseFlags.RangeSelectionPressed)
         {
@@ -155,6 +170,7 @@ public sealed partial class TimelineTabView : UserControl
     private void OnDataContextAttached(TimelineTabViewModel vm)
     {
         ViewModel = vm;
+        vm.ViewportView = new(this);
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         // The saved width can arrive after the view attaches, when the tab's state is read.
         vm.HeaderWidth
