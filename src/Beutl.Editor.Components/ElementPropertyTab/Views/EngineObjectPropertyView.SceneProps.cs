@@ -16,6 +16,8 @@ public sealed partial class EngineObjectPropertyView
         sceneOverridesMenu.Items.Clear();
         sceneOverridesMenu.IsVisible = false;
         if (DataContext is not EngineObjectPropertyViewModel { Model: SceneDrawable placement } model
+            || placement.FindHierarchicalParent<Element>() is not { } element
+            || element.FindHierarchicalParent<Scene>() is null
             || placement.ResolveSourceScene() is not { } template
             || model.GetService<HistoryManager>() is not { } history)
         {
@@ -88,6 +90,8 @@ public sealed partial class EngineObjectPropertyView
             sceneOverridesMenu.Items.Add(entry);
 
             bool StillEditable() => ReferenceEquals(DataContext, model) && model.CanEdit.Value
+                && ReferenceEquals(placement.FindHierarchicalParent<Element>(), element)
+                && element.FindHierarchicalParent<Scene>() is not null
                 && ReferenceEquals(placement.ResolveSourceScene(), template) && template.ExposedProperties.Contains(exposure)
                 && ReferenceEquals(template.ResolveExposedProperty(exposure), property);
         }
