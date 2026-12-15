@@ -118,6 +118,8 @@ public sealed class ToolSurfaceTests
             "check_scene",
             "analyze_audio_rhythm",
             "detect_cuts",
+            "extract_media_storyboard",
+            "compare_scene_with_media",
             "measure_audio_loudness",
             "export_video",
             "read_render_job",
@@ -147,9 +149,10 @@ public sealed class ToolSurfaceTests
                 "apply_edit", "undo", "render_still", "duplicate_elements", "ripple_trim", "roll_elements", "slide_elements",
                 "find_gaps", "close_all_gaps", "split_on_silence", "split_on_cuts", "detect_cuts", "scan_missing_media", "relink_missing_media",
                 "save_object_template", "apply_object_template", "import_subtitles", "list_subtitles", "export_subtitles",
-                "list_markers", "add_marker", "edit_marker", "remove_marker"
+                "list_markers", "add_marker", "edit_marker", "remove_marker", "compare_scene_with_media"
             }));
             Assert.That(sessionTools.Where(name => !AgentHostSceneRouting.AcceptsScene(name)), Is.Empty);
+            Assert.That(AgentHostSceneRouting.AcceptsScene("extract_media_storyboard"), Is.False);
         });
     }
 
