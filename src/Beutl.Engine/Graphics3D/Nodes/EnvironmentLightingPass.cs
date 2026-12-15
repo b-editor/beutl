@@ -161,14 +161,14 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         TextureInput[] inputs = GetInputs(skybox, surfaceDensity);
         bool unchanged = _hasKey
             && ReferenceEquals(_lastSkybox, skybox)
-            && _lastVersion == skybox.Version
+            && _lastVersion == skybox.CaptureVersion
             && _lastInputs.AsSpan().SequenceEqual(inputs);
         if (unchanged)
             return _hasEnvironment ? (_prefilteredCubeArray, _irradianceCube) : null;
 
         _hasKey = true;
         _lastSkybox = skybox;
-        _lastVersion = skybox.Version;
+        _lastVersion = skybox.CaptureVersion;
         _lastInputs = inputs;
 
         if (!Capture(skybox, surfaceDensity))

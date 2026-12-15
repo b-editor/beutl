@@ -152,7 +152,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         GizmoSpace gizmoSpace = scene.GizmoSpace;
         Skybox3D.Resource? skybox = scene.Skybox is { IsEnabled: true, Opacity: > 0 } activeSkybox
             && activeSkybox.HasContent
-            && (activeSkybox.ShowBackground || (activeSkybox.LightsScene && activeSkybox.LightingIntensity > 0))
+            && (activeSkybox.ShowBackground || activeSkybox.LightsScene)
             ? activeSkybox
             : null;
         SceneTextureBinding[] textureBindings = RecordDrawableTextures(
@@ -461,9 +461,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
         bool needsResize = renderer.Width != deviceWidth || renderer.Height != deviceHeight || renderer.RequestedSampleCount != requestedSamples;
         bool needsSkyboxTarget = snapshot.Skybox is not null && (needsResize || !renderer.HasSkyboxTarget);
-        bool skyboxLightsScene = snapshot.Skybox is { LightsScene: true } lightingSkybox
-            && lightingSkybox.LightingIntensity > 0;
-        bool needsEnvironmentTarget = skyboxLightsScene && (needsResize || !renderer.HasEnvironmentTarget);
+        bool needsEnvironmentTarget = snapshot.Skybox is { LightsScene: true } && (needsResize || !renderer.HasEnvironmentTarget);
         if (needsResize || needsSkyboxTarget || needsEnvironmentTarget)
         {
             if (needsResize && deviceWidth > 0 && deviceHeight > 0

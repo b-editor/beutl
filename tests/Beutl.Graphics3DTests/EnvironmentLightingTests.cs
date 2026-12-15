@@ -401,6 +401,39 @@ public sealed class EnvironmentLightingTests
     }
 
     [Test]
+    public void FadingTheLightingIntensity_EndsDarkAndDoesNotCaptureAgain()
+    {
+        GpuTestEnvironment.EnsureAvailable();
+        GpuTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            ProceduralSkybox skybox = SolidSky(Colors.White);
+            skybox.LightsScene.Value = true;
+            using var scene = new TestScene(skybox, ambientIntensity: 1f);
+            scene.Scene.Objects.Add(new Sphere3D
+            {
+                Radius = { Value = 100f },
+                Material = { Value = Dielectric(Colors.White, 1f) },
+            });
+            Look(scene.Camera, -Vector3.UnitZ);
+
+            foreach (float intensity in (float[])[1f, 0.5f, 0.01f, 0f])
+            {
+                skybox.LightingIntensity.Value = intensity;
+                Assert.That(scene.Render().Center.X, Is.EqualTo(intensity).Within(0.05f));
+            }
+
+            Assert.That(scene.CaptureCount, Is.EqualTo(1));
+
+            // A change that comes together with the intensity still has to be captured.
+            skybox.LightingIntensity.Value = 1f;
+            skybox.Tint.Value = Colors.Red;
+            Vector4 tinted = scene.Render().Center;
+            Assert.That(scene.CaptureCount, Is.EqualTo(2));
+            Assert.That(tinted.Y, Is.LessThan(0.05f));
+        });
+    }
+
+    [Test]
     public void HalfTransparentSkybox_BlendsEnvironmentWithFlatAmbient()
     {
         GpuTestEnvironment.EnsureAvailable();

@@ -329,16 +329,15 @@ internal sealed class Renderer3D : IRenderer3D
         ITexture2D? skyBackground = skybox is { IsEnabled: true, ShowBackground: true, Opacity: > 0 }
             ? viewport.RenderSkybox(camera, skybox, SurfaceDensity)
             : null;
-        bool lightsScene = skybox is { IsEnabled: true, LightsScene: true, Opacity: > 0 } activeSkybox
-            && activeSkybox.LightingIntensity > 0;
-        var environment = lightsScene
-            ? viewport.UpdateEnvironment(skybox!, SurfaceDensity)
+        // Also at intensity 0: the skybox still replaces the ambient color, so a fade does not jump at its end.
+        var environment = skybox is { IsEnabled: true, LightsScene: true, Opacity: > 0 }
+            ? viewport.UpdateEnvironment(skybox, SurfaceDensity)
             : null;
         viewport.Lighting.BindGBuffer(viewport.Geometry);
         viewport.Lighting.BindShadowMaps(_shadowManager);
         viewport.Lighting.Execute(camera, lightDataList, backgroundColor, ambientColor, ambientIntensity, shadowUbo,
             skyBackground, environment?.Prefiltered, environment?.Irradiance,
-            lightsScene ? skybox!.LightingIntensity : 0f);
+            MathF.Max(skybox?.LightingIntensity ?? 0f, 0f));
 
         if (transparentObjects.Count > 0)
         {

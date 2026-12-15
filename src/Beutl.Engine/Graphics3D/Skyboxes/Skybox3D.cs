@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics3D.Materials;
@@ -55,6 +56,11 @@ public abstract partial class Skybox3D : EngineObject
     public abstract partial class Resource
     {
         private SkyboxPipeline? _pipeline;
+        private int _lightingIntensityChanges;
+
+        /// <summary>Moves like <see cref="EngineObject.Resource.Version"/>, except for the lighting intensity.</summary>
+        /// <remarks>The intensity is applied after the capture, so that fading it does not repeat the capture.</remarks>
+        internal int CaptureVersion => Version - _lightingIntensityChanges;
 
         /// <summary>Gets whether this skybox can draw visible background content.</summary>
         protected internal virtual bool HasContent => true;
@@ -117,6 +123,15 @@ public abstract partial class Skybox3D : EngineObject
             _pipeline = replacement;
             previous?.Dispose();
             return replacement;
+        }
+
+        partial void PreReconcile(Skybox3D obj, CompositionContext context)
+        {
+            // Takes the new value with a version step of its own, so the generated code only steps for other changes.
+            bool changed = false;
+            ResourceReconciler.ReconcileValue(this, context, obj.LightingIntensity, ref _lightingIntensity, ref changed);
+            if (changed)
+                _lightingIntensityChanges++;
         }
 
         partial void PostDispose(bool disposing)
