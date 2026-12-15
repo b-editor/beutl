@@ -104,7 +104,7 @@ public sealed class AgentHostSceneRoutingTests
             Assert.That(tools.Select(tool => tool.Name), Does.Not.Contain("attach_active_editor"));
             string[] sceneTools =
             [
-                "apply_edit", "read_document", "undo", "render_still", "add_scene", "save_project",
+                "apply_edit", "read_document", "search_elements", "undo", "render_still", "add_scene", "save_project",
                 "split_elements", "slip_elements", "ripple_delete", "ripple_trim", "close_gap",
                 "duplicate_elements", "roll_elements", "slide_elements",
                 "split_on_silence", "find_gaps", "close_all_gaps", "save_object_template", "apply_object_template",
@@ -166,6 +166,11 @@ public sealed class AgentHostSceneRoutingTests
         };
         Success(await client.CallToolAsync("apply_edit", seed));
         Element clip = second.Children.Single();
+
+        AssertError(await client.CallToolAsync("search_elements"), ErrorCode.ValidationRejected);
+        JsonArray matches = Success(await client.CallToolAsync("search_elements", Target(second.Id.Value)))["matches"]!.AsArray();
+        Assert.That(matches.Single()!["elementId"]!.GetValue<string>(), Is.EqualTo(clip.Id.Value.ToString()));
+        Assert.That(SelectedScene(), Is.SameAs(first), "Searching the background scene must not activate its tab.");
 
         var split = Target(second.Id.Value);
         split["elementIds"] = new[] { clip.Id.Value.ToString() };
