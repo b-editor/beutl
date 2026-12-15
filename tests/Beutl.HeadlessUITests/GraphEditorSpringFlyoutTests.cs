@@ -180,6 +180,74 @@ public class GraphEditorSpringFlyoutTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task Spring_range_uses_conservative_bounds_for_both_graph_modes_and_decreasing_segments()
+    {
+        using var graph = await GraphScope.CreateAsync(separateHandles: true);
+        graph.First.Value.Value = 0;
+        graph.Second.Value.Value = 1000;
+        graph.Model.ScaleY.Value = 1;
+        var spring = new SpringEasing(1f, 646809f, 0f, 0f);
+        graph.Second.Easing.Value = spring;
+        Assert.That(spring.TryGetOutputRange(out float easeMin, out float easeMax), Is.True);
+        GraphEditorViewViewModel channel = graph.Model.SelectedView.Value!;
+
+        double min = 0, max = 0;
+        channel.GetGraphRange(ref min, ref max);
+        double verticalMin = 0, verticalMax = 0;
+        channel.GetVerticalRange(ref verticalMin, ref verticalMax);
+        Assert.Multiple(() =>
+        {
+            Assert.That(max, Is.GreaterThanOrEqualTo(1000d * easeMax - 1e-6));
+            Assert.That(verticalMax, Is.GreaterThanOrEqualTo(1000d * easeMax - 1e-6));
+            Assert.That(min, Is.LessThanOrEqualTo(1000d * easeMin + 1e-6));
+            Assert.That(verticalMin, Is.LessThanOrEqualTo(1000d * easeMin + 1e-6));
+        });
+
+        graph.First.Value.Value = 1000;
+        graph.Second.Value.Value = 0;
+        HeadlessTestHelpers.Settle();
+        double decreasingMin = 0, decreasingMax = 0;
+        channel.GetGraphRange(ref decreasingMin, ref decreasingMax);
+        double verticalDecreasingMin = 0, verticalDecreasingMax = 0;
+        channel.GetVerticalRange(ref verticalDecreasingMin, ref verticalDecreasingMax);
+        Assert.Multiple(() =>
+        {
+            Assert.That(decreasingMin, Is.LessThanOrEqualTo(1000d - 1000d * easeMax + 1e-6));
+            Assert.That(verticalDecreasingMin, Is.LessThanOrEqualTo(1000d - 1000d * easeMax + 1e-6));
+            Assert.That(decreasingMax, Is.GreaterThanOrEqualTo(1000d - 1000d * easeMin - 1e-6));
+            Assert.That(verticalDecreasingMax, Is.GreaterThanOrEqualTo(1000d - 1000d * easeMin - 1e-6));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Undo_of_an_in_place_spring_edit_refreshes_the_vertical_range()
+    {
+        using var graph = await GraphScope.CreateAsync(separateHandles: true);
+        var spring = new SpringEasing(1f, 100f, 0f, 0f);
+        graph.Second.Easing.Value = spring;
+        graph.Model.HistoryManager.Commit();
+        graph.Model.RefreshVerticalRange();
+        double overshootRange = graph.Model.MinHeight.Value;
+        KeyFrameSpringFlyout flyout = OpenSpringFlyout(graph, "Button");
+        var presenter = (DraggablePickerFlyoutPresenter)flyout.Popup.Child!;
+        presenter.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "Damping").Value = 100;
+        HeadlessTestHelpers.Render(3);
+        PickerButton(flyout, "AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        HeadlessTestHelpers.Render(3);
+        double dampedRange = graph.Model.MinHeight.Value;
+        Assert.That(dampedRange, Is.LessThan(overshootRange));
+
+        Assert.That(graph.Model.HistoryManager.Undo(), Is.True);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(spring.Damping, Is.EqualTo(0f));
+            Assert.That(graph.Model.MinHeight.Value, Is.EqualTo(overshootRange).Within(0.5));
+        });
+    }
+
     // Menu items bind only while the flyout is shown, so read the item with the menu open.
     private static bool MenuItemEnabled(GraphScope graph)
     {
