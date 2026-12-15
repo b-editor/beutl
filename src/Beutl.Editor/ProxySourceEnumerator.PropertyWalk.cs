@@ -188,6 +188,10 @@ public static partial class ProxySourceEnumerator
             yield break;
         }
 
+        // The keyframes of the target count from its own start, those of a scene input from the scene's.
+        if (localRange is not null)
+            localRange = sceneWindow?.SubtractStart(target.Start);
+
         if (!reference.HasPropertyPath)
         {
             foreach (FileSourceUse source in EnumeratePropertyValueFileSources(target, localRange, skipDisabledElements, visitedValues, walkContext))
