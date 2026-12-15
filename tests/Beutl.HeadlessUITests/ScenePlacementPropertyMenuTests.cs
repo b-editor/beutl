@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
 using Beutl.ProjectSystem;
@@ -50,7 +51,11 @@ public sealed class ScenePlacementPropertyMenuTests
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = clip;
         HeadlessTestHelpers.Settle();
-        var view = new EngineObjectPropertyView { DataContext = tab.Items.Single() };
+        EngineObjectPropertyViewModel objectEditor = tab.Items.Single();
+        Assert.That(objectEditor.Properties.OfType<PropertyEditorViewModel>().Select(item => item.PropertyAdapter)
+            .Any(adapter => ReferenceEquals(adapter.GetEngineProperty(), placement.PropertyOverrides)), Is.False,
+            "The raw override list must not bypass the typed parameter menu.");
+        var view = new EngineObjectPropertyView { DataContext = objectEditor };
         var window = new Window { Width = 420, Height = 300, Content = view };
         try
         {

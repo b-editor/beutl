@@ -16,6 +16,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
     public SceneDrawable()
     {
         ScanProperties<SceneDrawable>();
+        HideProperties(PropertyOverrides);
     }
 
     [Display(Name = nameof(GraphicsStrings.SceneDrawable_ReferencedScene), ResourceType = typeof(GraphicsStrings))]
