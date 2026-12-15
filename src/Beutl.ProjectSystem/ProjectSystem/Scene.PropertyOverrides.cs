@@ -40,6 +40,20 @@ public sealed partial class ScenePropertyOverride : Hierarchical, INotifyEdited
 
     public IProperty<Guid> ExposureId { get; } = Property.CreateValue<Guid>();
     public IProperty<string> JsonValue { get; } = Property.CreateValue(string.Empty);
+
+    // A regular file source: the project's serializer makes it relative, and asset
+    // discovery, packaging and relinking see the same instance the renderer uses.
+    public IProperty<ImageSource?> SourceImage { get; } = Property.CreateValue<ImageSource?>();
+
+    public string GetJsonValue()
+        => SourceImage.Value is { HasUri: true } source ? JsonSerializer.Serialize(source.Uri.LocalPath) : JsonValue.Value;
+
+    public override void Deserialize(ICoreSerializationContext context)
+    {
+        base.Deserialize(context);
+        if (!context.Contains(nameof(SourceImage)))
+            SourceImage.Value = null;
+    }
 }
 
 public partial class Scene
@@ -85,7 +99,7 @@ public static class ScenePropertyOverrideCodec
         return true;
     }
 
-    private static string Write(IProperty property, object? value)
+    internal static string Write(IProperty property, object? value)
         => property.ValueType == typeof(ImageSource)
             ? JsonSerializer.Serialize(value is ImageSource { HasUri: true } source ? source.Uri.LocalPath : null)
             : JsonSerializer.Serialize(value, property.ValueType, JsonHelper.SerializerOptions);
@@ -146,13 +160,27 @@ public sealed partial class SceneDrawable
         Scene? scene = ResolveSourceScene();
         var exposure = scene?.ExposedProperties.FirstOrDefault(p => p.Id.Value == exposureId);
         if (exposure == null || scene!.ResolveExposedProperty(exposure) is not { } property
-            || !ScenePropertyOverrideCodec.TryNormalize(property, jsonValue, out string? normalized))
+            || !ScenePropertyOverrideCodec.TryRead(property, jsonValue, out object? decoded))
             return false;
 
+        var image = decoded as ImageSource;
+        string normalized = image is null ? ScenePropertyOverrideCodec.Write(property, decoded) : "null";
         if (PropertyOverrides.FirstOrDefault(p => p.ExposureId.Value == exposureId) is { } existing)
+        {
             existing.JsonValue.Value = normalized;
+            if (existing.SourceImage.Value is not { HasUri: true } oldImage
+                || image is null || image.Uri != oldImage.Uri)
+                existing.SourceImage.Value = image;
+        }
         else
-            PropertyOverrides.Add(new ScenePropertyOverride { ExposureId = { Value = exposureId }, JsonValue = { Value = normalized } });
+        {
+            PropertyOverrides.Add(new ScenePropertyOverride
+            {
+                ExposureId = { Value = exposureId },
+                JsonValue = { Value = normalized },
+                SourceImage = { Value = image }
+            });
+        }
         return true;
     }
 
@@ -187,6 +215,14 @@ public sealed partial class SceneDrawable
             if (exposure == null || scene.ResolveExposedProperty(exposure) is not { } property)
                 continue;
 
+            if (entry.SourceImage.Value is { HasUri: true } image)
+            {
+                if (property.ValueType == typeof(ImageSource))
+                    values[property] = image;
+                continue;
+            }
+
+            // Previous files recorded only the absolute JSON value; keep reading it.
             string json = entry.JsonValue.Value;
             if (!decoded.TryGetValue(property, out var cached) || cached.Json != json)
             {

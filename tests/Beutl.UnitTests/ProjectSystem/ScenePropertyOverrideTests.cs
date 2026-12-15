@@ -1,6 +1,10 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Composition;
+using Beutl.Editor;
 using Beutl.Engine.Expressions;
+using Beutl.Graphics;
+using Beutl.Media.Source;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -71,6 +75,56 @@ public class ScenePropertyOverrideTests
         var restored = (SceneDrawable)CoreSerializer.DeserializeFromJsonObject(json, typeof(SceneDrawable));
         Assert.That(restored.PropertyOverrides.Single().ExposureId.Value, Is.EqualTo(exposed.Id.Value));
         Assert.That(restored.PropertyOverrides.Single().JsonValue.Value, Is.EqualTo("25"));
+    }
+
+    [Test]
+    public void Image_override_remains_an_asset_after_moving_the_placement_document()
+    {
+        DirectoryInfo workspace = Directory.CreateTempSubdirectory();
+        try
+        {
+            string original = Directory.CreateDirectory(Path.Combine(workspace.FullName, "original")).FullName;
+            string moved = Path.Combine(workspace.FullName, "moved");
+            string image = Path.Combine(original, "photo.png");
+            File.WriteAllBytes(image, [1]);
+            var template = new Scene(240, 160, "Template");
+            var sourceImage = new SourceImage();
+            Element sourceClip = AddClip(template, sourceImage);
+            var exposure = new SceneExposedProperty
+            {
+                ElementId = { Value = sourceClip.Id.Value },
+                ObjectId = { Value = sourceImage.Id.Value },
+                PropertyName = { Value = nameof(SourceImage.Source) },
+                DisplayName = { Value = "Photo" }
+            };
+            template.ExposedProperties.Add(exposure);
+            var host = new Scene(240, 160, "Host");
+            var placement = new SceneDrawable();
+            placement.ReferencedScene.Expression = SceneReferenceTestHelper.Create(host, template);
+            Element clip = AddClip(host, placement);
+            clip.Uri = new Uri(Path.Combine(original, "placement.belm"));
+
+            Assert.That(placement.TrySetPropertyOverride(exposure.Id.Value, JsonSerializer.Serialize(image)), Is.True);
+            Assert.That(placement.PropertyOverrides.Single().SourceImage.Value, Is.TypeOf<ImageSource>());
+            Assert.That(ProxySourceEnumerator.EnumerateFileSources(clip), Does.Contain(image));
+            CoreSerializer.StoreToUri(clip, clip.Uri);
+            Assert.That(File.ReadAllText(clip.Uri.LocalPath), Does.Not.Contain(original));
+
+            Directory.Move(original, moved);
+            Element restored = CoreSerializer.RestoreFromUri<Element>(new Uri(Path.Combine(moved, "placement.belm")));
+            var restoredPlacement = (SceneDrawable)restored.Objects.Single();
+            ScenePropertyOverride entry = restoredPlacement.PropertyOverrides.Single();
+            string expected = Path.Combine(moved, "photo.png");
+            Assert.That(entry.SourceImage.Value?.Uri.LocalPath, Is.EqualTo(expected));
+            Assert.That(JsonSerializer.Deserialize<string>(entry.GetJsonValue()), Is.EqualTo(expected));
+            Assert.That(ProxySourceEnumerator.EnumerateFileSources(restored), Does.Contain(expected));
+            Assert.That(CoreSerializer.Visit(restored, visit => ReferenceEquals(visit.Value, entry.SourceImage.Value)),
+                Is.True, "Asset collection uses the serializer's live file source and can relink it.");
+        }
+        finally
+        {
+            workspace.Delete(recursive: true);
+        }
     }
 
     private static float Width(SceneDrawable.Resource resource)

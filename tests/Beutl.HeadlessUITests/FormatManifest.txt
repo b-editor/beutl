@@ -1730,7 +1730,7 @@ Beutl.Utilities
   keys: Color, Id, Name, Note, Position, Time
 [Beutl.ProjectSystem]:ScenePropertyOverride
   sealed
-  keys: ExposureId, Id, JsonValue, Name
+  keys: ExposureId, Id, JsonValue, Name, SourceImage
 [Beutl.ProjectSystem]:SceneSound
   sealed
   keys: Animations, CenterLevel, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, ReferencedScene, Speed, SurroundPan

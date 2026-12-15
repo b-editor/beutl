@@ -95,7 +95,7 @@ public sealed class ScenePropertyTools(AgentSessionManager sessions) : ToolBase
                 }
 
                 ScenePropertyOverride? prior = FindOverride(placement, id);
-                string? before = prior?.JsonValue.Value;
+                string? before = prior?.GetJsonValue();
                 if (isValue)
                 {
                     if (before != json)
@@ -114,7 +114,7 @@ public sealed class ScenePropertyTools(AgentSessionManager sessions) : ToolBase
                 }
 
                 ScenePropertyOverride? after = FindOverride(placement, id);
-                bool changed = !string.Equals(before, after?.JsonValue.Value, StringComparison.Ordinal);
+                bool changed = !string.Equals(before, after?.GetJsonValue(), StringComparison.Ordinal);
                 return (changed, new SetScenePropertyResponse(target, id, changed, after is not null));
             }, cancellationToken).ConfigureAwait(false);
         });
@@ -155,7 +155,7 @@ public sealed class ScenePropertyTools(AgentSessionManager sessions) : ToolBase
 
         try
         {
-            value = JsonNode.Parse(entry.JsonValue.Value);
+            value = JsonNode.Parse(entry.GetJsonValue());
             return true;
         }
         catch (JsonException)
