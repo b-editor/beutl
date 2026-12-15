@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Engine;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -23,7 +24,7 @@ public sealed partial class QueryTools
         [Description("Exact layer index.")] int? zIndex = null,
         [Description("Inclusive start of the overlap window in timeline seconds.")] double? startSeconds = null,
         [Description("Exclusive end of the overlap window in timeline seconds.")] double? endSeconds = null,
-        [Description("True to match objects with an assigned filter effect; false to match objects without one. Does not evaluate expressions.")] bool? hasEffect = null,
+        [Description("Match the presence or absence of configured filter effects. Empty effect groups do not count; expressions are not evaluated.")] bool? hasEffect = null,
         [Description("Number of matching rows to skip. Defaults to 0.")] int offset = 0,
         [Description("Maximum returned rows, 1 through 100. Defaults to 50.")] int limit = 50,
         CancellationToken cancellationToken = default)
@@ -93,7 +94,7 @@ public sealed partial class QueryTools
                             continue;
                         }
 
-                        if (hasEffect is { } expected && obj.Properties.Any(IsEffectProperty) != expected)
+                        if (hasEffect is { } expected && obj.Properties.Any(property => IsEffectProperty(property) && HasConfiguredEffect(property.Value)) != expected)
                             continue;
 
                         yield return row with
@@ -128,6 +129,14 @@ public sealed partial class QueryTools
                 pending.Push(current.HierarchicalChildren[i]);
         }
     }
+
+    private static bool HasConfiguredEffect(object? value)
+        => value switch
+        {
+            FilterEffectGroup group => group.Children.Any(HasConfiguredEffect),
+            FilterEffect => true,
+            _ => false
+        };
 
     private static MediaTime? ParseSearchTime(double? seconds, string name)
     {
