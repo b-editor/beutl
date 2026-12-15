@@ -51,6 +51,10 @@ public sealed class AgentHostSceneRoutingTests
         await host.StartAsync();
         await using McpClient client = await ConnectAsync(host);
 
+        var tool = (await client.ListToolsAsync()).Single(tool => tool.Name == "read_editor_context");
+        Assert.That(tool.ProtocolTool.Annotations?.ReadOnlyHint, Is.True);
+        Assert.That(tool.JsonSchema.GetProperty("properties").TryGetProperty("sceneId", out _), Is.False);
+
         var timeline = editor.FindToolTab<TimelineTabViewModel>()!;
         timeline.IsSelected.Value = true;
         timeline.Options.Value = timeline.Options.Value with
@@ -85,6 +89,9 @@ public sealed class AgentHostSceneRoutingTests
             Assert.That(updated["playheadFrame"]!.GetValue<long>(), Is.EqualTo(48));
             Assert.That(updated["timeline"], Is.Null);
         });
+
+        await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false);
+        AssertError(await client.CallToolAsync("read_editor_context"), ErrorCode.NoActiveEditorSession);
     }
 
     [AvaloniaTest]
