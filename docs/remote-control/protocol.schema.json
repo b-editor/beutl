@@ -3527,6 +3527,74 @@
         }
       ]
     },
+    "RemoteSurfaceResponseParams": {
+      "description": "The parameters of threads/respondSurface: an option applied in an optionGallery card or a form completed in a form card, and optionally the message or link the card's action runs.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "threadId": {
+          "description": "The thread's ID.",
+          "type": "string"
+        },
+        "toolCallId": {
+          "description": "The present_ui call's ID, from its toolCallCompleted event.",
+          "type": "string"
+        },
+        "surfaceId": {
+          "description": "The card's surfaceId.",
+          "type": "string"
+        },
+        "surfaceTurnId": {
+          "description": "The turn that holds the present_ui call, from the surface's state event or the tool call's event; absent when the call has no turn.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "optionId": {
+          "description": "The option applied in an optionGallery card. Absent when completing the card's form.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "formValues": {
+          "default": null
+        },
+        "formSkipped": {
+          "description": "The form was skipped without answers.",
+          "type": "boolean",
+          "default": false
+        },
+        "prompt": {
+          "description": "The message the answer sends to the agent, such as a form's summary or an option's sendPrompt action; absent when the answer only records a choice or opens a link.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "navigateUri": {
+          "description": "The beutl:// link an option's navigate action opens on the desktop; absent unless the card's action opens one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "threadId",
+        "toolCallId",
+        "surfaceId"
+      ]
+    },
     "RemoteThreadCreateParams": {
       "description": "The parameters of threads/create.",
       "type": "object",

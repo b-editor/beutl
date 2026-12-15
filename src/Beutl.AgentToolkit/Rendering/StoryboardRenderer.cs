@@ -25,6 +25,15 @@ public sealed class StoryboardRenderer
         string outputPath)
     {
         ArgumentNullException.ThrowIfNull(frames);
+        return RenderContactSheet(BuildCells(frames), MaxColumns, outputPath);
+    }
+
+    internal string RenderContactSheet(
+        IReadOnlyList<ContactSheetCell> cells,
+        int columns,
+        string outputPath)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
         string? directory = Path.GetDirectoryName(outputPath);
@@ -33,7 +42,7 @@ public sealed class StoryboardRenderer
             Directory.CreateDirectory(directory);
         }
 
-        byte[] png = RenderContactSheetPng(frames);
+        byte[] png = RenderContactSheetPng(cells, columns);
         using var output = new StagedOutputFile(outputPath);
         _writeFile(output.TemporaryPath, png);
         output.Commit(CancellationToken.None);
@@ -45,17 +54,27 @@ public sealed class StoryboardRenderer
         int? maxLongEdge = null)
     {
         ArgumentNullException.ThrowIfNull(frames);
-        if (frames.Count == 0)
+        return RenderContactSheetPng(BuildCells(frames), MaxColumns, maxLongEdge);
+    }
+
+    internal byte[] RenderContactSheetPng(
+        IReadOnlyList<ContactSheetCell> cells,
+        int columns,
+        int? maxLongEdge = null)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        if (cells.Count == 0)
         {
-            throw new ArgumentException("Storyboard requires at least one frame.", nameof(frames));
+            throw new ArgumentException("Storyboard requires at least one frame.", nameof(cells));
         }
 
-        using SKBitmap first = DecodeFrame(frames[0].StillPath);
+        using SKBitmap first = cells[0].Open();
         StoryboardContactSheetLayout layout = CalculateLayout(
-            frames.Count,
+            cells.Count,
             first.Width,
             first.Height,
-            maxLongEdge);
+            maxLongEdge,
+            columns);
 
         using var surface = SKSurface.Create(new SKImageInfo(layout.Width, layout.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
         SKCanvas canvas = surface.Canvas;
@@ -79,15 +98,15 @@ public sealed class StoryboardRenderer
             IsAntialias = true
         };
 
-        for (int i = 0; i < frames.Count; i++)
+        for (int i = 0; i < cells.Count; i++)
         {
-            RenderStoryboardShot frame = frames[i];
+            ContactSheetCell cell = cells[i];
             int column = i % layout.ColumnCount;
             int row = i / layout.ColumnCount;
             int x = Padding + column * (layout.CellWidth + CellGap);
             int y = Padding + row * (layout.ImageHeight + LabelHeight + CellGap);
 
-            using SKBitmap bitmap = DecodeFrame(frame.StillPath);
+            using SKBitmap bitmap = cell.Open();
             SKRect cellImageRect = new(x, y, x + layout.CellWidth, y + layout.ImageHeight);
             SKRect imageRect = FitInto(bitmap.Width, bitmap.Height, cellImageRect);
             SKRect captionRect = new(x, y + layout.ImageHeight, x + layout.CellWidth, y + layout.ImageHeight + LabelHeight);
@@ -95,7 +114,7 @@ public sealed class StoryboardRenderer
             canvas.DrawRect(captionRect, captionBackground);
             canvas.DrawRect(new SKRect(x, y, x + layout.CellWidth, y + layout.ImageHeight + LabelHeight), borderPaint);
 
-            string label = CreateLabel(frame);
+            string label = cell.Label;
             canvas.DrawText(TrimToWidth(label, layout.CellWidth - 16, font), x + 8, y + layout.ImageHeight + 22, SKTextAlign.Left, font, textPaint);
         }
 
@@ -106,7 +125,8 @@ public sealed class StoryboardRenderer
         int frameCount,
         int sourceWidth,
         int sourceHeight,
-        int? maxLongEdge = null)
+        int? maxLongEdge = null,
+        int maxColumns = MaxColumns)
     {
         if (frameCount <= 0)
         {
@@ -118,7 +138,7 @@ public sealed class StoryboardRenderer
             throw new ArgumentOutOfRangeException(nameof(sourceWidth), "Source frame dimensions must be positive.");
         }
 
-        int columnCount = Math.Min(MaxColumns, frameCount);
+        int columnCount = Math.Min(Math.Max(1, maxColumns), frameCount);
         int rowCount = (int)Math.Ceiling(frameCount / (double)columnCount);
         double scale = 1;
         if (maxLongEdge is > 0)
@@ -162,6 +182,24 @@ public sealed class StoryboardRenderer
         return new SKRect(left, top, left + width, top + height);
     }
 
+    private static ContactSheetCell[] BuildCells(IReadOnlyList<RenderStoryboardShot> frames)
+    {
+        if (frames.Count == 0)
+        {
+            throw new ArgumentException("Storyboard requires at least one frame.", nameof(frames));
+        }
+
+        var cells = new ContactSheetCell[frames.Count];
+        for (int i = 0; i < frames.Count; i++)
+        {
+            RenderStoryboardShot frame = frames[i];
+            string label = CreateLabel(frame);
+            cells[i] = new ContactSheetCell(label, () => DecodeFrame(frame.StillPath));
+        }
+
+        return cells;
+    }
+
     internal static string CreateLabel(RenderStoryboardShot frame)
     {
         string prefix = string.Equals(frame.Kind, "inbetween", StringComparison.Ordinal)
@@ -193,6 +231,8 @@ public sealed class StoryboardRenderer
         return trimmed.Length == 0 ? ellipsis : trimmed + ellipsis;
     }
 }
+
+internal sealed record ContactSheetCell(string Label, Func<SKBitmap> Open);
 
 internal sealed record StoryboardContactSheetLayout(
     int ColumnCount,

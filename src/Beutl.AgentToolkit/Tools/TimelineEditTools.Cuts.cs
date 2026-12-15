@@ -224,7 +224,7 @@ public sealed partial class TimelineEditTools
             }
         });
 
-    private static MediaTime ValidateCutSettings(double threshold, double minIntervalSeconds)
+    internal static MediaTime ValidateCutSettings(double threshold, double minIntervalSeconds)
     {
         if (!double.IsFinite(threshold) || threshold is < 0.01 or > 1)
             throw ReconcileException.Rejected("Supply a threshold between 0.01 and 1.", nameof(threshold));
@@ -233,7 +233,7 @@ public sealed partial class TimelineEditTools
         return MediaTime.FromSeconds(minIntervalSeconds);
     }
 
-    private static MediaTime ReadTime(double seconds, string parameter)
+    internal static MediaTime ReadTime(double seconds, string parameter)
     {
         try
         {
@@ -254,15 +254,14 @@ public sealed partial class TimelineEditTools
         DetectedCut[] cuts = scored
             .Select(cut => new DetectedCut(cut.Time.ToSeconds(), cut.SourceFrame, cut.Score))
             .ToArray();
-        var shots = new List<DetectedShot>(cuts.Length + 1);
-        double shotStart = analyzedStart;
-        for (int i = 0; i < cuts.Length; i++)
+        IReadOnlyList<TimeRange> shotRanges = result.GetShots(threshold, minimumInterval);
+        var shots = new DetectedShot[shotRanges.Count];
+        for (int i = 0; i < shotRanges.Count; i++)
         {
-            double cutTime = cuts[i].TimeSeconds;
-            shots.Add(new DetectedShot(i, shotStart, cutTime, cutTime - shotStart));
-            shotStart = cutTime;
+            double shotStart = shotRanges[i].Start.ToSeconds();
+            double shotEnd = shotRanges[i].End.ToSeconds();
+            shots[i] = new DetectedShot(i, shotStart, shotEnd, shotEnd - shotStart);
         }
-        shots.Add(new DetectedShot(cuts.Length, shotStart, analyzedEnd, analyzedEnd - shotStart));
 
         return new DetectCutsResponse(
             target,
