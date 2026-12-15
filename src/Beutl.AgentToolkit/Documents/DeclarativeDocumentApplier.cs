@@ -119,6 +119,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             case Marker marker:
                 ApplyMarker(marker, desired, isNew);
                 break;
+            case SceneInput input:
+                ApplySceneInput(input, desired, isNew);
+                break;
             default:
                 JsonObject payload = (JsonObject)desired.DeepClone();
                 if (!isNew)
@@ -127,13 +130,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 }
 
                 NormalizeRegisteredPropertyValues(target, payload);
-                List<(CoreObject Value, JsonObject Desired)> changedValues = TakeChangedValuesOfTheSameObject(target, payload);
                 CoreSerializer.PopulateFromJsonObject(target, target.GetType(), payload, CreateOptions(target));
-                foreach ((CoreObject value, JsonObject valueDesired) in changedValues)
-                {
-                    ApplyCoreObject(value, valueDesired, isNew);
-                }
-
                 break;
         }
     }
@@ -387,6 +384,23 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         else
         {
             element.Markers.Clear();
+        }
+    }
+
+    private void ApplySceneInput(SceneInput input, JsonObject desired, bool isNew)
+    {
+        JsonObject payload = (JsonObject)desired.DeepClone();
+        // The scene's file holds an input and its value, so a document can give them no file of their own.
+        payload.Remove("Uri");
+        (payload[nameof(SceneInput.Holder)] as JsonObject)?.Remove("Uri");
+        NormalizeRegisteredPropertyValues(input, payload);
+
+        // A changed holder stays the object that the links lead to.
+        List<(CoreObject Value, JsonObject Desired)> changedValues = TakeChangedValuesOfTheSameObject(input, payload);
+        CoreSerializer.PopulateFromJsonObject(input, input.GetType(), payload, CreateOptions(input));
+        foreach ((CoreObject value, JsonObject valueDesired) in changedValues)
+        {
+            ApplyCoreObject(value, valueDesired, isNew);
         }
     }
 

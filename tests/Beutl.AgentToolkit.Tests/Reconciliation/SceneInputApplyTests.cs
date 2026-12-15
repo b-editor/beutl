@@ -135,6 +135,36 @@ public sealed class SceneInputApplyTests
     }
 
     // A patch merges into the document, which holds the inputs, so leaving them out of the patch keeps them.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_document_gives_an_input_and_its_value_no_file_of_their_own(bool isNew)
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        AddLinkedInput(session);
+        JsonObject desired = session.Documents.Read(session.Scene);
+        var inputJson = (JsonObject)desired[nameof(Scene.Inputs)]![0]!;
+        var holderJson = (JsonObject)inputJson[nameof(SceneInput.Holder)]!;
+        if (isNew)
+        {
+            inputJson[nameof(CoreObject.Id)] = Guid.NewGuid().ToString();
+            holderJson[nameof(CoreObject.Id)] = Guid.NewGuid().ToString();
+        }
+
+        inputJson["Uri"] = "/tmp/outside-workspace/input.json";
+        holderJson["Uri"] = "/tmp/outside-workspace/holder.json";
+        holderJson[nameof(TextBlock.Text)] = "Updated";
+        session.Documents.Write(session.Scene, desired);
+
+        SceneInput applied = session.Scene.Inputs.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(applied.Uri, Is.Null);
+            Assert.That(applied.Holder.Value!.Uri, Is.Null);
+            Assert.That(((TextBlock)applied.Holder.Value).Text.Value, Is.EqualTo("Updated"));
+        });
+    }
+
     [Test]
     public void Apply_edit_patch_that_leaves_the_inputs_out_keeps_them()
     {
