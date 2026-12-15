@@ -1,14 +1,11 @@
-﻿using System.Reactive.Linq;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
-using Beutl.Extensibility;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
-using Beutl.Reactive;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
@@ -138,6 +135,8 @@ internal sealed class PropertyLinkRow : Panel
         Children.Add(_overlay);
     }
 
+    // The services of the editor that takes the row's place: those of the row's own editor, with the element that holds
+    // the property it edits. The row itself sits in the host's wrapper, so this editor gets none.
     private sealed class LinkedEditorServices(PropertyEditorViewModel viewModel, CoreObject owner)
         : IServiceProvider, IPropertyEditorContextVisitor
     {

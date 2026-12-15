@@ -354,6 +354,8 @@ public sealed class LinkedPropertyRowTests
             Assert.That(linked.IsDisposed, Is.True);
             Assert.That(ToolTip.GetTip(MenuOf(own)) as string, Does.Contain(MessageStrings.LinkedPropertyNotInScene));
         });
+        ((PropertyEditorViewModel<float>)ownModel).SetValue(source.Opacity.Value, 99f);
+        Assert.That(source.Opacity.Value, Is.EqualTo(100f), "The row's own editor takes no edit while its link ends nowhere.");
 
         editor.HistoryManager.Undo();
         HeadlessTestHelpers.Settle();

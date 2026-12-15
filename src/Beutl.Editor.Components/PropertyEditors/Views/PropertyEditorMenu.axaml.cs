@@ -86,38 +86,32 @@ public sealed partial class PropertyEditorMenu : UserControl
     private static PropertyEditorViewModel RowEditor(PropertyEditorViewModel model) => model.LinkedFrom ?? model;
 
     private static IObservable<string?> ObserveTipState(PropertyEditorViewModel viewModel)
-    {
-        if (viewModel.LinkedFrom is not null)
+        => viewModel.HasAnimation.CombineLatest(ObserveExpressionState(viewModel), (hasAnimation, expression) =>
         {
-            IObservable<string?> linked = ToolTabHeaderHelper
-                .ObserveElementLabel(viewModel.GetService<Element>())
-                .Select(label => string.Format(
-                    CultureInfo.CurrentCulture,
-                    MessageStrings.LinkedToProperty,
-                    viewModel.PropertyAdapter.DisplayName,
-                    string.IsNullOrWhiteSpace(label) ? Strings.Element : label));
-            return viewModel.HasAnimation.CombineLatest(linked, (hasAnimation, linkedText) =>
-                hasAnimation
-                    ? $"- {MessageStrings.RightClickToShowMenu}\n- {MessageStrings.AnimationIsEnabled}\n- {linkedText}"
-                    : $"- {MessageStrings.RightClickToShowMenu}\n- {linkedText}");
+            if (!hasAnimation && expression is null) return null;
+
+            string tip = $"- {MessageStrings.RightClickToShowMenu}";
+            if (hasAnimation) tip += $"\n- {MessageStrings.AnimationIsEnabled}";
+            if (expression is not null) tip += $"\n- {expression}";
+            return tip;
+        });
+
+    // What the property's expression does: it follows the property this editor edits, or one that was not found, or it is
+    // any other expression.
+    private static IObservable<string?> ObserveExpressionState(PropertyEditorViewModel viewModel)
+    {
+        if (viewModel.LinkedFrom is null)
+        {
+            return viewModel.HasExpression.CombineLatest(viewModel.HasLink, (hasExpression, hasLink)
+                => hasLink ? MessageStrings.LinkedPropertyNotInScene
+                    : hasExpression ? MessageStrings.ExpressionIsSet
+                    : null);
         }
 
-        return viewModel.HasAnimation
-            .CombineLatest(viewModel.HasExpression, viewModel.HasLink, (hasAnimation, hasExpression, hasLink) =>
-            {
-                string? expressionState = hasLink ? MessageStrings.LinkedPropertyNotInScene
-                    : hasExpression ? MessageStrings.ExpressionIsSet
-                    : null;
-                return (hasAnimation, expressionState) switch
-                {
-                    (true, not null) =>
-                        $"- {MessageStrings.RightClickToShowMenu}\n- {MessageStrings.AnimationIsEnabled}\n- {expressionState}",
-                    (true, null) =>
-                        $"- {MessageStrings.RightClickToShowMenu}\n- {MessageStrings.AnimationIsEnabled}",
-                    (false, not null) => $"- {MessageStrings.RightClickToShowMenu}\n- {expressionState}",
-                    _ => null
-                };
-            });
+        string property = viewModel.PropertyAdapter.DisplayName;
+        return ToolTabHeaderHelper.ObserveElementLabel(viewModel.GetService<Element>())
+            .Select(label => string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty,
+                property, string.IsNullOrWhiteSpace(label) ? Strings.Element : label));
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -682,7 +676,8 @@ public sealed partial class PropertyEditorMenu : UserControl
         uniformEditorToggle!.IsVisible = model is IConfigureUniformEditor && !separated;
 
         PropertyEditorViewModel? own = model is not null ? RowEditor(model) : null;
-        bool supportsExpression = own != null && !separated && SupportsTextExpression(own);
+        // The components of a followed property do not separate the row's own property, which keeps its expression items.
+        bool supportsExpression = own != null && (!separated || own != model) && SupportsTextExpression(own);
         editExpressionItem!.IsVisible = supportsExpression;
         // Separation keeps an existing aggregate expression; let users remove it without discarding the tracks.
         removeExpressionItem!.IsVisible = supportsExpression || separated && own?.HasExpression.Value == true;

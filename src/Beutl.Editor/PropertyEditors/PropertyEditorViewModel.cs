@@ -94,10 +94,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             : Observable.ReturnThenNever(false);
 
         IObservable<bool> hasLink = property is IExpressionPropertyAdapter expressionProperty
-            ? expressionProperty.ObserveExpression
-                .Select(_ => PropertyLinks.IsLinked(property.GetEngineProperty()))
-                .StartWith(PropertyLinks.IsLinked(property.GetEngineProperty()))
-                .DistinctUntilChanged()
+            ? expressionProperty.ObserveExpression.Select(_ => PropertyLinks.IsLinked(property.GetEngineProperty()))
             : Observable.ReturnThenNever(false);
 
         HasLink = hasLink
@@ -565,6 +562,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     {
         if (!DefersCommit)
         {
+            // The history drops the cached frames of the element it changed, not those of the element whose row was used.
             LinkedFrom?.InvalidateFrameCache();
             this.GetRequiredService<HistoryManager>().Commit(name ?? CommandNames.EditProperty);
         }
@@ -679,6 +677,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         {
             this.GetService<IFrameCacheInvalidator>()?.Invalidate(element.Range);
         }
+
         LinkedFrom?.InvalidateFrameCache();
     }
 }
