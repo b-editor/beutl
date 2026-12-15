@@ -26,8 +26,8 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
-using Point = Avalonia.Point;
 using static Beutl.HeadlessUITests.PropertyLinkTestSupport;
+using Point = Avalonia.Point;
 
 namespace Beutl.HeadlessUITests;
 
