@@ -6,6 +6,7 @@ using Beutl.AgentToolkit.Tools;
 using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -62,16 +63,15 @@ public sealed class AgentHostTools(
 
             TimelineViewport? viewport = null;
             if (editor.FindToolTab<TimelineTabViewModel>(tab => tab.IsSelected.Value) is { } timeline
-                && timeline.ViewportWidth.Value is > 0 and < double.PositiveInfinity)
+                && timeline.ViewportView?.TryGetTarget(out TimelineTabView? view) == true
+                && view.ReadVisibleViewport(timeline) is { } visible
+                && timeline.Options.Value.Scale is > 0 and < float.PositiveInfinity)
             {
-                var options = timeline.Options.Value;
-                if (float.IsFinite(options.Scale) && options.Scale > 0 && float.IsFinite(options.Offset.X))
-                {
-                    viewport = new TimelineViewport(
-                        ((double)options.Offset.X).PixelToTime(options.Scale).ToSeconds(),
-                        (options.Offset.X + timeline.ViewportWidth.Value).PixelToTime(options.Scale).ToSeconds(),
-                        options.Scale);
-                }
+                float scale = timeline.Options.Value.Scale;
+                viewport = new TimelineViewport(
+                    visible.Offset.PixelToTime(scale).ToSeconds(),
+                    (visible.Offset + visible.Width).PixelToTime(scale).ToSeconds(),
+                    scale);
             }
 
             return new EditorContextResponse(scene.Id.Value,

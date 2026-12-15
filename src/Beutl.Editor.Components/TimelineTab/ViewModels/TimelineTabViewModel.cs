@@ -5,6 +5,7 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Models;
+using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Models;
 using Beutl.Editor.Services;
 using Beutl.Logging;
@@ -328,6 +329,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     public ReadOnlyReactivePropertySlim<double> PanelWidth { get; }
 
     internal ReactivePropertySlim<double> ViewportWidth { get; }
+
+    internal WeakReference<TimelineTabView>? ViewportView { get; set; }
 
     // The width of the layer header column, kept with the tab's state; the view writes it when a splitter drag ends.
     public const double DefaultHeaderWidth = 275;
