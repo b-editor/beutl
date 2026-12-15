@@ -37,7 +37,7 @@ Companion reference for `beutl-agent-motion-direction`. Use these tables as conc
 | Playful | 200 / 15 | ~14% | Playful/character promos only |
 | Default (bare `"SpringEasing"`) | 100 / 10 | ~16% | Playful/character promos only |
 
-To tune further (with `InitialVelocity` 0), the damping ratio `Damping / (2 * sqrt(Stiffness * Mass))` decides the bounce: 1 or more never overshoots, ~0.7 gives ~5%, ~0.5 gives ~16%.
+To tune further, keep `InitialVelocity` 0 and `Stiffness / Mass` at 75 or more, so the spring settles within the segment. The damping ratio `Damping / (2 * sqrt(Stiffness * Mass))` then decides the bounce: 1 or more never overshoots, ~0.7 gives ~5%, ~0.5 gives ~16%. A softer spring is still moving when the segment ends, so these figures do not hold for it.
 
 ### Spline and named presets
 
