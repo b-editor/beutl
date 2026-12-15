@@ -228,6 +228,14 @@ public sealed class SceneParameterEditorTests
             timeline.AttachInline(ElementAnimations.ReadMenu(untouchedClip).Single().Adapter, untouchedClip);
             Assert.That(timeline.Inlines, Has.Count.EqualTo(2));
 
+            // A document edit can replace the animation without changing the holder or closing the layer.
+            var replacementAnimation = new KeyFrameAnimation<float>();
+            replacementAnimation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 180 } });
+            untouched.FindParameterInputProperty(parameter)!.SetPropertyAnimation(replacementAnimation);
+            HeadlessTestHelpers.Settle();
+            Assert.That(timeline.Inlines.Single(item => item.Element.Model == untouchedClip).Property.Animation,
+                Is.SameAs(replacementAnimation));
+
             Guid parameterId = parameter.Id.Value;
             window.Content = settings;
             HeadlessTestHelpers.Render(3);
@@ -263,7 +271,7 @@ public sealed class SceneParameterEditorTests
             Assert.That(sourceEditor.HistoryManager.Undo(), Is.True);
             HeadlessTestHelpers.Settle();
             Assert.That(graph.Items.Single().Object, Is.SameAs(animation));
-            Assert.That(untouched.FindParameterInputProperty(parameter)?.GetKeyFrameAnimation(), Is.SameAs(otherAnimation));
+            Assert.That(untouched.FindParameterInputProperty(parameter)?.GetKeyFrameAnimation(), Is.SameAs(replacementAnimation));
             Assert.That(clip.KeyFrameMarkTimes.Value, Is.Not.Empty, "Undo restores the original track marks.");
             Assert.That(source.Parameters.Single().Id.Value, Is.EqualTo(parameterId));
             Assert.That(edited.FindParameterInputProperty(source.Parameters.Single())?.GetKeyFrameAnimation(), Is.SameAs(animation));

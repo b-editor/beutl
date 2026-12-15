@@ -136,8 +136,12 @@ public sealed class InlineAnimationLayerViewModel : IDisposable
     // timeline's lifetime, whether the inline layer came from the inspector or the clip menu.
     private void ObserveSceneParameter(IKeyFrameAnimation animation)
     {
-        if (animation.FindHierarchicalParent<SceneParameterAnimation>() is not { } holder
-            || holder.FindHierarchicalParent<SceneParameterOverride>() is not { } slot
+        // A replacement animation may be observed before it is attached to the stable input.
+        var owner = Property.GetEngineProperty()?.GetOwnerObject() as IHierarchical;
+        var holder = owner as SceneParameterAnimation
+                     ?? owner?.FindHierarchicalParent<SceneParameterAnimation>()
+                     ?? animation.FindHierarchicalParent<SceneParameterAnimation>();
+        if (holder?.FindHierarchicalParent<SceneParameterOverride>() is not { } slot
             || slot.FindHierarchicalParent<SceneDrawable>() is not { } placement
             || placement.TryGetReferencedScene() is not { } source)
             return;
