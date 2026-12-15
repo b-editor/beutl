@@ -400,11 +400,19 @@ internal sealed partial class NodeRecordingTransaction : IRenderResourceRecordin
         return false;
     }
 
-    public ImmutableArray<RenderFragmentReference> Commit()
+    public ImmutableArray<RenderFragmentReference> Commit(bool markCreatedFragmentsUndetermined = false)
     {
         VerifyActive();
         ImmutableArray<RecordedRenderFragmentEntry> fragments = [.. Fragments];
         ValidateRecordedInvariants();
+        if (markCreatedFragmentsUndetermined)
+        {
+            // Handed inputs are not accounted for by the node's child stamp. Mark only the work recorded in this
+            // transaction, including intermediate fragments. Publishing a borrowed input does not change its origin.
+            foreach (RecordedRenderFragmentEntry entry in fragments)
+                entry.Reference.MarkUndetermined();
+        }
+
         var commit = new NodeRecordingCommit(
             fragments,
             [.. Publications],
