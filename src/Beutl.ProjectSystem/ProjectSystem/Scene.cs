@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System.Collections;
+using System.Collections.Immutable;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
@@ -333,6 +334,26 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
                 }
 
                 affectedRange.Add(item.Range);
+            }
+        }
+
+        // A transition draws the elements at a boundary past their own ranges, so a clip that arrives at or leaves a
+        // boundary changes the frames of the transition there too, as moving it does.
+        IList? changed = e.Action switch
+        {
+            NotifyCollectionChangedAction.Add => e.NewItems,
+            NotifyCollectionChangedAction.Remove => e.OldItems,
+            _ => null,
+        };
+        if (changed != null && HasTransitions)
+        {
+            var regions = new HashSet<TimeRange>(affectedRange);
+            foreach (Element item in changed.OfType<Element>())
+            {
+                foreach (TimeRange region in ElementTransitions.GetRegionsNear(this, item.Range, item.ZIndex.Value))
+                {
+                    if (regions.Add(region)) affectedRange.Add(region);
+                }
             }
         }
 

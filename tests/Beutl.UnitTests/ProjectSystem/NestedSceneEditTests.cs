@@ -2,6 +2,7 @@
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
@@ -140,6 +141,37 @@ public class NestedSceneEditTests
         shape.Width.Value = 20;
 
         Assert.That(edits, Is.Empty);
+    }
+
+    // An audio visualizer keeps its samples while its sound's resource keeps its version. An edit of the scene that a
+    // SceneSound plays changes nothing of the sound itself, so its resource moves its version with the scene (#5322).
+    [Test]
+    public void AVisualizerOfASceneReadsTheSceneAgainAfterAnEdit()
+    {
+        var inner = new Scene(64, 48, "inner");
+        var sound = new CountingSound();
+        AddElement(inner, sound, start: 0, length: 10);
+        var outer = new Scene(64, 48, "outer");
+        var visualizer = new AudioWaveformDrawable
+        {
+            Source = { Value = new SceneSound { ReferencedScene = { Expression = SceneReferenceTestHelper.Create(outer, inner) } } },
+        };
+        AddElement(outer, visualizer, start: 0, length: 10);
+        using var compositor = new SceneCompositor(outer, TestFonts.RenderServices) { DisableResourceShare = true };
+        compositor.EvaluateGraphics(Seconds(1));
+
+        CountingSound.Processed = 0;
+        compositor.EvaluateGraphics(Seconds(1));
+        int unchanged = CountingSound.Processed;
+
+        sound.Gain.Value = 50;
+        compositor.EvaluateGraphics(Seconds(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(unchanged, Is.Zero, "An unchanged scene is not read again.");
+            Assert.That(CountingSound.Processed, Is.GreaterThan(0));
+        });
     }
 
     // As when a resource is finalized: its compositor still hears the nested scene, which stays open.
