@@ -424,6 +424,12 @@ Czy chcesz uruchomić aplikację ponownie?</value>
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>Ustawiono wyrażenie</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>Połączono z „{0}” elementu „{1}”</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>Połączona właściwość nie jest dostępna w tej scenie</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Dostępne są aktualizacje pakietów.</value>
   </data>

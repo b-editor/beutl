@@ -2,6 +2,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
 using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
@@ -107,11 +108,21 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         {
             case PropertyEditorSurface.Panel when control is PropertyEditor editor:
                 editor.MenuContent = new PropertyEditorMenu();
-                if (context is PropertyEditorViewModel viewModel
-                    && viewModel.GetService<IPropertyLinkSelection>() is { } linkSelection)
+                if (context is PropertyEditorViewModel { LinkedFrom: null } viewModel)
                 {
-                    control = new PropertyLinkSelectionRow(editor, viewModel, linkSelection);
+                    IPropertyLinkSelection? linkSelection = viewModel.GetService<IPropertyLinkSelection>();
+                    if (linkSelection is not null
+                        || viewModel.PropertyAdapter.GetEngineProperty() is IExpressionProperty { IsReference: false })
+                    {
+                        control = new PropertyLinkRow(editor, viewModel, linkSelection);
+                    }
                 }
+                break;
+            case PropertyEditorSurface.Panel when context is PropertyEditorViewModel { LinkedFrom: null } expressionModel
+                && expressionModel.PropertyAdapter.GetEngineProperty() is IExpressionProperty { IsReference: false }
+                && control.GetLogicalDescendants().OfType<PropertyEditorMenu>().Any():
+                control = new PropertyLinkRow(
+                    control, expressionModel, expressionModel.GetService<IPropertyLinkSelection>());
                 break;
             case PropertyEditorSurface.Node:
                 control.Margin -= new Thickness(control is PropertyEditor ? 4 : 8, 0);

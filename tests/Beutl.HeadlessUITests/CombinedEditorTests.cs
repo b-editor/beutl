@@ -1243,7 +1243,8 @@ public sealed class CombinedEditorTests
             Assert.That(window.GetVisualDescendants().OfType<Vector2Editor<float>>().Single().IsEffectivelyVisible, Is.False);
             Assert.That(window.GetVisualDescendants().OfType<NumberEditor<float>>().Select(row => row.Header),
                 Is.EqualTo(new[] { "X", "Y" }));
-            Assert.That(window.GetVisualDescendants().OfType<Border>().Count(border => border.Child is NumberEditor<float>), Is.EqualTo(2));
+            Assert.That(window.GetVisualDescendants().OfType<Border>()
+                .Count(border => border.Child is PropertyLinkRow { Editor: NumberEditor<float> }), Is.EqualTo(2));
             Assert.That(window.GetVisualDescendants().OfType<TextBlock>()
                 .Any(text => text.Text == combined.Header && text.IsEffectivelyVisible), Is.False);
             Assert.That(window.GetVisualDescendants().OfType<TreeLineDecorator>().Single().IndentLevel, Is.Zero);

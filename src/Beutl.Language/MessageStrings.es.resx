@@ -424,6 +424,12 @@ Podrás seguir editando cuando termine.</value>
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>La expresión está establecida</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>Vinculado a «{0}» de «{1}»</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>La propiedad vinculada no está disponible en esta escena</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Hay actualizaciones de paquetes disponibles.</value>
   </data>

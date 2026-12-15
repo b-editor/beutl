@@ -42,10 +42,11 @@ public sealed partial class PropertyEditorMenu
         return [.. model.EditedProperties.Select(adapter => adapter.GetEngineProperty()).OfType<IProperty>()];
     }
 
-    private void SubscribeMarkers(PropertyEditorViewModel? model)
+    private void SubscribeMarkers(PropertyEditorViewModel? dataContextModel)
     {
         _markerSubscription?.Dispose();
         _markerSubscription = null;
+        PropertyEditorViewModel? model = dataContextModel is not null ? RowEditor(dataContextModel) : null;
         if (model is null || MarkedElement(model) is not { } element
             || MarkedProperties(model) is not { Length: > 0 } properties)
         {
@@ -120,7 +121,7 @@ public sealed partial class PropertyEditorMenu
                 watched.Clear();
             }
         });
-        model.Own(_markerSubscription);
+        dataContextModel!.Own(_markerSubscription);
     }
 
     private void ShowMarkers(ElementMarker[] markers)
@@ -164,7 +165,7 @@ public sealed partial class PropertyEditorMenu
         }
 
         _markerItems.Clear();
-        var model = DataContext as PropertyEditorViewModel;
+        PropertyEditorViewModel? model = DataContext is PropertyEditorViewModel dataModel ? RowEditor(dataModel) : null;
         Element? element = model is not null ? MarkedElement(model) : null;
         bool available = element is not null && MarkedProperties(model!).Length > 0;
         markerSeparator.IsVisible = available;
@@ -193,7 +194,9 @@ public sealed partial class PropertyEditorMenu
 
     private void AddMarker_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PropertyEditorViewModel { CanEditProperty.Value: true } model
+        if (DataContext is not PropertyEditorViewModel dataModel) return;
+        PropertyEditorViewModel model = RowEditor(dataModel);
+        if (model is not { CanEditProperty.Value: true }
             || MarkedElement(model) is not { } element
             || MarkedProperties(model) is not [var property, ..]
             || model.GetService<HistoryManager>() is not { } history
@@ -209,8 +212,10 @@ public sealed partial class PropertyEditorMenu
 
     private void ShowMarkerEditor(PropertyEditorViewModel model, Element element, ElementMarker marker)
     {
-        if (model.IsDisposed || !ReferenceEquals(DataContext, model) || !this.IsAttachedToVisualTree()
-            || !element.Markers.Contains(marker) || model.GetService<HistoryManager>() is not { } history)
+        if (model.IsDisposed || DataContext is not PropertyEditorViewModel dataModel
+            || !ReferenceEquals(RowEditor(dataModel), model)
+            || !this.IsAttachedToVisualTree() || !element.Markers.Contains(marker)
+            || model.GetService<HistoryManager>() is not { } history)
         {
             return;
         }

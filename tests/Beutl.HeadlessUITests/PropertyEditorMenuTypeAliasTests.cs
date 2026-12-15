@@ -1,6 +1,6 @@
 ﻿using System.Numerics;
 using Beutl.Collections;
-using Beutl.Editor.Components.PropertyEditors;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Graphics.Effects;
 using Beutl.Media;
 

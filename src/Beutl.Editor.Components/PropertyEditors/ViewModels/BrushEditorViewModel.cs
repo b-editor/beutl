@@ -8,6 +8,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -45,7 +46,7 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
             hasLastBrush = true;
             _revoker?.Dispose();
             _revoker = null;
-            (AvaloniaBrush.Value, _revoker, _update) = v.ToAvaBrushSync(CurrentTime, fonts, ExtensionGuard.FindService<DecoderRegistry>(this));
+            (AvaloniaBrush.Value, _revoker, _update) = v.ToAvaBrushSync(ObservePreviewTime(v), fonts, ExtensionGuard.FindService<DecoderRegistry>(this));
             ShowInSwatch(v);
         }).DisposeWith(Disposables);
 
@@ -90,6 +91,19 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
         (IsFallback, ActualTypeName, FallbackMessage) = FallbackEditorHelper.ObserveFallbackInfo(Value, Disposables);
 
         (IsPresenter, CurrentTargetName) = PresenterEditorHelper.ObservePresenter<Brush>(Value, Disposables);
+    }
+
+    // The playhead, again at each edit of the color that a solid brush's color follows, as the brush raises none then.
+    private IObservable<MediaTime> ObservePreviewTime(Brush? brush)
+    {
+        if (brush is not SolidColorBrush solid) return CurrentTime;
+
+        IObservable<int> followedEdits = PropertyLinks.ObserveEdited(solid.Color)
+            .Select(edited => edited is null || ReferenceEquals(edited, solid.Color)
+                ? Observable.ReturnThenNever(0)
+                : Observable.FromEventPattern(h => edited.Edited += h, h => edited.Edited -= h).Select(_ => 0).StartWith(0))
+            .Switch();
+        return CurrentTime.CombineLatest(followedEdits, (time, _) => time);
     }
 
     // Everything but a gradient looks the same as what it edits.
@@ -253,13 +267,21 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
 
     public void SetColor(Color oldValue, Color newValue)
     {
-        if (!IsElementEditable) return;
-        if (Value.Value is SolidColorBrush solid)
-        {
-            solid.Color.Value = newValue;
-            Commit();
-        }
+        if (FindEditedColor() is not { } color) return;
+
+        color.Value = newValue;
+        Commit();
     }
+
+    // The color the swatch edits: the brush's own, or the one at the end of its links, as the color's own row edits. Null
+    // while the links end nowhere or what they lead to is locked.
+    internal IProperty<Color>? FindEditedColor()
+        => IsElementEditable
+           && Value.Value is SolidColorBrush solid
+           && PropertyLinks.FindEdited(solid.Color) is IProperty<Color> color
+           && ElementEditability.IsEditable((color.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true))
+            ? color
+            : null;
 
     public void InsertGradientStop(int index, GradientStop item)
         => GradientStopEdits.Insert(this, (Value.Value as GradientBrush)?.GradientStops, index, item);

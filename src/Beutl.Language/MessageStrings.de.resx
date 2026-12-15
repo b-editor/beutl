@@ -424,6 +424,12 @@ Möchten Sie die Anwendung neu starten?</value>
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>Ausdruck ist gesetzt</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>Verknüpft mit „{0}“ von „{1}“</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>Die verknüpfte Eigenschaft ist in dieser Szene nicht verfügbar</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Paket-Updates sind verfügbar.</value>
   </data>
