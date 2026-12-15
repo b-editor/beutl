@@ -13,7 +13,7 @@ Find out which parts the user wants to keep: the cuts and rhythm, the layout, th
 
 If nothing was said, keep structure, timing, and motion, use placeholders that are easy to replace, and say which ones they are. The user decides how close the rebuild is and what is replaced.
 
-The tools need an absolute path to a local file. `probe_media(paths: [...])` reports each file's frame size, frame rate numerator and denominator, duration, and audio stream (null when none). GIFs work with the same tools, but their frame times are whole hundredths of a second, so take the times and cuts from the GIF itself. Their dithering can lower `structuralSimilarity` and widen the foreground bounds even when the pictures match, so judge them from the sheet.
+The tools need an absolute path to a local file. `probe_media(paths: [...])` reports each file's frame size, frame rate numerator and denominator, duration, and audio stream (null when none). GIFs work with the same tools, but their frame times are whole hundredths of a second, so take the times and cuts from the GIF itself. The reported frame rate is an average: when a GIF's frame delays vary, such as a long hold at the end, the tools can skip short frames and miss cuts. Convert such a GIF to a constant-rate video that keeps its shortest frames and use that as the reference, or tell the user that the cut list may be incomplete. GIF dithering can lower `structuralSimilarity` and widen the foreground bounds even when the pictures match, so judge GIFs from the sheet.
 
 ## 2. Take the reference apart
 
