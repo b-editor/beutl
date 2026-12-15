@@ -78,6 +78,17 @@ public sealed class GoldenImageTests
         Assert.That(exception.Message, Does.Contain("5x2"));
     }
 
+    [TestCase(1.5f)]
+    [TestCase(float.NaN)]
+    public void UpdateModeRejectsAPictureWithUnusableValues(float value)
+    {
+        LinearImage valid = LinearImage.Filled(8, 8, 1f, 0.5f, 0f);
+        LinearImage invalid = LinearImage.Filled(8, 8, 0.5f, value, 0.5f);
+
+        Assert.That(() => GoldenImage.EnsureNotClipped("valid", valid), Throws.Nothing);
+        Assert.That(() => GoldenImage.EnsureNotClipped("invalid", invalid), Throws.InvalidOperationException);
+    }
+
     [Test]
     public void SavingAndLoadingReturnsTheValuesWithinOneEightBitStep()
     {

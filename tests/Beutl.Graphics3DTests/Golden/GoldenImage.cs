@@ -297,7 +297,8 @@ internal static class GoldenImage
         int clipped = 0;
         for (int i = 0; i < image.Pixels.Length; i += 4)
         {
-            if (image.Pixels[i] > 1f || image.Pixels[i + 1] > 1f || image.Pixels[i + 2] > 1f)
+            // Negated so that NaN counts too: it would be saved as black.
+            if (!(image.Pixels[i] <= 1f && image.Pixels[i + 1] <= 1f && image.Pixels[i + 2] <= 1f))
                 clipped++;
         }
 
