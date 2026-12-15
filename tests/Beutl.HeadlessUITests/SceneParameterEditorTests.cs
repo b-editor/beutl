@@ -107,15 +107,26 @@ public sealed class SceneParameterEditorTests
             var placementPanel = view.GetVisualDescendants().OfType<SceneParametersPanel>().Single();
             NumberEditor<float> inline = placementPanel.GetVisualDescendants().OfType<NumberEditor<float>>().Single();
             var expander = placementPanel.FindControl<ToggleButton>("expandToggle")!;
+            var chevron = expander.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
+                .Single(item => item.Name == "PART_ExpandCollapseChevron");
+            var heading = (Avalonia.Controls.TextBlock)expander.Content!;
+            Assert.That(chevron.TranslatePoint(default, expander)!.Value.X, Is.GreaterThan(expander.Bounds.Width / 2));
+            Assert.That(heading.TranslatePoint(default, expander)!.Value.X, Is.LessThan(expander.Bounds.Width / 2));
             var nestedContent = placementPanel.FindControl<Panel>("content")!;
             var treeLine = nestedContent.GetVisualDescendants().OfType<TreeLineDecorator>().Single();
             Assert.That(expander.IsChecked, Is.True);
             Assert.That(treeLine.IsEffectivelyVisible, Is.True);
-            HeadlessTestHelpers.Click(expander);
+            HeadlessTestHelpers.Click(chevron);
             await HeadlessTestHelpers.WaitUntilAsync(() => !inline.IsEffectivelyVisible);
             Assert.That(treeLine.IsEffectivelyVisible, Is.False);
-            HeadlessCapture.SaveIfRequested(view, nameof(SceneParameterEditorTests), "placement-collapsed");
-            HeadlessTestHelpers.Click(expander);
+            if (HeadlessCapture.IsRequested)
+            {
+                // The content closes before the standard chevron rotation finishes.
+                await Task.Delay(200);
+                HeadlessTestHelpers.Render(3);
+                HeadlessCapture.SaveIfRequested(view, nameof(SceneParameterEditorTests), "placement-collapsed");
+            }
+            HeadlessTestHelpers.Click(chevron);
             await HeadlessTestHelpers.WaitUntilAsync(() => inline.IsEffectivelyVisible);
             Assert.That(treeLine.IsEffectivelyVisible, Is.True);
             Assert.That(treeLine.Bounds.X, Is.LessThan(inline.TranslatePoint(default, nestedContent)!.Value.X));
