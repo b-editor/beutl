@@ -126,10 +126,6 @@ public sealed partial class MetadataCallbackPurityAnalyzer
                 : RunsAsMade(made, GetDisposeMethod(context, made, asynchronous) ?? dispose);
             FollowCall(context, runs, scope, "method", depth, walked, report);
 
-            // An await using awaits what DisposeAsync hands back, with no await written anywhere.
-            if (asynchronous)
-                ReportImplicitAwait(context, model, runs.ReturnType, scope, "an await using", report);
-
             if (made is null)
             {
                 bool throughInterface =
@@ -151,6 +147,17 @@ public sealed partial class MetadataCallbackPurityAnalyzer
 
         if (resource is not null)
             Follow(model.GetTypeInfo(resource, context.CancellationToken).Type, resource);
+
+        if (asynchronous)
+        {
+            AwaitExpressionInfo info = scope switch
+            {
+                UsingStatementSyntax statement => model.GetAwaitExpressionInfo(statement),
+                LocalDeclarationStatementSyntax local => model.GetAwaitExpressionInfo(local),
+                _ => default,
+            };
+            ReportImplicitAwait(context, info, scope, "an await using", report);
+        }
     }
 
     /// <summary>The disposal the compiler runs on a resource of <paramref name="type"/>.</summary>
@@ -492,17 +499,17 @@ public sealed partial class MetadataCallbackPurityAnalyzer
             && !SymbolEqualityComparer.Default.Equals(unsealed, enumerator)
                 ? unsealed
                 : null;
-        IMethodSymbol? advance = Follow(
+        Follow(
             advanced, exactEnumerator, iteration.MoveNextMethod, dispatch: narrowedEnumerator);
         Follow(advanced, exactEnumerator, iteration.CurrentProperty?.GetMethod, "property", narrowedEnumerator);
-        IMethodSymbol? disposal = Follow(
+        Follow(
             advanced, exactEnumerator, iteration.DisposeMethod, dispatch: narrowedEnumerator);
 
         // An await foreach awaits what MoveNextAsync and DisposeAsync hand back, with no await written.
         if (iteration.IsAsynchronous)
         {
-            ReportImplicitAwait(context, model, advance?.ReturnType, loop, "an await foreach", report);
-            ReportImplicitAwait(context, model, disposal?.ReturnType, loop, "an await foreach", report);
+            ReportImplicitAwait(context, iteration.MoveNextAwaitableInfo, loop, "an await foreach", report);
+            ReportImplicitAwait(context, iteration.DisposeAwaitableInfo, loop, "an await foreach", report);
         }
     }
 
