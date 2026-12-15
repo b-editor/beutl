@@ -55,26 +55,28 @@ public sealed partial class TimelineEditTools
             IEditingSession session = sessions.RequireSession();
             MediaTime minimum = MediaTime.FromSeconds(minimumMilliseconds / 1000);
             MediaTime padding = MediaTime.FromSeconds(paddingMilliseconds / 1000);
-            var observed = new HashSet<Scene>();
-            int edited = 0;
+            SceneAnalysisGuard? guard = null;
             try
             {
                 var initial = session.ReadOnSession(() =>
                 {
                     Scene scene = RequireSceneRoot(session);
-                    var (targets, locked) = SelectSilenceTargets(scene, elementIds, layers, includeLinked);
-                    ObserveScene(scene);
+                    var (targets, locked) = SelectAnalysisTargets(scene, elementIds, layers, includeLinked,
+                        SilenceWaveform.HasAnalyzableAudio);
+                    var analysisGuard = new SceneAnalysisGuard(session, scene, "split_on_silence", "silence analysis");
+                    guard = analysisGuard;
                     var history = session.History;
-                    return (Scene: scene, History: history, Version: history.ChangeVersion, Targets: targets, Locked: locked);
+                    return (Scene: scene, History: history, Targets: targets, Locked: locked, Guard: analysisGuard);
                 });
 
                 var analyzed = new List<(Element Element, IReadOnlyList<TimeRange> LocalRanges)>();
                 foreach (Element element in initial.Targets)
                 {
+                    SceneAnalysisGuard analysisGuard = initial.Guard;
                     var ranges = await session.ReadOnSession(() =>
                     {
-                        CheckAnalysisIsCurrent(initial.Scene);
-                        return Analyze(element, initial.Scene);
+                        analysisGuard.Check(initial.Scene);
+                        return Analyze(element, initial.Scene, analysisGuard);
                     }).ConfigureAwait(false);
                     if (ranges.Count > 0) analyzed.Add((element, ranges));
                 }
@@ -83,7 +85,7 @@ public sealed partial class TimelineEditTools
                 var (requests, preparation) = session.ReadOnSession(() =>
                 {
                     Scene scene = RequireSceneRoot(session);
-                    CheckAnalysisIsCurrent(scene);
+                    initial.Guard.Check(scene);
                     SilenceSplitRequest[] requests = analyzed.Select(item =>
                             new SilenceSplitRequest(item.Element, SilenceSplitService.Plan(scene, item.Element, item.LocalRanges)))
                         .Where(request => request.Ranges.Count > 0).ToArray();
@@ -93,12 +95,12 @@ public sealed partial class TimelineEditTools
 
                 return await ApplyTimelineAsync(session, CommandNames.AutoSplitBySilence, (scene, _) =>
                 {
-                    CheckAnalysisIsCurrent(scene);
+                    initial.Guard.Check(scene);
                     HashSet<Element> originals = [.. scene.Children];
                     IReadOnlyList<SilenceSplitRequest> applied;
                     if (prepared != null)
                     {
-                        if (!prepared.MatchesSceneSettings(scene)) throw StaleAnalysis();
+                        if (!prepared.MatchesSceneSettings(scene)) initial.Guard.ThrowStale();
                         prepared.Publish(scene);
                         applied = prepared.Applied;
                     }
@@ -114,23 +116,13 @@ public sealed partial class TimelineEditTools
                     string[] created = ElementIds(scene.Children.Where(element => !originals.Contains(element)));
                     return new TimelineEditResponse(applied.Count > 0, created, initial.Locked) { RemovedRanges = removed };
                 }, cancellationToken).ConfigureAwait(false);
-
-                void CheckAnalysisIsCurrent(Scene scene)
-                {
-                    if (!ReferenceEquals(scene, initial.Scene) || !ReferenceEquals(session.Root, scene)
-                        || !ReferenceEquals(session.History, initial.History) || initial.History.ChangeVersion != initial.Version
-                        || Volatile.Read(ref edited) != 0)
-                    {
-                        throw StaleAnalysis();
-                    }
-                }
             }
             finally
             {
-                foreach (Scene scene in observed) scene.Edited -= OnEdited;
+                guard?.Dispose();
             }
 
-            async Task<IReadOnlyList<TimeRange>> Analyze(Element element, Scene scene)
+            async Task<IReadOnlyList<TimeRange>> Analyze(Element element, Scene scene, SceneAnalysisGuard analysisGuard)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 TimeRange range = element.Range;
@@ -141,10 +133,10 @@ public sealed partial class TimelineEditTools
                 try
                 {
                     await foreach (WaveformChunk chunk in SilenceWaveform.GetChunksAsync(session.Fonts, scene, element, count,
-                        cancellationToken, ObserveScene, decoders,
+                        cancellationToken, analysisGuard.Observe, decoders,
                         invokeOnOwner: session.Source == EditingSessionSource.File ? session.Invoke : null).ConfigureAwait(false))
                     {
-                        if (Volatile.Read(ref edited) != 0) throw StaleAnalysis();
+                        analysisGuard.ThrowIfEdited();
                         chunks[chunk.Index] = chunk;
                     }
                 }
@@ -154,21 +146,10 @@ public sealed partial class TimelineEditTools
                 }
                 return SilenceDetector.Detect(chunks, range.Duration, thresholdDb, minimum, padding);
             }
-
-            void ObserveScene(Scene scene)
-            {
-                if (observed.Add(scene)) scene.Edited += OnEdited;
-            }
-
-            void OnEdited(object? sender, EventArgs args) => Volatile.Write(ref edited, 1);
-
-            static ReconcileException StaleAnalysis()
-                => new(new ToolError(ErrorCode.StaleHandle, "The scene changed during silence analysis.",
-                    Hint: "Retry split_on_silence on the current scene."));
         });
 
-    private static (Element[] Targets, string[]? Locked) SelectSilenceTargets(
-        Scene scene, string[]? elementIds, int[]? layers, bool includeLinked)
+    private static (Element[] Targets, string[]? Locked) SelectAnalysisTargets(
+        Scene scene, string[]? elementIds, int[]? layers, bool includeLinked, Func<Element, bool> canAnalyze)
     {
         var byId = scene.Children.ToLookup(element => element.Id.Value);
         IEnumerable<Element> candidates;
@@ -180,7 +161,7 @@ public sealed partial class TimelineEditTools
         {
             var selectedLayers = layers!.ToHashSet();
             candidates = scene.Children.Where(element => selectedLayers.Contains(element.ZIndex.Value)
-                && SilenceWaveform.HasAnalyzableAudio(element))
+                && canAnalyze(element))
                 .OrderBy(element => element.Start.Value).ThenBy(element => element.ZIndex.Value)
                 .Select(element => RequireElement(byId[element.Id.Value], element.Id.Value));
         }
@@ -195,7 +176,7 @@ public sealed partial class TimelineEditTools
                 locked.Add(element);
                 continue;
             }
-            if (!SilenceWaveform.HasAnalyzableAudio(element)) continue;
+            if (!canAnalyze(element)) continue;
 
             if (includeLinked && scene.FindGroup(element.Id.Value) is { } linked)
             {
