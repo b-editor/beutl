@@ -196,24 +196,20 @@ public sealed class EnvironmentLightingTests
                     Material = { Value = Dielectric(Colors.White, 1f) },
                 });
 
-                for (int x = -1; x <= 1; x++)
+                // Every axis leads once, so that each cube face is also read away from its center. The lengths differ
+                // because SwiftShader picks a wrong face exactly at a cube corner.
+                foreach (Vector3 scale in (Vector3[])[new(1f, 0.8f, 0.6f), new(0.6f, 1f, 0.8f), new(0.8f, 0.6f, 1f)])
                 {
-                    for (int y = -1; y <= 1; y++)
+                    for (int corner = 0; corner < 8; corner++)
                     {
-                        for (int z = -1; z <= 1; z++)
-                        {
-                            if (x == 0 && y == 0 && z == 0)
-                                continue;
-
-                            // Unequal lengths, because SwiftShader picks a wrong face exactly at a cube corner.
-                            Vector3 normal = Vector3.Normalize(new Vector3(x, y * 0.8f, z * 0.6f));
-                            Look(scene.Camera, normal);
-                            Vector4 actual = scene.Render().Center;
-                            // 4% is reflected instead of scattered.
-                            Vector3 expected = IntegrateDiffuse(normal) * 0.96f;
-                            Assert.That(Vector3.Distance(new Vector3(actual.X, actual.Y, actual.Z), expected),
-                                Is.LessThan(0.035f), $"normal {normal}: expected {expected}, got {actual}");
-                        }
+                        Vector3 normal = Vector3.Normalize(scale * new Vector3(
+                            (corner & 1) == 0 ? 1 : -1, (corner & 2) == 0 ? 1 : -1, (corner & 4) == 0 ? 1 : -1));
+                        Look(scene.Camera, normal);
+                        Vector4 actual = scene.Render().Center;
+                        // 4% is reflected instead of scattered.
+                        Vector3 expected = IntegrateDiffuse(normal) * 0.96f;
+                        Assert.That(Vector3.Distance(new Vector3(actual.X, actual.Y, actual.Z), expected),
+                            Is.LessThan(0.01f), $"normal {normal}: expected {expected}, got {actual}");
                     }
                 }
             });
