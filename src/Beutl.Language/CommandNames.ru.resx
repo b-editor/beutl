@@ -200,6 +200,15 @@
   <data name="EditProperty" xml:space="preserve">
     <value>Изменить свойство</value>
   </data>
+  <data name="CreateSceneInput" xml:space="preserve">
+    <value>Создать вход сцены</value>
+  </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Связать с входом сцены</value>
+  </data>
+  <data name="UnlinkSceneInput" xml:space="preserve">
+    <value>Разорвать связь с входом сцены</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Применить шаблон</value>
   </data>
