@@ -108,9 +108,10 @@ public sealed partial class TimelineEditTools
                 {
                     windowEnd = clipRange.End;
                 }
-                if (windowStart >= windowEnd || !clipRange.Intersects(new TimeRange(windowStart, windowEnd - windowStart)))
+                // Without a length, a window that starts past the clip has no positive duration.
+                if (windowStart >= windowEnd || !clipRange.Intersects(TimeRange.FromRange(windowStart, windowEnd)))
                     throw ReconcileException.Rejected("The window does not overlap the clip.", nameof(startSeconds));
-                var window = new TimeRange(windowStart, windowEnd - windowStart);
+                TimeRange window = TimeRange.FromRange(windowStart, windowEnd);
                 MediaTime sceneStart = scene.Start.Value;
                 var service = new CutDetectionService(session.History, configuration.EditorConfig, decoders);
                 Task<CutDetectionResult> task = service.AnalyzeAsync(scene, element, cancellationToken, window: window);
@@ -131,7 +132,7 @@ public sealed partial class TimelineEditTools
         });
 
     [McpServerTool(Name = "split_on_cuts")]
-    [Description("Analyzes clips with video and splits them at detected shot changes in one undo step using the editor's cut detection. Returns the new element IDs and any locked clips skipped. Gradual dissolves and cuts between shots with a similar brightness distribution can be missed. With includeLinked enabled, each selected clip's cuts also split its linked group members, including on other layers; a locked group member blocks that group. With no detected cuts, returns changed: false.")]
+    [Description("Analyzes clips with video and splits them at detected shot changes in one undo step using the editor's cut detection. Returns the new element IDs and any locked clips skipped. Gradual dissolves and cuts between shots with a similar brightness distribution can be missed. With includeLinked enabled, the first eligible clip in each linked group supplies the cuts for the whole group; a locked group member blocks that group. With no detected cuts, returns changed: false.")]
     public ValueTask<ToolResult<TimelineEditResponse>> SplitOnCuts(
         [Description("Element IDs from read_document_summary. Supply either elementIds or layers.")]
         string[]? elementIds = null,
@@ -141,7 +142,7 @@ public sealed partial class TimelineEditTools
         double threshold = 0.3,
         [Description("Minimum time between two cuts in seconds; the stronger one wins. More than 0, up to 3600. Defaults to 0.5.")]
         double minIntervalSeconds = 0.5,
-        [Description("Apply each clip's cuts to its linked group, including on other layers. A locked group member blocks that group.")]
+        [Description("Apply the first eligible clip's cuts to its linked group, including on other layers. A locked group member blocks that group.")]
         bool includeLinked = true,
         CancellationToken cancellationToken = default)
         => ExecuteAsync(async () =>
