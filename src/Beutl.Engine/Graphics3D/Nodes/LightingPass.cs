@@ -653,7 +653,10 @@ public sealed class LightingPass : GraphicsNode3D
                 vec3 F = F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - NdotV, 0.0, 1.0), 5.0);
                 vec3 diffuse = (1.0 - F) * (1.0 - metallic) * irradiance.rgb * albedo;
                 vec2 brdf = environmentBrdf(roughness, NdotV);
-                vec3 specular = reflected * (F0 * brdf.x + brdf.y);
+                // The single-scattering term loses the light that bounces between microfacets, which turns rough
+                // metal dark. Put it back, tinted by F0 for the extra bounces.
+                vec3 multipleScattering = 1.0 + F0 * (1.0 / max(brdf.x + brdf.y, 0.05) - 1.0);
+                vec3 specular = reflected * (F0 * brdf.x + brdf.y) * multipleScattering;
                 ambient = ((diffuse + specular) * camera.environmentIntensity
                     + camera.ambientColor * albedo * (1.0 - irradiance.a)) * ao;
             }

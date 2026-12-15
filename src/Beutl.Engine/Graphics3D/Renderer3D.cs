@@ -29,7 +29,6 @@ internal sealed class Renderer3D : IRenderer3D
 
     private ViewportResources? _viewport;
     private ShadowManager? _shadowManager;
-    private int _retiredEnvironmentCaptureCount;
 
     private bool _hasRenderedDepth;
     private bool _hasResolvedDepth;
@@ -54,8 +53,7 @@ internal sealed class Renderer3D : IRenderer3D
     internal Exception? LastSampleAllocationFailure { get; private set; }
     internal bool HasSkyboxTarget => _viewport?.HasSkyboxTarget == true;
     internal bool HasEnvironmentTarget => _viewport?.HasEnvironmentTarget == true;
-    internal int EnvironmentCaptureCount => _retiredEnvironmentCaptureCount
-        + (_viewport?.EnvironmentCaptureCount ?? 0);
+    internal int EnvironmentCaptureCount => _viewport?.EnvironmentCaptureCount ?? 0;
 
     /// <summary>
     /// Device px per logical unit. Hit-test entry points multiply logical coordinates by this.
@@ -164,7 +162,6 @@ internal sealed class Renderer3D : IRenderer3D
 
         if (releaseExistingFirst && _viewport is { } existingViewport)
         {
-            _retiredEnvironmentCaptureCount += existingViewport.EnvironmentCaptureCount;
             _viewport = null;
             _hasRenderedDepth = false;
             _hasResolvedDepth = false;
@@ -231,8 +228,6 @@ internal sealed class Renderer3D : IRenderer3D
         _hasGizmoOverlay = false;
         _pendingDepthResolveFallback = null;
 
-        if (oldViewport is not null)
-            _retiredEnvironmentCaptureCount += oldViewport.EnvironmentCaptureCount;
         RenderNode3D.DisposeResources([oldViewport, oldShadows]);
     }
 

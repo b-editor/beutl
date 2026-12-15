@@ -81,7 +81,7 @@ public sealed class EnvironmentLightingTests
                 {
                     Look(scene.Camera, direction);
                     Vector4 actual = scene.Render().Center;
-                    Vector4 expectedLinear = expected.ToLinear() * 0.978f;
+                    Vector4 expectedLinear = expected.ToLinear();
                     Assert.That(Vector3.Distance(new Vector3(actual.X, actual.Y, actual.Z),
                         new Vector3(expectedLinear.X, expectedLinear.Y, expectedLinear.Z)),
                         Is.LessThan(0.06f),
@@ -155,7 +155,7 @@ public sealed class EnvironmentLightingTests
                         coveredFaces.Add(face);
 
                         SKColor block = BlockColor(column, row);
-                        Vector4 expected = Color.FromRgb(block.Red, block.Green, block.Blue).ToLinear() * 0.978f;
+                        Vector4 expected = Color.FromRgb(block.Red, block.Green, block.Blue).ToLinear();
 
                         Look(scene.Camera, world);
                         Vector4 actual = scene.Render().Center;
@@ -171,11 +171,15 @@ public sealed class EnvironmentLightingTests
         });
     }
 
+    // Reflections pass through the face matrices twice, once for the capture and once for the filtered maps, so a wrong
+    // matrix can cancel out there. Diffuse light mixes all faces and does not.
     [Test]
-    public void DiffuseIrradianceComesFromTheMatchingWorldDirection()
+    public void DiffuseLight_MatchesAnIntegralOverTheEnvironment()
     {
         GpuTestEnvironment.EnsureAvailable();
-        WithImage(96, 48, (x, _) => x >= 36 && x < 60 ? SKColors.Red : SKColors.Black, image =>
+        WithImage(OffCenterImageWidth, OffCenterImageHeight,
+            (x, y) => DiffuseBlockColor(x * OffCenterColumns / OffCenterImageWidth,
+                y * OffCenterRows / OffCenterImageHeight), image =>
         {
             GpuTestEnvironment.InvokeOnRenderThread(() =>
             {
@@ -192,48 +196,64 @@ public sealed class EnvironmentLightingTests
                     Material = { Value = Dielectric(Colors.White, 1f) },
                 });
 
-                Look(scene.Camera, Vector3.UnitX);
-                Vector4 facingLit = scene.Render().Center;
-                Look(scene.Camera, -Vector3.UnitX);
-                Vector4 facingDark = scene.Render().Center;
+                for (int x = -1; x <= 1; x++)
+                {
+                    for (int y = -1; y <= 1; y++)
+                    {
+                        for (int z = -1; z <= 1; z++)
+                        {
+                            if (x == 0 && y == 0 && z == 0)
+                                continue;
 
-                Assert.That(facingLit.X, Is.GreaterThan(0.05f), $"facing +X should receive red, got {facingLit}");
-                Assert.That(facingDark.X, Is.LessThan(0.02f), $"facing -X should be dark, got {facingDark}");
+                            // Unequal lengths, because SwiftShader picks a wrong face exactly at a cube corner.
+                            Vector3 normal = Vector3.Normalize(new Vector3(x, y * 0.8f, z * 0.6f));
+                            Look(scene.Camera, normal);
+                            Vector4 actual = scene.Render().Center;
+                            // 4% is reflected instead of scattered.
+                            Vector3 expected = IntegrateDiffuse(normal) * 0.96f;
+                            Assert.That(Vector3.Distance(new Vector3(actual.X, actual.Y, actual.Z), expected),
+                                Is.LessThan(0.035f), $"normal {normal}: expected {expected}, got {actual}");
+                        }
+                    }
+                }
             });
         });
-    }
 
-    [Test]
-    public void DiffuseIrradianceFollowsFaceVerticalOrientation()
-    {
-        GpuTestEnvironment.EnsureAvailable();
-        WithImage(96, 48, (x, y) => x >= 12 && x < 36 && y < 24 ? SKColors.Red : SKColors.Black, image =>
+        // Three separate bright patches, none of them symmetric to another.
+        static SKColor DiffuseBlockColor(int column, int row) => (column, row) switch
         {
-            GpuTestEnvironment.InvokeOnRenderThread(() =>
+            (1, 1) => SKColors.Red,
+            (4, 2) => SKColors.Lime,
+            (6, 1) or (7, 3) => SKColors.Blue,
+            _ => SKColors.Black,
+        };
+
+        static Vector3 IntegrateDiffuse(Vector3 normal)
+        {
+            const int Width = 256;
+            const int Height = 128;
+            Vector3 sum = Vector3.Zero;
+            float weightSum = 0f;
+            for (int y = 0; y < Height; y++)
             {
-                var skybox = new EquirectangularSkybox
+                float theta = (y + 0.5f) / Height * MathF.PI;
+                for (int x = 0; x < Width; x++)
                 {
-                    Texture = { Value = image },
-                    LightsScene = { Value = true },
-                    ShowBackground = { Value = false },
-                };
-                using var scene = new TestScene(skybox);
-                scene.Scene.Objects.Add(new Sphere3D
-                {
-                    Radius = { Value = 100f },
-                    Material = { Value = Dielectric(Colors.White, 1f) },
-                });
+                    float longitude = ((x + 0.5f) / Width - 0.5f) * 2f * MathF.PI;
+                    // Environment space is Y-up with +Z toward the viewer; the world is Y-down with +Z away.
+                    var world = new Vector3(
+                        MathF.Cos(longitude) * MathF.Sin(theta),
+                        -MathF.Cos(theta),
+                        -MathF.Sin(longitude) * MathF.Sin(theta));
+                    float weight = MathF.Max(Vector3.Dot(normal, world), 0f) * MathF.Sin(theta);
+                    SKColor color = DiffuseBlockColor(x * OffCenterColumns / Width, y * OffCenterRows / Height);
+                    sum += new Vector3(color.Red, color.Green, color.Blue) / 255f * weight;
+                    weightSum += weight;
+                }
+            }
 
-                Vector3 upAndForward = Vector3.Normalize(new Vector3(0f, -0.6f, 0.8f));
-                Look(scene.Camera, upAndForward);
-                Vector4 lit = scene.Render().Center;
-                Look(scene.Camera, -upAndForward);
-                Vector4 dark = scene.Render().Center;
-
-                Assert.That(lit.X, Is.GreaterThan(0.04f), $"red patch should light the tilted normal, got {lit}");
-                Assert.That(dark.X, Is.LessThan(0.02f), $"opposite normal should be dark, got {dark}");
-            });
-        });
+            return sum / weightSum;
+        }
     }
 
     [Test]
@@ -247,15 +267,8 @@ public sealed class EnvironmentLightingTests
             using var scene = new TestScene(skybox);
             Look(scene.Camera, -Vector3.UnitZ);
 
-            // At roughness 0 the single-scattering BRDF keeps almost all energy; at higher roughness the
-            // Karis approximation returns its expected energy loss rather than a white-furnace-compensated value.
-            (float Roughness, float Min, float Max)[] metallicExpectations =
-            [
-                (0f, 0.9f, 1.05f),
-                (0.5f, 0.68f, 0.77f),
-                (1f, 0.4f, 0.5f),
-            ];
-            foreach ((float roughness, float min, float max) in metallicExpectations)
+            // A white metal returns all the light at every roughness.
+            foreach (float roughness in (float[])[0f, 0.3f, 0.5f, 0.7f, 1f])
             {
                 scene.Scene.Objects.Clear();
                 scene.Scene.Objects.Add(new Sphere3D
@@ -264,9 +277,7 @@ public sealed class EnvironmentLightingTests
                     Material = { Value = Metal(Colors.White, roughness) },
                 });
                 Vector4 metal = scene.Render().Center;
-                Assert.That(metal.X, Is.InRange(min, max), $"metal roughness {roughness} red");
-                Assert.That(metal.Y, Is.InRange(min, max), $"metal roughness {roughness} green");
-                Assert.That(metal.Z, Is.InRange(min, max), $"metal roughness {roughness} blue");
+                Assert.That(Vector4.Distance(metal, Vector4.One), Is.LessThan(0.05f), $"metal roughness {roughness}: {metal}");
             }
 
             scene.Scene.Objects.Clear();

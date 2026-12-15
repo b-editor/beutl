@@ -20,6 +20,12 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
     internal const int RoughnessLevels = 6;
     internal const int IrradianceSize = 16;
 
+    // Wide filters add up every texel of a box-filtered copy this small, so a bright sun cannot break up into
+    // streaks between random samples.
+    private const int ReducedSize = 32;
+    // From here on the GGX lobe spans several texels of the reduced copy.
+    private const float WideRoughness = 0.3f;
+
     private const int FaceCount = 6;
 
     private readonly IRenderPass3D _captureRenderPass;
@@ -27,6 +33,14 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
     private ITexture2D[]? _captureFaces;
     private IFramebuffer3D[]? _captureFramebuffers;
     private ITextureCube? _captureCube;
+
+    private ITexture2D[]? _reducedFaces;
+    private IFramebuffer3D[]? _reducedFramebuffers;
+    private ITextureCube? _reducedCube;
+    private IPipeline3D? _reducePipeline;
+    private IDescriptorSet? _reduceDescriptors;
+
+    private ITextureCube? _wideCube;
 
     private ITexture2D[]? _irradianceFaces;
     private IFramebuffer3D[]? _irradianceFramebuffers;
@@ -37,10 +51,11 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
     private ITextureCubeArray? _prefilteredCubeArray;
 
     private ISampler? _sampler;
-    private IPipeline3D? _irradiancePipeline;
-    private IDescriptorSet? _irradianceDescriptors;
+    private IPipeline3D? _wideFilterPipeline;
+    private IDescriptorSet? _wideFilterDescriptors;
     private IPipeline3D? _prefilterPipeline;
     private IDescriptorSet? _prefilterDescriptors;
+    private IDescriptorSet? _enlargeDescriptors;
 
     private Skybox3D.Resource? _lastSkybox;
     private int _lastVersion;
@@ -67,64 +82,30 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         {
             RenderPass = Context.CreateRenderPass3D([TextureFormat.RGBA16Float], depthFormat: null);
 
-            _captureFaces = new ITexture2D[FaceCount];
-            _captureFramebuffers = new IFramebuffer3D[FaceCount];
-            for (int face = 0; face < FaceCount; face++)
-            {
-                ITexture2D texture = Context.CreateTexture2D(CaptureSize, CaptureSize, TextureFormat.RGBA16Float);
-                _captureFaces[face] = texture;
-                _captureFramebuffers[face] = Context.CreateFramebuffer3D(_captureRenderPass, [texture], depthTexture: null);
-            }
+            CreateFaces(_captureRenderPass, CaptureSize, out _captureFaces, out _captureFramebuffers);
             _captureCube = Context.CreateTextureCube(CaptureSize, TextureFormat.RGBA16Float);
 
-            _irradianceFaces = new ITexture2D[FaceCount];
-            _irradianceFramebuffers = new IFramebuffer3D[FaceCount];
-            for (int face = 0; face < FaceCount; face++)
-            {
-                ITexture2D texture = Context.CreateTexture2D(IrradianceSize, IrradianceSize, TextureFormat.RGBA16Float);
-                _irradianceFaces[face] = texture;
-                _irradianceFramebuffers[face] = Context.CreateFramebuffer3D(RenderPass, [texture], depthTexture: null);
-            }
+            CreateFaces(RenderPass, ReducedSize, out _reducedFaces, out _reducedFramebuffers);
+            _reducedCube = Context.CreateTextureCube(ReducedSize, TextureFormat.RGBA16Float);
+            _wideCube = Context.CreateTextureCube(ReducedSize, TextureFormat.RGBA16Float);
+
+            CreateFaces(RenderPass, IrradianceSize, out _irradianceFaces, out _irradianceFramebuffers);
             _irradianceCube = Context.CreateTextureCube(IrradianceSize, TextureFormat.RGBA16Float);
 
-            _prefilterFaces = new ITexture2D[FaceCount];
-            _prefilterFramebuffers = new IFramebuffer3D[FaceCount];
-            for (int face = 0; face < FaceCount; face++)
-            {
-                ITexture2D texture = Context.CreateTexture2D(PrefilteredSize, PrefilteredSize, TextureFormat.RGBA16Float);
-                _prefilterFaces[face] = texture;
-                _prefilterFramebuffers[face] = Context.CreateFramebuffer3D(RenderPass, [texture], depthTexture: null);
-            }
+            CreateFaces(RenderPass, PrefilteredSize, out _prefilterFaces, out _prefilterFramebuffers);
             _prefilteredCubeArray = Context.CreateTextureCubeArray(
                 PrefilteredSize, RoughnessLevels, TextureFormat.RGBA16Float);
 
             _sampler = MaterialGpuResources.CreateLinearClampSampler(Context);
 
             byte[] vertexSpirv = ShaderCompiler.CompileToSpirv(FullscreenVertexShader, ShaderStage.Vertex);
-            _irradiancePipeline = Context.CreatePipeline3D(
-                RenderPass,
-                vertexSpirv,
-                ShaderCompiler.CompileToSpirv(IrradianceFragmentShader, ShaderStage.Fragment),
-                [new DescriptorBinding(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
-                VertexInputDescription.Empty,
-                PipelineOptions.Fullscreen);
-            _irradianceDescriptors = Context.CreateDescriptorSet(
-                _irradiancePipeline,
-                [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
-
-            _prefilterPipeline = Context.CreatePipeline3D(
-                RenderPass,
-                vertexSpirv,
-                ShaderCompiler.CompileToSpirv(PrefilterFragmentShader, ShaderStage.Fragment),
-                [new DescriptorBinding(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
-                VertexInputDescription.Empty,
-                PipelineOptions.Fullscreen);
-            _prefilterDescriptors = Context.CreateDescriptorSet(
-                _prefilterPipeline,
-                [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
-
-            _irradianceDescriptors.UpdateTextureCube(0, _captureCube, _sampler);
-            _prefilterDescriptors.UpdateTextureCube(0, _captureCube, _sampler);
+            _reducePipeline = CreateFilterPipeline(vertexSpirv, ReduceFragmentShader);
+            _wideFilterPipeline = CreateFilterPipeline(vertexSpirv, WideFilterFragmentShader);
+            _prefilterPipeline = CreateFilterPipeline(vertexSpirv, PrefilterFragmentShader);
+            _reduceDescriptors = CreateFilterDescriptors(_reducePipeline, _captureCube);
+            _wideFilterDescriptors = CreateFilterDescriptors(_wideFilterPipeline, _reducedCube);
+            _prefilterDescriptors = CreateFilterDescriptors(_prefilterPipeline, _captureCube);
+            _enlargeDescriptors = CreateFilterDescriptors(_prefilterPipeline, _wideCube);
         }
         catch
         {
@@ -137,6 +118,36 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
     {
     }
 
+    // The arrays are assigned before they are filled, so that a failure halfway still disposes what was made.
+    private void CreateFaces(
+        IRenderPass3D renderPass, int size, out ITexture2D[] faces, out IFramebuffer3D[] framebuffers)
+    {
+        faces = new ITexture2D[FaceCount];
+        framebuffers = new IFramebuffer3D[FaceCount];
+        for (int face = 0; face < FaceCount; face++)
+        {
+            faces[face] = Context.CreateTexture2D(size, size, TextureFormat.RGBA16Float);
+            framebuffers[face] = Context.CreateFramebuffer3D(renderPass, [faces[face]], depthTexture: null);
+        }
+    }
+
+    private IPipeline3D CreateFilterPipeline(byte[] vertexSpirv, string fragmentShader)
+        => Context.CreatePipeline3D(
+            RenderPass!,
+            vertexSpirv,
+            ShaderCompiler.CompileToSpirv(fragmentShader, ShaderStage.Fragment),
+            [new DescriptorBinding(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)],
+            VertexInputDescription.Empty,
+            PipelineOptions.Fullscreen);
+
+    private IDescriptorSet CreateFilterDescriptors(IPipeline3D pipeline, ITextureCube source)
+    {
+        IDescriptorSet descriptors = Context.CreateDescriptorSet(
+            pipeline, [new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 1)]);
+        descriptors.UpdateTextureCube(0, source, _sampler!);
+        return descriptors;
+    }
+
     /// <summary>
     /// Updates the captured environment when the skybox changed and returns the lighting maps,
     /// or null when the skybox has no content to capture.
@@ -147,11 +158,11 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         if (_captureCube is null || _irradianceCube is null || _prefilteredCubeArray is null)
             return null;
 
-        TextureInput[] inputs = BuildInputs(skybox, surfaceDensity);
+        TextureInput[] inputs = GetInputs(skybox, surfaceDensity);
         bool unchanged = _hasKey
             && ReferenceEquals(_lastSkybox, skybox)
             && _lastVersion == skybox.Version
-            && InputsEqual(_lastInputs, inputs);
+            && _lastInputs.AsSpan().SequenceEqual(inputs);
         if (unchanged)
             return _hasEnvironment ? (_prefilteredCubeArray, _irradianceCube) : null;
 
@@ -167,46 +178,25 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         }
 
         CaptureCount++;
+        RenderReduced();
         RenderIrradiance();
         RenderPrefiltered();
         _hasEnvironment = true;
         return (_prefilteredCubeArray, _irradianceCube);
     }
 
-    private TextureInput[] BuildInputs(Skybox3D.Resource skybox, float surfaceDensity)
-    {
-        List<TextureSource.Resource> sources = [.. skybox.EnumerateTextureSources()];
-        if (sources.Count == 0)
-            return [];
+    private TextureInput[] GetInputs(Skybox3D.Resource skybox, float surfaceDensity)
+        =>
+        [
+            .. skybox.EnumerateTextureSources().Select(source =>
+            {
+                NestedRenderTargetBinding? binding = null;
+                if (source is IRecordedTextureSource recorded)
+                    NestedRenderTargetBindingScope.TryGet(recorded, out binding);
 
-        var inputs = new TextureInput[sources.Count];
-        for (int i = 0; i < sources.Count; i++)
-        {
-            TextureSource.Resource source = sources[i];
-            ITexture2D? texture = source.GetTexture(Context, surfaceDensity);
-            NestedRenderTargetBinding? binding = null;
-            if (source is IRecordedTextureSource recorded)
-                NestedRenderTargetBindingScope.TryGet(recorded, out binding);
-
-            inputs[i] = new TextureInput(source, source.Version, texture, binding);
-        }
-
-        return inputs;
-    }
-
-    private static bool InputsEqual(TextureInput[] previous, TextureInput[] current)
-    {
-        if (previous.Length != current.Length)
-            return false;
-
-        for (int i = 0; i < previous.Length; i++)
-        {
-            if (!previous[i].Equals(current[i]))
-                return false;
-        }
-
-        return true;
-    }
+                return new TextureInput(source, source.Version, source.GetTexture(Context, surfaceDensity), binding);
+            }),
+        ];
 
     private bool Capture(Skybox3D.Resource skybox, float surfaceDensity)
     {
@@ -241,42 +231,49 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         return true;
     }
 
+    private void RenderReduced()
+        => RenderCube(_reducedFramebuffers!, _reducedFaces!, _reducePipeline!, _reduceDescriptors!, 0f, _reducedCube!);
+
     private void RenderIrradiance()
-    {
-        ITexture2D[] faces = _irradianceFaces!;
-        IFramebuffer3D[] framebuffers = _irradianceFramebuffers!;
-        for (int face = 0; face < FaceCount; face++)
-        {
-            RenderFace(framebuffers[face], _irradiancePipeline!, _irradianceDescriptors!, new IrradiancePushConstants
-            {
-                FaceMatrix = GetFaceMatrix(face),
-            });
-            Context.CopyTextureToCubeFace(faces[face], _irradianceCube!, face);
-        }
-    }
+        => RenderCube(
+            _irradianceFramebuffers!, _irradianceFaces!, _wideFilterPipeline!, _wideFilterDescriptors!, 0f, _irradianceCube!);
 
     private void RenderPrefiltered()
     {
-        ITexture2D[] faces = _prefilterFaces!;
-        IFramebuffer3D[] framebuffers = _prefilterFramebuffers!;
         for (int level = 0; level < RoughnessLevels; level++)
         {
             float roughness = (float)level / (RoughnessLevels - 1);
+            bool wide = roughness > WideRoughness;
+            if (wide)
+            {
+                // A wide lobe has no detail to lose, so filter it at the reduced size and enlarge the result.
+                RenderCube(
+                    _reducedFramebuffers!, _reducedFaces!, _wideFilterPipeline!, _wideFilterDescriptors!, roughness, _wideCube!);
+            }
+
             for (int face = 0; face < FaceCount; face++)
             {
-                RenderFace(framebuffers[face], _prefilterPipeline!, _prefilterDescriptors!, new PrefilterPushConstants
-                {
-                    FaceMatrix = GetFaceMatrix(face),
-                    Roughness = roughness,
-                });
-                Context.CopyTextureToCubeArrayFace(faces[face], _prefilteredCubeArray!, level, face);
+                RenderFace(
+                    _prefilterFramebuffers![face], _prefilterPipeline!,
+                    wide ? _enlargeDescriptors! : _prefilterDescriptors!, face, wide ? 0f : roughness);
+                Context.CopyTextureToCubeArrayFace(_prefilterFaces![face], _prefilteredCubeArray!, level, face);
             }
         }
     }
 
-    private void RenderFace<T>(IFramebuffer3D framebuffer, IPipeline3D pipeline,
-        IDescriptorSet descriptors, T pushConstants)
-        where T : unmanaged
+    private void RenderCube(
+        IFramebuffer3D[] framebuffers, ITexture2D[] faces, IPipeline3D pipeline, IDescriptorSet descriptors,
+        float roughness, ITextureCube destination)
+    {
+        for (int face = 0; face < FaceCount; face++)
+        {
+            RenderFace(framebuffers[face], pipeline, descriptors, face, roughness);
+            Context.CopyTextureToCubeFace(faces[face], destination, face);
+        }
+    }
+
+    private void RenderFace(
+        IFramebuffer3D framebuffer, IPipeline3D pipeline, IDescriptorSet descriptors, int face, float roughness)
     {
         Span<Color> clearColors = [];
         RenderPass!.Begin(framebuffer, clearColors);
@@ -284,7 +281,7 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         {
             RenderPass.BindPipeline(pipeline);
             RenderPass.BindDescriptorSet(pipeline, descriptors);
-            RenderPass.SetPushConstants(pushConstants);
+            RenderPass.SetPushConstants(new FilterPushConstants { FaceMatrix = GetFaceMatrix(face), Roughness = roughness });
             RenderPass.Draw(3);
         }
         finally
@@ -340,89 +337,48 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
 
     private void DisposeAll()
     {
-        ITexture2D[] captureFaces = _captureFaces ?? [];
-        IFramebuffer3D[] captureFramebuffers = _captureFramebuffers ?? [];
-        ITexture2D[] irradianceFaces = _irradianceFaces ?? [];
-        IFramebuffer3D[] irradianceFramebuffers = _irradianceFramebuffers ?? [];
-        ITexture2D[] prefilterFaces = _prefilterFaces ?? [];
-        IFramebuffer3D[] prefilterFramebuffers = _prefilterFramebuffers ?? [];
-
-        _captureFaces = null;
-        _captureFramebuffers = null;
-        _irradianceFaces = null;
-        _irradianceFramebuffers = null;
-        _prefilterFaces = null;
-        _prefilterFramebuffers = null;
-
-        ITextureCube? captureCube = _captureCube;
-        ITextureCube? irradianceCube = _irradianceCube;
-        ITextureCubeArray? prefilteredCubeArray = _prefilteredCubeArray;
-        _captureCube = null;
-        _irradianceCube = null;
-        _prefilteredCubeArray = null;
-
-        ISampler? sampler = _sampler;
-        IPipeline3D? irradiancePipeline = _irradiancePipeline;
-        IDescriptorSet? irradianceDescriptors = _irradianceDescriptors;
-        IPipeline3D? prefilterPipeline = _prefilterPipeline;
-        IDescriptorSet? prefilterDescriptors = _prefilterDescriptors;
-        _sampler = null;
-        _irradiancePipeline = null;
-        _irradianceDescriptors = null;
-        _prefilterPipeline = null;
-        _prefilterDescriptors = null;
-
-        IRenderPass3D? renderPass = RenderPass;
-        RenderPass = null;
-
-        DisposeResources(
+        IDisposable?[] resources =
         [
-            .. captureFramebuffers,
-            .. irradianceFramebuffers,
-            .. prefilterFramebuffers,
-            irradianceDescriptors,
-            irradiancePipeline,
-            prefilterDescriptors,
-            prefilterPipeline,
-            sampler,
-            prefilteredCubeArray,
-            irradianceCube,
-            captureCube,
-            .. captureFaces,
-            .. irradianceFaces,
-            .. prefilterFaces,
-            renderPass,
-        ]);
+            .. _captureFramebuffers ?? [],
+            .. _reducedFramebuffers ?? [],
+            .. _irradianceFramebuffers ?? [],
+            .. _prefilterFramebuffers ?? [],
+            _reduceDescriptors,
+            _wideFilterDescriptors,
+            _prefilterDescriptors,
+            _enlargeDescriptors,
+            _reducePipeline,
+            _wideFilterPipeline,
+            _prefilterPipeline,
+            _sampler,
+            _prefilteredCubeArray,
+            _irradianceCube,
+            _wideCube,
+            _reducedCube,
+            _captureCube,
+            .. _captureFaces ?? [],
+            .. _reducedFaces ?? [],
+            .. _irradianceFaces ?? [],
+            .. _prefilterFaces ?? [],
+            RenderPass,
+        ];
+        _captureFramebuffers = _reducedFramebuffers = _irradianceFramebuffers = _prefilterFramebuffers = null;
+        _reduceDescriptors = _wideFilterDescriptors = _prefilterDescriptors = _enlargeDescriptors = null;
+        _reducePipeline = _wideFilterPipeline = _prefilterPipeline = null;
+        _sampler = null;
+        _prefilteredCubeArray = null;
+        _irradianceCube = _wideCube = _reducedCube = _captureCube = null;
+        _captureFaces = _reducedFaces = _irradianceFaces = _prefilterFaces = null;
+        RenderPass = null;
+        DisposeResources(resources);
     }
 
-    private readonly struct TextureInput(
-        TextureSource.Resource source, int version, ITexture2D? texture, NestedRenderTargetBinding? binding)
-        : IEquatable<TextureInput>
-    {
-        private readonly TextureSource.Resource _source = source;
-        private readonly int _version = version;
-        private readonly ITexture2D? _texture = texture;
-        private readonly NestedRenderTargetBinding? _binding = binding;
-
-        public bool Equals(TextureInput other)
-            => ReferenceEquals(_source, other._source)
-               && _version == other._version
-               && ReferenceEquals(_texture, other._texture)
-               && ReferenceEquals(_binding, other._binding);
-
-        public override bool Equals(object? obj) => obj is TextureInput other && Equals(other);
-
-        public override int GetHashCode() => HashCode.Combine(_source, _version, _texture, _binding);
-    }
+    // A recorded drawable can reuse the same pooled texture with new pixels in the next nested request.
+    private readonly record struct TextureInput(
+        TextureSource.Resource Source, int Version, ITexture2D? Texture, NestedRenderTargetBinding? Binding);
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct IrradiancePushConstants
-    {
-        public Matrix4x4 FaceMatrix;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct PrefilterPushConstants
+    private struct FilterPushConstants
     {
         public Matrix4x4 FaceMatrix;
         public float Roughness;
@@ -442,7 +398,7 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         }
         """;
 
-    private const string IrradianceFragmentShader = """
+    private static string ReduceFragmentShader => $$"""
         #version 450
         layout(location = 0) in vec2 ndc;
         layout(location = 0) out vec4 outColor;
@@ -451,6 +407,37 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
 
         layout(push_constant) uniform PushConstants {
             mat4 faceMatrix;
+            float roughness;
+            float pad1;
+            float pad2;
+            float pad3;
+        } pc;
+
+        vec4 tap(float x, float y) {
+            return textureLod(capturedEnvironment, (pc.faceMatrix * vec4(ndc + vec2(x, y), 1.0, 1.0)).xyz, 0.0);
+        }
+
+        void main() {
+            // Each tap sits on a corner between four source texels, so four taps average the 4x4 block.
+            const float d = 2.0 / {{CaptureSize}}.0;
+            outColor = 0.25 * (tap(-d, -d) + tap(d, -d) + tap(-d, d) + tap(d, d));
+        }
+        """;
+
+    // Diffuse light (roughness 0) and reflections off rough surfaces, which differ only in the weight of a direction.
+    private static string WideFilterFragmentShader => $$"""
+        #version 450
+        layout(location = 0) in vec2 ndc;
+        layout(location = 0) out vec4 outColor;
+
+        layout(binding = 0) uniform samplerCube capturedEnvironment;
+
+        layout(push_constant) uniform PushConstants {
+            mat4 faceMatrix;
+            float roughness;
+            float pad1;
+            float pad2;
+            float pad3;
         } pc;
 
         vec3 faceDirection(int face, float s, float t) {
@@ -463,7 +450,7 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         }
 
         void main() {
-            const int GRID = 64;
+            const int GRID = {{ReducedSize / 2}};
             const float STEP = 2.0 / float(GRID);
 
             vec3 N = normalize((pc.faceMatrix * vec4(ndc, 1.0, 1.0)).xyz);
@@ -479,6 +466,12 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
                         float invLength = inversesqrt(1.0 + s * s + t * t);
                         vec3 dir = faceDirection(face, s, t) * invLength;
                         float weight = max(dot(N, dir), 0.0) * invLength * invLength * invLength;
+                        if (pc.roughness > 0.0) {
+                            float a = pc.roughness * pc.roughness;
+                            float NdotH = dot(N, normalize(N + dir));
+                            float d = NdotH * NdotH * (a * a - 1.0) + 1.0;
+                            weight *= 1.0 / (d * d);
+                        }
                         if (weight > 0.0) {
                             sum += textureLod(capturedEnvironment, dir, 0.0) * weight;
                             weightSum += weight;
@@ -507,7 +500,7 @@ internal sealed class EnvironmentLightingPass : GraphicsNode3D
         } pc;
 
         const float PI = 3.14159265359;
-        const uint SAMPLE_COUNT = 256u;
+        const uint SAMPLE_COUNT = 128u;
 
         float radicalInverseVdC(uint bits) {
             bits = (bits << 16u) | (bits >> 16u);
