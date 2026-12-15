@@ -118,6 +118,9 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
 
     public T Evaluate(EvaluationContext context)
     {
+        if (context.TryGetSceneParameterValue(this, out T parameterValue))
+            return ValidateAndCoerce(parameterValue);
+
         if (Volatile.Read(ref _expressionState) is { } expressionState
             && expressionState.TryEvaluate(this, context, _owner, _name, ref _propertyLookup,
                 static (property, result) => property.ValidateAndCoerce(result), out T value))

@@ -5121,4 +5121,22 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Маркер без имени</value>
   </data>
+  <data name="SceneParams_Title" xml:space="preserve">
+    <value>Параметры сцены</value>
+  </data>
+  <data name="SceneParams_OpenSource" xml:space="preserve">
+    <value>Открыть исходную сцену</value>
+  </data>
+  <data name="SceneParams_Disconnect" xml:space="preserve">
+    <value>Отсоединить</value>
+  </data>
+  <data name="SceneParams_Create" xml:space="preserve">
+    <value>Создать параметр</value>
+  </data>
+  <data name="SceneParams_Connect" xml:space="preserve">
+    <value>Подключить к параметру</value>
+  </data>
+  <data name="SceneParams_Invalid" xml:space="preserve">
+    <value>Это значение нельзя использовать для параметра.</value>
+  </data>
 </root>

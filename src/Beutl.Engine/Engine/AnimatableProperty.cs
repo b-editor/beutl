@@ -149,6 +149,9 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
 
     public T Evaluate(EvaluationContext context)
     {
+        if (context.TryGetSceneParameterValue(this, out T parameterValue))
+            return ValidateAndCoerce(parameterValue);
+
         T value;
 
         // Keyframes on top are evaluated without an ExpressionContext.

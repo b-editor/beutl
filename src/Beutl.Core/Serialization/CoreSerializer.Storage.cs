@@ -187,7 +187,7 @@ public static partial class CoreSerializer
 
     private static JsonObject CreateStoredJson(ICoreSerializable obj, CoreSerializerOptions options, out string? minAppVersion)
     {
-        JsonObject json = SerializeToJsonObject(obj, options);
+        JsonObject json = SerializeToJsonObject(obj, options with { IsWritingToStorage = true });
         // Read after serializing: a project records what the files it wrote meanwhile require.
         minAppVersion = IsRootFile(obj) ? GetMinAppVersionToWrite(obj) : null;
         if (minAppVersion != null)

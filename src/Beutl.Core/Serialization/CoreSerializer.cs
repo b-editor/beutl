@@ -6,6 +6,8 @@ namespace Beutl.Serialization;
 
 public record CoreSerializerOptions
 {
+    internal bool IsWritingToStorage { get; init; }
+
     public Uri? BaseUri { get; init; }
 
     public CoreSerializationMode? Mode { get; init; }

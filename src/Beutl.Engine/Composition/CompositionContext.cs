@@ -61,6 +61,12 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     /// <summary>The output conditions this evaluation inherits; assign it to pass every condition on at once.</summary>
     public CompositionConditions Conditions { get; set; } = CompositionConditions.Default;
 
+    internal override IReadOnlyDictionary<IProperty, object?>? SceneParameterValues
+    {
+        get => Conditions.SceneParameterValues;
+        set => Conditions = Conditions with { SceneParameterValues = value };
+    }
+
     public FontManager? Fonts
     {
         get => Conditions.Fonts;

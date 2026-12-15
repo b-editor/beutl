@@ -102,6 +102,10 @@ public partial class JsonSerializationContext(
     // Nested members share their document's origin. In-memory snapshots can have the same BaseUri as the file.
     internal bool IsReadingFromStorage { get; init; } = parent is JsonSerializationContext { IsReadingFromStorage: true };
 
+    // Distinguishes a file save from history, declarative snapshots and clipboard serialization.
+    internal bool IsWritingToStorage
+        => options?.IsWritingToStorage == true || Parent is JsonSerializationContext { IsWritingToStorage: true };
+
     internal bool EmbedsCopy => options?.EmbedsCopy ?? (Parent as JsonSerializationContext)?.EmbedsCopy ?? false;
 
     internal IReadOnlySet<string>? PendingFileChanges

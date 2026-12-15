@@ -13,6 +13,9 @@ namespace Beutl.NodeGraph;
 [FallbackType(typeof(FallbackGraphNode))]
 public abstract partial class GraphNode : EngineObject
 {
+    // Its values may be driven by incoming connections independently of normal property evaluation.
+    internal override bool DefinesSceneParameterBoundary => true;
+
     private readonly ListProperty<INestedInputPort> _nestedInputPorts = new() { AffectsRender = false };
     private readonly NestedInputPortManager _nestedPortManager;
     private IInputPort[]? _connectedInputs;

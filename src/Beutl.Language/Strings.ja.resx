@@ -5117,4 +5117,22 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>名前のないマーカー</value>
   </data>
+  <data name="SceneParams_Title" xml:space="preserve">
+    <value>シーンパラメーター</value>
+  </data>
+  <data name="SceneParams_OpenSource" xml:space="preserve">
+    <value>元のシーンを開く</value>
+  </data>
+  <data name="SceneParams_Disconnect" xml:space="preserve">
+    <value>接続を解除</value>
+  </data>
+  <data name="SceneParams_Create" xml:space="preserve">
+    <value>パラメーターを作成</value>
+  </data>
+  <data name="SceneParams_Connect" xml:space="preserve">
+    <value>パラメーターに接続</value>
+  </data>
+  <data name="SceneParams_Invalid" xml:space="preserve">
+    <value>この値はパラメーターに使用できません。</value>
+  </data>
 </root>

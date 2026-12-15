@@ -139,6 +139,8 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
     {
         var factory = this.GetRequiredService<IPropertyEditorFactory>();
         var adapters = PropertyAdapterFactory.CreateAdapters(Model);
+        if (Model is SceneDrawable placement)
+            adapters.RemoveAll(adapter => ReferenceEquals(adapter.GetEngineProperty(), placement.ParameterOverrides));
         var contexts = factory.CreatePropertyEditorContexts(adapters, this);
         Properties.AddRange(contexts);
     }

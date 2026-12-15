@@ -15,6 +15,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 {
     public SceneDrawable()
     {
+        ParameterOverrides.Edited += (_, _) => Interlocked.Increment(ref _parameterOverridesVersion);
         ScanProperties<SceneDrawable>();
     }
 
@@ -122,7 +123,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
                 Frame = scene != null
-                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
+                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context, obj)
                     : null;
                 context.ContainsScene3D |= Frame?.ContainsScene3D == true;
 

@@ -14,6 +14,8 @@ namespace Beutl.Composition;
 /// </remarks>
 public sealed record CompositionConditions
 {
+    internal IReadOnlyDictionary<IProperty, object?>? SceneParameterValues { get; init; }
+
     /// <summary>The frame rate an evaluation without an output rate uses, such as a thumbnail or template preview.</summary>
     public static Rational DefaultFrameRate { get; } = new(30, 1);
 

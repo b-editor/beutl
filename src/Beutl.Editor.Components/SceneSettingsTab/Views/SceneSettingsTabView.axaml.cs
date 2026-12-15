@@ -22,8 +22,10 @@ public partial class SceneSettingsTabView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        _disposables.Clear();
         if (DataContext is SceneSettingsTabViewModel viewModel)
         {
+            sceneParameters.Configure(viewModel.EditorContext, () => viewModel.Scene, null, () => viewModel.EditorContext.IsEnabled.Value);
             sizeEditor.Bind(Vector2Editor<int>.FirstValueProperty, viewModel.Width.ToPropertyBinding(BindingMode.TwoWay))
                 .DisposeWith(_disposables);
             sizeEditor.Bind(Vector2Editor<int>.SecondValueProperty, viewModel.Height.ToPropertyBinding(BindingMode.TwoWay))
@@ -40,7 +42,7 @@ public partial class SceneSettingsTabView : UserControl
         }
         else
         {
-            _disposables.Clear();
+            sceneParameters.Configure(null, null, null, null);
         }
     }
 }

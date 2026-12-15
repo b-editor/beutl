@@ -1,0 +1,190 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Beutl.AgentToolkit.Sessions;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.Views;
+using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.Editor.Components.SceneSettingsTab.Views;
+using Beutl.Graphics.Shapes;
+using Beutl.Language;
+using Beutl.ProjectSystem;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using FluentAvalonia.UI.Controls;
+
+namespace Beutl.HeadlessUITests;
+
+[TestFixture]
+[NonParallelizable]
+public sealed class SceneParameterEditorTests
+{
+    [AvaloniaTest]
+    public async Task Connect_two_sources_edit_the_default_and_override_only_one_placement()
+    {
+        var (project, source, sourceEditor) = await TestShell.OpenNewSceneAsync("scene-parameters");
+        var first = new RectShape();
+        var second = new RectShape();
+        AddClip(source, first).Name.Value = "Headline plate";
+        Element secondClip = AddClip(source, second);
+        secondClip.Name.Value = "Shadow plate";
+        Assert.That(source.TryCreateParameter(first.Id.Value, first.Width.Name, "Card width", out SceneParameter? parameter), Is.True);
+        Assert.That(parameter, Is.Not.Null);
+        sourceEditor.HistoryManager.Commit("Fixture");
+
+        using var tab = new ElementPropertyTabViewModel(sourceEditor);
+        tab.Element.Value = secondClip;
+        HeadlessTestHelpers.Settle();
+        var property = PropertyEditorTestHost.FindNumberEditor(tab.Items.Single().Properties, second.Width);
+        var menu = new PropertyEditorMenu { DataContext = property };
+        var window = new Window { Width = 520, Height = 700, Content = menu };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            Button button = menu.GetVisualDescendants().OfType<Button>().First();
+            HeadlessTestHelpers.Click(button, ticks: 0);
+            var flyout = (FAMenuFlyout)button.ContextFlyout!;
+            FAMenuFlyoutSubItem parameters = flyout.Items.OfType<FAMenuFlyoutSubItem>().Single(item => Equals(item.Text, Strings.SceneParams_Title));
+            FAMenuFlyoutSubItem connect = parameters.Items.OfType<FAMenuFlyoutSubItem>().Single(item => Equals(item.Text, Strings.SceneParams_Connect));
+            FAMenuFlyoutItem target = connect.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, "Card width"));
+
+            if (HeadlessCapture.IsRequested)
+            {
+                await OpenSubmenuAsync(parameters, connect);
+                await OpenSubmenuAsync(connect, target);
+                HeadlessCapture.SaveIfRequested(target, nameof(SceneParameterEditorTests), "connect-property");
+            }
+            target.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            flyout.Hide();
+            Assert.That(parameter!.Targets, Has.Count.EqualTo(2));
+
+            using var settingsModel = new SceneSettingsTabViewModel(sourceEditor);
+            var settings = new SceneSettingsTabView { DataContext = settingsModel };
+            window.Content = settings;
+            HeadlessTestHelpers.Render(3);
+            var sourcePanel = settings.GetVisualDescendants().OfType<SceneParametersPanel>().Single();
+            NumberEditor<float> defaultEditor = sourcePanel.GetVisualDescendants().OfType<NumberEditor<float>>().Single();
+            Change(defaultEditor, 100, 120);
+            HeadlessTestHelpers.Settle();
+            Assert.That(parameter.GetDefaultJson(), Is.EqualTo("120"));
+            HeadlessCapture.SaveIfRequested(settings, nameof(SceneParameterEditorTests), "source-defaults");
+
+            Scene destination = ProjectOperations.AddScene(project, new SceneCreateOptions(
+                640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Placement scene"));
+            var edited = new SceneDrawable { ReferencedScene = { Value = source } };
+            var untouched = new SceneDrawable { ReferencedScene = { Value = source } };
+            Element editedClip = AddClip(destination, edited);
+            AddClip(destination, untouched);
+            TestShell.Editor.ActivateTabItem(destination);
+            HeadlessTestHelpers.Settle();
+            var destinationEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value!;
+            using var placementTab = new ElementPropertyTabViewModel(destinationEditor);
+            placementTab.Element.Value = editedClip;
+            HeadlessTestHelpers.Settle();
+            EngineObjectPropertyViewModel placementEditor = placementTab.Items.Single();
+            Assert.That(placementEditor.FindPropertyEditor(edited, nameof(SceneDrawable.ParameterOverrides)), Is.Null,
+                "Raw storage must not be editable through an additional generic property row.");
+            var view = new EngineObjectPropertyView { DataContext = placementEditor };
+            window.Content = view;
+            HeadlessTestHelpers.Render(3);
+            var placementPanel = view.GetVisualDescendants().OfType<SceneParametersPanel>().Single();
+            NumberEditor<float> inline = placementPanel.GetVisualDescendants().OfType<NumberEditor<float>>().Single();
+            int beforeEdit = destinationEditor.HistoryManager.UndoCount;
+            Assert.That(inline.Value, Is.EqualTo(120));
+            Change(inline, 120, 240);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(edited.GetEffectiveParameterJson(parameter), Is.EqualTo("240"));
+                Assert.That(untouched.GetEffectiveParameterJson(parameter), Is.EqualTo("120"));
+                Assert.That(parameter.GetDefaultJson(), Is.EqualTo("120"));
+                Assert.That(first.Width.Value, Is.EqualTo(100));
+                Assert.That(second.Width.Value, Is.EqualTo(100));
+                Assert.That(destinationEditor.HistoryManager.UndoCount, Is.EqualTo(beforeEdit + 1));
+            });
+            HeadlessCapture.SaveIfRequested(view, nameof(SceneParameterEditorTests), "placement-override");
+
+            Button reset = placementPanel.GetVisualDescendants().OfType<Button>().Single(item => item.Name == "ResetSceneParameter");
+            HeadlessTestHelpers.Click(reset);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(edited.FindParameterOverride(parameter.Id.Value), Is.Null);
+                Assert.That(edited.GetEffectiveParameterJson(parameter), Is.EqualTo("120"));
+                Assert.That(inline.Value, Is.EqualTo(120));
+            });
+
+            Change(inline, 120, 200);
+            HeadlessTestHelpers.Settle();
+            Guid parameterId = parameter.Id.Value;
+            window.Content = settings;
+            HeadlessTestHelpers.Render(3);
+            var optionsButton = settings.GetVisualDescendants().OfType<Button>()
+                .Single(item => item.Name == "SceneParameterOptions");
+            HeadlessTestHelpers.Click(optionsButton, ticks: 0);
+            var options = (FAMenuFlyout)optionsButton.ContextFlyout!;
+            FAMenuFlyoutItem rename = options.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.RenameMenu));
+            rename.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            options.Hide();
+            await HeadlessTestHelpers.WaitUntilAsync(() => window.GetVisualDescendants().OfType<FAContentDialog>().Any());
+            var dialog = window.GetVisualDescendants().OfType<FAContentDialog>().Single();
+            ((TextBox)dialog.Content!).Text = "Headline width";
+            HeadlessTestHelpers.Render(3);
+            HeadlessTestHelpers.Click(dialog.GetVisualDescendants().OfType<Button>().Single(item => Equals(item.Content, Strings.Save)));
+            await HeadlessTestHelpers.WaitUntilAsync(() => parameter.Name.Value == "Headline width");
+            Assert.That(parameter.Id.Value, Is.EqualTo(parameterId));
+            Assert.That(edited.GetEffectiveParameterJson(parameter), Is.EqualTo("200"));
+
+            HeadlessTestHelpers.Render(3);
+            optionsButton = settings.GetVisualDescendants().OfType<Button>().Single(item => item.Name == "SceneParameterOptions");
+            HeadlessTestHelpers.Click(optionsButton, ticks: 0);
+            options = (FAMenuFlyout)optionsButton.ContextFlyout!;
+            FAMenuFlyoutItem delete = options.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.Remove));
+            delete.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            options.Hide();
+            Assert.That(source.Parameters, Is.Empty);
+            Assert.That(edited.GetEffectiveParameterJson(parameter), Is.Null);
+            Assert.That(sourceEditor.HistoryManager.Undo(), Is.True);
+            Assert.That(source.Parameters.Single().Id.Value, Is.EqualTo(parameterId));
+            Assert.That(edited.GetEffectiveParameterJson(source.Parameters.Single()), Is.EqualTo("200"));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static async Task OpenSubmenuAsync(FAMenuFlyoutSubItem submenu, Visual child)
+    {
+        Assert.That(submenu.Focus(), Is.True);
+        TopLevel root = TopLevel.GetTopLevel(submenu)!;
+        root.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        root.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        await HeadlessTestHelpers.WaitUntilAsync(() => TopLevel.GetTopLevel(child) is not null);
+        HeadlessTestHelpers.Render(3);
+    }
+
+    private static void Change(NumberEditor<float> control, float before, float after)
+    {
+        control.Value = after;
+        control.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(after, before, PropertyEditor.ValueChangedEvent));
+        control.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(after, before, PropertyEditor.ValueConfirmedEvent));
+    }
+
+    private static Element AddClip(Scene scene, Beutl.Engine.EngineObject obj)
+    {
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
+        element.Uri = new Uri(scene.Uri!, $"{element.Id.Value:N}.belm");
+        element.AddObject(obj);
+        scene.Children.Add(element);
+        return element;
+    }
+}

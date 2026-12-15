@@ -5121,4 +5121,22 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Unbenannter Marker</value>
   </data>
+  <data name="SceneParams_Title" xml:space="preserve">
+    <value>Szenenparameter</value>
+  </data>
+  <data name="SceneParams_OpenSource" xml:space="preserve">
+    <value>Quellszene öffnen</value>
+  </data>
+  <data name="SceneParams_Disconnect" xml:space="preserve">
+    <value>Trennen</value>
+  </data>
+  <data name="SceneParams_Create" xml:space="preserve">
+    <value>Parameter erstellen</value>
+  </data>
+  <data name="SceneParams_Connect" xml:space="preserve">
+    <value>Mit Parameter verbinden</value>
+  </data>
+  <data name="SceneParams_Invalid" xml:space="preserve">
+    <value>Dieser Wert kann für den Parameter nicht verwendet werden.</value>
+  </data>
 </root>

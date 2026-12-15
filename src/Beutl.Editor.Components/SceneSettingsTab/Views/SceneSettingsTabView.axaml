@@ -6,6 +6,7 @@
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:pe="using:Beutl.Controls.PropertyEditors"
+             xmlns:properties="using:Beutl.Editor.Components.PropertyEditors.Views"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:viewModel="using:Beutl.Editor.Components.SceneSettingsTab.ViewModels"
              d:DesignHeight="450"
@@ -18,6 +19,7 @@
                   HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="4">
+            <properties:SceneParametersPanel x:Name="sceneParameters" />
             <pe:Vector2Editor x:Name="sizeEditor"
                               x:TypeArguments="x:Int32"
                               Margin="4,8,4,0"

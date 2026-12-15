@@ -5122,4 +5122,22 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>이름 없는 마커</value>
   </data>
+  <data name="SceneParams_Title" xml:space="preserve">
+    <value>장면 매개변수</value>
+  </data>
+  <data name="SceneParams_OpenSource" xml:space="preserve">
+    <value>원본 장면 열기</value>
+  </data>
+  <data name="SceneParams_Disconnect" xml:space="preserve">
+    <value>연결 해제</value>
+  </data>
+  <data name="SceneParams_Create" xml:space="preserve">
+    <value>매개변수 만들기</value>
+  </data>
+  <data name="SceneParams_Connect" xml:space="preserve">
+    <value>매개변수에 연결</value>
+  </data>
+  <data name="SceneParams_Invalid" xml:space="preserve">
+    <value>이 값을 매개변수에 사용할 수 없습니다.</value>
+  </data>
 </root>

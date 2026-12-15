@@ -116,6 +116,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             case IKeyFrame keyFrame:
                 ApplyKeyFrame(keyFrame, desired);
                 break;
+            case SceneParameter parameter:
+                ApplySceneParameter(parameter, desired, isNew);
+                break;
             case Marker marker:
                 ApplyMarker(marker, desired, isNew);
                 break;
@@ -225,7 +228,11 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             }
         }
 
-        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers)];
+        JsonArray? parametersArray = desired.TryGetPropertyValue(nameof(Scene.Parameters), out JsonNode? parametersNode)
+            ? RequireArrayMember(parametersNode, nameof(Scene.Parameters))
+            : null;
+        HashSet<string> excluded =
+            [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers), nameof(Scene.Parameters)];
         if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
             && IsUnchangedDocumentTime(durationNode, MediaTimeJsonConverter.LengthToWrite(scene.Start.Value, scene.Duration.Value)))
         {
@@ -286,6 +293,28 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         {
             scene.Markers.Clear();
         }
+
+        // In a full desired document, omitting Parameters removes the list. A merge patch is
+        // expanded to the full desired document first, so unrelated partial edits preserve it.
+        if (parametersArray is not null)
+            ApplyIdentityList(scene.Parameters, typeof(SceneParameter), nameof(Scene.Parameters), parametersArray, scene);
+        else
+            scene.Parameters.Clear();
+    }
+
+    private void ApplySceneParameter(SceneParameter parameter, JsonObject desired, bool isNew)
+    {
+        JsonArray? targets = desired.TryGetPropertyValue(nameof(SceneParameter.Targets), out JsonNode? targetsNode)
+            ? RequireArrayMember(targetsNode, nameof(SceneParameter.Targets))
+            : null;
+
+        var fields = (JsonObject)desired.DeepClone();
+        fields.Remove(nameof(SceneParameter.Targets));
+        CoreSerializer.PopulateFromJsonObject(parameter, parameter.GetType(), fields, CreateOptions(parameter));
+        if (targets is not null)
+            ApplyIdentityList(parameter.Targets, typeof(SceneParameterTarget), nameof(SceneParameter.Targets), targets, parameter);
+        else if (!isNew)
+            parameter.Targets.Clear();
     }
 
     private void ApplyElement(Element element, JsonObject desired, bool isNew)

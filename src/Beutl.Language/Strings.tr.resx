@@ -5121,4 +5121,22 @@ indirilen medya burada görünür.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Adsız işaretçi</value>
   </data>
+  <data name="SceneParams_Title" xml:space="preserve">
+    <value>Sahne parametreleri</value>
+  </data>
+  <data name="SceneParams_OpenSource" xml:space="preserve">
+    <value>Kaynak sahneyi aç</value>
+  </data>
+  <data name="SceneParams_Disconnect" xml:space="preserve">
+    <value>Bağlantıyı kes</value>
+  </data>
+  <data name="SceneParams_Create" xml:space="preserve">
+    <value>Parametre oluştur</value>
+  </data>
+  <data name="SceneParams_Connect" xml:space="preserve">
+    <value>Parametreye bağlan</value>
+  </data>
+  <data name="SceneParams_Invalid" xml:space="preserve">
+    <value>Bu değer parametre için kullanılamaz.</value>
+  </data>
 </root>

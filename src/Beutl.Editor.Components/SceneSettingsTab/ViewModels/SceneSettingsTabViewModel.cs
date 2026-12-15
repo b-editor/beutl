@@ -195,6 +195,10 @@ public sealed class SceneSettingsTabViewModel : IToolContext
 
     public ReactiveProperty<string> FrameRateInput { get; }
 
+    internal IEditorContext EditorContext => _editorContext;
+
+    internal Scene Scene => _scene;
+
     public IReadOnlyList<string> FrameRates => FrameRateText.Presets;
 
     public ReactiveProperty<int> SampleRate { get; }

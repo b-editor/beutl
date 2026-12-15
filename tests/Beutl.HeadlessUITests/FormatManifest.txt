@@ -1718,13 +1718,22 @@ Beutl.Utilities
   keys: Animations, Clear, Count, Expressions, Id, IsEnabled, Name
 [Beutl.ProjectSystem]:Scene
   unsealed
-  keys: ChannelLayout, Duration, Elements, FrameRate, FrameSize, Groups, Height, Id, Layers, Markers, MasterVolume, Name, SampleRate, Start, Width
+  keys: ChannelLayout, Duration, Elements, FrameRate, FrameSize, Groups, Height, Id, Layers, Markers, MasterVolume, Name, Parameters, SampleRate, Start, Width
 [Beutl.ProjectSystem]:SceneDrawable
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, OffsetPosition, Opacity, ParameterOverrides, ReferencedScene, Transform, TransformOrigin
 [Beutl.ProjectSystem]:SceneMarker
   unsealed
   keys: Color, Id, Name, Note, Position, Time
+[Beutl.ProjectSystem]:SceneParameter
+  sealed
+  keys: DefaultJson, Id, Name, Targets, ValueKind
+[Beutl.ProjectSystem]:SceneParameterOverride
+  sealed
+  keys: Id, JsonValue, Name, ParameterId, SourceSceneId
+[Beutl.ProjectSystem]:SceneParameterTarget
+  sealed
+  keys: Id, Name, ObjectId, PropertyName
 [Beutl.ProjectSystem]:SceneSound
   sealed
   keys: Animations, CenterLevel, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, ReferencedScene, Speed, SurroundPan

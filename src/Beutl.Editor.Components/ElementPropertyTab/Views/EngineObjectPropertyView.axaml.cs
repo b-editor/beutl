@@ -11,8 +11,10 @@ using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.Views;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -114,6 +116,20 @@ public sealed partial class EngineObjectPropertyView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        if (DataContext is EngineObjectPropertyViewModel { Model: SceneDrawable placement } sceneView
+            && sceneView.GetService<IPropertyEditorMirror>() is null)
+        {
+            sceneParameters.Configure(sceneView, placement.TryGetReferencedScene, placement,
+                () => sceneView.CanEdit.Value && placement.FindHierarchicalParent<Element>() is not null,
+                placement.ReferencedScene.GetObservable().Select(value => (object?)value)
+                    .Merge(placement.ReferencedScene.SubscribeExpressionChange().Select(_ => (object?)null))
+                    .Merge(sceneView.CanEdit.Select(_ => (object?)null)));
+        }
+        else
+        {
+            sceneParameters.Configure(null, null, null, null);
+        }
+
         if (DataContext is EngineObjectPropertyViewModel viewModel)
         {
             if (!viewModel.IsFallback.Value)

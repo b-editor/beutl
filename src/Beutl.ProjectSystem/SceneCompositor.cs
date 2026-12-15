@@ -33,6 +33,7 @@ public sealed partial class SceneCompositor : ICompositor
     // on every edit, so a set built while an edit lands is not kept past it.
     private volatile ParticipantSnapshot? _participants;
     private int _participantsVersion;
+    private volatile ParameterSnapshot? _parameterSnapshot;
     private volatile AudioEligibilitySnapshot? _audioEligibility;
     private int _audioEligibilityVersion;
 
@@ -246,8 +247,9 @@ public sealed partial class SceneCompositor : ICompositor
         => EvaluateGraphics(time, null, null, null, cancellationToken, frameRate);
 
     /// <summary>Evaluates a nested scene while inheriting its caller's evaluation conditions.</summary>
-    internal CompositionFrame EvaluateGraphicsWithContext(MediaTime time, CompositionContext conditions)
-        => EvaluateGraphics(time, null, null, conditions);
+    internal CompositionFrame EvaluateGraphicsWithContext(MediaTime time, CompositionContext conditions,
+        SceneDrawable placement)
+        => EvaluateGraphics(time, null, null, conditions, placement: placement);
 
     internal CompositionFrame EvaluateGraphicsWithBypassedFilterEffect(MediaTime time, FilterEffect effect)
         => EvaluateGraphics(time, null, null, bypassedFilterEffect: effect);
@@ -256,7 +258,7 @@ public sealed partial class SceneCompositor : ICompositor
     // only without them.
     private CompositionFrame EvaluateGraphics(MediaTime time, int? layer, EvaluationServices? services,
         CompositionContext? conditions = null, CancellationToken cancellationToken = default, Rational? frameRate = null,
-        FilterEffect? bypassedFilterEffect = null)
+        FilterEffect? bypassedFilterEffect = null, SceneDrawable? placement = null)
     {
         CancellationToken token = conditions?.CancellationToken ?? cancellationToken;
         token.ThrowIfCancellationRequested();
@@ -271,6 +273,10 @@ public sealed partial class SceneCompositor : ICompositor
         using var allResources = new PooledList<EngineObject.Resource>();
         var ctx = new CompositorContext(time, this, flow, currentElements, CompositionTarget.Graphics);
         ctx.InheritConditions(conditions);
+        // A newly entered scene starts a fresh parameter scope. A layer query reuses the caller's values.
+        ctx.SceneParameterValues = services is null
+            ? GetParameterValues(placement)
+            : conditions?.SceneParameterValues;
         if (bypassedFilterEffect is not null)
             ctx.Conditions = ctx.Conditions with { BypassedFilterEffect = bypassedFilterEffect };
         if (conditions is null)
@@ -1067,6 +1073,29 @@ public sealed partial class SceneCompositor : ICompositor
         _layerSnapshot = null;
         Interlocked.Increment(ref _audioEligibilityVersion);
     }
+
+    private IReadOnlyDictionary<IProperty, object?>? GetParameterValues(SceneDrawable? placement)
+    {
+        if (Scene.Parameters.Count == 0)
+        {
+            _parameterSnapshot = null;
+            return null;
+        }
+
+        int sceneVersion = Volatile.Read(ref _participantsVersion);
+        int placementVersion = placement?.ParameterOverridesVersion ?? 0;
+        Guid placementId = placement?.Id.Value ?? Guid.Empty;
+        if (_parameterSnapshot is { } snapshot && snapshot.SceneVersion == sceneVersion
+            && snapshot.PlacementId == placementId && snapshot.PlacementVersion == placementVersion)
+            return snapshot.Values;
+
+        var values = Scene.CaptureParameterValues(placement);
+        _parameterSnapshot = new ParameterSnapshot(sceneVersion, placementId, placementVersion, values);
+        return values;
+    }
+
+    private sealed record ParameterSnapshot(int SceneVersion, Guid PlacementId, int PlacementVersion,
+        IReadOnlyDictionary<IProperty, object?>? Values);
 
     private HashSet<Element> GetTransitionParticipants()
     {

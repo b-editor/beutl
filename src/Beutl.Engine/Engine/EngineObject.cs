@@ -310,6 +310,8 @@ public partial class EngineObject : Hierarchical, INotifyEdited, IExpressionJson
         Edited?.Invoke(this, EventArgs.Empty);
     }
 
+    internal virtual bool DefinesSceneParameterBoundary => false;
+
     public virtual CompositionTarget GetCompositionTarget()
     {
         return CompositionTarget.Unknown;

@@ -5122,4 +5122,22 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>未命名标记</value>
   </data>
+  <data name="SceneParams_Title" xml:space="preserve">
+    <value>场景参数</value>
+  </data>
+  <data name="SceneParams_OpenSource" xml:space="preserve">
+    <value>打开源场景</value>
+  </data>
+  <data name="SceneParams_Disconnect" xml:space="preserve">
+    <value>断开连接</value>
+  </data>
+  <data name="SceneParams_Create" xml:space="preserve">
+    <value>创建参数</value>
+  </data>
+  <data name="SceneParams_Connect" xml:space="preserve">
+    <value>连接到参数</value>
+  </data>
+  <data name="SceneParams_Invalid" xml:space="preserve">
+    <value>此值不能用于该参数。</value>
+  </data>
 </root>
