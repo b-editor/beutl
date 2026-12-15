@@ -392,6 +392,93 @@ public class TimelineAnimationMarksTests
         Assert.That(centers, Is.EqualTo(new[] { half, MediaTime.FromSeconds(1).TimeToPixel(scale), width - half }));
     }
 
+    [AvaloniaTest]
+    public async Task Inline_curve_reuses_samples_until_the_keys_or_easing_change()
+    {
+        await TestReset.ResetShellAsync();
+        (_, Scene scene, ViewModels.EditViewModel editor) = await TestShell.OpenNewSceneAsync("inline-samples");
+        var shape = new RectShape();
+        KeyFrameAnimation<float> animation = Animation((1d, 10f), (2d, 100f));
+        var easing = new CountingSpline();
+        animation.KeyFrames[1].Easing.Value = easing;
+        shape.Width.SetKeyFrameAnimation(animation);
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5));
+        var timeline = editor.FindToolTab<TimelineTabViewModel>()!;
+        timeline.Options.Value = timeline.Options.Value with { Scale = 1 };
+        var adapter = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape);
+        timeline.AttachInline(adapter, scene.Children.Single());
+        InlineAnimationLayerViewModel inline = timeline.Inlines.Single(x => ReferenceEquals(x.Property, adapter));
+
+        var graph = new InlineEasingGraphControl { DataContext = inline };
+        var window = new Window { Content = graph, Width = 800, Height = 60 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            inline.Element.Width.Value = 600;
+            Rect first = Draw();
+            Assert.That(easing.Calls, Is.GreaterThan(0));
+            int calls = easing.Calls;
+            inline.Element.Width.Value = 700;
+            inline.Element.BorderMargin.Value = new Thickness(20, 0, 0, 0);
+            Rect moved = Draw();
+            Assert.Multiple(() =>
+            {
+                Assert.That(easing.Calls, Is.EqualTo(calls), "clip bounds must not resample the curve");
+                Assert.That(moved.Right, Is.GreaterThan(first.Right), "the held end follows the clip bounds");
+            });
+
+            inline.Items[1].Left.Value += 30;
+            _ = Draw();
+            Assert.That(easing.Calls, Is.GreaterThan(calls), "a live key drag must resample");
+            calls = easing.Calls;
+            ((KeyFrame<float>)animation.KeyFrames[1]).Value.Value = 80;
+            _ = Draw();
+            Assert.That(easing.Calls, Is.GreaterThan(calls), "a key value edit must resample");
+            calls = easing.Calls;
+            easing.Y1 = 0.75f;
+            _ = Draw();
+            Assert.That(easing.Calls, Is.GreaterThan(calls), "an in-place spline edit must resample");
+
+            var replacement = new CountingSpline();
+            animation.KeyFrames[1].Easing.Value = replacement;
+            _ = Draw();
+            Assert.That(replacement.Calls, Is.GreaterThan(0), "replacing the easing must resample");
+
+            window.Content = null;
+            window.Content = graph;
+            HeadlessTestHelpers.Render(2);
+            _ = Draw();
+            calls = replacement.Calls;
+            replacement.Y2 = 0.25f;
+            _ = Draw();
+            Assert.That(replacement.Calls, Is.GreaterThan(calls), "a reattached graph must observe the easing again");
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        Rect Draw()
+        {
+            var drawing = new Avalonia.Media.DrawingGroup();
+            using (Avalonia.Media.DrawingContext context = drawing.Open())
+                graph.Render(context);
+            return drawing.GetBounds();
+        }
+    }
+
+    private sealed class CountingSpline : SplineEasing
+    {
+        public int Calls { get; private set; }
+
+        public override float Ease(float progress)
+        {
+            Calls++;
+            return base.Ease(progress);
+        }
+    }
+
     [Test]
     public void A_value_line_holds_before_the_first_key_and_after_the_last_and_follows_the_easing_between()
     {
