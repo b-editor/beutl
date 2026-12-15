@@ -19,9 +19,9 @@ Do **not** pass parameterized `SpringEasing` JSON objects (`$type`, `Mass`, `Sti
 | Feel / Role | Supported `Easing` value | Typical behavior | Use for |
 | --- | --- | --- | --- |
 | Crisp / Snappy UI | `{"X1": 0.16, "Y1": 1, "X2": 0.3, "Y2": 1}` | Fast arrival, 0% overshoot | Buttons, toggles, badges, tight UI cards |
-| Standard settle | `{"X1": 0.22, "Y1": 1, "X2": 0.36, "Y2": 1.04}` | Decisive with tiny tactile settle (~2–4%) | Hero cards, callouts, modal reveals |
-| Tactile payoff | `{"X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2}` or `"BackEaseOut"` | Noticeable single bounce (~4–8%) | 1–2 payoff moments per film |
-| Playful / Elastic | `"ElasticEaseOut"` or bare `"SpringEasing"` (if in schema) | Multi-oscillation spring | Playful/character promos only |
+| Standard settle | `{"X1": 0.22, "Y1": 1, "X2": 0.36, "Y2": 1.04}` | Decisive with subtle settle (~1%) | Hero cards, callouts, modal reveals |
+| Tactile payoff | `{"X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2}` | Noticeable single bounce (~6%) | 1–2 payoff moments per film |
+| Playful / Elastic | `"BackEaseOut"` (~37.5% overshoot), `"ElasticEaseOut"`, or bare `"SpringEasing"` (if in schema) | Large bounce / multi-oscillation spring | Playful/character promos only |
 | Gentle / Calm | `{"X1": 0.25, "Y1": 0.1, "X2": 0.25, "Y2": 1}` or `"CubicEaseOut"` | Smooth, damped, 0% bounce | Calm brands, ambient settles |
 
 ### Overshoot budget
