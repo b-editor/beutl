@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
+using Beutl.Animation;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using ModelContextProtocol.Server;
@@ -19,7 +20,12 @@ public sealed record SceneParameterInfo(
     JsonNode? DefaultValue,
     JsonNode? Value,
     bool IsOverridden,
-    IReadOnlyList<SceneParameterTargetInfo> Targets);
+    IReadOnlyList<SceneParameterTargetInfo> Targets)
+{
+    public bool IsAnimated { get; init; }
+
+    public bool HasExpression { get; init; }
+}
 
 public sealed record ReadSceneParametersResponse(
     string SourceSceneId,
@@ -32,7 +38,7 @@ public sealed record SetSceneParameterResponse(bool Changed, SceneParameterInfo 
 public sealed class SceneParameterTools(AgentSessionManager sessions) : ToolBase
 {
     [McpServerTool(Name = "read_scene_parameters")]
-    [Description("Lists named scene parameters, their type, source default and connected properties. Pass a placement ID to read its effective values and overrides. In the running editor, pass sceneId.")]
+    [Description("Lists named scene parameters, their type, source default and connected properties. Pass a placement ID to read its stored override values and whether they have animation or an expression. Animated values are reported before time-based evaluation. In the running editor, pass sceneId.")]
     public ToolResult<ReadSceneParametersResponse> ReadSceneParameters(
         [Description("SceneDrawable object ID in the current scene. Omit to list the current scene's own published parameters.")]
         string? placementId = null)
@@ -52,7 +58,7 @@ public sealed class SceneParameterTools(AgentSessionManager sessions) : ToolBase
         });
 
     [McpServerTool(Name = "set_scene_parameter_override")]
-    [Description("Changes one published parameter on one scene placement; every connected property uses it. Pass reset to inherit its source default again. The edit is undoable. In the running editor, pass sceneId.")]
+    [Description("Changes the base value of one published parameter on one scene placement without removing its animation or expression. Pass reset to clear the local override and inherit the source default again. The edit is undoable. In the running editor, pass sceneId.")]
     public ValueTask<ToolResult<SetSceneParameterResponse>> SetSceneParameterOverride(
         [Description("SceneDrawable object ID in the current scene.")]
         string placementId,
@@ -103,6 +109,7 @@ public sealed class SceneParameterTools(AgentSessionManager sessions) : ToolBase
     {
         string defaults = parameter.GetDefaultJson();
         SceneParameterOverride? item = placement?.FindParameterOverride(parameter.Id.Value);
+        IExpressionProperty? input = placement?.FindParameterInputProperty(parameter);
         return new SceneParameterInfo(
             parameter.Id.Value.ToString(),
             parameter.Name.Value,
@@ -111,7 +118,11 @@ public sealed class SceneParameterTools(AgentSessionManager sessions) : ToolBase
             ReadJson(placement?.GetEffectiveParameterJson(parameter) ?? defaults),
             item is not null,
             parameter.Targets.Select(target =>
-                new SceneParameterTargetInfo(target.ObjectId.Value.ToString(), target.PropertyName.Value)).ToArray());
+                new SceneParameterTargetInfo(target.ObjectId.Value.ToString(), target.PropertyName.Value)).ToArray())
+        {
+            IsAnimated = input?.GetPropertyAnimation() is not null,
+            HasExpression = input?.HasExpression == true
+        };
     }
 
     // A malformed persisted value must not hide unrelated parameters from discovery.

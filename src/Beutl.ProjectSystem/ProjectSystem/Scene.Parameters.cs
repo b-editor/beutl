@@ -13,6 +13,7 @@ public partial class Scene
     {
         if (objectId == Guid.Empty || string.IsNullOrWhiteSpace(propertyName)
             || this.FindById(objectId) is not EngineObject obj
+            || obj is SceneParameterAnimation
             || obj.FindHierarchicalParent<Element>() is not { } element
             || !ReferenceEquals(element.HierarchicalParent, this))
             return null;
@@ -122,8 +123,10 @@ public partial class Scene
         return target;
     }
 
-    internal IReadOnlyDictionary<IProperty, object?>? CaptureParameterValues(SceneDrawable? placement)
+    internal IReadOnlyDictionary<IProperty, object?>? CaptureParameterValues(
+        SceneDrawable? placement, EvaluationContext? placementContext, out bool timeDependent)
     {
+        timeDependent = false;
         if (Parameters.Count == 0) return null;
 
         var results = new Dictionary<IProperty, object?>(ReferenceEqualityComparer.Instance);
@@ -132,9 +135,28 @@ public partial class Scene
             if (SceneParameterValue.GetValueType(parameter.ValueKind.Value) is not { } type) continue;
 
             SceneParameterOverride? slot = placement?.FindParameterOverride(Id.Value, parameter.Id.Value);
-            if ((slot is null || !SceneParameterValue.TryDecode(type, slot.JsonValue.Value, out object? value))
-                && !SceneParameterValue.TryDecode(type, parameter.DefaultJson.Value, out value))
+            object? value;
+            if (slot?.Animation.Value is { } animation && animation.GetInputProperty() is { } input
+                && input.ValueType == type && placement is not null)
+            {
+                timeDependent |= input.Expression is not null;
+                // Local keyframes follow the placement, including a nested resource evaluated at a held time.
+                var range = placementContext?.GetPreviewTimeRange(placement) ?? (placement.Start, placement.Duration);
+                var evaluation = new EvaluationContext(placementContext?.Time ?? MediaTime.Zero)
+                {
+                    PreviewTimeRange = (animation, range.Start, range.Duration),
+                    SceneParameterValues = placementContext?.SceneParameterValues,
+                };
+                value = SceneParameterAnimation.Evaluate(input, evaluation);
+                if (!SceneParameterValue.IsValidValue(type, value)
+                    && !SceneParameterValue.TryDecode(type, parameter.DefaultJson.Value, out value))
+                    continue;
+            }
+            else if ((slot is null || !SceneParameterValue.TryDecode(type, slot.JsonValue.Value, out value))
+                     && !SceneParameterValue.TryDecode(type, parameter.DefaultJson.Value, out value))
+            {
                 continue;
+            }
 
             foreach (SceneParameterTarget target in parameter.Targets)
             {

@@ -1,8 +1,10 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Animation;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
@@ -130,6 +132,62 @@ public sealed class SceneParameterToolsTests
     }
 
     [Test]
+    public async Task Reading_and_setting_an_animated_parameter_does_not_flatten_its_animation()
+    {
+        Setup f = CreateSetup();
+        IExpressionProperty input = f.First.GetParameterInputProperty(f.Parameter)!;
+        var animation = TestWorkspace.CreateLinearFloatAnimation(120, 240);
+        input.SetPropertyAnimation(animation);
+
+        using var session = new AgentToolkitTestSession(f.Parent);
+        var tools = new SceneParameterTools(session.CreateManager());
+        string placementId = f.First.Id.Value.ToString();
+        string parameterId = f.Parameter.Id.Value.ToString();
+        Assert.That(tools.ReadSceneParameters(placementId).Value!.Parameters.Single().IsAnimated, Is.True);
+        var set = await tools.SetSceneParameterOverride(placementId, parameterId, "260");
+        Assert.That(set.IsSuccess, Is.True, set.Error?.Message);
+        Assert.That(set.Value!.Parameter.IsAnimated, Is.True);
+        Assert.That(set.Value.Parameter.Value?.GetValue<float>(), Is.EqualTo(260f));
+        Assert.That(input.GetPropertyAnimation(), Is.SameAs(animation));
+
+        var reset = await tools.SetSceneParameterOverride(placementId, parameterId, reset: true);
+        Assert.That(reset.IsSuccess, Is.True, reset.Error?.Message);
+        Assert.That(reset.Value!.Parameter.IsAnimated, Is.False);
+        Assert.That(reset.Value.Parameter.Value?.GetValue<float>(), Is.EqualTo(100f));
+        Assert.That(session.History.Undo(), Is.True);
+        Assert.That(f.First.FindParameterInputProperty(f.Parameter)?.GetPropertyAnimation(), Is.Not.Null);
+    }
+
+    [Test]
+    public void A_document_edit_updates_an_existing_parameter_animation_in_place_and_can_remove_it()
+    {
+        Setup f = CreateSetup();
+        IExpressionProperty input = f.First.GetParameterInputProperty(f.Parameter)!;
+        input.SetPropertyAnimation(TestWorkspace.CreateLinearFloatAnimation(120, 240));
+        using var session = new AgentToolkitTestSession(f.Parent);
+        JsonObject document = session.Documents.Read(f.Parent);
+        var element = (JsonObject)((JsonArray)document["Elements"]!)[0]!;
+        var placement = (JsonObject)((JsonArray)element["Objects"]!)[0]!;
+        var slot = (JsonObject)((JsonArray)placement[nameof(SceneDrawable.ParameterOverrides)]!)[0]!;
+        var holder = (JsonObject)slot[nameof(SceneParameterOverride.Animation)]!;
+        Assert.That(holder["Animations"], Is.Not.Null);
+
+        var track = (JsonObject)((JsonObject)holder["Animations"]!)[input.Name]!;
+        var lastFrame = (JsonObject)((JsonArray)track["KeyFrames"]!)[1]!;
+        lastFrame["Value"] = 320;
+        slot[nameof(SceneParameterOverride.JsonValue)] = "140";
+        session.Documents.Write(f.Parent, document);
+        Assert.That(f.First.FindParameterInputProperty(f.Parameter), Is.SameAs(input));
+        Assert.That(input.GetKeyFrameAnimation()?.KeyFrames[1].Value, Is.EqualTo(320f));
+        Assert.That(input.Value, Is.EqualTo(140f));
+
+        slot.Remove(nameof(SceneParameterOverride.Animation));
+        session.Documents.Write(f.Parent, document);
+        Assert.That(f.First.FindParameterInputProperty(f.Parameter), Is.Null);
+        Assert.That(f.First.GetEffectiveParameterJson(f.Parameter), Is.EqualTo("140"));
+    }
+
+    [Test]
     public void Full_document_can_remove_parameters_while_other_changes_preserve_them()
     {
         Setup f = CreateSetup();
@@ -143,6 +201,31 @@ public sealed class SceneParameterToolsTests
         document.Remove(nameof(Scene.Parameters));
         session.Documents.Write(f.Source, document);
         Assert.That(f.Source.Parameters, Is.Empty);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Invalid_parameter_lists_are_rejected_before_updating_scene_fields(bool invalidTarget)
+    {
+        Setup f = CreateSetup();
+        using var session = new AgentToolkitTestSession(f.Source);
+        JsonObject document = session.Documents.Read(f.Source);
+        document["Name"] = "Must not change";
+        if (invalidTarget)
+        {
+            var parameter = (JsonObject)((JsonArray)document[nameof(Scene.Parameters)]!)[0]!;
+            parameter["Name"] = "Must not change";
+            parameter[nameof(SceneParameter.Targets)] = new JsonArray((JsonNode?)null);
+        }
+        else
+        {
+            document[nameof(Scene.Parameters)] = new JsonArray((JsonNode?)null);
+        }
+
+        Assert.Throws<ReconcileException>(() => session.Documents.Write(f.Source, document));
+        Assert.That(f.Source.Name.Value, Is.EqualTo("Source"));
+        Assert.That(f.Parameter.Name.Value, Is.EqualTo("Card width"));
+        Assert.That(f.Parameter.Targets, Has.Count.EqualTo(2));
     }
 
     private sealed record Setup(Scene Parent, Scene Source, SceneDrawable First, SceneDrawable Second,

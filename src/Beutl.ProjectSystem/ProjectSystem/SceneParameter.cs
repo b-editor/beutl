@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using Beutl.Graphics;
 using Beutl.Media;
+using Beutl.Serialization;
 
 namespace Beutl.ProjectSystem;
 
@@ -55,6 +56,7 @@ public sealed partial class SceneParameterOverride : Hierarchical, INotifyEdited
         SourceSceneId.Edited += RaiseEdited;
         ParameterId.Edited += RaiseEdited;
         JsonValue.Edited += RaiseEdited;
+        Animation.Edited += RaiseEdited;
     }
 
     public IProperty<Guid> SourceSceneId { get; } = Property.CreateValue(Guid.Empty);
@@ -65,7 +67,18 @@ public sealed partial class SceneParameterOverride : Hierarchical, INotifyEdited
 
     public event EventHandler? Edited;
 
-    public string GetJsonValue() => JsonValue.Value;
+    public IProperty<SceneParameterAnimation?> Animation { get; } = Property.CreateValue<SceneParameterAnimation?>();
+
+    public string GetJsonValue()
+        => Animation.Value?.GetInputProperty() is { } input && SceneParameterValue.TryEncode(input.ValueType, input.Value, out string json)
+            ? json : JsonValue.Value;
+
+    public override void Serialize(ICoreSerializationContext context)
+    {
+        base.Serialize(context);
+        if (Animation.Value is not null)
+            context.SetValue(nameof(JsonValue), GetJsonValue());
+    }
 
     private void RaiseEdited(object? sender, EventArgs args) => Edited?.Invoke(this, args);
 }
@@ -97,17 +110,9 @@ public static class SceneParameterValue
     public static bool TryEncode(Type type, object? value, out string json)
     {
         json = string.Empty;
-        if (GetKind(type) is null || value?.GetType() != type)
-            return false;
+        if (GetKind(type) is null || !IsValidValue(type, value)) return false;
         try
         {
-            if (value is float number && !float.IsFinite(number)
-                || value is double precise && !double.IsFinite(precise)
-                || value is Point point && (!float.IsFinite(point.X) || !float.IsFinite(point.Y))
-                || value is Size size && (!float.IsFinite(size.Width) || !float.IsFinite(size.Height))
-                || value is Vector vector && (!float.IsFinite(vector.X) || !float.IsFinite(vector.Y)))
-                return false;
-
             json = value switch
             {
                 Color color => JsonSerializer.Serialize(color.ToString()),
@@ -120,6 +125,17 @@ public static class SceneParameterValue
             return false;
         }
     }
+
+    internal static bool IsValidValue(Type type, object? value)
+        => value?.GetType() == type && (value switch
+        {
+            float number => float.IsFinite(number),
+            double precise => double.IsFinite(precise),
+            Point point => float.IsFinite(point.X) && float.IsFinite(point.Y),
+            Size size => float.IsFinite(size.Width) && float.IsFinite(size.Height),
+            Vector vector => float.IsFinite(vector.X) && float.IsFinite(vector.Y),
+            _ => true,
+        });
 
     public static bool TryDecode(Type type, string json, out object? value)
     {

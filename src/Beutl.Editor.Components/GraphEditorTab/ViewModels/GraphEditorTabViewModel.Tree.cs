@@ -176,6 +176,21 @@ public sealed partial class GraphEditorTabViewModel
         foreach (IProperty property in obj.GetDisplayProperties())
         {
             string path = $"{parent.Key}/property:{property.Name}";
+            if (obj is SceneDrawable placement && ReferenceEquals(property, placement.ParameterOverrides))
+            {
+                if (placement.TryGetReferencedScene() is { } source)
+                {
+                    foreach (SceneParameter parameter in source.Parameters)
+                    {
+                        if (placement.FindParameterInputProperty(parameter) is not { } input) continue;
+                        var parameterItem = GetTreeItem($"{path}/parameter:{parameter.Id.Value}", parameter.Name.Value, parent, used);
+                        parameterItem.Property = input;
+                        UpdatePropertyItem(parameterItem, input.IsAnimatable, used, ancestors);
+                        children.Add(parameterItem);
+                    }
+                }
+                continue;
+            }
             if (property is IListProperty { Name: "Children" } list
                 && typeof(EngineObject).IsAssignableFrom(list.ElementType))
             {

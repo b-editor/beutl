@@ -5124,9 +5124,6 @@ indirilen medya burada görünür.</value>
   <data name="SceneParams_Title" xml:space="preserve">
     <value>Sahne parametreleri</value>
   </data>
-  <data name="SceneParams_OpenSource" xml:space="preserve">
-    <value>Kaynak sahneyi aç</value>
-  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>Bağlantıyı kes</value>
   </data>

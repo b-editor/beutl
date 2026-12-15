@@ -1,17 +1,19 @@
 ﻿using System.Reactive.Subjects;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Beutl.Animation;
 using Beutl.Controls.Converters;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
-using FluentIcons.Avalonia.Fluent;
-using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
@@ -117,8 +119,14 @@ public sealed class SceneParametersPanel : StackPanel
         }
 
         string schema = scene is null ? "" : string.Join("\n", scene.Parameters.Select(parameter =>
-            $"{parameter.Id.Value:D}:{parameter.Name.Value}:{parameter.ValueKind.Value}:" + string.Join("|",
-                parameter.Targets.Select(target => $"{target.ObjectId.Value:D}:{target.PropertyName.Value}"))));
+        {
+            // The native editor connects additional observers to an actual engine property.
+            // Rebind when its lazy backing is materialized or removed, not for ordinary value edits.
+            IProperty? backing = _placement?.FindParameterInputProperty(parameter);
+            int backingIdentity = backing is null ? 0 : RuntimeHelpers.GetHashCode(backing);
+            return $"{parameter.Id.Value:D}:{parameter.Name.Value}:{parameter.ValueKind.Value}:{backingIdentity}:" + string.Join("|",
+                parameter.Targets.Select(target => $"{target.ObjectId.Value:D}:{target.PropertyName.Value}"));
+        }));
         if (_schema == schema)
         {
             _changed.OnNext(default);
@@ -132,28 +140,6 @@ public sealed class SceneParametersPanel : StackPanel
         if (scene is null || _services is not { } services)
             return;
 
-        if (_placement is not null)
-        {
-            var open = new Button
-            {
-                Content = new StackPanel
-                {
-                    Orientation = Avalonia.Layout.Orientation.Horizontal,
-                    Spacing = 6,
-                    Children =
-                    {
-                        new FluentIcon { Icon = Icon.ArrowForward },
-                        new TextBlock { Text = Strings.SceneParams_OpenSource }
-                    }
-                },
-                Name = "OpenParameterSource"
-            };
-            Avalonia.Automation.AutomationProperties.SetName(open, Strings.SceneParams_OpenSource);
-            open.Click += async (_, _) => await OpenSourceAsync(services, scene);
-            Children.Add(open);
-            IsVisible = true;
-        }
-
         if (scene.Parameters.Count == 0)
             return;
         Children.Add(new TextBlock { Text = Strings.SceneParams_Title });
@@ -163,120 +149,43 @@ public sealed class SceneParametersPanel : StackPanel
             if (!scene.TryGetParameterType(parameter, out Type? type) || type is null)
                 continue;
             var row = new StackPanel { Spacing = 4, Margin = new Thickness(0, 4) };
-            var valueRow = new DockPanel();
             Control? input = null;
             var binding = new ParameterBinding(this, services, scene, parameter);
-            var adapter = (IPropertyAdapter)Activator.CreateInstance(typeof(ParameterAdapter<>).MakeGenericType(type), binding)!;
+            Type adapterType = _placement is null ? typeof(ParameterAdapter<>)
+                : type == typeof(string) ? typeof(PlacementExpressionAdapter<>)
+                : typeof(PlacementAnimationAdapter<>);
+            var adapter = (IPropertyAdapter)Activator.CreateInstance(adapterType.MakeGenericType(type), binding)!;
             if (services.GetService<IPropertyEditorFactory>()?.CreateEditor(adapter) is { } editor)
             {
                 editor.Accept(binding);
                 _rows.Add(editor);
-                if (PropertyEditorContextToViewConverter.HideMenu.Build(editor) is { } control)
+                if (PropertyEditorContextToViewConverter.Instance.Build(editor) is { } control)
                 {
-                    control.Name = "SceneParameterEditor";
+                    // A data template normally supplies this. This panel materializes its editor
+                    // directly, so provide the native menu and any child controls their editor context.
+                    control.DataContext = editor;
                     input = control;
                 }
             }
-            row.Children.Add(valueRow);
-            if (_placement is { } placement)
+            row.Children.Add(input ?? new TextBlock { Text = parameter.Name.Value });
+            if (_placement is null)
             {
-                var reset = new Button { Content = Strings.Reset, Name = "ResetSceneParameter" };
-                _rows.Add(_changed.StartWith(default(System.Reactive.Unit)).Subscribe(_ =>
-                    reset.IsEnabled = CanEdit(scene, parameter) && placement.FindParameterOverride(parameter.Id.Value) is not null));
-                reset.Click += (_, _) =>
-                {
-                    if (CanEdit(scene, parameter) && placement.ResetParameterOverride(parameter.Id.Value))
-                    {
-                        Commit(services);
-                        QueueRefresh();
-                    }
-                };
-                DockPanel.SetDock(reset, Dock.Right);
-                valueRow.Children.Add(reset);
-            }
-            else
-            {
-                var options = new FAMenuFlyout();
-                var button = new Button
-                {
-                    Content = new FluentIcon { Icon = Icon.MoreVertical },
-                    Name = "SceneParameterOptions",
-                    ContextFlyout = options
-                };
-                ToolTip.SetTip(button, Strings.SceneParams_Title);
-                Avalonia.Automation.AutomationProperties.SetName(button, Strings.SceneParams_Title);
-                button.Click += (_, _) => options.ShowAt(button);
-                _rows.Add(_changed.StartWith(default(System.Reactive.Unit)).Subscribe(_ => button.IsEnabled = CanEdit(scene, parameter)));
-                DockPanel.SetDock(button, Dock.Right);
-                valueRow.Children.Add(button);
-
-                var rename = new FAMenuFlyoutItem { Text = Strings.RenameMenu };
-                rename.Click += async (sender, args) =>
-                {
-                    if (!CanEdit(scene, parameter)) return;
-                    var name = new TextBox { Text = parameter.Name.Value, PlaceholderText = Strings.Name };
-                    var dialog = new FAContentDialog
-                    {
-                        Title = Strings.Rename,
-                        Content = name,
-                        PrimaryButtonText = Strings.Save,
-                        CloseButtonText = Strings.Cancel
-                    };
-                    dialog.PrimaryButtonClick += (dialogSender, click) =>
-                    {
-                        if (!CanEdit(scene, parameter)) return;
-                        if (name.Text?.Trim() is not { Length: > 0 } value)
-                        {
-                            click.Cancel = true;
-                            return;
-                        }
-                        parameter.Name.Value = value;
-                        Commit(services);
-                        QueueRefresh();
-                    };
-                    await dialog.ShowForViewAsync(this);
-                };
-                options.Items.Add(rename);
-
-                var remove = new FAMenuFlyoutItem { Text = Strings.Remove };
-                remove.Click += (_, _) =>
-                {
-                    if (CanEdit(scene, parameter) && scene.Parameters.Remove(parameter))
-                    {
-                        Commit(services);
-                        QueueRefresh();
-                    }
-                };
-                options.Items.Add(remove);
-
-                var disconnectMenu = new FAMenuFlyoutSubItem { Text = Strings.SceneParams_Disconnect };
-                var targets = parameter.Targets.Select(target => (Target: target,
-                    Label: TargetLabel(scene, target.ObjectId.Value, target.PropertyName.Value))).ToArray();
-                var duplicateLabels = targets.GroupBy(item => item.Label).Where(group => group.Skip(1).Any())
-                    .Select(group => group.Key).ToHashSet();
-                foreach (var (target, targetLabel) in targets)
-                {
-                    string label = duplicateLabels.Contains(targetLabel)
-                        ? $"{targetLabel} · {target.ObjectId.Value.ToString("N")[..8]}"
-                        : targetLabel;
+                foreach (var (_, label) in SourceTargets(scene, parameter))
                     row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(12, 0, 0, 0) });
-                    var disconnect = new FAMenuFlyoutItem { Text = label };
-                    disconnect.Click += (_, _) =>
-                    {
-                        if (CanEdit(scene, parameter) && scene.UnbindParameter(parameter, target.ObjectId.Value, target.PropertyName.Value))
-                        {
-                            Commit(services);
-                            QueueRefresh();
-                        }
-                    };
-                    disconnectMenu.Items.Add(disconnect);
-                }
-                if (disconnectMenu.Items.Count > 0)
-                    options.Items.Add(disconnectMenu);
             }
-            valueRow.Children.Add(input ?? new TextBlock { Text = parameter.Name.Value });
             Children.Add(row);
         }
+    }
+
+    private static (SceneParameterTarget Target, string Label)[] SourceTargets(Scene scene, SceneParameter parameter)
+    {
+        var targets = parameter.Targets.Select(target => (Target: target,
+            Label: TargetLabel(scene, target.ObjectId.Value, target.PropertyName.Value))).ToArray();
+        var duplicateLabels = targets.GroupBy(item => item.Label).Where(group => group.Skip(1).Any())
+            .Select(group => group.Key).ToHashSet();
+        return targets.Select(item => duplicateLabels.Contains(item.Label)
+            ? (item.Target, item.Label + " · " + item.Target.ObjectId.Value.ToString("N")[..8])
+            : item).ToArray();
     }
 
     private static string TargetLabel(Scene scene, Guid objectId, string propertyName)
@@ -296,24 +205,89 @@ public sealed class SceneParametersPanel : StackPanel
     private bool CanEdit(Scene scene, SceneParameter parameter)
         => _canEdit?.Invoke() == true && ReferenceEquals(_getScene?.Invoke(), scene) && scene.Parameters.Contains(parameter);
 
-    private static async Task OpenSourceAsync(IServiceProvider services, Scene scene)
-    {
-        if (services.GetService<IEditorContext>() is not { } editor
-            || editor.GetService<AgentTab.IAgentWorkspaceHost>() is not { } navigator
-            || scene.FindHierarchicalParent<Project>()?.Uri is not { IsFile: true } projectUri)
-            return;
-        await navigator.TryOpenMarkdownLinkAsync(editor, projectUri.LocalPath,
-            new AgentTab.AgentMarkdownLink(AgentTab.AgentMarkdownLinkKind.Scene, SceneId: scene.Id.Value), CancellationToken.None);
-    }
-
     private static void Commit(IServiceProvider services)
         => services.GetService<HistoryManager>()?.Commit(Strings.SceneParams_Title);
 
-    private sealed class ParameterBinding(SceneParametersPanel panel, IServiceProvider services, Scene scene, SceneParameter parameter)
+    internal sealed class ParameterBinding(SceneParametersPanel panel, IServiceProvider services, Scene scene, SceneParameter parameter)
         : IPropertyEditorContextVisitor, IServiceProvider
     {
         public SceneParameter Parameter => parameter;
         public bool IsReadOnly => !panel.CanEdit(scene, parameter);
+        public bool IsSource => panel._placement is null;
+        public IExpressionProperty? FindBacking() => panel._placement?.FindParameterInputProperty(parameter);
+        public IExpressionProperty? GetBacking()
+            => IsReadOnly ? null : panel._placement?.GetParameterInputProperty(parameter);
+
+        public bool TryResetToDefault()
+        {
+            if (panel._placement is not { } placement) return false;
+            if (!IsReadOnly && placement.ResetParameterOverride(parameter.Id.Value))
+            {
+                Commit(services);
+                panel.QueueRefresh();
+            }
+            return true;
+        }
+
+        public FAMenuFlyoutSubItem CreateSourceActions(Control anchor)
+        {
+            var options = new FAMenuFlyoutSubItem { Text = Strings.SceneParams_Title };
+            var rename = new FAMenuFlyoutItem { Text = Strings.RenameMenu };
+            rename.Click += async (_, _) =>
+            {
+                if (IsReadOnly) return;
+                var name = new TextBox { Text = parameter.Name.Value, PlaceholderText = Strings.Name };
+                var dialog = new FAContentDialog
+                {
+                    Title = Strings.Rename,
+                    Content = name,
+                    PrimaryButtonText = Strings.Save,
+                    CloseButtonText = Strings.Cancel
+                };
+                dialog.PrimaryButtonClick += (_, click) =>
+                {
+                    if (IsReadOnly || name.Text?.Trim() is not { Length: > 0 } value)
+                    {
+                        click.Cancel = true;
+                        return;
+                    }
+                    parameter.Name.Value = value;
+                    Commit(services);
+                    panel.QueueRefresh();
+                };
+                await dialog.ShowForViewAsync(anchor);
+            };
+            options.Items.Add(rename);
+
+            var remove = new FAMenuFlyoutItem { Text = Strings.Remove };
+            remove.Click += (_, _) =>
+            {
+                if (!IsReadOnly && scene.Parameters.Remove(parameter))
+                {
+                    Commit(services);
+                    panel.QueueRefresh();
+                }
+            };
+            options.Items.Add(remove);
+
+            var disconnectMenu = new FAMenuFlyoutSubItem { Text = Strings.SceneParams_Disconnect };
+            foreach (var (target, label) in SourceTargets(scene, parameter))
+            {
+                var disconnect = new FAMenuFlyoutItem { Text = label };
+                disconnect.Click += (_, _) =>
+                {
+                    if (!IsReadOnly && scene.UnbindParameter(parameter, target.ObjectId.Value, target.PropertyName.Value))
+                    {
+                        Commit(services);
+                        panel.QueueRefresh();
+                    }
+                };
+                disconnectMenu.Items.Add(disconnect);
+            }
+            if (disconnectMenu.Items.Count > 0)
+                options.Items.Add(disconnectMenu);
+            return options;
+        }
         public IObservable<System.Reactive.Unit> Changes => panel._changed.StartWith(default(System.Reactive.Unit));
         public string Read(bool source = false)
             => source ? parameter.GetDefaultJson() : panel._placement?.GetEffectiveParameterJson(parameter) ?? parameter.GetDefaultJson();
@@ -330,24 +304,74 @@ public sealed class SceneParametersPanel : StackPanel
             }
             panel.QueueRefresh();
         }
-        public object? GetService(Type serviceType) => serviceType == typeof(IPropertyEditorControlHost) ? null : services.GetService(serviceType);
+        public object? GetService(Type serviceType)
+        {
+            if (serviceType == typeof(ParameterBinding)) return this;
+            if (serviceType == typeof(IPropertyEditorControlHost)) return null;
+            return services.GetService(serviceType);
+        }
         public void Visit(IPropertyEditorContext context) { }
     }
 
-    private sealed class ParameterAdapter<T>(ParameterBinding binding) : IPropertyAdapter<T>
+    private class ParameterAdapter<T>(ParameterBinding binding) : IPropertyAdapter<T>
     {
+        protected ParameterBinding Binding { get; } = binding;
+
         public Type ImplementedType => typeof(SceneParameter);
         public Type PropertyType => typeof(T);
-        public string DisplayName => binding.Parameter.Name.Value;
+        public string DisplayName => Binding.Parameter.Name.Value;
         public string? Description => null;
         public bool IsReadOnly => false;
+        public virtual IProperty? GetEngineProperty() => null;
 
-        public object? GetDefaultValue() => Decode(binding.Read(source: true));
-        public T? GetValue() => Decode(binding.Read());
-        public IObservable<T?> GetObservable() => binding.Changes.Select(_ => binding.Read()).DistinctUntilChanged().Select(Decode);
-        public void SetValue(T? value) => binding.Set(typeof(T), value);
+        public object? GetDefaultValue() => Decode(Binding.Read(source: true));
+        public T? GetValue() => Decode(Binding.Read());
+        public IObservable<T?> GetObservable() => Binding.Changes.Select(_ => Binding.Read()).DistinctUntilChanged().Select(Decode);
+        public void SetValue(T? value) => Binding.Set(typeof(T), value);
 
         private static T? Decode(string json)
             => SceneParameterValue.TryDecode(typeof(T), json, out object? value) && value is T typed ? typed : default;
+    }
+
+    // Merely opening the inspector must not create a placement override. The normal editor
+    // asks for an animation/expression only on a write, which materializes the owned property.
+    private class PlacementExpressionAdapter<T>(ParameterBinding binding)
+        : ParameterAdapter<T>(binding), IExpressionPropertyAdapter<T>, IPropertyEditorResetHandler
+    {
+        public override IProperty? GetEngineProperty() => Binding.FindBacking();
+
+        public bool TryResetToDefault() => Binding.TryResetToDefault();
+
+        public IExpression<T>? Expression
+        {
+            get => Binding.FindBacking() is IExpressionProperty<T> { HasExpression: true } property ? property.Expression : null;
+            set
+            {
+                if (Binding.IsReadOnly) return;
+                if ((value is null ? Binding.FindBacking() : Binding.GetBacking()) is IExpressionProperty<T> property)
+                    property.Expression = value;
+            }
+        }
+
+        public bool HasExpression => Expression is not null;
+
+        public IObservable<IExpression<T>?> ObserveExpression => Binding.Changes.Select(_ => Expression).DistinctUntilChanged();
+    }
+
+    private sealed class PlacementAnimationAdapter<T>(ParameterBinding binding)
+        : PlacementExpressionAdapter<T>(binding), IAnimatablePropertyAdapter<T>
+    {
+        public KeyFrameAnimation<T>? Animation
+        {
+            get => (Binding.FindBacking() as IExpressionProperty<T>)?.GetKeyFrameAnimation();
+            set
+            {
+                if (Binding.IsReadOnly) return;
+                var property = (value is null ? Binding.FindBacking() : Binding.GetBacking()) as IExpressionProperty<T>;
+                property?.SetKeyFrameAnimation(value);
+            }
+        }
+
+        public IObservable<KeyFrameAnimation<T>?> ObserveAnimation => Binding.Changes.Select(_ => Animation).DistinctUntilChanged();
     }
 }

@@ -275,7 +275,7 @@ public sealed partial class SceneCompositor : ICompositor
         ctx.InheritConditions(conditions);
         // A newly entered scene starts a fresh parameter scope. A layer query reuses the caller's values.
         ctx.SceneParameterValues = services is null
-            ? GetParameterValues(placement)
+            ? GetParameterValues(placement, conditions)
             : conditions?.SceneParameterValues;
         if (bypassedFilterEffect is not null)
             ctx.Conditions = ctx.Conditions with { BypassedFilterEffect = bypassedFilterEffect };
@@ -1074,7 +1074,7 @@ public sealed partial class SceneCompositor : ICompositor
         Interlocked.Increment(ref _audioEligibilityVersion);
     }
 
-    private IReadOnlyDictionary<IProperty, object?>? GetParameterValues(SceneDrawable? placement)
+    private IReadOnlyDictionary<IProperty, object?>? GetParameterValues(SceneDrawable? placement, EvaluationContext? placementContext)
     {
         if (Scene.Parameters.Count == 0)
         {
@@ -1089,8 +1089,8 @@ public sealed partial class SceneCompositor : ICompositor
             && snapshot.PlacementId == placementId && snapshot.PlacementVersion == placementVersion)
             return snapshot.Values;
 
-        var values = Scene.CaptureParameterValues(placement);
-        _parameterSnapshot = new ParameterSnapshot(sceneVersion, placementId, placementVersion, values);
+        var values = Scene.CaptureParameterValues(placement, placementContext, out bool timeDependent);
+        _parameterSnapshot = timeDependent ? null : new ParameterSnapshot(sceneVersion, placementId, placementVersion, values);
         return values;
     }
 

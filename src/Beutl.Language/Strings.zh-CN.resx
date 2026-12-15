@@ -5125,9 +5125,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="SceneParams_Title" xml:space="preserve">
     <value>场景参数</value>
   </data>
-  <data name="SceneParams_OpenSource" xml:space="preserve">
-    <value>打开源场景</value>
-  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>断开连接</value>
   </data>

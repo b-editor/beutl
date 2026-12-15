@@ -175,6 +175,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:Size>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Graphics:Vector>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media.Source:VideoSource>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
@@ -205,6 +208,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:PixelPoint>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:PixelSize>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:Stretch>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
@@ -218,6 +224,9 @@ Beutl.Utilities
   sealed
   keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:Boolean>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:Double>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:Int32>
@@ -276,6 +285,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:Size>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics:Vector>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media.Source:VideoSource>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
@@ -306,6 +318,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:PixelPoint>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:PixelSize>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:Stretch>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
@@ -319,6 +334,9 @@ Beutl.Utilities
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[System.Private.CoreLib]System:Boolean>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[System.Private.CoreLib]System:Double>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[System.Private.CoreLib]System:Int32>
@@ -1728,9 +1746,12 @@ Beutl.Utilities
 [Beutl.ProjectSystem]:SceneParameter
   sealed
   keys: DefaultJson, Id, Name, Targets, ValueKind
+[Beutl.ProjectSystem]:SceneParameterAnimation
+  sealed
+  keys: Animations, Boolean, Color, Double, Expressions, Id, Int32, IsEnabled, Name, PixelSize, Point, Single, Size, Text, ValueKind, Vector
 [Beutl.ProjectSystem]:SceneParameterOverride
   sealed
-  keys: Id, JsonValue, Name, ParameterId, SourceSceneId
+  keys: Animation, Id, JsonValue, Name, ParameterId, SourceSceneId
 [Beutl.ProjectSystem]:SceneParameterTarget
   sealed
   keys: Id, Name, ObjectId, PropertyName

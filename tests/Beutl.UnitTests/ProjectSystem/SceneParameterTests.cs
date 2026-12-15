@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -213,11 +214,131 @@ public class SceneParameterTests
         Assert.That(copyBrush.Color.Value, Is.EqualTo(Colors.Blue));
     }
 
-    private static void AddElement(Scene scene, string directory, EngineObject content, int zIndex)
+    [Test]
+    public void NativePlacementAnimationUsesItsOwnClockAndSurvivesRoundTrip()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"beutl-params-{Guid.NewGuid():N}");
+        string sourceDirectory = Path.Combine(directory, "source");
+        string outerDirectory = Path.Combine(directory, "outer");
+        Directory.CreateDirectory(sourceDirectory);
+        Directory.CreateDirectory(outerDirectory);
+        try
+        {
+            var source = new Scene(300, 200, "Template") { Uri = new Uri(Path.Combine(sourceDirectory, "source.scene")) };
+            var outer = new Scene(300, 200, "Placement") { Uri = new Uri(Path.Combine(outerDirectory, "outer.scene")) };
+            var rect = new RectShape { Width = { Value = 42 } };
+            var secondRect = new RectShape { Width = { Value = 35 } };
+            AddElement(source, sourceDirectory, rect, 0, lengthSeconds: 2);
+            AddElement(source, sourceDirectory, secondRect, 1, lengthSeconds: 2);
+            Assert.That(source.TryCreateParameter(rect.Id.Value, nameof(RectShape.Width), "Width", out SceneParameter? parameter), Is.True);
+            Assert.That(source.TryBindParameter(parameter!, secondRect.Id.Value, nameof(RectShape.Width)), Is.True);
+            var left = new SceneDrawable { OffsetPosition = { Value = MediaTime.FromSeconds(0.25) } };
+            var right = new SceneDrawable();
+            AddElement(outer, outerDirectory, left, 0, startSeconds: 2);
+            AddElement(outer, outerDirectory, right, 1, startSeconds: 2);
+            left.ReferencedScene.Expression = SceneReferenceTestHelper.Create(outer, source);
+            right.ReferencedScene.Expression = SceneReferenceTestHelper.Create(outer, source);
+
+            Assert.That(left.FindParameterInputProperty(parameter!), Is.Null);
+            Assert.That(left.ParameterOverrides, Is.Empty);
+            var input = (IExpressionProperty<float>)left.GetParameterInputProperty(parameter!)!;
+            Assert.That(input.Value, Is.EqualTo(42));
+            Assert.That((input.GetOwnerObject() as EngineObject)?.Start, Is.EqualTo(MediaTime.FromSeconds(2)));
+            var animation = new KeyFrameAnimation<float>
+            {
+                KeyFrames =
+                {
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 20 } },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 60 } },
+                },
+            };
+            input.SetKeyFrameAnimation(animation);
+            Assert.That(left.TrySetParameterOverride(parameter!, "99"), Is.True);
+            Assert.That(left.GetEffectiveParameterJson(parameter!), Is.EqualTo("99"));
+            Assert.That(input.Expression, Is.SameAs(animation));
+
+            using var compositor = new SceneCompositor(outer, TestFonts.RenderServices);
+            AssertWidths(compositor, 2.25, 30, 42);
+            AssertWidths(compositor, 2.75, 50, 42);
+            animation.UseGlobalClock.Value = true;
+            AssertWidths(compositor, 2.25, 60, 42);
+            animation.UseGlobalClock.Value = false;
+
+            Project project = outer.FindRequiredHierarchicalParent<Project>();
+            project.Uri = new Uri(Path.Combine(directory, "fixture.bep"));
+            CoreSerializer.StoreToUri(project, project.Uri);
+            var restored = CoreSerializer.RestoreFromUri<Project>(project.Uri);
+            _ = new BeutlApplication { Projects = { restored } };
+            Scene restoredOuter = restored.Items.OfType<Scene>().Single(scene => scene.Name.Value == "Placement");
+            Scene restoredSource = restored.Items.OfType<Scene>().Single(scene => scene.Name.Value == "Template");
+            SceneParameter restoredParameter = restoredSource.Parameters.Single();
+            SceneDrawable restoredLeft = restoredOuter.Children.Single(element => element.ZIndex.Value == 0)
+                .Objects.OfType<SceneDrawable>().Single();
+            var restoredInput = restoredLeft.FindParameterInputProperty(restoredParameter);
+            Assert.That(restoredInput?.GetOwnerObject()?.Id.Value, Is.EqualTo(input.GetOwnerObject()?.Id.Value));
+            Assert.That(restoredInput?.Expression, Is.InstanceOf<KeyFrameAnimation<float>>());
+            using var restoredCompositor = new SceneCompositor(restoredOuter, TestFonts.RenderServices);
+            AssertWidths(restoredCompositor, 2.25, 30, 42);
+            AssertWidths(restoredCompositor, 2.75, 50, 42);
+            Assert.That(restoredLeft.ResetParameterOverride(restoredParameter.Id.Value), Is.True);
+            Assert.That(restoredLeft.FindParameterInputProperty(restoredParameter), Is.Null);
+            AssertWidths(restoredCompositor, 2.75, 42, 42);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+
+        static void AssertWidths(SceneCompositor compositor, double time, float left, float right)
+        {
+            var placements = compositor.EvaluateGraphics(MediaTime.FromSeconds(time)).Objects
+                .OfType<SceneDrawable.Resource>().ToArray();
+            Assert.That(placements, Has.Length.EqualTo(2));
+            Assert.That(Widths(placements[0].Frame!.Value.Objects), Is.EqualTo(new[] { left, left }).Within(0.001f));
+            Assert.That(Widths(placements[1].Frame!.Value.Objects), Is.EqualTo(new[] { right, right }).Within(0.001f));
+        }
+    }
+
+    [Test]
+    public void NativePlacementReferenceReadsEffectiveOuterParameter()
+    {
+        var leaf = new Scene(100, 100, "Leaf");
+        var middle = new Scene(100, 100, "Middle");
+        var outer = new Scene(100, 100, "Outer");
+        _ = new BeutlApplication { Projects = { new Project { Items = { leaf, middle, outer } } } };
+        var leafRect = new RectShape { Width = { Value = 12 } };
+        var middleRect = new RectShape { Width = { Value = 16 } };
+        AddElement(leaf, Path.GetTempPath(), leafRect, 0);
+        AddElement(middle, Path.GetTempPath(), middleRect, 0);
+        Assert.That(leaf.TryCreateParameter(leafRect.Id.Value, nameof(RectShape.Width), "Width", out SceneParameter? leafInput), Is.True);
+        Assert.That(middle.TryCreateParameter(middleRect.Id.Value, nameof(RectShape.Width), "Width", out SceneParameter? middleInput), Is.True);
+
+        var innerPlacement = new SceneDrawable { ReferencedScene = { Expression = new ReferenceExpression<Scene?>(leaf.Id.Value) } };
+        var outerPlacement = new SceneDrawable { ReferencedScene = { Expression = new ReferenceExpression<Scene?>(middle.Id.Value) } };
+        AddElement(middle, Path.GetTempPath(), innerPlacement, 1);
+        AddElement(outer, Path.GetTempPath(), outerPlacement, 0);
+        var input = (IExpressionProperty<float>)innerPlacement.GetParameterInputProperty(leafInput!)!;
+        input.Expression = new ReferenceExpression<float>(middleRect.Id.Value, nameof(RectShape.Width));
+        Assert.That(outerPlacement.TrySetParameterOverride(middleInput!, "65"), Is.True);
+
+        using var outerCompositor = new SceneCompositor(outer, TestFonts.RenderServices);
+        using var middleCompositor = new SceneCompositor(middle, TestFonts.RenderServices);
+        MediaTime time = MediaTime.FromSeconds(0.5);
+        var outerFrame = outerCompositor.EvaluateGraphics(time).Objects.OfType<SceneDrawable.Resource>().Single().Frame!.Value;
+        Assert.That(Widths(outerFrame.Objects.OfType<SceneDrawable.Resource>().Single().Frame!.Value.Objects),
+            Is.EqualTo(new[] { 65f }));
+        Assert.That(Widths(middleCompositor.EvaluateGraphics(time).Objects.OfType<SceneDrawable.Resource>().Single().Frame!.Value.Objects),
+            Is.EqualTo(new[] { 16f }));
+        Assert.That(input.Value, Is.EqualTo(12));
+    }
+
+    private static void AddElement(Scene scene, string directory, EngineObject content, int zIndex,
+        double startSeconds = 0, double lengthSeconds = 1)
     {
         var element = new Element
         {
-            Length = { Value = MediaTime.FromSeconds(1) },
+            Start = { Value = MediaTime.FromSeconds(startSeconds) },
+            Length = { Value = MediaTime.FromSeconds(lengthSeconds) },
             ZIndex = { Value = zIndex },
             Uri = new Uri(Path.Combine(directory, $"{Guid.NewGuid():N}.belm")),
         };

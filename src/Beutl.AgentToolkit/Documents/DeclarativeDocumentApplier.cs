@@ -119,6 +119,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             case SceneParameter parameter:
                 ApplySceneParameter(parameter, desired, isNew);
                 break;
+            case SceneParameterOverride parameterOverride:
+                ApplySceneParameterOverride(parameterOverride, desired);
+                break;
             case Marker marker:
                 ApplyMarker(marker, desired, isNew);
                 break;
@@ -229,8 +232,13 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         }
 
         JsonArray? parametersArray = desired.TryGetPropertyValue(nameof(Scene.Parameters), out JsonNode? parametersNode)
-            ? RequireArrayMember(parametersNode, nameof(Scene.Parameters))
+            ? RequireObjectArray(parametersNode, nameof(Scene.Parameters))
             : null;
+        if (parametersArray is not null)
+        {
+            for (int i = 0; i < parametersArray.Count; i++)
+                ReadParameterTargets((JsonObject)parametersArray[i]!, CreateIdentityListItemPath(nameof(Scene.Parameters), i));
+        }
         HashSet<string> excluded =
             [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers), nameof(Scene.Parameters)];
         if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
@@ -304,9 +312,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
     private void ApplySceneParameter(SceneParameter parameter, JsonObject desired, bool isNew)
     {
-        JsonArray? targets = desired.TryGetPropertyValue(nameof(SceneParameter.Targets), out JsonNode? targetsNode)
-            ? RequireArrayMember(targetsNode, nameof(SceneParameter.Targets))
-            : null;
+        JsonArray? targets = ReadParameterTargets(desired, prefix: null);
 
         var fields = (JsonObject)desired.DeepClone();
         fields.Remove(nameof(SceneParameter.Targets));
@@ -315,6 +321,67 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             ApplyIdentityList(parameter.Targets, typeof(SceneParameterTarget), nameof(SceneParameter.Targets), targets, parameter);
         else if (!isNew)
             parameter.Targets.Clear();
+    }
+
+    private static JsonArray? ReadParameterTargets(JsonObject desired, string? prefix)
+        => desired.TryGetPropertyValue(nameof(SceneParameter.Targets), out JsonNode? targets)
+            ? RequireObjectArray(targets, prefix is null ? nameof(SceneParameter.Targets) : $"{prefix}.{nameof(SceneParameter.Targets)}")
+            : null;
+
+    private static JsonArray RequireObjectArray(JsonNode? node, string field)
+    {
+        JsonArray array = RequireArrayMember(node, field);
+        for (int i = 0; i < array.Count; i++)
+        {
+            if (array[i] is not JsonObject)
+            {
+                string path = CreateIdentityListItemPath(field, i);
+                throw ReconcileException.Rejected($"List entry at '{path}' must be an object.", path);
+            }
+        }
+        return array;
+    }
+
+    private void ApplySceneParameterOverride(SceneParameterOverride target, JsonObject desired)
+    {
+        string field = nameof(SceneParameterOverride.Animation);
+        var fields = (JsonObject)desired.DeepClone();
+
+        // Keep the existing property editor and animation track attached to its original owner.
+        if (target.Animation.Value is { } current
+            && desired[field] is JsonObject incoming
+            && IdentityMatches(current, incoming))
+        {
+            fields.Remove(field);
+            JsonObject previous = SerializeCurrent(current);
+            IExpressionProperty? input = current.GetInputProperty();
+            string? baseJson = fields[nameof(SceneParameterOverride.JsonValue)] is JsonValue json
+                               && json.TryGetValue(out string? value) ? value : null;
+            object? changedBaseValue = null;
+            // The outer JsonValue mirrors the typed field for older/static edits. If only
+            // that copy was edited, update the base value without replacing its animation.
+            bool updatesBase = input is not null
+                && JsonNode.DeepEquals(previous[nameof(SceneParameterAnimation.ValueKind)],
+                    incoming[nameof(SceneParameterAnimation.ValueKind)])
+                && JsonNode.DeepEquals(previous[input.Name], incoming[input.Name])
+                && baseJson is not null
+                && !string.Equals(baseJson, target.GetJsonValue(), StringComparison.Ordinal);
+            if (updatesBase && !SceneParameterValue.TryDecode(input!.ValueType, baseJson!, out changedBaseValue))
+            {
+                throw ReconcileException.Rejected("The parameter value does not match its type.", nameof(SceneParameterOverride.JsonValue));
+            }
+
+            CoreSerializer.PopulateFromJsonObject(target, target.GetType(), fields, CreateOptions(target));
+            if (!JsonNode.DeepEquals(previous, incoming))
+                ApplyEngineObject(current, incoming, isNew: false);
+            if (updatesBase)
+                input!.Value = changedBaseValue;
+            return;
+        }
+
+        CoreSerializer.PopulateFromJsonObject(target, target.GetType(), fields, CreateOptions(target));
+        if (!desired.ContainsKey(field))
+            target.Animation.Value = null;
     }
 
     private void ApplyElement(Element element, JsonObject desired, bool isNew)

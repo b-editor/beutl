@@ -5124,9 +5124,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="SceneParams_Title" xml:space="preserve">
     <value>Параметры сцены</value>
   </data>
-  <data name="SceneParams_OpenSource" xml:space="preserve">
-    <value>Открыть исходную сцену</value>
-  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>Отсоединить</value>
   </data>

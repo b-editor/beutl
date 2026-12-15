@@ -107,6 +107,23 @@ internal static class ElementAnimations
         {
             foreach (IProperty property in obj.GetDisplayProperties())
             {
+                if (obj is SceneDrawable placement && ReferenceEquals(property, placement.ParameterOverrides))
+                {
+                    if (placement.TryGetReferencedScene() is { } source)
+                    {
+                        foreach (SceneParameter parameter in source.Parameters)
+                        {
+                            if (placement.FindParameterInputProperty(parameter) is not { } input
+                                || input.GetOwnerObject() is not EngineObject owner) continue;
+                            AppendProperty(AppendPath(path, parameter.Name.Value),
+                                HasKeys(input.GetKeyFrameAnimation())
+                                    ? PropertyAdapterFactory.CreateAdapter(input, owner) as IAnimatablePropertyAdapter
+                                    : null,
+                                input, input.Value);
+                        }
+                    }
+                    continue;
+                }
                 // The items of a group stand in its place.
                 if (property is IListProperty { Name: "Children" } list && typeof(EngineObject).IsAssignableFrom(list.ElementType))
                 {
@@ -216,7 +233,7 @@ internal static class ElementAnimations
 
         public void Visit(object obj)
         {
-            if (obj is IKeyFrameAnimation || (!obj.GetType().IsValueType && !_visited.Add(obj))) return;
+            if (obj is IKeyFrameAnimation or SceneParameterOverride || (!obj.GetType().IsValueType && !_visited.Add(obj))) return;
 
             switch (obj)
             {
@@ -235,6 +252,17 @@ internal static class ElementAnimations
                 foreach (IProperty property in engineObject.GetDisplayProperties())
                 {
                     Visit(property);
+                }
+
+                // Overrides for a deleted parameter or another referenced scene are retained for undo
+                // but are not active tracks for the element's current source.
+                if (engineObject is SceneDrawable placement && placement.TryGetReferencedScene() is { } source)
+                {
+                    foreach (SceneParameter parameter in source.Parameters)
+                    {
+                        if (placement.FindParameterInputProperty(parameter) is { } input)
+                            Visit(input);
+                    }
                 }
             }
 

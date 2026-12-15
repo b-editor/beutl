@@ -5124,9 +5124,6 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="SceneParams_Title" xml:space="preserve">
     <value>Parametri della scena</value>
   </data>
-  <data name="SceneParams_OpenSource" xml:space="preserve">
-    <value>Apri scena sorgente</value>
-  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>Disconnetti</value>
   </data>

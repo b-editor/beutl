@@ -43,9 +43,12 @@ public sealed partial class SceneDrawable
     public string? GetEffectiveParameterJson(SceneParameter parameter)
     {
         if (TryGetReferencedScene() is not { } source || !source.TryGetParameterType(parameter, out Type? type)) return null;
-        return FindParameterOverride(source.Id.Value, parameter.Id.Value) is { } slot
-            && SceneParameterValue.TryDecode(type, slot.JsonValue.Value, out _)
-            ? slot.GetJsonValue() : parameter.GetDefaultJson();
+        if (FindParameterOverride(source.Id.Value, parameter.Id.Value) is not { } slot)
+            return parameter.GetDefaultJson();
+
+        string candidate = slot.Animation.Value?.GetInputProperty()?.ValueType == type
+            ? slot.GetJsonValue() : slot.JsonValue.Value;
+        return SceneParameterValue.TryDecode(type, candidate, out _) ? candidate : parameter.GetDefaultJson();
     }
 
     public bool TrySetParameterOverride(SceneParameter parameter, string json)
@@ -59,6 +62,8 @@ public sealed partial class SceneDrawable
         if (FindParameterOverride(source.Id.Value, parameter.Id.Value) is { } slot)
         {
             slot.JsonValue.Value = normalized;
+            if (slot.Animation.Value?.GetInputProperty() is { } input && input.ValueType == type)
+                input.Value = value;
         }
         else
         {
@@ -69,6 +74,53 @@ public sealed partial class SceneDrawable
             ParameterOverrides.Add(item);
         }
         return true;
+    }
+
+    /// <summary>Gets the native property for an authored placement input, without creating an override.</summary>
+    public IExpressionProperty? FindParameterInputProperty(SceneParameter parameter)
+    {
+        if (TryGetReferencedScene() is not { } source || !source.TryGetParameterType(parameter, out Type? type))
+            return null;
+
+        var input = FindParameterOverride(source.Id.Value, parameter.Id.Value)?.Animation.Value?.GetInputProperty();
+        return input?.ValueType == type ? input : null;
+    }
+
+    /// <summary>Creates the native input on first edit, starting from the effective static value.</summary>
+    public IExpressionProperty? GetParameterInputProperty(SceneParameter parameter)
+    {
+        if (TryGetReferencedScene() is not { } source || !source.TryGetParameterType(parameter, out Type? type))
+            return null;
+
+        var slot = FindParameterOverride(source.Id.Value, parameter.Id.Value);
+        if (slot?.Animation.Value?.GetInputProperty() is { } existing && existing.ValueType == type)
+            return existing;
+
+        string? json = GetEffectiveParameterJson(parameter);
+        if (json is null || !SceneParameterValue.TryDecode(type, json, out object? value))
+            return null;
+
+        var animation = new SceneParameterAnimation { ValueKind = { Value = parameter.ValueKind.Value } };
+        if (animation.GetInputProperty() is not { } input || input.ValueType != type)
+            return null;
+
+        input.Value = value;
+        if (slot is not null)
+        {
+            slot.Animation.Value = animation;
+        }
+        else
+        {
+            var added = new SceneParameterOverride
+            {
+                SourceSceneId = { Value = source.Id.Value },
+                ParameterId = { Value = parameter.Id.Value },
+                JsonValue = { Value = json },
+                Animation = { Value = animation },
+            };
+            ParameterOverrides.Add(added);
+        }
+        return input;
     }
 
     public bool ResetParameterOverride(Guid parameterId)

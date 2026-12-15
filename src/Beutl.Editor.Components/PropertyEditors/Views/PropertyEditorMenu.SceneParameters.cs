@@ -20,6 +20,14 @@ public sealed partial class PropertyEditorMenu
             _parameterMenu = null;
         }
 
+        if (DataContext is PropertyEditorViewModel { CanEditProperty.Value: true } editor
+            && editor.GetService<SceneParametersPanel.ParameterBinding>() is { IsSource: true, IsReadOnly: false } parameterBinding)
+        {
+            _parameterMenu = parameterBinding.CreateSourceActions(this);
+            menu.Items.Add(_parameterMenu);
+            return;
+        }
+
         if (DataContext is not PropertyEditorViewModel { CanEditProperty.Value: true } model
             || MarkedElement(model) is not { } element || element.FindHierarchicalParent<Scene>() is not { } scene
             || model.GetService<HistoryManager>() is not { } history
