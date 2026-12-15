@@ -248,7 +248,7 @@ public partial class EditViewModel
             return;
 
         Rational rate = Scene.GetFrameRate();
-        cache.DeleteAndUpdateBlocks(e.AffectedRange.Select(range => FrameCacheRanges.ToFrameRange(range, rate)));
+        cache.InvalidateAndUpdateBlocks(e.AffectedRange.Select(range => FrameCacheRanges.ToFrameRange(range, rate)));
     }
 
     void IFrameCacheInvalidator.Invalidate(TimeRange range)

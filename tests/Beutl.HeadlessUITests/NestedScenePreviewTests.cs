@@ -373,7 +373,7 @@ public class NestedScenePreviewTests
     }
 
     [AvaloniaTest]
-    public async Task Seeking_back_after_an_expression_switch_refreshes_the_previously_referenced_scene()
+    public async Task Seeking_back_after_an_expression_switch_refreshes_the_previously_referenced_scene([Values] bool locked)
     {
         (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache: true);
         (EditViewModel first, SolidColorBrush fill) = OpenFilledScene(project, "first", Colors.Red);
@@ -389,11 +389,34 @@ public class NestedScenePreviewTests
         Assert.That(IsCached(cache, 0), Is.True);
         const int Outside = 3 * Rate;
         AddCachedFrame(cache, Outside, Colors.Blue);
+        if (locked)
+            cache.Lock(0, 1);
 
         IEditorClock clock = outer.GetRequiredService<IEditorClock>();
-        clock.Seek(MediaTime.FromSeconds(1.5));
-        await WaitForPreviewAsync(outer, Colors.Blue);
-        DrainRenders();
+        using (var renders = new RenderCounter(outer))
+        {
+            int nestedEdits = 0;
+            void CountEdit(object? sender, EventArgs args) => Interlocked.Increment(ref nestedEdits);
+            outer.NestedSceneEdited += CountEdit;
+            try
+            {
+                clock.Seek(MediaTime.FromSeconds(1.5));
+                await WaitForPreviewAsync(outer, Colors.Blue);
+                DrainRenders();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(renders.Count, Is.EqualTo(1), "only the seek should render a preview");
+                    Assert.That(Volatile.Read(ref nestedEdits), Is.Zero, "a reference switch is not a scene edit");
+                    Assert.That(IsCached(cache, 0), Is.False, "the old picture must be a cache miss, even when pinned");
+                    if (locked)
+                        Assert.That(cache.CalculateBlocks(0, 1).Single().IsLocked, Is.True);
+                });
+            }
+            finally
+            {
+                outer.NestedSceneEdited -= CountEdit;
+            }
+        }
 
         Edit(first, fill, Colors.Lime);
         clock.Seek(MediaTime.Zero);

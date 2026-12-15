@@ -105,12 +105,15 @@ public partial class FrameCacheManager
 
         public bool IsLocked { get; set; }
 
+        public bool IsStale { get; set; }
+
         public PreviewRenderDiagnostics Diagnostics { get; private set; }
 
         public CachePayload? ReplacePayload(CachePayload payload, PreviewRenderDiagnostics diagnostics)
         {
             CachePayload? old = _payload;
             _payload = payload;
+            IsStale = false;
             Diagnostics = diagnostics;
             LastAccessTime = DateTime.UtcNow;
             return old;
@@ -120,7 +123,7 @@ public partial class FrameCacheManager
         {
             LastAccessTime = DateTime.UtcNow;
             CachePayload? payload = _payload;
-            return payload is not null && payload.TryAddRef() ? payload : null;
+            return !IsStale && payload is not null && payload.TryAddRef() ? payload : null;
         }
 
         public static unsafe CachePayload Encode(Ref<Bitmap> bitmapRef, FrameCacheOptions options)

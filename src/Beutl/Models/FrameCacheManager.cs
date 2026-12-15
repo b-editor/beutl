@@ -293,21 +293,32 @@ public sealed partial class FrameCacheManager : IDisposable
         }
     }
 
-    public bool DeleteRange(int start, int end)
+    public bool DeleteRange(int start, int end) => DeleteRange(start, end, invalidateLocked: false);
+
+    private bool DeleteRange(int start, int end, bool invalidateLocked)
     {
         lock (_lock)
         {
-            KeyValuePair<int, CacheEntry>[] items
-                = GetRange(_entries.Where(v => !v.Value.IsLocked), start, end).ToArray();
-
+            KeyValuePair<int, CacheEntry>[] items = GetRange(_entries, start, end).ToArray();
+            bool removedAny = false;
             foreach ((int key, CacheEntry e) in items)
             {
+                if (e.IsLocked)
+                {
+                    // Keep the pin (and its timeline block), but do not use an invalidated picture.
+                    // Add replaces this payload in place without dropping the lock.
+                    if (invalidateLocked)
+                        e.IsStale = true;
+                    continue;
+                }
+
                 _entries.Remove(key);
                 _size -= e.ByteCount;
                 e.Dispose();
+                removedAny = true;
             }
 
-            return items.Length > 0;
+            return removedAny;
         }
     }
 
@@ -352,6 +363,12 @@ public sealed partial class FrameCacheManager : IDisposable
     }
 
     public void DeleteAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges)
+        => DeleteAndUpdateBlocks(timeRanges, invalidateLocked: false);
+
+    internal void InvalidateAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges)
+        => DeleteAndUpdateBlocks(timeRanges, invalidateLocked: true);
+
+    private void DeleteAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges, bool invalidateLocked)
     {
         lock (_lock)
         {
@@ -361,7 +378,7 @@ public sealed partial class FrameCacheManager : IDisposable
 
             foreach ((int Start, int End) in ranges)
             {
-                removedAnyCache |= DeleteRange(Start, End);
+                removedAnyCache |= DeleteRange(Start, End, invalidateLocked);
             }
 
             if (removedAnyCache)

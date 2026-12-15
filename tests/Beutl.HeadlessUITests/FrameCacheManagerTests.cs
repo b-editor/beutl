@@ -241,13 +241,21 @@ public class FrameCacheManagerTests
     }
 
     [Test]
-    public void ReRenderingALockedFrame_RefreshesThePicture()
+    public void ReRenderingALockedFrame_RefreshesThePicture([Values] bool invalidate)
     {
         using FrameCacheManager manager = NewManager(
             new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA));
 
         Add(manager, 0);
-        manager.Lock(0, 1);
+        Add(manager, 1);
+        manager.Lock(0, 2);
+
+        if (invalidate)
+        {
+            manager.InvalidateAndUpdateBlocks([(0, 1)]);
+            Assert.That(Contains(manager, 0), Is.False, "an invalidated pinned picture must not be reused");
+            Assert.That(Contains(manager, 1), Is.True, "a pin outside the invalidated range must not change");
+        }
 
         using (var replacement = new Bitmap(Side, Side, BitmapColorType.Bgra8888, BitmapAlphaType.Premul))
         {
@@ -256,6 +264,7 @@ public class FrameCacheManagerTests
             manager.Add(0, reference);
         }
 
+        Assert.That(manager.CalculateBlocks(0, 1).Single().IsLocked, Is.True);
         Assert.That(manager.TryGet(0, out Ref<Bitmap>? cached), Is.True);
         using (cached)
         {
