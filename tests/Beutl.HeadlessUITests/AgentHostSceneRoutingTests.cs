@@ -9,6 +9,9 @@ using Beutl.AgentHost;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -18,6 +21,7 @@ using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using Moq;
 using Reactive.Bindings;
@@ -29,6 +33,60 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class AgentHostSceneRoutingTests
 {
+    [AvaloniaTest]
+    public async Task Read_editor_context_tracks_live_selection_playhead_and_timeline_without_changing_them()
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("live-context", 720, 480, 24,
+            duration: MediaTime.FromSeconds(6));
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(2) } };
+        var shape = new RectShape();
+        element.Objects.Add(shape);
+        scene.Children.Add(element);
+        var clock = editor.GetRequiredService<IEditorClock>();
+        var selection = editor.GetRequiredService<IEditorSelection>();
+        selection.Select(element);
+        clock.Seek(MediaTime.FromSeconds(1.5));
+
+        await using var host = CreateHost();
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+
+        var timeline = editor.FindToolTab<TimelineTabViewModel>()!;
+        timeline.IsSelected.Value = true;
+        timeline.Options.Value = timeline.Options.Value with
+        {
+            Scale = 2,
+            Offset = new System.Numerics.Vector2((float)(2 * FrameNumberHelper.SecondWidth), 0)
+        };
+        timeline.ViewportWidth.Value = 4 * FrameNumberHelper.SecondWidth;
+        JsonObject context = Success(await client.CallToolAsync("read_editor_context"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(context["sceneId"]!.GetValue<Guid>(), Is.EqualTo(scene.Id.Value));
+            Assert.That(context["selectedElementIds"]!.AsArray().Select(value => value!.GetValue<Guid>()),
+                Is.EqualTo(new[] { element.Id.Value }));
+            Assert.That(context["selectedObjectId"], Is.Null);
+            Assert.That(context["playheadSeconds"]!.GetValue<double>(), Is.EqualTo(1.5));
+            Assert.That(context["playheadFrame"]!.GetValue<long>(), Is.EqualTo(36));
+            Assert.That(context["timeline"]!["startSeconds"]!.GetValue<double>(), Is.EqualTo(1));
+            Assert.That(context["timeline"]!["endSeconds"]!.GetValue<double>(), Is.EqualTo(3));
+            Assert.That(context["timeline"]!["zoom"]!.GetValue<float>(), Is.EqualTo(2));
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(element));
+            Assert.That(SelectedScene(), Is.SameAs(scene));
+        });
+
+        selection.Select(shape);
+        clock.Seek(MediaTime.FromSeconds(2));
+        timeline.IsSelected.Value = false;
+        JsonObject updated = Success(await client.CallToolAsync("read_editor_context"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(updated["selectedObjectId"]!.GetValue<Guid>(), Is.EqualTo(shape.Id.Value));
+            Assert.That(updated["playheadFrame"]!.GetValue<long>(), Is.EqualTo(48));
+            Assert.That(updated["timeline"], Is.Null);
+        });
+    }
+
     [AvaloniaTest]
     public async Task Scene_calls_require_a_target_and_preserve_the_visible_editor()
     {

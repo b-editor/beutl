@@ -1,9 +1,17 @@
 ﻿using System.ComponentModel;
 using Avalonia.Threading;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Services;
+using Beutl.Media;
+using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Server;
 
 namespace Beutl.AgentHost;
@@ -20,10 +28,58 @@ public sealed record LiveSceneSummary(
     string SceneId, string Name, int Width, int Height, string Start, string Duration, int Elements,
     string? ProjectPath, bool ProjectShown);
 
+public sealed record EditorContextResponse(
+    Guid SceneId, IReadOnlyList<Guid> SelectedElementIds, Guid? SelectedObjectId,
+    double PlayheadSeconds, long PlayheadFrame, double FrameRate, TimelineViewport? Timeline);
+
+public sealed record TimelineViewport(double StartSeconds, double EndSeconds, float Zoom);
+
 [McpServerToolType]
 public sealed class AgentHostTools(
     ProjectService projects, EditorService editors, EditorProjectSessionGateway gateway) : ToolBase
 {
+    [McpServerTool(Name = "read_editor_context", ReadOnly = true)]
+    [Description("Reads the active scene editor in the target Beutl window without changing focus, selection, or playhead. Returns selected element IDs, the selected non-element object ID if any, and the playhead in timeline seconds and zero-based frames (nearest frame). Timeline viewport bounds in seconds and zoom are returned only when the timeline is visible and laid out. Use this to resolve requests referring to the user's current selection or playhead.")]
+    public ToolResult<EditorContextResponse> ReadEditorContext()
+        => Execute(() => Dispatcher.UIThread.Invoke(() =>
+        {
+            if (editors.SelectedTabItem.Value?.Context.Value is not EditViewModel editor
+                || editor.IsDisposingOrDisposed || !editor.IsEnabled.Value || editor.Scene is not Scene scene)
+            {
+                throw new ReconcileException(new ToolError(ErrorCode.NoActiveEditorSession,
+                    "No active scene editor is available in this Beutl window.", null,
+                    "Select a scene tab in the target window and retry when the editor is enabled."));
+            }
+
+            var selection = editor.GetRequiredService<IEditorSelection>();
+            var clock = editor.GetRequiredService<IEditorClock>();
+            var time = clock.CurrentTime.Value;
+            var rate = scene.GetFrameRate();
+            Guid? objectId = selection.SelectedObject.Value is { } selected && selected is not Element and not Scene
+                && (selected is IHierarchical hierarchical
+                    ? ReferenceEquals(hierarchical.FindHierarchicalParent<Scene>(), scene)
+                    : ReferenceEquals(scene.FindById(selected.Id.Value), selected)) ? selected.Id.Value : null;
+
+            TimelineViewport? viewport = null;
+            if (editor.FindToolTab<TimelineTabViewModel>(tab => tab.IsSelected.Value) is { } timeline
+                && timeline.ViewportWidth.Value is > 0 and < double.PositiveInfinity)
+            {
+                var options = timeline.Options.Value;
+                if (float.IsFinite(options.Scale) && options.Scale > 0 && float.IsFinite(options.Offset.X))
+                {
+                    viewport = new TimelineViewport(
+                        ((double)options.Offset.X).PixelToTime(options.Scale).ToSeconds(),
+                        (options.Offset.X + timeline.ViewportWidth.Value).PixelToTime(options.Scale).ToSeconds(),
+                        options.Scale);
+                }
+            }
+
+            return new EditorContextResponse(scene.Id.Value,
+                selection.SelectedElements.Where(element => ReferenceEquals(element.FindHierarchicalParent<Scene>(), scene))
+                    .Select(element => element.Id.Value).ToArray(),
+                objectId, time.ToSeconds(), time.ToFrame(rate, MidpointRounding.AwayFromZero), rate.ToDouble(), viewport);
+        }));
+
     [McpServerTool(Name = "list_scenes")]
     [Description("Lists the scenes of every project loaded in this Beutl window, the one it shows and those it keeps in the background, with each scene's projectPath, without changing what the editor shows or selects. Pass a returned sceneId on each document, edit, history or render call; a scene of a project in the background is edited there, and the user sees the edit when they switch to that project. Each scene call resolves its own target; no attach or prior call is required. instanceId selects the Beutl window independently.")]
     public ToolResult<ListScenesResponse> ListScenes()
