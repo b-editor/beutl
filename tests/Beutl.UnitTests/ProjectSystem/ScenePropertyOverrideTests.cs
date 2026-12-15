@@ -106,7 +106,7 @@ public class ScenePropertyOverrideTests
 
             Assert.That(placement.TrySetPropertyOverride(exposure.Id.Value, JsonSerializer.Serialize(image)), Is.True);
             Assert.That(placement.PropertyOverrides.Single().SourceImage.Value, Is.TypeOf<ImageSource>());
-            Assert.That(ProxySourceEnumerator.EnumerateFileSources(clip), Does.Contain(image));
+            Assert.That(ProxySourceEnumerator.EnumerateFileSources((IHierarchical)clip), Does.Contain(image));
             CoreSerializer.StoreToUri(clip, clip.Uri);
             Assert.That(File.ReadAllText(clip.Uri.LocalPath), Does.Not.Contain(original));
 
@@ -117,7 +117,7 @@ public class ScenePropertyOverrideTests
             string expected = Path.Combine(moved, "photo.png");
             Assert.That(entry.SourceImage.Value?.Uri.LocalPath, Is.EqualTo(expected));
             Assert.That(JsonSerializer.Deserialize<string>(entry.GetJsonValue()), Is.EqualTo(expected));
-            Assert.That(ProxySourceEnumerator.EnumerateFileSources(restored), Does.Contain(expected));
+            Assert.That(ProxySourceEnumerator.EnumerateFileSources((IHierarchical)restored), Does.Contain(expected));
             Assert.That(CoreSerializer.Visit(restored, visit => ReferenceEquals(visit.Value, entry.SourceImage.Value)),
                 Is.True, "Asset collection uses the serializer's live file source and can relink it.");
         }
