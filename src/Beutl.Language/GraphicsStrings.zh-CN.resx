@@ -1481,6 +1481,21 @@
   <data name="Skybox3D_Intensity" xml:space="preserve">
     <value>强度</value>
   </data>
+  <data name="Skybox3D_ShowBackground" xml:space="preserve">
+    <value>显示背景</value>
+  </data>
+  <data name="Skybox3D_ShowBackground_Description" xml:space="preserve">
+    <value>在场景后方绘制天空盒。关闭后仅使用天空盒照亮场景。</value>
+  </data>
+  <data name="Skybox3D_LightsScene" xml:space="preserve">
+    <value>照亮场景</value>
+  </data>
+  <data name="Skybox3D_LightsScene_Description" xml:space="preserve">
+    <value>使用天空盒的颜色照亮对象并显示其反射。</value>
+  </data>
+  <data name="Skybox3D_LightingIntensity" xml:space="preserve">
+    <value>光照强度</value>
+  </data>
   <data name="EquirectangularSkybox" xml:space="preserve">
     <value>等距柱状投影天空盒</value>
   </data>

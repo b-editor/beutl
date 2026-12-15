@@ -1477,6 +1477,21 @@
   <data name="Skybox3D_Intensity" xml:space="preserve">
     <value>強度</value>
   </data>
+  <data name="Skybox3D_ShowBackground" xml:space="preserve">
+    <value>背景に表示</value>
+  </data>
+  <data name="Skybox3D_ShowBackground_Description" xml:space="preserve">
+    <value>スカイボックスをシーンの背景に描画します。オフにすると、照明としてだけ使えます。</value>
+  </data>
+  <data name="Skybox3D_LightsScene" xml:space="preserve">
+    <value>シーンを照らす</value>
+  </data>
+  <data name="Skybox3D_LightsScene_Description" xml:space="preserve">
+    <value>スカイボックスの色でオブジェクトを照らし、映り込みを表示します。</value>
+  </data>
+  <data name="Skybox3D_LightingIntensity" xml:space="preserve">
+    <value>照明の強さ</value>
+  </data>
   <data name="EquirectangularSkybox" xml:space="preserve">
     <value>正距円筒スカイボックス</value>
   </data>

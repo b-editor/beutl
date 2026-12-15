@@ -152,6 +152,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         GizmoSpace gizmoSpace = scene.GizmoSpace;
         Skybox3D.Resource? skybox = scene.Skybox is { IsEnabled: true, Opacity: > 0 } activeSkybox
             && activeSkybox.HasContent
+            && (activeSkybox.ShowBackground || activeSkybox.LightsScene)
             ? activeSkybox
             : null;
         SceneTextureBinding[] textureBindings = RecordDrawableTextures(
@@ -203,7 +204,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                 current => Render(session, current)),
             bounds: OpaqueRenderBoundsContract.Source(bounds),
             hitTest: RenderHitTestContract.Custom(
-                new SceneHitTest(camera, objects, bounds, workingScale, scene.BackgroundColor.A > 0 || skybox is not null),
+                new SceneHitTest(camera, objects, bounds, workingScale,
+                    scene.BackgroundColor.A > 0 || (skybox is not null && skybox.ShowBackground)),
                 static (state, context, point) => state.HitTest(context, point)),
             valueCardinality: RenderValueCardinality.ZeroOrOne,
             scale: RenderScaleContract.MaterializeAtWorkingScale,
@@ -459,7 +461,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
         bool needsResize = renderer.Width != deviceWidth || renderer.Height != deviceHeight || renderer.RequestedSampleCount != requestedSamples;
         bool needsSkyboxTarget = snapshot.Skybox is not null && (needsResize || !renderer.HasSkyboxTarget);
-        if (needsResize || needsSkyboxTarget)
+        bool needsEnvironmentTarget = snapshot.Skybox is { LightsScene: true } && (needsResize || !renderer.HasEnvironmentTarget);
+        if (needsResize || needsSkyboxTarget || needsEnvironmentTarget)
         {
             if (needsResize && deviceWidth > 0 && deviceHeight > 0
                 && Renderer3D.FindExceededExtentLimit(Device3DExtentBudget.FromContext(graphicsContext), deviceWidth, deviceHeight)
@@ -481,6 +484,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
                 if (needsSkyboxTarget)
                     renderer.EnsureSkyboxTarget();
+                if (needsEnvironmentTarget)
+                    renderer.EnsureEnvironmentTarget();
             }
             catch (Exception ex)
             {

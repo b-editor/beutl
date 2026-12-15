@@ -38,15 +38,10 @@ internal sealed class SkyboxPass(IGraphicsContext context, IShaderCompiler shade
             return null;
 
         inverseView.Translation = Vector3.Zero;
-        Matrix4x4 worldToEnvironment = Matrix4x4.CreateScale(1, -1, -1);
-        const float radiansPerDegree = MathF.PI / 180f;
-        Vector3 rotation = skybox.Rotation * radiansPerDegree;
-        Matrix4x4 inverseRotation = Matrix4x4.Transpose(
-            Matrix4x4.CreateFromYawPitchRoll(rotation.Y, rotation.X, rotation.Z));
 
         // System.Numerics composes row-vector transforms. GLSL reads the uploaded matrix as its transpose.
         // The input NDC uses the geometry pass's viewport, with the same final Y flip as the geometry.
-        Matrix4x4 clipToSky = inverseProjection * inverseView * worldToEnvironment * inverseRotation;
+        Matrix4x4 clipToSky = inverseProjection * inverseView * skybox.GetWorldToEnvironmentRotation();
         if (skybox.PrepareDraw(Context, ShaderCompiler, RenderPass!, clipToSky, surfaceDensity) is not { } draw)
             return null;
 

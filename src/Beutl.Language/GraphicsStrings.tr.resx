@@ -1481,6 +1481,21 @@
   <data name="Skybox3D_Intensity" xml:space="preserve">
     <value>Yoğunluk</value>
   </data>
+  <data name="Skybox3D_ShowBackground" xml:space="preserve">
+    <value>Arka planı göster</value>
+  </data>
+  <data name="Skybox3D_ShowBackground_Description" xml:space="preserve">
+    <value>Skybox'ı sahnenin arkasına çizer. Yalnızca sahneyi aydınlatmak için kullanmak isterseniz kapatın.</value>
+  </data>
+  <data name="Skybox3D_LightsScene" xml:space="preserve">
+    <value>Sahneyi aydınlat</value>
+  </data>
+  <data name="Skybox3D_LightsScene_Description" xml:space="preserve">
+    <value>Nesneleri skybox renkleriyle aydınlatır ve yansımalarını üzerlerinde gösterir.</value>
+  </data>
+  <data name="Skybox3D_LightingIntensity" xml:space="preserve">
+    <value>Aydınlatma yoğunluğu</value>
+  </data>
   <data name="EquirectangularSkybox" xml:space="preserve">
     <value>Eşdikdörtgensel Skybox</value>
   </data>

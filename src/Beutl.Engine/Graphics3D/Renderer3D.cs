@@ -52,6 +52,8 @@ internal sealed class Renderer3D : IRenderer3D
     internal int RequestedSampleCount { get; private set; }
     internal Exception? LastSampleAllocationFailure { get; private set; }
     internal bool HasSkyboxTarget => _viewport?.HasSkyboxTarget == true;
+    internal bool HasEnvironmentTarget => _viewport?.HasEnvironmentTarget == true;
+    internal int EnvironmentCaptureCount => _viewport?.EnvironmentCaptureCount ?? 0;
 
     /// <summary>
     /// Device px per logical unit. Hit-test entry points multiply logical coordinates by this.
@@ -133,6 +135,12 @@ internal sealed class Renderer3D : IRenderer3D
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _viewport?.EnsureSkyboxTarget();
+    }
+
+    internal void EnsureEnvironmentTarget()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _viewport?.EnsureEnvironmentTarget();
     }
 
     private void ReplaceResources(
@@ -318,12 +326,18 @@ internal sealed class Renderer3D : IRenderer3D
         viewport.Geometry.Execute(compositionContext, camera, opaqueObjects, aspectRatio, lightDataList, ambientColor, ambientIntensity, SurfaceDensity);
         viewport.Geometry.PrepareForSampling();
 
-        ITexture2D? skyBackground = skybox is { IsEnabled: true, Opacity: > 0 }
+        ITexture2D? skyBackground = skybox is { IsEnabled: true, ShowBackground: true, Opacity: > 0 }
             ? viewport.RenderSkybox(camera, skybox, SurfaceDensity)
+            : null;
+        // Also at intensity 0: the skybox still replaces the ambient color, so a fade does not jump at its end.
+        var environment = skybox is { IsEnabled: true, LightsScene: true, Opacity: > 0 }
+            ? viewport.UpdateEnvironment(skybox, SurfaceDensity)
             : null;
         viewport.Lighting.BindGBuffer(viewport.Geometry);
         viewport.Lighting.BindShadowMaps(_shadowManager);
-        viewport.Lighting.Execute(camera, lightDataList, backgroundColor, ambientColor, ambientIntensity, shadowUbo, skyBackground);
+        viewport.Lighting.Execute(camera, lightDataList, backgroundColor, ambientColor, ambientIntensity, shadowUbo,
+            skyBackground, environment?.Prefiltered, environment?.Irradiance,
+            MathF.Max(skybox?.LightingIntensity ?? 0f, 0f));
 
         if (transparentObjects.Count > 0)
         {
@@ -950,6 +964,7 @@ internal sealed class Renderer3D : IRenderer3D
     private sealed class ViewportResources(IGraphicsContext context, IShaderCompiler compiler) : IDisposable
     {
         private SkyboxPass? _skybox;
+        private EnvironmentLightingPass? _environment;
 
         public GeometryPass Geometry { get; private set; } = null!;
         public LightingPass Lighting { get; private set; } = null!;
@@ -1052,6 +1067,8 @@ internal sealed class Renderer3D : IRenderer3D
             => GizmoOutput ??= context.CreateTexture2D(Output.Width, Output.Height, TextureFormat.RGBA16Float);
 
         public bool HasSkyboxTarget => _skybox != null;
+        public bool HasEnvironmentTarget => _environment != null;
+        public int EnvironmentCaptureCount => _environment?.CaptureCount ?? 0;
 
         public void EnsureSkyboxTarget()
         {
@@ -1072,15 +1089,45 @@ internal sealed class Renderer3D : IRenderer3D
             _skybox = pass;
         }
 
+        public void EnsureEnvironmentTarget()
+        {
+            if (_environment != null)
+                return;
+
+            if (_skybox?.RenderPass is not { } captureRenderPass)
+                throw new InvalidOperationException("The skybox target must exist before the environment target.");
+
+            var pass = new EnvironmentLightingPass(context, compiler, captureRenderPass);
+            try
+            {
+                pass.Initialize(EnvironmentLightingPass.CaptureSize, EnvironmentLightingPass.CaptureSize);
+            }
+            catch
+            {
+                pass.Dispose();
+                throw;
+            }
+
+            _environment = pass;
+        }
+
         public ITexture2D? RenderSkybox(Camera3D.Resource camera, Skybox3D.Resource skybox, float surfaceDensity)
         {
             EnsureSkyboxTarget();
             return _skybox!.Execute(camera, skybox, surfaceDensity);
         }
 
+        public (ITextureCubeArray Prefiltered, ITextureCube Irradiance)? UpdateEnvironment(
+            Skybox3D.Resource skybox, float surfaceDensity)
+        {
+            EnsureSkyboxTarget();
+            EnsureEnvironmentTarget();
+            return _environment!.Update(skybox, surfaceDensity);
+        }
+
         public void Dispose()
         {
-            RenderNode3D.DisposeResources([Flip, DepthResolve, DepthExport, Gizmo, Transparent, Lighting, _skybox, Geometry, GizmoOutput, Output]);
+            RenderNode3D.DisposeResources([Flip, DepthResolve, DepthExport, Gizmo, Transparent, Lighting, _environment, _skybox, Geometry, GizmoOutput, Output]);
         }
     }
 }

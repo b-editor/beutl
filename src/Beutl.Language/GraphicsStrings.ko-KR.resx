@@ -1481,6 +1481,21 @@
   <data name="Skybox3D_Intensity" xml:space="preserve">
     <value>강도</value>
   </data>
+  <data name="Skybox3D_ShowBackground" xml:space="preserve">
+    <value>배경 표시</value>
+  </data>
+  <data name="Skybox3D_ShowBackground_Description" xml:space="preserve">
+    <value>씬 뒤에 스카이박스를 그립니다. 끄면 스카이박스를 조명으로만 사용합니다.</value>
+  </data>
+  <data name="Skybox3D_LightsScene" xml:space="preserve">
+    <value>씬 비추기</value>
+  </data>
+  <data name="Skybox3D_LightsScene_Description" xml:space="preserve">
+    <value>스카이박스 색상으로 오브젝트를 비추고 반사된 모습을 표시합니다.</value>
+  </data>
+  <data name="Skybox3D_LightingIntensity" xml:space="preserve">
+    <value>조명 강도</value>
+  </data>
   <data name="EquirectangularSkybox" xml:space="preserve">
     <value>정거원통형 스카이박스</value>
   </data>

@@ -98,9 +98,9 @@ there.
 
 ## 3D golden images
 
-`tests/Beutl.Graphics3DTests/Golden/Images/` holds ten small 256x144 PNGs of representative 3D scenes:
-PBR material grid, directional/point/spot shadows, procedural skybox, transparency, primitives with and
-without MSAA, extrusion, and camera depth of field. `Scene3DGoldenTests` renders each scene through the
+`tests/Beutl.Graphics3DTests/Golden/Images/` holds eleven small 256x144 PNGs of representative 3D scenes:
+PBR material grid, directional/point/spot shadows, procedural skybox, lighting from a skybox, transparency,
+primitives with and without MSAA, extrusion, and camera depth of field. `Scene3DGoldenTests` renders each scene through the
 same `Scene3DRenderNode` and `RenderNodeRenderer` path the editor uses, including camera depth of field,
 and compares the linearized picture with the committed PNG copied to the output directory. The CPU-only
 `GoldenImageTests` cover the comparison itself.

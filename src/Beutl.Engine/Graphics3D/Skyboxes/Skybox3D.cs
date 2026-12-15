@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics3D.Materials;
@@ -37,9 +38,29 @@ public abstract partial class Skybox3D : EngineObject
     [Range(0f, 1f), NumberStep(0.1, 0.01)]
     public IExpressionProperty<float> Opacity { get; } = Property.CreateAnimatable(1f);
 
+    /// <summary>Gets whether the skybox is drawn behind the scene.</summary>
+    [Display(Name = nameof(GraphicsStrings.Skybox3D_ShowBackground),
+        Description = nameof(GraphicsStrings.Skybox3D_ShowBackground_Description), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<bool> ShowBackground { get; } = Property.CreateExpression(true);
+
+    /// <summary>Gets whether the skybox lights the scene and shows its reflection on objects.</summary>
+    [Display(Name = nameof(GraphicsStrings.Skybox3D_LightsScene),
+        Description = nameof(GraphicsStrings.Skybox3D_LightsScene_Description), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<bool> LightsScene { get; } = Property.CreateExpression(false);
+
+    /// <summary>Gets the multiplier applied to the light contributed by the skybox.</summary>
+    [Display(Name = nameof(GraphicsStrings.Skybox3D_LightingIntensity), ResourceType = typeof(GraphicsStrings))]
+    [Range(0f, float.MaxValue), NumberStep(0.1, 0.01)]
+    public IExpressionProperty<float> LightingIntensity { get; } = Property.CreateAnimatable(1f);
+
     public abstract partial class Resource
     {
         private SkyboxPipeline? _pipeline;
+        private int _lightingIntensityChanges;
+
+        /// <summary>Moves like <see cref="EngineObject.Resource.Version"/>, except for the lighting intensity.</summary>
+        /// <remarks>The intensity is applied after the capture, so that fading it does not repeat the capture.</remarks>
+        internal int CaptureVersion => Version - _lightingIntensityChanges;
 
         /// <summary>Gets whether this skybox can draw visible background content.</summary>
         protected internal virtual bool HasContent => true;
@@ -51,6 +72,10 @@ public abstract partial class Skybox3D : EngineObject
         /// Prepares the bindings for a fullscreen triangle in a single-sample, depthless RGBA16Float pass.
         /// Returns null when the skybox has no image to draw. The fragment shader outputs linear premultiplied RGBA.
         /// </summary>
+        /// <remarks>
+        /// May be called several times in one frame with different <paramref name="clipToSky"/> matrices, including
+        /// for capturing the environment for image-based lighting in addition to drawing the visible background.
+        /// </remarks>
         /// <param name="context">The graphics context.</param>
         /// <param name="shaderCompiler">The compiler for this backend.</param>
         /// <param name="renderPass">The pass the pipeline will be drawn in. The pass has not begun.</param>
@@ -62,6 +87,19 @@ public abstract partial class Skybox3D : EngineObject
         protected internal abstract (IPipeline3D Pipeline, IDescriptorSet Descriptors)? PrepareDraw(
             IGraphicsContext context, IShaderCompiler shaderCompiler, IRenderPass3D renderPass,
             Matrix4x4 clipToSky, float surfaceDensity);
+
+        /// <summary>
+        /// Gets the transform from world directions to the rotated Y-up environment space.
+        /// </summary>
+        internal Matrix4x4 GetWorldToEnvironmentRotation()
+        {
+            const float radiansPerDegree = MathF.PI / 180f;
+            Vector3 rotation = Rotation * radiansPerDegree;
+            Matrix4x4 worldToEnvironment = Matrix4x4.CreateScale(1, -1, -1);
+            Matrix4x4 inverseRotation = Matrix4x4.Transpose(
+                Matrix4x4.CreateFromYawPitchRoll(rotation.Y, rotation.X, rotation.Z));
+            return worldToEnvironment * inverseRotation;
+        }
 
         private protected SkyboxUniforms GetUniforms(Matrix4x4 clipToSky)
             => new()
@@ -85,6 +123,15 @@ public abstract partial class Skybox3D : EngineObject
             _pipeline = replacement;
             previous?.Dispose();
             return replacement;
+        }
+
+        partial void PreReconcile(Skybox3D obj, CompositionContext context)
+        {
+            // Takes the new value with a version step of its own, so the generated code only steps for other changes.
+            bool changed = false;
+            ResourceReconciler.ReconcileValue(this, context, obj.LightingIntensity, ref _lightingIntensity, ref changed);
+            if (changed)
+                _lightingIntensityChanges++;
         }
 
         partial void PostDispose(bool disposing)
