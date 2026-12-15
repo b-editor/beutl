@@ -91,13 +91,14 @@ internal static class GoldenImage
     // differences between SwiftShader and hardware drivers and half-float rounding.
     internal const float OutlierThreshold = 0.04f;
 
-    // Average linear error across the picture. Per-driver lighting and rounding differences stay far below this,
-    // while a systematic change to shading, lighting, or tone moves the average past it.
-    internal const double MaxMeanError = 0.004;
+    // Average linear error across the picture. Storing the pictures with 8 bits costs up to 0.0015 in the bright
+    // skybox scene on every driver, while a systematic change to shading, lighting, or tone moves the average past it.
+    internal const double MaxMeanError = 0.003;
 
     // Share of pixels allowed past OutlierThreshold. Silhouette and shadow edges shift by a fraction of a pixel
-    // between drivers, while a changed shape or shadow changes far more than one percent of the picture.
-    internal const double MaxOutlierRatio = 0.01;
+    // between drivers: up to 0.0007 across MoltenVK, AMD and SwiftShader. Losing MSAA changes 0.0095 of the
+    // primitives scene, so the limit has to stay well below that.
+    internal const double MaxOutlierRatio = 0.003;
 
     // Update mode rejects a picture that clips more than half a percent of its pixels, since clipping hides
     // further lighting changes.

@@ -107,10 +107,10 @@ and compares the linearized picture with the committed PNG copied to the output 
 
 The comparison uses two limits in linear light over the RGB channels. `MeanError` (mean absolute error
 over every pixel and channel) catches a systematic shift in shading, lighting, or tone; it must stay at
-0.004 or below. `OutlierRatio` is the share of pixels whose largest channel difference exceeds 0.04, and
-must stay at or below one percent; it allows small silhouette and shadow-edge shifts, MSAA interpolation
+0.003 or below. `OutlierRatio` is the share of pixels whose largest channel difference exceeds 0.04, and
+must stay at 0.003 or below; it allows small silhouette and shadow-edge shifts, MSAA interpolation
 differences, and half-float rounding between SwiftShader and hardware drivers while still catching a
-changed shape or shadow. On failure the test writes `<scene>.actual.png` and an 8x difference picture
+changed shape or shadow, or lost anti-aliasing. On failure the test writes `<scene>.actual.png` and an 8x difference picture
 `<scene>.diff.png` under the test work directory's `golden-failures` folder and attaches both.
 
 When the change is intended, regenerate the pictures and commit the new PNGs with the change:
