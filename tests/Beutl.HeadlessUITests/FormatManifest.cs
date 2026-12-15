@@ -12,6 +12,7 @@ using Beutl.Api.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Media.Decoding;
+using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.ViewModels.Dock;
 
@@ -190,8 +191,8 @@ internal static partial class FormatManifest
                && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
     }
 
-    // The top-level keys of a default instance saved as the root of a file, or why there is no default instance, and
-    // the closed generic types the instance writes. Null for an abstract type or a generic definition.
+    // The top-level keys of a representative instance saved as the root of a file, or why there is no default
+    // instance, and the closed generic types the instance writes. Null for an abstract type or a generic definition.
     private static string? DescribeDefaultInstance(
         Type type, string missingDirectory, out Type[] written, List<Type> values)
     {
@@ -217,6 +218,13 @@ internal static partial class FormatManifest
             {
                 coreObject.Uri = new Uri(Path.Combine(missingDirectory, $"{type.Name}.json"));
             }
+
+            // These optional keys are deliberately omitted while the lists are empty. Include an entry so a
+            // future rename of either persisted field is still caught by the manifest.
+            if (instance is Scene scene)
+                scene.Parameters.Add(new SceneParameter());
+            else if (instance is SceneDrawable placement)
+                placement.ParameterOverrides.Add(new SceneParameterOverride());
 
             JsonObject json;
             try

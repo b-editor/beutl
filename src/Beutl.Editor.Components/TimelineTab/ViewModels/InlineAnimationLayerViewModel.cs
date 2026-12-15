@@ -10,6 +10,7 @@ using Beutl.Editor.Components.Services;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Logging;
+using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,6 +96,7 @@ public sealed class InlineAnimationLayerViewModel : IDisposable
         if (t.NewValue != null)
         {
             t.NewValue.Edited += OnAnimationEdited;
+            ObserveSceneParameter(t.NewValue);
             if (t.NewValue is IKeyFrameAnimation kfAnimation)
             {
                 kfAnimation.KeyFrames.ForEachItem(
@@ -128,6 +130,43 @@ public sealed class InlineAnimationLayerViewModel : IDisposable
         {
             Timeline.DetachInline(this);
         }
+    }
+
+    // A removed definition leaves its stored override attached for undo. Listen from the
+    // timeline's lifetime, whether the inline layer came from the inspector or the clip menu.
+    private void ObserveSceneParameter(IKeyFrameAnimation animation)
+    {
+        if (animation.FindHierarchicalParent<SceneParameterAnimation>() is not { } holder
+            || holder.FindHierarchicalParent<SceneParameterOverride>() is not { } slot
+            || slot.FindHierarchicalParent<SceneDrawable>() is not { } placement
+            || placement.TryGetReferencedScene() is not { } source)
+            return;
+
+        bool stopped = false;
+        bool checkPending = false;
+        void OnDefinitionChanged(object? sender, EventArgs args)
+        {
+            if (checkPending) return;
+            checkPending = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                checkPending = false;
+                if (stopped || _disposed) return;
+                var parameter = source.Parameters.FirstOrDefault(item => item.Id.Value == slot.ParameterId.Value);
+                if (!ReferenceEquals(source, placement.TryGetReferencedScene()) || parameter is null
+                    || placement.FindParameterInputProperty(parameter)?.GetOwnerObject() != holder)
+                    Timeline.DetachInline(this);
+            });
+        }
+
+        source.Parameters.Edited += OnDefinitionChanged;
+        placement.ReferencedScene.Edited += OnDefinitionChanged;
+        _innerDisposables.Add(Disposable.Create(() =>
+        {
+            stopped = true;
+            source.Parameters.Edited -= OnDefinitionChanged;
+            placement.ReferencedScene.Edited -= OnDefinitionChanged;
+        }));
     }
 
     public Func<Thickness, Thickness, CancellationToken, Task>? AnimationRequested { get; set; }

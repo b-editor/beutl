@@ -91,7 +91,7 @@ public sealed class SceneParameterEditorTests
             var untouched = new SceneDrawable { ReferencedScene = { Value = source } };
             Element editedClip = AddClip(destination, edited);
             editedClip.Start.Value = MediaTime.FromSeconds(1);
-            AddClip(destination, untouched);
+            Element untouchedClip = AddClip(destination, untouched);
             TestShell.Editor.ActivateTabItem(destination);
             HeadlessTestHelpers.Settle();
             var destinationEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value!;
@@ -205,6 +205,18 @@ public sealed class SceneParameterEditorTests
             clip.SetTimelineViewAttached(true);
             Assert.That(clip.KeyFrameMarkTimes.Value, Is.Not.Empty);
 
+            (placementMenu, _) = OpenPropertyMenu(placementPanel);
+            var editInline = placementMenu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => Equals(item.Text, Strings.EditAnimationInInlineView));
+            editInline.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            placementMenu.Hide();
+
+            var otherAnimation = new KeyFrameAnimation<float>();
+            otherAnimation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 120 } });
+            untouched.GetParameterInputProperty(parameter)!.SetPropertyAnimation(otherAnimation);
+            timeline.AttachInline(ElementAnimations.ReadMenu(untouchedClip).Single().Adapter, untouchedClip);
+            Assert.That(timeline.Inlines, Has.Count.EqualTo(2));
+
             Guid parameterId = parameter.Id.Value;
             window.Content = settings;
             HeadlessTestHelpers.Render(3);
@@ -234,11 +246,13 @@ public sealed class SceneParameterEditorTests
             Assert.That(edited.GetEffectiveParameterJson(parameter), Is.Null);
             HeadlessTestHelpers.Settle();
             Assert.That(clip.KeyFrameMarkTimes.Value, Is.Empty, "Deleting the source parameter removes the placement’s timeline marks.");
+            Assert.That(timeline.Inlines, Is.Empty, "Both inline entry points close a deleted track after the inspector is detached.");
             Assert.That(graph.Items, Is.Empty);
             Assert.That(graph.SelectedAnimation.Value, Is.Null);
             Assert.That(sourceEditor.HistoryManager.Undo(), Is.True);
             HeadlessTestHelpers.Settle();
             Assert.That(graph.Items.Single().Object, Is.SameAs(animation));
+            Assert.That(untouched.FindParameterInputProperty(parameter)?.GetKeyFrameAnimation(), Is.SameAs(otherAnimation));
             Assert.That(clip.KeyFrameMarkTimes.Value, Is.Not.Empty, "Undo restores the original track marks.");
             Assert.That(source.Parameters.Single().Id.Value, Is.EqualTo(parameterId));
             Assert.That(edited.FindParameterInputProperty(source.Parameters.Single())?.GetKeyFrameAnimation(), Is.SameAs(animation));
