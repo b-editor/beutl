@@ -33,6 +33,11 @@ public class InputPortCanReceiveTests
     [TestCase(typeof(Color), typeof(Transform), false)]
     [TestCase(typeof(Color), typeof(Drawable), false)]
     [TestCase(typeof(float), typeof(RenderNode), false)]
+    [TestCase(typeof(ShaderGraphValue<ShaderBuffer>), typeof(RenderNode), false)]
+    [TestCase(typeof(ShaderGraphValue<ShaderPassResult>), typeof(RenderNode), false)]
+    [TestCase(typeof(ShaderImageParametersValue), typeof(RenderNode), false)]
+    [TestCase(typeof(ShaderSampledImageValue), typeof(RenderNode), true)]
+    [TestCase(typeof(IShaderGraphValue), typeof(RenderNode), true)]
     public void CanReceive_FollowsTheConversionsAnInputMakes(Type output, Type input, bool expected)
     {
         Assert.That(CreateInput(input).CanReceive(output), Is.EqualTo(expected));
@@ -89,6 +94,9 @@ public class InputPortCanReceiveTests
     [TestCase(typeof(string), typeof(Point), false)]
     [TestCase(typeof(RenderNode), typeof(Drawable), false)]
     [TestCase(typeof(RenderNode), typeof(ShaderGraphValue<ShaderImage>), false)]
+    [TestCase(typeof(ShaderGraphValue<ShaderBuffer>), typeof(RenderNode), false)]
+    [TestCase(typeof(ShaderGraphValue<ShaderPassResult>), typeof(RenderNode), false)]
+    [TestCase(typeof(ShaderGraphValue<ShaderBuffer>), typeof(object), true)]
     public void CanReceive_InAList_TakesValuesAsTheyAre(Type output, Type input, bool expected)
     {
         Assert.That(CreateListInput(input).CanReceive(output), Is.EqualTo(expected));

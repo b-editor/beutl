@@ -152,7 +152,7 @@ public static class ItemValueHelper
         if (MayHoldSameValue(sourceType, valueType)) return true;
 
         // GraphSnapshot.TakesPictures: an input of a render node takes the picture an image wire makes.
-        if (typeof(RenderNode).IsAssignableFrom(valueType) && MayHoldSameValue(sourceType, typeof(IPictureWire)))
+        if (typeof(RenderNode).IsAssignableFrom(valueType) && MayMakePicture(sourceType))
             return true;
 
         // These receivers read the boxed value.
@@ -173,7 +173,12 @@ public static class ItemValueHelper
     /// </summary>
     internal static bool CanReceiveInList(Type itemType, Type sourceType)
         => MayHoldSameValue(sourceType, itemType)
-           || itemType.IsAssignableFrom(typeof(RenderNode)) && MayHoldSameValue(sourceType, typeof(IPictureWire));
+           || itemType.IsAssignableFrom(typeof(RenderNode)) && MayMakePicture(sourceType);
+
+    // Whether an output of `sourceType` may carry a wire whose IPictureWire.UpdatePicture makes a picture.
+    // Of the shader wires, only an image wire does; a buffer or a pass result makes none.
+    private static bool MayMakePicture(Type sourceType)
+        => MayHoldSameValue(sourceType, typeof(ShaderGraphValue<ShaderImage>));
 
     // Whether a value held as `held` can be a `wanted` at run time, so that `GetBoxed() is wanted` may succeed.
     private static bool MayHoldSameValue(Type held, Type wanted)
