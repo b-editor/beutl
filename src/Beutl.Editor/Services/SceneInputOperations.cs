@@ -127,9 +127,9 @@ internal static class SceneInputOperations
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(input);
-        IReadOnlyList<IProperty> valueProperties = input.GetValueProperties();
-        if (valueProperties.Count == 0) return [];
+        if (input.Holder.Value is not { } holder) return [];
 
+        IReadOnlyList<IProperty> valueProperties = input.GetValueProperties();
         var result = new List<IReadOnlyList<IProperty>>();
         foreach (object item in ChildObjects.Walk(new object[] { scene.Children, scene.Inputs }, static obj => obj is ProjectItem))
         {
@@ -139,8 +139,13 @@ internal static class SceneInputOperations
             foreach (IProperty property in obj.Properties)
             {
                 if (property is not IExpressionProperty) continue;
-                if (PropertyLinks.FindFollowed(property) is not { } followed) continue;
-                if (valueProperties.Any(value => ReferenceEquals(value, followed)))
+
+                // While the type of the holder is missing it has no properties to find, but the links still name it.
+                bool follows = valueProperties.Count == 0
+                    ? PropertyLinks.FindLinkedObjectId(property) == holder.Id.Value
+                    : PropertyLinks.FindFollowed(property) is { } followed
+                      && valueProperties.Any(value => ReferenceEquals(value, followed));
+                if (follows)
                     followers.Add(property);
             }
 
@@ -249,7 +254,8 @@ internal static class SceneInputOperations
         }
     }
 
-    // Gives the properties what they show, and their own keyframes again, in place of the link.
+    // Gives the properties what they show, and their own keyframes again, in place of the link. A link that leads nowhere
+    // leaves the values they had below it.
     public static void Unlink(IReadOnlyList<IProperty> properties, MediaTime time)
     {
         ArgumentNullException.ThrowIfNull(properties);

@@ -738,6 +738,38 @@ public sealed class SceneInputOperationsTests
         });
     }
 
+    [Test]
+    public void Delete_takes_the_links_to_an_input_of_a_missing_type_away()
+    {
+        using var harness = new SceneHistoryHarness("scene-input-operations-delete-missing");
+        Scene scene = SceneOf(harness);
+        var shape = new RectShape { Opacity = { Value = 30 } };
+        Element element = harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        element.AddObject(shape);
+        SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
+        SceneInputOperations.Link(input, [shape.Opacity]);
+        input.Holder.Value = new FallbackEngineObject { Id = { Value = input.Holder.Value!.Id.Value } };
+        element.IsLocked.Value = true;
+
+        IReadOnlyList<Element> refused = SceneInputOperations.Delete(scene, input, MediaTime.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(refused, Is.EqualTo(new[] { element }));
+            Assert.That(scene.Inputs, Does.Contain(input));
+            Assert.That(shape.Opacity.HasExpression, Is.True);
+        });
+
+        element.IsLocked.Value = false;
+        IReadOnlyList<Element> locked = SceneInputOperations.Delete(scene, input, MediaTime.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(locked, Is.Empty);
+            Assert.That(scene.Inputs, Is.Empty);
+            Assert.That(shape.Opacity.HasExpression, Is.False);
+            Assert.That(shape.Opacity.Value, Is.EqualTo(30f));
+        });
+    }
+
     private static KeyFrameAnimation<float> Animation(
         double firstSeconds, float first, double secondSeconds, float second, bool useGlobalClock = false)
     {

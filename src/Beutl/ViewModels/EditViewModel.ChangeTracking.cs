@@ -379,7 +379,7 @@ public partial class EditViewModel
                 || FindSceneInputFromObject(collectionOp.Object) is not null
                 || collectionOp.Items.Any(item => item is CoreObject coreObj && FindSceneInputFromObject(coreObj) is not null))
             {
-                yield return SceneRange();
+                yield return InputRange();
                 yield break;
             }
 
@@ -398,7 +398,10 @@ public partial class EditViewModel
         }
     }
 
-    private TimeRange SceneRange() => new(Scene.Start.Value, Scene.Duration.Value);
+    // An input can change every element, also one past the end of the scene.
+    private TimeRange InputRange()
+        => Scene.Children.Aggregate(
+            new TimeRange(Scene.Start.Value, Scene.Duration.Value), (range, element) => range.Union(element.Range));
 
     private static bool IsInputListChange(ICollectionChangeOperation operation)
         => operation.Object is Scene
@@ -416,7 +419,7 @@ public partial class EditViewModel
         {
             return PropertyPathHelper.GetPropertyNameFromPath(propertyPath) == nameof(CoreObject.Name)
                 ? null
-                : SceneRange();
+                : InputRange();
         }
 
         if (obj is Element element)
@@ -473,7 +476,7 @@ public partial class EditViewModel
 
         if (FindSceneInputFromObject(obj) is not null)
         {
-            return SceneRange();
+            return InputRange();
         }
 
         return null;

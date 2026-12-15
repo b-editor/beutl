@@ -18,10 +18,12 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.SceneSettingsTab.Views;
+using Beutl.Editor.Components.TransitionTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Graphics.Transitions;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -215,9 +217,12 @@ public sealed class SceneInputListTests
             .Elements.Single();
         element.Name.Value = "Locked Element";
         shape.Opacity.SetKeyFrameAnimation(Animation(0, 10, 1, 90));
-        float[] beforeValues = [.. new[] { 0.0, 0.5, 1.0 }.Select(second => Evaluate(shape.Opacity, second))];
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         SceneInputOperations.Link(input, [shape.Opacity]);
+        // The keyframes to keep are the input's, not those the property had before.
+        input.GetValueProperties().Single().SetPropertyAnimation(Animation(0, 20, 1, 60));
+        float[] beforeValues = [.. new[] { 0.0, 0.5, 1.0 }.Select(second => Evaluate(shape.Opacity, second))];
+        Assert.That(beforeValues, Is.EqualTo(new[] { 20f, 40f, 60f }));
         element.IsLocked.Value = true;
         editor.HistoryManager.Commit("test setup");
 
@@ -460,6 +465,26 @@ public sealed class SceneInputListTests
     }
 
     [AvaloniaTest]
+    public async Task Revealing_a_property_of_a_transition_opens_the_transition()
+    {
+        (_, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync("scene-input-list-transition", duration: MediaTime.FromSeconds(6));
+        Element element = (await TestShell.AddElementAsync(
+            editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(5))).Elements.Single();
+        var transition = new DipToColorTransition();
+        element.ExitTransition.Value = transition;
+        SceneInput input = SceneInputOperations.Create(scene, [transition.Color], MediaTime.Zero);
+        SceneInputOperations.Link(input, [transition.Color]);
+        editor.HistoryManager.Commit("test setup");
+        using var connections = new SceneInputConnectionsViewModel(editor, scene, input);
+
+        connections.Entries.Single().Reveal();
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(editor.FindToolTab<TransitionTabViewModel>()?.Transition.Value, Is.SameAs(transition));
+    }
+
+    [AvaloniaTest]
     public async Task A_separated_input_keeps_its_name_and_commands_above_the_rows_of_its_properties()
     {
         (Project project, Scene scene, EditViewModel editor) =
@@ -559,7 +584,11 @@ public sealed class SceneInputListTests
             .Elements.Single();
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         SceneInputOperations.Link(input, [shape.Opacity]);
-        input.Holder.Value = new FallbackEngineObject { Reason = FallbackReason.TypeNotFound };
+        input.Holder.Value = new FallbackEngineObject
+        {
+            Id = { Value = input.Holder.Value!.Id.Value },
+            Reason = FallbackReason.TypeNotFound,
+        };
         editor.HistoryManager.Commit("test setup");
         using TabHost host = await TabHost.AttachAsync(project, scene, editor, width: 560, height: 1000);
         await RevealHostTests.UntilSettled(host.View);
@@ -604,6 +633,7 @@ public sealed class SceneInputListTests
         Assert.Multiple(() =>
         {
             Assert.That(scene.Inputs, Is.Empty);
+            Assert.That(shape.Opacity.HasExpression, Is.False);
             Assert.That(host.Tab.Inputs.Items, Is.Empty);
             Assert.That(host.Tab.Inputs.IsEmpty.Value, Is.True);
         });

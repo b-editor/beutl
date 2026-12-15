@@ -214,6 +214,7 @@ public sealed partial class GraphEditorTabViewModel
 
             var pairItem = GetTreeItem(path, name ?? pair.DisplayName, parent, used);
             pairItem.Adapter = pair;
+            pairItem.Property = null;
             UpdatePropertyItem(pairItem, !pair.IsReadOnly, used, ancestors);
             result.Add(pairItem);
             return;
@@ -221,6 +222,7 @@ public sealed partial class GraphEditorTabViewModel
 
         var item = GetTreeItem(path, name ?? Property.GetLocalizedName(property), parent, used);
         item.Property = property;
+        item.Adapter = null;
         UpdatePropertyItem(item, property is IExpressionProperty { IsAnimatable: true }, used, ancestors);
         result.Add(item);
     }

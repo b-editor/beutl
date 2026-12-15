@@ -22,6 +22,10 @@ internal static class PropertyLinks
     public static IProperty? FindFollowed(IProperty property)
         => TryFollow(property, null, out IProperty? next) ? next : null;
 
+    // The Id of the object whose property the link of property names, which may be gone, or null when it has no link.
+    public static Guid? FindLinkedObjectId(IProperty property)
+        => TryGetLink(property, out Guid objectId, out _) ? objectId : null;
+
     // FindEdited now, and again whenever the expression of a property on the way changes or an object they name comes
     // or goes.
     public static IObservable<IProperty?> ObserveEdited(IProperty property)

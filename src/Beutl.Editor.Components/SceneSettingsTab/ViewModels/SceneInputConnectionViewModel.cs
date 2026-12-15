@@ -2,6 +2,7 @@
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Graphics.Transitions;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -64,9 +65,16 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
                 Element = _element,
                 PropertyOwner = _owner,
                 PropertyName = _properties[0].Name,
+                TransitionEdge = FindTransitionEdge(),
             },
-            SceneLocateOptions.RevealProperties);
+            SceneLocateOptions.RevealProperties | SceneLocateOptions.OpenTransitionEditor);
     }
+
+    // The edge of the element whose transition has the property, or null. The element's own tab does not show transitions.
+    private ElementEdge? FindTransitionEdge()
+        => (_owner as IHierarchical)?.FindHierarchicalParent<ClipTransition>(includeSelf: true) is { } transition
+            ? ReferenceEquals(transition, _element?.EnterTransition.Value) ? ElementEdge.Start : ElementEdge.End
+            : null;
 
     public void Unlink()
     {

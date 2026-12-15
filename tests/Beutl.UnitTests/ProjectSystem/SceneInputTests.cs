@@ -252,6 +252,7 @@ public class SceneInputTests
         Assert.Multiple(() =>
         {
             Assert.That(loadedInput.Holder.Value, Is.InstanceOf<IFallback>());
+            Assert.That(loadedInput.Holder.Value!.Id.Value, Is.EqualTo(holder.Id.Value), "The links name the holder.");
             Assert.That(loadedInput.GetValueProperties(), Is.Empty);
             Assert.That(JsonNode.DeepEquals(saved[nameof(Scene.Inputs)]![0]!["Holder"], expected), Is.True);
         });

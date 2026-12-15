@@ -14,7 +14,7 @@ namespace Beutl.HeadlessUITests;
 public sealed class SceneInputFrameCacheTests
 {
     [AvaloniaTest]
-    public async Task Editing_an_input_drops_the_frames_of_the_whole_scene_but_renaming_it_does_not()
+    public async Task Editing_an_input_drops_the_frames_of_every_element_but_renaming_it_does_not()
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("frame-cache-scene-input");
@@ -22,7 +22,9 @@ public sealed class SceneInputFrameCacheTests
         bool enabled = cache.IsEnabled;
         Rational rate = editor.Player.GetFrameRate();
         int firstFrame = (int)MediaTime.FromSeconds(1).ToFrame(rate, MidpointRounding.AwayFromZero);
-        int lastFrame = (int)MediaTime.FromSeconds(5).ToFrame(rate, MidpointRounding.AwayFromZero);
+        MediaTime pastEnd = editor.Scene.Start.Value + editor.Scene.Duration.Value + MediaTime.FromSeconds(2);
+        await TestShell.AddElementAsync(editor, () => new RectShape(), pastEnd, MediaTime.FromSeconds(2));
+        int lastFrame = (int)(pastEnd + MediaTime.FromSeconds(1)).ToFrame(rate, MidpointRounding.AwayFromZero);
         var holder = new RectShape { Width = { Value = 10 } };
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float>

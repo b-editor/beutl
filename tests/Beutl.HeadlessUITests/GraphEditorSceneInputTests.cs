@@ -13,6 +13,7 @@ using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.GraphEditorTab.Views;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.SceneSettingsTab.Views;
@@ -223,6 +224,20 @@ public sealed class GraphEditorSceneInputTests
             Assert.That(row.Name.Value, Is.EqualTo("One Side"));
             Assert.That(row.Property, Is.SameAs(input.GetValueProperties().Single()));
             Assert.That(row.Children, Is.Empty);
+        });
+
+        // A document can give the input the other one too.
+        input.PropertyNames.Clear();
+        input.PropertyNames.Add(nameof(RectShape.Width));
+        input.PropertyNames.Add(nameof(RectShape.Height));
+        ((RectShape)input.Holder.Value!).Width.Value = 123;
+        HeadlessTestHelpers.Settle();
+
+        row = host.Model.TreeItems.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.Adapter, Is.InstanceOf<PropertyPair>());
+            Assert.That(row.Property, Is.Null);
         });
     }
 
