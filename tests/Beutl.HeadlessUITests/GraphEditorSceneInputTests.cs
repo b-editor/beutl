@@ -11,6 +11,7 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.GraphEditorTab.Views;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.SceneSettingsTab.Views;
@@ -54,7 +55,7 @@ public sealed class GraphEditorSceneInputTests
         {
             Assert.That(tab.Input.Value, Is.SameAs(input));
             Assert.That(tab.Element.Value, Is.Null);
-            Assert.That(tab.Header.Value, Does.Contain("Fade"));
+            Assert.That(tab.Header.Value, Is.EqualTo(ToolTabHeaderHelper.Compose(Strings.GraphEditor, "Fade")));
             Assert.That(tab.TreeItems, Has.Count.EqualTo(1));
             Assert.That(tab.TreeItems[0].Name.Value, Is.EqualTo("Fade"));
             Assert.That(tab.TreeItems[0].Property, Is.SameAs(holder.Opacity));

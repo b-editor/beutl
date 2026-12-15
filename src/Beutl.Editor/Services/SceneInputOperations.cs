@@ -145,63 +145,24 @@ internal static class SceneInputOperations
         return result;
     }
 
+    // Properties that one row joins are one entry when each follows the value at its own place, and any other is alone.
     private static void AppendFollowers(
         List<IReadOnlyList<IProperty>> result,
         List<IProperty> followers,
         IReadOnlyList<IProperty> valueProperties)
     {
-        if (valueProperties.Count == 1)
-        {
-            foreach (IProperty follower in followers)
-                result.Add([follower]);
-            return;
-        }
-
-        // A joined row is one entry when each property follows the input's value at its own place.
-        var groups = new Dictionary<IProperty, IProperty[]>(ReferenceEqualityComparer.Instance);
-        foreach (IProperty start in followers)
-        {
-            if (groups.ContainsKey(start)) continue;
-            if (!ReferenceEquals(PropertyLinks.FindFollowed(start), valueProperties[0])) continue;
-            if (start.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is not { } attribute) continue;
-
-            string[] otherNames = attribute.OtherNames;
-            if (otherNames.Length + 1 != valueProperties.Count) continue;
-
-            var group = new IProperty[valueProperties.Count];
-            group[0] = start;
-            bool joined = true;
-            for (int i = 1; i < group.Length; i++)
-            {
-                IProperty? other = followers.FirstOrDefault(property =>
-                    property.Name == otherNames[i - 1] && !groups.ContainsKey(property));
-                if (other is null
-                    || !ReferenceEquals(PropertyLinks.FindFollowed(other), valueProperties[i]))
-                {
-                    joined = false;
-                    break;
-                }
-
-                group[i] = other;
-            }
-
-            if (!joined) continue;
-            foreach (IProperty property in group)
-                groups[property] = group;
-        }
-
-        var emitted = new HashSet<IProperty[]>(ReferenceEqualityComparer.Instance);
+        var taken = new HashSet<IProperty>(ReferenceEqualityComparer.Instance);
         foreach (IProperty follower in followers)
         {
-            if (groups.TryGetValue(follower, out IProperty[]? group))
-            {
-                if (emitted.Add(group))
-                    result.Add(group);
-            }
-            else
-            {
-                result.Add([follower]);
-            }
+            if (taken.Contains(follower)) continue;
+
+            string[] joinedNames = follower.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault()?.OtherNames ?? [];
+            IProperty[] row = [follower, .. followers.Where(other => joinedNames.Contains(other.Name) && !taken.Contains(other))];
+            if (!row.Select(PropertyLinks.FindFollowed).SequenceEqual(valueProperties))
+                row = [follower];
+
+            taken.UnionWith(row);
+            result.Add(row);
         }
     }
 

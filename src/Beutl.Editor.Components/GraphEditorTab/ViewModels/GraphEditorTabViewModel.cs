@@ -24,8 +24,6 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
     private GraphEditorViewModel? _activeGraph;
     private bool _disposed;
 
-    private object? Shown => (object?)Element.Value ?? Input.Value;
-
     public GraphEditorTabViewModel(IEditorContext editorContext)
     {
         _editorContext = editorContext;
@@ -39,13 +37,13 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
             if (input != null) Element.Value = null;
         }).DisposeWith(_disposables);
 
-        IObservable<object?> shown = ObserveShown();
+        IObservable<Hierarchical?> shown = Element.CombineLatest(Input, (_, _) => Shown).DistinctUntilChanged();
         shown.CombineWithPrevious()
             .Subscribe(v =>
             {
-                if (v.OldValue is IHierarchical old)
+                if (v.OldValue is { } old)
                     old.DetachedFromHierarchy -= OnElementDetached;
-                if (v.NewValue is IHierarchical @new)
+                if (v.NewValue is { } @new)
                     @new.DetachedFromHierarchy += OnElementDetached;
                 if (v.OldValue is INotifyEdited oldEdited)
                     oldEdited.Edited -= OnElementEdited;
@@ -86,7 +84,8 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
             .CombineLatest(SelectedItem, (label, item) => (label, property: item?.Name))
             .Select(t => (t.label, t.property) switch
             {
-                ({ Length: > 0 } e, { Length: > 0 } p) => ToolTabHeaderHelper.Compose(e, p),
+                // The row of an input has the input's name.
+                ({ Length: > 0 } e, { Length: > 0 } p) when p != e => ToolTabHeaderHelper.Compose(e, p),
                 ({ Length: > 0 } e, _) => ToolTabHeaderHelper.Compose(Strings.GraphEditor, e),
                 (_, { Length: > 0 } p) => ToolTabHeaderHelper.Compose(Strings.GraphEditor, p),
                 _ => Strings.GraphEditor,
@@ -99,15 +98,11 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
             if (!_synchronizingTree) SelectTreeItem(item);
         }).DisposeWith(_disposables);
         shown.Subscribe(_ => Refresh()).DisposeWith(_disposables);
-        Input.Select(input => input is null
-                ? Observable.ReturnThenNever(string.Empty)
-                : input.Name.GetObservable().Skip(1))
+        Input.Select(input => input?.Name.GetObservable().Skip(1) ?? Observable.Empty<string>())
             .Switch()
             .Subscribe(_ => Refresh())
             .DisposeWith(_disposables);
-        shown
-            .Select(target => ((target as IHierarchical)?.FindHierarchicalParent<Scene>()
-                    ?? _editorContext.GetService<Scene>())
+        shown.Select(target => (target?.FindHierarchicalParent<Scene>() ?? _editorContext.GetService<Scene>())
                 ?.FrameRate.GetObservable().Skip(1)
                 ?? Observable.Empty<Rational>())
             .Switch()
@@ -126,7 +121,10 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
 
     public ReactiveProperty<Element?> Element { get; } = new();
 
+    // The input whose value the tab shows in place of an element. Setting one of the two clears the other.
     internal ReactivePropertySlim<SceneInput?> Input { get; } = new();
+
+    private Hierarchical? Shown => (Hierarchical?)Element.Value ?? Input.Value;
 
     public CoreList<GraphEditorItemViewModel> Items { get; } = [];
 
@@ -135,8 +133,8 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
     public void Dispose()
     {
         _disposed = true;
-        if (Shown is IHierarchical h)
-            h.DetachedFromHierarchy -= OnElementDetached;
+        if (Shown is { } shown)
+            shown.DetachedFromHierarchy -= OnElementDetached;
         if (Shown is INotifyEdited edited) edited.Edited -= OnElementEdited;
         _animationDisposables.Dispose();
         _pairDisposables.Dispose();
@@ -157,9 +155,6 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
     {
         if (!_disposed) RefreshTree();
     }
-
-    private IObservable<object?> ObserveShown()
-        => Element.CombineLatest(Input, (_, _) => Shown).DistinctUntilChanged();
 
     private void OnElementDetached(object? sender, HierarchyAttachmentEventArgs e)
     {
@@ -184,25 +179,15 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
     /// </remarks>
     public static GraphEditorTabViewModel? FindReusable(
         IEditorContext editorContext, Element? element, IKeyFrameAnimation? animation)
-    {
-        return FindReusable(editorContext,
-            t => t.Element.Value == element && t.Input.Value is null && t.SelectedItem.Value?.Object == animation);
-    }
+        => FindReusable(editorContext, (Hierarchical?)element, animation);
 
+    // For an element or an input.
     internal static GraphEditorTabViewModel? FindReusable(
-        IEditorContext editorContext, SceneInput input, IKeyFrameAnimation? animation)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-        return FindReusable(editorContext,
-            t => t.Input.Value == input && t.SelectedItem.Value?.Object == animation);
-    }
-
-    private static GraphEditorTabViewModel? FindReusable(
-        IEditorContext editorContext, Func<GraphEditorTabViewModel, bool> isExactMatch)
+        IEditorContext editorContext, Hierarchical? shown, IKeyFrameAnimation? animation)
     {
         return ToolTabReuse.Find<GraphEditorTabViewModel>(
             editorContext,
-            isExactMatch,
+            t => t.Shown == shown && t.SelectedItem.Value?.Object == animation,
             t => t.Shown is null,
             retargetAnyOpen: false);
     }

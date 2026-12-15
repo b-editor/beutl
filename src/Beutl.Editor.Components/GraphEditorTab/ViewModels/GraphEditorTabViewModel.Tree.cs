@@ -327,8 +327,7 @@ public sealed partial class GraphEditorTabViewModel
     private void UpdateKeyFrameStates()
     {
         if (_disposed) return;
-        Scene? scene = (Shown as IHierarchical)?.FindHierarchicalParent<Scene>() ?? _editorContext.GetService<Scene>();
-        Rational rate = scene.GetFrameRate();
+        Rational rate = (Shown?.FindHierarchicalParent<Scene>()).GetFrameRate();
         MediaTime globalTime = _clock.CurrentTime.Value;
         foreach (var item in _treeCache.Values)
         {

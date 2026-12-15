@@ -928,27 +928,15 @@ public sealed partial class PropertyEditorMenu : UserControl
 
             // Shows the animation in a graph editor tab.
             var animation = animatableProperty.Animation as IKeyFrameAnimation;
-            SceneInput? input = viewModel.EngineProperties.FirstOrDefault() is { } property
-                ? SceneInput.Find(property)
-                : null;
-            if (input is not null)
-            {
-                GraphEditorTabViewModel graphEditorTab =
-                    GraphEditorTabViewModel.FindReusable(editorContext, input, animation)
-                    ?? new GraphEditorTabViewModel(editorContext);
-                graphEditorTab.Input.Value = input;
-                graphEditorTab.Select(animation);
-                editorContext.OpenToolTab(graphEditorTab);
-                return;
-            }
-
-            Element? element = viewModel.GetService<Element>();
-            GraphEditorTabViewModel graphEditorViewModel =
-                GraphEditorTabViewModel.FindReusable(editorContext, element, animation)
+            SceneInput? input = viewModel.EngineProperties is [var property, ..] ? SceneInput.Find(property) : null;
+            Element? element = input is null ? viewModel.GetService<Element>() : null;
+            GraphEditorTabViewModel graphEditorTab =
+                GraphEditorTabViewModel.FindReusable(editorContext, (Hierarchical?)input ?? element, animation)
                 ?? new GraphEditorTabViewModel(editorContext);
-            graphEditorViewModel.Element.Value = element;
-            graphEditorViewModel.Select(animation);
-            editorContext.OpenToolTab(graphEditorViewModel);
+            graphEditorTab.Element.Value = element;
+            graphEditorTab.Input.Value = input;
+            graphEditorTab.Select(animation);
+            editorContext.OpenToolTab(graphEditorTab);
         }
     }
 

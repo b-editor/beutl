@@ -21,6 +21,7 @@ using Beutl.Editor.Components.SceneSettingsTab.Views;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -423,6 +424,31 @@ public sealed class SceneInputListTests
             () => ReferenceEquals(editor.GetRequiredService<IEditorSelection>().SelectedObject.Value, titleElement),
             message: "The click on the entry did not select the element.");
         Assert.That(popup.IsOpen, Is.False, "The popup stayed in front of the property it showed.");
+    }
+
+    [AvaloniaTest]
+    public async Task A_connection_names_an_item_of_a_list_by_its_own_name_or_its_type()
+    {
+        (_, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync("scene-input-list-path", duration: MediaTime.FromSeconds(6));
+        var plain = new TranslateTransform();
+        var named = new TranslateTransform { Name = { Value = "Slide" } };
+        var shape = new RectShape { Transform = { Value = new TransformGroup { Children = { plain, named } } } };
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5));
+        SceneInput input = SceneInputOperations.Create(scene, [plain.X], MediaTime.Zero);
+        SceneInputOperations.Link(input, [plain.X]);
+        SceneInputOperations.Link(input, [named.X]);
+        editor.HistoryManager.Commit("test setup");
+
+        using var connections = new SceneInputConnectionsViewModel(editor, scene, input);
+
+        string transform = Property.GetLocalizedName(shape.Transform);
+        string x = Property.GetLocalizedName(plain.X);
+        Assert.That(connections.Entries.Select(entry => entry.PropertyPath), Is.EqualTo(new[]
+        {
+            $"{transform} › {TypeDisplayHelpers.GetLocalizedName(typeof(TranslateTransform))} › {x}",
+            $"{transform} › Slide › {x}",
+        }));
     }
 
     [AvaloniaTest]

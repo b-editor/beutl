@@ -559,11 +559,15 @@ public sealed class SceneInputOperationsTests
 
         var joinedShape = new RectShape();
         var reversedShape = new RectShape();
+        var partlyShape = new RectShape();
         Element secondElement = harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
         secondElement.AddObject(joinedShape);
         secondElement.AddObject(reversedShape);
+        secondElement.AddObject(partlyShape);
         SceneInputOperations.Link(sizeInput, [joinedShape.Width, joinedShape.Height]);
         SceneInputOperations.Link(sizeInput, [reversedShape.Height, reversedShape.Width]);
+        SceneInputOperations.Link(sizeInput, [partlyShape.Width, partlyShape.Height]);
+        partlyShape.Height.Expression = null;
 
         IReadOnlyList<IReadOnlyList<IProperty>> colorRows = SceneInputOperations.FindFollowers(scene, colorInput);
         IReadOnlyList<IReadOnlyList<IProperty>> sizeRows = SceneInputOperations.FindFollowers(scene, sizeInput);
@@ -576,10 +580,11 @@ public sealed class SceneInputOperationsTests
             Assert.That(unusedRows[0], Is.EqualTo(new IProperty[] { firstShape.Opacity }));
             Assert.That(SceneInputOperations.FindFollowers(scene, SceneInputOperations.Create(
                 scene, [new RectShape().Opacity], MediaTime.Zero)), Is.Empty);
-            Assert.That(sizeRows, Has.Count.EqualTo(3));
+            Assert.That(sizeRows, Has.Count.EqualTo(4));
             Assert.That(sizeRows[0], Is.EqualTo(new IProperty[] { joinedShape.Width, joinedShape.Height }));
             Assert.That(sizeRows[1], Is.EqualTo(new IProperty[] { reversedShape.Width }));
             Assert.That(sizeRows[2], Is.EqualTo(new IProperty[] { reversedShape.Height }));
+            Assert.That(sizeRows[3], Is.EqualTo(new IProperty[] { partlyShape.Width }));
         });
     }
 
