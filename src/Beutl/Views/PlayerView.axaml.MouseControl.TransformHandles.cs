@@ -5,6 +5,7 @@ using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -49,6 +50,12 @@ public partial class PlayerView
             public required TranslateTransform Translate { get; init; }
             public required ScaleTransform Scale { get; init; }
             public required RotationTransform Rotation { get; init; }
+            // What a drag of the axis writes; null when its links end nowhere, then the axis stays.
+            public IProperty<float>? EditedTransX { get; init; }
+            public IProperty<float>? EditedTransY { get; init; }
+            public IProperty<float>? EditedScaleX { get; init; }
+            public IProperty<float>? EditedScaleY { get; init; }
+            public IProperty<float>? EditedRotation { get; init; }
             // Identifier used to detect undo/redo replacement via reference equality with drawable.Transform.Value.
             public required TransformGroup Group { get; init; }
             // null = non-invertible (HandleTranslate will abort).
@@ -117,13 +124,15 @@ public partial class PlayerView
 
         // Writes to surrounding keyframes when present, otherwise to Value. The two write paths
         // are intentionally mutually exclusive so a single drag does not double-write the same axis.
-        private static void WriteScalar(
-            IProperty<float> property,
+        private void WriteScalar(
+            IProperty<float>? property,
             KeyFrameState<float>? kf,
             (float prev, float next) kfStart,
             float delta,
             float newValue)
         {
+            if (property is null) return;
+            if (View.RefusesEdit(property.GetOwnerObject() as IHierarchical)) return;
             if (!ApplyDelta(kf, kfStart, delta))
                 property.Value = newValue;
         }
@@ -344,11 +353,17 @@ public partial class PlayerView
             CanonicalTransformLayoutResult ensured =
                 CanonicalTransformLayout.Ensure(_press.Drawable, ctx);
 
-            KeyFrameState<float>? kfTransX = FindKf(ensured.Translate.X);
-            KeyFrameState<float>? kfTransY = FindKf(ensured.Translate.Y);
-            KeyFrameState<float>? kfScaleX = FindKf(ensured.Scale.ScaleX);
-            KeyFrameState<float>? kfScaleY = FindKf(ensured.Scale.ScaleY);
-            KeyFrameState<float>? kfRotation = FindKf(ensured.Rotation.Rotation);
+            IProperty<float>? editedTransX = PropertyLinks.FindEdited(ensured.Translate.X) as IProperty<float>;
+            IProperty<float>? editedTransY = PropertyLinks.FindEdited(ensured.Translate.Y) as IProperty<float>;
+            IProperty<float>? editedScaleX = PropertyLinks.FindEdited(ensured.Scale.ScaleX) as IProperty<float>;
+            IProperty<float>? editedScaleY = PropertyLinks.FindEdited(ensured.Scale.ScaleY) as IProperty<float>;
+            IProperty<float>? editedRotation = PropertyLinks.FindEdited(ensured.Rotation.Rotation) as IProperty<float>;
+
+            KeyFrameState<float>? kfTransX = editedTransX is null ? null : FindKf(editedTransX);
+            KeyFrameState<float>? kfTransY = editedTransY is null ? null : FindKf(editedTransY);
+            KeyFrameState<float>? kfScaleX = editedScaleX is null ? null : FindKf(editedScaleX);
+            KeyFrameState<float>? kfScaleY = editedScaleY is null ? null : FindKf(editedScaleY);
+            KeyFrameState<float>? kfRotation = editedRotation is null ? null : FindKf(editedRotation);
 
             BtlMatrix rotationMatrix = ensured.Rotation.CreateMatrix(ctx);
             // The press-time box was drawn through (-pivot) · group · AfterGroup.
@@ -369,6 +384,11 @@ public partial class PlayerView
                 Translate = ensured.Translate,
                 Scale = ensured.Scale,
                 Rotation = ensured.Rotation,
+                EditedTransX = editedTransX,
+                EditedTransY = editedTransY,
+                EditedScaleX = editedScaleX,
+                EditedScaleY = editedScaleY,
+                EditedRotation = editedRotation,
                 Group = ensured.Group,
                 InvPostMatrixOfT = invPostMatrixOfT,
                 AfterGroup = afterGroup,
@@ -511,8 +531,8 @@ public partial class PlayerView
                     newX, newY);
                 return;
             }
-            WriteScalar(ensured.Translate.X, ensured.KfTransX, ensured.KfStartTransX, dx, newX);
-            WriteScalar(ensured.Translate.Y, ensured.KfTransY, ensured.KfStartTransY, dy, newY);
+            WriteScalar(ensured.EditedTransX, ensured.KfTransX, ensured.KfStartTransX, dx, newX);
+            WriteScalar(ensured.EditedTransY, ensured.KfTransY, ensured.KfStartTransY, dy, newY);
         }
 
         private void HandleCorner(PressState press, EnsuredState ensured, AvaPoint currentImg)
@@ -610,7 +630,7 @@ public partial class PlayerView
 
             // Derive delta from the post-Shift-snap value (deltaDeg is the pre-snap value).
             float effectiveDelta = newRot - ensured.StartRotation;
-            WriteScalar(ensured.Rotation.Rotation, ensured.KfRotation, ensured.KfStartRotation, effectiveDelta, newRot);
+            WriteScalar(ensured.EditedRotation, ensured.KfRotation, ensured.KfStartRotation, effectiveDelta, newRot);
 
             float? snap = _shift ? newRot : null;
             if (snap.HasValue && snap != _lastRotationSnap)
@@ -629,8 +649,19 @@ public partial class PlayerView
             }
             float deltaScaleX = newScaleX - ensured.StartScaleX;
             float deltaScaleY = newScaleY - ensured.StartScaleY;
-            WriteScalar(ensured.Scale.ScaleX, ensured.KfScaleX, ensured.KfStartScaleX, deltaScaleX, newScaleX);
-            WriteScalar(ensured.Scale.ScaleY, ensured.KfScaleY, ensured.KfStartScaleY, deltaScaleY, newScaleY);
+            if (ReferenceEquals(ensured.EditedScaleX, ensured.EditedScaleY))
+            {
+                bool useX = MathF.Abs(deltaScaleX) >= MathF.Abs(deltaScaleY);
+                WriteScalar(
+                    ensured.EditedScaleX,
+                    useX ? ensured.KfScaleX : ensured.KfScaleY,
+                    useX ? ensured.KfStartScaleX : ensured.KfStartScaleY,
+                    useX ? deltaScaleX : deltaScaleY,
+                    useX ? newScaleX : newScaleY);
+                return;
+            }
+            WriteScalar(ensured.EditedScaleX, ensured.KfScaleX, ensured.KfStartScaleX, deltaScaleX, newScaleX);
+            WriteScalar(ensured.EditedScaleY, ensured.KfScaleY, ensured.KfStartScaleY, deltaScaleY, newScaleY);
         }
 
         // Keeps the anchor in place by solving the Translate from the whole group at the new scale. A group
@@ -661,8 +692,8 @@ public partial class PlayerView
                 return;
             }
 
-            WriteScalar(ensured.Translate.X, ensured.KfTransX, ensured.KfStartTransX, deltaTx, newTx);
-            WriteScalar(ensured.Translate.Y, ensured.KfTransY, ensured.KfStartTransY, deltaTy, newTy);
+            WriteScalar(ensured.EditedTransX, ensured.KfTransX, ensured.KfStartTransX, deltaTx, newTx);
+            WriteScalar(ensured.EditedTransY, ensured.KfTransY, ensured.KfStartTransY, deltaTy, newTy);
         }
 
         // The operative Translate's change from its start value that draws the anchor where the press-time box did,
@@ -833,12 +864,34 @@ public partial class PlayerView
 
         private void InvalidateFrameCache()
         {
-            Element? element = _press?.Element;
-            if (element == null) return;
+            Element? pressedElement = _press?.Element;
+            if (pressedElement is null) return;
+            var elements = new HashSet<Element>(ReferenceEqualityComparer.Instance) { pressedElement };
+            if (_ensured is { } ensured)
+            {
+                AddElement(ensured.EditedTransX);
+                AddElement(ensured.EditedTransY);
+                AddElement(ensured.EditedScaleX);
+                AddElement(ensured.EditedScaleY);
+                AddElement(ensured.EditedRotation);
+            }
+
             Rational rate = EditViewModel.Player.GetFrameRate();
-            int st = (int)element.Start.Value.ToFrame(rate, MidpointRounding.ToNegativeInfinity);
-            int ed = (int)element.Range.End.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
-            EditViewModel.FrameCacheManager.Value.DeleteAndUpdateBlocks([(st, ed)]);
+            var ranges = new List<(int Start, int End)>(elements.Count);
+            foreach (Element element in elements)
+            {
+                int st = (int)element.Start.Value.ToFrame(rate, MidpointRounding.ToNegativeInfinity);
+                int ed = (int)element.Range.End.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
+                ranges.Add((st, ed));
+            }
+            EditViewModel.FrameCacheManager.Value.DeleteAndUpdateBlocks(ranges);
+
+            void AddElement(IProperty<float>? property)
+            {
+                if (property?.GetOwnerObject() is not { } owner) return;
+                if ((owner as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true) is { } element)
+                    elements.Add(element);
+            }
         }
     }
 }
