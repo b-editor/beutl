@@ -5349,6 +5349,107 @@ public sealed class MetadataCallbackPurityAnalyzerTests
         });
     }
 
+    [TestCase("statement", "interface hierarchy")]
+    [TestCase("statement", "interface over object")]
+    [TestCase("statement", "inapplicable instance")]
+    [TestCase("declaration", "interface hierarchy")]
+    [TestCase("declaration", "interface over object")]
+    [TestCase("declaration", "inapplicable instance")]
+    [TestCase("foreach", "interface hierarchy")]
+    [TestCase("foreach", "interface over object")]
+    [TestCase("foreach", "inapplicable instance")]
+    [TestCase("foreach disposal", "interface hierarchy")]
+    [TestCase("foreach disposal", "interface over object")]
+    [TestCase("foreach disposal", "inapplicable instance")]
+    public void AnImplicitAwaitReportsTheAwaiterChosenByTheCompiler(string syntax, string competition)
+    {
+        string quiet = competition switch
+        {
+            "interface hierarchy" => "public static QuietAwaiter GetAwaiter(this IBase value) => new();",
+            "interface over object" => "public static QuietAwaiter GetAwaiter(this object value) => new();",
+            _ => "",
+        };
+        string instance = competition == "inapplicable instance"
+            ? "public QuietAwaiter GetAwaiter<T>() => new();"
+            : "";
+        string construct = syntax switch
+        {
+            "statement" => "await using (new Resource()) { }",
+            "declaration" => "await using var resource = new Resource();",
+            _ => "await foreach (float value in new Sequence()) { }",
+        };
+        string methods = syntax == "foreach disposal"
+            ? "public System.Threading.Tasks.ValueTask<bool> MoveNextAsync() => new(false); public Pending DisposeAsync() => new();"
+            : "public Pending MoveNextAsync() => new();";
+        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
+            $$"""
+            internal interface IBase { }
+            internal interface IDerived : IBase { }
+            internal sealed class Pending : IDerived
+            {
+                {{instance}}
+            }
+
+            internal static class Extensions
+            {
+                {{quiet}}
+                public static ChosenAwaiter GetAwaiter(this IDerived value) => new();
+            }
+
+            internal sealed class QuietAwaiter : System.Runtime.CompilerServices.INotifyCompletion
+            {
+                public bool IsCompleted => true;
+                public bool GetResult() => false;
+                public void OnCompleted(Action continuation) => continuation();
+            }
+
+            internal sealed class ChosenAwaiter : System.Runtime.CompilerServices.ICriticalNotifyCompletion
+            {
+                public bool IsCompleted => true;
+                public bool GetResult() => false;
+                public void OnCompleted(Action continuation) => continuation();
+                public void UnsafeOnCompleted(Action continuation) => continuation();
+            }
+
+            internal sealed class Resource
+            {
+                public Pending DisposeAsync() => new();
+            }
+
+            internal sealed class Sequence
+            {
+                public Enumerator GetAsyncEnumerator() => new();
+            }
+
+            internal sealed class Enumerator
+            {
+                public float Current => 0f;
+                {{methods}}
+            }
+
+            internal static class Helper
+            {
+                public static async System.Threading.Tasks.Task<float> Measure()
+                {
+                    {{construct}}
+                    return 0f;
+                }
+            }
+            """,
+            "width += Helper.Measure().Result;");
+
+        string name = syntax is "foreach" or "foreach disposal" ? "an await foreach" : "an await using";
+        string[] messages = Unfollowed(diagnostics, name).Select(static d => d.GetMessage()).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(messages, Has.Some.Contains("Extensions.GetAwaiter"));
+            Assert.That(messages, Has.Some.Contains("ChosenAwaiter.IsCompleted"));
+            Assert.That(messages, Has.Some.Contains("ChosenAwaiter.GetResult"));
+            Assert.That(messages, Has.Some.Contains("ChosenAwaiter.UnsafeOnCompleted"));
+            Assert.That(messages, Has.None.Contains("QuietAwaiter"));
+        });
+    }
+
     [Test]
     public void AnAwaitForEachOverASourceAsyncEnumerator_IsReportedAsNotFollowed()
     {

@@ -314,71 +314,21 @@ public sealed partial class MetadataCallbackPurityAnalyzer
         _ => "method",
     };
 
-    /// <summary>
-    /// Reports the await-pattern members an <c>await foreach</c> or <c>await using</c> runs on
-    /// <paramref name="awaitable"/> without an await expression anywhere in the source.
-    /// </summary>
+    /// <summary>Reports the compiler-bound members of an implicit await.</summary>
     private static void ReportImplicitAwait(
         SyntaxNodeAnalysisContext context,
-        SemanticModel model,
-        ITypeSymbol? awaitable,
+        AwaitExpressionInfo info,
         SyntaxNode node,
         string construct,
         Action<SyntaxNode, string, ISymbol, string> report)
     {
         void Report(ISymbol? member) => ReportUnfollowedMember(node, member, construct, report);
 
-        // GetAwaiter can be an extension method, which is found where the construct is written.
-        IMethodSymbol? getAwaiter = awaitable is null
-            ? null
-            : FindInstanceMember<IMethodSymbol>(awaitable, "GetAwaiter", static m => m.Parameters.Length == 0)
-              ?? model.LookupSymbols(
-                      node.SpanStart,
-                      awaitable,
-                      "GetAwaiter",
-                      includeReducedExtensionMethods: true)
-                  .OfType<IMethodSymbol>()
-                  .Where(static m => m.Parameters.Length == 0)
-                  // The compiler picks the extension whose receiver is nearest the awaitable's own type.
-                  .OrderBy(m => DistanceTo(awaitable, m.ReceiverType))
-                  .FirstOrDefault();
-        if (getAwaiter is null)
-            return;
-
-        ITypeSymbol awaiter = getAwaiter.ReturnType;
-        Report(getAwaiter);
-        Report(FindInstanceMember<IPropertySymbol>(awaiter, "IsCompleted", static _ => true));
-        Report(FindInstanceMember<IMethodSymbol>(awaiter, "GetResult", static m => m.Parameters.Length == 0));
-        Report(GetContinuationMethod(context, awaiter));
-    }
-
-    /// <summary>How many base types separate <paramref name="type"/> from <paramref name="target"/>.</summary>
-    /// <remarks>An interface, or a type the walk never reaches, counts as farther than any base class.</remarks>
-    private static int DistanceTo(ITypeSymbol type, ITypeSymbol? target)
-    {
-        int distance = 0;
-        for (ITypeSymbol? current = type; current is not null; current = current.BaseType, distance++)
-        {
-            if (SymbolEqualityComparer.Default.Equals(current, target))
-                return distance;
-        }
-
-        return int.MaxValue;
-    }
-
-    private static T? FindInstanceMember<T>(ITypeSymbol? type, string name, Func<T, bool> accepts)
-        where T : class, ISymbol
-    {
-        for (ITypeSymbol? current = type; current is not null; current = current.BaseType)
-        {
-            foreach (ISymbol member in current.GetMembers(name))
-            {
-                if (member is T { IsStatic: false } typed && accepts(typed))
-                    return typed;
-            }
-        }
-
-        return null;
+        Report(info.GetAwaiterMethod);
+        Report(info.IsCompletedProperty);
+        Report(info.GetResultMethod);
+        if (info.GetAwaiterMethod?.ReturnType is { } awaiter)
+            Report(GetContinuationMethod(context, awaiter));
     }
 
     /// <summary>Whether an implicit index or range reads the receiver's length.</summary>
