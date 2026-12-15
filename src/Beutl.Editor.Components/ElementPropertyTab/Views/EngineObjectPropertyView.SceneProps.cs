@@ -47,7 +47,7 @@ public sealed partial class EngineObjectPropertyView
                 bool usePlainText = isImage || property.ValueType == typeof(string) || initial.StartsWith('"');
                 var input = new TextBox
                 {
-                    Text = usePlainText ? JsonSerializer.Deserialize<string>(initial) : initial,
+                    Text = usePlainText ? DecodeEditorText(initial) : initial,
                     Watermark = usePlainText ? null : "JSON"
                 };
                 var invalid = new TextBlock { Text = Strings.SceneProps_InvalidValue, IsVisible = false, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
@@ -97,5 +97,18 @@ public sealed partial class EngineObjectPropertyView
         }
 
         sceneOverridesMenu.IsVisible = sceneOverridesMenu.Items.Count > 0;
+    }
+
+    private static string? DecodeEditorText(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<string>(json);
+        }
+        catch (JsonException)
+        {
+            // Preserve malformed stored text so users can repair or reset a placement.
+            return json;
+        }
     }
 }
