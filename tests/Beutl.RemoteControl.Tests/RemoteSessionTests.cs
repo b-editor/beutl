@@ -345,6 +345,13 @@ public sealed class RemoteSessionTests
 
         Assert.That(await closed.Task.WaitAsync(s_timeout), Is.EqualTo("The device was revoked."));
         Assert.That(pair.Host.Sessions, Is.Empty);
+        var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => pair.ConnectAsync());
+        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.Untrusted),
+            "revoking refuses the key even while the trust check still lists it");
+
+        pair.Host.Allow(pair.ClientIdentity.PublicKey);
+        var (reconnected, _, _) = await pair.ConnectAsync();
+        Assert.That(reconnected.Session.IsInitialized, Is.True);
     }
 
     [Test]

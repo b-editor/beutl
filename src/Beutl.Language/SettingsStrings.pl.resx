@@ -747,6 +747,9 @@
   <data name="RemoteControl_Status_Retrying" xml:space="preserve">
     <value>Nie można połączyć z Beutl Web. Ponawianie…</value>
   </data>
+  <data name="RemoteControl_Status_Replaced" xml:space="preserve">
+    <value>Another Beutl is using this computer's key. Turn control off and on to take over.</value>
+  </data>
   <data name="RemoteControl_ThisComputer" xml:space="preserve">
     <value>Klucz tego komputera: {0}</value>
   </data>
@@ -779,6 +782,9 @@
   </data>
   <data name="RemoteControl_Remove" xml:space="preserve">
     <value>Usuń</value>
+  </data>
+  <data name="RemoteControl_SaveFailed" xml:space="preserve">
+    <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
   </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Synchronizacja ustawień</value>

@@ -25,7 +25,9 @@ public sealed class RemoteRelayClientTests
         await using var desktop = new RemoteRelayClient(await relay.ConnectAsync("host", desktopKey.PublicKey, "Desktop"));
         var opened = RemotePair.NewSource<RemoteRelayTransport>();
         desktop.TransportOpened += transport => opened.TrySetResult(transport);
+        desktop.Start();
         await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        phone.Start();
         await WaitUntilAsync(() => desktop.Peers.Count == 1 && phone.Peers.Count == 1);
         Assert.That(phone.Peers.Single().Name, Is.EqualTo("Desktop"));
 
@@ -52,6 +54,7 @@ public sealed class RemoteRelayClientTests
         using var phoneKey = RemoteIdentity.Create();
         using var absent = RemoteIdentity.Create();
         await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        phone.Start();
 
         var transport = phone.Open(absent.PublicKey.Fingerprint);
         await transport.SendAsync("hello", default);
@@ -66,7 +69,9 @@ public sealed class RemoteRelayClientTests
         using var desktopKey = RemoteIdentity.Create();
         using var phoneKey = RemoteIdentity.Create();
         var desktop = new RemoteRelayClient(await relay.ConnectAsync("host", desktopKey.PublicKey, "Desktop"));
+        desktop.Start();
         await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        phone.Start();
         await WaitUntilAsync(() => phone.Peers.Count == 1);
         var transport = phone.Open(desktopKey.PublicKey.Fingerprint);
 
@@ -83,6 +88,7 @@ public sealed class RemoteRelayClientTests
         using var phoneKey = RemoteIdentity.Create();
         using var desktopKey = RemoteIdentity.Create();
         await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        phone.Start();
         var transport = phone.Open(desktopKey.PublicKey.Fingerprint);
 
         await relay.DropAllAsync();
@@ -98,9 +104,25 @@ public sealed class RemoteRelayClientTests
         await using var relay = new FakeRelay();
         using var phoneKey = RemoteIdentity.Create();
         await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        phone.Start();
         var transport = phone.Open(phoneKey.PublicKey.Fingerprint);
 
         await Assert.ThrowsAsync<IOException>(async () => await transport.SendAsync(new string('x', 600 * 1024), default));
         Assert.That(phone.Completion.IsCompleted, Is.False, "the socket stays open");
+    }
+
+    [Test]
+    public async Task AReplacedSocketReportsTheRelayCloseCode()
+    {
+        await using var relay = new FakeRelay();
+        using var key = RemoteIdentity.Create();
+        await using var first = new RemoteRelayClient(await relay.ConnectAsync("host", key.PublicKey, "Desktop"));
+        first.Start();
+        await using var second = new RemoteRelayClient(await relay.ConnectAsync("host", key.PublicKey, "Desktop 2"));
+        second.Start();
+
+        await first.Completion.WaitAsync(s_timeout);
+        Assert.That(first.CloseStatus, Is.EqualTo(RemoteRelayClient.ReplacedCloseCode));
+        Assert.That(second.CloseStatus, Is.Null);
     }
 }
