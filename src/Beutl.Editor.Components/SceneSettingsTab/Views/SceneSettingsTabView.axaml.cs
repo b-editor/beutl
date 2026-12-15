@@ -3,6 +3,7 @@
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.Views;
@@ -41,6 +42,11 @@ public partial class SceneSettingsTabView : UserControl
                 .DisposeWith(_disposables);
 
             masterVolumeEditor.Bind(NumberEditor<float>.ValueProperty, viewModel.MasterVolume.ToPropertyBinding(BindingMode.TwoWay))
+                .DisposeWith(_disposables);
+
+            // The tab can come back to the front with the request, so the list is laid out only after it.
+            Observable.FromEventPattern(h => viewModel.Inputs.RevealRequested += h, h => viewModel.Inputs.RevealRequested -= h)
+                .Subscribe(_ => Dispatcher.UIThread.Post(() => InputsSection.BringIntoView(), DispatcherPriority.Loaded))
                 .DisposeWith(_disposables);
         }
         else

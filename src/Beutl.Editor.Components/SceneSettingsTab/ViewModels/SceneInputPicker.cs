@@ -45,7 +45,9 @@ internal sealed class SceneInputPicker(IEditorContext editorContext, Scene scene
     // The property tab can have covered the list that the picking started from.
     public void OnFinished()
     {
-        if (editorContext.FindToolTab<SceneSettingsTabViewModel>() is { } tab)
-            editorContext.OpenToolTab(tab);
+        if (editorContext.FindToolTab<SceneSettingsTabViewModel>() is not { } tab) return;
+
+        editorContext.OpenToolTab(tab);
+        tab.Inputs.Reveal();
     }
 }

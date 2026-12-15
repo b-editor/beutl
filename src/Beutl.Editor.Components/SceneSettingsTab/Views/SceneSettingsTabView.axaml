@@ -96,35 +96,37 @@
                 </Button>
             </WrapPanel>
 
-            <controls:ToolTabBar x:Name="InputsToolBar" Margin="0,8,0,0">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{x:Static lang:Strings.SceneInputs}" Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
-                    <Button x:Name="AddInputButton"
-                            Grid.Column="1"
-                            Click="AddInput_Click"
-                            Theme="{StaticResource ToolTabBarIconButtonTheme}"
-                            AutomationProperties.Name="{x:Static lang:Strings.AddSceneInput}"
-                            ToolTip.Tip="{x:Static lang:Strings.AddSceneInput}">
-                        <icons:FluentIcon FontSize="16" Icon="Add" />
-                    </Button>
-                </Grid>
-            </controls:ToolTabBar>
-            <controls:RevealHost x:Name="linkSelectionPrompt" />
-            <ItemsControl x:Name="InputsList"
-                          controls:ItemsMotion.RevealsAddedItems="True"
-                          ItemsSource="{Binding Inputs.Items}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="viewModel:SceneInputItemViewModel">
-                        <local:SceneInputItemView />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock x:Name="InputsEmptyText"
-                       Margin="8,4,8,8"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                       IsVisible="{Binding Inputs.IsEmpty.Value}"
-                       Text="{x:Static lang:MessageStrings.SceneInputs_Empty}"
-                       TextWrapping="Wrap" />
+            <StackPanel x:Name="InputsSection" Margin="0,8,0,0" Spacing="4">
+                <controls:ToolTabBar x:Name="InputsToolBar">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{x:Static lang:Strings.SceneInputs}" Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
+                        <Button x:Name="AddInputButton"
+                                Grid.Column="1"
+                                Click="AddInput_Click"
+                                Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                                AutomationProperties.Name="{x:Static lang:Strings.AddSceneInput}"
+                                ToolTip.Tip="{x:Static lang:Strings.AddSceneInput}">
+                            <icons:FluentIcon FontSize="16" Icon="Add" />
+                        </Button>
+                    </Grid>
+                </controls:ToolTabBar>
+                <controls:RevealHost x:Name="linkSelectionPrompt" />
+                <ItemsControl x:Name="InputsList"
+                              controls:ItemsMotion.RevealsAddedItems="True"
+                              ItemsSource="{Binding Inputs.Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="viewModel:SceneInputItemViewModel">
+                            <local:SceneInputItemView />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="InputsEmptyText"
+                           Margin="8,4,8,8"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           IsVisible="{Binding Inputs.IsEmpty.Value}"
+                           Text="{x:Static lang:MessageStrings.SceneInputs_Empty}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

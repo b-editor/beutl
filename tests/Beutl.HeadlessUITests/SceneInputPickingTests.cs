@@ -440,6 +440,15 @@ public sealed class SceneInputPickingTests
                     && ReferenceEquals(FrontTool(settingsTool), settingsTool.ToolContext);
             }, message: "Esc did not end picking or bring Scene Settings back.");
             HeadlessTestHelpers.Render(5);
+            ScrollViewer scroll = Visible<SceneSettingsTabView>(window).FindControl<ScrollViewer>("SettingsScrollViewer")!;
+            SceneInputItemView lastRow = scroll.GetVisualDescendants().OfType<SceneInputItemView>().Last();
+            Assert.Multiple(() =>
+            {
+                Assert.That(scroll.Extent.Height, Is.GreaterThan(scroll.Viewport.Height), "The list lies below the fold.");
+                Assert.That(lastRow.TranslatePoint(default, scroll)!.Value.Y + lastRow.Bounds.Height,
+                    Is.LessThanOrEqualTo(scroll.Viewport.Height + 0.001), "The list is in view at the end.");
+            });
+            HeadlessCapture.SaveIfRequested(window, nameof(SceneInputPickingTests), "docked-after-picking");
 
             await ClickAddInputDockedAsync(window);
             await HeadlessTestHelpers.WaitUntilAsync(() =>
