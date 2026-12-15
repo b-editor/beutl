@@ -430,6 +430,15 @@ Podrás seguir editando cuando termine.</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Vinculado a la entrada de la escena «{0}»</value>
   </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Para añadir una entrada, abre el menú de una propiedad y elige «Vincular a una entrada de la escena».</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>Ninguna propiedad está conectada a esta entrada.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>La entrada no se puede eliminar mientras la usen elementos bloqueados: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>La propiedad vinculada no está disponible en esta escena</value>
   </data>

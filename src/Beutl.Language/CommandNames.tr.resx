@@ -209,6 +209,15 @@
   <data name="UnlinkSceneInput" xml:space="preserve">
     <value>Sahne girişi bağlantısını kaldır</value>
   </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>Sahne girişini yeniden adlandır</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>Sahne girişini sil</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>Sahne girişini taşı</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Şablon uygula</value>
   </data>

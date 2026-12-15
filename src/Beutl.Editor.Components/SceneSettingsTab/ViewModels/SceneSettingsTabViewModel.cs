@@ -81,6 +81,8 @@ public sealed class SceneSettingsTabViewModel : IToolContext
         Revert = new ReactiveCommand()
             .WithSubscribe(RevertInputs)
             .DisposeWith(_disposable);
+
+        Inputs = new SceneInputListViewModel(editorContext, _scene);
     }
 
     private async Task ApplyAsync()
@@ -205,6 +207,8 @@ public sealed class SceneSettingsTabViewModel : IToolContext
 
     public ReadOnlyReactivePropertySlim<bool> CanApply { get; }
 
+    internal SceneInputListViewModel Inputs { get; }
+
     public ToolTabExtension Extension => SceneSettingsTabExtension.Instance;
 
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
@@ -236,6 +240,7 @@ public sealed class SceneSettingsTabViewModel : IToolContext
 
     public void Dispose()
     {
+        Inputs.Dispose();
         _disposable.Dispose();
         _editorContext = null!;
         _scene = null!;

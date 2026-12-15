@@ -430,6 +430,15 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>장면 입력 "{0}"에 연결됨</value>
   </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>입력을 추가하려면 속성 메뉴를 열고 "장면 입력에 연결"을 선택하세요.</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>이 입력에 연결된 속성이 없습니다.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>잠긴 요소가 사용 중이므로 입력을 삭제할 수 없습니다: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>연결된 속성을 이 장면에서 사용할 수 없음</value>
   </data>

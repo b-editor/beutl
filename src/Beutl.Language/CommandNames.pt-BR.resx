@@ -209,6 +209,15 @@
   <data name="UnlinkSceneInput" xml:space="preserve">
     <value>Desvincular da entrada da cena</value>
   </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>Renomear entrada da cena</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>Excluir entrada da cena</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>Mover entrada da cena</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Aplicar modelo</value>
   </data>

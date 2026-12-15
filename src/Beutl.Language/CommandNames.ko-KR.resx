@@ -209,6 +209,15 @@
   <data name="UnlinkSceneInput" xml:space="preserve">
     <value>장면 입력 연결 해제</value>
   </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>장면 입력 이름 바꾸기</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>장면 입력 삭제</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>장면 입력 이동</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>템플릿 적용</value>
   </data>

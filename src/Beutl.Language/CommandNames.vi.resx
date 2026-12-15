@@ -209,6 +209,15 @@
   <data name="UnlinkSceneInput" xml:space="preserve">
     <value>Bỏ liên kết khỏi đầu vào của cảnh</value>
   </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>Đổi tên đầu vào của cảnh</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>Xóa đầu vào của cảnh</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>Di chuyển đầu vào của cảnh</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Áp dụng mẫu</value>
   </data>

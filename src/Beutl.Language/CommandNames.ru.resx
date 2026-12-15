@@ -209,6 +209,15 @@
   <data name="UnlinkSceneInput" xml:space="preserve">
     <value>Разорвать связь с входом сцены</value>
   </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>Переименовать вход сцены</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>Удалить вход сцены</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>Переместить вход сцены</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Применить шаблон</value>
   </data>

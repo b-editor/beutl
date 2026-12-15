@@ -430,6 +430,15 @@ Czy chcesz uruchomić aplikację ponownie?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Połączono z wejściem sceny „{0}”</value>
   </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Aby dodać wejście, otwórz menu właściwości i wybierz „Połącz z wejściem sceny”.</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>Żadna właściwość nie jest połączona z tym wejściem.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>Nie można usunąć wejścia, dopóki używają go zablokowane elementy: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Połączona właściwość nie jest dostępna w tej scenie</value>
   </data>

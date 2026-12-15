@@ -209,6 +209,15 @@
   <data name="UnlinkSceneInput" xml:space="preserve">
     <value>Desvincular de la entrada de la escena</value>
   </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>Cambiar nombre de la entrada de la escena</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>Eliminar entrada de la escena</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>Mover entrada de la escena</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Aplicar plantilla</value>
   </data>

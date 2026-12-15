@@ -425,6 +425,15 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>シーンの入力「{0}」にリンクしています</value>
   </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>入力を追加するには、プロパティのメニューで「シーンの入力にリンク」を選びます。</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>この入力に接続されているプロパティはありません。</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>ロックされている要素が使っているため、入力を削除できません: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>リンク先のプロパティをこのシーンでは利用できません</value>
   </data>

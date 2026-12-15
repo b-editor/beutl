@@ -941,6 +941,12 @@
   <data name="Unlink" xml:space="preserve">
     <value>Bağlantıyı kaldır</value>
   </data>
+  <data name="SceneInputs" xml:space="preserve">
+    <value>Sahne girişleri</value>
+  </data>
+  <data name="ShowConnectedProperties" xml:space="preserve">
+    <value>Bağlı özellikler…</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Özgün uzunluğa döndür</value>
   </data>

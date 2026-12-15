@@ -430,6 +430,15 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>已链接到场景输入“{0}”</value>
   </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>要添加输入，请打开属性的菜单并选择“链接到场景输入”。</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>没有属性连接到此输入。</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>锁定的元素正在使用此输入，无法删除：{0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>链接到的属性在此场景中不可用</value>
   </data>

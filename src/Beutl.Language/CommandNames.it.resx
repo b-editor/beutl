@@ -209,6 +209,15 @@
   <data name="UnlinkSceneInput" xml:space="preserve">
     <value>Scollega dall'input della scena</value>
   </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>Rinomina input della scena</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>Elimina input della scena</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>Sposta input della scena</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Applica modello</value>
   </data>

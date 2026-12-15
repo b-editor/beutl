@@ -15,6 +15,8 @@ using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.LutLibrary;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.Editor.Components.SceneSettingsTab.Views;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
@@ -65,6 +67,10 @@ public sealed partial class PropertyEditorMenu : UserControl
     private FAMenuFlyoutItem? linkToAnotherPropertyItem;
     private FAMenuFlyoutSubItem? linkToSceneInputMenu;
     private FAMenuFlyoutItem? unlinkSceneInputItem;
+    private FAMenuFlyoutSeparator? sceneInputSeparator;
+    private FAMenuFlyoutItem? showConnectedPropertiesItem;
+    private FAMenuFlyoutItem? renameSceneInputItem;
+    private FAMenuFlyoutItem? deleteSceneInputItem;
     private FAMenuFlyoutSeparator? markerSeparator;
     private FAMenuFlyoutItem? addMarkerItem;
     private FAMenuFlyoutSeparator? copyPropertyPathSeparator;
@@ -329,6 +335,32 @@ public sealed partial class PropertyEditorMenu : UserControl
         };
         unlinkSceneInputItem.Click += UnlinkSceneInput_Click;
 
+        sceneInputSeparator = new FAMenuFlyoutSeparator { Name = nameof(sceneInputSeparator), IsVisible = false };
+        showConnectedPropertiesItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(showConnectedPropertiesItem),
+            IsVisible = false,
+            Text = Strings.ShowConnectedProperties
+        };
+        showConnectedPropertiesItem.Click += ShowConnectedProperties_Click;
+
+        renameSceneInputItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(renameSceneInputItem),
+            IsVisible = false,
+            Text = Strings.Rename
+        };
+        renameSceneInputItem.Click += RenameSceneInput_Click;
+
+        deleteSceneInputItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(deleteSceneInputItem),
+            IsVisible = false,
+            Text = Strings.Delete,
+            IconSource = new FluentIconSource { Icon = Icon.Delete }
+        };
+        deleteSceneInputItem.Click += DeleteSceneInput_Click;
+
         markerSeparator = new FAMenuFlyoutSeparator { Name = nameof(markerSeparator), IsVisible = false };
         addMarkerItem = new FAMenuFlyoutItem
         {
@@ -387,6 +419,10 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Add(linkToAnotherPropertyItem);
         MenuFlyout.Items.Add(linkToSceneInputMenu);
         MenuFlyout.Items.Add(unlinkSceneInputItem);
+        MenuFlyout.Items.Add(sceneInputSeparator);
+        MenuFlyout.Items.Add(showConnectedPropertiesItem);
+        MenuFlyout.Items.Add(renameSceneInputItem);
+        MenuFlyout.Items.Add(deleteSceneInputItem);
         MenuFlyout.Items.Add(markerSeparator);
         MenuFlyout.Items.Add(addMarkerItem);
         MenuFlyout.Items.Add(copyPropertyPathSeparator);
@@ -760,6 +796,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
         PropertyEditorViewModel? own = model is not null ? RowEditor(model) : null;
         IReadOnlyList<IProperty> ownProperties = own?.EngineProperties ?? [];
+        bool isSceneInput = own?.GetService<ISceneInputCommands>() is not null;
         bool followsInput = own is not null && ownProperties.Count > 0
             && (SceneInputOperations.FindFollowed(ownProperties) is not null
                 || ownProperties.All(property => property is IExpressionProperty
@@ -777,19 +814,26 @@ public sealed partial class PropertyEditorMenu : UserControl
         bool isEngineProperty = own?.PropertyAdapter.GetEngineProperty() != null;
         linkToAnotherPropertyItem!.IsVisible = supportsExpression && isEngineProperty
             && own is { EditsSeveralElements: false }
-            && own.GetService<IPropertyLinkSelection>() != null;
+            && own.GetService<IPropertyLinkSelection>() != null
+            && !isSceneInput;
         linkToAnotherPropertyItem.DataContext = own;
 
         bool canLinkToSceneInput = supportsExpression
+            && !isSceneInput
             && own is { EditsSeveralElements: false }
             && own.GetService<GraphNode>() is null
             && SceneInputOperations.CanLink(own.GetService<Scene>(), ownProperties);
         linkToSceneInputMenu!.IsVisible = canLinkToSceneInput;
         linkToSceneInputMenu.DataContext = own;
-        unlinkSceneInputItem!.IsVisible = supportsExpression && followsInput && own is { EditsSeveralElements: false };
+        unlinkSceneInputItem!.IsVisible = supportsExpression && followsInput && own is { EditsSeveralElements: false }
+            && !isSceneInput;
         unlinkSceneInputItem.DataContext = own;
         expressionSeparator!.IsVisible = editExpressionItem.IsVisible || removeExpressionItem.IsVisible
             || linkToAnotherPropertyItem.IsVisible || linkToSceneInputMenu.IsVisible || unlinkSceneInputItem.IsVisible;
+        sceneInputSeparator!.IsVisible = isSceneInput;
+        showConnectedPropertiesItem!.IsVisible = isSceneInput;
+        renameSceneInputItem!.IsVisible = isSceneInput;
+        deleteSceneInputItem!.IsVisible = isSceneInput;
 
         bool asksWhichProperty = own?.EditedProperties.Count > 1 && !separated;
         copyPropertyPathItem!.IsVisible = isEngineProperty;
@@ -1050,6 +1094,47 @@ public sealed partial class PropertyEditorMenu : UserControl
         PropertyEditorViewModel viewModel = RowEditor(model);
         if (viewModel is { IsDisposed: false, CanEditProperty.Value: true })
             viewModel.UnlinkFromSceneInput();
+    }
+
+    private void ShowConnectedProperties_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PropertyEditorViewModel model) return;
+        PropertyEditorViewModel own = RowEditor(model);
+        if (own is not { IsDisposed: false } || own.GetService<ISceneInputCommands>() is not { } commands) return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (own.IsDisposed || !this.IsAttachedToVisualTree()) return;
+
+            var connections = commands.CreateConnections();
+            var view = new SceneInputConnectionsView { DataContext = connections };
+            var flyout = new Flyout { Content = view, Placement = PlacementMode.BottomEdgeAlignedRight };
+            flyout.Closed += (_, _) => connections.Dispose();
+            flyout.ShowAt(menuButton);
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void RenameSceneInput_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PropertyEditorViewModel model) return;
+        PropertyEditorViewModel own = RowEditor(model);
+        if (own is not { IsDisposed: false } || own.GetService<ISceneInputCommands>() is not { } commands) return;
+
+        var flyout = new RenameFlyout { Text = commands.Name };
+        flyout.Confirmed += (_, text) =>
+        {
+            if (!own.IsDisposed)
+                commands.Rename(text);
+        };
+        flyout.ShowAt(menuButton);
+    }
+
+    private void DeleteSceneInput_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PropertyEditorViewModel model) return;
+        PropertyEditorViewModel own = RowEditor(model);
+        if (own is { IsDisposed: false } && own.GetService<ISceneInputCommands>() is { } commands)
+            commands.Delete();
     }
 
     private void RemoveExpression_Click(object? sender, RoutedEventArgs e)

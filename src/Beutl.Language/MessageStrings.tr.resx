@@ -430,6 +430,15 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>"{0}" sahne girişine bağlı</value>
   </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Bir giriş eklemek için bir özelliğin menüsünü açın ve "Sahne girişine bağla" seçeneğini seçin.</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>Bu girişe bağlı hiçbir özellik yok.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>Kilitli öğeler kullandığı sürece giriş silinemez: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Bağlı özellik bu sahnede kullanılamıyor</value>
   </data>

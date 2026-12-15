@@ -209,6 +209,15 @@
   <data name="UnlinkSceneInput" xml:space="preserve">
     <value>Verknüpfung zur Szeneneingabe aufheben</value>
   </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>Szeneneingabe umbenennen</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>Szeneneingabe löschen</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>Szeneneingabe verschieben</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Vorlage anwenden</value>
   </data>

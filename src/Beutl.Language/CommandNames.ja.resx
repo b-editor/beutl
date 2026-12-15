@@ -205,6 +205,15 @@
   <data name="UnlinkSceneInput" xml:space="preserve">
     <value>シーンの入力へのリンクを解除</value>
   </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>シーンの入力の名前を変更</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>シーンの入力を削除</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>シーンの入力を移動</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>テンプレートを適用</value>
   </data>

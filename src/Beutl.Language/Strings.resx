@@ -941,6 +941,12 @@
   <data name="Unlink" xml:space="preserve">
     <value>Unlink</value>
   </data>
+  <data name="SceneInputs" xml:space="preserve">
+    <value>Scene Inputs</value>
+  </data>
+  <data name="ShowConnectedProperties" xml:space="preserve">
+    <value>Connected Properties…</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Change to Original Length</value>
   </data>

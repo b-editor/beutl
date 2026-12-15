@@ -941,6 +941,12 @@
   <data name="Unlink" xml:space="preserve">
     <value>Bỏ liên kết</value>
   </data>
+  <data name="SceneInputs" xml:space="preserve">
+    <value>Đầu vào của cảnh</value>
+  </data>
+  <data name="ShowConnectedProperties" xml:space="preserve">
+    <value>Thuộc tính được kết nối…</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Đổi về độ dài gốc</value>
   </data>

@@ -430,6 +430,15 @@ Deseja reiniciar o aplicativo?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Vinculado à entrada da cena "{0}"</value>
   </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Para adicionar uma entrada, abra o menu de uma propriedade e escolha "Vincular à entrada da cena".</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>Nenhuma propriedade está conectada a esta entrada.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>A entrada não pode ser excluída enquanto elementos bloqueados a usarem: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>A propriedade vinculada não está disponível nesta cena</value>
   </data>

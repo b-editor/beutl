@@ -430,6 +430,15 @@ Voulez-vous redémarrer l'application ?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Lié à l'entrée de la scène « {0} »</value>
   </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Pour ajouter une entrée, ouvrez le menu d'une propriété et choisissez « Lier à une entrée de la scène ».</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>Aucune propriété n'est connectée à cette entrée.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>L'entrée ne peut pas être supprimée tant que des éléments verrouillés l'utilisent : {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>La propriété liée n'est pas disponible dans cette scène</value>
   </data>
