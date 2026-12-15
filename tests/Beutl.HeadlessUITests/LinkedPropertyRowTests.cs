@@ -752,9 +752,8 @@ public sealed class LinkedPropertyRowTests
         HeadlessTestHelpers.Settle();
         PropertyEditor targetRow = await ScrollToRowAsync(host.View, host.Target.Opacity);
         HeadlessTestHelpers.Click(targetRow);
-        HeadlessTestHelpers.Settle();
         host.Editor.GetRequiredService<IEditorSelection>().Select(host.SourceElement);
-        HeadlessTestHelpers.Settle();
+        await RevealHostTests.UntilSettled(host.View);
     }
 
     private static async Task TypeNumberAsync(Window window, PropertyEditor editor, string text)

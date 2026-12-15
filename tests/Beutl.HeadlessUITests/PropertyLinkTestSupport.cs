@@ -128,7 +128,8 @@ internal static class PropertyLinkTestSupport
         await StartLinkAsync(scope, sourceProperty);
         Control targetRow = await ScrollToEditorAsync(scope, targetProperty);
         HeadlessTestHelpers.Click(targetRow);
-        HeadlessTestHelpers.Settle();
+        // The prompt that closes moves the rows up, so the clicks that follow wait for it too.
+        await RevealHostTests.UntilSettled(scope);
     }
 
     public static void PressEscape(Window window)
