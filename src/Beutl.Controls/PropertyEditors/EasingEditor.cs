@@ -94,7 +94,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         foreach ((NumberEditor<float>? editor, _) in SpringEditors())
         {
             if (editor == null) continue;
-            editor.ConfirmPreviewedText = true;
+            editor.ConfirmPreviewedValue = true;
             editor.AddDisposableHandler(ValueChangedEvent, OnSpringEditorPreview)
                 .DisposeWith(_templateDisposables);
             editor.AddDisposableHandler(ValueConfirmedEvent, OnSpringEditorConfirmed)

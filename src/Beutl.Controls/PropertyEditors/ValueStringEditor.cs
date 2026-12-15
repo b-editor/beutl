@@ -23,7 +23,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     private TextBlock? _headerText;
     private IValueEditorContext<TValue>? _valueContext;
     private bool _absoluteEdit;
-    private bool _textEditPreviewed;
+    private bool _previewed;
 
     // canScrub makes dragging the header change the value.
     private protected ValueStringEditor(TValue value, bool canScrub)
@@ -90,6 +90,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
             return false;
 
         Value = next;
+        _previewed = true;
         RaiseEvent(new PropertyEditorValueChangedEventArgs<TValue>(next, previous, ValueChangedEvent));
         return true;
     }
@@ -112,18 +113,17 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     }
 
     // A composite editor that previews through child editors needs their end-of-edit signal even when
-    // a text edit comes back to the value it started from.
-    internal bool ConfirmPreviewedText { get; set; }
+    // an edit comes back to the value it started from.
+    internal bool ConfirmPreviewedValue { get; set; }
 
     // Raises ValueConfirmed when Value has moved away from oldValue, as the end of a scrub does,
-    // or when a text edit previewed a value and this editor asks to confirm it even if unchanged.
+    // or when an edit previewed a value and this editor asks to confirm it even if unchanged.
     internal void ConfirmValue(TValue oldValue)
     {
-        if (HasUnconfirmedEdit || (_textEditPreviewed && ConfirmPreviewedText) || Differs(Value, oldValue))
-        {
-            _textEditPreviewed = false;
+        bool previewed = _previewed;
+        _previewed = false;
+        if (HasUnconfirmedEdit || (previewed && ConfirmPreviewedValue) || Differs(Value, oldValue))
             RaiseEvent(new PropertyEditorValueChangedEventArgs<TValue>(Value, oldValue, ValueConfirmedEvent));
-        }
     }
 
     // One step of a scrub of target, the header or a box that is also a slider.
@@ -223,7 +223,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     protected override void OnTextBoxGotFocus(FocusChangedEventArgs e)
     {
         if (InnerTextBox == null) return;
-        _textEditPreviewed = false;
+        _previewed = false;
         if (!DataValidationErrors.GetHasErrors(InnerTextBox))
         {
             _oldValue = Value;
@@ -254,7 +254,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         {
             using var edit = new PropertyEditorEditScope(ref _editSource, InnerTextBox);
             Value = newValue2;
-            _textEditPreviewed = true;
+            _previewed = true;
             RaiseEvent(new PropertyEditorValueChangedEventArgs<TValue>(newValue2, oldValue2, ValueChangedEvent));
         }
 

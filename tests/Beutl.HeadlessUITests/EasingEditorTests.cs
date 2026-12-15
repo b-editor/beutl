@@ -412,6 +412,58 @@ public sealed class EasingEditorTests
     }
 
     [AvaloniaTest]
+    public void Returning_a_spring_parameter_to_its_start_value_by_scrubbing_discards_the_preview()
+    {
+        using var pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        var holder = new EasingHolder();
+        var original = new SpringEasing(1f, 100f, 10f, 0f);
+        holder.Curve.Value = original;
+        using var scope = new CurveEditorScope(holder, holder.Curve, height: 400);
+        EasingEditor editor = scope.Editor;
+        Window window = scope.Window;
+        Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
+                .Single(candidate => candidate.Name == "PART_SpringStiffnessEditor");
+            TextBlock header = stiffnessEditor.GetVisualDescendants().OfType<TextBlock>()
+                .Single(candidate => candidate.Name == "PART_HeaderTextBlock");
+            Point start = HeadlessTestHelpers.Center(header, window);
+            TimelineTestHost.WaitForHitTest(window, header, start);
+
+            window.MouseMove(start);
+            window.MouseDown(start, MouseButton.Left);
+            HeadlessTestHelpers.Settle();
+            window.MouseMove(start + new Vector(6, 0), RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.Value, Is.Not.SameAs(original));
+                Assert.That(((SpringEasing)editor.Value!).Stiffness, Is.GreaterThan(100f));
+            });
+
+            window.MouseMove(start, RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Settle();
+            window.MouseUp(start, MouseButton.Left);
+            HeadlessTestHelpers.Render();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(holder.Curve.Value, Is.SameAs(original));
+                Assert.That(editor.Value, Is.SameAs(original));
+                Assert.That(stiffnessEditor.Value, Is.EqualTo(100f));
+                Assert.That(scope.History.UndoCount, Is.Zero);
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public void Editing_a_replacement_spring_commits_after_an_abandoned_invalid_preview()
     {
         var holder = new EasingHolder();
