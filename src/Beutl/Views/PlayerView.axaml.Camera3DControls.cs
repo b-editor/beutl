@@ -32,7 +32,8 @@ public partial class PlayerView
         vm.GizmoHudX.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
         vm.GizmoHudY.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
         vm.GizmoHudZ.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
-        vm.SelectedGizmoMode.Subscribe(mode => UpdateGizmoHudStepIncrements(mode)).DisposeWith(_disposables);
+        vm.SelectedGizmoMode.Subscribe(_ => UpdateGizmoHudStepIncrements(vm)).DisposeWith(_disposables);
+        vm.Selected3DObjectLabel.Subscribe(_ => UpdateGizmoHudStepIncrements(vm)).DisposeWith(_disposables);
         vm.EditViewModel.HistoryManager.StateChanged.Subscribe(_ =>
         {
             void Refresh()
@@ -54,13 +55,21 @@ public partial class PlayerView
         vm.Viewport3DRotateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
         vm.Viewport3DScaleSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
 
-        UpdateGizmoHudStepIncrements(vm.SelectedGizmoMode.Value);
+        UpdateGizmoHudStepIncrements(vm);
         SyncGizmoHudEditorForce(vm);
         SyncSnapStepTextBoxes(vm);
     }
 
-    private void UpdateGizmoHudStepIncrements(GizmoMode mode)
+    private void UpdateGizmoHudStepIncrements(PlayerViewModel vm)
     {
+        GizmoMode mode = vm.ActiveGizmoMode;
+        if (vm.Selected3DLight is not null && mode == GizmoMode.Rotate)
+        {
+            gizmoHudEditor.SmallChange = 0.01f;
+            gizmoHudEditor.LargeChange = 0.1f;
+            return;
+        }
+
         switch (mode)
         {
             case GizmoMode.Scale:

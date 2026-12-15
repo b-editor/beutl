@@ -11,7 +11,7 @@ namespace Beutl.Graphics3D.Gizmo;
 public static class GizmoHitTester
 {
     // The gizmo's unit-sized geometry spans this share of the view height wherever the target is.
-    private const float ViewHeightFraction = 0.17f;
+    internal const float ViewHeightFraction = 0.17f;
     private const float ArrowRadius = 0.08f; // Larger than visual for easier clicking
     private const float RotateRingThickness = 0.08f; // Larger than visual for easier clicking
     private const float ScaleCubeSize = 0.12f; // Larger than visual for easier clicking

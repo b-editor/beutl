@@ -127,6 +127,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         bool allowGizmo = context.Intent == RenderIntent.Preview && !context.SuppressGizmos;
         Object3D.Resource[]? gizmoTargets = null;
         Object3D.Resource? gizmoTarget = null;
+        bool showLightMarkers = false;
+        Guid? gizmoLightId = null;
+        Light3D.Resource? gizmoLight = null;
         if (allowGizmo)
         {
             if (scene.GizmoTargets is { Length: > 0 } targetIds)
@@ -146,9 +149,23 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                 gizmoTarget = FindObjectById(objects, targetId);
 
             gizmoTarget ??= gizmoTargets is { Length: > 0 } ? gizmoTargets[^1] : null;
+
+            showLightMarkers = scene.ShowLightMarkers;
+            if (scene.GizmoLight is { } lightId)
+            {
+                foreach (Light3D.Resource light in lights)
+                {
+                    if (light.GetOriginal()?.Id.Value == lightId)
+                    {
+                        gizmoLight = light;
+                        gizmoLightId = lightId;
+                        break;
+                    }
+                }
+            }
         }
 
-        GizmoMode gizmoMode = gizmoTarget is null ? GizmoMode.None : scene.GizmoMode;
+        GizmoMode gizmoMode = gizmoTarget is null && gizmoLight is null ? GizmoMode.None : scene.GizmoMode;
         GizmoSpace gizmoSpace = scene.GizmoSpace;
         Skybox3D.Resource? skybox = scene.Skybox is { IsEnabled: true, Opacity: > 0 } activeSkybox
             && activeSkybox.HasContent
@@ -163,7 +180,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         bool applyCameraDof = camera is PerspectiveCamera.Resource { DepthOfField: true } dofCamera
             && float.IsFinite(dofCamera.BlurRadius) && dofCamera.BlurRadius > 0f
             && float.IsFinite(dofCamera.BokehRotation) && float.IsFinite(dofCamera.BokehHighlight);
-        bool separateGizmo = applyCameraDof && gizmoTarget is not null && gizmoMode != GizmoMode.None;
+        bool hasGizmo = (gizmoTarget is not null || gizmoLight is not null) && gizmoMode != GizmoMode.None;
+        bool separateGizmo = applyCameraDof
+            && (hasGizmo || (showLightMarkers && lights.Length > 0));
         if (separateGizmo)
             context.DisableRenderCache();
 
@@ -187,6 +206,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             gizmoMode,
             gizmoSpace,
             gizmoTargets,
+            showLightMarkers,
+            gizmoLightId,
             textureBindings,
             depthMetadata,
             separateGizmo);
@@ -377,6 +398,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         GizmoMode GizmoMode,
         GizmoSpace GizmoSpace,
         Object3D.Resource[]? GizmoTargets,
+        bool ShowLightMarkers,
+        Guid? GizmoLightId,
         SceneTextureBinding[] TextureBindings,
         SceneDepthMetadata DepthMetadata,
         bool SeparateGizmoOverlay);
@@ -549,7 +572,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             exportDepth: exportDepth,
             separateGizmoOverlay: snapshot.SeparateGizmoOverlay,
             gizmoSpace: snapshot.GizmoSpace,
-            gizmoTargets: snapshot.GizmoTargets);
+            gizmoTargets: snapshot.GizmoTargets,
+            showLightMarkers: snapshot.ShowLightMarkers,
+            selectedLightId: snapshot.GizmoLightId);
 
         using SKSurface? surface = renderer.CreateSkiaSurface();
         if (surface is null)

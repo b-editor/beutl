@@ -8,7 +8,9 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Gizmo;
+using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -84,6 +86,137 @@ public sealed class Scene3DGizmoStateTests
         harness.History.Commit();
 
         Assert.That(harness.History.UndoCount, Is.EqualTo(1), "the control: an edit to the scene is still recorded");
+    }
+
+    [Test]
+    public void LightMarkersAndSelectedLight_AreNotSavedRestoredOrRecorded()
+    {
+        var scene = new Scene3D();
+        using var harness = new HistoryHarness(scene);
+
+        scene.ShowLightMarkers.Value = true;
+        scene.GizmoLight.Value = Guid.NewGuid();
+        harness.History.Commit();
+
+        JsonObject json = CoreSerializer.SerializeToJsonObject(scene);
+        Assert.That(json.ContainsKey(nameof(Scene3D.ShowLightMarkers)), Is.False);
+        Assert.That(json.ContainsKey(nameof(Scene3D.GizmoLight)), Is.False);
+        Guid savedId = Guid.NewGuid();
+        json[nameof(Scene3D.ShowLightMarkers)] = JsonSerializer.SerializeToNode(true, JsonHelper.SerializerOptions);
+        json[nameof(Scene3D.GizmoLight)] = JsonSerializer.SerializeToNode<Guid?>(savedId, JsonHelper.SerializerOptions);
+        var restored = (Scene3D)CoreSerializer.DeserializeFromJsonObject(json, typeof(Scene3D));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(harness.History.UndoCount, Is.Zero);
+            Assert.That(json.ContainsKey(nameof(Scene3D.AmbientIntensity)), Is.True,
+                "the control: the scene's own properties are still saved");
+            Assert.That(restored.ShowLightMarkers.Value, Is.False);
+            Assert.That(restored.GizmoLight.Value, Is.Null);
+        });
+    }
+
+    [Test]
+    public void LightMarkers_ArePreviewOnly_NotInExportsOrCleanSnapshots()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var cube = new Cube3D();
+            var point = new PointLight3D();
+            var scene3D = new Scene3D
+            {
+                RenderWidth = { Value = 160 },
+                RenderHeight = { Value = 120 },
+                BackgroundColor = { Value = Colors.Black },
+                AmbientIntensity = { Value = 0.5f },
+            };
+            scene3D.Objects.Add(cube);
+            scene3D.Lights.Add(point);
+            var element = new Element
+            {
+                Start = { Value = MediaTime.Zero },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                IsEnabled = { Value = true },
+            };
+            element.AddObject(scene3D);
+            var scene = new Scene(160, 120, string.Empty);
+            scene.Children.Add(element);
+
+            string previewWithout = RenderAndHash(new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview));
+            string exportWithout = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new())));
+
+            scene3D.ShowLightMarkers.Value = true;
+            string previewWith = RenderAndHash(new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview));
+            string exportWith = RenderAndHash(ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new())));
+            string cleanHash;
+            using (var previewRenderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview))
+            {
+                previewRenderer.Render(previewRenderer.Compositor.EvaluateGraphics(MediaTime.Zero));
+                using Bitmap? clean = previewRenderer.SnapshotWithoutGizmos();
+                Assert.That(clean, Is.Not.Null);
+                cleanHash = HashBitmap(clean!);
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(previewWith, Is.Not.EqualTo(previewWithout),
+                    "the control: the preview draws the light markers");
+                Assert.That(exportWith, Is.EqualTo(exportWithout), "an export must not carry light markers");
+                Assert.That(cleanHash, Is.EqualTo(previewWithout), "SnapshotWithoutGizmos must omit light markers");
+            });
+        });
+    }
+
+    [Test]
+    public void CameraDepthOfField_KeepsLightMarkersVisibleWithoutSelection()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var camera = new PerspectiveCamera
+            {
+                DepthOfField = { Value = true },
+                FocusMode = { Value = CameraFocusMode.Distance },
+                FocusDistance = { Value = 50f },
+                BlurRadius = { Value = 16f },
+            };
+            var point = new PointLight3D();
+            var scene3D = new Scene3D
+            {
+                RenderWidth = { Value = 128 },
+                RenderHeight = { Value = 128 },
+                BackgroundColor = { Value = Colors.Black },
+                AmbientIntensity = { Value = 0.5f },
+                Camera = { Value = camera },
+            };
+            scene3D.Objects.Add(new Cube3D());
+            scene3D.Lights.Add(point);
+            var element = new Element
+            {
+                Start = { Value = MediaTime.Zero },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                IsEnabled = { Value = true },
+            };
+            element.AddObject(scene3D);
+            var scene = new Scene(128, 128, string.Empty);
+            scene.Children.Add(element);
+
+            byte[] withoutMarkers = RenderPixels(scene);
+            scene3D.ShowLightMarkers.Value = true;
+            byte[] withMarkers = RenderPixels(scene);
+
+            int maxDiff = 0;
+            for (int i = 0; i + 3 < withMarkers.Length; i += 4)
+            {
+                maxDiff = Math.Max(maxDiff, Math.Abs(withMarkers[i] - withoutMarkers[i]));
+                maxDiff = Math.Max(maxDiff, Math.Abs(withMarkers[i + 1] - withoutMarkers[i + 1]));
+                maxDiff = Math.Max(maxDiff, Math.Abs(withMarkers[i + 2] - withoutMarkers[i + 2]));
+            }
+
+            Assert.That(maxDiff, Is.GreaterThan(32),
+                $"Light markers must remain visible over the blurred scene (max diff {maxDiff}).");
+        });
     }
 
     // The Output tab, Save frame and the AI dialog's current frame render the edited scene through
@@ -239,9 +372,24 @@ public sealed class Scene3DGizmoStateTests
         {
             renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.Zero));
             using Bitmap snapshot = renderer.Snapshot();
-            using Bitmap srgb = snapshot.Convert(
-                BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
-            return Convert.ToHexString(SHA256.HashData(srgb.GetPixelSpan()));
+            return HashBitmap(snapshot);
         }
+    }
+
+    private static string HashBitmap(Bitmap snapshot)
+    {
+        using Bitmap srgb = snapshot.Convert(
+            BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        return Convert.ToHexString(SHA256.HashData(srgb.GetPixelSpan()));
+    }
+
+    private static byte[] RenderPixels(Scene scene)
+    {
+        using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
+        renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.Zero));
+        using Bitmap snapshot = renderer.Snapshot();
+        using Bitmap srgb = snapshot.Convert(
+            BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        return srgb.GetPixelSpan().ToArray();
     }
 }

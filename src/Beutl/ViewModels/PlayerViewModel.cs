@@ -14,6 +14,7 @@ using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics3D.Gizmo;
+using Beutl.Graphics3D.Lighting;
 using Beutl.JsonConverters;
 using Beutl.Logging;
 using Beutl.Media;
@@ -253,7 +254,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
         IsCameraMode.Subscribe(isCameraMode =>
             {
-                if (!isCameraMode)
+                if (isCameraMode)
+                {
+                    SetLightMarkersVisible(true);
+                }
+                else
                 {
                     ClearAllGizmoTargets();
                 }
@@ -320,6 +325,19 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             .DisposeWith(_disposables);
     }
 
+    private void SetLightMarkersVisible(bool visible)
+    {
+        if (Scene == null)
+            return;
+
+        foreach (var scene3D in Scene.Children
+                     .SelectMany(static e => e.Objects)
+                     .OfType<Graphics3D.Scene3D>())
+        {
+            scene3D.ShowLightMarkers.Value = visible;
+        }
+    }
+
     private void ClearAllGizmoTargets()
     {
         if (Scene != null)
@@ -332,6 +350,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                     {
                         scene3D.GizmoTarget.Value = null;
                         scene3D.GizmoTargets.Value = null;
+                        scene3D.GizmoLight.Value = null;
+                        scene3D.ShowLightMarkers.Value = false;
                         scene3D.GizmoMode.Value = GizmoMode.None;
                         scene3D.PreviewCameraOverride.Value = null;
                     }
@@ -347,11 +367,23 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         if (Scene == null) return;
 
         foreach (var scene3D in Scene.Children
-                     .SelectMany(e => e.Objects)
+                     .SelectMany(static e => e.Objects)
                      .OfType<Graphics3D.Scene3D>()
-                     .Where(s => s.GizmoTarget.Value.HasValue))
+                     .Where(static s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
         {
-            scene3D.GizmoMode.Value = mode;
+            if (scene3D.GizmoTarget.Value.HasValue)
+            {
+                scene3D.GizmoMode.Value = mode;
+            }
+            else if (scene3D.GizmoLight.Value is { } lightId)
+            {
+                Light3D? light = _selected3DLight is { } selected && selected.Id.Value == lightId
+                    ? selected
+                    : FindLight3DById(lightId);
+                scene3D.GizmoMode.Value = light is not null && GetLightShape(light) is { } shape
+                    ? LightGizmo.GetEffectiveMode(shape, mode)
+                    : mode;
+            }
         }
     }
 
@@ -382,7 +414,10 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             return;
         }
 
-        if (IsCameraMode.Value && _selected3DObjects.Count > 0 && _gizmoHudSession is null && !IsDragging3DGizmo)
+        if (IsCameraMode.Value
+            && (_selected3DObjects.Count > 0 || _selected3DLight is not null)
+            && _gizmoHudSession is null
+            && !IsDragging3DGizmo)
         {
             RefreshGizmoHud();
         }

@@ -8,6 +8,7 @@ using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Gizmo;
+using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Nodes;
 using Beutl.Graphics3D.Primitives;
@@ -151,6 +152,43 @@ public sealed class Scene3DMultisampleTests
         int center = (Size / 2) * Size + (Size / 2);
         Assert.That(movedWithoutGizmo.Depth[center], Is.GreaterThan(withoutGizmo.Depth[center]),
             "Moving the cube farther away without a gizmo must update the reported depth.");
+    }
+
+    [TestCase(AntiAliasingMode.Off)]
+    [TestCase(AntiAliasingMode.Msaa4x)]
+    public void TryCopyDepth_ReturnsSceneDepthWhenOnlyLightMarkersAreDrawn(AntiAliasingMode antiAliasing)
+    {
+        GpuTestEnvironment.EnsureAvailable();
+        (Frame withoutMarkers, Frame withMarkers) = GpuTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            Scene3D scene = CreateCubeScene();
+            scene.AntiAliasing.Value = antiAliasing;
+            scene.Lights.Add(new PointLight3D());
+            CompositionContext context = CompositionContext.Default;
+            using Scene3D.Resource resource = scene.ToResource(context);
+            using var node = new Scene3DRenderNode(resource);
+            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, Size, Size),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+            });
+
+            Frame plain = Capture(renderer, resource);
+
+            scene.ShowLightMarkers.Value = true;
+            bool versionBumped = false;
+            resource.Reconcile(scene, context, ref versionBumped);
+            Assert.That(node.Update(resource), Is.True);
+            Frame markers = Capture(renderer, resource);
+            return (plain, markers);
+        });
+
+        Assert.That(withMarkers.Color, Is.Not.EqualTo(withoutMarkers.Color), "Light markers should actually be rendered.");
+        Assert.That(withMarkers.Depth, Is.EqualTo(withoutMarkers.Depth),
+            "Depth must match the scene depth rather than the light markers.");
     }
 
     [Test]

@@ -8,6 +8,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Gizmo;
+using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Meshes;
 using Beutl.Language;
 using Beutl.ProjectSystem;
@@ -33,6 +34,7 @@ public partial class PlayerViewModel
     private Scene3D? _active3DScene;
     private readonly List<Object3D> _selected3DObjects = [];
     private Object3D? _primarySelected3DObject;
+    private Light3D? _selected3DLight;
     private Viewport3DViewPreset? _activeOrthoPreset;
     private GizmoHudEditSession? _gizmoHudSession;
     private bool _gizmoHudSessionMutated;
@@ -81,6 +83,19 @@ public partial class PlayerViewModel
 
     internal Object3D? PrimarySelected3DObject => _primarySelected3DObject;
 
+    internal Light3D? Selected3DLight => _selected3DLight;
+
+    internal GizmoMode ActiveGizmoMode
+    {
+        get
+        {
+            if (_selected3DLight is { } light && GetLightShape(light) is { } shape)
+                return LightGizmo.GetEffectiveMode(shape, SelectedGizmoMode.Value);
+
+            return SelectedGizmoMode.Value;
+        }
+    }
+
     internal bool IsDragging3DGizmo { get; set; }
 
     private void InitializeCamera3D(EditorConfig editorConfig)
@@ -126,7 +141,7 @@ public partial class PlayerViewModel
         CurrentFrame.Subscribe(_ =>
             {
                 ResetGizmoHudSession();
-                if (IsCameraMode.Value && _selected3DObjects.Count > 0)
+                if (IsCameraMode.Value && (_selected3DObjects.Count > 0 || _selected3DLight is not null))
                 {
                     RefreshGizmoHud();
                 }
@@ -169,6 +184,7 @@ public partial class PlayerViewModel
         {
             _active3DScene.GizmoTarget.Value = null;
             _active3DScene.GizmoTargets.Value = null;
+            _active3DScene.GizmoLight.Value = null;
             _active3DScene.GizmoMode.Value = GizmoMode.None;
             _active3DScene.PreviewCameraOverride.Value = null;
         }
@@ -176,6 +192,7 @@ public partial class PlayerViewModel
         _active3DScene = scene;
         _selected3DObjects.Clear();
         _primarySelected3DObject = null;
+        _selected3DLight = null;
         _activeOrthoPreset = null;
         UpdateProjectionState(scene);
         UpdateSelectionState();
@@ -187,11 +204,18 @@ public partial class PlayerViewModel
         {
             _active3DScene.GizmoTarget.Value = null;
             _active3DScene.GizmoTargets.Value = null;
+            _active3DScene.GizmoLight.Value = null;
             _active3DScene.GizmoMode.Value = GizmoMode.None;
         }
 
         _active3DScene = scene;
         _selected3DObjects.Clear();
+        _selected3DLight = null;
+        if (scene is not null)
+        {
+            scene.GizmoLight.Value = null;
+        }
+
         foreach (Object3D obj in objects)
         {
             if (!_selected3DObjects.Contains(obj))
@@ -225,6 +249,30 @@ public partial class PlayerViewModel
         UpdateSelectionState();
     }
 
+    internal void Set3DLightSelection(Scene3D scene, Light3D light)
+    {
+        if (_active3DScene is not null && !ReferenceEquals(_active3DScene, scene))
+        {
+            _active3DScene.GizmoTarget.Value = null;
+            _active3DScene.GizmoTargets.Value = null;
+            _active3DScene.GizmoLight.Value = null;
+            _active3DScene.GizmoMode.Value = GizmoMode.None;
+        }
+
+        _active3DScene = scene;
+        _selected3DObjects.Clear();
+        _primarySelected3DObject = null;
+        _selected3DLight = light;
+
+        scene.GizmoTarget.Value = null;
+        scene.GizmoTargets.Value = null;
+        scene.GizmoLight.Value = light.Id.Value;
+        scene.GizmoMode.Value = ActiveGizmoMode;
+        scene.GizmoSpace.Value = SelectedGizmoSpace.Value;
+        UpdateProjectionState(scene);
+        UpdateSelectionState();
+    }
+
     public void Clear3DSelection()
     {
         Set3DSelection(_active3DScene, []);
@@ -233,12 +281,19 @@ public partial class PlayerViewModel
     private void UpdateSelectionState()
     {
         ResetGizmoHudSession();
-        int count = _selected3DObjects.Count;
+        Light3D? light = _selected3DLight;
+        int count = _selected3DObjects.Count + (light is not null ? 1 : 0);
         Selected3DObjectCount.Value = count;
         HasSelected3DObject.Value = count > 0;
         if (count == 0)
         {
             Selected3DObjectLabel.Value = "";
+        }
+        else if (count == 1 && light is not null)
+        {
+            Selected3DObjectLabel.Value = string.IsNullOrWhiteSpace(light.Name.Value)
+                ? light.GetType().Name
+                : light.Name.Value;
         }
         else if (count == 1)
         {
@@ -285,15 +340,18 @@ public partial class PlayerViewModel
 
     internal void RefreshGizmoHud(Vector3? overrideValues = null)
     {
-        GizmoMode mode = SelectedGizmoMode.Value;
-        GizmoHudUnit.Value = mode switch
-        {
-            GizmoMode.Rotate => "°",
-            GizmoMode.Scale => "×",
-            _ => "",
-        };
+        GizmoMode mode = ActiveGizmoMode;
+        Light3D? light = _selected3DLight;
+        GizmoHudUnit.Value = light is not null
+            ? ""
+            : mode switch
+            {
+                GizmoMode.Rotate => "°",
+                GizmoMode.Scale => "×",
+                _ => "",
+            };
 
-        int count = _selected3DObjects.Count;
+        int count = _selected3DObjects.Count + (light is not null ? 1 : 0);
         if (count == 0)
         {
             IsGizmoHudRelative.Value = false;
@@ -313,6 +371,24 @@ public partial class PlayerViewModel
         }
 
         var context = new CompositionContext(CurrentFrame.Value);
+        if (light is not null)
+        {
+            IsGizmoHudRelative.Value = false;
+            Vector3 value = light switch
+            {
+                PointLight3D point => point.Position.Evaluate(context),
+                SpotLight3D spot => mode == GizmoMode.Rotate
+                    ? spot.Direction.Evaluate(context)
+                    : spot.Position.Evaluate(context),
+                DirectionalLight3D directional => directional.Direction.Evaluate(context),
+                _ => Vector3.Zero,
+            };
+            GizmoHudX.Value = value.X;
+            GizmoHudY.Value = value.Y;
+            GizmoHudZ.Value = value.Z;
+            return;
+        }
+
         if (count == 1)
         {
             IsGizmoHudRelative.Value = false;
@@ -378,22 +454,71 @@ public partial class PlayerViewModel
         _gizmoHudSessionMutated = false;
     }
 
-    public bool PreviewGizmoHudValues(float x, float y, float z, Func<Scene3D, bool>? refusesEdit = null)
+    public bool PreviewGizmoHudValues(float x, float y, float z, Func<IHierarchical, bool>? refusesEdit = null)
     {
         if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
             return false;
 
-        if (_active3DScene is not { } scene || _selected3DObjects.Count == 0 || Scene is null)
+        if (_active3DScene is not { } scene || Scene is null)
+            return false;
+
+        GizmoMode mode = ActiveGizmoMode;
+        GizmoSpace space = SelectedGizmoSpace.Value;
+        var input = new Vector3(x, y, z);
+        if (_selected3DLight is { } light)
+        {
+            if (refusesEdit?.Invoke(scene) == true
+                || refusesEdit?.Invoke(light) == true
+                || !IsScene3DEditable(scene)
+                || !IsEditable(light))
+            {
+                return false;
+            }
+
+            if (_gizmoHudSession is null
+                || !ReferenceEquals(_gizmoHudSession.Scene, scene)
+                || _gizmoHudSession.Mode != mode
+                || _gizmoHudSession.Space != space
+                || !_gizmoHudSession.IsSingleObject)
+            {
+                _gizmoHudSession = new GizmoHudEditSession(scene, mode, space, null, [], IsSingleObject: true);
+                _gizmoHudSessionMutated = false;
+            }
+
+            IExpressionProperty<Vector3>? property = light switch
+            {
+                PointLight3D point => point.Position,
+                SpotLight3D spot => mode == GizmoMode.Rotate ? spot.Direction : spot.Position,
+                DirectionalLight3D directional => directional.Direction,
+                _ => null,
+            };
+            if (property is null)
+                return false;
+
+            if (mode == GizmoMode.Rotate && input.LengthSquared() < 1e-12f)
+            {
+                RefreshGizmoHud();
+                return false;
+            }
+
+            var lightContext = new CompositionContext(CurrentFrame.Value);
+            Vector3 current = property.Evaluate(lightContext);
+            Vector3 delta = input - current;
+            if (delta.LengthSquared() < 1e-10f)
+                return false;
+
+            ApplyVector3Delta(property, delta, current);
+            _gizmoHudSessionMutated = true;
+            return true;
+        }
+
+        if (_selected3DObjects.Count == 0)
             return false;
 
         if (refusesEdit?.Invoke(scene) == true || !IsScene3DEditable(scene))
             return false;
 
         var context = new CompositionContext(CurrentFrame.Value);
-        GizmoMode mode = SelectedGizmoMode.Value;
-        GizmoSpace space = SelectedGizmoSpace.Value;
-        var input = new Vector3(x, y, z);
-
         if (_selected3DObjects.Count == 1)
         {
             Object3D obj = _selected3DObjects[0];
@@ -561,7 +686,7 @@ public partial class PlayerViewModel
         return changed;
     }
 
-    public bool ConfirmGizmoHudValues(float x, float y, float z, Func<Scene3D, bool>? refusesEdit = null)
+    public bool ConfirmGizmoHudValues(float x, float y, float z, Func<IHierarchical, bool>? refusesEdit = null)
     {
         PreviewGizmoHudValues(x, y, z, refusesEdit);
         bool committed = _gizmoHudSessionMutated;
@@ -575,7 +700,7 @@ public partial class PlayerViewModel
         return committed;
     }
 
-    public bool ApplyGizmoHudValues(float x, float y, float z, Func<Scene3D, bool>? refusesEdit = null)
+    public bool ApplyGizmoHudValues(float x, float y, float z, Func<IHierarchical, bool>? refusesEdit = null)
         => ConfirmGizmoHudValues(x, y, z, refusesEdit);
 
     public bool FrameSelected3D(Func<Scene3D, bool>? refusesEdit = null)
@@ -598,11 +723,16 @@ public partial class PlayerViewModel
         float aspect = renderWidth / renderHeight;
 
         BoundingBox bounds;
-        if (!TryComputeTargetWorldBounds(scene, _selected3DObjects, out bounds))
+        if (!TryComputeSelectionWorldBounds(scene, context, out bounds))
         {
-            Vector3 fallbackCenter = _selected3DObjects.Count > 0
-                ? ComputeCurrentPivotFallback(context)
-                : Vector3.Zero;
+            Vector3 fallbackCenter = _selected3DLight switch
+            {
+                PointLight3D point => point.Position.Evaluate(context),
+                SpotLight3D spot => spot.Position.Evaluate(context),
+                _ => _selected3DObjects.Count > 0
+                    ? ComputeCurrentPivotFallback(context)
+                    : Vector3.Zero,
+            };
             bounds = new BoundingBox(fallbackCenter - new Vector3(100f), fallbackCenter + new Vector3(100f));
         }
 
@@ -770,7 +900,7 @@ public partial class PlayerViewModel
         Vector3 newPos;
         Vector3 newTarget;
         float newWidth;
-        if (TryComputeTargetWorldBounds(scene, _selected3DObjects, out BoundingBox bounds))
+        if (TryComputeSelectionWorldBounds(scene, context, out BoundingBox bounds))
         {
             (newPos, newTarget, newWidth) = Viewport3DTransformMath.ComputeFramedOrthographicCamera(
                 bounds,
@@ -861,11 +991,38 @@ public partial class PlayerViewModel
         return false;
     }
 
-    private static bool IsScene3DEditable(Scene3D scene)
+    private static bool IsScene3DEditable(Scene3D scene) => IsEditable(scene);
+
+    private static bool IsEditable(IHierarchical target)
     {
-        Element? element = scene.FindHierarchicalParent<Element>();
+        Element? element = target as Element ?? target.FindHierarchicalParent<Element>();
         return element is null || ElementEditability.IsEditable(element);
     }
+
+    private Light3D? FindLight3DById(Guid id)
+    {
+        if (Scene is null)
+            return null;
+
+        foreach (Element element in Scene.Children)
+        {
+            foreach (EngineObject obj in element.Objects)
+            {
+                if (obj is Light3D light && light.Id.Value == id)
+                    return light;
+            }
+        }
+
+        return null;
+    }
+
+    private static LightMarkerShape? GetLightShape(Light3D light) => light switch
+    {
+        PointLight3D => LightMarkerShape.Point,
+        SpotLight3D => LightMarkerShape.Spot,
+        DirectionalLight3D => LightMarkerShape.Directional,
+        _ => null,
+    };
 
     private void UpdateAllGizmoSpaces(GizmoSpace space)
     {
@@ -875,7 +1032,7 @@ public partial class PlayerViewModel
         foreach (Scene3D scene3D in Scene.Children
                      .SelectMany(static e => e.Objects)
                      .OfType<Scene3D>()
-                     .Where(static s => s.GizmoTarget.Value.HasValue))
+                     .Where(static s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
         {
             scene3D.GizmoSpace.Value = space;
         }
@@ -886,6 +1043,7 @@ public partial class PlayerViewModel
         _active3DScene = null;
         _selected3DObjects.Clear();
         _primarySelected3DObject = null;
+        _selected3DLight = null;
         _activeOrthoPreset = null;
         IsOrthographicPreview.Value = false;
         Viewport3DProjectionLabel.Value = Strings.Viewport3D_Perspective;
@@ -1121,6 +1279,33 @@ public partial class PlayerViewModel
         }
 
         return false;
+    }
+
+    private bool TryComputeSelectionWorldBounds(
+        Scene3D scene,
+        CompositionContext context,
+        out BoundingBox bounds)
+    {
+        if (_selected3DLight is { } light)
+        {
+            switch (light)
+            {
+                case PointLight3D point:
+                    return TryMakePointLightBox(point.Position.Evaluate(context), out bounds);
+                case SpotLight3D spot:
+                    return TryMakePointLightBox(spot.Position.Evaluate(context), out bounds);
+                case DirectionalLight3D:
+                    return TryComputeTargetWorldBounds(scene, [], out bounds);
+            }
+        }
+
+        return TryComputeTargetWorldBounds(scene, _selected3DObjects, out bounds);
+
+        static bool TryMakePointLightBox(Vector3 position, out BoundingBox lightBounds)
+        {
+            lightBounds = new BoundingBox(position - new Vector3(100f), position + new Vector3(100f));
+            return true;
+        }
     }
 
     private bool TryComputeTargetWorldBounds(

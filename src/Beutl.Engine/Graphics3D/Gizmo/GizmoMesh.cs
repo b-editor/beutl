@@ -188,6 +188,120 @@ internal static class GizmoMesh
         ];
     }
 
+    public static void CreatePointLightMarker(out GizmoVertex[] vertices, out uint[] indices)
+    {
+        var vertexList = new List<GizmoVertex>();
+        var indexList = new List<uint>();
+        const float r = 0.12f;
+        Vector3 px = new(r, 0, 0);
+        Vector3 nx = new(-r, 0, 0);
+        Vector3 py = new(0, r, 0);
+        Vector3 ny = new(0, -r, 0);
+        Vector3 pz = new(0, 0, r);
+        Vector3 nz = new(0, 0, -r);
+        AddDoubleSidedTriangle(vertexList, indexList, pz, px, py, 1.0f);
+        AddDoubleSidedTriangle(vertexList, indexList, pz, py, nx, 0.5f);
+        AddDoubleSidedTriangle(vertexList, indexList, pz, nx, ny, 1.0f);
+        AddDoubleSidedTriangle(vertexList, indexList, pz, ny, px, 0.5f);
+        AddDoubleSidedTriangle(vertexList, indexList, nz, py, px, 0.5f);
+        AddDoubleSidedTriangle(vertexList, indexList, nz, nx, py, 1.0f);
+        AddDoubleSidedTriangle(vertexList, indexList, nz, ny, nx, 0.5f);
+        AddDoubleSidedTriangle(vertexList, indexList, nz, px, ny, 1.0f);
+        vertices = vertexList.ToArray();
+        indices = indexList.ToArray();
+    }
+
+    public static void CreateSpotLightMarker(out GizmoVertex[] vertices, out uint[] indices)
+    {
+        var vertexList = new List<GizmoVertex>();
+        var indexList = new List<uint>();
+        const float length = 0.28f;
+        const float radius = 0.13f;
+        const int segments = 24;
+        Vector3 tip = Vector3.Zero;
+        Vector3 ringCenter = new(0, 0, length);
+
+        for (int i = 0; i < segments; i++)
+        {
+            float angle = i * MathF.PI * 2f / segments;
+            float nextAngle = (i + 1) * MathF.PI * 2f / segments;
+            Vector3 p0 = new(MathF.Cos(angle) * radius, MathF.Sin(angle) * radius, length);
+            Vector3 p1 = new(MathF.Cos(nextAngle) * radius, MathF.Sin(nextAngle) * radius, length);
+            float sideBrightness = (i & 1) == 0 ? 1.0f : 0.5f;
+            AddDoubleSidedTriangle(vertexList, indexList, tip, p0, p1, sideBrightness);
+            AddDoubleSidedTriangle(vertexList, indexList, ringCenter, p1, p0, 0.75f);
+        }
+
+        vertices = vertexList.ToArray();
+        indices = indexList.ToArray();
+    }
+
+    public static void CreateDirectionalLightMarker(out GizmoVertex[] vertices, out uint[] indices)
+    {
+        var vertexList = new List<GizmoVertex>();
+        var indexList = new List<uint>();
+        const float length = 0.36f;
+        const float shaftRadius = 0.03f;
+        const float headRadius = 0.09f;
+        const float headLength = 0.14f;
+        const int segments = 24;
+        float zStart = -length * 0.5f;
+        float zTip = length * 0.5f;
+        float zHeadBase = zTip - headLength;
+        Vector3 tip = new(0, 0, zTip);
+        Vector3 headCenter = new(0, 0, zHeadBase);
+        Vector3 shaftStartCenter = new(0, 0, zStart);
+
+        for (int i = 0; i < segments; i++)
+        {
+            float angle = i * MathF.PI * 2f / segments;
+            float nextAngle = (i + 1) * MathF.PI * 2f / segments;
+            float cos = MathF.Cos(angle);
+            float sin = MathF.Sin(angle);
+            float nextCos = MathF.Cos(nextAngle);
+            float nextSin = MathF.Sin(nextAngle);
+
+            Vector3 s0 = new(cos * shaftRadius, sin * shaftRadius, zStart);
+            Vector3 s1 = new(nextCos * shaftRadius, nextSin * shaftRadius, zStart);
+            Vector3 s2 = new(nextCos * shaftRadius, nextSin * shaftRadius, zHeadBase);
+            Vector3 s3 = new(cos * shaftRadius, sin * shaftRadius, zHeadBase);
+            float shaftBrightness = (i & 1) == 0 ? 1.0f : 0.5f;
+            AddDoubleSidedTriangle(vertexList, indexList, s0, s1, s2, shaftBrightness);
+            AddDoubleSidedTriangle(vertexList, indexList, s0, s2, s3, shaftBrightness);
+            AddDoubleSidedTriangle(vertexList, indexList, shaftStartCenter, s1, s0, 0.75f);
+
+            Vector3 h0 = new(cos * headRadius, sin * headRadius, zHeadBase);
+            Vector3 h1 = new(nextCos * headRadius, nextSin * headRadius, zHeadBase);
+            float headBrightness = (i & 1) == 0 ? 1.0f : 0.5f;
+            AddDoubleSidedTriangle(vertexList, indexList, tip, h0, h1, headBrightness);
+            AddDoubleSidedTriangle(vertexList, indexList, headCenter, h1, h0, 0.75f);
+        }
+
+        vertices = vertexList.ToArray();
+        indices = indexList.ToArray();
+    }
+
+    private static void AddDoubleSidedTriangle(
+        List<GizmoVertex> vertices,
+        List<uint> indices,
+        Vector3 a,
+        Vector3 b,
+        Vector3 c,
+        float brightness)
+    {
+        uint baseIndex = (uint)vertices.Count;
+        var color = new Vector3(brightness);
+        vertices.Add(new GizmoVertex(a, color));
+        vertices.Add(new GizmoVertex(b, color));
+        vertices.Add(new GizmoVertex(c, color));
+        indices.Add(baseIndex);
+        indices.Add(baseIndex + 1);
+        indices.Add(baseIndex + 2);
+        indices.Add(baseIndex);
+        indices.Add(baseIndex + 2);
+        indices.Add(baseIndex + 1);
+    }
+
     private static void CreateArrow(Vector3 origin, Vector3 direction, Vector3 color, List<GizmoVertex> vertices, List<uint> indices)
     {
         uint baseIndex = (uint)vertices.Count;
