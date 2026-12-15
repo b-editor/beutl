@@ -203,29 +203,13 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
     private void ApplyScene(Scene scene, JsonObject desired)
     {
-        // A present-but-null Markers member is a malformed document (RequireArrayMember rejects it,
-        // like Elements); only actual omission clears the list. Validate before the first mutation:
-        // ApplyScene applies in steps, so a late throw would leave the earlier steps applied on a
-        // direct Documents.Write (the reconciler's sandbox covers apply_edit, not direct writes).
-        JsonArray? markersArray = null;
-        if (desired.TryGetPropertyValue(nameof(Scene.Markers), out JsonNode? markersNode))
-        {
-            markersArray = RequireArrayMember(markersNode, nameof(Scene.Markers));
-            for (int index = 0; index < markersArray.Count; index++)
-            {
-                if (markersArray[index] is not JsonObject)
-                {
-                    string entryPath = CreateIdentityListItemPath(nameof(Scene.Markers), index);
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"List entry at '{entryPath}' is not an object.",
-                        entryPath,
-                        "Each Markers member must be a JSON object; remove null/primitive entries."));
-                }
-            }
-        }
+        // Validate both custom lists before mutating the document (a direct Documents.Write
+        // is not protected by the reconciler's validation sandbox).
+        JsonArray? markersArray = ReadCustomSceneList(desired, nameof(Scene.Markers));
+        JsonArray? exposedProperties = ReadCustomSceneList(desired, nameof(Scene.ExposedProperties));
 
-        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers)];
+        HashSet<string> excluded =
+            [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers), nameof(Scene.ExposedProperties)];
         if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
             && IsUnchangedDocumentTime(durationNode, MediaTimeJsonConverter.LengthToWrite(scene.Start.Value, scene.Duration.Value)))
         {
@@ -286,6 +270,39 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         {
             scene.Markers.Clear();
         }
+
+        // ExposedProperties likewise has a custom optional key. Keep existing definitions with
+        // matching IDs, but treat omission as removal, not as permission to keep stale entries.
+        if (exposedProperties is not null)
+        {
+            ApplyIdentityList(scene.ExposedProperties, typeof(SceneExposedProperty), nameof(Scene.ExposedProperties), exposedProperties, scene);
+        }
+        else
+        {
+            scene.ExposedProperties.Clear();
+        }
+    }
+
+    private static JsonArray? ReadCustomSceneList(JsonObject desired, string member)
+    {
+        if (!desired.TryGetPropertyValue(member, out JsonNode? node))
+            return null;
+
+        JsonArray items = RequireArrayMember(node, member);
+        for (int index = 0; index < items.Count; index++)
+        {
+            if (items[index] is not JsonObject)
+            {
+                string entryPath = CreateIdentityListItemPath(member, index);
+                throw new ReconcileException(new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"List entry at '{entryPath}' is not an object.",
+                    entryPath,
+                    $"Each {member} member must be a JSON object; remove null/primitive entries."));
+            }
+        }
+
+        return items;
     }
 
     private void ApplyElement(Element element, JsonObject desired, bool isNew)

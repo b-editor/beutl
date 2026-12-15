@@ -12,6 +12,57 @@ namespace Beutl.AgentToolkit.Tests.Tools;
 
 public sealed class ReloadFromDiskTests
 {
+    [Test]
+    public void Reload_reconciles_added_renamed_and_removed_scene_exposures()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var shape = new RectShape();
+        element.AddObject(shape);
+        var width = new SceneExposedProperty
+        {
+            ElementId = { Value = element.Id.Value },
+            ObjectId = { Value = shape.Id.Value },
+            PropertyName = { Value = nameof(RectShape.Width) },
+            DisplayName = { Value = "Width" }
+        };
+        scene.ExposedProperties.Add(width);
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+
+        Scene written = CoreSerializer.RestoreFromUri<Scene>(scene.Uri!);
+        written.ExposedProperties.Single().DisplayName.Value = "Custom width";
+        var height = new SceneExposedProperty
+        {
+            ElementId = { Value = element.Id.Value },
+            ObjectId = { Value = shape.Id.Value },
+            PropertyName = { Value = nameof(RectShape.Height) },
+            DisplayName = { Value = "Height" }
+        };
+        written.ExposedProperties.Add(height);
+        CoreSerializer.StoreToUri(written, written.Uri!);
+
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+        ToolResult<ReloadFromDiskResponse> result = tools.ReloadFromDisk();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(scene.ExposedProperties.Select(p => p.Id.Value), Is.EqualTo(new[] { width.Id.Value, height.Id.Value }));
+        Assert.That(scene.ExposedProperties[0], Is.SameAs(width));
+        Assert.That(width.DisplayName.Value, Is.EqualTo("Custom width"));
+
+        // The last removal is written by omitting the optional list entirely.
+        written.ExposedProperties.Clear();
+        CoreSerializer.StoreToUri(written, written.Uri!);
+        result = tools.ReloadFromDisk();
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(scene.ExposedProperties, Is.Empty);
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).ExposedProperties, Is.Empty);
+
+        Assert.That(session.History.Undo(), Is.True);
+        Assert.That(scene.ExposedProperties.Select(p => p.Id.Value), Is.EqualTo(new[] { width.Id.Value, height.Id.Value }));
+    }
+
     // A value saved in place of a nested object, or where there was none, is an object with an Id of its own, which the
     // open copy has never held.
     [Test]
