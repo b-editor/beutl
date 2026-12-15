@@ -17,6 +17,7 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
     private readonly IReadOnlyList<IProperty> _properties;
     private readonly CoreObject? _owner;
     private readonly Element? _element;
+    private readonly SceneInput? _input;
     private readonly IDisposable? _editability;
 
     public SceneInputConnectionViewModel(
@@ -31,10 +32,9 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
         _properties = properties;
         _owner = properties[0].GetOwnerObject();
         _element = (_owner as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true);
+        _input = (_owner as IHierarchical)?.FindHierarchicalParent<SceneInput>();
 
-        ElementLabel = _element is not null
-            ? GetElementLabel(_element)
-            : (_owner as IHierarchical)?.FindHierarchicalParent<SceneInput>()?.Name.Value ?? Strings.Element;
+        ElementLabel = _element is not null ? GetElementLabel(_element) : _input?.Name.Value ?? Strings.Element;
         PropertyPath = string.Join(" › ", [.. GetOwnerNames(), SceneInputOperations.GetRowName(properties)]);
         CanUnlink = true;
         _editability = _element is null ? null : ElementEditability.Observe(_element, scene).Subscribe(SetCanUnlink);
@@ -58,6 +58,13 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
 
     public void Reveal()
     {
+        // The row of the other input is in the list that the popup was opened from.
+        if (_input is not null)
+        {
+            _editorContext.FindToolTab<SceneSettingsTabViewModel>()?.Inputs.Reveal(_input);
+            return;
+        }
+
         _editorContext.GetService<ISceneLocator>()?.Locate(
             new SceneLocation
             {

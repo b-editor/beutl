@@ -1239,6 +1239,7 @@ public class ProxySourceEnumeratorTests
         {
             Assert.That(Missing(scene, MediaTime.FromSeconds(5)).Select(Path.GetFileName), Is.EqualTo(new[] { "at-5.mov" }));
             Assert.That(Missing(scene, MediaTime.FromSeconds(7)).Select(Path.GetFileName), Is.EqualTo(new[] { "at-6.mov" }));
+            Assert.That(Files(element, new TimeRange(MediaTime.FromSeconds(2), MediaTime.Zero)), Is.EqualTo(new[] { "at-6.mov" }));
         });
     }
 

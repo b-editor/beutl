@@ -547,6 +547,76 @@ public sealed class SceneInputPickingTests
         }
     }
 
+    // An agent can let the value of one input follow another input.
+    [AvaloniaTest]
+    public async Task A_connection_in_another_input_shows_its_row_whose_menu_unlinks_it()
+    {
+        (_, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync("scene-input-other-input", duration: MediaTime.FromSeconds(6));
+        var shape = new RectShape { Opacity = { Value = 40 } };
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5));
+        SceneInput[] inputs =
+            [.. Enumerable.Range(0, 20).Select(_ => SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero))];
+        SceneInput followed = inputs[0];
+        ((RectShape)followed.Holder.Value!).Opacity.Value = 25;
+        SceneInput follower = inputs[^1];
+        var value = (IExpressionProperty<float>)follower.GetValueProperties().Single();
+        value.Expression = new ReferenceExpression<float>(followed.Holder.Value!.Id.Value, nameof(RectShape.Opacity));
+        editor.HistoryManager.Commit("test setup");
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = 1280,
+            Height = 900,
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(5);
+            editor.DockHost.OpenToolTab(new SceneSettingsTabViewModel(editor));
+            HeadlessTestHelpers.Render(5);
+            SceneSettingsTabView view = Visible<SceneSettingsTabView>(window);
+            ScrollViewer scroll = view.FindControl<ScrollViewer>("SettingsScrollViewer")!;
+            SceneInputItemView followerRow = await SceneInputRowOfAsync(view, follower);
+            Popup popup = await OpenConnectionsPopupAsync(window, view, followed);
+            Assert.That(IsInView(), Is.False, "The row of the first input is far above.");
+
+            HeadlessTestHelpers.Click(popup.Child!.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Name == "entryButton"));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return !popup.IsOpen && IsInView();
+            }, message: "The row of the other input did not come into view.");
+
+            Button menuButton = MenuButtonOf(MenuOf(followerRow));
+            HeadlessTestHelpers.Click(menuButton);
+            HeadlessTestHelpers.Render(2);
+            FAMenuFlyoutItem unlink = ((FAMenuFlyout)menuButton.ContextFlyout!).Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Name == "unlinkSceneInputItem");
+            Assert.That(unlink.IsVisible, Is.True);
+            HeadlessTestHelpers.Click(unlink);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(value.HasExpression, Is.False);
+                Assert.That(value.Value, Is.EqualTo(25f));
+            });
+
+            bool IsInView()
+            {
+                double top = followerRow.TranslatePoint(default, scroll)!.Value.Y;
+                return top >= 0 && top + followerRow.Bounds.Height <= scroll.Viewport.Height + 0.001;
+            }
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task A_second_press_on_plus_ends_picking()
     {

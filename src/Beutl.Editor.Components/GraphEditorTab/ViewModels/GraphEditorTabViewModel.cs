@@ -7,6 +7,7 @@ using Beutl.Engine;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.GraphEditorTab.ViewModels;
 
@@ -98,7 +99,10 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
             if (!_synchronizingTree) SelectTreeItem(item);
         }).DisposeWith(_disposables);
         shown.Subscribe(_ => Refresh()).DisposeWith(_disposables);
-        Input.Select(input => input?.Name.GetObservable().Skip(1) ?? Observable.Empty<string>())
+        Input.Select(input => input is null
+                ? Observable.Empty<int>()
+                : input.Name.GetObservable().Skip(1).Select(_ => 0)
+                    .Merge(input.PropertyNames.CollectionChangedAsObservable().Select(_ => 0)))
             .Switch()
             .Subscribe(_ => Refresh())
             .DisposeWith(_disposables);

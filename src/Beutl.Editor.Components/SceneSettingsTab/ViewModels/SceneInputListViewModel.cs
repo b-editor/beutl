@@ -21,8 +21,8 @@ internal sealed class SceneInputListViewModel : IDisposable
         scene.Inputs.CollectionChanged += OnInputsChanged;
     }
 
-    // Raised when the list should come into view, as after a picking that ended.
-    public event EventHandler? RevealRequested;
+    // Raised when the list should come into view, as after a picking that ended, or the row of one input.
+    public event Action<SceneInput?>? RevealRequested;
 
     public ObservableCollection<SceneInputItemViewModel> Items { get; } = [];
 
@@ -37,7 +37,7 @@ internal sealed class SceneInputListViewModel : IDisposable
             SceneInputPicker.Start(_editorContext, _scene, input: null);
     }
 
-    public void Reveal() => RevealRequested?.Invoke(this, EventArgs.Empty);
+    public void Reveal(SceneInput? input = null) => RevealRequested?.Invoke(input);
 
     public void Move(int oldIndex, int newIndex)
     {

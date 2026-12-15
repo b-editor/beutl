@@ -227,10 +227,10 @@ public sealed class GraphEditorSceneInputTests
         });
 
         // A document can give the input the other one too.
-        input.PropertyNames.Clear();
-        input.PropertyNames.Add(nameof(RectShape.Width));
-        input.PropertyNames.Add(nameof(RectShape.Height));
-        ((RectShape)input.Holder.Value!).Width.Value = 123;
+        if (name == nameof(RectShape.Width))
+            input.PropertyNames.Add(nameof(RectShape.Height));
+        else
+            input.PropertyNames.Insert(0, nameof(RectShape.Width));
         HeadlessTestHelpers.Settle();
 
         row = host.Model.TreeItems.Single();

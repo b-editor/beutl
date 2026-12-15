@@ -6,8 +6,10 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.ProjectSystem;
 
 using Reactive.Bindings.Extensions;
 
@@ -45,13 +47,27 @@ public partial class SceneSettingsTabView : UserControl
                 .DisposeWith(_disposables);
 
             // The tab can come back to the front with the request, so the list is laid out only after it.
-            Observable.FromEventPattern(h => viewModel.Inputs.RevealRequested += h, h => viewModel.Inputs.RevealRequested -= h)
-                .Subscribe(_ => Dispatcher.UIThread.Post(() => InputsSection.BringIntoView(), DispatcherPriority.Loaded))
+            Observable.FromEvent<SceneInput?>(h => viewModel.Inputs.RevealRequested += h, h => viewModel.Inputs.RevealRequested -= h)
+                .Subscribe(input => Dispatcher.UIThread.Post(() => Reveal(viewModel.Inputs, input), DispatcherPriority.Loaded))
                 .DisposeWith(_disposables);
         }
         else
         {
             _disposables.Clear();
+        }
+    }
+
+    private void Reveal(SceneInputListViewModel inputs, SceneInput? input)
+    {
+        if (inputs.Items.FirstOrDefault(item => ReferenceEquals(item.Input, input)) is { } item
+            && InputsList.ContainerFromItem(item) is { } row)
+        {
+            row.BringIntoView();
+            EditFlash.Run(row);
+        }
+        else
+        {
+            InputsSection.BringIntoView();
         }
     }
 

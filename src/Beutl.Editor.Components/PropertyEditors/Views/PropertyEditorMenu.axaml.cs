@@ -821,8 +821,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         bool canLinkToSceneInput = own is not null && own.CanLinkToSceneInput();
         linkToSceneInputMenu!.IsVisible = canLinkToSceneInput;
         linkToSceneInputMenu.DataContext = own;
-        unlinkSceneInputItem!.IsVisible = supportsExpression && followsInput && own is { EditsSeveralElements: false }
-            && !holdsInputValue;
+        unlinkSceneInputItem!.IsVisible = supportsExpression && followsInput && own is { EditsSeveralElements: false };
         unlinkSceneInputItem.DataContext = own;
         expressionSeparator!.IsVisible = editExpressionItem.IsVisible || removeExpressionItem.IsVisible
             || linkToAnotherPropertyItem.IsVisible || linkToSceneInputMenu.IsVisible || unlinkSceneInputItem.IsVisible;
