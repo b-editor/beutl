@@ -6,10 +6,16 @@ Companion reference for `beutl-agent-motion-direction`. Use these tables as conc
 
 ## 1. Easing curve presets, `SpringEasing` support, and overshoot budget
 
-Keyframe `Easing` entries currently accept **named easing strings** (e.g. `"CubicEaseOut"`, `"BackEaseOut"`, or bare `"SpringEasing"` when `get_schema(type: "SpringEasing")` is available in the running build) or **`SplineEasing` objects** (`{"X1": ..., "Y1": ..., "X2": ..., "Y2": ...}` with `X1`/`X2` in `[0, 1]` and finite `Y1`/`Y2`):
+- **`$kf` shorthand** accepts **string easing names only** (e.g. `"CubicEaseOut"`, `"BackEaseOut"`, or bare `"SpringEasing"` when `get_schema(type: "SpringEasing")` is available in the running build). Passing a JSON object inside `$kf` is rejected by `apply_edit`.
+- **Long-form `KeyFrames` entries** additionally accept a **`SplineEasing` object** under `Easing` (`{"X1": ..., "Y1": ..., "X2": ..., "Y2": ...}` with `X1`/`X2` in `[0, 1]` and finite `Y1`/`Y2`):
 
 ```json
-{ "X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2 }
+{
+  "$type": "[Beutl.Engine]Beutl.Animation:KeyFrame`1[[System.Private.CoreLib]System:Single]",
+  "KeyTime": "00:00:00.4000000",
+  "Value": 100,
+  "Easing": { "X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2 }
+}
 ```
 
 Do **not** pass parameterized `SpringEasing` JSON objects (`$type`, `Mass`, `Stiffness`, `Damping`, `InitialVelocity`) through `apply_edit`—keyframe deserialization currently treats easing JSON objects as `SplineEasing`-only and ignores spring parameters (falling back to a linear curve). Use the supported `SplineEasing` and named easing presets below until typed easing objects are supported in keyframe loading.
@@ -132,5 +138,5 @@ Most tells above are problematic **by default**, not banned unconditionally:
 2. **Cover tests:** Cover all text—does the visual still hold up? Swap the brand/colors—does the idea still belong specifically to this brief?
 3. **Boundary frames:** Inspect `cut - 2f .. cut + 1f` and mid-transitions via `render_still` / `render_storyboard` for dead pauses, accidental double-exposures, anchor jumps, or blank gaps.
 4. **Small-screen check:** Render `render_storyboard(renderScale: 0.35)` to confirm headlines and UI copy stay legible.
-5. **Objective sweep:** Run `check_scene` and inspect every reported `text_outside_title_safe`, `text_overlap`, `text_reading_time`, `static_stretch`, `blank_span`, `audio_missing_or_unreadable`, and `audio_clip_silent` finding visually.
+5. **Objective sweep:** Run `check_scene`; inspect visual findings (`text_outside_title_safe`, `text_overlap`, `text_reading_time`, `static_stretch`, `blank_span`) in rendered frames, and verify audio findings (`audio_missing_or_unreadable`, `audio_clip_silent`) against the audio source and `measure_audio_loudness` / audio measurements.
 6. **Fix order:** (1) broken/untrue → (2) idea/clarity → (3) beat handoffs → (4) hierarchy/scale → (5) timing/easing → (6) surface/finish → (7) sound polish. Re-render after fixes and never self-certify a render from tool success flags alone.
