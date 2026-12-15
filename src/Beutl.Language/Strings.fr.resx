@@ -5121,4 +5121,16 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Marqueur sans nom</value>
   </data>
+  <data name="SceneProps_Exposure" xml:space="preserve">
+    <value>Paramètre de scène</value>
+  </data>
+  <data name="SceneProps_Expose" xml:space="preserve">
+    <value>Exposer la propriété</value>
+  </data>
+  <data name="SceneProps_Overrides" xml:space="preserve">
+    <value>Paramètres de scène</value>
+  </data>
+  <data name="SceneProps_InvalidValue" xml:space="preserve">
+    <value>Saisissez une valeur du type approprié.</value>
+  </data>
 </root>

@@ -5121,4 +5121,16 @@ indirilen medya burada görünür.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Adsız işaretçi</value>
   </data>
+  <data name="SceneProps_Exposure" xml:space="preserve">
+    <value>Sahne parametresi</value>
+  </data>
+  <data name="SceneProps_Expose" xml:space="preserve">
+    <value>Özelliği açığa çıkar</value>
+  </data>
+  <data name="SceneProps_Overrides" xml:space="preserve">
+    <value>Sahne parametreleri</value>
+  </data>
+  <data name="SceneProps_InvalidValue" xml:space="preserve">
+    <value>Parametre türüne uygun bir değer girin.</value>
+  </data>
 </root>

@@ -466,7 +466,10 @@ public sealed partial class PropertyEditorMenu : UserControl
     {
         EnsureMenuInitialized();
         if (sender is FAMenuFlyout menu)
+        {
             RefreshMarkerItems(menu);
+            RefreshSceneExposureItems(menu);
+        }
         RefreshLutFoldersMenu();
         _deinterlaceProbeVersion++;
         if (deinterlaceStatusItem is not null)

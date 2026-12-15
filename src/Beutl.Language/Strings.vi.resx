@@ -5121,4 +5121,16 @@ khi bật ghi lịch sử.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Điểm đánh dấu chưa đặt tên</value>
   </data>
+  <data name="SceneProps_Exposure" xml:space="preserve">
+    <value>Tham số cảnh</value>
+  </data>
+  <data name="SceneProps_Expose" xml:space="preserve">
+    <value>Công khai thuộc tính</value>
+  </data>
+  <data name="SceneProps_Overrides" xml:space="preserve">
+    <value>Tham số cảnh</value>
+  </data>
+  <data name="SceneProps_InvalidValue" xml:space="preserve">
+    <value>Nhập giá trị đúng kiểu tham số.</value>
+  </data>
 </root>

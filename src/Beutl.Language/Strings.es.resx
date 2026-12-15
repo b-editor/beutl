@@ -5122,4 +5122,16 @@ cuando el registro del historial está activado.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Marcador sin nombre</value>
   </data>
+  <data name="SceneProps_Exposure" xml:space="preserve">
+    <value>Parámetro de escena</value>
+  </data>
+  <data name="SceneProps_Expose" xml:space="preserve">
+    <value>Exponer propiedad</value>
+  </data>
+  <data name="SceneProps_Overrides" xml:space="preserve">
+    <value>Parámetros de escena</value>
+  </data>
+  <data name="SceneProps_InvalidValue" xml:space="preserve">
+    <value>Introduce un valor del tipo adecuado.</value>
+  </data>
 </root>

@@ -31,6 +31,7 @@
                   ColumnDefinitions="Auto,Auto,*">
                 <Grid.ContextFlyout>
                     <ui:FAMenuFlyout Opening="ObjectMenu_Opening">
+                        <ui:FAMenuFlyoutSubItem x:Name="sceneOverridesMenu" IsVisible="False" Text="{x:Static lang:Strings.SceneProps_Overrides}" />
                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="ElementProperty.Remove"
                                              Click="Remove_Click"
                                              Text="{x:Static lang:Strings.Remove}"

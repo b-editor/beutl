@@ -5121,4 +5121,16 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Marcatore senza nome</value>
   </data>
+  <data name="SceneProps_Exposure" xml:space="preserve">
+    <value>Parametro della scena</value>
+  </data>
+  <data name="SceneProps_Expose" xml:space="preserve">
+    <value>Esponi proprietà</value>
+  </data>
+  <data name="SceneProps_Overrides" xml:space="preserve">
+    <value>Parametri della scena</value>
+  </data>
+  <data name="SceneProps_InvalidValue" xml:space="preserve">
+    <value>Inserisci un valore del tipo corretto.</value>
+  </data>
 </root>

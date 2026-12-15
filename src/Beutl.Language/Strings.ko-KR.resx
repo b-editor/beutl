@@ -5122,4 +5122,16 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>이름 없는 마커</value>
   </data>
+  <data name="SceneProps_Exposure" xml:space="preserve">
+    <value>장면 매개변수</value>
+  </data>
+  <data name="SceneProps_Expose" xml:space="preserve">
+    <value>속성 노출</value>
+  </data>
+  <data name="SceneProps_Overrides" xml:space="preserve">
+    <value>장면 매개변수</value>
+  </data>
+  <data name="SceneProps_InvalidValue" xml:space="preserve">
+    <value>매개변수 유형과 일치하는 값을 입력하세요.</value>
+  </data>
 </root>

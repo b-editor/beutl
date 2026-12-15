@@ -5122,4 +5122,16 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>未命名标记</value>
   </data>
+  <data name="SceneProps_Exposure" xml:space="preserve">
+    <value>场景参数</value>
+  </data>
+  <data name="SceneProps_Expose" xml:space="preserve">
+    <value>公开属性</value>
+  </data>
+  <data name="SceneProps_Overrides" xml:space="preserve">
+    <value>场景参数</value>
+  </data>
+  <data name="SceneProps_InvalidValue" xml:space="preserve">
+    <value>请输入与参数类型匹配的值。</value>
+  </data>
 </root>

@@ -5122,4 +5122,16 @@ when history recording is enabled.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Unnamed marker</value>
   </data>
+  <data name="SceneProps_Exposure" xml:space="preserve">
+    <value>Scene parameter</value>
+  </data>
+  <data name="SceneProps_Expose" xml:space="preserve">
+    <value>Expose property</value>
+  </data>
+  <data name="SceneProps_Overrides" xml:space="preserve">
+    <value>Scene parameters</value>
+  </data>
+  <data name="SceneProps_InvalidValue" xml:space="preserve">
+    <value>Enter a value matching the parameter type.</value>
+  </data>
 </root>

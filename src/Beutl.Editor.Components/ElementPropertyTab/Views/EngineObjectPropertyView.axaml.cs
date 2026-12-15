@@ -41,6 +41,7 @@ public sealed partial class EngineObjectPropertyView : UserControl
     {
         sendToAgent.IsEnabled = TryGetAgentTarget(out var editor, out _)
             && AgentComposerLauncher.IsAvailable(editor);
+        RefreshSceneOverrideItems();
     }
 
     private async void SendToAgent_Click(object? sender, RoutedEventArgs e)

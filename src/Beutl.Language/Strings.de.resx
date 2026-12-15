@@ -5121,4 +5121,16 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="MarkerSearch_Unnamed" xml:space="preserve">
     <value>Unbenannter Marker</value>
   </data>
+  <data name="SceneProps_Exposure" xml:space="preserve">
+    <value>Szenenparameter</value>
+  </data>
+  <data name="SceneProps_Expose" xml:space="preserve">
+    <value>Eigenschaft freigeben</value>
+  </data>
+  <data name="SceneProps_Overrides" xml:space="preserve">
+    <value>Szenenparameter</value>
+  </data>
+  <data name="SceneProps_InvalidValue" xml:space="preserve">
+    <value>Geben Sie einen Wert des passenden Typs ein.</value>
+  </data>
 </root>
