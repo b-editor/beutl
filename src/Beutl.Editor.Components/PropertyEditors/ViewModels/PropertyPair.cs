@@ -315,13 +315,19 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
             .Subscribe(_ => OnPropertyEdited());
     }
 
-    // The keyframes of each property, or null while one has none.
+    // The keyframes of each property, or null while one has none or has another number of them: links to another pair join
+    // the properties over keyframes that differ.
     private KeyFrameAnimation<T>[]? Animations()
     {
         var animations = new KeyFrameAnimation<T>[_properties.Length];
         for (int i = 0; i < animations.Length; i++)
         {
-            if (_properties[i].Animation is not { } animation) return null;
+            if (_properties[i].Animation is not { } animation
+                || (i > 0 && animation.KeyFrames.Count != animations[0].KeyFrames.Count))
+            {
+                return null;
+            }
+
             animations[i] = animation;
         }
 
@@ -365,7 +371,8 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
         bool canStand = CanStand();
         bool separated = KeepsSeparated.Value || !canStand;
         _canStandAsOne.Value = canStand;
-        if (!separated && Animations() is { } animations)
+        KeyFrameAnimation<T>[]? animations = separated ? null : Animations();
+        if (animations != null)
             ReadFromProperties(animations);
         else
             WatchEasings();
@@ -373,7 +380,7 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
         // Whoever shows the joined keyframes hears of the rows of the properties first, and of the joined keyframes before
         // the one row.
         if (separated) _isSeparated.Value = true;
-        _animation.Value = !separated && _properties[0].Animation != null ? _joined : null;
+        _animation.Value = animations != null ? _joined : null;
         _isSeparated.Value = separated;
     }
 
