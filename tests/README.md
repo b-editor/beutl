@@ -96,6 +96,35 @@ reason it is left out. `Beutl.HeadlessUITests` references `Beutl.Extensions.Medi
 same on every OS. Like the app, a Windows ARM64 build leaves that x64-only decoder out, and the comparison is skipped
 there.
 
+## 3D golden images
+
+`tests/Beutl.Graphics3DTests/Golden/Images/` holds ten small 256x144 PNGs of representative 3D scenes:
+PBR material grid, directional/point/spot shadows, procedural skybox, transparency, primitives with and
+without MSAA, extrusion, and camera depth of field. `Scene3DGoldenTests` renders each scene through the
+same `Scene3DRenderNode` and `RenderNodeRenderer` path the editor uses, including camera depth of field,
+and compares the linearized picture with the committed PNG copied to the output directory. The CPU-only
+`GoldenImageTests` cover the comparison itself.
+
+The comparison uses two limits in linear light over the RGB channels. `MeanError` (mean absolute error
+over every pixel and channel) catches a systematic shift in shading, lighting, or tone; it must stay at
+0.003 or below. `OutlierRatio` is the share of pixels whose largest channel difference exceeds 0.04, and
+must stay at 0.003 or below; it allows small silhouette and shadow-edge shifts, MSAA interpolation
+differences, and half-float rounding between SwiftShader and hardware drivers while still catching a
+changed shape or shadow, or lost anti-aliasing. On failure the test writes `<scene>.actual.png` and an 8x difference picture
+`<scene>.diff.png` under the test work directory's `golden-failures` folder and attaches both.
+
+When the change is intended, regenerate the pictures and commit the new PNGs with the change:
+
+```bash
+BEUTL_UPDATE_3D_GOLDENS=1 dotnet test tests/Beutl.Graphics3DTests/Beutl.Graphics3DTests.csproj -f net11.0 \
+  --filter "FullyQualifiedName~Scene3DGoldenTests"
+```
+
+Update mode fails instead of writing a picture when more than 0.5% of its pixels have a channel above
+1.0, since clipping hides lighting changes; lower the scene's light intensities first. A pull request
+that changes a picture on purpose commits the regenerated PNG and shows the before and after pictures
+in the description.
+
 ## NUnit conventions
 
 - `[TestFixture]` on the class, `[Test]` on each method
