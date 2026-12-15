@@ -100,6 +100,44 @@ public sealed class RemoteDeviceStoreTests
     }
 
     [Test]
+    public void AFailedAccountSwitchDoesNotReenterFromChanged()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Ignore("Directory write permissions differ on Windows.");
+        var store = new RemoteDeviceStore(_directory);
+        using var phone = RemoteIdentity.Create();
+        store.SetAccount("alice");
+        store.SetAllowControl(true);
+        store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "Phone", "iOS", DateTimeOffset.UnixEpoch));
+
+        UnixFileMode mode = File.GetUnixFileMode(_directory);
+        File.SetUnixFileMode(_directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            int changes = 0;
+            bool reentered = false;
+            store.Changed += (_, _) =>
+            {
+                changes++;
+                if (!reentered)
+                {
+                    reentered = true;
+                    // The service updates on Changed and calls SetAccount for the same account again.
+                    store.SetAccount("bob");
+                }
+            };
+            Assert.That(() => store.SetAccount("bob"),
+                Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+            Assert.That(changes, Is.EqualTo(1));
+            Assert.That(store.Devices, Is.Empty, "the new account's in-memory list is clear even when the write failed");
+            Assert.That(() => store.SetAccount("bob"), Throws.Nothing, "the failed account is remembered in memory");
+        }
+        finally
+        {
+            File.SetUnixFileMode(_directory, mode);
+        }
+    }
+
+    [Test]
     public void ADamagedFileApprovesNobody()
     {
         Directory.CreateDirectory(_directory);

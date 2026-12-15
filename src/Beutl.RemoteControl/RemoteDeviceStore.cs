@@ -51,6 +51,9 @@ public sealed class RemoteDeviceStore
         Exception? failure = null;
         lock (_gate)
         {
+            // Checked before reloading too: after a failed write the in-memory account is already the new one, and a
+            // Changed handler (the service updating on account changes) must not re-enter this and fail forever.
+            if (string.Equals(_state.Account, account, StringComparison.Ordinal)) return;
             Reload();
             if (string.Equals(_state.Account, account, StringComparison.Ordinal)) return;
             State next = _state.Account is null
