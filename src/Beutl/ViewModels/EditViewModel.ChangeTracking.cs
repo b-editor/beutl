@@ -238,10 +238,17 @@ public partial class EditViewModel
 
         // OnChangeOperations does not see the edit, which the other scene's history records. The frames go before the
         // subscribers ask for a render, which would find them.
-        Rational rate = Scene.GetFrameRate();
-        FrameCacheManager.Value.DeleteAndUpdateBlocks(e.AffectedRange
-            .Select(range => FrameCacheRanges.ToFrameRange(range, rate)));
+        OnNestedFrameCacheInvalidated(sender, e);
         NestedSceneEdited?.Invoke(this, e);
+    }
+
+    private void OnNestedFrameCacheInvalidated(object? sender, ElementEditedEventArgs e)
+    {
+        if (_disposed || FrameCacheManager.Value is not { IsDisposed: false } cache)
+            return;
+
+        Rational rate = Scene.GetFrameRate();
+        cache.InvalidateAndUpdateBlocks(e.AffectedRange.Select(range => FrameCacheRanges.ToFrameRange(range, rate)));
     }
 
     void IFrameCacheInvalidator.Invalidate(TimeRange range)

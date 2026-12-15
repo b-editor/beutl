@@ -134,6 +134,36 @@ public class NestedScenePreviewTests
     }
 
     [AvaloniaTest]
+    public async Task Editing_the_shown_scene_replaces_a_cached_paused_preview_without_seeking()
+    {
+        (_, EditViewModel editor) = await OpenOuterSceneAsync(frameCache: true);
+        SolidColorBrush fill = AddRectangle(editor.Scene, Colors.Red, s_nestedRange);
+        editor.HistoryManager.Commit();
+        await ShowAsync(editor, Colors.Red);
+
+        FrameCacheManager cache = editor.FrameCacheManager.Value;
+        const int Inside = 10, Outside = 3 * Rate;
+        AddCachedFrame(cache, Inside, Colors.Blue);
+        AddCachedFrame(cache, Outside, Colors.Blue);
+
+        IEditorClock clock = editor.GetRequiredService<IEditorClock>();
+        MediaTime time = MediaTime.FromFrames(Inside, new Rational(Rate));
+        clock.Seek(time);
+        // Nothing in the scene draws blue, so the paused preview must have read the old cached frame.
+        await WaitForPreviewAsync(editor, Colors.Blue);
+
+        Edit(editor, fill, Colors.Lime);
+
+        await WaitForPreviewAsync(editor, Colors.Lime);
+        Assert.Multiple(() =>
+        {
+            Assert.That(clock.CurrentTime.Value, Is.EqualTo(time));
+            Assert.That(editor.Player.IsPlaying.Value, Is.False);
+            Assert.That(IsCached(cache, Outside), Is.True, "an edit must not discard unrelated cached frames");
+        });
+    }
+
+    [AvaloniaTest]
     public async Task An_edit_drops_the_cached_frames_that_show_the_nested_scene_and_keeps_the_others()
     {
         (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache: true);
@@ -289,6 +319,25 @@ public class NestedScenePreviewTests
         player.ToggleEffectComparison();
     }
 
+    [AvaloniaTest]
+    public async Task A_cycle_present_on_the_first_draw_does_not_stall_the_paused_preview([Values] bool frameCache)
+    {
+        (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache);
+        (EditViewModel inner, SolidColorBrush fill) = OpenFilledScene(project, "inner", Colors.Red);
+        // Install both references before rendering either reference, as when opening already linked scenes.
+        AddElement(outer.Scene, CreateSceneDrawable(inner.Scene), s_nestedRange);
+        Element back = AddElement(inner.Scene, CreateSceneDrawable(outer.Scene), s_nestedRange, zIndex: 1);
+
+        await ShowAsync(outer, Colors.Red);
+        Assert.That(outer.Player.PreviewRenderError.Value, Is.Null);
+
+        inner.Scene.Children.Remove(back);
+        inner.HistoryManager.Commit();
+        Edit(inner, fill, Colors.Lime);
+        await WaitForPreviewAsync(outer, Colors.Lime);
+        Assert.That(outer.Player.PreviewRenderError.Value, Is.Null);
+    }
+
     // Two scenes that draw each other draw one copy of each. An edit shows in the preview and its renders end, and
     // edits keep showing once one of them is taken out.
     [AvaloniaTest]
@@ -321,6 +370,72 @@ public class NestedScenePreviewTests
         inner.HistoryManager.Commit();
         Edit(inner, fill, Colors.Blue);
         await WaitForPreviewAsync(outer, Colors.Blue);
+    }
+
+    [AvaloniaTest]
+    public async Task Seeking_back_after_an_expression_switch_refreshes_the_previously_referenced_scene([Values] bool locked)
+    {
+        (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache: true);
+        (EditViewModel first, SolidColorBrush fill) = OpenFilledScene(project, "first", Colors.Red);
+        (EditViewModel second, _) = OpenFilledScene(project, "second", Colors.Blue);
+        var drawable = new SceneDrawable
+        {
+            ReferencedScene = { Expression = new SwitchSceneAtOneSecond(first.Scene, second.Scene) }
+        };
+        AddElement(outer.Scene, drawable, s_nestedRange);
+        // The test expression is not stored in the project. Keep this sample in memory.
+        await ShowAsync(outer, Colors.Red);
+        FrameCacheManager cache = outer.FrameCacheManager.Value;
+        Assert.That(IsCached(cache, 0), Is.True);
+        const int Outside = 3 * Rate;
+        AddCachedFrame(cache, Outside, Colors.Blue);
+        if (locked)
+            cache.Lock(0, 1);
+
+        IEditorClock clock = outer.GetRequiredService<IEditorClock>();
+        using (var renders = new RenderCounter(outer))
+        {
+            int nestedEdits = 0;
+            void CountEdit(object? sender, EventArgs args) => Interlocked.Increment(ref nestedEdits);
+            outer.NestedSceneEdited += CountEdit;
+            try
+            {
+                clock.Seek(MediaTime.FromSeconds(1.5));
+                await WaitForPreviewAsync(outer, Colors.Blue);
+                DrainRenders();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(renders.Count, Is.EqualTo(1), "only the seek should render a preview");
+                    Assert.That(Volatile.Read(ref nestedEdits), Is.Zero, "a reference switch is not a scene edit");
+                    Assert.That(IsCached(cache, 0), Is.False, "the old picture must be a cache miss, even when pinned");
+                    if (locked)
+                        Assert.That(cache.CalculateBlocks(0, 1).Single().IsLocked, Is.True);
+                });
+            }
+            finally
+            {
+                outer.NestedSceneEdited -= CountEdit;
+            }
+        }
+
+        Edit(first, fill, Colors.Lime);
+        clock.Seek(MediaTime.Zero);
+        await WaitForPreviewAsync(outer, Colors.Lime);
+        Assert.That(IsCached(cache, Outside), Is.True, "a reference switch must not clear unrelated frames");
+    }
+
+    private sealed class SwitchSceneAtOneSecond(Scene first, Scene second) : IExpression<Scene?>
+    {
+        public string ExpressionString => "test scene switch";
+
+        public bool Validate(out string? error)
+        {
+            error = null;
+            return true;
+        }
+
+        public Scene Evaluate(ExpressionContext context)
+            => context.Time < MediaTime.FromSeconds(1) ? first : second;
     }
 
     // Opens a project whose scene is the outer one, with nothing in it yet.
@@ -374,7 +489,7 @@ public class NestedScenePreviewTests
         return drawable;
     }
 
-    // Not committed: the history would drop cached frames on the thread pool, at any time during the test.
+    // Leave the commit to the caller when the test exercises edits through the history.
     private static Element AddElement(Scene scene, EngineObject obj, TimeRange range, int zIndex = 0)
     {
         var element = new Element { Start = { Value = range.Start }, Length = { Value = range.Duration }, ZIndex = { Value = zIndex } };
