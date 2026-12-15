@@ -105,15 +105,14 @@ internal static class MediaFrameComparer
         const double c2 = (0.03 * 255) * (0.03 * 255);
         StillRenderer.LumaPixelReader firstReader = StillRenderer.GetLumaPixelReader(first);
         StillRenderer.LumaPixelReader secondReader = StillRenderer.GetLumaPixelReader(second);
-        int blockWidth = Math.Min(blockSize, first.Width);
-        int blockHeight = Math.Min(blockSize, first.Height);
-        int pixelCount = blockWidth * blockHeight;
         double totalSimilarity = 0;
-        int blockCount = 0;
-        for (int blockY = 0; blockY + blockHeight <= first.Height; blockY += blockHeight)
+        for (int blockY = 0; blockY < first.Height; blockY += blockSize)
         {
-            for (int blockX = 0; blockX + blockWidth <= first.Width; blockX += blockWidth)
+            int blockHeight = Math.Min(blockSize, first.Height - blockY);
+            for (int blockX = 0; blockX < first.Width; blockX += blockSize)
             {
+                int blockWidth = Math.Min(blockSize, first.Width - blockX);
+                int pixelCount = blockWidth * blockHeight;
                 double sumFirst = 0;
                 double sumSecond = 0;
                 double sumFirstSquared = 0;
@@ -146,11 +145,11 @@ internal static class MediaFrameComparer
                 double numerator = ((2 * meanFirst * meanSecond) + c1) * ((2 * covariance) + c2);
                 double denominator = ((meanFirst * meanFirst) + (meanSecond * meanSecond) + c1)
                                      * (varianceFirst + varianceSecond + c2);
-                totalSimilarity += numerator / denominator;
-                blockCount++;
+                // Blocks at the right and bottom edge can be smaller, so each counts by its pixels.
+                totalSimilarity += pixelCount * (numerator / denominator);
             }
         }
 
-        return Math.Clamp(totalSimilarity / blockCount, -1, 1);
+        return Math.Clamp(totalSimilarity / ((double)first.Width * first.Height), -1, 1);
     }
 }

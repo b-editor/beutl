@@ -276,9 +276,11 @@ public sealed partial class RenderTools
                 {
                     TimeRange shot = shots[i];
                     MediaTime midpoint = shot.Start + new MediaTime(shot.Duration.Flicks / 2);
+                    // Rounded down, because the nearest frame to the midpoint of a one-frame shot is the next shot's.
+                    long frame = midpoint.ToFrame(reader.FrameRate, MidpointRounding.ToNegativeInfinity);
                     selections.Add(new MediaStoryboardFrameSelection(
                         $"shot-{i}",
-                        reader.GetFrameIndex(midpoint),
+                        Math.Clamp(frame, 0, reader.FrameCount - 1),
                         shot.Start.ToSeconds(),
                         shot.End.ToSeconds()));
                 }

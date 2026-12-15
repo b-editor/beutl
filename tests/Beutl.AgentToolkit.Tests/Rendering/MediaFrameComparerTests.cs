@@ -81,6 +81,21 @@ public sealed class MediaFrameComparerTests
         Assert.That(measurement.StructuralSimilarity, Is.LessThan(0.01));
     }
 
+    [TestCase(33, 32, 32, 0)]
+    [TestCase(32, 34, 0, 32)]
+    public void A_difference_outside_the_last_full_block_lowers_the_similarity(int width, int height, int left, int top)
+    {
+        using Bitmap plain = CreateSrgbBitmap(width, height, (_, _) => ((byte)0, (byte)0, (byte)0));
+        using Bitmap edged = CreateSrgbBitmap(width, height,
+            (x, y) => x >= left && y >= top ? ((byte)255, (byte)255, (byte)255) : ((byte)0, (byte)0, (byte)0));
+        using Bitmap plainMeasurable = ToMeasurable(plain);
+        using Bitmap edgedMeasurable = ToMeasurable(edged);
+
+        MediaFrameMeasurement measurement = MediaFrameComparer.Measure(plainMeasurable, edgedMeasurable, 48);
+
+        Assert.That(measurement.StructuralSimilarity, Is.LessThan(0.99));
+    }
+
     [Test]
     public void Srgb_and_linear_bitmaps_with_the_same_colors_compare_as_equal()
     {

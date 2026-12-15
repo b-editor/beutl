@@ -201,6 +201,26 @@ public sealed class ExtractMediaStoryboardToolTests
     }
 
     [Test]
+    public async Task Extract_media_storyboard_keeps_the_frame_of_a_one_frame_shot_inside_it()
+    {
+        string workspace = TestWorkspace.CreateDirectory();
+        string video = WriteVideo(workspace);
+        var decoder = new ReferenceMediaDecoderInfo { ShotStarts = [30, 31] };
+        RenderTools tools = CreateTools(decoder);
+
+        ToolResult<MediaStoryboardResponse> result = ToolResultReader.Read<MediaStoryboardResponse>(
+            await tools.ExtractMediaStoryboard(
+                video,
+                Path.Combine(workspace, "storyboard"),
+                minIntervalSeconds: 0.01,
+                basename: "short",
+                cancellationToken: CancellationToken.None));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(result.Value!.Frames.Select(frame => frame.FrameIndex), Is.EqualTo(new[] { 15L, 30L, 60L }));
+    }
+
+    [Test]
     [TestCase(0, 160, 90)]
     [TestCase(80, 80, 45)]
     [TestCase(1000, 160, 90)]
