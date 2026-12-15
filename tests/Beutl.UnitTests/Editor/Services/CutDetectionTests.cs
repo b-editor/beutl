@@ -494,6 +494,20 @@ public class CutDetectionTests
         return element;
     }
 
+    [TestCase(0.5, 1.01)]
+    [TestCase(0.99, 1.5)]
+    public async Task Analyze_WithAWindowEdgeOffTheFrameGrid_KeepsACutBesideIt(double start, double end)
+    {
+        using var h = new SceneHistoryHarness("cut-detection-window-edge");
+        Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        var service = new CutDetectionService(h.History, new EditorConfig(), _decoders);
+
+        CutDetectionResult result = await service.AnalyzeAsync(h.Scene, element, CancellationToken.None,
+            window: Range(start, end));
+
+        Assert.That(result.GetCuts(0.3, Seconds(0.5)), Is.EqualTo(new[] { Seconds(1) }));
+    }
+
     [Test]
     public async Task Analyze_WithALoopedWindow_MapsTheSecondPassToSourceFrames()
     {

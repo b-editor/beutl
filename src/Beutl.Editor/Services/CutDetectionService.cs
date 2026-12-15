@@ -85,8 +85,13 @@ internal sealed class CutDetectionService(
         MediaTime offset = video.OffsetPosition.Value;
         if (window is { } requested)
         {
-            range = range.Intersect(requested);
-            if (range.Duration <= MediaTime.Zero) return null;
+            TimeRange overlap = range.Intersect(requested);
+            if (overlap.Duration <= MediaTime.Zero) return null;
+            // Detection needs a whole frame on each side of a cut, so a window edge inside a frame takes in that frame.
+            Rational rate = scene.GetFrameRate();
+            range = range.Intersect(TimeRange.FromRange(
+                overlap.Start.RoundToFrame(rate, MidpointRounding.ToNegativeInfinity),
+                overlap.End.RoundToFrame(rate, MidpointRounding.ToPositiveInfinity)));
             double speed = video.Speed.Value / 100f;
             MediaTime shift = new((long)Math.Round((range.Start - element.Start.Value).Flicks * speed,
                 MidpointRounding.AwayFromZero));
