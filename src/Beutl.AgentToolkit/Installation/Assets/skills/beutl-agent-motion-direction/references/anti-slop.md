@@ -4,31 +4,25 @@ Companion reference for `beutl-agent-motion-direction`. Use these tables as conc
 
 ---
 
-## 1. `SpringEasing` parameter presets and overshoot budget
+## 1. Easing curve presets, `SpringEasing` support, and overshoot budget
 
-Verify runtime availability with `get_schema(type: "SpringEasing")` (introduced in Beutl's physics spring easing update). Pass `"SpringEasing"` for defaults (works in `$kf` shorthand or long-form `KeyFrames`), or pass a parameterized object in a long-form `KeyFrames` entry's `Easing`:
+Keyframe `Easing` entries currently accept **named easing strings** (e.g. `"CubicEaseOut"`, `"BackEaseOut"`, or bare `"SpringEasing"` when `get_schema(type: "SpringEasing")` is available in the running build) or **`SplineEasing` objects** (`{"X1": ..., "Y1": ..., "X2": ..., "Y2": ...}` with `X1`/`X2` in `[0, 1]` and finite `Y1`/`Y2`):
 
 ```json
-{
-  "$type": "[Beutl.Engine]Beutl.Animation.Easings:SpringEasing",
-  "Mass": 1,
-  "Stiffness": 280,
-  "Damping": 24,
-  "InitialVelocity": 0
-}
+{ "X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2 }
 ```
 
-`Mass` and `Stiffness` must be finite and `> 0`; `Damping` must be finite and `>= 0`; `InitialVelocity` must be finite. The oscillator evaluates progress `[0, 1]` over one nominal second and settles smoothly to `1` without a jump. Lower `Damping` oscillates more; higher `Stiffness / Mass` settles faster. On builds without `SpringEasing`, approximate with `SplineEasing` (e.g., `{"X1": 0.16, "Y1": 1, "X2": 0.3, "Y2": 1}` for crisp settle, `{"X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2}` for mild overshoot) or `BackEaseOut`.
+Do **not** pass parameterized `SpringEasing` JSON objects (`$type`, `Mass`, `Stiffness`, `Damping`, `InitialVelocity`) through `apply_edit`—keyframe deserialization currently treats easing JSON objects as `SplineEasing`-only and ignores spring parameters (falling back to a linear curve). Use the supported `SplineEasing` and named easing presets below until typed easing objects are supported in keyframe loading.
 
-### Feel presets (`Mass = 1`, `InitialVelocity = 0`)
+### Supported feel presets
 
-| Feel / Role | `Stiffness` | `Damping` | Typical behavior | Use for |
-| --- | --- | --- | --- | --- |
-| Crisp / Snappy UI | 300–400 | 26–32 | Fast arrival, near-zero overshoot | Buttons, toggles, badges, tight UI cards |
-| Standard settle | 220–300 | 18–24 | Decisive with tiny tactile settle (~2–4%) | Hero cards, callouts, modal reveals |
-| Tactile payoff | 160–220 | 12–16 | Noticeable single bounce (~4–8%) | 1–2 payoff moments per film |
-| Playful / Elastic | 120–180 | 8–12 | Multi-oscillation spring | Playful/character promos only |
-| Gentle / Calm | 100–150 | 20–26 | Smooth, damped, zero bounce | Calm brands, ambient settles |
+| Feel / Role | Supported `Easing` value | Typical behavior | Use for |
+| --- | --- | --- | --- |
+| Crisp / Snappy UI | `{"X1": 0.16, "Y1": 1, "X2": 0.3, "Y2": 1}` | Fast arrival, 0% overshoot | Buttons, toggles, badges, tight UI cards |
+| Standard settle | `{"X1": 0.22, "Y1": 1, "X2": 0.36, "Y2": 1.04}` | Decisive with tiny tactile settle (~2–4%) | Hero cards, callouts, modal reveals |
+| Tactile payoff | `{"X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2}` or `"BackEaseOut"` | Noticeable single bounce (~4–8%) | 1–2 payoff moments per film |
+| Playful / Elastic | `"ElasticEaseOut"` or bare `"SpringEasing"` (if in schema) | Multi-oscillation spring | Playful/character promos only |
+| Gentle / Calm | `{"X1": 0.25, "Y1": 0.1, "X2": 0.25, "Y2": 1}` or `"CubicEaseOut"` | Smooth, damped, 0% bounce | Calm brands, ambient settles |
 
 ### Overshoot budget
 
@@ -138,5 +132,5 @@ Most tells above are problematic **by default**, not banned unconditionally:
 2. **Cover tests:** Cover all text—does the visual still hold up? Swap the brand/colors—does the idea still belong specifically to this brief?
 3. **Boundary frames:** Inspect `cut - 2f .. cut + 1f` and mid-transitions via `render_still` / `render_storyboard` for dead pauses, accidental double-exposures, anchor jumps, or blank gaps.
 4. **Small-screen check:** Render `render_storyboard(renderScale: 0.35)` to confirm headlines and UI copy stay legible.
-5. **Objective sweep:** Run `check_scene` and inspect every reported `text_outside_title_safe`, `text_overlap`, `reading_time`, `static_stretch`, `blank_span`, and `audio` finding visually.
+5. **Objective sweep:** Run `check_scene` and inspect every reported `text_outside_title_safe`, `text_overlap`, `text_reading_time`, `static_stretch`, `blank_span`, `audio_missing_or_unreadable`, and `audio_clip_silent` finding visually.
 6. **Fix order:** (1) broken/untrue → (2) idea/clarity → (3) beat handoffs → (4) hierarchy/scale → (5) timing/easing → (6) surface/finish → (7) sound polish. Re-render after fixes and never self-certify a render from tool success flags alone.
