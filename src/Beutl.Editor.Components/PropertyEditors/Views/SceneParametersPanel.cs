@@ -18,7 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
-public sealed class SceneParametersPanel : StackPanel
+public sealed partial class SceneParametersPanel : UserControl
 {
     private readonly CompositeDisposable _watchers = [];
     private readonly CompositeDisposable _rows = [];
@@ -34,9 +34,9 @@ public sealed class SceneParametersPanel : StackPanel
 
     public SceneParametersPanel()
     {
+        InitializeComponent();
+        ExpandTransitionHelper.Attach(expandToggle, content, ExpandTransitionHelper.ListItemDuration);
         IsVisible = false;
-        Spacing = 4;
-        Margin = new Thickness(8, 4);
     }
 
     internal void Configure(IServiceProvider? services, Func<Scene?>? getScene, SceneDrawable? placement,
@@ -80,7 +80,7 @@ public sealed class SceneParametersPanel : StackPanel
         WatchScene(null);
         _watchers.Clear();
         _rows.Clear();
-        Children.Clear();
+        rowsPanel.Children.Clear();
         _schema = null;
         IsVisible = false;
     }
@@ -135,20 +135,19 @@ public sealed class SceneParametersPanel : StackPanel
 
         _schema = schema;
         _rows.Clear();
-        Children.Clear();
+        rowsPanel.Children.Clear();
         IsVisible = false;
         if (scene is null || _services is not { } services)
             return;
 
         if (scene.Parameters.Count == 0)
             return;
-        Children.Add(new TextBlock { Text = Strings.SceneParams_Title });
         IsVisible = true;
         foreach (SceneParameter parameter in scene.Parameters)
         {
             if (!scene.TryGetParameterType(parameter, out Type? type) || type is null)
                 continue;
-            var row = new StackPanel { Spacing = 4, Margin = new Thickness(0, 4) };
+            var row = new StackPanel();
             Control? input = null;
             var binding = new ParameterBinding(this, services, scene, parameter);
             Type adapterType = _placement is null ? typeof(ParameterAdapter<>)
@@ -171,9 +170,9 @@ public sealed class SceneParametersPanel : StackPanel
             if (_placement is null)
             {
                 foreach (var (_, label) in SourceTargets(scene, parameter))
-                    row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(12, 0, 0, 0) });
+                    row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(8, 0, 8, 4) });
             }
-            Children.Add(row);
+            rowsPanel.Children.Add(row);
         }
     }
 

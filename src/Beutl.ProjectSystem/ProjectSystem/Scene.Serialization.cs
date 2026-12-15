@@ -1,6 +1,7 @@
 ﻿using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Reactive;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Collections;
@@ -57,6 +58,9 @@ public partial class Scene
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
+        // Scenes not using the optional feature keep their original document shape.
+        if (Parameters.Count == 0)
+            context.SetValue(nameof(Parameters), Unit.Default);
 
         context.SetValue(nameof(Duration), MediaTimeJsonConverter.LengthToWrite(Start.Value, Duration.Value));
         context.SetValue("Width", FrameSize.Value.Width);

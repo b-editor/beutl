@@ -21,6 +21,9 @@ public sealed partial class GraphEditorTabViewModel
     private readonly Dictionary<string, GraphEditorTreeItemViewModel> _treeCache = [];
     private readonly HashSet<PropertyPair> _observedPairs = [];
     private readonly CompositeDisposable _pairDisposables = [];
+    private readonly CompositeDisposable _parameterDisposables = [];
+    private readonly HashSet<Scene> _observedParameterSources = [];
+    private readonly HashSet<SceneParameter> _observedParameterNames = [];
     private bool _synchronizingTree;
     private bool _refreshPending;
 
@@ -51,6 +54,10 @@ public sealed partial class GraphEditorTabViewModel
         var ancestors = new HashSet<object>(ReferenceEqualityComparer.Instance);
         try
         {
+            _parameterDisposables.Clear();
+            _observedParameterSources.Clear();
+            _observedParameterNames.Clear();
+
             var roots = new List<GraphEditorTreeItemViewModel>();
             if (Element.Value is { } element)
                 foreach (var obj in element.Objects)
@@ -180,9 +187,24 @@ public sealed partial class GraphEditorTabViewModel
             {
                 if (placement.TryGetReferencedScene() is { } source)
                 {
+                    // The placement retains its backing after deletion so undo can restore the track.
+                    if (placement.ParameterOverrides.Any(slot => slot.SourceSceneId.Value == source.Id.Value
+                                                                 && slot.Animation.Value is not null)
+                        && _observedParameterSources.Add(source))
+                    {
+                        source.Parameters.CollectionChangedAsObservable()
+                            .Subscribe(_ => ScheduleRefresh()).DisposeWith(_parameterDisposables);
+                    }
+
                     foreach (SceneParameter parameter in source.Parameters)
                     {
                         if (placement.FindParameterInputProperty(parameter) is not { } input) continue;
+                        if (_observedParameterNames.Add(parameter))
+                        {
+                            parameter.Name.GetObservable().Skip(1)
+                                .Subscribe(_ => ScheduleRefresh()).DisposeWith(_parameterDisposables);
+                        }
+
                         var parameterItem = GetTreeItem($"{path}/parameter:{parameter.Id.Value}", parameter.Name.Value, parent, used);
                         parameterItem.Property = input;
                         UpdatePropertyItem(parameterItem, input.IsAnimatable, used, ancestors);

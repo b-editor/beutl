@@ -1,4 +1,5 @@
-﻿using Beutl.Engine;
+﻿using System.Reactive;
+using Beutl.Engine;
 using Beutl.Serialization;
 
 namespace Beutl.ProjectSystem;
@@ -15,8 +16,13 @@ public sealed partial class SceneDrawable
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
+        if (ParameterOverrides.Count == 0)
+        {
+            context.SetValue(nameof(ParameterOverrides), Unit.Default);
+            return;
+        }
+
         if (context is not JsonSerializationContext { IsWritingToStorage: true }
-            || ParameterOverrides.Count == 0
             || TryGetReferencedScene() is not { SuppressedStorageSource: null } source)
             return;
 
@@ -27,7 +33,9 @@ public sealed partial class SceneDrawable
             .. ParameterOverrides.Where(item => item.SourceSceneId.Value != source.Id.Value
                 || source.Parameters.Any(parameter => parameter.Id.Value == item.ParameterId.Value)),
         ];
-        if (retained.Length != ParameterOverrides.Count)
+        if (retained.Length == 0)
+            context.SetValue(nameof(ParameterOverrides), Unit.Default);
+        else if (retained.Length != ParameterOverrides.Count)
             context.SetValue(nameof(ParameterOverrides), retained);
     }
 

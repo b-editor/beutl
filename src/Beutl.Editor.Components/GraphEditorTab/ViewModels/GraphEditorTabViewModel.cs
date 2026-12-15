@@ -112,6 +112,9 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
         _animationDisposables.Dispose();
         _pairDisposables.Dispose();
         _observedPairs.Clear();
+        _parameterDisposables.Dispose();
+        _observedParameterSources.Clear();
+        _observedParameterNames.Clear();
         _disposables.Dispose();
         _activeGraph?.Dispose();
         foreach (var item in _treeCache.Values) item.Dispose();

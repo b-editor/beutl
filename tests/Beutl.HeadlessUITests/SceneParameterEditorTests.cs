@@ -1,13 +1,15 @@
-﻿using Avalonia.Controls;
-using Avalonia.Headless.NUnit;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
-using Avalonia.Input.Raw;
+using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using Avalonia;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Animation;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
@@ -104,6 +106,20 @@ public sealed class SceneParameterEditorTests
             HeadlessTestHelpers.Render(3);
             var placementPanel = view.GetVisualDescendants().OfType<SceneParametersPanel>().Single();
             NumberEditor<float> inline = placementPanel.GetVisualDescendants().OfType<NumberEditor<float>>().Single();
+            var expander = placementPanel.FindControl<ToggleButton>("expandToggle")!;
+            var nestedContent = placementPanel.FindControl<Panel>("content")!;
+            var treeLine = nestedContent.GetVisualDescendants().OfType<TreeLineDecorator>().Single();
+            Assert.That(expander.IsChecked, Is.True);
+            Assert.That(treeLine.IsEffectivelyVisible, Is.True);
+            HeadlessTestHelpers.Click(expander);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !inline.IsEffectivelyVisible);
+            Assert.That(treeLine.IsEffectivelyVisible, Is.False);
+            HeadlessCapture.SaveIfRequested(view, nameof(SceneParameterEditorTests), "placement-collapsed");
+            HeadlessTestHelpers.Click(expander);
+            await HeadlessTestHelpers.WaitUntilAsync(() => inline.IsEffectivelyVisible);
+            Assert.That(treeLine.IsEffectivelyVisible, Is.True);
+            Assert.That(treeLine.Bounds.X, Is.LessThan(inline.TranslatePoint(default, nestedContent)!.Value.X));
+
             int beforeEdit = destinationEditor.HistoryManager.UndoCount;
             Assert.Multiple(() =>
             {
@@ -159,7 +175,8 @@ public sealed class SceneParameterEditorTests
             HeadlessTestHelpers.Render(3);
             var animation = edited.FindParameterInputProperty(parameter)?.GetKeyFrameAnimation() as KeyFrameAnimation<float>;
             Assert.That(animation?.KeyFrames, Has.Count.EqualTo(1));
-            var graphSelection = destinationEditor.FindToolTab<GraphEditorTabViewModel>()?.SelectedTreeItem.Value;
+            var graph = destinationEditor.FindToolTab<GraphEditorTabViewModel>()!;
+            var graphSelection = graph.SelectedTreeItem.Value;
             Assert.That(graphSelection?.Animation, Is.SameAs(animation));
             Assert.That(graphSelection?.Name.Value, Is.EqualTo("Card width"));
 
@@ -202,6 +219,8 @@ public sealed class SceneParameterEditorTests
             HeadlessTestHelpers.Render(3);
             HeadlessTestHelpers.Click(dialog.GetVisualDescendants().OfType<Button>().Single(item => Equals(item.Content, Strings.Save)));
             await HeadlessTestHelpers.WaitUntilAsync(() => parameter.Name.Value == "Headline width");
+            HeadlessTestHelpers.Settle();
+            Assert.That(graph.SelectedTreeItem.Value?.Name.Value, Is.EqualTo("Headline width"));
             Assert.That(parameter.Id.Value, Is.EqualTo(parameterId));
             Assert.That(edited.FindParameterInputProperty(parameter)?.GetKeyFrameAnimation(), Is.SameAs(animation));
 
@@ -215,8 +234,11 @@ public sealed class SceneParameterEditorTests
             Assert.That(edited.GetEffectiveParameterJson(parameter), Is.Null);
             HeadlessTestHelpers.Settle();
             Assert.That(clip.KeyFrameMarkTimes.Value, Is.Empty, "Deleting the source parameter removes the placement’s timeline marks.");
+            Assert.That(graph.Items, Is.Empty);
+            Assert.That(graph.SelectedAnimation.Value, Is.Null);
             Assert.That(sourceEditor.HistoryManager.Undo(), Is.True);
             HeadlessTestHelpers.Settle();
+            Assert.That(graph.Items.Single().Object, Is.SameAs(animation));
             Assert.That(clip.KeyFrameMarkTimes.Value, Is.Not.Empty, "Undo restores the original track marks.");
             Assert.That(source.Parameters.Single().Id.Value, Is.EqualTo(parameterId));
             Assert.That(edited.FindParameterInputProperty(source.Parameters.Single())?.GetKeyFrameAnimation(), Is.SameAs(animation));
