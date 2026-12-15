@@ -424,6 +424,12 @@
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>已设置表达式</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>已链接到“{1}”的“{0}”</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>链接到的属性不在此场景中</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>有可用的包更新。</value>
   </data>

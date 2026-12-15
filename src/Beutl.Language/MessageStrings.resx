@@ -424,6 +424,12 @@ Do you want to restart the application?</value>
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>Expression is set</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>Linked to {0} of {1}</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>Linked to a property that is not in this scene</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Package updates are available.</value>
   </data>

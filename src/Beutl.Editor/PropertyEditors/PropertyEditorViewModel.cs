@@ -47,6 +47,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     private IPropertyEditorControlHost? _propertyEditorControlHost;
     // The ExtensionProvider Accept injects; editors that build child contexts wait for it.
     private readonly ReactivePropertySlim<ExtensionProvider?> _extensionProvider = new();
+    private readonly ReactivePropertySlim<bool> _editsSeveralElements = new();
+    private readonly ReactivePropertySlim<PropertyEditorViewModel?> _linkedFrom = new();
+    private readonly string _header;
 
     protected PropertyEditorViewModel(IPropertyAdapter property)
     {
@@ -61,7 +64,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             PropertyUnit.Ratio => "×",
             _ => null
         };
-        Header = FormatHeader(property.DisplayName);
+        _header = FormatHeader(property.DisplayName);
         Description = new ReactivePropertySlim<string?>(property.Description).AddTo(Disposables);
         Type propertyType = property.PropertyType;
         HoverInfo = new ReactivePropertySlim<string?>().AddTo(Disposables);
@@ -90,13 +93,38 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             ? expr.ObserveExpression.Select(x => x != null)
             : Observable.ReturnThenNever(false);
 
+        IObservable<bool> hasLink = property is IExpressionPropertyAdapter expressionProperty
+            ? expressionProperty.ObserveExpression.Select(_ => PropertyLinks.IsLinked(property.GetEngineProperty()))
+            : Observable.ReturnThenNever(false);
+
+        HasLink = hasLink
+            .CombineLatest(_editsSeveralElements, (linked, several) => linked && !several)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(Disposables);
+
+        IObservable<bool> linkedCanEdit = _linkedFrom
+            .Select(linkedFrom => linkedFrom is null
+                ? (IObservable<bool>)Observable.Return(true)
+                : linkedFrom.CanEditProperty)
+            .Switch();
+
         CanEditProperty = _isElementEditable
             .Select(editable => editable && !property.IsReadOnly)
+            .CombineLatest(linkedCanEdit, (editable, linkedEditable) => editable && linkedEditable)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(Disposables);
+
+        HasExpression = hasExpression
+            .ToReadOnlyReactiveProperty()
+            .AddTo(Disposables);
+
+        IsLinked = HasLink.CombineLatest(_linkedFrom, (linked, linkedFrom) => linked || linkedFrom != null)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(Disposables);
 
         CanEdit = CanEditProperty
-            .CombineLatest(hasExpression, (canEdit, hasExpr) => canEdit && (!hasExpr || CanEditUnderExpression))
+            .CombineLatest(HasExpression, HasLink,
+                (canEdit, hasExpr, linked) => canEdit && (!hasExpr || (CanEditUnderExpression && !linked)))
             .ToReadOnlyReactivePropertySlim()
             .AddTo(Disposables);
 
@@ -107,10 +135,6 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         CanRemoveAnimation = _canReplaceAnimation
             .CombineLatest(hasAnimation, (canReplace, has) => canReplace && has && !property.IsReadOnly)
             .ToReadOnlyReactivePropertySlim()
-            .AddTo(Disposables);
-
-        HasExpression = hasExpression
-            .ToReadOnlyReactiveProperty()
             .AddTo(Disposables);
 
         if (property is IAnimatablePropertyAdapter animatableProperty)
@@ -178,6 +202,19 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // The editor this one shows a component of, when this one's menu unseparates them.
     internal PropertyEditorViewModel? SeparatedFrom { get; set; }
 
+    // The editor whose property's links end at this one's, when this editor takes its place in the row. The row keeps
+    // that editor's name, expression, markers and path; the value, the keyframes and the default are this one's.
+    internal PropertyEditorViewModel? LinkedFrom
+    {
+        get => _linkedFrom.Value;
+        set
+        {
+            _linkedFrom.Value = value;
+            if (value is not null)
+                Description.Value = value.Description.Value;
+        }
+    }
+
     internal virtual string? ExpressionError => (PropertyAdapter.GetEngineProperty() as IExpressionProperty)?.ExpressionError;
 
     // An expression to show the expression editor with, where what it returns is not the plain type of a property.
@@ -233,7 +270,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         }
     }
 
-    public string Header { get; }
+    public string Header => LinkedFrom?.Header ?? _header;
 
     public string FormatHeader(string displayName) => _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol})";
 
@@ -246,10 +283,15 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // Only editors that replace the whole value can edit the value below an expression.
     protected virtual bool CanEditUnderExpression => false;
 
+    // Whether the value below an expression cannot be edited, as an expression that is only a link is another
+    // property's value.
+    protected bool BlocksValueEdit => HasExpression.Value && (!CanEditUnderExpression || HasLink.Value);
+
     // Menus can replace an expression even when its result cannot be edited in place.
     public ReadOnlyReactivePropertySlim<bool> CanEditProperty { get; }
 
-    protected internal bool IsElementEditable => !IsDisposed && ElementEditability.IsEditable(_element, _scene);
+    protected internal bool IsElementEditable
+        => !IsDisposed && ElementEditability.IsEditable(_element, _scene) && (LinkedFrom?.IsElementEditable ?? true);
 
     // Replacing or removing content is how the user repairs a recovery-protected element, so those
     // edits check this instead of IsElementEditable: they stay allowed there while the content holds
@@ -257,6 +299,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     protected internal bool CanReplace(object? content)
     {
         if (IsDisposed) return false;
+        if (LinkedFrom is { IsElementEditable: false }) return false;
         if (ElementEditability.CanRepair(_element, content, _scene)
             || ElementEditability.CanRepairDroppedValue(_element, PropertyAdapter.GetEngineProperty(), _scene)) return true;
 
@@ -283,6 +326,12 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     public ReadOnlyReactivePropertySlim<bool> CanRemoveAnimation { get; }
 
     public ReadOnlyReactiveProperty<bool> HasExpression { get; }
+
+    // Whether the property is linked to another one, and this editor does not show one of several elements.
+    internal ReadOnlyReactivePropertySlim<bool> HasLink { get; }
+
+    // Whether the property is linked, or another editor takes its place in the row because its links end elsewhere.
+    public ReadOnlyReactivePropertySlim<bool> IsLinked { get; }
 
     // True while the playhead sits on a keyframe; the menu fills its keyframe icon.
     public ReactivePropertySlim<bool> IsAtKeyFrame { get; } = new();
@@ -430,6 +479,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
                 : null;
             _clock = serviceProvider.GetService<IEditorClock>();
             _mirror = serviceProvider.GetService<IPropertyEditorMirror>();
+            _editsSeveralElements.Value = _mirror != null;
             _differenceSubscription?.Dispose();
             _differenceSubscription = _mirror?.ObserveDifference(this)
                 .Subscribe(difference => _valueDifference.Value = difference);
@@ -511,7 +561,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     public void Commit(string? name = null)
     {
         if (!DefersCommit)
+        {
+            // The history drops the cached frames of the element it changed, not those of the element whose row was used.
+            LinkedFrom?.InvalidateFrameCache();
             this.GetRequiredService<HistoryManager>().Commit(name ?? CommandNames.EditProperty);
+        }
     }
 
     protected object? GetDefaultValue()
@@ -539,11 +593,14 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         _differenceSubscription = null;
         _valueDifference.Dispose();
         _mirror = null;
+        _linkedFrom.Value = null;
 
         Disposables.Dispose();
         _extensionProvider.Dispose();
         _isElementEditable.Dispose();
         _canReplaceAnimation.Dispose();
+        _linkedFrom.Dispose();
+        _editsSeveralElements.Dispose();
         IsAtKeyFrame.Dispose();
         _parentServices = null;
         _propertyEditorControlHost = null;
@@ -620,5 +677,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         {
             this.GetService<IFrameCacheInvalidator>()?.Invalidate(element.Range);
         }
+
+        LinkedFrom?.InvalidateFrameCache();
     }
 }

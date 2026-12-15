@@ -424,6 +424,12 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>İfade ayarlandı</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>"{1}" öğesinin "{0}" özelliğine bağlı</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>Bu sahnede olmayan bir özelliğe bağlı</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Paket güncellemeleri mevcut.</value>
   </data>

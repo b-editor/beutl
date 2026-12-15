@@ -33,7 +33,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
         _hasMenu = combined switch
         {
             PropertyEditor { MenuContent: not null } => true,
-            PropertyLinkSelectionRow { Editor.MenuContent: not null } => true,
+            PropertyLinkRow { Editor: PropertyEditor { MenuContent: not null } } => true,
             _ => false
         };
         if (combined is not null)

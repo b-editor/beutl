@@ -424,6 +424,12 @@
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>Выражение задано</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>Связано со свойством «{0}» элемента «{1}»</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>Связано со свойством, которого нет в этой сцене</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Доступны обновления пакетов.</value>
   </data>

@@ -424,6 +424,12 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>Đã đặt biểu thức</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>Đã liên kết với "{0}" của "{1}"</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>Đã liên kết với một thuộc tính không có trong cảnh này</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Có bản cập nhật gói.</value>
   </data>
