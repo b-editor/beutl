@@ -67,6 +67,7 @@ public sealed class ScenePlacementPropertyMenuTests
             if (HeadlessCapture.IsRequested)
             {
                 await OpenSubmenuAsync(category, entry);
+                HeadlessCapture.SaveIfRequested(entry, nameof(ScenePlacementPropertyMenuTests), "placement-parameters");
                 await OpenSubmenuAsync(entry, reset);
                 HeadlessCapture.SaveIfRequested(reset, nameof(ScenePlacementPropertyMenuTests), "placement-override");
             }
@@ -125,6 +126,7 @@ public sealed class ScenePlacementPropertyMenuTests
 
             if (HeadlessCapture.IsRequested)
             {
+                HeadlessCapture.SaveIfRequested(exposureMenu, nameof(ScenePlacementPropertyMenuTests), "source-property-menu");
                 await OpenSubmenuAsync(exposureMenu, remove);
                 HeadlessCapture.SaveIfRequested(remove, nameof(ScenePlacementPropertyMenuTests), "source-exposure");
             }
