@@ -104,6 +104,94 @@ public static class ItemValueHelper
         }
     }
 
+    // The item types that ToNumber reads.
+    private static readonly HashSet<Type> s_numberSources =
+    [
+        typeof(byte), typeof(sbyte), typeof(short), typeof(ushort), typeof(int), typeof(uint),
+        typeof(long), typeof(ulong), typeof(nint), typeof(nuint), typeof(Int128), typeof(UInt128),
+        typeof(Half), typeof(float), typeof(double), typeof(decimal), typeof(char)
+    ];
+
+    // The item types whose default receiver takes a number.
+    private static readonly HashSet<Type> s_numberTargets =
+    [
+        typeof(byte), typeof(sbyte), typeof(short), typeof(ushort), typeof(int), typeof(uint),
+        typeof(long), typeof(ulong), typeof(nint), typeof(nuint), typeof(Int128), typeof(UInt128),
+        typeof(Half), typeof(float), typeof(double), typeof(decimal), typeof(MediaTime),
+        typeof(Thickness), typeof(Vector), typeof(Point), typeof(Size), typeof(Rect),
+        typeof(PixelPoint), typeof(PixelSize), typeof(PixelRect)
+    ];
+
+    // The item types whose default receiver parses a string.
+    private static readonly HashSet<Type> s_stringTargets =
+    [
+        typeof(Thickness), typeof(Vector), typeof(Point), typeof(Size), typeof(Rect),
+        typeof(PixelPoint), typeof(PixelSize), typeof(PixelRect)
+    ];
+
+    // (source, target) pairs that a default receiver converts besides numbers and strings.
+    private static readonly HashSet<(Type Source, Type Target)> s_structConversions =
+    [
+        (typeof(Size), typeof(Vector)), (typeof(Point), typeof(Vector)),
+        (typeof(Size), typeof(Point)), (typeof(Vector), typeof(Point)),
+        (typeof(Point), typeof(Size)), (typeof(Vector), typeof(Size)),
+        (typeof(Size), typeof(Rect)),
+        (typeof(PixelSize), typeof(PixelPoint)), (typeof(PixelPoint), typeof(PixelSize)),
+        (typeof(PixelSize), typeof(PixelRect))
+    ];
+
+    /// <summary>
+    /// Whether an item value of <paramref name="valueType"/> made by <see cref="NodeMember{T}.CreateItemValue"/>
+    /// can take a value from an output of <paramref name="sourceType"/>, through <see cref="ItemValue{T}.PropagateFrom"/>,
+    /// the receivers that <see cref="RegisterDefaultReceiver{T}"/> registers, or the picture that
+    /// <see cref="GraphSnapshot"/> makes for an input that takes one. Keep it in step with them.
+    /// A conversion that succeeds for some values only, such as parsing a string, counts as possible.
+    /// </summary>
+    internal static bool CanReceive(Type valueType, Type sourceType)
+    {
+        if (MayHoldSameValue(sourceType, valueType)) return true;
+
+        // GraphSnapshot.TakesPictures: an input of a render node takes the picture an image wire makes.
+        if (typeof(RenderNode).IsAssignableFrom(valueType) && MayMakePicture(sourceType))
+            return true;
+
+        // These receivers read the boxed value.
+        if (valueType == typeof(Drawable) || valueType == typeof(ShaderGraphValue<ShaderImage>))
+            return MayHoldSameValue(sourceType, typeof(RenderNode));
+        if (valueType == typeof(Transform))
+            return MayHoldSameValue(sourceType, typeof(Matrix));
+
+        // The others match the source's item type exactly.
+        if (s_numberSources.Contains(sourceType)) return s_numberTargets.Contains(valueType);
+        if (sourceType == typeof(string)) return s_stringTargets.Contains(valueType);
+        return s_structConversions.Contains((sourceType, valueType));
+    }
+
+    /// <summary>
+    /// Whether a list input of <paramref name="itemType"/> can collect a value from an output of
+    /// <paramref name="sourceType"/>, as <see cref="GraphSnapshot"/> collects them: as they are, or as the picture an image wire makes.
+    /// </summary>
+    internal static bool CanReceiveInList(Type itemType, Type sourceType)
+        => MayHoldSameValue(sourceType, itemType)
+           || itemType.IsAssignableFrom(typeof(RenderNode)) && MayMakePicture(sourceType);
+
+    // Whether an output of `sourceType` may carry a wire whose IPictureWire.UpdatePicture makes a picture.
+    // Of the shader wires, only an image wire does; a buffer or a pass result makes none.
+    private static bool MayMakePicture(Type sourceType)
+        => MayHoldSameValue(sourceType, typeof(ShaderGraphValue<ShaderImage>));
+
+    // Whether a value held as `held` can be a `wanted` at run time, so that `GetBoxed() is wanted` may succeed.
+    private static bool MayHoldSameValue(Type held, Type wanted)
+    {
+        held = Nullable.GetUnderlyingType(held) ?? held;
+        wanted = Nullable.GetUnderlyingType(wanted) ?? wanted;
+        if (wanted.IsAssignableFrom(held) || held.IsAssignableFrom(wanted)) return true;
+
+        // A class that is not sealed can have a subclass that implements the interface.
+        return held.IsInterface && !wanted.IsSealed
+               || wanted.IsInterface && !held.IsSealed;
+    }
+
     public static void AcceptNode(this ItemValue<Drawable?> itemValue, IModifiableHierarchical hierarchical)
     {
         RenderNodeDrawable? ownedDrawable = null;

@@ -764,9 +764,10 @@ public class NestedNodePortTests
         node.Pen.Property!.SetValue(pen);
         graph.Nodes.Add(node);
         var source = new LayerInputNode { Position = { Value = (10, 0) } };
-        var output = new LayerInputNode.LayerInputPort<float>();
+        // An object output may carry a value of any type, so the drops below test where a wire lands, not its type.
+        var output = new LayerInputNode.LayerInputPort<object>();
         output.SetupProperty("Output");
-        var otherOutput = new LayerInputNode.LayerInputPort<float>();
+        var otherOutput = new LayerInputNode.LayerInputPort<object>();
         otherOutput.SetupProperty("Other output");
         source.Items.Add(output);
         source.Items.Add(otherOutput);
@@ -937,7 +938,8 @@ public class NestedNodePortTests
         member.Property!.SetValue(group);
         graph.Nodes.Add(node);
         var source = new LayerInputNode { Position = { Value = (10, 0) } };
-        var output = new LayerInputNode.LayerInputPort<float>();
+        // An object output, so that only where the wire lands decides the drop.
+        var output = new LayerInputNode.LayerInputPort<object>();
         output.SetupProperty("Output");
         source.Items.Add(output);
         graph.Nodes.Add(source);
