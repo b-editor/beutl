@@ -52,6 +52,8 @@ internal sealed class Renderer3D : IRenderer3D
     internal int RequestedSampleCount { get; private set; }
     internal Exception? LastSampleAllocationFailure { get; private set; }
     internal bool HasSkyboxTarget => _viewport?.HasSkyboxTarget == true;
+    internal int ShadowMap2DSize => _shadowManager?.ShadowMapSize2D ?? 0;
+    internal int ShadowCubeFaceSize => _shadowManager?.CubeFaceSize ?? 0;
     internal bool HasEnvironmentTarget => _viewport?.HasEnvironmentTarget == true;
     internal int EnvironmentCaptureCount => _viewport?.EnvironmentCaptureCount ?? 0;
 
@@ -135,6 +137,30 @@ internal sealed class Renderer3D : IRenderer3D
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _viewport?.EnsureSkyboxTarget();
+    }
+
+    /// <summary>
+    /// Brings the shadow maps to <paramref name="resolution"/>. Maps that <paramref name="lights"/> do not need only
+    /// shrink, because the large ones take hundreds of megabytes.
+    /// </summary>
+    internal void EnsureShadowResolution(ShadowResolution resolution, IReadOnlyList<Light3D.Resource> lights)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        bool resize2D = ShadowMap2DSize > ShadowManager.GetShadowMapSize(resolution);
+        bool resizeCube = ShadowCubeFaceSize > ShadowManager.GetCubeFaceSize(resolution);
+        foreach (Light3D.Resource light in lights)
+        {
+            if (light is { IsEnabled: true, CastsShadow: true })
+            {
+                resizeCube |= light is PointLight3D.Resource;
+                resize2D |= light is DirectionalLight3D.Resource or SpotLight3D.Resource;
+            }
+        }
+
+        if (resize2D)
+            _shadowManager?.EnsureShadowMap2DResolution(resolution);
+        if (resizeCube)
+            _shadowManager?.EnsureCubeResolution(resolution);
     }
 
     internal void EnsureEnvironmentTarget()

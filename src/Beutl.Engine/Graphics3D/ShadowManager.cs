@@ -2,6 +2,8 @@
 using Beutl.Graphics.Backend;
 using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Nodes;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Graphics3D;
 
@@ -13,6 +15,8 @@ internal sealed class ShadowManager : IDisposable
     public const int MaxShadowMaps2D = 4;
     public const int MaxShadowMapsCube = 4;
 
+    private static readonly ILogger s_logger = Log.CreateLogger<ShadowManager>();
+
     private readonly IGraphicsContext _context;
     private readonly IShaderCompiler _shaderCompiler;
 
@@ -20,10 +24,14 @@ internal sealed class ShadowManager : IDisposable
 
     // Shared by every 2D light: its matrix rides in push constants, and its map is copied out before the next clear.
     private ShadowPass? _shadowPass2D;
-    private readonly PointShadowPass[] _pointShadowPasses;
+    private PointShadowPass[] _pointShadowPasses = [];
 
     private ITextureArray? _shadowMapArray;
     private ITextureCubeArray? _shadowMapCubeArray;
+
+    // The resolution whose maps could not be made, so that it is not tried again on every frame.
+    private ShadowResolution? _failedResolution2D;
+    private ShadowResolution? _failedResolutionCube;
 
     private readonly ShadowInfo[] _shadowInfos;
     private int _activeShadowCount2D;
@@ -36,7 +44,6 @@ internal sealed class ShadowManager : IDisposable
         _context = context;
         _shaderCompiler = shaderCompiler;
 
-        _pointShadowPasses = new PointShadowPass[MaxShadowMapsCube];
         _shadowInfos = new ShadowInfo[ShadowInfoArray.MaxShadows];
     }
 
@@ -60,30 +67,124 @@ internal sealed class ShadowManager : IDisposable
     /// </summary>
     public ITextureCubeArray? ShadowMapCubeArray => _shadowMapCubeArray;
 
+    internal int ShadowMapSize2D { get; private set; }
+
+    internal int CubeFaceSize { get; private set; }
+
+    internal static int GetShadowMapSize(ShadowResolution resolution) => resolution switch
+    {
+        ShadowResolution.Low => ShadowPass.DefaultShadowMapSize / 2,
+        ShadowResolution.High => ShadowPass.DefaultShadowMapSize * 2,
+        _ => ShadowPass.DefaultShadowMapSize,
+    };
+
+    internal static int GetCubeFaceSize(ShadowResolution resolution) => resolution switch
+    {
+        ShadowResolution.Low => PointShadowPass.DefaultCubeFaceSize / 2,
+        ShadowResolution.High => PointShadowPass.DefaultCubeFaceSize * 2,
+        _ => PointShadowPass.DefaultCubeFaceSize,
+    };
+
+    internal static float SanitizeSoftness(float softness)
+        => float.IsFinite(softness) ? Math.Clamp(softness, 0f, 20f) : 1f;
+
+    // A device that cannot attach the standard size is refused before it gets here. A limit of zero or less means
+    // that the device reported none.
+    internal static int ClampToDeviceLimit(int size, int reportedLimit, int standardSize)
+        => reportedLimit <= 0 ? size : Math.Min(size, Math.Max(reportedLimit, standardSize));
+
     /// <summary>
     /// Initializes the shadow manager.
     /// </summary>
     public void Initialize()
     {
-        _shadowPass2D = new ShadowPass(_context, _shaderCompiler);
-        _shadowPass2D.Initialize(ShadowPass.DefaultShadowMapSize, ShadowPass.DefaultShadowMapSize);
+        Replace2D(ShadowPass.DefaultShadowMapSize);
+        ReplaceCube(PointShadowPass.DefaultCubeFaceSize);
+    }
 
-        for (int i = 0; i < MaxShadowMapsCube; i++)
+    /// <summary>
+    /// Brings the 2D shadow maps to <paramref name="resolution"/>, or keeps the current ones if that fails.
+    /// </summary>
+    internal void EnsureShadowMap2DResolution(ShadowResolution resolution)
+    {
+        int limit = Device3DExtentBudget.FromContext(_context).MaxAttachmentDimension;
+        int size = ClampToDeviceLimit(GetShadowMapSize(resolution), limit, ShadowPass.DefaultShadowMapSize);
+        EnsureSize(resolution, size, ShadowMapSize2D, ref _failedResolution2D, Replace2D);
+    }
+
+    /// <summary>
+    /// Brings the cube shadow maps to <paramref name="resolution"/>, or keeps the current ones if that fails.
+    /// </summary>
+    internal void EnsureCubeResolution(ShadowResolution resolution)
+    {
+        int limit = Device3DExtentBudget.FromContext(_context).ResolveCubeFaceAttachmentBudget();
+        int size = ClampToDeviceLimit(GetCubeFaceSize(resolution), limit, PointShadowPass.DefaultCubeFaceSize);
+        EnsureSize(resolution, size, CubeFaceSize, ref _failedResolutionCube, ReplaceCube);
+    }
+
+    private static void EnsureSize(
+        ShadowResolution resolution, int size, int currentSize, ref ShadowResolution? failed, Action<int> replace)
+    {
+        if (failed != resolution)
+            failed = null;
+        if (size == currentSize || failed != null)
+            return;
+
+        try
         {
-            _pointShadowPasses[i] = new PointShadowPass(_context, _shaderCompiler);
-            _pointShadowPasses[i].Initialize(PointShadowPass.DefaultCubeFaceSize, PointShadowPass.DefaultCubeFaceSize);
+            replace(size);
+        }
+        catch (Exception ex)
+        {
+            failed = resolution;
+            s_logger.LogWarning(
+                ex, "Failed to make {Size} px shadow maps. Keeping the {CurrentSize} px ones.", size, currentSize);
+        }
+    }
+
+    private void Replace2D(int size)
+    {
+        ITextureArray? maps = null;
+        ShadowPass? pass = null;
+        try
+        {
+            maps = _context.CreateTextureArray(size, size, MaxShadowMaps2D, TextureFormat.Depth32Float);
+            pass = new ShadowPass(_context, _shaderCompiler) { MapSize = size };
+            pass.Initialize(size, size);
+        }
+        catch
+        {
+            RenderNode3D.DisposeResources([pass, maps]);
+            throw;
         }
 
-        _shadowMapArray = _context.CreateTextureArray(
-            ShadowPass.DefaultShadowMapSize,
-            ShadowPass.DefaultShadowMapSize,
-            MaxShadowMaps2D,
-            TextureFormat.Depth32Float);
+        IDisposable?[] previous = [_shadowPass2D, _shadowMapArray];
+        (_shadowPass2D, _shadowMapArray, ShadowMapSize2D) = (pass, maps, size);
+        RenderNode3D.DisposeResources(previous);
+    }
 
-        _shadowMapCubeArray = _context.CreateTextureCubeArray(
-            PointShadowPass.DefaultCubeFaceSize,
-            MaxShadowMapsCube,
-            TextureFormat.Depth32Float);
+    private void ReplaceCube(int faceSize)
+    {
+        ITextureCubeArray? maps = null;
+        var passes = new PointShadowPass[MaxShadowMapsCube];
+        try
+        {
+            maps = _context.CreateTextureCubeArray(faceSize, MaxShadowMapsCube, TextureFormat.Depth32Float);
+            for (int i = 0; i < passes.Length; i++)
+            {
+                passes[i] = new PointShadowPass(_context, _shaderCompiler) { FaceSize = faceSize };
+                passes[i].Initialize(faceSize, faceSize);
+            }
+        }
+        catch
+        {
+            RenderNode3D.DisposeResources([.. passes, maps]);
+            throw;
+        }
+
+        IDisposable?[] previous = [.. _pointShadowPasses, _shadowMapCubeArray];
+        (_pointShadowPasses, _shadowMapCubeArray, CubeFaceSize) = (passes, maps, faceSize);
+        RenderNode3D.DisposeResources(previous);
     }
 
     /// <summary>
@@ -156,6 +257,7 @@ internal sealed class ShadowManager : IDisposable
             shadowInfo.Bias = light.ShadowBias;
             shadowInfo.NormalBias = light.ShadowNormalBias;
             shadowInfo.ShadowStrength = light.ShadowStrength;
+            shadowInfo.Softness = SanitizeSoftness(light.ShadowSoftness);
 
             _shadowInfos[shadowInfoIndex] = shadowInfo;
             lightToShadowIndex[lightIndex] = shadowInfoIndex;

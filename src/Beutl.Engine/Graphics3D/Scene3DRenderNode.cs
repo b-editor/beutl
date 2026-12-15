@@ -182,6 +182,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             scene.AmbientColor,
             scene.AmbientIntensity,
             scene.AntiAliasing,
+            scene.ShadowResolution,
             gizmoTarget,
             gizmoMode,
             gizmoSpace,
@@ -371,6 +372,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         Color AmbientColor,
         float AmbientIntensity,
         AntiAliasingMode AntiAliasing,
+        ShadowResolution ShadowResolution,
         Object3D.Resource? GizmoTarget,
         GizmoMode GizmoMode,
         GizmoSpace GizmoSpace,
@@ -526,6 +528,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         if (session.Intent == RenderIntent.Preview && renderer.LastSampleAllocationFailure is not null)
             session.ReportPreviewWarning(string.Format(MessageStrings.Scene3DAntiAliasingReduced, renderer.SampleCount));
 
+        renderer.EnsureShadowResolution(snapshot.ShadowResolution, snapshot.Lights);
         bool exportDepth = session.RequiresDepth;
         renderer.SurfaceDensity = density;
         renderer.Render(

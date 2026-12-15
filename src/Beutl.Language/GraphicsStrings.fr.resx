@@ -1244,6 +1244,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>Force de l'ombre</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>Douceur de l'ombre</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>Indique à quel point le bord de l'ombre est flou. 0 donne un bord net.</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>Ligne</value>
   </data>
@@ -1573,6 +1579,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>Lisse les bords des objets 3D. Plus d'échantillons donnent un rendu plus lisse mais utilisent plus de mémoire GPU et de temps.</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>Résolution de l'ombre</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>Le niveau de détail des ombres de cette scène. Des réglages plus élevés donnent des ombres plus nettes, mais utilisent plus de mémoire et de temps GPU.</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>Basse</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>Élevée</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>Désactivé</value>

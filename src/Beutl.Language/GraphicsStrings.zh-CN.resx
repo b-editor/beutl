@@ -1244,6 +1244,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>阴影强度</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>阴影柔和度</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>阴影边缘的模糊程度。0 表示锐利的边缘。</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>直线</value>
   </data>
@@ -1573,6 +1579,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>平滑 3D 对象的边缘。采样数越多，边缘越平滑，但需要更多 GPU 内存和渲染时间。</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>阴影分辨率</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>此场景中阴影的细节程度。更高的设置会使阴影更清晰，但会占用更多 GPU 内存和时间。</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>高</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>关闭</value>

@@ -109,6 +109,9 @@ void main() {
     /// <summary>The density of the surface being rendered, which decides the size of a drawable color map.</summary>
     internal float SurfaceDensity { get; set; } = 1f;
 
+    /// <summary>The size of the shadow map that initialization makes.</summary>
+    internal int MapSize { get; init; } = DefaultShadowMapSize;
+
     /// <summary>
     /// Gets the shadow depth texture.
     /// </summary>
@@ -136,8 +139,8 @@ void main() {
 
     protected override void OnInitialize(int width, int height)
     {
-        // Shadow pass uses its own fixed size
-        CreateShadowMap(DefaultShadowMapSize, DefaultShadowMapSize);
+        // Shadow pass uses its own size
+        CreateShadowMap(MapSize, MapSize);
         CompileShaders();
         CreatePipeline();
     }

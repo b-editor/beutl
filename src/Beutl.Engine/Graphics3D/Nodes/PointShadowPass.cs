@@ -158,6 +158,9 @@ void main() {
     /// <summary>The density of the surface being rendered, which decides the size of a drawable color map.</summary>
     internal float SurfaceDensity { get; set; } = 1f;
 
+    /// <summary>The size of the cube faces that initialization makes.</summary>
+    internal int FaceSize { get; init; } = DefaultCubeFaceSize;
+
     // Minimal dummy color attachment format
     private static readonly TextureFormat[] s_shadowPassFormats = [TextureFormat.R8Unorm];
 
@@ -196,7 +199,7 @@ void main() {
 
     protected override void OnInitialize(int width, int height)
     {
-        CreateShadowCubeMap(DefaultCubeFaceSize);
+        CreateShadowCubeMap(FaceSize);
         CompileShaders();
         CreatePipeline();
         CreateLightDataBuffer();

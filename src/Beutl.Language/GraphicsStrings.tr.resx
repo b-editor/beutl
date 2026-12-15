@@ -1244,6 +1244,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>Gölge gücü</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>Gölge Yumuşaklığı</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>Gölgenin kenarının ne kadar bulanık olacağını belirler. 0 keskin bir kenar verir.</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>Çizgi</value>
   </data>
@@ -1573,6 +1579,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>3B nesnelerin kenarlarını yumuşatır. Daha fazla örnek daha pürüzsüz görünür ancak daha fazla GPU belleği ve zaman kullanır.</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>Gölge Çözünürlüğü</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>Bu sahnedeki gölgelerin ayrıntı düzeyi. Daha yüksek ayarlar daha keskin gölgeler verir ancak daha fazla GPU belleği ve zamanı kullanır.</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>Düşük</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>Standart</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>Yüksek</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>Kapalı</value>

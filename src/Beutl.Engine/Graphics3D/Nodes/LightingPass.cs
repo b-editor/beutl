@@ -347,6 +347,9 @@ public sealed class LightingPass : GraphicsNode3D
         const float PI = 3.14159265359;
         const int MAX_LIGHTS = 8;
         const int MAX_SHADOWS = 8;
+        // Shadow softness counts in texels of the standard maps.
+        const float STANDARD_SHADOW_MAP_SIZE = {{ShadowPass.DefaultShadowMapSize}}.0;
+        const float STANDARD_CUBE_FACE_SIZE = {{PointShadowPass.DefaultCubeFaceSize}}.0;
         const int ROUGHNESS_LEVELS = {{EnvironmentLightingPass.RoughnessLevels}};
 
         // Light types
@@ -386,7 +389,7 @@ public sealed class LightingPass : GraphicsNode3D
             int shadowType;             // 4 bytes, offset 92
             float shadowStrength;       // 4 bytes, offset 96
             // Padding to 128 bytes (std140 alignment)
-            float _pad1;                // 4 bytes, offset 100
+            float softness;             // 4 bytes, offset 100
             float _pad2;                // 4 bytes, offset 104
             float _pad3;                // 4 bytes, offset 108
             float _pad4;                // 4 bytes, offset 112
@@ -484,6 +487,11 @@ public sealed class LightingPass : GraphicsNode3D
             return 1.0 / (constant + linear * distance + quadratic * distance * distance);
         }
 
+        vec2 shadowMapUV(ShadowInfo info, vec3 worldPos) {
+            vec4 clip = info.lightViewProjection * vec4(worldPos, 1.0);
+            return clip.xy / clip.w * 0.5;
+        }
+
         // Shadow calculation for 2D shadow maps (directional/spot lights)
         float calculateShadow2D(int shadowIdx, vec3 worldPos, vec3 N) {
             if (shadowIdx < 0 || shadowIdx >= MAX_SHADOWS) return 1.0;
@@ -492,7 +500,18 @@ public sealed class LightingPass : GraphicsNode3D
             if (info.shadowType != SHADOW_2D) return 1.0;
 
             // Normal offset bias: move sample position along normal to avoid self-shadowing
-            vec3 offsetPos = worldPos + N * info.normalBias;
+            float normalOffset = info.normalBias;
+            if (info.softness > 1.0) {
+                // A wider kernel also reads neighboring points of the same surface. Lift the receiver by the extra
+                // radius, so that they do not shadow it.
+                vec3 up = abs(N.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+                vec3 tangent = normalize(cross(up, N));
+                vec2 uv = shadowMapUV(info, worldPos);
+                float uvPerUnit = max(distance(shadowMapUV(info, worldPos + tangent), uv),
+                    distance(shadowMapUV(info, worldPos + cross(N, tangent)), uv));
+                normalOffset += (info.softness - 1.0) / STANDARD_SHADOW_MAP_SIZE / max(uvPerUnit, 1e-8);
+            }
+            vec3 offsetPos = worldPos + N * normalOffset;
 
             vec4 lightSpacePos = info.lightViewProjection * vec4(offsetPos, 1.0);
             vec3 projCoords = lightSpacePos.xyz / lightSpacePos.w;
@@ -507,16 +526,19 @@ public sealed class LightingPass : GraphicsNode3D
             float bias = info.bias;
             int layerIndex = info.shadowMapIndex;
 
-            // PCF 3x3 for soft shadows
+            // The blur radius does not depend on the resolution of the map. At softness 1 and the standard resolution
+            // this is a 3x3 kernel of neighboring texels.
             float shadow = 0.0;
-            vec2 texelSize = 1.0 / textureSize(shadowMapArray, 0).xy;
-            for (int x = -1; x <= 1; ++x) {
-                for (int y = -1; y <= 1; ++y) {
-                    float pcfDepth = texture(shadowMapArray, vec3(projCoords.xy + vec2(x, y) * texelSize, layerIndex)).r;
+            float radius = info.softness / STANDARD_SHADOW_MAP_SIZE;
+            int steps = clamp(int(ceil(radius * float(textureSize(shadowMapArray, 0).x) - 0.001)), 0, 6);
+            float spacing = radius / float(max(steps, 1));
+            for (int x = -steps; x <= steps; ++x) {
+                for (int y = -steps; y <= steps; ++y) {
+                    float pcfDepth = texture(shadowMapArray, vec3(projCoords.xy + vec2(x, y) * spacing, layerIndex)).r;
                     shadow += (currentDepth - bias > pcfDepth) ? 0.0 : 1.0;
                 }
             }
-            shadow /= 9.0;
+            shadow /= float((2 * steps + 1) * (2 * steps + 1));
 
             // Apply shadow strength (0 = no shadow effect, 1 = full shadow)
             return mix(1.0, shadow, info.shadowStrength);
@@ -531,7 +553,9 @@ public sealed class LightingPass : GraphicsNode3D
             if (info.shadowType != SHADOW_CUBE) return 1.0;
 
             // Apply normal bias: offset position along normal to reduce self-shadowing
-            vec3 offsetPos = worldPos + N * info.normalBias;
+            float extraSoftness = max(info.softness - 1.0, 0.0) * 2.0 / STANDARD_CUBE_FACE_SIZE;
+            float normalOffset = info.normalBias + extraSoftness * length(worldPos - info.lightPosition);
+            vec3 offsetPos = worldPos + N * normalOffset;
 
             vec3 fragToLight = offsetPos - info.lightPosition;
             float currentDepth = length(fragToLight);
@@ -549,19 +573,31 @@ public sealed class LightingPass : GraphicsNode3D
                 vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
             );
 
-            // Disk radius scales with distance for consistent soft shadow width
-            float diskRadius = (1.0 + (currentDepth / info.farPlane)) * 0.02;
+            // Up to softness 1 the radius is a fixed distance. Beyond it, the rest is an angle, so that it also shows
+            // far from the light.
+            float baseRadius = (1.0 + (currentDepth / info.farPlane)) * 0.02 * min(info.softness, 1.0);
+            float extraRadius = extraSoftness * currentDepth;
 
             int layerIndex = info.shadowMapIndex;
             float shadow = 0.0;
 
-            for (int i = 0; i < 20; ++i) {
-                vec3 sampleDir = fragToLight + sampleOffsetDirections[i] * diskRadius;
-                float closestDepth = texture(shadowMapCubeArray, vec4(sampleDir, layerIndex)).r;
-                closestDepth *= info.farPlane;
-                shadow += (currentDepth - bias > closestDepth) ? 0.0 : 1.0;
+            // A wide disk needs more samples to stay free of bands: the same directions, turned about the ray.
+            int sets = extraRadius > 0.0 ? 7 : 1;
+            vec3 axis = fragToLight / currentDepth;
+            for (int set = 0; set < sets; ++set) {
+                float c = cos(float(set) * 2.0 * PI / 7.0);
+                float s = sin(float(set) * 2.0 * PI / 7.0);
+                for (int i = 0; i < 20; ++i) {
+                    vec3 direction = sampleOffsetDirections[i];
+                    direction = direction * c + cross(axis, direction) * s + axis * dot(axis, direction) * (1.0 - c);
+                    float spread = sqrt((float(set * 20 + i) + 0.5) / float(sets * 20));
+                    vec3 sampleDir = fragToLight + direction * (baseRadius + extraRadius * spread);
+                    float closestDepth = texture(shadowMapCubeArray, vec4(sampleDir, layerIndex)).r;
+                    closestDepth *= info.farPlane;
+                    shadow += (currentDepth - bias > closestDepth) ? 0.0 : 1.0;
+                }
             }
-            shadow /= 20.0;
+            shadow /= float(sets * 20);
 
             return mix(1.0, shadow, info.shadowStrength);
         }

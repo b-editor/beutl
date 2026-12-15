@@ -759,15 +759,15 @@ Beutl.Utilities
   keys: Animations, BlurRadius, BokehHighlight, BokehQuality, BokehRotation, BokehShape, BokehSides, DepthOfField, Expressions, FarPlane, FieldOfView, FocusDistance, FocusMode, FocusRange, Id, IsEnabled, Name, NearPlane, Position, Target, Up
 [Beutl.Engine]Beutl.Graphics3D.Lighting:DirectionalLight3D
   unsealed
-  keys: Animations, CastsShadow, Color, Direction, Expressions, Id, Intensity, IsEnabled, Name, ShadowBias, ShadowDistance, ShadowMapSize, ShadowNormalBias, ShadowStrength
+  keys: Animations, CastsShadow, Color, Direction, Expressions, Id, Intensity, IsEnabled, Name, ShadowBias, ShadowDistance, ShadowMapSize, ShadowNormalBias, ShadowSoftness, ShadowStrength
 [Beutl.Engine]Beutl.Graphics3D.Lighting:Light3D
   abstract
 [Beutl.Engine]Beutl.Graphics3D.Lighting:PointLight3D
   unsealed
-  keys: Animations, CastsShadow, Color, ConstantAttenuation, Expressions, Id, Intensity, IsEnabled, LinearAttenuation, Name, Position, QuadraticAttenuation, Range, ShadowBias, ShadowNormalBias, ShadowStrength
+  keys: Animations, CastsShadow, Color, ConstantAttenuation, Expressions, Id, Intensity, IsEnabled, LinearAttenuation, Name, Position, QuadraticAttenuation, Range, ShadowBias, ShadowNormalBias, ShadowSoftness, ShadowStrength
 [Beutl.Engine]Beutl.Graphics3D.Lighting:SpotLight3D
   unsealed
-  keys: Animations, CastsShadow, Color, ConstantAttenuation, Direction, Expressions, Id, InnerConeAngle, Intensity, IsEnabled, LinearAttenuation, Name, OuterConeAngle, Position, QuadraticAttenuation, Range, ShadowBias, ShadowNormalBias, ShadowStrength
+  keys: Animations, CastsShadow, Color, ConstantAttenuation, Direction, Expressions, Id, InnerConeAngle, Intensity, IsEnabled, LinearAttenuation, Name, OuterConeAngle, Position, QuadraticAttenuation, Range, ShadowBias, ShadowNormalBias, ShadowSoftness, ShadowStrength
 [Beutl.Engine]Beutl.Graphics3D.Materials:BasicMaterial
   sealed
   keys: AmbientColor, Animations, DiffuseColor, DiffuseMap, Expressions, Id, IsEnabled, Name, Shininess, SpecularColor
@@ -870,7 +870,7 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics3D:Scene3D
   unsealed
-  keys: AlignmentX, AlignmentY, AmbientColor, AmbientIntensity, Animations, AntiAliasing, BackgroundColor, BlendMode, Camera, Expressions, FilterEffect, Id, IsEnabled, Lights, Name, Objects, Opacity, RenderHeight, RenderWidth, Skybox, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, AmbientColor, AmbientIntensity, Animations, AntiAliasing, BackgroundColor, BlendMode, Camera, Expressions, FilterEffect, Id, IsEnabled, Lights, Name, Objects, Opacity, RenderHeight, RenderWidth, ShadowResolution, Skybox, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:Drawable
   abstract
 [Beutl.Engine]Beutl.Graphics:DrawableDecorator
@@ -2195,6 +2195,11 @@ Beutl.Utilities
   numbers
   Shapes = 0
   Pixels = 1
+[Beutl.Engine]Beutl.Graphics3D:ShadowResolution
+  numbers
+  Low = 0
+  Standard = 1
+  High = 2
 [Beutl.Engine]Beutl.Graphics:BlendMode
   numbers
   Clear = 0

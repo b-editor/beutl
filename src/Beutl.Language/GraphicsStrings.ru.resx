@@ -1244,6 +1244,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>Сила тени</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>Мягкость теней</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>Насколько размыт край тени. 0 — резкий край.</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>Линия</value>
   </data>
@@ -1573,6 +1579,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>Сглаживает края 3D-объектов. Чем больше выборок, тем глаже, но тем больше расходуется памяти GPU и времени.</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>Разрешение теней</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>Детализация теней в этой сцене. Более высокие значения дают более чёткие тени, но требуют больше памяти GPU и времени.</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>Низкое</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>Стандартное</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>Высокое</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>Выкл.</value>

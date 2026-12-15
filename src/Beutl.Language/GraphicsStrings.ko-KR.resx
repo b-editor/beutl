@@ -1244,6 +1244,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>그림자 강도</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>그림자 부드러움</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>그림자 가장자리를 얼마나 흐리게 할지 지정합니다. 0은 선명한 가장자리를 만듭니다.</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>선</value>
   </data>
@@ -1573,6 +1579,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>3D 오브젝트의 가장자리를 부드럽게 합니다. 샘플 수를 늘리면 더 부드러워지지만 GPU 메모리와 렌더링 시간이 더 필요합니다.</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>그림자 해상도</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>이 장면의 그림자 세부 수준입니다. 높게 설정하면 그림자가 더 선명해지지만 GPU 메모리와 시간을 더 사용합니다.</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>낮음</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>표준</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>높음</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>끄기</value>

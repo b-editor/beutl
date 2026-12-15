@@ -1245,6 +1245,12 @@
   <data name="Light3D_ShadowStrength" xml:space="preserve">
     <value>Shadow Strength</value>
   </data>
+  <data name="Light3D_ShadowSoftness" xml:space="preserve">
+    <value>Shadow Softness</value>
+  </data>
+  <data name="Light3D_ShadowSoftness_Description" xml:space="preserve">
+    <value>How blurred the edge of the shadow is. 0 gives a hard edge.</value>
+  </data>
   <data name="LineSegment" xml:space="preserve">
     <value>Line</value>
   </data>
@@ -1574,6 +1580,21 @@
   </data>
   <data name="Scene3D_AntiAliasing_Description" xml:space="preserve">
     <value>Smooths the edges of 3D objects. More samples look smoother but use more GPU memory and time.</value>
+  </data>
+  <data name="Scene3D_ShadowResolution" xml:space="preserve">
+    <value>Shadow Resolution</value>
+  </data>
+  <data name="Scene3D_ShadowResolution_Description" xml:space="preserve">
+    <value>The detail of shadows in this scene. Higher settings give sharper shadows but use more GPU memory and time.</value>
+  </data>
+  <data name="ShadowResolution_Low" xml:space="preserve">
+    <value>Low</value>
+  </data>
+  <data name="ShadowResolution_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="ShadowResolution_High" xml:space="preserve">
+    <value>High</value>
   </data>
   <data name="AntiAliasingMode_Off" xml:space="preserve">
     <value>Off</value>
