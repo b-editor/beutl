@@ -494,6 +494,57 @@ public class CutDetectionTests
         return element;
     }
 
+    [Test]
+    public async Task Analyze_WithALoopedWindow_MapsTheSecondPassToSourceFrames()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-window-loop");
+        Element element = AddShots(h, Seconds(0), Seconds(6), Seconds(0));
+        ((SourceVideo)element.Objects.Single()).IsLoop.Value = true;
+        var service = new CutDetectionService(h.History, new EditorConfig(), _decoders);
+
+        CutDetectionResult result = await service.AnalyzeAsync(h.Scene, element, CancellationToken.None,
+            window: Range(3.5, 5.5));
+        IReadOnlyList<CutFrameScore> cuts = result.GetScoredCuts(0.3, Seconds(0.5));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cuts.Select(cut => cut.Time), Is.EqualTo(new[] { Seconds(4), Seconds(5) }));
+            Assert.That(cuts.Select(cut => cut.SourceFrame), Is.EqualTo(new[] { 30L, 60L }));
+        });
+    }
+
+    // A container's duration also covers its audio, so a frame count derived from it can run past the last frame.
+    [Test]
+    public async Task AnalyzeFile_WithADeclaredLengthPastTheLastFrame_EndsAtTheLastFrame()
+    {
+        _decoder.ReaderFactory = () => new CutTestReader(frameCount: 150, readableFrames: 90);
+        using var h = new SceneHistoryHarness("cut-detection-file-short-video");
+        string path = WriteVideoFile(h, "shots.testcuts");
+
+        CutDetectionResult result = await new CutAnalyzer(_decoders)
+            .AnalyzeFileAsync(path, MediaTime.Zero, null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.SourceDuration, Is.EqualTo(Seconds(3)));
+            Assert.That(result.ClipRange, Is.EqualTo(Range(0, 3)));
+            Assert.That(result.GetScoredCuts(0.3, Seconds(0.5)).Select(cut => cut.SourceFrame), Is.EqualTo(new[] { 30L, 60L }));
+        });
+    }
+
+    [Test]
+    public async Task Analyze_WithAClipPastTheLastFrame_FindsTheCutsBeforeIt()
+    {
+        _decoder.ReaderFactory = () => new CutTestReader(frameCount: 150, readableFrames: 90);
+        using var h = new SceneHistoryHarness("cut-detection-short-video");
+        Element element = AddShots(h, Seconds(0), Seconds(5), Seconds(0));
+        var service = new CutDetectionService(h.History, new EditorConfig(), _decoders);
+
+        CutDetectionResult result = await service.AnalyzeAsync(h.Scene, element, CancellationToken.None);
+
+        Assert.That(result.GetCuts(0.3, Seconds(0.5)), Is.EqualTo(new[] { Seconds(1), Seconds(2) }));
+    }
+
     private static string WriteVideoFile(SceneHistoryHarness h, string fileName)
     {
         string path = Path.Combine(h.BasePath, fileName);
@@ -551,14 +602,16 @@ public class CutDetectionTests
         private readonly CancellationTokenSource? _cancelAfterFirstFrame;
         private readonly int? _failAtFrame;
         private readonly Action<int>? _onFrameRead;
+        private readonly int _readableFrames;
         private readonly int[] _shotStarts;
         private readonly VideoStreamInfo _videoInfo;
         private readonly AudioStreamInfo _audioInfo = new("cut-test", Rational.Zero, 44100, 2);
         private bool _firstFrame = true;
 
         public CutTestReader(CancellationTokenSource? cancelAfterFirstFrame = null, int? failAtFrame = null,
-            int frameCount = 90, int[]? shotStarts = null, Action<int>? onFrameRead = null)
+            int frameCount = 90, int[]? shotStarts = null, Action<int>? onFrameRead = null, int? readableFrames = null)
         {
+            _readableFrames = readableFrames ?? frameCount;
             _cancelAfterFirstFrame = cancelAfterFirstFrame;
             _failAtFrame = failAtFrame;
             _onFrameRead = onFrameRead;
@@ -573,7 +626,7 @@ public class CutDetectionTests
 
         public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         {
-            if (frame < 0 || frame >= _videoInfo.NumFrames || frame == _failAtFrame)
+            if (frame < 0 || frame >= _readableFrames || frame == _failAtFrame)
             {
                 image = null;
                 return false;

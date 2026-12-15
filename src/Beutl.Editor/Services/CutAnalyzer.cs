@@ -43,6 +43,8 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
         cancellationToken.ThrowIfCancellationRequested();
         using MediaReader reader = Open(capture.Path, capture.Deinterlace);
         (Rational rate, long frameCount) = ReadInfo(reader);
+        // Rendering wraps a loop at the declared duration, so a loop keeps the declared frame count.
+        if (!capture.Loop) frameCount = CountReadableFrames(reader, frameCount, cancellationToken);
         return Analyze(reader, rate, frameCount, capture, cancellationToken, progress);
     }
 
@@ -53,6 +55,7 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
         VideoDeinterlaceOptions deinterlace = VideoDeinterlaceOptions.Default;
         using MediaReader reader = Open(path, deinterlace);
         (Rational rate, long frameCount) = ReadInfo(reader);
+        frameCount = CountReadableFrames(reader, frameCount, cancellationToken);
         MediaTime fileDuration = MediaTime.FromFrames(frameCount, rate);
         if (start >= fileDuration)
             throw new ArgumentOutOfRangeException(nameof(start), start, "The window starts at or after the end of the file.");
@@ -102,6 +105,32 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
             : 0;
         if (frameCount <= 0) throw new InvalidDataException(Strings.CutDetection_NoFrames);
         return (rate, frameCount);
+    }
+
+    // Some containers declare only a duration that also covers their audio, so the frame count derived from it can run
+    // past the last video frame. Only the tail is tested here; an unreadable frame before it still fails the analysis.
+    private static long CountReadableFrames(MediaReader reader, long frameCount, CancellationToken cancellationToken)
+    {
+        if (CanRead(frameCount - 1)) return frameCount;
+
+        long readable = 0;
+        long unreadable = frameCount - 1;
+        while (readable < unreadable)
+        {
+            long middle = readable + (unreadable - readable) / 2;
+            if (CanRead(middle)) readable = middle + 1;
+            else unreadable = middle;
+        }
+
+        return readable > 0 ? readable : throw new InvalidDataException(Strings.CutDetection_NoFrames);
+
+        bool CanRead(long frame)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!reader.ReadVideo((int)frame, out Ref<Bitmap>? bitmap)) return false;
+            bitmap.Dispose();
+            return true;
+        }
     }
 
     private static CutDetectionResult Analyze(MediaReader reader, Rational rate, long frameCount,
