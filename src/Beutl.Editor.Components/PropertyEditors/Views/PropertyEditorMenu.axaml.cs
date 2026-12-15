@@ -462,13 +462,13 @@ public sealed partial class PropertyEditorMenu : UserControl
         }
     }
 
-    private async void Menu_Opening(object? sender, EventArgs e)
+    private void Menu_Opening(object? sender, EventArgs e)
     {
         EnsureMenuInitialized();
         if (sender is FAMenuFlyout menu)
             RefreshMarkerItems(menu);
         RefreshLutFoldersMenu();
-        int probeVersion = ++_deinterlaceProbeVersion;
+        _deinterlaceProbeVersion++;
         if (deinterlaceStatusItem is not null)
             deinterlaceStatusItem.IsVisible = false;
         if (DataContext is not VideoSourceEditorViewModel model)
@@ -492,7 +492,16 @@ public sealed partial class PropertyEditorMenu : UserControl
         deinterlaceFieldOrderMenu!.IsEnabled = canSetOptions;
         deinterlaceMethodMenu!.IsEnabled = canSetOptions;
         deinterlaceFrameRateMenu!.IsEnabled = canSetOptions;
+    }
 
+    private async void Menu_Opened(object? sender, EventArgs e)
+    {
+        // A quick decoder probe can complete inline. Start it after IsOpen is set, not during Opening.
+        if (sender is not FAMenuFlyout { IsOpen: true } flyout
+            || DataContext is not VideoSourceEditorViewModel { HasDeinterlace: true } model)
+            return;
+
+        int probeVersion = _deinterlaceProbeVersion;
         var decoders = ExtensionGuard.FindService<DecoderRegistry>(model) ?? ControlDecoders.GetDecoders(this);
         if (decoders == null) return;
 
@@ -502,7 +511,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         if (!Enum.IsDefined(preset)) preset = ProxyPreset.Quarter;
 
         var info = await model.ProbeDeinterlaceStatusAsync(decoders, preferProxy, preset);
-        if (probeVersion != _deinterlaceProbeVersion || sender is not FAMenuFlyout { IsOpen: true } || info == null)
+        if (probeVersion != _deinterlaceProbeVersion || !flyout.IsOpen || info == null)
             return;
 
         string? status = FormatDeinterlaceStatus(info, model.SelectedDeinterlaceMode == DeinterlaceMode.Auto);

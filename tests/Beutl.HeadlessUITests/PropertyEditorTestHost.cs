@@ -96,8 +96,11 @@ internal static class PropertyEditorTestHost
         public static ServiceVisitor For(HistoryManager history, Element? element = null)
             => new((typeof(HistoryManager), history), (typeof(Element), element));
 
+        public Action<Type>? OnServiceRequested { get; init; }
+
         public object? GetService(Type type)
         {
+            OnServiceRequested?.Invoke(type);
             int index = Array.FindIndex(services, service => service.Type == type);
             if (index >= 0)
                 return services[index].Service;
