@@ -83,6 +83,7 @@ public static class AgentUiEasingPresets
         "BackEaseIn", "BackEaseOut", "BackEaseInOut",
         "ElasticEaseIn", "ElasticEaseOut", "ElasticEaseInOut",
         "BounceEaseIn", "BounceEaseOut", "BounceEaseInOut",
+        "SpringEasing",
     };
 
     public static IReadOnlyCollection<string> Names => s_names;

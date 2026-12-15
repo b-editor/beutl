@@ -394,8 +394,18 @@ internal static class NodeGraphMembers
     private static JsonNode WriteEasing(Easing easing)
     {
         JsonNode? saved = Serialize(easing);
-        return saved is JsonObject settings && settings.Any(pair => pair.Key != "$type")
-            ? settings
-            : JsonValue.Create(easing.GetType().Name);
+        if (saved is not JsonObject settings || !settings.Any(pair => pair.Key != "$type"))
+        {
+            return JsonValue.Create(easing.GetType().Name);
+        }
+
+        // A spline's saved object reads back as a spline without a discriminator. Any other
+        // parameterized easing (a spring) needs its $type, or it too would be read as a spline.
+        if (!settings.ContainsKey("$type") && easing.ParameterNames.Count > 0 && easing is not SplineEasing)
+        {
+            settings.WriteDiscriminator(easing.GetType());
+        }
+
+        return settings;
     }
 }

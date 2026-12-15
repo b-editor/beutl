@@ -45,7 +45,7 @@ public partial class GraphEditorView
     {
         if (DataContext is not GraphEditorViewModel { IsDisposed: false, IsEditing: false, CanEdit.Value: true, SelectedView.Value: { } channel }
             || _interactionPointer != null || ControlPointMoveState != null
-            || VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true) return null;
+            || VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true || SpringFlyout?.IsOpen == true) return null;
         var snapshot = new GraphEditorDragSnapshot(channel);
         return snapshot.Entries.Length >= minimum ? snapshot : null;
     }

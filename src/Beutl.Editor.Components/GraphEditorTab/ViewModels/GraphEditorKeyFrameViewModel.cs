@@ -138,6 +138,14 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
 
         ((KeyFrame)keyframe).Easing.GetObservable().Skip(1)
             .Subscribe(_ => Parent.NotifyGraphChanged()).DisposeWith(_disposables);
+        // Parameterized easings also change in place, including Undo and Redo replaying a parameter edit.
+        ((KeyFrame)keyframe).Easing.GetObservable()
+            .Select(easing => easing is Beutl.Animation.Easings.Easing parameterized
+                ? Observable.FromEventPattern(h => parameterized.Changed += h, h => parameterized.Changed -= h)
+                : Observable.Never<System.Reactive.EventPattern<object>>())
+            .Switch()
+            .Subscribe(_ => Parent.NotifyGraphChanged())
+            .DisposeWith(_disposables);
 
         CopyCommand = new AsyncReactiveCommand()
             .WithSubscribe(CopyAsync)

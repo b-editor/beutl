@@ -72,7 +72,7 @@ public partial class GraphEditorView
                 // Another gesture holds history, or the graph changed, so this one cannot preview.
                 if (session is null) { flyout.Hide(); return; }
             }
-            InvalidateVelocityPreview(model);
+            InvalidateGraphPreview(model);
             using (session.Enter())
             {
                 if (values == initialValues) Restore();
@@ -115,7 +115,7 @@ public partial class GraphEditorView
                     // Disposing cancels the session unless a confirmed change completed it.
                     using (session)
                     {
-                        InvalidateVelocityPreview(model);
+                        InvalidateGraphPreview(model);
                         bool changed = originals.Any(pair => !SameEasing(pair.Value, pair.Key.Easing.Value));
                         if (changed && flyout.IsConfirmed && DataContext == model && model.SelectedView.Value == channel)
                         {
@@ -142,7 +142,7 @@ public partial class GraphEditorView
         || first is SplineEasing a && second is SplineEasing b
             && (a.X1, a.Y1, a.X2, a.Y2) == (b.X1, b.Y1, b.X2, b.Y2);
 
-    private static void InvalidateVelocityPreview(GraphEditorViewModel model)
+    private static void InvalidateGraphPreview(GraphEditorViewModel model)
     {
         if (model.EditorContext.GetService<IBufferStatus>() is not { } buffer) return;
         Rational rate = model.Scene.GetFrameRate();

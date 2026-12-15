@@ -4224,6 +4224,12 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Vitesse de l'image clé</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>Ressort</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>Ressort…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alpha</value>
   </data>

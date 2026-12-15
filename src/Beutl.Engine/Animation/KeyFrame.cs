@@ -90,7 +90,18 @@ public partial class KeyFrame : Hierarchical
         }
         else if (easingNode is JsonObject easingObject)
         {
-            DeserializeSplineEasing(easingNode, easingObject);
+            // A parameterized easing other than the spline is written as the object a keyframe saves,
+            // with its $type and its parameters; the spline keeps its older typeless object form.
+            string? typeName = easingObject.TryGetDiscriminator(out string? discriminator) ? discriminator : null;
+            Type? objectEasingType = typeName is null ? null : TypeFormat.ToType(typeName);
+            if (objectEasingType is not null && objectEasingType != typeof(SplineEasing))
+            {
+                DeserializeParameterizedEasing(easingNode, easingObject, objectEasingType, typeName!);
+            }
+            else
+            {
+                DeserializeSplineEasing(easingNode, easingObject);
+            }
         }
         else
         {
@@ -185,6 +196,48 @@ public partial class KeyFrame : Hierarchical
         }
     }
 
+    private void DeserializeParameterizedEasing(JsonNode easingNode, JsonObject easingObject, Type easingType, string typeName)
+    {
+        Easing? easing = null;
+        bool read = false;
+        if (IsInstantiableEasingType(easingType))
+        {
+            try
+            {
+                easing = Activator.CreateInstance(easingType) as Easing;
+                read = easing is not null && easing.TryReadParameters(easingObject);
+            }
+            catch (Exception ex) when (ex is ArgumentException or MissingMethodException
+                                            or MemberAccessException or TargetInvocationException
+                                            or TypeInitializationException or NotSupportedException)
+            {
+                if (ExceptionHelpers.ContainsFatalFailure(ex))
+                {
+                    if (ex.InnerException is { } inner)
+                    {
+                        ExceptionDispatchInfo.Capture(inner).Throw();
+                    }
+
+                    throw;
+                }
+
+                read = false;
+            }
+        }
+
+        if (!read)
+        {
+            UseFallbackEasing(
+                easingNode,
+                FallbackReason.DeserializationFailed,
+                typeName,
+                "The easing object does not contain valid parameter values.");
+            return;
+        }
+
+        Easing.Value = easing!;
+    }
+
     private static bool TryReadSplineEasing(JsonObject easingObject, [NotNullWhen(true)] out SplineEasing? easing)
     {
         bool isSplineEncoding = !easingObject.TryGetPropertyValue("$type", out JsonNode? typeNode)
@@ -236,9 +289,24 @@ public partial class KeyFrame : Hierarchical
                 ["Y2"] = splineEasing.Y2,
             });
         }
+        else if (TryWriteParameterizedEasing(context))
+        {
+            // A parameterized easing is written as the object a keyframe saves, with its $type.
+            return;
+        }
         else
         {
             context.SetValue(nameof(Easing), TypeFormat.ToString(Easing.Value.GetType()));
         }
+    }
+
+    private bool TryWriteParameterizedEasing(ICoreSerializationContext context)
+    {
+        var easingObject = new JsonObject();
+        if (!Easing.Value.TrySerializeParameters(easingObject)) return false;
+
+        easingObject.WriteDiscriminator(Easing.Value.GetType());
+        context.SetValue(nameof(Easing), easingObject);
+        return true;
     }
 }

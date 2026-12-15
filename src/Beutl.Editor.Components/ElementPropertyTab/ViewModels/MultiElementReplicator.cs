@@ -112,7 +112,7 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
                 return CopyFileSource(file);
             case CoreObject obj when IsOwned(obj):
                 return exact ? CopyExactly(obj) : CopyWithNewIds(obj);
-            case SplineEasing easing:
+            case Easing easing:
                 return easing.Copy();
             case IList { IsFixedSize: false, IsReadOnly: false } list
                 when value.GetType().GetConstructor(Type.EmptyTypes) is { } constructor:
@@ -133,7 +133,10 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         switch (operation)
         {
             case UpdateSplineEasingOperation easing:
-                ReplicateEasing(easing);
+                ReplicateEasing(easing.Parent, easing.PropertyPath, easing.NewValue);
+                break;
+            case UpdateSpringEasingOperation easing:
+                ReplicateEasing(easing.Parent, easing.PropertyPath, easing.NewValue);
                 break;
             case ICollectionChangeOperation collection:
                 ReplicateCollection(operation, collection);
@@ -501,37 +504,20 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         return changed;
     }
 
-    private void ReplicateEasing(UpdateSplineEasingOperation operation)
+    private void ReplicateEasing(CoreObject? parent, string propertyPath, float newValue)
     {
-        if (operation.Parent is not { } keyFrame) return;
+        if (parent is not { } keyFrame) return;
 
-        string name = PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath);
+        string name = PropertyPathHelper.GetPropertyNameFromPath(propertyPath);
         bool? reachesOthers = null;
         var written = new List<Element>();
         foreach ((Element target, bool exact) in Targets())
         {
             if ((!exact && !(reachesOthers ??= ReachesOthers(keyFrame, null)))
-                || Find(keyFrame, target) is not KeyFrame { Easing.Value: SplineEasing easing })
+                || Find(keyFrame, target) is not KeyFrame { Easing.Value: { } easing }
+                || !easing.TrySetParameter(name, newValue))
             {
                 continue;
-            }
-
-            switch (name)
-            {
-                case nameof(SplineEasing.X1):
-                    easing.X1 = operation.NewValue;
-                    break;
-                case nameof(SplineEasing.Y1):
-                    easing.Y1 = operation.NewValue;
-                    break;
-                case nameof(SplineEasing.X2):
-                    easing.X2 = operation.NewValue;
-                    break;
-                case nameof(SplineEasing.Y2):
-                    easing.Y2 = operation.NewValue;
-                    break;
-                default:
-                    continue;
             }
 
             written.Add(target);

@@ -2927,6 +2927,21 @@
   <data name="SplineEasing" xml:space="preserve">
     <value>样条</value>
   </data>
+  <data name="SpringEasing" xml:space="preserve">
+    <value>弹簧</value>
+  </data>
+  <data name="SpringEasing_Mass" xml:space="preserve">
+    <value>质量</value>
+  </data>
+  <data name="SpringEasing_Stiffness" xml:space="preserve">
+    <value>刚度</value>
+  </data>
+  <data name="SpringEasing_Damping" xml:space="preserve">
+    <value>阻尼</value>
+  </data>
+  <data name="SpringEasing_InitialVelocity" xml:space="preserve">
+    <value>初速度</value>
+  </data>
   <data name="HoldEasing" xml:space="preserve">
     <value>保持</value>
   </data>

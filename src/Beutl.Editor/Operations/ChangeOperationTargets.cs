@@ -17,6 +17,8 @@ internal static class ChangeOperationTargets
                 return (member.NodeMember, []);
             case UpdateSplineEasingOperation easing:
                 return (easing.Parent, []);
+            case UpdateSpringEasingOperation easing:
+                return (easing.Parent, []);
             default:
                 return (null, []);
         }

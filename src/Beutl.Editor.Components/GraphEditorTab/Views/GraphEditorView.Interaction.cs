@@ -361,7 +361,7 @@ public partial class GraphEditorView
 
     private void OnGraphKeyDown(object? sender, KeyEventArgs e)
     {
-        if (VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true) return;
+        if (VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true || SpringFlyout?.IsOpen == true) return;
         if (e.Source is TextBox || DataContext is not GraphEditorViewModel { SelectedView.Value: not null }) return;
         if (_space.HandleRepeat(e)) return;
 
@@ -405,11 +405,11 @@ public partial class GraphEditorView
         Disposable.Create(() => model.Animation.Edited -= onEdited).DisposeWith(pendingEdits);
         model.Animation.KeyFrames.CollectionChangedAsObservable()
             .Subscribe(_ => edited = true).DisposeWith(pendingEdits);
-        // Spline handles can change without replacing the key's Easing property.
-        foreach (var spline in copied.Select(key => key.Easing.Value).OfType<SplineEasing>().Distinct())
+        // Parameterized easings can change in place without replacing the key's Easing property.
+        foreach (Easing easing in copied.Select(key => key.Easing.Value).OfType<Easing>().Distinct())
         {
-            spline.Changed += onEdited;
-            Disposable.Create(() => spline.Changed -= onEdited).DisposeWith(pendingEdits);
+            easing.Changed += onEdited;
+            Disposable.Create(() => easing.Changed -= onEdited).DisposeWith(pendingEdits);
         }
         // Keep the clipboard copy, but abandon deletion after any edit or navigation,
         // including edits/selections/channels that have since returned to their initial state.
@@ -475,6 +475,12 @@ public partial class GraphEditorView
         {
             if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(ShowVelocityFlyout);
             else ShowVelocityFlyout();
+            return;
+        }
+        else if (action == "Spring")
+        {
+            if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(ShowSpringFlyout);
+            else ShowSpringFlyout();
             return;
         }
         else if (action == "ScaleValues")

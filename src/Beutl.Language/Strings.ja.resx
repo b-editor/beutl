@@ -4220,6 +4220,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>キーフレーム速度</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>バネ</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>バネ…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>アルファ</value>
   </data>

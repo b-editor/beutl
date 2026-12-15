@@ -45,8 +45,27 @@ internal sealed class EasingJsonConverter : JsonConverter<Easing>
             }
         }
 
-        return obj.Deserialize(actualType, options) as Easing
-               ?? throw new JsonException($"Could not deserialize the easing type '{actualType}'.");
+        Easing easing;
+        try
+        {
+            easing = obj.Deserialize(actualType, options) as Easing
+                     ?? throw new JsonException($"Could not deserialize the easing type '{actualType}'.");
+        }
+        catch (ArgumentException ex)
+        {
+            throw new JsonException("Invalid easing parameters.", ex);
+        }
+
+        if (easing is SpringEasing spring)
+        {
+            SpringEasing.SpringState state = spring.Snapshot();
+            if (!SpringEasing.IsValid(state.Mass, state.Stiffness, state.Damping, state.InitialVelocity))
+            {
+                throw new JsonException("Spring easing parameters must be finite numbers with Mass and Stiffness greater than 0 and Damping of 0 or more.");
+            }
+        }
+
+        return easing;
     }
 
     public override void Write(Utf8JsonWriter writer, Easing value, JsonSerializerOptions options)

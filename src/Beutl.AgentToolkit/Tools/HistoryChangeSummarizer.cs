@@ -61,6 +61,10 @@ internal static class HistoryChangeSummarizer
                     changes.Add(SummarizeEasing(easing, scene));
                     break;
 
+                case UpdateSpringEasingOperation easing:
+                    changes.Add(SummarizeEasing(easing, scene));
+                    break;
+
                 default:
                     changes.Add(new HistoryChangeSummary("custom", TypeNameOf(operation)));
                     break;
@@ -144,6 +148,10 @@ internal static class HistoryChangeSummarizer
 
     private static HistoryChangeSummary SummarizeEasing(UpdateSplineEasingOperation easing, Scene? scene)
         => ValueChange("easing", easing.Parent, nameof(UpdateSplineEasingOperation), easing.PropertyPath,
+            FormatFloat(easing.OldValue), FormatFloat(easing.NewValue), scene);
+
+    private static HistoryChangeSummary SummarizeEasing(UpdateSpringEasingOperation easing, Scene? scene)
+        => ValueChange("easing", easing.Parent, nameof(UpdateSpringEasingOperation), easing.PropertyPath,
             FormatFloat(easing.OldValue), FormatFloat(easing.NewValue), scene);
 
     // fallbackTarget names the target of a change without an owning object.

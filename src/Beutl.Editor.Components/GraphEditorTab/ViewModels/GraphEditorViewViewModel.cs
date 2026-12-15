@@ -162,9 +162,36 @@ public sealed class GraphEditorViewViewModel : IDisposable
                 low = Math.Min(low, Math.Min(first, second));
                 high = Math.Max(high, Math.Max(first, second));
             }
+            else if (item.Model.Easing.Value is Beutl.Animation.Easings.SpringEasing spring)
+            {
+                AddEasingRange(spring, start, difference, ref low, ref high);
+            }
         }
         min = Math.Min(min, low);
         max = Math.Max(max, high);
+    }
+
+    // Conservative bounds cover peaks between samples. Only easings that cannot provide them are sampled.
+    private static void AddEasingRange(
+        Beutl.Animation.Easings.Easing easing, double start, double difference, ref double low, ref double high)
+    {
+        if (easing.TryGetOutputRange(out float easeMin, out float easeMax))
+        {
+            double first = start + easeMin * difference;
+            double second = start + easeMax * difference;
+            low = Math.Min(low, Math.Min(first, second));
+            high = Math.Max(high, Math.Max(first, second));
+            return;
+        }
+
+        for (int sample = 0; sample <= 128; sample++)
+        {
+            float eased = easing.Ease(sample / 128f);
+            if (!float.IsFinite(eased)) continue;
+            double value = start + eased * difference;
+            low = Math.Min(low, value);
+            high = Math.Max(high, value);
+        }
     }
 
     public void GetVerticalRange(ref double min, ref double max)
@@ -187,6 +214,10 @@ public sealed class GraphEditorViewViewModel : IDisposable
                 min = Math.Min(min, c1);
                 max = Math.Max(max, c2);
                 min = Math.Min(min, c2);
+            }
+            else if (item.Model.Easing.Value is Beutl.Animation.Easings.SpringEasing spring)
+            {
+                AddEasingRange(spring, item.StartY.Value, item.EndY.Value - item.StartY.Value, ref min, ref max);
             }
         }
     }

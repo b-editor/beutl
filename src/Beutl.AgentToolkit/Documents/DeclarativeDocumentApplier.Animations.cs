@@ -46,6 +46,45 @@ internal sealed partial class DeclarativeDocumentApplier
 
     private void ApplyKeyFrame(IKeyFrame keyFrame, JsonObject desired)
     {
+        // Read the value, easing and time before changing any of them, so a malformed member
+        // rejects the keyframe whole instead of leaving the members before it written.
+        IProperty? valueProperty = keyFrame is CoreObject keyFrameObject
+            ? keyFrameObject.Properties.FirstOrDefault(property => property.Name == nameof(KeyFrame<float>.Value))
+            : null;
+        JsonNode? valueNode = null;
+        bool hasValue = valueProperty is not null
+                        && desired.TryGetPropertyValue(nameof(KeyFrame<float>.Value), out valueNode);
+        object? pendingValue = null;
+        if (hasValue)
+        {
+            pendingValue = valueNode is null
+                ? null
+                : EnumJsonValueNormalizer.Deserialize(valueNode, valueProperty!.ValueType, CreateOptions((CoreObject)keyFrame));
+        }
+
+        Easing? pendingEasing = null;
+        if (desired.TryGetPropertyValue(nameof(KeyFrame.Easing), out JsonNode? easingNode) && easingNode is not null)
+        {
+            JsonObject current = CoreSerializer.SerializeToJsonObject(keyFrame, CreateOptions(keyFrame as CoreObject));
+            // Recovered easings retain their original JSON even while evaluating as Linear.
+            // A different serialized value is an explicit repair, including a new Linear easing.
+            if (!JsonNode.DeepEquals(current[nameof(KeyFrame.Easing)], easingNode))
+            {
+                pendingEasing = DeserializeEasing(easingNode);
+            }
+        }
+
+        MediaTime? pendingKeyTime = null;
+        if (desired.TryGetPropertyValue(nameof(KeyFrame.KeyTime), out JsonNode? keyTimeNode)
+            && keyTimeNode is not null
+            && !IsUnchangedDocumentTime(keyTimeNode, keyFrame.KeyTime.Value))
+        {
+            pendingKeyTime = (MediaTime)CoreSerializer.DeserializeFromJsonNode(
+                keyTimeNode.DeepClone(),
+                typeof(MediaTime),
+                CreateOptions(keyFrame as CoreObject))!;
+        }
+
         if (keyFrame is CoreObject coreObject)
         {
             ApplyRegisteredProperties(
@@ -54,34 +93,19 @@ internal sealed partial class DeclarativeDocumentApplier
                 new HashSet<string> { nameof(KeyFrame.KeyTime), nameof(KeyFrame.Easing), nameof(KeyFrame<float>.Value) });
         }
 
-        if (desired.TryGetPropertyValue(nameof(KeyFrame<float>.Value), out JsonNode? valueNode)
-            && keyFrame is CoreObject keyFrameObject
-            && keyFrameObject.Properties.FirstOrDefault(property => property.Name == nameof(KeyFrame<float>.Value)) is { } valueProperty)
+        if (hasValue)
         {
-            keyFrame.Value = valueNode is null
-                ? null
-                : EnumJsonValueNormalizer.Deserialize(valueNode, valueProperty.ValueType, CreateOptions(keyFrameObject));
+            keyFrame.Value = pendingValue;
         }
 
-        if (desired.TryGetPropertyValue(nameof(KeyFrame.Easing), out JsonNode? easingNode) && easingNode is not null)
+        if (pendingEasing is not null)
         {
-            JsonObject current = CoreSerializer.SerializeToJsonObject(keyFrame, CreateOptions(keyFrame as CoreObject));
-            // Recovered easings retain their original JSON even while evaluating as Linear.
-            // A different serialized value is an explicit repair, including a new Linear easing.
-            if (!JsonNode.DeepEquals(current[nameof(KeyFrame.Easing)], easingNode))
-            {
-                keyFrame.Easing.Value = DeserializeEasing(easingNode);
-            }
+            keyFrame.Easing.Value = pendingEasing;
         }
 
-        if (desired.TryGetPropertyValue(nameof(KeyFrame.KeyTime), out JsonNode? keyTimeNode)
-            && keyTimeNode is not null
-            && !IsUnchangedDocumentTime(keyTimeNode, keyFrame.KeyTime.Value))
+        if (pendingKeyTime is { } keyTime)
         {
-            keyFrame.KeyTime.Value = (MediaTime)CoreSerializer.DeserializeFromJsonNode(
-                keyTimeNode.DeepClone(),
-                typeof(MediaTime),
-                CreateOptions(keyFrame as CoreObject))!;
+            keyFrame.KeyTime.Value = keyTime;
         }
     }
 
@@ -385,16 +409,134 @@ internal sealed partial class DeclarativeDocumentApplier
 
         if (node is JsonObject obj)
         {
-            float x1 = obj.TryGetPropertyValue("X1", out JsonNode? x1Node) ? x1Node!.GetValue<float>() : 0;
-            float y1 = obj.TryGetPropertyValue("Y1", out JsonNode? y1Node) ? y1Node!.GetValue<float>() : 0;
-            float x2 = obj.TryGetPropertyValue("X2", out JsonNode? x2Node) ? x2Node!.GetValue<float>() : 1;
-            float y2 = obj.TryGetPropertyValue("Y2", out JsonNode? y2Node) ? y2Node!.GetValue<float>() : 1;
-            return new SplineEasing(x1, y1, x2, y2);
+            Type? type = null;
+            if (obj.TryGetPropertyValue("$type", out JsonNode? typeNode))
+            {
+                if (typeNode is not JsonValue typeValue || !typeValue.TryGetValue(out string? discriminator))
+                {
+                    throw RejectedEasing("Easing $type must be a type name string.");
+                }
+
+                type = ResolveEasingType(discriminator);
+                if (type is null)
+                {
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"Unknown easing type '{discriminator}'."));
+                }
+            }
+
+            if (type == typeof(SpringEasing))
+            {
+                return ReadSpringEasing(obj);
+            }
+
+            if (type is null || type == typeof(SplineEasing))
+            {
+                return ReadSplineEasing(obj);
+            }
+
+            if (Activator.CreateInstance(type) is Easing easing)
+            {
+                foreach (string name in easing.ParameterNames)
+                {
+                    if (!obj.TryGetPropertyValue(name, out JsonNode? parameter)) continue;
+                    if (!TryReadFiniteNumber(parameter, out float number) || !easing.TrySetParameter(name, number))
+                    {
+                        throw RejectedEasing($"Easing parameter '{name}' must be a finite number.");
+                    }
+                }
+
+                return easing;
+            }
+
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                $"Unknown easing type '{type}'."));
         }
 
         throw new ReconcileException(new ToolError(
             ErrorCode.ValidationRejected,
             "Easing must be a type string or spline object."));
+    }
+
+    private static SpringEasing ReadSpringEasing(JsonObject obj)
+    {
+        float mass = ReadSpringParameter(obj, nameof(SpringEasing.Mass), SpringEasing.DefaultMass);
+        float stiffness = ReadSpringParameter(obj, nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness);
+        float damping = ReadSpringParameter(obj, nameof(SpringEasing.Damping), SpringEasing.DefaultDamping);
+        float initialVelocity = ReadSpringParameter(obj, nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity);
+        if (!SpringEasing.IsValid(mass, stiffness, damping, initialVelocity))
+        {
+            throw RejectedEasing(
+                "Spring easing parameters must be finite numbers with Mass and Stiffness greater than 0 and Damping of 0 or more: "
+                + $"Mass {mass}, Stiffness {stiffness}, Damping {damping}, InitialVelocity {initialVelocity}.");
+        }
+
+        return new SpringEasing(mass, stiffness, damping, initialVelocity);
+    }
+
+    private static float ReadSpringParameter(JsonObject obj, string name, float fallback)
+    {
+        if (!obj.TryGetPropertyValue(name, out JsonNode? node)) return fallback;
+        if (!TryReadFiniteNumber(node, out float value))
+        {
+            throw RejectedEasing($"Spring easing parameter '{name}' must be a finite number.");
+        }
+
+        return value;
+    }
+
+    private static SplineEasing ReadSplineEasing(JsonObject obj)
+    {
+        float x1 = ReadSplinePoint(obj, "X1", 0);
+        float y1 = ReadSplinePoint(obj, "Y1", 0);
+        float x2 = ReadSplinePoint(obj, "X2", 1);
+        float y2 = ReadSplinePoint(obj, "Y2", 1);
+        try
+        {
+            return new SplineEasing(x1, y1, x2, y2);
+        }
+        catch (ArgumentException ex)
+        {
+            throw RejectedEasing($"Spline easing control points are invalid: {ex.Message}");
+        }
+    }
+
+    private static float ReadSplinePoint(JsonObject obj, string name, float fallback)
+    {
+        if (!obj.TryGetPropertyValue(name, out JsonNode? node)) return fallback;
+        if (!TryReadFiniteNumber(node, out float value))
+        {
+            throw RejectedEasing($"Spline easing control point '{name}' must be a finite number.");
+        }
+
+        return value;
+    }
+
+    private static ReconcileException RejectedEasing(string message)
+        => new(new ToolError(ErrorCode.ValidationRejected, message, nameof(KeyFrame.Easing)));
+
+    // A JSON node keeps the CLR type it was constructed with, so every numeric backing type is tried;
+    // text and booleans are not numbers here, whatever a lenient reader might make of them.
+    private static bool TryReadFiniteNumber(JsonNode? node, out float result)
+    {
+        result = default;
+        if (node is not JsonValue value) return false;
+        double number;
+        if (value.TryGetValue(out float asFloat)) number = asFloat;
+        else if (value.TryGetValue(out double asDouble)) number = asDouble;
+        else if (value.TryGetValue(out decimal asDecimal)) number = (double)asDecimal;
+        else if (value.TryGetValue(out int asInt)) number = asInt;
+        else if (value.TryGetValue(out long asLong)) number = asLong;
+        else if (value.TryGetValue(out System.Text.Json.JsonElement element)
+                 && element.ValueKind == System.Text.Json.JsonValueKind.Number
+                 && element.TryGetDouble(out double asElement)) number = asElement;
+        else return false;
+
+        if (!double.IsFinite(number) || number is < -float.MaxValue or > float.MaxValue) return false;
+        result = (float)number;
+        return float.IsFinite(result);
     }
 
     internal static string? ValidateEasingNode(JsonNode? node)
@@ -404,12 +546,82 @@ internal sealed partial class DeclarativeDocumentApplier
             return ResolveEasingType(typeName) is not null ? null : $"Unknown easing type '{typeName}'.";
         }
 
-        if (node is JsonObject)
+        if (node is JsonObject obj)
         {
+            Type? type = null;
+            if (obj.TryGetPropertyValue("$type", out JsonNode? typeNode))
+            {
+                if (typeNode is not JsonValue typeValue || !typeValue.TryGetValue(out string? discriminator))
+                {
+                    return "Easing $type must be a type name string.";
+                }
+
+                type = ResolveEasingType(discriminator);
+                if (type is null)
+                {
+                    return $"Unknown easing type '{discriminator}'.";
+                }
+            }
+
+            if (type == typeof(SpringEasing))
+            {
+                return ValidateSpringEasing(obj);
+            }
+
+            if (type is null || type == typeof(SplineEasing))
+            {
+                return ValidateSplineEasing(obj);
+            }
+
             return null;
         }
 
         return "Easing must be a type string or spline object.";
+    }
+
+    private static string? ValidateSpringEasing(JsonObject obj)
+    {
+        foreach (string name in new[]
+                 {
+                     nameof(SpringEasing.Mass), nameof(SpringEasing.Stiffness),
+                     nameof(SpringEasing.Damping), nameof(SpringEasing.InitialVelocity)
+                 })
+        {
+            if (obj.TryGetPropertyValue(name, out JsonNode? parameter) && !TryReadFiniteNumber(parameter, out _))
+            {
+                return $"Spring easing parameter '{name}' must be a finite number.";
+            }
+        }
+
+        float mass = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.Mass), SpringEasing.DefaultMass);
+        float stiffness = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness);
+        float damping = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.Damping), SpringEasing.DefaultDamping);
+        float initialVelocity = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity);
+        if (!SpringEasing.IsValid(mass, stiffness, damping, initialVelocity))
+        {
+            return "Spring easing parameters must be finite numbers with Mass and Stiffness greater than 0 "
+                   + $"and Damping of 0 or more: Mass {mass}, Stiffness {stiffness}, Damping {damping}, InitialVelocity {initialVelocity}.";
+        }
+
+        return null;
+    }
+
+    private static float ReadSpringParameterOrDefault(JsonObject obj, string name, float fallback)
+        => obj.TryGetPropertyValue(name, out JsonNode? node) && TryReadFiniteNumber(node, out float value)
+            ? value
+            : fallback;
+
+    private static string? ValidateSplineEasing(JsonObject obj)
+    {
+        foreach (string name in new[] { "X1", "Y1", "X2", "Y2" })
+        {
+            if (obj.TryGetPropertyValue(name, out JsonNode? point) && !TryReadFiniteNumber(point, out _))
+            {
+                return $"Spline easing control point '{name}' must be a finite number.";
+            }
+        }
+
+        return null;
     }
 
     private static Type? ResolveEasingType(string typeName)

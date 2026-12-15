@@ -4224,6 +4224,12 @@ khi bật ghi lịch sử.</value>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Vận tốc khung hình chính</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>Lò xo</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>Lò xo…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alpha</value>
   </data>

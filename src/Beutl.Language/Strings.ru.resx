@@ -4224,6 +4224,12 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Скорость ключевого кадра</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>Пружина</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>Пружина…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Альфа</value>
   </data>

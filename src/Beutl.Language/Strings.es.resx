@@ -2285,6 +2285,12 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Velocidad de fotograma clave</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>Resorte</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>Resorte…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alfa</value>
   </data>

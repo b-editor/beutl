@@ -444,6 +444,118 @@ public sealed class DeclarativeAnimationTests
     }
 
     [Test]
+    public void Spring_easing_object_applies_its_parameters()
+    {
+        Scene scene = CreateSceneWithText(out Element element, out TextBlock text);
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+        CreateOpacity(tools, element, text);
+        var animation = (KeyFrameAnimation<float>)text.Opacity.GetKeyFrameAnimation()!;
+        var first = (KeyFrame<float>)animation.KeyFrames[0];
+
+        JsonObject patch = PatchTextObject(
+            element,
+            text,
+            new JsonObject
+            {
+                ["Animations"] = new JsonObject
+                {
+                    ["Opacity"] = new JsonObject
+                    {
+                        ["KeyFrames"] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = first.Id.Value.ToString(),
+                                [nameof(KeyFrame.Easing)] = new JsonObject
+                                {
+                                    ["$type"] = "[Beutl.Engine]Beutl.Animation.Easings:SpringEasing",
+                                    ["Mass"] = 2,
+                                    ["Stiffness"] = 250,
+                                    ["Damping"] = 3,
+                                    ["InitialVelocity"] = -1.5
+                                }
+                            })
+                    }
+                }
+            });
+
+        ToolResult<ApplyEditResponse> result = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        var spring = (SpringEasing)first.Easing.Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(spring.Mass, Is.EqualTo(2f));
+            Assert.That(spring.Stiffness, Is.EqualTo(250f));
+            Assert.That(spring.Damping, Is.EqualTo(3f));
+            Assert.That(spring.InitialVelocity, Is.EqualTo(-1.5f));
+        });
+    }
+
+    [Test]
+    public void Malformed_spring_easing_is_rejected_without_partially_applying_the_keyframe()
+    {
+        Scene scene = CreateSceneWithText(out Element element, out TextBlock text);
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+        CreateOpacity(tools, element, text);
+        var animation = (KeyFrameAnimation<float>)text.Opacity.GetKeyFrameAnimation()!;
+        var first = (KeyFrame<float>)animation.KeyFrames[0];
+        Easing originalEasing = first.Easing.Value;
+
+        JsonObject patch = PatchTextObject(
+            element,
+            text,
+            new JsonObject
+            {
+                ["Animations"] = new JsonObject
+                {
+                    ["Opacity"] = new JsonObject
+                    {
+                        ["KeyFrames"] = new JsonArray(
+                            new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = first.Id.Value.ToString(),
+                                [nameof(KeyFrame<float>.Value)] = 999,
+                                [nameof(KeyFrame.Easing)] = new JsonObject
+                                {
+                                    ["$type"] = "[Beutl.Engine]Beutl.Animation.Easings:SpringEasing",
+                                    ["Mass"] = "abc"
+                                }
+                            })
+                    }
+                }
+            });
+
+        ToolResult<ApplyEditResponse> result = tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(result.Error.Message, Does.Contain("Mass"));
+            Assert.That(first.Value.Value, Is.EqualTo(0f), "the value written beside the bad easing must not land");
+            Assert.That(first.Easing.Value, Is.SameAs(originalEasing));
+        });
+    }
+
+    private static void CreateOpacity(EditTools tools, Element element, TextBlock text)
+    {
+        JsonObject createPatch = PatchTextObject(
+            element,
+            text,
+            new JsonObject
+            {
+                ["Animations"] = new JsonObject
+                {
+                    ["Opacity"] = CreateOpacityAnimationDocument()
+                }
+            });
+        ToolResult<ApplyEditResponse> result = tools.ApplyEdit(patch: createPatch, schemaVersion: SchemaVersion.Current);
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+    }
+
+    [Test]
     public void Full_desired_round_trip_preserves_serialized_easing_type_strings()
     {
         Scene scene = CreateSceneWithText(out Element element, out TextBlock text);

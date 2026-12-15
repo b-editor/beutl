@@ -2923,6 +2923,21 @@
   <data name="SplineEasing" xml:space="preserve">
     <value>スプライン</value>
   </data>
+  <data name="SpringEasing" xml:space="preserve">
+    <value>バネ</value>
+  </data>
+  <data name="SpringEasing_Mass" xml:space="preserve">
+    <value>質量</value>
+  </data>
+  <data name="SpringEasing_Stiffness" xml:space="preserve">
+    <value>ばね定数</value>
+  </data>
+  <data name="SpringEasing_Damping" xml:space="preserve">
+    <value>減衰</value>
+  </data>
+  <data name="SpringEasing_InitialVelocity" xml:space="preserve">
+    <value>初速度</value>
+  </data>
   <data name="HoldEasing" xml:space="preserve">
     <value>ホールド</value>
   </data>

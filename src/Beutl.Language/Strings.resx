@@ -4225,6 +4225,12 @@ when history recording is enabled.</value>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Keyframe velocity</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>Spring</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>Spring…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alpha</value>
   </data>

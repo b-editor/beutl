@@ -2285,6 +2285,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>关键帧速度</value>
   </data>
+  <data name="GraphSpring" xml:space="preserve">
+    <value>弹簧</value>
+  </data>
+  <data name="GraphSpringMenu" xml:space="preserve">
+    <value>弹簧…</value>
+  </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alpha</value>
   </data>

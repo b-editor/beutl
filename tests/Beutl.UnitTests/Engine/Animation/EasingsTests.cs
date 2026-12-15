@@ -87,4 +87,47 @@ public class EasingsTests
         var easing = new SplineEasing();
         Assert.Throws<ArgumentException>(() => easing.X1 = -0.1f);
     }
+
+    public sealed class DerivedSplineEasing() : SplineEasing(0.25f, 0.1f, 0.25f, 1f);
+
+    public sealed class StatefulSplineEasing(float x1, float y1, float x2, float y2)
+        : SplineEasing(x1, y1, x2, y2);
+
+    [Test]
+    public void SplineEasing_Copy_CreatesIndependentInstanceOfSubclass()
+    {
+        var source = new DerivedSplineEasing();
+
+        Easing copied = source.Copy();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(copied, Is.TypeOf<DerivedSplineEasing>());
+            Assert.That(copied, Is.Not.SameAs(source));
+            Assert.That(source.ValuesEqual(copied), Is.True);
+        });
+
+        var copy = (DerivedSplineEasing)copied;
+        copy.X1 = 0.5f;
+        copy.Y1 = 0.6f;
+        copy.X2 = 0.7f;
+        copy.Y2 = 0.8f;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(source.X1, Is.EqualTo(0.25f));
+            Assert.That(source.Y1, Is.EqualTo(0.1f));
+            Assert.That(source.X2, Is.EqualTo(0.25f));
+            Assert.That(source.Y2, Is.EqualTo(1f));
+            Assert.That(source.ValuesEqual(copy), Is.False);
+        });
+    }
+
+    [Test]
+    public void SplineEasing_Copy_ReturnsItselfWhenSubclassCannotBeConstructedWithoutArguments()
+    {
+        var source = new StatefulSplineEasing(0.25f, 0.1f, 0.25f, 1f);
+
+        Assert.That(source.Copy(), Is.SameAs(source));
+    }
 }
