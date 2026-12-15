@@ -40,7 +40,8 @@ public sealed class SceneParameterEditorTests
         var (project, source, sourceEditor) = await TestShell.OpenNewSceneAsync("scene-parameters");
         var first = new RectShape();
         var second = new RectShape();
-        AddClip(source, first).Name.Value = "Headline plate";
+        Element firstClip = AddClip(source, first);
+        firstClip.Name.Value = "Headline plate";
         Element secondClip = AddClip(source, second);
         secondClip.Name.Value = "Shadow plate";
         Assert.That(source.TryCreateParameter(first.Id.Value, first.Width.Name, "Card width", out SceneParameter? parameter), Is.True);
@@ -84,6 +85,27 @@ public sealed class SceneParameterEditorTests
             HeadlessTestHelpers.Settle();
             Assert.That(parameter.GetDefaultJson(), Is.EqualTo("120"));
             HeadlessCapture.SaveIfRequested(settings, nameof(SceneParameterEditorTests), "source-defaults");
+            Assert.That(sourcePanel.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(item =>
+                item.Text?.StartsWith(firstClip.Name.Value, StringComparison.Ordinal) == true
+                || item.Text?.StartsWith(secondClip.Name.Value, StringComparison.Ordinal) == true), Is.False);
+
+            var selection = sourceEditor.GetRequiredService<IEditorSelection>();
+            foreach (Element clipToReveal in new[] { firstClip, secondClip })
+            {
+                var (sourceMenu, _) = OpenPropertyMenu(sourcePanel);
+                var navigation = sourceMenu.Items.OfType<FAMenuFlyoutSubItem>()
+                    .Single(item => Equals(item.Text, Strings.VersionChange_OpenInElementProperty));
+                var entry = navigation.Items.OfType<FAMenuFlyoutItem>()
+                    .Single(item => ((string)item.Text!).StartsWith(clipToReveal.Name.Value, StringComparison.Ordinal));
+                await OpenSubmenuAsync(navigation, entry);
+                if (ReferenceEquals(clipToReveal, firstClip))
+                    HeadlessCapture.SaveIfRequested(entry, nameof(SceneParameterEditorTests), "source-navigation");
+                HeadlessTestHelpers.Click(entry);
+                sourceMenu.Hide();
+                await HeadlessTestHelpers.WaitUntilAsync(() => selection.SelectedObject.Value == clipToReveal);
+                Assert.That(sourceEditor.FindToolTab<ElementPropertyTabViewModel>(item => item.Element.Value == clipToReveal), Is.Not.Null);
+            }
+            Assert.That(parameter.Targets, Has.Count.EqualTo(2), "Navigation must not change connections.");
 
             Scene destination = ProjectOperations.AddScene(project, new SceneCreateOptions(
                 640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "Placement scene"));

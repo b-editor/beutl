@@ -11,6 +11,7 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 public sealed partial class PropertyEditorMenu
 {
     private FAMenuFlyoutSubItem? _parameterMenu;
+    private FAMenuFlyoutSubItem? _parameterNavigationMenu;
 
     private void RefreshParameterMenu(FAMenuFlyout menu)
     {
@@ -20,11 +21,24 @@ public sealed partial class PropertyEditorMenu
             _parameterMenu = null;
         }
 
-        if (DataContext is PropertyEditorViewModel { CanEditProperty.Value: true } editor
-            && editor.GetService<SceneParametersPanel.ParameterBinding>() is { IsSource: true, IsReadOnly: false } parameterBinding)
+        if (_parameterNavigationMenu is not null)
         {
-            _parameterMenu = parameterBinding.CreateSourceActions(this);
-            menu.Items.Add(_parameterMenu);
+            menu.Items.Remove(_parameterNavigationMenu);
+            _parameterNavigationMenu = null;
+        }
+
+        if (DataContext is PropertyEditorViewModel editor
+            && editor.GetService<SceneParametersPanel.ParameterBinding>() is { IsSource: true } parameterBinding)
+        {
+            _parameterNavigationMenu = parameterBinding.CreateSourceNavigation();
+            if (_parameterNavigationMenu is not null)
+                menu.Items.Add(_parameterNavigationMenu);
+
+            if (editor.CanEditProperty.Value && !parameterBinding.IsReadOnly)
+            {
+                _parameterMenu = parameterBinding.CreateSourceActions(this);
+                menu.Items.Add(_parameterMenu);
+            }
             return;
         }
 

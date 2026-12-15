@@ -167,11 +167,6 @@ public sealed partial class SceneParametersPanel : UserControl
                 }
             }
             row.Children.Add(input ?? new TextBlock { Text = parameter.Name.Value });
-            if (_placement is null)
-            {
-                foreach (var (_, label) in SourceTargets(scene, parameter))
-                    row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(8, 0, 8, 4) });
-            }
             rowsPanel.Children.Add(row);
         }
     }
@@ -226,6 +221,45 @@ public sealed partial class SceneParametersPanel : UserControl
                 panel.QueueRefresh();
             }
             return true;
+        }
+
+        public FAMenuFlyoutSubItem? CreateSourceNavigation()
+        {
+            if (services.GetService<ISceneLocator>() is not { } locator) return null;
+
+            var submenu = new FAMenuFlyoutSubItem { Text = Strings.VersionChange_OpenInElementProperty };
+            foreach (var (target, label) in SourceTargets(scene, parameter))
+            {
+                if (LocateTarget(target) is null) continue;
+
+                var item = new FAMenuFlyoutItem { Text = label };
+                item.Click += (_, _) =>
+                {
+                    if (LocateTarget(target) is { } location)
+                        locator.Locate(location, SceneLocateOptions.RevealProperties);
+                };
+                submenu.Items.Add(item);
+            }
+
+            return submenu.Items.Count > 0 ? submenu : null;
+        }
+
+        private SceneLocation? LocateTarget(SceneParameterTarget target)
+        {
+            if (!ReferenceEquals(panel._getScene?.Invoke(), scene) || !scene.Parameters.Contains(parameter)
+                || !parameter.Targets.Contains(target)
+                || scene.ResolveParameterTarget(target.ObjectId.Value, target.PropertyName.Value) is not { } property
+                || property.GetOwnerObject() is not EngineObject owner
+                || owner.FindHierarchicalParent<Element>() is not { } element)
+                return null;
+
+            return new SceneLocation
+            {
+                Scene = scene,
+                Element = element,
+                PropertyOwner = owner,
+                PropertyName = property.Name,
+            };
         }
 
         public FAMenuFlyoutSubItem CreateSourceActions(Control anchor)
