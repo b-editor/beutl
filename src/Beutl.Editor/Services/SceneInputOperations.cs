@@ -333,15 +333,18 @@ internal static class SceneInputOperations
     private static void SetReference<T>(IProperty property, Guid objectId, string propertyName)
         => ((IExpressionProperty<T>)property).Expression = new ReferenceExpression<T>(objectId, propertyName);
 
-    private static string CreateName(Scene scene, IReadOnlyList<IProperty> properties)
+    // The name of the row that shows properties: the joined one's own, or the property's.
+    public static string GetRowName(IReadOnlyList<IProperty> properties)
     {
         string? combinedName = properties.Count > 1
             ? properties[0].GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault()?.GetName()
             : null;
-        string propertyName = string.IsNullOrEmpty(combinedName)
-            ? Property.GetLocalizedName(properties[0])
-            : combinedName;
+        return string.IsNullOrEmpty(combinedName) ? Property.GetLocalizedName(properties[0]) : combinedName;
+    }
 
+    private static string CreateName(Scene scene, IReadOnlyList<IProperty> properties)
+    {
+        string propertyName = GetRowName(properties);
         string name = propertyName;
         if ((properties[0].GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
             is { } element

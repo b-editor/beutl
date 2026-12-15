@@ -10,7 +10,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
@@ -168,8 +167,7 @@ public sealed partial class PropertyEditorMenu
         _markerItems.Clear();
         PropertyEditorViewModel? model = DataContext is PropertyEditorViewModel dataModel ? RowEditor(dataModel) : null;
         Element? element = model is not null ? MarkedElement(model) : null;
-        bool available = element is not null && MarkedProperties(model!).Length > 0
-            && model!.GetService<ISceneInputCommands>() is null;
+        bool available = element is not null && MarkedProperties(model!).Length > 0;
         markerSeparator.IsVisible = available;
         addMarkerItem.IsVisible = available;
         if (!available) return;

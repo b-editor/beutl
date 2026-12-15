@@ -1,14 +1,10 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Beutl.Api.Services;
-using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
-using Beutl.Editor.Services;
-using Beutl.Engine;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
-using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
@@ -96,21 +92,8 @@ internal sealed class PropertyLinkRow : Panel
             return;
         }
 
-        List<IPropertyAdapter> adapters = [.. properties.Select(property => PropertyAdapterFactory.CreateAdapter(property, owner))];
-        var contexts = new List<IPropertyEditorContext>();
-        if (_viewModel.GetService<ExtensionProvider>() is { } extensionProvider)
-            CoreObjectPropertyEditorBuilder.CreateContexts(adapters, extensionProvider, contexts.Add);
-        else
-            PropertyEditorResolver.CreateContexts(adapters, [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);
-
-        if (contexts is [PropertyEditorViewModel linked])
-        {
+        if (CoreObjectPropertyEditorBuilder.CreateRow(properties, owner, _viewModel.GetService<ExtensionProvider>()) is { } linked)
             ShowLinkedEditor(linked, owner);
-            return;
-        }
-
-        foreach (IPropertyEditorContext context in contexts)
-            context.Dispose();
     }
 
     private void ShowLinkedEditor(PropertyEditorViewModel linked, CoreObject owner)

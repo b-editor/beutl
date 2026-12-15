@@ -324,7 +324,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // The name the host gives the row in place of the property's.
     internal string? RowName { get; set; }
 
-    public string Header => LinkedFrom?.Header ?? RowName ?? _header;
+    public string Header => LinkedFrom?.Header ?? (RowName is { } name ? FormatHeader(name) : _header);
 
     public string FormatHeader(string displayName) => _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol})";
 

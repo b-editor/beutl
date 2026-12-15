@@ -1,8 +1,5 @@
-﻿using System.Collections;
-using System.ComponentModel;
-using Beutl.Editor;
+﻿using System.ComponentModel;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
@@ -10,17 +7,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 
+// A property that follows an input, or the ones that one row joins.
 internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly SceneInputConnectionsViewModel _connections;
     private readonly IEditorContext _editorContext;
     private readonly Scene _scene;
     private readonly IReadOnlyList<IProperty> _properties;
-    private readonly IProperty _property;
     private readonly CoreObject? _owner;
     private readonly Element? _element;
-    private readonly IDisposable? _editabilitySubscription;
-    private bool _canUnlink;
+    private readonly IDisposable? _editability;
 
     public SceneInputConnectionViewModel(
         SceneInputConnectionsViewModel connections,
@@ -32,42 +28,29 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
         _editorContext = editorContext;
         _scene = scene;
         _properties = properties;
-        _property = properties[0];
-        _owner = _property.GetOwnerObject();
+        _owner = properties[0].GetOwnerObject();
         _element = (_owner as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true);
 
-        PropertyName = FormatRowName(properties);
-        string label = _element is null
-            ? string.Empty
-            : ToolTabHeaderHelper.ElementLabel(_element.Name.Value, _element);
-        ElementLabel = string.IsNullOrWhiteSpace(label) ? Strings.Element : label;
-        Path = BuildPath(_property, _element);
-        Detail = string.IsNullOrEmpty(Path) ? ElementLabel : $"{ElementLabel} · {Path}";
-        _canUnlink = _element is null || ElementEditability.IsEditable(_element, _scene);
-        if (_element is not null)
-            _editabilitySubscription = ElementEditability.Observe(_element, _scene).Subscribe(OnEditabilityChanged);
+        ElementLabel = _element is null ? Strings.Element : GetElementLabel(_element);
+        PropertyPath = string.Join(" › ", [.. GetOwnerNames(), SceneInputOperations.GetRowName(properties)]);
+        CanUnlink = true;
+        _editability = _element is null ? null : ElementEditability.Observe(_element, scene).Subscribe(SetCanUnlink);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public string PropertyName { get; }
-
     public string ElementLabel { get; }
 
-    public string Path { get; }
+    // The way from the element's object to the property, such as "Fill › Color".
+    public string PropertyPath { get; }
 
-    public string Detail { get; }
+    public bool CanUnlink { get; private set; }
 
-    public bool CanUnlink => _canUnlink;
-
-    private void OnEditabilityChanged(bool editable)
+    public static string GetElementLabel(Element element)
     {
-        if (_canUnlink == editable) return;
-        _canUnlink = editable;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanUnlink)));
+        string label = ToolTabHeaderHelper.ElementLabel(element.Name.Value, element);
+        return string.IsNullOrWhiteSpace(label) ? Strings.Element : label;
     }
-
-    public void Dispose() => _editabilitySubscription?.Dispose();
 
     public void Reveal()
     {
@@ -77,7 +60,7 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
                 Scene = _scene,
                 Element = _element,
                 PropertyOwner = _owner,
-                PropertyName = _property.Name,
+                PropertyName = _properties[0].Name,
             },
             SceneLocateOptions.RevealProperties);
     }
@@ -92,78 +75,40 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
         _connections.Reload();
     }
 
-    private static string FormatRowName(IReadOnlyList<IProperty> properties)
+    private void SetCanUnlink(bool value)
     {
-        IProperty first = properties[0];
-        string? combinedName = properties.Count > 1
-            ? first.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault()?.GetName()
-            : null;
-        string name = string.IsNullOrEmpty(combinedName) ? Property.GetLocalizedName(first) : combinedName;
-        string? unitSymbol = first.GetAttributes()?.OfType<UnitAttribute>().FirstOrDefault()?.Unit switch
-        {
-            PropertyUnit.Percent => "%",
-            PropertyUnit.Degrees => "°",
-            PropertyUnit.Ratio => "×",
-            _ => null,
-        };
-        return unitSymbol is null ? name : $"{name} ({unitSymbol})";
+        if (CanUnlink == value) return;
+
+        CanUnlink = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanUnlink)));
     }
 
-    private static string BuildPath(IProperty property, Element? element)
+    // The objects between the element's own object, which the element's label stands for, and the property.
+    private List<string> GetOwnerNames()
     {
-        if (property.GetOwnerObject() is not CoreObject owner || element is null)
-            return string.Empty;
-
-        var parts = new List<string>();
-        CoreObject current = owner;
-        while (current is not null && !ReferenceEquals(current, element))
+        var names = new List<string>();
+        for (CoreObject? current = _owner;
+             current is IHierarchical { HierarchicalParent: CoreObject parent } && parent is not Element;
+             current = parent)
         {
-            if (current is not IHierarchical hierarchical
-                || hierarchical.HierarchicalParent is not CoreObject parent)
-            {
-                break;
-            }
-
-            if (ReferenceEquals(parent, element))
-                break;
-
-            parts.Add(DescribeChild(parent, current));
-            current = parent;
+            names.Insert(0, GetChildName(parent, current));
         }
 
-        parts.Reverse();
-        return string.Join(" › ", parts);
+        return names;
     }
 
-    private static string DescribeChild(CoreObject parent, CoreObject child)
+    // The property that holds child as its value names it. An item of a list goes by its own name or its type's.
+    private static string GetChildName(CoreObject parent, CoreObject child)
     {
-        foreach (IProperty property in parent.Properties)
-        {
-            if (property is IExpressionProperty { IsReference: true }) continue;
-            object? value = property.Value;
-            if (property is IListProperty)
-            {
-                if (value is IEnumerable items)
-                {
-                    foreach (object? item in items)
-                    {
-                        if (ReferenceEquals(item, child))
-                            return ObjectLabel(child);
-                    }
-                }
-            }
-            else if (ReferenceEquals(value, child))
-            {
-                return Property.GetLocalizedName(property);
-            }
-        }
+        IProperty? holder = parent.Properties.FirstOrDefault(property
+            => property is not IListProperty
+               && property is not IExpressionProperty { IsReference: true }
+               && ReferenceEquals(property.Value, child));
+        if (holder is not null) return Property.GetLocalizedName(holder);
 
-        return ObjectLabel(child);
+        string? name = child.Name.Value;
+        return string.IsNullOrWhiteSpace(name) ? TypeDisplayHelpers.GetLocalizedName(child.GetType()) : name;
     }
 
-    private static string ObjectLabel(CoreObject obj)
-    {
-        string? name = obj.Name.Value;
-        return string.IsNullOrWhiteSpace(name) ? TypeDisplayHelpers.GetLocalizedName(obj.GetType()) : name;
-    }
+    public void Dispose() => _editability?.Dispose();
 }

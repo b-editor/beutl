@@ -44,6 +44,24 @@ internal static class CoreObjectPropertyEditorBuilder
             add, extensionProvider.Notifications);
     }
 
+    // The one editor that takes all of these properties of owner, or null when none does.
+    public static PropertyEditorViewModel? CreateRow(
+        IEnumerable<IProperty> properties, CoreObject owner, ExtensionProvider? extensionProvider)
+    {
+        List<IPropertyAdapter> adapters = [.. properties.Select(property => PropertyAdapterFactory.CreateAdapter(property, owner))];
+        var contexts = new List<IPropertyEditorContext>();
+        if (extensionProvider is not null)
+            CreateContexts(adapters, extensionProvider, contexts.Add);
+        else
+            PropertyEditorResolver.CreateContexts(adapters, [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);
+
+        if (contexts is [PropertyEditorViewModel row]) return row;
+
+        foreach (IPropertyEditorContext context in contexts)
+            context.Dispose();
+        return null;
+    }
+
     // Replaces the members of each named display group with one group context at the first member's place.
     public static void GroupByDisplayGroupName(List<IPropertyEditorContext?> items)
     {

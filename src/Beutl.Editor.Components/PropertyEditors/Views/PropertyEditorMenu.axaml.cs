@@ -796,7 +796,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
         PropertyEditorViewModel? own = model is not null ? RowEditor(model) : null;
         IReadOnlyList<IProperty> ownProperties = own?.EngineProperties ?? [];
-        bool isSceneInput = own?.GetService<ISceneInputCommands>() is not null;
+        bool isSceneInput = SceneInputCommandsOf(own) is not null;
         bool followsInput = own is not null && ownProperties.Count > 0
             && (SceneInputOperations.FindFollowed(ownProperties) is not null
                 || ownProperties.All(property => property is IExpressionProperty
@@ -1096,46 +1096,42 @@ public sealed partial class PropertyEditorMenu : UserControl
             viewModel.UnlinkFromSceneInput();
     }
 
+    // The commands of the input whose value the row edits, or null for the row of any other property.
+    private static ISceneInputCommands? SceneInputCommandsOf(PropertyEditorViewModel? own)
+        => own is { IsDisposed: false } ? own.GetService<ISceneInputCommands>() : null;
+
+    private ISceneInputCommands? SceneInputCommands
+        => DataContext is PropertyEditorViewModel model ? SceneInputCommandsOf(RowEditor(model)) : null;
+
     private void ShowConnectedProperties_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PropertyEditorViewModel model) return;
-        PropertyEditorViewModel own = RowEditor(model);
-        if (own is not { IsDisposed: false } || own.GetService<ISceneInputCommands>() is not { } commands) return;
+        // The menu closes on the click, and the popup opens over the row once it has.
+        if (SceneInputCommands is { } commands)
+            Dispatcher.UIThread.Post(() => ShowConnectedProperties(commands), DispatcherPriority.Loaded);
+    }
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (own.IsDisposed || !this.IsAttachedToVisualTree()) return;
+    private void ShowConnectedProperties(ISceneInputCommands commands)
+    {
+        if (!this.IsAttachedToVisualTree()) return;
 
-            var connections = commands.CreateConnections();
-            var view = new SceneInputConnectionsView { DataContext = connections };
-            var flyout = new Flyout { Content = view, Placement = PlacementMode.BottomEdgeAlignedRight };
-            flyout.Closed += (_, _) => connections.Dispose();
-            flyout.ShowAt(menuButton);
-        }, DispatcherPriority.Loaded);
+        SceneInputConnectionsViewModel connections = commands.CreateConnections();
+        var view = new SceneInputConnectionsView { DataContext = connections };
+        var flyout = new Flyout { Content = view, Placement = PlacementMode.BottomEdgeAlignedRight };
+        view.Revealing += (_, _) => flyout.Hide();
+        flyout.Closed += (_, _) => connections.Dispose();
+        flyout.ShowAt(menuButton);
     }
 
     private void RenameSceneInput_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PropertyEditorViewModel model) return;
-        PropertyEditorViewModel own = RowEditor(model);
-        if (own is not { IsDisposed: false } || own.GetService<ISceneInputCommands>() is not { } commands) return;
+        if (SceneInputCommands is not { } commands) return;
 
         var flyout = new RenameFlyout { Text = commands.Name };
-        flyout.Confirmed += (_, text) =>
-        {
-            if (!own.IsDisposed)
-                commands.Rename(text);
-        };
+        flyout.Confirmed += (_, text) => commands.Rename(text);
         flyout.ShowAt(menuButton);
     }
 
-    private void DeleteSceneInput_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not PropertyEditorViewModel model) return;
-        PropertyEditorViewModel own = RowEditor(model);
-        if (own is { IsDisposed: false } && own.GetService<ISceneInputCommands>() is { } commands)
-            commands.Delete();
-    }
+    private void DeleteSceneInput_Click(object? sender, RoutedEventArgs e) => SceneInputCommands?.Delete();
 
     private void RemoveExpression_Click(object? sender, RoutedEventArgs e)
     {

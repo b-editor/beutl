@@ -36,7 +36,8 @@ internal sealed partial class SceneInputItemView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SceneInputItemViewModel.Editor))
+        // A null name stands for every property.
+        if (e.PropertyName is null or nameof(SceneInputItemViewModel.Editor))
             RebuildEditor();
     }
 
