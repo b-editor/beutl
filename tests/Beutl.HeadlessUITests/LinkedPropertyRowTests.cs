@@ -32,9 +32,9 @@ using FluentAvalonia.UI.Controls;
 using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
+using static Beutl.HeadlessUITests.PropertyLinkTestSupport;
 using AColor = Avalonia.Media.Color;
 using FluentIcon = FluentIcons.Avalonia.Fluent.FluentIcon;
-using static Beutl.HeadlessUITests.PropertyLinkTestSupport;
 
 namespace Beutl.HeadlessUITests;
 
