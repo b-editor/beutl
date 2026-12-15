@@ -1,7 +1,7 @@
-﻿using Beutl.Agents;
+﻿using System.Text.Json;
+using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.RemoteControl;
-using System.Text.Json;
 
 namespace Beutl.Services;
 
@@ -105,6 +105,9 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "toolCallId and surfaceId are required.");
         bool hasOption = !string.IsNullOrWhiteSpace(parameters.OptionId);
         bool hasFormValues = parameters.FormValues is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined };
+        if (hasFormValues && parameters.FormValues!.Value.ValueKind != JsonValueKind.Object)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "formValues is an object keyed by field ID.");
         bool hasForm = hasFormValues || parameters.FormSkipped;
         bool hasState = hasOption || hasForm;
         if (hasOption && hasForm)
@@ -142,7 +145,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
                 if (editor is null)
                     throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen,
                         "The project has no open editor on the desktop to show the link in.");
-                if (!await host.TryOpenMarkdownLinkAsync(editor, file, link, cancellationToken).ConfigureAwait(false))
+                if (!await host.TryOpenMarkdownLinkAsync(editor, file, link, cancellationToken))
                     throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                         "The link could not be opened on the desktop.");
             }
@@ -151,7 +154,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
                 try
                 {
                     await AgentThreadRemoteControl.SendAsync(host, file, thread, FindProvider(host, thread.ProviderId),
-                        parameters.Prompt!, editor, cancellationToken).ConfigureAwait(false);
+                        parameters.Prompt!, editor, cancellationToken);
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -162,7 +165,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
             {
                 await AgentThreadRemoteControl.RespondSurfaceAsync(host, file, thread.Id, surfaceTurnId, parameters.ToolCallId,
                     parameters.SurfaceId, hasOption ? parameters.OptionId : null,
-                    hasFormValues ? parameters.FormValues : null, parameters.FormSkipped, cancellationToken).ConfigureAwait(false);
+                    hasFormValues ? parameters.FormValues : null, parameters.FormSkipped, cancellationToken);
             }
             return null;
         }, cancellationToken).ConfigureAwait(false);

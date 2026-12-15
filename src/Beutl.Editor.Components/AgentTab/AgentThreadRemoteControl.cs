@@ -1,5 +1,5 @@
-﻿using Avalonia.Threading;
-using System.Text.Json;
+﻿using System.Text.Json;
+using Avalonia.Threading;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 
@@ -74,6 +74,7 @@ internal static class AgentThreadRemoteControl
             FormValues = formSkipped ? null : formValues,
             FormSkipped = formSkipped
         };
+        host.ThreadSessions.ForProject(projectPath).Find(threadId)?.ApplySurfaceState(entry);
         return host.Runtime.RecordUiSurfaceStateAsync(projectPath, entry, cancellationToken);
     }
 }

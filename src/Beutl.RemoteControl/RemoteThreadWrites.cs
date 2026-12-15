@@ -9,6 +9,8 @@ namespace Beutl.RemoteControl;
 public static class RemoteThreadWriteMethods
 {
     public const string Capability = "threads.write";
+    // Card responses extend threads.write and need their own capability so a phone can tell an older desktop apart.
+    public const string SurfaceCapability = "threads.surface";
 
     // Request: none; result: RemoteAgentProviders.
     public const string Providers = "agents/providers";

@@ -146,6 +146,9 @@ internal sealed partial class AgentThreadController : AgentBindable
             FormSkipped = result.Skipped
         }, cancellationToken);
 
+    // Applies a card response recorded by a phone to the open thread, so its cards show the choice or answers now.
+    public void ApplySurfaceState(AgentUiSurfaceStateChanged entry) => _transcript.ApplyEntry(entry);
+
     private async Task RecordSurfaceStateAsync(AgentUiSurfaceStateChanged entry, CancellationToken cancellationToken)
     {
         try

@@ -364,7 +364,8 @@ so compaction can move its position undetected.
 
 Starting threads and turns, answering an agent's permission requests and questions, and stopping turns. What the
 phone does here goes through the same thread sessions as the desktop's Agent tab, so the results reach the phone as
-`threads/event`s of the threads it subscribed to (the `threads` capability).
+`threads/event`s of the threads it subscribed to (the `threads` capability). A desktop that also advertises
+`threads.surface` answers Generative UI cards with `threads/respondSurface`; older desktops reject it.
 
 | Method | Direction | Parameters | Result |
 |---|---|---|---|
@@ -374,7 +375,7 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
 | `threads/respondPermission` | client → host | `RemotePermissionResponseParams` | none |
 | `threads/answerQuestion` | client → host | `RemoteQuestionAnswerParams` | none |
 | `threads/cancelTurn` | client → host | `RemoteThreadParams` | none |
-| `threads/respondSurface` | client → host | `RemoteSurfaceResponseParams` | none |
+| `threads/respondSurface` | client → host | `RemoteSurfaceResponseParams` | none (needs `threads.surface`) |
 
 - **Providers:** `agents/providers` lists the providers set up on the host as its Agent tab offers them, whether each
   one's CLI was found, and their models as the provider last reported them (the built-in ones before that), with the

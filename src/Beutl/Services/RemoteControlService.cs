@@ -98,7 +98,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
                         (_, parameters, cancellationToken) => ThreadActions.AnswerQuestionAsync(parameters, cancellationToken));
                     Methods.Add<RemoteThreadParams, object?>(write, RemoteThreadWriteMethods.CancelTurn,
                         (_, parameters, cancellationToken) => ThreadActions.CancelTurnAsync(parameters, cancellationToken));
-                    Methods.Add<RemoteSurfaceResponseParams, object?>(write, RemoteThreadWriteMethods.RespondSurface,
+                    Methods.Add<RemoteSurfaceResponseParams, object?>(RemoteThreadWriteMethods.SurfaceCapability,
+                        RemoteThreadWriteMethods.RespondSurface,
                         (_, parameters, cancellationToken) => ThreadActions.RespondSurfaceAsync(parameters, cancellationToken));
                 }
             }
