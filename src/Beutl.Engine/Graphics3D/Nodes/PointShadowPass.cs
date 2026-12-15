@@ -158,6 +158,9 @@ void main() {
     /// <summary>The density of the surface being rendered, which decides the size of a drawable color map.</summary>
     internal float SurfaceDensity { get; set; } = 1f;
 
+    /// <summary>The size of the cube faces that initialization makes.</summary>
+    internal int FaceSize { get; init; } = DefaultCubeFaceSize;
+
     // Minimal dummy color attachment format
     private static readonly TextureFormat[] s_shadowPassFormats = [TextureFormat.R8Unorm];
 
@@ -196,15 +199,7 @@ void main() {
 
     protected override void OnInitialize(int width, int height)
     {
-        ShadowMapAllocation allocation = PrepareShadowMap(DefaultCubeFaceSize);
-        try
-        {
-            CommitShadowMap(allocation);
-        }
-        finally
-        {
-            allocation.Dispose();
-        }
+        CreateShadowCubeMap(FaceSize);
         CompileShaders();
         CreatePipeline();
         CreateLightDataBuffer();
@@ -223,126 +218,42 @@ void main() {
     /// </exception>
     public void ResizeShadowMap(int faceSize)
     {
-        ShadowMapAllocation allocation = PrepareShadowMap(faceSize);
-        try
-        {
-            CommitShadowMap(allocation);
-        }
-        finally
-        {
-            allocation.Dispose();
-        }
+        CreateShadowCubeMap(faceSize);
     }
 
-    /// <summary>All six faces of a cube shadow map, created before the current faces are replaced.</summary>
-    internal sealed class ShadowMapAllocation : IDisposable
-    {
-        private bool _disposed;
-        private bool _transferred;
-
-        internal ShadowMapAllocation(
-            IRenderPass3D renderPass,
-            bool createdRenderPass,
-            ITexture2D?[] dummyTextures,
-            ITexture2D?[] depthTextures,
-            IFramebuffer3D?[] framebuffers)
-        {
-            RenderPass = renderPass;
-            CreatedRenderPass = createdRenderPass;
-            DummyTextures = dummyTextures;
-            DepthTextures = depthTextures;
-            Framebuffers = framebuffers;
-        }
-
-        internal IRenderPass3D RenderPass { get; }
-        internal bool CreatedRenderPass { get; }
-        internal ITexture2D?[] DummyTextures { get; }
-        internal ITexture2D?[] DepthTextures { get; }
-        internal IFramebuffer3D?[] Framebuffers { get; }
-
-        internal void MarkTransferred() => _transferred = true;
-
-        public void Dispose()
-        {
-            if (_disposed) return;
-            _disposed = true;
-            if (_transferred) return;
-            RenderNode3D.DisposeResources([
-                .. Framebuffers, .. DummyTextures, .. DepthTextures,
-                CreatedRenderPass ? RenderPass : null]);
-        }
-    }
-
-    internal ShadowMapAllocation PrepareShadowMap(int faceSize)
+    private void CreateShadowCubeMap(int faceSize)
     {
         // The extent this pass allocates is the face size, not the width and height Initialize was handed,
         // so the device limit is asked here. Each face is drawn into a 2D attachment and copied into the
-        // cube, so it has to fit the cube limit and the attachment limit both. Refuse before allocating, so
+        // cube, so it has to fit the cube limit and the attachment limit both. Refuse before disposing, so
         // a refused resize keeps the map it had.
         DeviceExtentLimits.ThrowIfCannotAttachCubeFaces(Context, faceSize);
 
-        var dummyTextures = new ITexture2D?[6];
-        var depthTextures = new ITexture2D?[6];
-        var framebuffers = new IFramebuffer3D?[6];
-        IRenderPass3D? renderPass = null;
-        bool createdRenderPass = false;
-        try
+        DisposeFaceResources();
+        RenderPass?.Dispose();
+
+        RenderPass = Context.CreateRenderPass3D(s_shadowPassFormats, TextureFormat.Depth32Float);
+
+        for (int i = 0; i < 6; i++)
         {
-            if (RenderPass == null)
-            {
-                renderPass = Context.CreateRenderPass3D(s_shadowPassFormats, TextureFormat.Depth32Float);
-                createdRenderPass = true;
-            }
-            else
-            {
-                // The pipelines were made for this pass, so a resize keeps it and replaces only the faces.
-                renderPass = RenderPass;
-            }
+            _faceDummyTextures[i] = Context.CreateTexture2D(faceSize, faceSize, TextureFormat.R8Unorm);
 
-            for (int i = 0; i < 6; i++)
-            {
-                dummyTextures[i] = Context.CreateTexture2D(faceSize, faceSize, TextureFormat.R8Unorm);
-                depthTextures[i] = Context.CreateTexture2D(faceSize, faceSize, TextureFormat.Depth32Float);
-                framebuffers[i] = Context.CreateFramebuffer3D(
-                    renderPass,
-                    [dummyTextures[i]!],
-                    depthTextures[i]!);
-            }
+            _faceDepthTextures[i] = Context.CreateTexture2D(faceSize, faceSize, TextureFormat.Depth32Float);
 
-            return new ShadowMapAllocation(renderPass, createdRenderPass, dummyTextures, depthTextures, framebuffers);
-        }
-        catch (Exception failure)
-        {
-            try
-            {
-                RenderNode3D.DisposeResources([
-                    .. framebuffers, .. dummyTextures, .. depthTextures,
-                    createdRenderPass ? renderPass : null]);
-            }
-            catch (Exception disposal)
-            {
-                throw new AggregateException(failure, disposal);
-            }
-
-            throw;
+            _faceFramebuffers[i] = Context.CreateFramebuffer3D(
+                RenderPass,
+                [_faceDummyTextures[i]!],
+                _faceDepthTextures[i]!);
         }
     }
 
-    internal void CommitShadowMap(ShadowMapAllocation allocation)
+    private void DisposeFaceResources()
     {
-        IDisposable?[] oldResources = [
-            .. _faceFramebuffers, .. _faceDummyTextures, .. _faceDepthTextures];
-
-        RenderPass = allocation.RenderPass;
-        for (int i = 0; i < 6; i++)
-        {
-            _faceFramebuffers[i] = allocation.Framebuffers[i];
-            _faceDummyTextures[i] = allocation.DummyTextures[i];
-            _faceDepthTextures[i] = allocation.DepthTextures[i];
-        }
-        allocation.MarkTransferred();
-
-        RenderNode3D.DisposeResources(oldResources);
+        IDisposable?[] resources = [.. _faceFramebuffers, .. _faceDummyTextures, .. _faceDepthTextures];
+        Array.Clear(_faceFramebuffers);
+        Array.Clear(_faceDummyTextures);
+        Array.Clear(_faceDepthTextures);
+        DisposeResources(resources);
     }
 
     private void CompileShaders()

@@ -1,7 +1,10 @@
 ﻿using System.Numerics;
 using System.Runtime.InteropServices;
 using Beutl.Composition;
+using Beutl.Graphics;
 using Beutl.Graphics.Backend;
+using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
@@ -205,6 +208,46 @@ public class ShadowSettingsTests
                     Assert.That(renderer.ShadowMap2DSize, Is.EqualTo(2048));
                     Assert.That(renderer.ShadowCubeFaceSize, Is.EqualTo(2048));
                 });
+            }
+        });
+    }
+
+    [Test]
+    public void ALightAddedLater_GetsTheResolutionOfTheScene()
+    {
+        GpuTestEnvironment.EnsureAvailable();
+        GpuTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var scene = new Scene3D
+            {
+                RenderWidth = { Value = 64 },
+                RenderHeight = { Value = 64 },
+                ShadowResolution = { Value = ShadowResolution.High },
+            };
+            scene.Lights.Add(new DirectionalLight3D { CastsShadow = { Value = true } });
+            using Scene3D.Resource resource = scene.ToResource(CompositionContext.Default);
+            using var node = new Scene3DRenderNode(resource);
+            Render();
+            Assert.That((resource.Renderer!.ShadowMap2DSize, resource.Renderer.ShadowCubeFaceSize), Is.EqualTo((4096, 1024)));
+
+            scene.Lights.Add(new PointLight3D { CastsShadow = { Value = true } });
+            Render();
+            Assert.That((resource.Renderer.ShadowMap2DSize, resource.Renderer.ShadowCubeFaceSize), Is.EqualTo((4096, 2048)));
+
+            void Render()
+            {
+                bool changed = false;
+                resource.Reconcile(scene, CompositionContext.Default, ref changed);
+                node.Update(resource);
+                using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
+                {
+                    Intent = RenderIntent.Preview,
+                    TargetDomain = new Rect(0, 0, 64, 64),
+                    OutputScale = 1,
+                    MaxWorkingScale = 1,
+                    CacheOptions = RenderCacheOptions.Disabled,
+                });
+                using RenderNodeRasterization raster = renderer.Rasterize();
             }
         });
     }

@@ -461,8 +461,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
         bool needsResize = renderer.Width != deviceWidth || renderer.Height != deviceHeight || renderer.RequestedSampleCount != requestedSamples;
         bool needsSkyboxTarget = snapshot.Skybox is not null && (needsResize || !renderer.HasSkyboxTarget);
-        bool needsShadowResolution = renderer.RequestedShadowResolution != snapshot.ShadowResolution;
-        if (needsResize || needsSkyboxTarget || needsShadowResolution)
+        if (needsResize || needsSkyboxTarget)
         {
             if (needsResize && deviceWidth > 0 && deviceHeight > 0
                 && Renderer3D.FindExceededExtentLimit(Device3DExtentBudget.FromContext(graphicsContext), deviceWidth, deviceHeight)
@@ -484,9 +483,6 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
                 if (needsSkyboxTarget)
                     renderer.EnsureSkyboxTarget();
-
-                if (needsShadowResolution)
-                    renderer.EnsureShadowResolution(snapshot.ShadowResolution, snapshot.Lights);
             }
             catch (Exception ex)
             {
@@ -527,6 +523,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         if (session.Intent == RenderIntent.Preview && renderer.LastSampleAllocationFailure is not null)
             session.ReportPreviewWarning(string.Format(MessageStrings.Scene3DAntiAliasingReduced, renderer.SampleCount));
 
+        renderer.EnsureShadowResolution(snapshot.ShadowResolution, snapshot.Lights);
         bool exportDepth = session.RequiresDepth;
         renderer.SurfaceDensity = density;
         renderer.Render(

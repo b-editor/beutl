@@ -17,10 +17,7 @@ public sealed class LightingPass : GraphicsNode3D
     private readonly ITexture2D _depthTexture;
 
     private IPipeline3D? _pipeline;
-    private IPipeline3D? _softPipeline;
     private IDescriptorSet? _descriptorSet;
-    private IDescriptorSet? _softDescriptorSet;
-    private bool _useSoftShadowKernel;
     private IBuffer? _cameraUniformBuffer;
     private IBuffer? _lightsBuffer;
     private IBuffer? _shadowBuffer;
@@ -64,9 +61,7 @@ public sealed class LightingPass : GraphicsNode3D
         RenderPass?.Dispose();
         OutputTexture?.Dispose();
         _pipeline?.Dispose();
-        _softPipeline?.Dispose();
         _descriptorSet?.Dispose();
-        _softDescriptorSet?.Dispose();
         _cameraUniformBuffer?.Dispose();
         _lightsBuffer?.Dispose();
         _shadowBuffer?.Dispose();
@@ -124,6 +119,7 @@ public sealed class LightingPass : GraphicsNode3D
         _shadowBuffer = MaterialGpuResources.CreateUniformBuffer<ShadowUBO>(Context);
 
         var vertexSpirv = ShaderCompiler.CompileToSpirv(LightingVertexShader, ShaderStage.Vertex);
+        var fragmentSpirv = ShaderCompiler.CompileToSpirv(LightingFragmentShader(_depthTexture.SampleCount > 1), ShaderStage.Fragment);
 
         // Descriptor bindings: 4 G-Buffer samplers, 3 uniform buffers, 2 shadow samplers and the skybox
         var descriptorBindings = new DescriptorBinding[]
@@ -140,66 +136,29 @@ public sealed class LightingPass : GraphicsNode3D
             new(9, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)  // Skybox
         };
 
+        // Use fullscreen pipeline (no vertex input, no depth test)
+        _pipeline = Context.CreatePipeline3D(
+            RenderPass!,
+            vertexSpirv,
+            fragmentSpirv,
+            descriptorBindings,
+            VertexInputDescription.Empty,
+            PipelineOptions.Fullscreen);
+
         var poolSizes = new DescriptorPoolSize[]
         {
             new(DescriptorType.CombinedImageSampler, 7),  // 4 G-Buffer + 2 shadow + skybox
             new(DescriptorType.UniformBuffer, 3)          // Camera + Lights + Shadow
         };
 
-        // The default pipeline keeps the pre-softness shader verbatim so default scenes render
-        // byte-identically; softness or a non-standard resolution selects the soft kernel.
-        var fragmentSpirv = ShaderCompiler.CompileToSpirv(
-            LightingFragmentShader(_depthTexture.SampleCount > 1, softShadows: false), ShaderStage.Fragment);
-        (_pipeline, _descriptorSet) = CreatePipelineVariant(
-            vertexSpirv, fragmentSpirv, descriptorBindings, poolSizes);
+        _descriptorSet = Context.CreateDescriptorSet(_pipeline, poolSizes);
+        _descriptorSet.UpdateBuffer(4, _cameraUniformBuffer);
+        _descriptorSet.UpdateBuffer(5, _lightsBuffer);
+        _descriptorSet.UpdateBuffer(6, _shadowBuffer);
 
-        var softFragmentSpirv = ShaderCompiler.CompileToSpirv(
-            LightingFragmentShader(_depthTexture.SampleCount > 1, softShadows: true), ShaderStage.Fragment);
-        (_softPipeline, _softDescriptorSet) = CreatePipelineVariant(
-            vertexSpirv, softFragmentSpirv, descriptorBindings, poolSizes);
-    }
-
-    private (IPipeline3D Pipeline, IDescriptorSet DescriptorSet) CreatePipelineVariant(
-        byte[] vertexSpirv,
-        byte[] fragmentSpirv,
-        DescriptorBinding[] descriptorBindings,
-        DescriptorPoolSize[] poolSizes)
-    {
-        IPipeline3D? pipeline = null;
-        IDescriptorSet? descriptorSet = null;
-        try
-        {
-            // Use fullscreen pipeline (no vertex input, no depth test)
-            pipeline = Context.CreatePipeline3D(
-                RenderPass!,
-                vertexSpirv,
-                fragmentSpirv,
-                descriptorBindings,
-                VertexInputDescription.Empty,
-                PipelineOptions.Fullscreen);
-
-            descriptorSet = Context.CreateDescriptorSet(pipeline, poolSizes);
-            descriptorSet.UpdateBuffer(4, _cameraUniformBuffer!);
-            descriptorSet.UpdateBuffer(5, _lightsBuffer!);
-            descriptorSet.UpdateBuffer(6, _shadowBuffer!);
-            descriptorSet.UpdateTextureArray(7, _dummyShadowArray!, _shadowSampler!);
-            descriptorSet.UpdateTextureCubeArray(8, _dummyShadowCubeArray!, _shadowSampler!);
-            descriptorSet.UpdateTexture(9, _dummySkybox!, _gBufferSampler!);
-            return (pipeline, descriptorSet);
-        }
-        catch (Exception failure)
-        {
-            try
-            {
-                RenderNode3D.DisposeResources([descriptorSet, pipeline]);
-            }
-            catch (Exception disposal)
-            {
-                throw new AggregateException(failure, disposal);
-            }
-
-            throw;
-        }
+        _descriptorSet.UpdateTextureArray(7, _dummyShadowArray, _shadowSampler);
+        _descriptorSet.UpdateTextureCubeArray(8, _dummyShadowCubeArray, _shadowSampler);
+        _descriptorSet.UpdateTexture(9, _dummySkybox, _gBufferSampler);
     }
 
     /// <summary>
@@ -207,19 +166,13 @@ public sealed class LightingPass : GraphicsNode3D
     /// </summary>
     public void BindGBuffer(GeometryPass geometryPass)
     {
-        if (_descriptorSet == null || _softDescriptorSet == null || _gBufferSampler == null)
+        if (_descriptorSet == null || _gBufferSampler == null)
             return;
 
-        UpdateGBuffer(_descriptorSet);
-        UpdateGBuffer(_softDescriptorSet);
-
-        void UpdateGBuffer(IDescriptorSet descriptorSet)
-        {
-            descriptorSet.UpdateTexture(0, geometryPass.PositionTexture!, _gBufferSampler);
-            descriptorSet.UpdateTexture(1, geometryPass.NormalMetallicTexture!, _gBufferSampler);
-            descriptorSet.UpdateTexture(2, geometryPass.AlbedoRoughnessTexture!, _gBufferSampler);
-            descriptorSet.UpdateTexture(3, geometryPass.EmissionAOTexture!, _gBufferSampler);
-        }
+        _descriptorSet.UpdateTexture(0, geometryPass.PositionTexture!, _gBufferSampler);
+        _descriptorSet.UpdateTexture(1, geometryPass.NormalMetallicTexture!, _gBufferSampler);
+        _descriptorSet.UpdateTexture(2, geometryPass.AlbedoRoughnessTexture!, _gBufferSampler);
+        _descriptorSet.UpdateTexture(3, geometryPass.EmissionAOTexture!, _gBufferSampler);
     }
 
     /// <summary>
@@ -227,34 +180,27 @@ public sealed class LightingPass : GraphicsNode3D
     /// </summary>
     internal void BindShadowMaps(ShadowManager shadowManager)
     {
-        _useSoftShadowKernel = shadowManager.RequiresSoftShadowKernel();
-        if (_descriptorSet == null || _softDescriptorSet == null || _shadowSampler == null)
+        if (_descriptorSet == null || _shadowSampler == null)
             return;
 
-        UpdateShadowMaps(_descriptorSet);
-        UpdateShadowMaps(_softDescriptorSet);
-
-        void UpdateShadowMaps(IDescriptorSet descriptorSet)
+        var shadowMapArray = shadowManager.ShadowMapArray;
+        if (shadowMapArray != null && shadowManager.ActiveShadowCount2D > 0)
         {
-            var shadowMapArray = shadowManager.ShadowMapArray;
-            if (shadowMapArray != null && shadowManager.ActiveShadowCount2D > 0)
-            {
-                descriptorSet.UpdateTextureArray(7, shadowMapArray, _shadowSampler);
-            }
-            else if (_dummyShadowArray != null)
-            {
-                descriptorSet.UpdateTextureArray(7, _dummyShadowArray, _shadowSampler);
-            }
+            _descriptorSet.UpdateTextureArray(7, shadowMapArray, _shadowSampler);
+        }
+        else if (_dummyShadowArray != null)
+        {
+            _descriptorSet.UpdateTextureArray(7, _dummyShadowArray, _shadowSampler);
+        }
 
-            var shadowMapCubeArray = shadowManager.ShadowMapCubeArray;
-            if (shadowMapCubeArray != null && shadowManager.ActiveShadowCountCube > 0)
-            {
-                descriptorSet.UpdateTextureCubeArray(8, shadowMapCubeArray, _shadowSampler);
-            }
-            else if (_dummyShadowCubeArray != null)
-            {
-                descriptorSet.UpdateTextureCubeArray(8, _dummyShadowCubeArray, _shadowSampler);
-            }
+        var shadowMapCubeArray = shadowManager.ShadowMapCubeArray;
+        if (shadowMapCubeArray != null && shadowManager.ActiveShadowCountCube > 0)
+        {
+            _descriptorSet.UpdateTextureCubeArray(8, shadowMapCubeArray, _shadowSampler);
+        }
+        else if (_dummyShadowCubeArray != null)
+        {
+            _descriptorSet.UpdateTextureCubeArray(8, _dummyShadowCubeArray, _shadowSampler);
         }
     }
 
@@ -279,15 +225,12 @@ public sealed class LightingPass : GraphicsNode3D
         ShadowUBO? shadowData,
         ITexture2D? skybox)
     {
-        IPipeline3D? pipeline = _useSoftShadowKernel ? _softPipeline : _pipeline;
-        IDescriptorSet? descriptorSet = _useSoftShadowKernel ? _softDescriptorSet : _descriptorSet;
-        if (Framebuffer == null || RenderPass == null || pipeline == null || descriptorSet == null)
+        if (Framebuffer == null || RenderPass == null || _pipeline == null || _descriptorSet == null)
             return;
 
         if (!ReferenceEquals(skybox, _boundSkybox))
         {
-            _descriptorSet!.UpdateTexture(9, skybox ?? _dummySkybox!, _gBufferSampler!);
-            _softDescriptorSet!.UpdateTexture(9, skybox ?? _dummySkybox!, _gBufferSampler!);
+            _descriptorSet.UpdateTexture(9, skybox ?? _dummySkybox!, _gBufferSampler!);
             _boundSkybox = skybox;
         }
 
@@ -313,8 +256,8 @@ public sealed class LightingPass : GraphicsNode3D
         Span<Color> clearColors = [backgroundColor];
         using (UsePass(clearColors, 1.0f))
         {
-            RenderPass.BindPipeline(pipeline);
-            RenderPass.BindDescriptorSet(pipeline, descriptorSet);
+            RenderPass.BindPipeline(_pipeline);
+            RenderPass.BindDescriptorSet(_pipeline, _descriptorSet);
 
             RenderPass.Draw(3);
         }
@@ -322,9 +265,9 @@ public sealed class LightingPass : GraphicsNode3D
 
     protected override void OnDispose()
     {
-        DisposeResources([_descriptorSet, _softDescriptorSet, _pipeline, _softPipeline, _lightsBuffer,
-            _cameraUniformBuffer, _shadowBuffer, _gBufferSampler, _shadowSampler, _dummyShadowArray,
-            _dummyShadowCubeArray, _dummySkybox, Framebuffer, RenderPass, OutputTexture]);
+        DisposeResources([_descriptorSet, _pipeline, _lightsBuffer, _cameraUniformBuffer, _shadowBuffer,
+            _gBufferSampler, _shadowSampler, _dummyShadowArray, _dummyShadowCubeArray, _dummySkybox,
+            Framebuffer, RenderPass, OutputTexture]);
     }
 
     private static string LightingVertexShader => """
@@ -352,14 +295,16 @@ public sealed class LightingPass : GraphicsNode3D
         }
         """;
 
-    private static string LightingFragmentShader(bool multisampled, bool softShadows) => $$"""
+    private static string LightingFragmentShader(bool multisampled) => $$"""
         #version 450
         #define MULTISAMPLED {{(multisampled ? 1 : 0)}}
-        #define SOFT_SHADOWS {{(softShadows ? 1 : 0)}}
 
         const float PI = 3.14159265359;
         const int MAX_LIGHTS = 8;
         const int MAX_SHADOWS = 8;
+        // Shadow softness counts in texels of the standard maps.
+        const float STANDARD_SHADOW_MAP_SIZE = {{ShadowPass.DefaultShadowMapSize}}.0;
+        const float STANDARD_CUBE_FACE_SIZE = {{PointShadowPass.DefaultCubeFaceSize}}.0;
 
         // Light types
         const int LIGHT_DIRECTIONAL = 0;
@@ -388,7 +333,6 @@ public sealed class LightingPass : GraphicsNode3D
             int _pad2;
         };
 
-        #if SOFT_SHADOWS
         struct ShadowInfo {
             mat4 lightViewProjection;   // 64 bytes, offset 0
             vec3 lightPosition;         // 12 bytes, offset 64
@@ -398,8 +342,8 @@ public sealed class LightingPass : GraphicsNode3D
             int shadowMapIndex;         // 4 bytes, offset 88
             int shadowType;             // 4 bytes, offset 92
             float shadowStrength;       // 4 bytes, offset 96
+            // Padding to 128 bytes (std140 alignment)
             float softness;             // 4 bytes, offset 100
-            // Padding to 128 bytes (std140 alignment)
             float _pad2;                // 4 bytes, offset 104
             float _pad3;                // 4 bytes, offset 108
             float _pad4;                // 4 bytes, offset 112
@@ -407,28 +351,6 @@ public sealed class LightingPass : GraphicsNode3D
             float _pad6;                // 4 bytes, offset 120
             float _pad7;                // 4 bytes, offset 124
         };  // Total: 128 bytes
-
-        #else
-        struct ShadowInfo {
-            mat4 lightViewProjection;   // 64 bytes, offset 0
-            vec3 lightPosition;         // 12 bytes, offset 64
-            float farPlane;             // 4 bytes, offset 76
-            float bias;                 // 4 bytes, offset 80
-            float normalBias;           // 4 bytes, offset 84
-            int shadowMapIndex;         // 4 bytes, offset 88
-            int shadowType;             // 4 bytes, offset 92
-            float shadowStrength;       // 4 bytes, offset 96
-            // Padding to 128 bytes (std140 alignment)
-            float _pad1;                // 4 bytes, offset 100
-            float _pad2;                // 4 bytes, offset 104
-            float _pad3;                // 4 bytes, offset 108
-            float _pad4;                // 4 bytes, offset 112
-            float _pad5;                // 4 bytes, offset 116
-            float _pad6;                // 4 bytes, offset 120
-            float _pad7;                // 4 bytes, offset 124
-        };  // Total: 128 bytes
-
-        #endif
 
         layout(location = 0) in vec2 fragTexCoord;
 
@@ -509,7 +431,11 @@ public sealed class LightingPass : GraphicsNode3D
             return 1.0 / (constant + linear * distance + quadratic * distance * distance);
         }
 
-        #if SOFT_SHADOWS
+        vec2 shadowMapUV(ShadowInfo info, vec3 worldPos) {
+            vec4 clip = info.lightViewProjection * vec4(worldPos, 1.0);
+            return clip.xy / clip.w * 0.5;
+        }
+
         // Shadow calculation for 2D shadow maps (directional/spot lights)
         float calculateShadow2D(int shadowIdx, vec3 worldPos, vec3 N) {
             if (shadowIdx < 0 || shadowIdx >= MAX_SHADOWS) return 1.0;
@@ -518,24 +444,18 @@ public sealed class LightingPass : GraphicsNode3D
             if (info.shadowType != SHADOW_2D) return 1.0;
 
             // Normal offset bias: move sample position along normal to avoid self-shadowing
-            vec3 offsetPos = worldPos + N * info.normalBias;
-
+            float normalOffset = info.normalBias;
             if (info.softness > 1.0) {
-                // Extra blur samples neighboring surface points, so lift the receiver with the same radius.
-                float extraRadius = (info.softness - 1.0) / 2048.0;
-                vec4 baseClip = info.lightViewProjection * vec4(worldPos, 1.0);
+                // A wider kernel also reads neighboring points of the same surface. Lift the receiver by the extra
+                // radius, so that they do not shadow it.
                 vec3 up = abs(N.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
                 vec3 tangent = normalize(cross(up, N));
-                vec3 bitangent = cross(N, tangent);
-                vec4 tangentClip = info.lightViewProjection * vec4(worldPos + tangent, 1.0);
-                vec4 bitangentClip = info.lightViewProjection * vec4(worldPos + bitangent, 1.0);
-                vec2 baseUv = baseClip.xy / baseClip.w;
-                vec2 tangentUv = tangentClip.xy / tangentClip.w;
-                vec2 bitangentUv = bitangentClip.xy / bitangentClip.w;
-                float uvPerWorld = 0.5 * max(length(tangentUv - baseUv), length(bitangentUv - baseUv));
-                float worldPerUv = 1.0 / max(uvPerWorld, 1e-8);
-                offsetPos = worldPos + N * (info.normalBias + extraRadius * worldPerUv);
+                vec2 uv = shadowMapUV(info, worldPos);
+                float uvPerUnit = max(distance(shadowMapUV(info, worldPos + tangent), uv),
+                    distance(shadowMapUV(info, worldPos + cross(N, tangent)), uv));
+                normalOffset += (info.softness - 1.0) / STANDARD_SHADOW_MAP_SIZE / max(uvPerUnit, 1e-8);
             }
+            vec3 offsetPos = worldPos + N * normalOffset;
 
             vec4 lightSpacePos = info.lightViewProjection * vec4(offsetPos, 1.0);
             vec3 projCoords = lightSpacePos.xyz / lightSpacePos.w;
@@ -550,69 +470,24 @@ public sealed class LightingPass : GraphicsNode3D
             float bias = info.bias;
             int layerIndex = info.shadowMapIndex;
 
-            // PCF kernel whose radius is softness texels of a Standard 2048 px map.
-            float texel = 1.0 / float(textureSize(shadowMapArray, 0).x);
-            float radius = info.softness / 2048.0;
-            int steps = clamp(int(ceil(radius / texel - 0.001)), 0, 6);
-            float spacing = steps > 0 ? radius / float(steps) : 0.0;
+            // The blur radius does not depend on the resolution of the map. At softness 1 and the standard resolution
+            // this is a 3x3 kernel of neighboring texels.
             float shadow = 0.0;
+            float radius = info.softness / STANDARD_SHADOW_MAP_SIZE;
+            int steps = clamp(int(ceil(radius * float(textureSize(shadowMapArray, 0).x) - 0.001)), 0, 6);
+            float spacing = radius / float(max(steps, 1));
             for (int x = -steps; x <= steps; ++x) {
                 for (int y = -steps; y <= steps; ++y) {
-                    float pcfDepth = texture(
-                        shadowMapArray,
-                        vec3(projCoords.xy + vec2(float(x), float(y)) * spacing, layerIndex)).r;
+                    float pcfDepth = texture(shadowMapArray, vec3(projCoords.xy + vec2(x, y) * spacing, layerIndex)).r;
                     shadow += (currentDepth - bias > pcfDepth) ? 0.0 : 1.0;
                 }
             }
-            int sampleCount = 2 * steps + 1;
-            shadow /= float(sampleCount * sampleCount);
+            shadow /= float((2 * steps + 1) * (2 * steps + 1));
 
             // Apply shadow strength (0 = no shadow effect, 1 = full shadow)
             return mix(1.0, shadow, info.shadowStrength);
         }
 
-        #else
-        // Shadow calculation for 2D shadow maps (directional/spot lights)
-        float calculateShadow2D(int shadowIdx, vec3 worldPos, vec3 N) {
-            if (shadowIdx < 0 || shadowIdx >= MAX_SHADOWS) return 1.0;
-
-            ShadowInfo info = shadowData.shadows[shadowIdx];
-            if (info.shadowType != SHADOW_2D) return 1.0;
-
-            // Normal offset bias: move sample position along normal to avoid self-shadowing
-            vec3 offsetPos = worldPos + N * info.normalBias;
-
-            vec4 lightSpacePos = info.lightViewProjection * vec4(offsetPos, 1.0);
-            vec3 projCoords = lightSpacePos.xyz / lightSpacePos.w;
-            // Map xy from NDC [-1,1] to texture [0,1], but z is already [0,1] in Vulkan
-            projCoords.xy = projCoords.xy * 0.5 + 0.5;
-
-            // Outside shadow map bounds
-            if (projCoords.z > 1.0 || projCoords.x < 0.0 || projCoords.x > 1.0 ||
-                projCoords.y < 0.0 || projCoords.y > 1.0) return 1.0;
-
-            float currentDepth = projCoords.z;
-            float bias = info.bias;
-            int layerIndex = info.shadowMapIndex;
-
-            // PCF 3x3 for soft shadows
-            float shadow = 0.0;
-            vec2 texelSize = 1.0 / textureSize(shadowMapArray, 0).xy;
-            for (int x = -1; x <= 1; ++x) {
-                for (int y = -1; y <= 1; ++y) {
-                    float pcfDepth = texture(shadowMapArray, vec3(projCoords.xy + vec2(x, y) * texelSize, layerIndex)).r;
-                    shadow += (currentDepth - bias > pcfDepth) ? 0.0 : 1.0;
-                }
-            }
-            shadow /= 9.0;
-
-            // Apply shadow strength (0 = no shadow effect, 1 = full shadow)
-            return mix(1.0, shadow, info.shadowStrength);
-        }
-
-        #endif
-
-        #if SOFT_SHADOWS
         // Shadow calculation for cube shadow maps (point lights)
         // Supports multiple point lights via samplerCubeArray, PCF soft shadows, and normal bias
         float calculateShadowCube(int shadowIdx, vec3 worldPos, vec3 N) {
@@ -622,12 +497,9 @@ public sealed class LightingPass : GraphicsNode3D
             if (info.shadowType != SHADOW_CUBE) return 1.0;
 
             // Apply normal bias: offset position along normal to reduce self-shadowing
-            float baseDepth = length(worldPos - info.lightPosition);
-            vec3 offsetPos = worldPos + N * info.normalBias;
-            if (info.softness > 1.0) {
-                // Extra blur scales with the distance to the light; lift the receiver by the same radius.
-                offsetPos += N * ((info.softness - 1.0) * baseDepth * (2.0 / 1024.0));
-            }
+            float extraSoftness = max(info.softness - 1.0, 0.0) * 2.0 / STANDARD_CUBE_FACE_SIZE;
+            float normalOffset = info.normalBias + extraSoftness * length(worldPos - info.lightPosition);
+            vec3 offsetPos = worldPos + N * normalOffset;
 
             vec3 fragToLight = offsetPos - info.lightPosition;
             float currentDepth = length(fragToLight);
@@ -645,96 +517,34 @@ public sealed class LightingPass : GraphicsNode3D
                 vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
             );
 
-            // Disk radius scales with distance for consistent soft shadow width. Softness above 1 is an
-            // angle of softness * 2 / 1024 across a face, the same angular radius at every cube resolution.
+            // Up to softness 1 the radius is a fixed distance. Beyond it, the rest is an angle, so that it also shows
+            // far from the light.
             float baseRadius = (1.0 + (currentDepth / info.farPlane)) * 0.02 * min(info.softness, 1.0);
-            float extraRadius = max(info.softness - 1.0, 0.0) * currentDepth * (2.0 / 1024.0);
+            float extraRadius = extraSoftness * currentDepth;
 
             int layerIndex = info.shadowMapIndex;
             float shadow = 0.0;
 
-            if (extraRadius > 0.0) {
-                // Seven rotated sets with distinct radial steps fill the wider disk; only softness above 1 pays.
-                vec3 rotationAxis = normalize(fragToLight);
-                int sampleCount = 0;
-                for (int set = 0; set < 7; ++set) {
-                    float angle = float(set) * (6.2831853 / 7.0);
-                    float c = cos(angle);
-                    float s = sin(angle);
-                    for (int i = 0; i < 20; ++i) {
-                        int spreadIndex = set * 20 + i;
-                        float spread = sqrt((float(spreadIndex) + 0.5) / 140.0);
-                        vec3 offset = sampleOffsetDirections[i];
-                        offset = offset * c + cross(rotationAxis, offset) * s
-                            + rotationAxis * dot(rotationAxis, offset) * (1.0 - c);
-                        vec3 sampleDir = fragToLight + offset * (baseRadius + extraRadius * spread);
-                        float closestDepth = texture(shadowMapCubeArray, vec4(sampleDir, layerIndex)).r;
-                        closestDepth *= info.farPlane;
-                        shadow += (currentDepth - bias > closestDepth) ? 0.0 : 1.0;
-                        sampleCount++;
-                    }
-                }
-                shadow /= float(sampleCount);
-            } else {
+            // A wide disk needs more samples to stay free of bands: the same directions, turned about the ray.
+            int sets = extraRadius > 0.0 ? 7 : 1;
+            vec3 axis = fragToLight / currentDepth;
+            for (int set = 0; set < sets; ++set) {
+                float c = cos(float(set) * 2.0 * PI / 7.0);
+                float s = sin(float(set) * 2.0 * PI / 7.0);
                 for (int i = 0; i < 20; ++i) {
-                    float spread = sqrt((float(i) + 0.5) / 20.0);
-                    vec3 sampleDir = fragToLight + sampleOffsetDirections[i] * (baseRadius + extraRadius * spread);
+                    vec3 direction = sampleOffsetDirections[i];
+                    direction = direction * c + cross(axis, direction) * s + axis * dot(axis, direction) * (1.0 - c);
+                    float spread = sqrt((float(set * 20 + i) + 0.5) / float(sets * 20));
+                    vec3 sampleDir = fragToLight + direction * (baseRadius + extraRadius * spread);
                     float closestDepth = texture(shadowMapCubeArray, vec4(sampleDir, layerIndex)).r;
                     closestDepth *= info.farPlane;
                     shadow += (currentDepth - bias > closestDepth) ? 0.0 : 1.0;
                 }
-                shadow /= 20.0;
             }
+            shadow /= float(sets * 20);
 
             return mix(1.0, shadow, info.shadowStrength);
         }
-
-        #else
-        // Shadow calculation for cube shadow maps (point lights)
-        // Supports multiple point lights via samplerCubeArray, PCF soft shadows, and normal bias
-        float calculateShadowCube(int shadowIdx, vec3 worldPos, vec3 N) {
-            if (shadowIdx < 0 || shadowIdx >= MAX_SHADOWS) return 1.0;
-
-            ShadowInfo info = shadowData.shadows[shadowIdx];
-            if (info.shadowType != SHADOW_CUBE) return 1.0;
-
-            // Apply normal bias: offset position along normal to reduce self-shadowing
-            vec3 offsetPos = worldPos + N * info.normalBias;
-
-            vec3 fragToLight = offsetPos - info.lightPosition;
-            float currentDepth = length(fragToLight);
-
-            // Depth bias
-            float bias = info.bias;
-
-            // PCF sampling offsets for cube maps
-            // Using 20 samples in a disk pattern around the sample direction
-            vec3 sampleOffsetDirections[20] = vec3[](
-                vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1),
-                vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1),
-                vec3( 1,  1,  0), vec3( 1, -1,  0), vec3(-1, -1,  0), vec3(-1,  1,  0),
-                vec3( 1,  0,  1), vec3(-1,  0,  1), vec3( 1,  0, -1), vec3(-1,  0, -1),
-                vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
-            );
-
-            // Disk radius scales with distance for consistent soft shadow width
-            float diskRadius = (1.0 + (currentDepth / info.farPlane)) * 0.02;
-
-            int layerIndex = info.shadowMapIndex;
-            float shadow = 0.0;
-
-            for (int i = 0; i < 20; ++i) {
-                vec3 sampleDir = fragToLight + sampleOffsetDirections[i] * diskRadius;
-                float closestDepth = texture(shadowMapCubeArray, vec4(sampleDir, layerIndex)).r;
-                closestDepth *= info.farPlane;
-                shadow += (currentDepth - bias > closestDepth) ? 0.0 : 1.0;
-            }
-            shadow /= 20.0;
-
-            return mix(1.0, shadow, info.shadowStrength);
-        }
-
-        #endif
 
         vec3 calculateLight(Light light, vec3 worldPos, vec3 N, vec3 V, vec3 F0, vec3 albedo, float metallic, float roughness, bool receiveShadows) {
             vec3 L;
