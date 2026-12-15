@@ -53,14 +53,24 @@ public sealed class VideoSourceDeinterlaceMenuTests
         decoders.Register(decoder);
         var (model, control) = PropertyEditorTestHost.CreateControl(PropertyAdapterFactory.CreateAdapter(video.Source, video));
         using var vm = (VideoSourceEditorViewModel)model;
+        FAMenuFlyout? observedFlyout = null;
+        var openStatesDuringProbe = new List<bool>();
         vm.Accept(new PropertyEditorTestHost.ServiceVisitor(
-            (typeof(HistoryManager), history.History), (typeof(Element), element), (typeof(DecoderRegistry), decoders)));
+            (typeof(HistoryManager), history.History), (typeof(Element), element), (typeof(DecoderRegistry), decoders))
+        {
+            OnServiceRequested = type =>
+            {
+                if (type == typeof(DecoderRegistry) && observedFlyout is { } currentFlyout)
+                    openStatesDuringProbe.Add(currentFlyout.IsOpen);
+            }
+        });
         var window = CreateWindow(control);
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
             Button button = MenuButton(control);
+            observedFlyout = (FAMenuFlyout)button.ContextFlyout!;
             FAMenuFlyout flyout = OpenMenu(button);
             var submenu = DeinterlaceSubmenu(flyout);
             var children = submenu.Items.OfType<FAMenuFlyoutSubItem>().ToArray();
@@ -134,7 +144,10 @@ public sealed class VideoSourceDeinterlaceMenuTests
             element.IsLocked.Value = false;
             decoder.SupportsAuto = true;
             video.DeinterlaceMode.Value = DeinterlaceMode.Auto;
+            openStatesDuringProbe.Clear();
             OpenMenu(button);
+            Assert.That(openStatesDuringProbe, Is.EqualTo(new[] { true }),
+                "A fast probe must not finish before the flyout is open.");
             await WaitForStatusAsync(flyout, status, autoStatus,
                 "The automatic status did not appear after setting the mode to Auto and opening the menu again.");
             OpenSubmenu(submenu);

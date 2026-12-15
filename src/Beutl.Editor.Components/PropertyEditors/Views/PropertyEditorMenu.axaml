@@ -24,7 +24,7 @@
             ToolTip.Tip="{Binding ValueDifference.Value}"
             Theme="{StaticResource TransparentButton}">
         <Button.ContextFlyout>
-            <ui:FAMenuFlyout Opening="Menu_Opening" />
+            <ui:FAMenuFlyout Opening="Menu_Opening" Opened="Menu_Opened" />
         </Button.ContextFlyout>
         <Panel Width="20" Height="20">
             <icons:FluentIcon x:Name="symbolIcon"
