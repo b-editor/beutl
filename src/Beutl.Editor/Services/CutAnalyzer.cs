@@ -178,11 +178,12 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
             long offset = (long)i * stride;
             double[] histogram = ReadHistogram(offset);
             double score = previous == null ? 0 : HistogramDistance(previous, histogram);
+            long cutOffset = offset;
             // A strided pair only says a change happened somewhere in between; decode the skipped
-            // frames and keep the sharpest consecutive change, so the cut lands on its real frame.
-            long cutOffset = stride > 1 && previous != null && score >= RefineFloor
-                ? Refine(offset - stride, previous, histogram)
-                : offset;
+            // frames and keep the sharpest consecutive change, so the cut lands on its real frame
+            // and a gradual change over the stride does not score as a hard cut.
+            if (stride > 1 && previous != null && score >= RefineFloor)
+                (cutOffset, score) = Refine(offset - stride, previous, histogram);
             frames.Add(new CutFrameScore(SceneTimeAt(cutOffset), score) { SourceFrame = FrameAt(cutOffset) });
             previous = histogram;
 
@@ -201,8 +202,8 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
             SampleStride = stride,
         };
 
-        // Returns the offset of the later frame of the most different consecutive pair.
-        long Refine(long fromOffset, double[] fromHistogram, double[] toHistogram)
+        // Returns the offset of the later frame of the most different consecutive pair, and their distance.
+        (long Offset, double Score) Refine(long fromOffset, double[] fromHistogram, double[] toHistogram)
         {
             long best = fromOffset + stride;
             double bestScore = -1;
@@ -221,7 +222,7 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
                 before = current;
             }
 
-            return best;
+            return (best, bestScore);
         }
 
         long FrameAt(long offset)
@@ -247,9 +248,8 @@ internal sealed class CutAnalyzer(DecoderRegistry decoders)
         // the decoded frame index wraps.
         MediaTime SceneTimeAt(long offset)
         {
-            MediaTime elapsed = capture.Loop
-                ? MediaTime.FromFrames(offset, rate)
-                : MediaTime.FromFrames(FrameAt(offset), rate) - capture.Offset;
+            long frame = capture.Loop ? startFrame + offset : FrameAt(offset);
+            MediaTime elapsed = MediaTime.FromFrames(frame, rate) - capture.Offset;
             return capture.ClipRange.Start + new MediaTime((long)Math.Round(elapsed.Flicks / speed,
                 MidpointRounding.AwayFromZero));
         }

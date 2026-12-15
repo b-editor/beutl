@@ -559,6 +559,41 @@ public class CutDetectionTests
         Assert.That(result.GetCuts(0.3, Seconds(0.5)), Is.EqualTo(new[] { Seconds(1), Seconds(2) }));
     }
 
+    [Test]
+    public async Task Analyze_WithALoopedWindowOffTheSourceFrameGrid_KeepsTheCutTime()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-window-loop-rate");
+        h.Scene.FrameRate.Value = new Rational(60, 1);
+        Element element = AddShots(h, Seconds(0), Seconds(6), Seconds(0));
+        ((SourceVideo)element.Objects.Single()).IsLoop.Value = true;
+        var service = new CutDetectionService(h.History, new EditorConfig(), _decoders);
+
+        CutDetectionResult result = await service.AnalyzeAsync(h.Scene, element, CancellationToken.None,
+            window: Range(1.0 / 60, 1.5));
+
+        Assert.That(result.GetCuts(0.3, Seconds(0.5)), Is.EqualTo(new[] { Seconds(1) }));
+    }
+
+    // Sampled five frames apart, a five-frame dissolve looks like a hard cut.
+    [Test]
+    public async Task AnalyzeFile_LongFileWithADissolve_ScoresNeighboringFrames()
+    {
+        _decoder.ReaderFactory = () => new CutTestReader(frameCount: 36_000,
+            whiteShare: frame => Math.Clamp((frame - 10_000) / 5d, 0, 1));
+        using var h = new SceneHistoryHarness("cut-detection-file-dissolve");
+        string path = WriteVideoFile(h, "dissolve.testcuts");
+
+        CutDetectionResult result = await new CutAnalyzer(_decoders)
+            .AnalyzeFileAsync(path, MediaTime.Zero, null, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.SampleStride, Is.EqualTo(5));
+            Assert.That(result.GetScoredCuts(0.3, Seconds(0.5)), Is.Empty);
+            Assert.That(result.GetScoredCuts(0.1, Seconds(0.5)).Single().Score, Is.EqualTo(0.2).Within(0.01));
+        });
+    }
+
     private static string WriteVideoFile(SceneHistoryHarness h, string fileName)
     {
         string path = Path.Combine(h.BasePath, fileName);
@@ -617,14 +652,17 @@ public class CutDetectionTests
         private readonly int? _failAtFrame;
         private readonly Action<int>? _onFrameRead;
         private readonly int _readableFrames;
+        private readonly Func<int, double>? _whiteShare;
         private readonly int[] _shotStarts;
         private readonly VideoStreamInfo _videoInfo;
         private readonly AudioStreamInfo _audioInfo = new("cut-test", Rational.Zero, 44100, 2);
         private bool _firstFrame = true;
 
         public CutTestReader(CancellationTokenSource? cancelAfterFirstFrame = null, int? failAtFrame = null,
-            int frameCount = 90, int[]? shotStarts = null, Action<int>? onFrameRead = null, int? readableFrames = null)
+            int frameCount = 90, int[]? shotStarts = null, Action<int>? onFrameRead = null, int? readableFrames = null,
+            Func<int, double>? whiteShare = null)
         {
+            _whiteShare = whiteShare;
             _readableFrames = readableFrames ?? frameCount;
             _cancelAfterFirstFrame = cancelAfterFirstFrame;
             _failAtFrame = failAtFrame;
@@ -649,7 +687,14 @@ public class CutDetectionTests
             _onFrameRead?.Invoke(frame);
             (byte r, byte g, byte b) = s_colors[_shotStarts.Count(start => frame >= start)];
             var bitmap = new Bitmap(_videoInfo.FrameSize.Width, _videoInfo.FrameSize.Height);
-            bitmap.GetPixelSpan<Bgra8888>().Fill(new Bgra8888(r, g, b, 255));
+            Span<Bgra8888> pixels = bitmap.GetPixelSpan<Bgra8888>();
+            pixels.Fill(new Bgra8888(r, g, b, 255));
+            if (_whiteShare != null)
+            {
+                pixels.Fill(new Bgra8888(0, 0, 0, 255));
+                pixels[..(int)Math.Round(pixels.Length * _whiteShare(frame))].Fill(new Bgra8888(255, 255, 255, 255));
+            }
+
             image = Ref<Bitmap>.Create(bitmap);
             if (_firstFrame && _cancelAfterFirstFrame != null)
             {
