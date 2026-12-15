@@ -30,19 +30,25 @@ internal static class PropertyLinkTestSupport
     public static IPropertyLinkSelection Selection(EditViewModel editor)
         => (IPropertyLinkSelection)editor.GetService(typeof(IPropertyLinkSelection))!;
 
+    private static bool HasOwnProperty(PropertyEditorViewModel viewModel, IProperty property)
+        => viewModel.LinkedFrom is null
+           && viewModel.EngineProperties.Any(candidate => ReferenceEquals(candidate, property));
+
+    private static bool ShowsOwnProperty(PropertyEditorViewModel viewModel, IProperty property)
+        => viewModel.LinkedFrom is null
+            ? viewModel.EngineProperties.Any(candidate => ReferenceEquals(candidate, property))
+            : viewModel.LinkedFrom.EngineProperties.Any(candidate => ReferenceEquals(candidate, property));
+
     public static PropertyEditor RowOf(Visual scope, IProperty property)
         => scope.GetVisualDescendants().OfType<PropertyEditor>()
             .Single(row => row.DataContext is PropertyEditorViewModel viewModel
-                && viewModel.LinkedFrom is null
-                && ReferenceEquals(viewModel.PropertyAdapter.GetEngineProperty(), property));
+                && HasOwnProperty(viewModel, property));
 
     public static PropertyEditor DisplayedRowOf(Visual scope, IProperty property)
         => scope.GetVisualDescendants().OfType<PropertyEditor>()
             .Single(row => row.IsEffectivelyVisible
                 && row.DataContext is PropertyEditorViewModel viewModel
-                && (viewModel.LinkedFrom is null
-                    ? ReferenceEquals(viewModel.PropertyAdapter.GetEngineProperty(), property)
-                    : ReferenceEquals(viewModel.LinkedFrom.PropertyAdapter.GetEngineProperty(), property)));
+                && ShowsOwnProperty(viewModel, property));
 
     public static PropertyLinkSelectionOverlay OverlayOf(Control row)
         => row.GetVisualAncestors().OfType<PropertyLinkRow>().First().Children
@@ -51,8 +57,7 @@ internal static class PropertyLinkTestSupport
     public static PropertyLinkRow RowWrapperOf(Visual scope, IProperty property)
         => scope.GetVisualDescendants().OfType<PropertyLinkRow>()
             .Single(row => row.Editor.DataContext is PropertyEditorViewModel viewModel
-                && viewModel.LinkedFrom is null
-                && ReferenceEquals(viewModel.PropertyAdapter.GetEngineProperty(), property));
+                && HasOwnProperty(viewModel, property));
 
     public static Control DisplayedEditorOf(Visual scope, IProperty property)
         => RowWrapperOf(scope, property).Children.OfType<Control>()
@@ -66,8 +71,7 @@ internal static class PropertyLinkTestSupport
             HeadlessTestHelpers.Render();
             editor = scope.GetVisualDescendants().OfType<PropertyLinkRow>()
                 .Where(row => row.Editor.DataContext is PropertyEditorViewModel viewModel
-                    && viewModel.LinkedFrom is null
-                    && ReferenceEquals(viewModel.PropertyAdapter.GetEngineProperty(), property))
+                    && HasOwnProperty(viewModel, property))
                 .SelectMany(row => row.Children.OfType<Control>())
                 .FirstOrDefault(child => child is not PropertyLinkSelectionOverlay && child.IsEffectivelyVisible);
             return editor is { IsEffectivelyVisible: true, Bounds.Width: > 0 };
@@ -86,14 +90,61 @@ internal static class PropertyLinkTestSupport
             row = scope.GetVisualDescendants().OfType<PropertyEditor>()
                 .FirstOrDefault(candidate => candidate.IsEffectivelyVisible
                     && candidate.DataContext is PropertyEditorViewModel viewModel
-                    && (viewModel.LinkedFrom is null
-                        ? ReferenceEquals(viewModel.PropertyAdapter.GetEngineProperty(), property)
-                        : ReferenceEquals(viewModel.LinkedFrom.PropertyAdapter.GetEngineProperty(), property)));
+                    && ShowsOwnProperty(viewModel, property));
             return row is { IsEffectivelyVisible: true, Bounds.Width: > 0 };
         }, message: $"The row of {property.Name} did not appear.");
         row!.BringIntoView();
         HeadlessTestHelpers.Render(3);
         return row!;
+    }
+
+    public static PropertyEditorMenu MenuOf(Control editor)
+        => editor is PropertyEditor { MenuContent: PropertyEditorMenu menu }
+            ? menu
+            : editor.GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
+
+    public static Button MenuButtonOf(PropertyEditorMenu menu)
+        => menu.GetVisualDescendants().OfType<Button>().First();
+
+    public static FAMenuFlyout OpenMenu(PropertyEditorMenu menu)
+    {
+        Button button = MenuButtonOf(menu);
+        button.ContextFlyout!.ShowAt(button);
+        HeadlessTestHelpers.Render(2);
+        return (FAMenuFlyout)button.ContextFlyout;
+    }
+
+    public static void OpenSubmenu(FAMenuFlyoutSubItem submenu)
+    {
+        Assert.That(submenu.Focus(), Is.True);
+        TopLevel topLevel = TopLevel.GetTopLevel(submenu)!;
+        topLevel.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        topLevel.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        HeadlessTestHelpers.Render(3);
+    }
+
+    public static async Task TypeNumberAsync(Window window, PropertyEditor editor, string text)
+    {
+        TextBox box = editor.GetVisualDescendants().OfType<TextBox>()
+            .Single(candidate => candidate.Name == "PART_InnerTextBox");
+        box.Focus();
+        HeadlessTestHelpers.Render();
+        box.SelectAll();
+        window.KeyTextInput(text);
+        editor.EndTextEditing();
+        HeadlessTestHelpers.Settle();
+    }
+
+    public static async Task TypeComponentAsync(Window window, PropertyEditor editor, string part, string text)
+    {
+        TextBox box = editor.GetVisualDescendants().OfType<TextBox>()
+            .Single(candidate => candidate.Name == part);
+        box.Focus();
+        HeadlessTestHelpers.Render();
+        box.SelectAll();
+        window.KeyTextInput(text);
+        editor.EndTextEditing();
+        HeadlessTestHelpers.Settle();
     }
 
     public static async Task HoverAsync(Window window, Control control)
