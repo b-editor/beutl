@@ -97,7 +97,7 @@ public sealed partial class EngineObjectPropertyView
             ScenePropertyOverride? FindOverride() => placement.PropertyOverrides.FirstOrDefault(value => value.ExposureId.Value == id);
 
             ScenePropertyOverride? existing = FindOverride();
-            string value = existing?.JsonValue.Value ?? ScenePropertyOverrideCodec.Serialize(property);
+            string value = existing?.GetJsonValue() ?? ScenePropertyOverrideCodec.Serialize(property);
             string shownValue = value.StartsWith('"') ? DecodeEditorText(value) ?? value : value;
             var caption = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
             var valueLabel = new TextBlock { Text = shownValue, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -129,7 +129,7 @@ public sealed partial class EngineObjectPropertyView
                 if (!StillEditable())
                     return;
 
-                string initial = FindOverride()?.JsonValue.Value ?? ScenePropertyOverrideCodec.Serialize(property);
+                string initial = FindOverride()?.GetJsonValue() ?? ScenePropertyOverrideCodec.Serialize(property);
                 bool isImage = property.ValueType == typeof(ImageSource);
                 bool usePlainText = isImage || property.ValueType == typeof(string) || initial.StartsWith('"');
                 var input = new TextBox
