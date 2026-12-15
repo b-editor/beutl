@@ -11,13 +11,16 @@ internal sealed class SceneInputConnectionsViewModel : IDisposable
     private readonly IEditorContext _editorContext;
     private readonly Scene _scene;
     private readonly SceneInput _input;
+    private readonly ISceneInputCommands _commands;
     private readonly ReactivePropertySlim<bool> _isEmpty = new();
 
-    public SceneInputConnectionsViewModel(IEditorContext editorContext, Scene scene, SceneInput input)
+    public SceneInputConnectionsViewModel(
+        IEditorContext editorContext, Scene scene, SceneInput input, ISceneInputCommands commands)
     {
         _editorContext = editorContext;
         _scene = scene;
         _input = input;
+        _commands = commands;
         Reload();
     }
 
@@ -26,6 +29,8 @@ internal sealed class SceneInputConnectionsViewModel : IDisposable
     public ObservableCollection<SceneInputConnectionViewModel> Entries { get; } = [];
 
     public IReadOnlyReactiveProperty<bool> IsEmpty => _isEmpty;
+
+    internal void ConnectProperties() => _commands.ConnectProperties();
 
     internal void Reload()
     {

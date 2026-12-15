@@ -2,8 +2,10 @@
 
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Interactivity;
 
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 
 using Reactive.Bindings.Extensions;
@@ -12,16 +14,19 @@ namespace Beutl.Editor.Components.SceneSettingsTab.Views;
 
 public partial class SceneSettingsTabView : UserControl
 {
+    private readonly PropertyLinkSelectionAttachment _linkSelection;
     private readonly CompositeDisposable _disposables = [];
 
     public SceneSettingsTabView()
     {
         InitializeComponent();
+        _linkSelection = new PropertyLinkSelectionAttachment(this, linkSelectionPrompt, keepsSelection: true);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        _linkSelection.SetDataContext(DataContext);
         if (DataContext is SceneSettingsTabViewModel viewModel)
         {
             sizeEditor.Bind(Vector2Editor<int>.FirstValueProperty, viewModel.Width.ToPropertyBinding(BindingMode.TwoWay))
@@ -42,5 +47,11 @@ public partial class SceneSettingsTabView : UserControl
         {
             _disposables.Clear();
         }
+    }
+
+    private void AddInput_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SceneSettingsTabViewModel viewModel)
+            viewModel.Inputs.TogglePickingNewInputs();
     }
 }

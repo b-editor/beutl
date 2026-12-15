@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
@@ -69,7 +70,14 @@ internal sealed class SceneInputItemViewModel : IServiceProvider, ISceneInputCom
             string.Format(CultureInfo.CurrentCulture, MessageStrings.SceneInput_LockedConnections, names));
     }
 
-    public SceneInputConnectionsViewModel CreateConnections() => new(_editorContext, _scene, Input);
+    public void ConnectProperties()
+    {
+        if (_disposed) return;
+        _editorContext.GetService<IPropertyLinkSelection>()?.BeginPicking(
+            new SceneInputPicker(_editorContext, _scene, Input));
+    }
+
+    public SceneInputConnectionsViewModel CreateConnections() => new(_editorContext, _scene, Input, this);
 
     public object? GetService(Type serviceType)
     {

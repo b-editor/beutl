@@ -64,5 +64,10 @@
                            TextWrapping="Wrap" />
             </Panel>
         </ScrollViewer>
+        <Button x:Name="connectButton"
+                Margin="0,6,0,0"
+                HorizontalAlignment="Left"
+                Click="Connect_Click"
+                Content="{x:Static lang:Strings.ConnectProperties}" />
     </StackPanel>
 </UserControl>

@@ -9,5 +9,7 @@ internal interface ISceneInputCommands
 
     void Delete();
 
+    void ConnectProperties();
+
     SceneInputConnectionsViewModel CreateConnections();
 }
