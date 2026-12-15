@@ -11,7 +11,7 @@ Companion reference for `beutl-agent-motion-direction`. Use these tables as conc
 
 ```json
 {
-  "$type": "[Beutl.Engine]Beutl.Animation:KeyFrame`1[[System.Private.CoreLib]System:Single]",
+  "$type": "[Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:Single>",
   "KeyTime": "00:00:00.4000000",
   "Value": 100,
   "Easing": { "X1": 0.175, "Y1": 0.885, "X2": 0.32, "Y2": 1.2 }
@@ -138,5 +138,5 @@ Most tells above are problematic **by default**, not banned unconditionally:
 2. **Cover tests:** Cover all text—does the visual still hold up? Swap the brand/colors—does the idea still belong specifically to this brief?
 3. **Boundary frames:** Inspect `cut - 2f .. cut + 1f` and mid-transitions via `render_still` / `render_storyboard` for dead pauses, accidental double-exposures, anchor jumps, or blank gaps.
 4. **Small-screen check:** Render `render_storyboard(renderScale: 0.35)` to confirm headlines and UI copy stay legible.
-5. **Objective sweep:** Run `check_scene`; inspect visual findings (`text_outside_title_safe`, `text_overlap`, `text_reading_time`, `static_stretch`, `blank_span`) in rendered frames, and verify audio findings (`audio_missing_or_unreadable`, `audio_clip_silent`) against the audio source and `measure_audio_loudness` / audio measurements.
+5. **Objective sweep:** Run `check_scene`; inspect visual findings (`text_outside_title_safe`, `text_overlap`, `text_reading_time`, `static_stretch`, `blank_span`) in rendered frames, inspect `audio_missing_or_unreadable` and `audio_clip_silent` via the finding's element, time range, peak/detail, and clip source, and use `measure_audio_loudness` separately for mix-level loudness.
 6. **Fix order:** (1) broken/untrue → (2) idea/clarity → (3) beat handoffs → (4) hierarchy/scale → (5) timing/easing → (6) surface/finish → (7) sound polish. Re-render after fixes and never self-certify a render from tool success flags alone.
