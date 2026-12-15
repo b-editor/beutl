@@ -93,8 +93,11 @@ public sealed class SceneParameterEditorTests
             foreach (Element clipToReveal in new[] { firstClip, secondClip })
             {
                 var (sourceMenu, _) = OpenPropertyMenu(sourcePanel);
+                Assert.That(sourceMenu.Items.OfType<FAMenuFlyoutSubItem>().Any(item => Equals(item.Text, Strings.SceneParams_Title)), Is.False);
+                Assert.That(sourceMenu.Items.OfType<FAMenuFlyoutSubItem>()
+                    .Single(item => Equals(item.Text, Strings.SceneParams_Disconnect)).Items, Has.Count.EqualTo(2));
                 var navigation = sourceMenu.Items.OfType<FAMenuFlyoutSubItem>()
-                    .Single(item => Equals(item.Text, Strings.VersionChange_OpenInElementProperty));
+                    .Single(item => Equals(item.Text, Strings.SceneParams_GoToConnection));
                 var entry = navigation.Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => ((string)item.Text!).StartsWith(clipToReveal.Name.Value, StringComparison.Ordinal));
                 await OpenSubmenuAsync(navigation, entry);
@@ -262,8 +265,7 @@ public sealed class SceneParameterEditorTests
             window.Content = settings;
             HeadlessTestHelpers.Render(3);
             var (optionsFlyout, _) = OpenPropertyMenu(settings.GetVisualDescendants().OfType<SceneParametersPanel>().Single());
-            var options = optionsFlyout.Items.OfType<FAMenuFlyoutSubItem>().Single(item => Equals(item.Text, Strings.SceneParams_Title));
-            FAMenuFlyoutItem rename = options.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.RenameMenu));
+            FAMenuFlyoutItem rename = optionsFlyout.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.RenameMenu));
             rename.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             optionsFlyout.Hide();
             await HeadlessTestHelpers.WaitUntilAsync(() => window.GetVisualDescendants().OfType<FAContentDialog>().Any());
@@ -279,8 +281,7 @@ public sealed class SceneParameterEditorTests
 
             HeadlessTestHelpers.Render(3);
             (optionsFlyout, _) = OpenPropertyMenu(settings.GetVisualDescendants().OfType<SceneParametersPanel>().Single());
-            options = optionsFlyout.Items.OfType<FAMenuFlyoutSubItem>().Single(item => Equals(item.Text, Strings.SceneParams_Title));
-            FAMenuFlyoutItem delete = options.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.Remove));
+            FAMenuFlyoutItem delete = optionsFlyout.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.Remove));
             delete.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             optionsFlyout.Hide();
             Assert.That(source.Parameters, Is.Empty);

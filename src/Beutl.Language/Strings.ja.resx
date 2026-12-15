@@ -5120,6 +5120,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="SceneParams_Title" xml:space="preserve">
     <value>シーンパラメーター</value>
   </data>
+  <data name="SceneParams_GoToConnection" xml:space="preserve">
+    <value>接続先に移動</value>
+  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>接続を解除</value>
   </data>

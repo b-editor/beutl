@@ -10,34 +10,30 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 public sealed partial class PropertyEditorMenu
 {
-    private FAMenuFlyoutSubItem? _parameterMenu;
-    private FAMenuFlyoutSubItem? _parameterNavigationMenu;
+    private readonly List<object> _parameterMenuItems = [];
 
     private void RefreshParameterMenu(FAMenuFlyout menu)
     {
-        if (_parameterMenu is not null)
-        {
-            menu.Items.Remove(_parameterMenu);
-            _parameterMenu = null;
-        }
+        foreach (object item in _parameterMenuItems)
+            menu.Items.Remove(item);
+        _parameterMenuItems.Clear();
 
-        if (_parameterNavigationMenu is not null)
+        void AddItem(object item)
         {
-            menu.Items.Remove(_parameterNavigationMenu);
-            _parameterNavigationMenu = null;
+            _parameterMenuItems.Add(item);
+            menu.Items.Add(item);
         }
 
         if (DataContext is PropertyEditorViewModel editor
             && editor.GetService<SceneParametersPanel.ParameterBinding>() is { IsSource: true } parameterBinding)
         {
-            _parameterNavigationMenu = parameterBinding.CreateSourceNavigation();
-            if (_parameterNavigationMenu is not null)
-                menu.Items.Add(_parameterNavigationMenu);
+            if (parameterBinding.CreateSourceNavigation() is { } navigation)
+                AddItem(navigation);
 
             if (editor.CanEditProperty.Value && !parameterBinding.IsReadOnly)
             {
-                _parameterMenu = parameterBinding.CreateSourceActions(this);
-                menu.Items.Add(_parameterMenu);
+                foreach (object item in parameterBinding.CreateSourceActions(this))
+                    AddItem(item);
             }
             return;
         }
@@ -54,8 +50,7 @@ public sealed partial class PropertyEditorMenu
         string key = property.Name;
         var current = scene.Parameters.FirstOrDefault(p => p.Targets.Any(t => t.ObjectId.Value == id && t.PropertyName.Value == key));
         var submenu = new FAMenuFlyoutSubItem { Text = Strings.SceneParams_Title };
-        _parameterMenu = submenu;
-        menu.Items.Add(submenu);
+        AddItem(submenu);
 
         bool Available() => ReferenceEquals(DataContext, model) && !model.IsDisposed && model.CanEditProperty.Value
             && ReferenceEquals(scene.ResolveParameterTarget(id, key), property);

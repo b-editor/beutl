@@ -227,7 +227,7 @@ public sealed partial class SceneParametersPanel : UserControl
         {
             if (services.GetService<ISceneLocator>() is not { } locator) return null;
 
-            var submenu = new FAMenuFlyoutSubItem { Text = Strings.VersionChange_OpenInElementProperty };
+            var submenu = new FAMenuFlyoutSubItem { Text = Strings.SceneParams_GoToConnection };
             foreach (var (target, label) in SourceTargets(scene, parameter))
             {
                 if (LocateTarget(target) is null) continue;
@@ -262,9 +262,8 @@ public sealed partial class SceneParametersPanel : UserControl
             };
         }
 
-        public FAMenuFlyoutSubItem CreateSourceActions(Control anchor)
+        public IEnumerable<object> CreateSourceActions(Control anchor)
         {
-            var options = new FAMenuFlyoutSubItem { Text = Strings.SceneParams_Title };
             var rename = new FAMenuFlyoutItem { Text = Strings.RenameMenu };
             rename.Click += async (_, _) =>
             {
@@ -290,7 +289,20 @@ public sealed partial class SceneParametersPanel : UserControl
                 };
                 await dialog.ShowForViewAsync(anchor);
             };
-            options.Items.Add(rename);
+            yield return rename;
+
+            var targets = SourceTargets(scene, parameter);
+            if (targets.Length == 1)
+            {
+                yield return CreateDisconnectItem(targets[0].Target, Strings.SceneParams_Disconnect);
+            }
+            else if (targets.Length > 1)
+            {
+                var disconnectMenu = new FAMenuFlyoutSubItem { Text = Strings.SceneParams_Disconnect };
+                foreach (var (target, label) in targets)
+                    disconnectMenu.Items.Add(CreateDisconnectItem(target, label));
+                yield return disconnectMenu;
+            }
 
             var remove = new FAMenuFlyoutItem { Text = Strings.Remove };
             remove.Click += (_, _) =>
@@ -301,26 +313,23 @@ public sealed partial class SceneParametersPanel : UserControl
                     panel.QueueRefresh();
                 }
             };
-            options.Items.Add(remove);
-
-            var disconnectMenu = new FAMenuFlyoutSubItem { Text = Strings.SceneParams_Disconnect };
-            foreach (var (target, label) in SourceTargets(scene, parameter))
-            {
-                var disconnect = new FAMenuFlyoutItem { Text = label };
-                disconnect.Click += (_, _) =>
-                {
-                    if (!IsReadOnly && scene.UnbindParameter(parameter, target.ObjectId.Value, target.PropertyName.Value))
-                    {
-                        Commit(services);
-                        panel.QueueRefresh();
-                    }
-                };
-                disconnectMenu.Items.Add(disconnect);
-            }
-            if (disconnectMenu.Items.Count > 0)
-                options.Items.Add(disconnectMenu);
-            return options;
+            yield return remove;
         }
+
+        private FAMenuFlyoutItem CreateDisconnectItem(SceneParameterTarget target, string text)
+        {
+            var disconnect = new FAMenuFlyoutItem { Text = text };
+            disconnect.Click += (_, _) =>
+            {
+                if (!IsReadOnly && scene.UnbindParameter(parameter, target.ObjectId.Value, target.PropertyName.Value))
+                {
+                    Commit(services);
+                    panel.QueueRefresh();
+                }
+            };
+            return disconnect;
+        }
+
         public IObservable<System.Reactive.Unit> Changes => panel._changed.StartWith(default(System.Reactive.Unit));
         public string Read(bool source = false)
             => source ? parameter.GetDefaultJson() : panel._placement?.GetEffectiveParameterJson(parameter) ?? parameter.GetDefaultJson();
