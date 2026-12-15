@@ -172,6 +172,23 @@ public sealed class MediaProbeToolsTests
     }
 
     [Test]
+    public async Task Probe_deduplicates_paths_by_the_volumes_actual_casing()
+    {
+        string directory = TestWorkspace.CreateDirectory();
+        string lower = WriteImage(directory, "clip.png", 2, 2);
+        string upper = Path.Combine(directory, "Clip.png");
+        bool caseSensitive = !File.Exists(upper);
+        if (caseSensitive)
+            WriteImage(directory, "Clip.png", 3, 3);
+        await using var server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+
+        ProbeMediaResponse response = await CallAsync(server.Client, new() { ["paths"] = new[] { lower, upper } });
+
+        Assert.That(response.Files.Select(file => file.Path),
+            Is.EqualTo(caseSensitive ? new[] { lower, upper } : new[] { lower }));
+    }
+
+    [Test]
     public async Task Probe_rejects_empty_requests_and_more_than_20_paths()
     {
         string directory = TestWorkspace.CreateDirectory();

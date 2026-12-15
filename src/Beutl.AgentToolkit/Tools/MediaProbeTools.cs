@@ -104,7 +104,7 @@ public sealed class MediaProbeTools(DecoderRegistry decoders) : ToolBase
 
     private static string?[] Deduplicate(IReadOnlyList<string?> requested)
     {
-        var seen = new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison));
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         var unique = new List<string?>(requested.Count);
         foreach (string? requestedPath in requested)
         {
@@ -115,21 +115,34 @@ public sealed class MediaProbeTools(DecoderRegistry decoders) : ToolBase
         return [.. unique];
     }
 
-    // Absolute paths resolve to the same file however they are spelled (for example with "." segments
-    // or, on Windows and macOS, a different case). Invalid paths stay distinct by their raw text.
+    // Absolute paths resolve to the same file however they are spelled (for example with "." segments,
+    // symbolic links, or a different case on a case-insensitive volume). Canonical paths follow the
+    // volume's actual casing, so distinct files on case-sensitive volumes stay separate. Invalid paths
+    // stay distinct by their raw text.
     private static string PathKey(string? rawPath)
     {
         string reported = rawPath ?? string.Empty;
         if (string.IsNullOrWhiteSpace(reported) || !Path.IsPathFullyQualified(reported))
             return reported;
 
+        string fullPath;
         try
         {
-            return Path.GetFullPath(reported);
+            fullPath = Path.GetFullPath(reported);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return reported;
+        }
+
+        try
+        {
+            return FilePathComparison.ResolveCanonicalPath(fullPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+                                   or NotSupportedException or System.Security.SecurityException)
+        {
+            return fullPath;
         }
     }
 
