@@ -121,7 +121,7 @@ public sealed class ScenePropertyTools(AgentSessionManager sessions) : ToolBase
     }
 
     private static ReconcileException InvalidChange()
-        => ReconcileException.Rejected("Supply either {"value": ...} or {"reset": true}.", "change");
+        => ReconcileException.Rejected("Supply an object with a value field or a reset field set to true.", "change");
 
     private static (Element Owner, SceneDrawable Placement) FindPlacement(Scene scene, Guid id)
     {
