@@ -1481,6 +1481,21 @@
   <data name="Skybox3D_Intensity" xml:space="preserve">
     <value>Интенсивность</value>
   </data>
+  <data name="Skybox3D_ShowBackground" xml:space="preserve">
+    <value>Показать фон</value>
+  </data>
+  <data name="Skybox3D_ShowBackground_Description" xml:space="preserve">
+    <value>Рисует скайбокс за сценой. Отключите, чтобы использовать его только для освещения сцены.</value>
+  </data>
+  <data name="Skybox3D_LightsScene" xml:space="preserve">
+    <value>Осветить сцену</value>
+  </data>
+  <data name="Skybox3D_LightsScene_Description" xml:space="preserve">
+    <value>Освещает объекты цветами скайбокса и показывает их отражение.</value>
+  </data>
+  <data name="Skybox3D_LightingIntensity" xml:space="preserve">
+    <value>Интенсивность освещения</value>
+  </data>
   <data name="EquirectangularSkybox" xml:space="preserve">
     <value>Эквидистантный скайбокс</value>
   </data>

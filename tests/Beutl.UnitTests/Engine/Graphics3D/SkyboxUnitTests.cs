@@ -7,6 +7,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
+using Beutl.Graphics3D.Nodes;
 using Beutl.Graphics3D.Skyboxes;
 using Beutl.Graphics3D.Textures;
 using Beutl.Media;
@@ -19,6 +20,52 @@ namespace Beutl.UnitTests.Engine.Graphics3D;
 [TestFixture]
 public sealed class SkyboxUnitTests
 {
+    [TestCase(typeof(ProceduralSkybox))]
+    [TestCase(typeof(EquirectangularSkybox))]
+    [TestCase(typeof(CubemapSkybox))]
+    public void Skybox_LightingPropertiesHaveTheirDefaults(Type type)
+    {
+        Skybox3D skybox = type == typeof(ProceduralSkybox)
+            ? new ProceduralSkybox()
+            : type == typeof(EquirectangularSkybox)
+                ? new EquirectangularSkybox()
+                : new CubemapSkybox();
+
+        Assert.That(skybox.ShowBackground.Value, Is.True);
+        Assert.That(skybox.LightsScene.Value, Is.False);
+        Assert.That(skybox.LightingIntensity.Value, Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void FaceMatrices_MapCornersAndCenterToWorldDirections()
+    {
+        (float S, float T)[] points = [(-1f, -1f), (1f, -1f), (-1f, 1f), (1f, 1f), (0f, 0f)];
+        for (int face = 0; face < 6; face++)
+        {
+            Matrix4x4 matrix = EnvironmentLightingPass.GetFaceMatrix(face);
+            foreach ((float s, float t) in points)
+            {
+                Vector4 transformed = Vector4.Transform(new Vector4(s, t, 1f, 1f), matrix);
+                Vector3 actual = Vector3.Normalize(new Vector3(transformed.X, transformed.Y, transformed.Z));
+                Vector3 expected = Vector3.Normalize(FaceDirection(face, s, t));
+                Assert.That(Vector3.Distance(actual, expected), Is.LessThan(1e-5f),
+                    $"face {face} at ({s}, {t}): expected {expected}, got {actual}");
+                Assert.That(transformed.W, Is.EqualTo(0f).Within(1e-6f), $"face {face} at ({s}, {t}) W");
+            }
+        }
+
+        static Vector3 FaceDirection(int face, float s, float t) => face switch
+        {
+            0 => new Vector3(1f, -t, -s),
+            1 => new Vector3(-1f, -t, s),
+            2 => new Vector3(s, 1f, t),
+            3 => new Vector3(s, -1f, -t),
+            4 => new Vector3(s, -t, 1f),
+            5 => new Vector3(-s, -t, -1f),
+            _ => throw new ArgumentOutOfRangeException(nameof(face)),
+        };
+    }
+
     [TestCase(typeof(ProceduralSkybox))]
     [TestCase(typeof(EquirectangularSkybox))]
     [TestCase(typeof(CubemapSkybox))]

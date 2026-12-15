@@ -1481,6 +1481,21 @@
   <data name="Skybox3D_Intensity" xml:space="preserve">
     <value>Cường độ</value>
   </data>
+  <data name="Skybox3D_ShowBackground" xml:space="preserve">
+    <value>Hiển thị nền</value>
+  </data>
+  <data name="Skybox3D_ShowBackground_Description" xml:space="preserve">
+    <value>Vẽ skybox phía sau cảnh. Tắt để chỉ dùng skybox để chiếu sáng cảnh.</value>
+  </data>
+  <data name="Skybox3D_LightsScene" xml:space="preserve">
+    <value>Chiếu sáng cảnh</value>
+  </data>
+  <data name="Skybox3D_LightsScene_Description" xml:space="preserve">
+    <value>Chiếu sáng các đối tượng bằng màu của skybox và hiển thị hình phản chiếu trên chúng.</value>
+  </data>
+  <data name="Skybox3D_LightingIntensity" xml:space="preserve">
+    <value>Cường độ chiếu sáng</value>
+  </data>
   <data name="EquirectangularSkybox" xml:space="preserve">
     <value>Skybox equirectangular</value>
   </data>
