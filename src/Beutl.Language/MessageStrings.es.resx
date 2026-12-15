@@ -428,10 +428,10 @@ Podrás seguir editando cuando termine.</value>
     <value>Vinculado a «{0}» de «{1}»</value>
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
-    <value>Vinculado a la entrada de escena «{0}»</value>
+    <value>Vinculado a la entrada de la escena «{0}»</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>Vinculado a una propiedad que no está en esta escena</value>
+    <value>La propiedad vinculada no está disponible en esta escena</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Hay actualizaciones de paquetes disponibles.</value>

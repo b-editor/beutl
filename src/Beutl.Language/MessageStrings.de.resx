@@ -431,7 +431,7 @@ Möchten Sie die Anwendung neu starten?</value>
     <value>Verknüpft mit der Szeneneingabe „{0}“</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>Verknüpft mit einer Eigenschaft, die nicht in dieser Szene ist</value>
+    <value>Die verknüpfte Eigenschaft ist in dieser Szene nicht verfügbar</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Paket-Updates sind verfügbar.</value>

@@ -212,15 +212,16 @@ public sealed class SceneInputApplyTests
         Assert.That(session.Scene.Inputs, Is.Empty);
     }
 
-    [Test]
-    public void Invalid_inputs_member_rejects_before_other_scene_changes_apply()
+    [TestCase("null")]
+    [TestCase("{\"Holder\": \"/tmp/outside-workspace/holder.json\"}")]
+    public void Invalid_inputs_member_rejects_before_other_scene_changes_apply(string entry)
     {
         using var source = new FileSessionSource(TestFonts.Manager);
         FileEditingSession session = CreateSession(source);
         int originalWidth = session.Scene.FrameSize.Value.Width;
         JsonObject desired = session.Documents.Read(session.Scene);
         desired["Width"] = originalWidth + 100;
-        desired[nameof(Scene.Inputs)] = new JsonArray((JsonNode?)null);
+        desired[nameof(Scene.Inputs)] = new JsonArray(JsonNode.Parse(entry));
 
         Assert.Multiple(() =>
         {

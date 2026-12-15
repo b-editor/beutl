@@ -201,13 +201,13 @@
     <value>Modifier une propriété</value>
   </data>
   <data name="CreateSceneInput" xml:space="preserve">
-    <value>Créer une entrée de scène</value>
+    <value>Créer une entrée de la scène</value>
   </data>
   <data name="LinkToSceneInput" xml:space="preserve">
-    <value>Lier à l'entrée de scène</value>
+    <value>Lier à une entrée de la scène</value>
   </data>
   <data name="UnlinkSceneInput" xml:space="preserve">
-    <value>Dissocier de l'entrée de scène</value>
+    <value>Dissocier de l'entrée de la scène</value>
   </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Appliquer un modèle</value>

@@ -431,7 +431,7 @@
     <value>Связано с входом сцены «{0}»</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>Связано со свойством, которого нет в этой сцене</value>
+    <value>Связанное свойство недоступно в этой сцене</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Доступны обновления пакетов.</value>

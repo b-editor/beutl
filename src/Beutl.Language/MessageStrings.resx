@@ -431,7 +431,7 @@ Do you want to restart the application?</value>
     <value>Linked to the scene input "{0}"</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>Linked to a property that is not in this scene</value>
+    <value>The linked property is not available in this scene</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Package updates are available.</value>

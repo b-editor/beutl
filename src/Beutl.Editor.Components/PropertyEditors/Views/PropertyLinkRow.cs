@@ -59,13 +59,11 @@ internal sealed class PropertyLinkRow : Panel
         if (!_viewModel.IsDisposed && _viewModel.EngineProperties is { Count: > 0 } ownProperties
             && ownProperties.All(property => property is IExpressionProperty { IsReference: false }))
         {
-            IReadOnlyList<IProperty?> ownAsEdited = [.. ownProperties.Select(property => (IProperty?)property)];
             _linkSubscription ??= _viewModel.HasLink
                 .Select(linked => linked
-                    ? Observable.CombineLatest(
-                        ownProperties.Select(PropertyLinks.ObserveEdited),
-                        edited => (IReadOnlyList<IProperty?>)edited.ToArray())
-                    : Observable.Return(ownAsEdited))
+                    ? ownProperties.Select(PropertyLinks.ObserveEdited)
+                        .CombineLatest(IReadOnlyList<IProperty?> (edited) => [.. edited])
+                    : Observable.Return<IReadOnlyList<IProperty?>>(ownProperties))
                 .Switch()
                 .Subscribe(edited => ShowEditorOf(ownProperties, edited));
         }
@@ -84,23 +82,17 @@ internal sealed class PropertyLinkRow : Panel
 
     private void ShowEditorOf(IReadOnlyList<IProperty> own, IReadOnlyList<IProperty?> edited)
     {
-        if (_shownProperties is not null && SameProperties(_shownProperties, edited)) return;
+        if (_shownProperties?.SequenceEqual(edited) == true) return;
         _shownProperties = edited;
         CloseLinkedEditor();
         // Links that end nowhere leave the row's own editor, which shows what they give and takes no edits.
-        if (edited.Count == 0 || edited.Any(property => property is null)) return;
-        if (SameOwnProperties(own, edited)) return;
+        if (edited.Contains(null) || edited.SequenceEqual(own)) return;
 
+        // The links of joined properties are set one after the other, so for a moment not all of them name one object.
         IProperty[] properties = [.. edited!];
         if (properties[0].GetOwnerObject() is not { } owner
             || properties.Any(property => !ReferenceEquals(property.GetOwnerObject(), owner)))
         {
-            return;
-        }
-
-        if (properties.Length == 1)
-        {
-            ShowSingleEditor(properties[0], owner);
             return;
         }
 
@@ -113,39 +105,12 @@ internal sealed class PropertyLinkRow : Panel
 
         if (contexts is [PropertyEditorViewModel linked])
         {
-            contexts.Clear();
             ShowLinkedEditor(linked, owner);
-        }
-        else
-        {
-            foreach (IPropertyEditorContext context in contexts)
-                context.Dispose();
-        }
-    }
-
-    private void ShowSingleEditor(IProperty property, CoreObject owner)
-    {
-        IPropertyAdapter adapter = PropertyAdapterFactory.CreateAdapter(property, owner);
-        IPropertyEditorContext? context;
-        if (_viewModel.GetService<IPropertyEditorFactory>() is { } factory)
-        {
-            context = factory.CreateEditor(adapter);
-        }
-        else if (PropertyEditorHost.Current is { } host && host.TryCreateDefault(adapter, out IPropertyEditorContext? created))
-        {
-            context = created;
-        }
-        else
-        {
-            context = null;
-        }
-        if (context is not PropertyEditorViewModel linked)
-        {
-            context?.Dispose();
             return;
         }
 
-        ShowLinkedEditor(linked, owner);
+        foreach (IPropertyEditorContext context in contexts)
+            context.Dispose();
     }
 
     private void ShowLinkedEditor(PropertyEditorViewModel linked, CoreObject owner)
@@ -163,28 +128,6 @@ internal sealed class PropertyLinkRow : Panel
         _linkedControl = control;
         Children.Insert(1, control);
         Editor.IsVisible = false;
-    }
-
-    private static bool SameProperties(IReadOnlyList<IProperty?> first, IReadOnlyList<IProperty?> second)
-    {
-        if (first.Count != second.Count) return false;
-        for (int i = 0; i < first.Count; i++)
-        {
-            if (!ReferenceEquals(first[i], second[i])) return false;
-        }
-
-        return true;
-    }
-
-    private static bool SameOwnProperties(IReadOnlyList<IProperty> first, IReadOnlyList<IProperty?> second)
-    {
-        if (first.Count != second.Count) return false;
-        for (int i = 0; i < first.Count; i++)
-        {
-            if (!ReferenceEquals(first[i], second[i])) return false;
-        }
-
-        return true;
     }
 
     private void CloseLinkedEditor()

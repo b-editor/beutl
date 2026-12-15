@@ -431,7 +431,7 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
     <value>"{0}" sahne girişine bağlı</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>Bu sahnede olmayan bir özelliğe bağlı</value>
+    <value>Bağlı özellik bu sahnede kullanılamıyor</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Paket güncellemeleri mevcut.</value>

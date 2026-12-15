@@ -101,27 +101,35 @@ public sealed partial class PropertyEditorMenu : UserControl
             return tip;
         });
 
-    // What the property's expression does: it follows the property this editor edits, or one that was not found, or it is
-    // any other expression.
+    // What the property's expression does: it follows another property, or it is any other expression. An editor that takes
+    // the place of the property's own edits the followed property itself; the own one asks where the links end.
     private static IObservable<string?> ObserveExpressionState(PropertyEditorViewModel viewModel)
     {
-        if (viewModel.LinkedFrom is null)
-        {
-            return viewModel.HasExpression.CombineLatest(viewModel.HasLink, (hasExpression, hasLink)
-                => hasLink ? MessageStrings.LinkedPropertyNotInScene
-                    : hasExpression ? MessageStrings.ExpressionIsSet
-                    : null);
-        }
+        if (viewModel.LinkedFrom is not null)
+            return DescribeLink(viewModel.EngineProperties.FirstOrDefault());
 
-        IReadOnlyList<IProperty> engineProperties = viewModel.EngineProperties;
-        if (engineProperties.Count > 0 && SceneInput.Find(engineProperties[0]) is { } input)
+        return viewModel.HasExpression
+            .CombineLatest(viewModel.HasLink, (hasExpression, hasLink) => (hasExpression, hasLink))
+            .Select(state => state.hasLink && viewModel.EngineProperties.FirstOrDefault() is { } property
+                ? PropertyLinks.ObserveEdited(property).Select(DescribeLink).Switch()
+                : Observable.ReturnThenNever(state.hasExpression ? MessageStrings.ExpressionIsSet : null))
+            .Switch();
+    }
+
+    // The properties that a row joins follow those of one object, so the first says what they follow.
+    private static IObservable<string?> DescribeLink(IProperty? followed)
+    {
+        if (followed is null) return Observable.ReturnThenNever<string?>(MessageStrings.LinkedPropertyNotInScene);
+
+        if (SceneInput.Find(followed) is { } input)
         {
             return input.Name.GetObservable()
                 .Select(name => string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToSceneInput, name));
         }
 
-        string property = viewModel.PropertyAdapter.DisplayName;
-        return ToolTabHeaderHelper.ObserveElementLabel(viewModel.GetService<Element>())
+        string property = Property.GetLocalizedName(followed);
+        return ToolTabHeaderHelper
+            .ObserveElementLabel((followed.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true))
             .Select(label => string.Format(CultureInfo.CurrentCulture, MessageStrings.LinkedToProperty,
                 property, string.IsNullOrWhiteSpace(label) ? Strings.Element : label));
     }

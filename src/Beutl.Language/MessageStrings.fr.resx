@@ -428,10 +428,10 @@ Voulez-vous redémarrer l'application ?</value>
     <value>Lié à « {0} » de « {1} »</value>
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
-    <value>Lié à l'entrée de scène « {0} »</value>
+    <value>Lié à l'entrée de la scène « {0} »</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>Lié à une propriété qui n'est pas dans cette scène</value>
+    <value>La propriété liée n'est pas disponible dans cette scène</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Des mises à jour de paquets sont disponibles.</value>

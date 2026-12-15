@@ -268,30 +268,32 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     internal void Own(IDisposable disposable) => Disposables.Add(disposable);
 
+    // These act on the properties of the row itself, which an editor that takes its place in the row leaves to it.
     internal void LinkToSceneInput(SceneInput input)
     {
-        if (!IsElementEditable) return;
         IReadOnlyList<IProperty> properties = EngineProperties;
-        if (properties.Count == 0 || !SceneInputOperations.CanLink(EditingScene, properties)) return;
+        if (!IsElementEditable || !SceneInputOperations.CanLink(EditingScene, properties)) return;
+
         SceneInputOperations.Link(input, properties);
         Commit(CommandNames.LinkToSceneInput);
     }
 
     internal void LinkToNewSceneInput()
     {
-        if (!IsElementEditable || EditingScene is null) return;
         IReadOnlyList<IProperty> properties = EngineProperties;
-        if (!SceneInputOperations.CanCreate(properties)) return;
-        SceneInput input = SceneInputOperations.Create(EditingScene, properties, CurrentTimeValue);
+        if (!IsElementEditable || EditingScene is not { } scene
+            || !SceneInputOperations.CanLink(scene, properties) || !SceneInputOperations.CanCreate(properties)) return;
+
+        SceneInput input = SceneInputOperations.Create(scene, properties, CurrentTimeValue);
         SceneInputOperations.Link(input, properties);
         Commit(CommandNames.CreateSceneInput);
     }
 
     internal void UnlinkFromSceneInput()
     {
-        if (!IsElementEditable) return;
         IReadOnlyList<IProperty> properties = EngineProperties;
-        if (properties.Count == 0) return;
+        if (!IsElementEditable || properties.Count == 0) return;
+
         SceneInputOperations.Unlink(properties, CurrentTimeValue);
         Commit(CommandNames.UnlinkSceneInput);
     }

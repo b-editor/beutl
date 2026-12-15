@@ -933,7 +933,7 @@
     <value>Cliquez sur la propriété à lier. Appuyez sur Esc pour annuler.</value>
   </data>
   <data name="LinkToSceneInput" xml:space="preserve">
-    <value>Lier à l'entrée de scène</value>
+    <value>Lier à une entrée de la scène</value>
   </data>
   <data name="NewSceneInput" xml:space="preserve">
     <value>Nouvelle entrée</value>

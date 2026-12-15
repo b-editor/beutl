@@ -858,7 +858,7 @@
     <value>Haz clic en la propiedad con la que vincular. Pulsa Esc para cancelar.</value>
   </data>
   <data name="LinkToSceneInput" xml:space="preserve">
-    <value>Vincular a entrada de escena</value>
+    <value>Vincular a una entrada de la escena</value>
   </data>
   <data name="NewSceneInput" xml:space="preserve">
     <value>Nueva entrada</value>

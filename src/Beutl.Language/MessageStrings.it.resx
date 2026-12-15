@@ -431,7 +431,7 @@ Riavviare l'applicazione?</value>
     <value>Collegato all'input della scena "{0}"</value>
   </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
-    <value>Collegato a una proprietà che non è in questa scena</value>
+    <value>La proprietà collegata non è disponibile in questa scena</value>
   </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Sono disponibili aggiornamenti dei pacchetti.</value>
