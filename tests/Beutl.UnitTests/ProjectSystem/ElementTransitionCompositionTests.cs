@@ -1015,6 +1015,36 @@ public class ElementTransitionCompositionTests
         Assert.That(args?.AffectedRange, Does.Contain(TimeRange.FromRange(Seconds(2), Seconds(3))));
     }
 
+    // An element that arrives at an exit transition turns its fade into a blend with the element, before the element's
+    // start, so a paused preview there has to render again (#5322).
+    [Test]
+    public void AddingAnElementAtATransition_ReportsTheTransitionAsAffected()
+    {
+        using var harness = new SceneHistoryHarness("beutl_transition_added", duration: Seconds(10));
+        Element outgoing = harness.AddElement(MediaTime.Zero, Seconds(2));
+        outgoing.ExitTransition.Value = Transition(1);
+        var ranges = new List<TimeRange>();
+        harness.Scene.Edited += (_, e) => ranges.AddRange((e as ElementEditedEventArgs)?.AffectedRange ?? []);
+
+        harness.AddElement(Seconds(2), Seconds(2));
+
+        Assert.That(ranges, Does.Contain(TimeRange.FromRange(Seconds(1), Seconds(2))));
+    }
+
+    [Test]
+    public void RemovingAnElementAtATransition_ReportsTheTransitionAsAffected()
+    {
+        using var harness = new SceneHistoryHarness("beutl_transition_removed", duration: Seconds(10));
+        Cut cut = AddCut(harness);
+        cut.Outgoing.ExitTransition.Value = Transition(1);
+        var ranges = new List<TimeRange>();
+        harness.Scene.Edited += (_, e) => ranges.AddRange((e as ElementEditedEventArgs)?.AffectedRange ?? []);
+
+        harness.Scene.Children.Remove(cut.Incoming);
+
+        Assert.That(ranges, Does.Contain(TimeRange.FromRange(Seconds(1), Seconds(2))));
+    }
+
     // The outgoing element's long enter transition stops at its middle while the incoming element's enter
     // transition runs at its end. Moving the incoming element away lets that span grow past the middle, so
     // the frames it now covers must be redrawn even though the scene no longer shows why.

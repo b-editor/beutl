@@ -67,6 +67,9 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
         internal SceneCompositor? _compositor;
         // The scene whose mix plays this sound, or null when it plays in none, as an audio visualizer's source does.
         internal Scene? _holder;
+        // The compositor and its playback version that Version last moved for.
+        private SceneCompositor? _versionedCompositor;
+        private int _playbackVersion;
 
         public override SoundSource.Resource? GetSoundSource() => null;
 
@@ -77,12 +80,23 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
             // needs no compositor.
             Scene? scene = ReferencedScene;
             SceneCompositor.Refresh(ref _compositor, scene != null && s_evaluatingScenes.CanEnter(scene, _holder) ? scene : null, obj, context);
+
+            // An edit of the referenced scene, or of a scene nested in it, changes no property of this sound. A cache keyed on
+            // this resource, such as an audio visualizer's samples, still has to read the sound again.
+            int playbackVersion = _compositor?.PlaybackVersion ?? 0;
+            if (!ReferenceEquals(_versionedCompositor, _compositor) || _playbackVersion != playbackVersion)
+            {
+                _versionedCompositor = _compositor;
+                _playbackVersion = playbackVersion;
+                Version++;
+            }
         }
 
         partial void PostDispose(bool disposing)
         {
             _compositor?.Dispose();
             _compositor = null;
+            _versionedCompositor = null;
         }
     }
 
