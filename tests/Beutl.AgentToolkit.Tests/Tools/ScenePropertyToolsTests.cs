@@ -1,9 +1,11 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
+using ModelContextProtocol.Protocol;
 
 namespace Beutl.AgentToolkit.Tests.Tools;
 
@@ -85,6 +87,39 @@ public sealed class ScenePropertyToolsTests
             Assert.That(locked.IsSuccess, Is.False);
             Assert.That(drawable.PropertyOverrides, Is.Empty);
             Assert.That(label.Text.Value, Is.EqualTo("Default"));
+        });
+    }
+
+    [Test]
+    public async Task Mcp_exposes_the_scene_property_schema_and_an_undoable_mutation()
+    {
+        await using var server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        var client = server.Client;
+        var tools = await client.ListToolsAsync();
+        var read = tools.Single(tool => tool.Name == "read_scene_props");
+        var set = tools.Single(tool => tool.Name == "set_scene_prop_override");
+        Assert.Multiple(() =>
+        {
+            Assert.That(read.ProtocolTool.Annotations?.ReadOnlyHint, Is.True);
+            Assert.That(set.ProtocolTool.Annotations?.ReadOnlyHint, Is.Not.True);
+            Assert.That(set.JsonSchema.GetProperty("properties").TryGetProperty("sceneId", out _), Is.True);
+        });
+
+        CallToolResult created = await client.CallToolAsync("create_project", new Dictionary<string, object?>
+        {
+            ["path"] = Path.Combine(TestWorkspace.CreateDirectory(), "scene-parameters.bep"),
+            ["width"] = 64,
+            ["height"] = 36,
+            ["frameRate"] = 30,
+            ["duration"] = "00:00:01"
+        });
+        Assert.That(created.IsError, Is.Not.True);
+        CallToolResult result = await client.CallToolAsync("read_scene_props");
+        using JsonDocument json = JsonDocument.Parse(result.Content.OfType<TextContentBlock>().Single().Text);
+        Assert.Multiple(() =>
+        {
+            Assert.That(json.RootElement.GetProperty("isSuccess").GetBoolean(), Is.True);
+            Assert.That(json.RootElement.GetProperty("value").GetProperty("properties").GetArrayLength(), Is.Zero);
         });
     }
 

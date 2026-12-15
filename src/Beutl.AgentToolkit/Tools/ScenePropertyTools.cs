@@ -141,7 +141,7 @@ public sealed class ScenePropertyTools(AgentSessionManager sessions) : ToolBase
     }
 
     private static Scene RequireSource(SceneDrawable placement)
-        => placement.ReferencedScene.Value ?? throw ReconcileException.Rejected(
+        => placement.ResolveSourceScene() ?? throw ReconcileException.Rejected(
             "This placement has no resolved source scene.", "placementId");
 
     private static ScenePropertyOverride? FindOverride(SceneDrawable? placement, Guid propertyId)
