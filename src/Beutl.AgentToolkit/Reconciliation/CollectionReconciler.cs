@@ -42,7 +42,7 @@ public static class CollectionReconciler
             bool isNewSubtree = false;
             // Converter-backed values such as Easing carry a discriminator but have no identity.
             // Minting an Id for them would make every unchanged containing object compare unequal.
-            // Direct members of concrete identity lists such as Markers omit $type (ElementMarker is sealed)
+            // Direct members of concrete identity lists such as Markers and Inputs omit $type (their types are sealed)
             // and still need minted Ids so inserts stay deterministic and appear in createdIds.
             if (!obj.ContainsKey(nameof(CoreObject.Id))
                 && (isIdentityItem
@@ -63,11 +63,11 @@ public static class CollectionReconciler
 
             foreach (KeyValuePair<string, JsonNode?> pair in obj.ToArray())
             {
-                if (pair.Key == "Markers" && pair.Value is JsonArray markersArray)
+                if ((pair.Key is "Markers" or "Inputs") && pair.Value is JsonArray identityArray)
                 {
-                    for (int i = 0; i < markersArray.Count; i++)
+                    for (int i = 0; i < identityArray.Count; i++)
                     {
-                        MintMissingIds(markersArray[i], minted, reserved, $"{path}/{pair.Key}[{i}]", isIdentityItem: true);
+                        MintMissingIds(identityArray[i], minted, reserved, $"{path}/{pair.Key}[{i}]", isIdentityItem: true);
                     }
                 }
                 else
@@ -216,15 +216,40 @@ public static class CollectionReconciler
         return null;
     }
 
-    internal static HashSet<Guid> CollectInsertedIds(JsonObject current, JsonObject desired)
+    internal static HashSet<Guid> CollectInsertedIds(JsonObject current, JsonObject desired, IReadOnlySet<Guid>? mintedIds = null)
     {
         var ids = new HashSet<Guid>();
-        CollectInsertedIds(current, desired, ids);
+        CollectInsertedIds(current, desired, ids, mintedIds);
         return ids;
     }
 
-    private static void CollectInsertedIds(JsonNode? current, JsonNode? desired, HashSet<Guid> inserted)
+    private static void CollectInsertedIds(
+        JsonNode? current,
+        JsonNode? desired,
+        HashSet<Guid> inserted,
+        IReadOnlySet<Guid>? mintedIds)
     {
+        if (current is null)
+        {
+            // An identity array added where the document had no member holds new objects and their nested ids. Only
+            // entries whose Id was minted for the insert are new; an explicit Id is checked as a stale handle.
+            if (desired is JsonArray addedArray && CollectionReconciler.IsIdentityArray(addedArray))
+            {
+                foreach (JsonObject desiredItem in addedArray.OfType<JsonObject>())
+                {
+                    if (TryGetId(desiredItem, out Guid itemId) && mintedIds?.Contains(itemId) == true)
+                    {
+                        foreach ((Guid insertedId, _) in EnumerateIds(desiredItem))
+                        {
+                            inserted.Add(insertedId);
+                        }
+                    }
+                }
+            }
+
+            return;
+        }
+
         if (current is JsonArray currentArray && desired is JsonArray desiredArray)
         {
             if (IsIdentityArray(currentArray) || IsIdentityArray(desiredArray))
@@ -255,7 +280,7 @@ public static class CollectionReconciler
                     }
                     else
                     {
-                        CollectInsertedIds(currentItem, desiredItem, inserted);
+                        CollectInsertedIds(currentItem, desiredItem, inserted, mintedIds);
                     }
                 }
 
@@ -265,7 +290,7 @@ public static class CollectionReconciler
             int count = Math.Min(currentArray.Count, desiredArray.Count);
             for (int i = 0; i < count; i++)
             {
-                CollectInsertedIds(currentArray[i], desiredArray[i], inserted);
+                CollectInsertedIds(currentArray[i], desiredArray[i], inserted, mintedIds);
             }
 
             return;
@@ -276,7 +301,7 @@ public static class CollectionReconciler
             foreach (KeyValuePair<string, JsonNode?> pair in desiredObject.ToArray())
             {
                 currentObject.TryGetPropertyValue(pair.Key, out JsonNode? currentChild);
-                CollectInsertedIds(currentChild, pair.Value, inserted);
+                CollectInsertedIds(currentChild, pair.Value, inserted, mintedIds);
             }
         }
     }

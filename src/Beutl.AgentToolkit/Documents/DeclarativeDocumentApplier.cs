@@ -225,7 +225,25 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             }
         }
 
-        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers)];
+        JsonArray? inputsArray = null;
+        if (desired.TryGetPropertyValue(nameof(Scene.Inputs), out JsonNode? inputsNode))
+        {
+            inputsArray = RequireArrayMember(inputsNode, nameof(Scene.Inputs));
+            for (int index = 0; index < inputsArray.Count; index++)
+            {
+                if (inputsArray[index] is not JsonObject)
+                {
+                    string entryPath = CreateIdentityListItemPath(nameof(Scene.Inputs), index);
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"List entry at '{entryPath}' is not an object.",
+                        entryPath,
+                        "Each Inputs member must be a JSON object; remove null/primitive entries."));
+                }
+            }
+        }
+
+        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers), nameof(Scene.Inputs)];
         if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
             && IsUnchangedDocumentTime(durationNode, MediaTimeJsonConverter.LengthToWrite(scene.Start.Value, scene.Duration.Value)))
         {
@@ -241,6 +259,17 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             ? heightNode!.GetValue<int>()
             : scene.FrameSize.Value.Height;
         scene.FrameSize.Value = new PixelSize(width, height);
+
+        // Inputs are [NotAutoSerialized] but custom-serialized by Scene, so reconcile them by Id before the elements
+        // that link to them.
+        if (inputsArray is not null)
+        {
+            ApplyIdentityList(scene.Inputs, typeof(SceneInput), nameof(Scene.Inputs), inputsArray, scene);
+        }
+        else
+        {
+            scene.Inputs.Clear();
+        }
 
         if (desired.TryGetPropertyValue("Elements", out JsonNode? elementsNode))
         {

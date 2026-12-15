@@ -64,6 +64,7 @@ public static class TypeRegistration
             RegisterEngineObjects();
             RegisterElement();
             RegisterMarkers();
+            RegisterSceneInput();
             DescribeNodeGraphs();
 
             s_registered = true;
@@ -208,6 +209,16 @@ public static class TypeRegistration
         Register<ElementMarker>(typeof(Marker).FullName!);
         s_descriptions[typeof(ElementMarker)] =
             "A marker on a timeline Element or one of its objects' properties (Element.Markers). Time counts from the element's Start. Set both ObjectId and PropertyName to attach it to a property of an object inside the same element, or leave both null for an element marker. Prefer list_markers, add_marker, edit_marker, and remove_marker for reading and editing markers.";
+    }
+
+    private static void RegisterSceneInput()
+    {
+        Register<SceneInput>(typeof(SceneInput).FullName!);
+        s_descriptions[typeof(SceneInput)] =
+            "A named value of a scene that the properties of the scene's objects can link to (Scene.Inputs). "
+            + "Holder is an object of the type that has the property, written with its usual $type; PropertyNames names the properties of Holder that are the value. "
+            + "A property links to it through an entry in its object's Expressions: { \"ObjectId\": \"<the holder's Id>\", \"PropertyPath\": \"<the property's name>\" }. "
+            + "Read or change the value on Holder.";
     }
 
     // Their Model is a node graph, whose nodes connect by port Ids that a document cannot know before the ports exist.

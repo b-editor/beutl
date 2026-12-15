@@ -1722,6 +1722,9 @@ Beutl.Utilities
 [Beutl.ProjectSystem]:SceneDrawable
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
+[Beutl.ProjectSystem]:SceneInput
+  sealed
+  keys: Holder, Id, Name, PropertyNames
 [Beutl.ProjectSystem]:SceneMarker
   unsealed
   keys: Color, Id, Name, Note, Position, Time
