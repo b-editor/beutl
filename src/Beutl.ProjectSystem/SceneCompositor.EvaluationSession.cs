@@ -40,6 +40,7 @@ public sealed partial class SceneCompositor
             // A session reused by a later frame follows that frame's query path, not the one it was created in.
             if (source.EvaluationServices is EvaluationServices services)
                 context.EvaluationServices = services.Fork(_compositor, context);
+            context.PropertyOverrides = (source as CompositorContext)?.PropertyOverrides;
             context.FrameTime = null;
             context.SideTime = null;
             // Sample results are independent, but in-flight elements still form the same cycle.

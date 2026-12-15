@@ -54,6 +54,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
         _recovery = new SceneRecovery(this);
         Duration.Value = MediaTime.FromSeconds(300);
         ScanProperties<Scene>();
+        ExposedProperties.Edited += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
         FrameSize.Value = new PixelSize(width, height);
         Children.CollectionChanged += (_, e) => ApplyToElementIndex(e);
         Children.CollectionChanged += Children_CollectionChanged;

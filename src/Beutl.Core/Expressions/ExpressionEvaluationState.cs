@@ -39,7 +39,8 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
         {
             expressionContext = new ExpressionContext(context.Time, property, lookup)
             {
-                PreviewTimeRange = context.PreviewTimeRange
+                PreviewTimeRange = context.PreviewTimeRange,
+                PropertyOverrides = context.PropertyOverrides
             };
         }
 

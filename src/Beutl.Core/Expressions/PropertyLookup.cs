@@ -45,6 +45,9 @@ public class PropertyLookup(ICoreObject root)
 
         if (property is IProperty<T> typedProperty)
         {
+            if (context.TryGetPropertyOverride(typedProperty, out value))
+                return true;
+
             value = typedProperty is IExpressionProperty<T> expressionProperty
                 ? expressionProperty.Evaluate(context)
                 : typedProperty.Value;

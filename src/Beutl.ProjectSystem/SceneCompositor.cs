@@ -174,6 +174,8 @@ public sealed partial class SceneCompositor : ICompositor
             Conditions = conditions.Conditions with { TargetDomain = TargetDomain, EvaluationServices = EvaluationServices };
             DisableResourceShare |= conditions.DisableResourceShare;
             InputBoundaries = conditions.InputBoundaries;
+            if (conditions is CompositorContext source && ReferenceEquals(source.Compositor.Scene, Compositor.Scene))
+                PropertyOverrides = source.PropertyOverrides;
         }
 
         public IList<Element> CurrentElements { get; set; }
@@ -249,6 +251,10 @@ public sealed partial class SceneCompositor : ICompositor
     internal CompositionFrame EvaluateGraphicsWithContext(MediaTime time, CompositionContext conditions)
         => EvaluateGraphics(time, null, null, conditions);
 
+    internal CompositionFrame EvaluateGraphicsPlacement(MediaTime time, CompositionContext conditions,
+        IReadOnlyDictionary<IProperty, object?>? overrides)
+        => EvaluateGraphics(time, null, null, conditions, placementOverrides: overrides, isPlacement: true);
+
     internal CompositionFrame EvaluateGraphicsWithBypassedFilterEffect(MediaTime time, FilterEffect effect)
         => EvaluateGraphics(time, null, null, bypassedFilterEffect: effect);
 
@@ -256,7 +262,7 @@ public sealed partial class SceneCompositor : ICompositor
     // only without them.
     private CompositionFrame EvaluateGraphics(MediaTime time, int? layer, EvaluationServices? services,
         CompositionContext? conditions = null, CancellationToken cancellationToken = default, Rational? frameRate = null,
-        FilterEffect? bypassedFilterEffect = null)
+        FilterEffect? bypassedFilterEffect = null, IReadOnlyDictionary<IProperty, object?>? placementOverrides = null, bool isPlacement = false)
     {
         CancellationToken token = conditions?.CancellationToken ?? cancellationToken;
         token.ThrowIfCancellationRequested();
@@ -271,6 +277,8 @@ public sealed partial class SceneCompositor : ICompositor
         using var allResources = new PooledList<EngineObject.Resource>();
         var ctx = new CompositorContext(time, this, flow, currentElements, CompositionTarget.Graphics);
         ctx.InheritConditions(conditions);
+        if (isPlacement)
+            ctx.PropertyOverrides = placementOverrides;
         if (bypassedFilterEffect is not null)
             ctx.Conditions = ctx.Conditions with { BypassedFilterEffect = bypassedFilterEffect };
         if (conditions is null)

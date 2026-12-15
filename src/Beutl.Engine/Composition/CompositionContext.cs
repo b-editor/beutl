@@ -132,6 +132,9 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     {
         if (property == null)
             throw new ArgumentNullException(nameof(property));
+        if (TryGetPropertyOverride(property, out T value))
+            return value;
+
         return property is IExpressionProperty<T> expressionProperty ? expressionProperty.Evaluate(this) : property.Value;
     }
 }

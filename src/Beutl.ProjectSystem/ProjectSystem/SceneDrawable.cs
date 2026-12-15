@@ -71,6 +71,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
         internal static readonly SceneEvaluationGuard s_evaluatingScenes = new();
         private SceneCompositor? _compositor;
         private MediaTime _start;
+        private readonly Dictionary<IProperty, (string Json, object? Value)> _decodedOverrides = new(ReferenceEqualityComparer.Instance);
 
         public CompositionFrame? Frame { get; set; }
 
@@ -122,7 +123,8 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
                 Frame = scene != null
-                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
+                    ? _compositor?.EvaluateGraphicsPlacement(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context,
+                        obj.ReadOverrides(scene, _decodedOverrides))
                     : null;
                 context.ContainsScene3D |= Frame?.ContainsScene3D == true;
 
@@ -148,6 +150,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
             {
                 _compositor?.Dispose();
                 _compositor = null;
+                _decodedOverrides.Clear();
                 Frame = null;
             }
         }

@@ -12,6 +12,7 @@ using Beutl.Api.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Media.Decoding;
+using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.ViewModels.Dock;
 
@@ -217,6 +218,12 @@ internal static partial class FormatManifest
             {
                 coreObject.Uri = new Uri(Path.Combine(missingDirectory, $"{type.Name}.json"));
             }
+
+            // Optional keys are omitted from empty documents. Seed the two lists to observe their persisted names.
+            if (instance is Scene scene)
+                scene.ExposedProperties.Add(new SceneExposedProperty());
+            if (instance is SceneDrawable placement)
+                placement.PropertyOverrides.Add(new ScenePropertyOverride());
 
             JsonObject json;
             try

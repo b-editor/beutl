@@ -63,6 +63,8 @@ public partial class Scene
         context.SetValue("Height", FrameSize.Value.Height);
         context.SetValue("Groups", ElementGroups.Write(Groups));
         context.SetValue(nameof(Markers), Markers);
+        if (ExposedProperties.Count != 0)
+            ExposedProperties.SerializeValue(context);
         Recovery.WriteMetadata(context);
 
         if (context.Mode.HasFlag(CoreSerializationMode.SaveReferencedObjects))
@@ -154,6 +156,7 @@ public partial class Scene
     private void DeserializeBody(ICoreSerializationContext context)
     {
         base.Deserialize(context);
+        ExposedProperties.DeserializeValue(context);
         Duration.Value = MediaTimeJsonConverter.LengthRead(context, nameof(Start), nameof(Duration), Start.Value, Duration.Value);
         // Layers keeps its list, as its CoreProperty accessor did.
         KeptListReader.ReadInto<CoreList<TimelineLayer>, TimelineLayer>(context, nameof(Layers), Layers);

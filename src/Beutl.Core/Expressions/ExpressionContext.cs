@@ -25,7 +25,8 @@ public class ExpressionContext : EvaluationContext
     {
         return new ExpressionContext(time, CurrentProperty, PropertyLookup, _evaluationStack)
         {
-            PreviewTimeRange = PreviewTimeRange
+            PreviewTimeRange = PreviewTimeRange,
+            PropertyOverrides = PropertyOverrides
         };
     }
 
