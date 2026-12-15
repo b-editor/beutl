@@ -21,6 +21,8 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 {
     // Above this the relay closes the socket.
     internal const int MaxMessageBytes = 512 * 1024;
+    // The relay closes an older socket with this when the same device key connects again.
+    public const int ReplacedCloseCode = 4000;
 
     private readonly object _gate = new();
     private readonly WebSocket _socket;
@@ -30,17 +32,30 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     private IReadOnlyList<RemoteRelayPeer> _peers = [];
     // Messages posted and not yet handed to the socket.
     private int _unsent;
+    private Task? _completion;
+    private int? _closeStatus;
 
     public RemoteRelayClient(WebSocket socket)
     {
         _socket = socket;
-        Completion = RunAsync();
     }
 
     public IReadOnlyList<RemoteRelayPeer> Peers { get { lock (_gate) return _peers; } }
 
-    // Completes when the socket has closed, for whatever reason.
-    public Task Completion { get; }
+    // Completes when the socket has closed, for whatever reason; a socket that has not been started is complete.
+    public Task Completion { get { lock (_gate) return _completion ?? Task.CompletedTask; } }
+
+    // The close code the relay sent, such as ReplacedCloseCode, or null when the socket was dropped.
+    public int? CloseStatus { get { lock (_gate) return _closeStatus; } }
+
+    // Starts receiving and sending. Subscribe to the events first; a socket that is not started receives nothing.
+    public Task Start()
+    {
+        lock (_gate)
+        {
+            return _completion ??= RunAsync();
+        }
+    }
 
     // A peer sent the first frame of a new connection. The handler takes ownership of the transport.
     public event Action<RemoteRelayTransport>? TransportOpened;
@@ -139,7 +154,12 @@ public sealed class RemoteRelayClient : IAsyncDisposable
             do
             {
                 result = await _socket.ReceiveAsync(buffer.AsMemory(), _stop.Token).ConfigureAwait(false);
-                if (result.MessageType == WebSocketMessageType.Close) return;
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    int? status = _socket.CloseStatus is { } closeStatus ? (int)closeStatus : null;
+                    lock (_gate) _closeStatus = status;
+                    return;
+                }
                 message.Write(buffer, 0, result.Count);
                 if (message.Length > MaxMessageBytes * 2) throw new InvalidDataException("A relay message is too large.");
             } while (!result.EndOfMessage);

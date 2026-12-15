@@ -50,13 +50,17 @@ public sealed class RemoteDesktopHostTests
         var identity = RemoteIdentity.Create();
         var socket = await relay.ConnectAsync("client", identity.PublicKey, name);
         var client = new RemoteClient(identity, desktop, new RemoteClientOptions { Info = new RemotePeerInfo("Beutl for iOS", "1.0") });
-        return new Phone { Identity = identity, Relay = new RemoteRelayClient(socket), Client = client };
+        var relayClient = new RemoteRelayClient(socket);
+        relayClient.Start();
+        return new Phone { Identity = identity, Relay = relayClient, Client = client };
     }
 
-    private RemoteDesktopHost CreateDesktop(FakeRelay relay, RemoteDeviceStore? store = null, Action<Exception>? onError = null)
+    private RemoteDesktopHost CreateDesktop(FakeRelay relay, RemoteDeviceStore? store = null, Action<Exception>? onError = null,
+        int? maxPendingApprovals = null)
         => new(store ?? new RemoteDeviceStore(_directory), new RemoteDesktopHostOptions
         {
             OnError = onError,
+            MaxPendingApprovals = maxPendingApprovals ?? 8,
             ConnectRelay = (key, _) => relay.ConnectAsync("host", key, "Studio Mac", "macOS"),
             Info = new RemotePeerInfo("Beutl", "test"),
             SessionInitialized = session => session.RequestHandler = (_, method, parameters, _) =>
@@ -167,7 +171,8 @@ public sealed class RemoteDesktopHostTests
         var client = new RemoteClient(phoneIdentity, desktop.PublicKey!, new RemoteClientOptions { Info = new("x", "1") });
         var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => client.ConnectAsync(clientEnd));
         await accept.WaitAsync(s_timeout);
-        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.Untrusted));
+        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired),
+            "a phone reaching a desktop whose control is off retries instead of forgetting it");
         Assert.That(relay.Connections, Is.EqualTo(connections), "the relay socket opens only while control is allowed");
     }
 
@@ -250,6 +255,7 @@ public sealed class RemoteDesktopHostTests
         await phone.Relay.DisposeAsync();
         var socket = await relay.ConnectAsync("client", phone.Identity.PublicKey, "Yuto's iPhone");
         await using var relayAgain = new RemoteRelayClient(socket);
+        relayAgain.Start();
         await WaitUntilAsync(() => relayAgain.Peers.Count == 1);
         var resumed = await phone.Client.ConnectAsync(relayAgain.Open(desktop.PublicKey!.Fingerprint)).WaitAsync(s_timeout);
 
@@ -258,5 +264,77 @@ public sealed class RemoteDesktopHostTests
         Assert.That(relay.Connections, Is.GreaterThanOrEqualTo(3));
         await phone.Client.DisposeAsync();
         phone.Identity.Dispose();
+    }
+
+    [Test]
+    public async Task AReplacedDesktopStopsReconnectingUntilControlIsTurnedOnAgain()
+    {
+        await using var relay = new FakeRelay();
+        var store = new RemoteDeviceStore(_directory);
+        store.SetAllowControl(true);
+        await using var first = CreateDesktop(relay, store);
+        first.Start();
+        await WaitUntilAsync(() => first.Status == RemoteRelayStatus.Online);
+        await using var second = CreateDesktop(relay, store);
+        second.Start();
+        await WaitUntilAsync(() => second.Status == RemoteRelayStatus.Online);
+
+        await WaitUntilAsync(() => first.Status == RemoteRelayStatus.Replaced);
+        int connections = relay.Connections;
+        await Task.Delay(300);
+        Assert.That(first.Status, Is.EqualTo(RemoteRelayStatus.Replaced));
+        Assert.That(relay.Connections, Is.EqualTo(connections), "the replaced desktop does not take the relay back");
+        Assert.That(second.Status, Is.EqualTo(RemoteRelayStatus.Online));
+
+        // Turning control off and on again takes this computer's key back.
+        await first.StopAsync();
+        first.Start();
+        await WaitUntilAsync(() => first.Status == RemoteRelayStatus.Online);
+        await WaitUntilAsync(() => second.Status == RemoteRelayStatus.Replaced);
+    }
+
+    [Test]
+    public async Task PendingApprovalsAreCapped()
+    {
+        await using var relay = new FakeRelay();
+        var store = new RemoteDeviceStore(_directory);
+        store.SetAllowControl(true);
+        await using var desktop = CreateDesktop(relay, store, maxPendingApprovals: 1);
+        desktop.Start();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        await using var first = await ConnectPhoneAsync(relay, desktop.PublicKey!, "First phone");
+        var firstRefused = await Assert.ThrowsAsync<RemoteRejectedException>(() => first.ConnectAsync(desktop.PublicKey!));
+        Assert.That(firstRefused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired));
+        Assert.That(desktop.PendingApprovals, Has.Count.EqualTo(1));
+
+        await using var second = await ConnectPhoneAsync(relay, desktop.PublicKey!, "Second phone");
+        var secondRefused = await Assert.ThrowsAsync<RemoteRejectedException>(() => second.ConnectAsync(desktop.PublicKey!));
+        Assert.That(secondRefused!.Reason, Is.EqualTo(RemoteRejectReason.Untrusted));
+        Assert.That(desktop.PendingApprovals.Select(request => request.Key),
+            Is.EqualTo(new[] { first.Identity.PublicKey }));
+    }
+
+    [Test]
+    public async Task AFailedApprovalWriteKeepsThePhonePending()
+    {
+        await using var relay = new FakeRelay();
+        var store = new RemoteDeviceStore(_directory);
+        store.SetAllowControl(true);
+        await using var desktop = CreateDesktop(relay, store);
+        desktop.Start();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey!);
+        var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => phone.ConnectAsync(desktop.PublicKey!));
+        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired));
+
+        // A folder where state.json belongs makes saving the approval fail.
+        string statePath = Path.Combine(_directory, "state.json");
+        File.Delete(statePath);
+        Directory.CreateDirectory(statePath);
+        Assert.That(() => desktop.Approve(phone.Identity.PublicKey),
+            Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+        Assert.That(desktop.PendingApprovals.Select(request => request.Key),
+            Is.EqualTo(new[] { phone.Identity.PublicKey }), "the phone stays pending so the user can try again");
+        Assert.That(store.IsTrusted(phone.Identity.PublicKey), Is.False);
     }
 }

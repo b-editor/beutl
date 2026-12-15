@@ -25,7 +25,9 @@ public sealed class RemoteControlSectionViewModel : IDisposable
         // control off whenever the page opens.
         AllowControl.Skip(1).Subscribe(value =>
         {
-            if (!_updating) service.SetAllowControl(value);
+            if (_updating) return;
+            service.SetAllowControl(value);
+            if (service.Store.AllowControl != value) Dispatcher.UIThread.Post(Refresh);
         }).DisposeWith(_disposables);
 
         EventHandler refresh = (_, _) => Dispatcher.UIThread.Post(Refresh);
@@ -74,6 +76,7 @@ public sealed class RemoteControlSectionViewModel : IDisposable
             {
                 RemoteRelayStatus.Online => SettingsStrings.RemoteControl_Status_Online,
                 RemoteRelayStatus.Retrying => SettingsStrings.RemoteControl_Status_Retrying,
+                RemoteRelayStatus.Replaced => SettingsStrings.RemoteControl_Status_Replaced,
                 _ => SettingsStrings.RemoteControl_Status_Connecting,
             };
 
