@@ -134,6 +134,36 @@ public class NestedScenePreviewTests
     }
 
     [AvaloniaTest]
+    public async Task Editing_the_shown_scene_replaces_a_cached_paused_preview_without_seeking()
+    {
+        (_, EditViewModel editor) = await OpenOuterSceneAsync(frameCache: true);
+        SolidColorBrush fill = AddRectangle(editor.Scene, Colors.Red, s_nestedRange);
+        editor.HistoryManager.Commit();
+        await ShowAsync(editor, Colors.Red);
+
+        FrameCacheManager cache = editor.FrameCacheManager.Value;
+        const int Inside = 10, Outside = 3 * Rate;
+        AddCachedFrame(cache, Inside, Colors.Blue);
+        AddCachedFrame(cache, Outside, Colors.Blue);
+
+        IEditorClock clock = editor.GetRequiredService<IEditorClock>();
+        MediaTime time = MediaTime.FromFrames(Inside, new Rational(Rate));
+        clock.Seek(time);
+        // Nothing in the scene draws blue, so the paused preview must have read the old cached frame.
+        await WaitForPreviewAsync(editor, Colors.Blue);
+
+        Edit(editor, fill, Colors.Lime);
+
+        await WaitForPreviewAsync(editor, Colors.Lime);
+        Assert.Multiple(() =>
+        {
+            Assert.That(clock.CurrentTime.Value, Is.EqualTo(time));
+            Assert.That(editor.Player.IsPlaying.Value, Is.False);
+            Assert.That(IsCached(cache, Outside), Is.True, "an edit must not discard unrelated cached frames");
+        });
+    }
+
+    [AvaloniaTest]
     public async Task An_edit_drops_the_cached_frames_that_show_the_nested_scene_and_keeps_the_others()
     {
         (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache: true);
@@ -374,7 +404,7 @@ public class NestedScenePreviewTests
         return drawable;
     }
 
-    // Not committed: the history would drop cached frames on the thread pool, at any time during the test.
+    // Leave the commit to the caller when the test exercises edits through the history.
     private static Element AddElement(Scene scene, EngineObject obj, TimeRange range, int zIndex = 0)
     {
         var element = new Element { Start = { Value = range.Start }, Length = { Value = range.Duration }, ZIndex = { Value = zIndex } };
