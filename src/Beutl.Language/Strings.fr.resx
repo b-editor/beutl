@@ -5124,6 +5124,9 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="SceneParams_Title" xml:space="preserve">
     <value>Paramètres de scène</value>
   </data>
+  <data name="SceneParams_GoToConnection" xml:space="preserve">
+    <value>Aller à la connexion</value>
+  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>Déconnecter</value>
   </data>

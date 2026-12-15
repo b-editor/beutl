@@ -5124,6 +5124,9 @@ khi bật ghi lịch sử.</value>
   <data name="SceneParams_Title" xml:space="preserve">
     <value>Tham số cảnh</value>
   </data>
+  <data name="SceneParams_GoToConnection" xml:space="preserve">
+    <value>Đi tới kết nối</value>
+  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>Ngắt kết nối</value>
   </data>

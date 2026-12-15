@@ -5124,6 +5124,9 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="SceneParams_Title" xml:space="preserve">
     <value>Szenenparameter</value>
   </data>
+  <data name="SceneParams_GoToConnection" xml:space="preserve">
+    <value>Zur Verbindung springen</value>
+  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>Trennen</value>
   </data>

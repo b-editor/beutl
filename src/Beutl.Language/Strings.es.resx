@@ -5125,6 +5125,9 @@ cuando el registro del historial está activado.</value>
   <data name="SceneParams_Title" xml:space="preserve">
     <value>Parámetros de escena</value>
   </data>
+  <data name="SceneParams_GoToConnection" xml:space="preserve">
+    <value>Ir a la conexión</value>
+  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>Desconectar</value>
   </data>

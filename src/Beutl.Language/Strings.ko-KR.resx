@@ -5125,6 +5125,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="SceneParams_Title" xml:space="preserve">
     <value>장면 매개변수</value>
   </data>
+  <data name="SceneParams_GoToConnection" xml:space="preserve">
+    <value>연결 대상으로 이동</value>
+  </data>
   <data name="SceneParams_Disconnect" xml:space="preserve">
     <value>연결 해제</value>
   </data>
