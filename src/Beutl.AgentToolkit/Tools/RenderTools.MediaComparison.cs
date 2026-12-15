@@ -70,7 +70,7 @@ public sealed partial class RenderTools
         string? outputPath = null,
         [Description(ConfirmOverwriteDescription)]
         bool confirmOverwrite = false,
-        [Description("When true, append the comparison sheet as one downscaled image/png MCP content block. Works without outputPath.")]
+        [Description("When true, append the comparison as one downscaled image/png MCP content block. Many pairs are placed side by side to keep them readable. Works without outputPath.")]
         bool returnImageContent = false,
         CancellationToken cancellationToken = default)
     {
@@ -332,16 +332,15 @@ public sealed partial class RenderTools
                     {
                         storyboardRenderer.RenderContactSheet(cells, 2, resolvedOutputPath);
                         comparisonSheetPath = resolvedOutputPath;
-                        if (returnImageContent)
-                        {
-                            imageBytes = ImagePreviewEncoder.EncodePngFile(resolvedOutputPath);
-                        }
                     }
-                    else if (returnImageContent)
+
+                    if (returnImageContent)
                     {
+                        PixelSize cellSize = ScaleDownSize(
+                            renderedSceneSize.Width, renderedSceneSize.Height, ComparisonCellMaxLongEdge);
                         imageBytes = storyboardRenderer.RenderContactSheetPng(
                             cells,
-                            2,
+                            GetPreviewColumns(pairs.Count, cellSize),
                             ImagePreviewEncoder.DefaultMaxLongEdge);
                     }
 
@@ -509,6 +508,20 @@ public sealed partial class RenderTools
         {
             scaled?.Dispose();
         }
+    }
+
+    // One pair per row would shrink many pairs to a few pixels, so the preview puts pairs side by side when that keeps
+    // them larger.
+    private static int GetPreviewColumns(int pairCount, PixelSize cellSize)
+    {
+        return Enumerable.Range(1, pairCount)
+            .Select(pairsPerRow => pairsPerRow * 2)
+            .MaxBy(columns => StoryboardRenderer.CalculateLayout(
+                pairCount * 2,
+                cellSize.Width,
+                cellSize.Height,
+                ImagePreviewEncoder.DefaultMaxLongEdge,
+                columns).CellWidth);
     }
 
     private static ContactSheetCell[] CreateContactSheetCells(List<(string Label, byte[] Png)> sheetCells)

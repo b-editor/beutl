@@ -338,6 +338,8 @@ public sealed partial class RenderTools
                             toSave = scaled;
                         }
 
+                        // A parallel call can have written the same name since the check above.
+                        destructiveGuard.EnsureOverwriteAllowed(stillPath, confirmOverwrite);
                         if (!toSave.Save(stillPath, EncodedImageFormat.Png))
                         {
                             throw new IOException($"Failed to write storyboard still image to '{stillPath}'.");
@@ -364,6 +366,7 @@ public sealed partial class RenderTools
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            destructiveGuard.EnsureOverwriteAllowed(resolvedContactSheetPath, confirmOverwrite);
             storyboardRenderer.RenderContactSheet(renderedShots, resolvedContactSheetPath);
             return new MediaStoryboardResponse(
                 resolvedContactSheetPath,

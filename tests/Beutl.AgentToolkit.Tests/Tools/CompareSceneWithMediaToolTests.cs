@@ -318,6 +318,32 @@ public sealed class CompareSceneWithMediaToolTests
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Compare_scene_with_media_keeps_the_largest_pair_count_visible_in_the_image(bool writeSheet)
+    {
+        string workspace = TestWorkspace.CreateDirectory();
+        string video = WriteVideo(workspace);
+        Scene scene = CreateColorScene(workspace);
+        using var session = new AgentToolkitTestSession(scene);
+        RenderTools tools = CreateTools(session, new ReferenceMediaDecoderInfo());
+
+        CallToolResult call = await tools.CompareSceneWithMedia(
+            video,
+            sampleCount: 24,
+            outputPath: writeSheet ? Path.Combine(workspace, "sheet.png") : null,
+            returnImageContent: true,
+            cancellationToken: CancellationToken.None);
+        using SKBitmap image = SKBitmap.Decode(
+            call.Content.OfType<ImageContentBlock>().Single().DecodedData.ToArray());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Math.Max(image.Width, image.Height), Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
+            Assert.That(Math.Min(image.Width, image.Height), Is.GreaterThan(400));
+        });
+    }
+
     [Test]
     [TestCase(false)]
     [TestCase(true)]
