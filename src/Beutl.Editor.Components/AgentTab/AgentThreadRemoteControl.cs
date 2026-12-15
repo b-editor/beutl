@@ -77,9 +77,22 @@ internal static class AgentThreadRemoteControl
         if (host.ThreadSessions.ForProject(projectPath).Find(threadId) is { } controller)
         {
             // Wait for an initial load or a rewind to restore the transcript, so the response is applied afterwards and
-            // stored after truncation rather than being removed by it.
-            await controller.WaitForTranscriptAsync(cancellationToken);
-            controller.ApplySurfaceState(entry);
+            // stored after truncation rather than being removed by it. The controller can be released and replaced
+            // while waiting, so resolve it again after the wait and apply to the one that is open now.
+            while (true)
+            {
+                await controller.WaitForTranscriptAsync(cancellationToken);
+                AgentThreadController? current = host.ThreadSessions.ForProject(projectPath).Find(threadId);
+                if (current is null)
+                    break;
+                if (!ReferenceEquals(current, controller))
+                {
+                    controller = current;
+                    continue;
+                }
+                controller.ApplySurfaceState(entry);
+                break;
+            }
         }
         await host.Runtime.RecordUiSurfaceStateAsync(projectPath, entry, cancellationToken);
     }
