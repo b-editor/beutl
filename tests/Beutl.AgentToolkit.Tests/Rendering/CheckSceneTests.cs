@@ -434,6 +434,19 @@ public sealed class CheckSceneTests
         await AssertRejected(tools.CheckScene(staticChangedPixelRatioThreshold: 1.1), "staticChangedPixelRatioThreshold");
         await AssertRejected(tools.CheckScene(silenceThresholdDb: 1), "silenceThresholdDb");
         await AssertRejected(tools.CheckScene(silenceMinDurationSeconds: 0), "silenceMinDurationSeconds");
+        await AssertRejected(tools.CheckScene(openingSeconds: 0), "openingSeconds");
+        await AssertRejected(tools.CheckScene(openingSeconds: 11), "openingSeconds");
+        await AssertRejected(tools.CheckScene(openingChangedPixelRatioThreshold: 1.1), "openingChangedPixelRatioThreshold");
+        await AssertRejected(tools.CheckScene(beatToleranceMilliseconds: 0), "beatToleranceMilliseconds");
+        await AssertRejected(tools.CheckScene(beatToleranceMilliseconds: 1001), "beatToleranceMilliseconds");
+        await AssertRejected(tools.CheckScene(rhythmElementId: "not-a-guid"), "rhythmElementId");
+        await AssertRejected(
+            tools.CheckScene(rhythmElementId: "not-a-guid", rhythmAudioPath: "/tmp/rhythm.wav"),
+            "rhythmAudioPath");
+        await AssertRejected(
+            tools.CheckScene(checks: [SceneCheckCategories.RhythmAlignment]),
+            "rhythmElementId");
+        await AssertRejected(tools.CheckScene(rhythmAudioPath: "relative.wav"), "rhythmAudioPath");
         await AssertRejected(tools.CheckScene(checks: ["unknown"]), "checks");
         await AssertRejected(tools.CheckScene(ignoreIds: ["not-a-guid"]), "ignoreIds");
 

@@ -133,4 +133,39 @@ internal static class CheckSceneTestHelpers
             writer.WriteSample(sample);
         }
     }
+
+    public static void WriteClickTrack(
+        string path,
+        double bpm,
+        double seconds,
+        int sampleRate = SampleRate,
+        int channels = 2,
+        int clickLength = 72)
+    {
+        int sampleCount = checked((int)Math.Round(seconds * sampleRate));
+        var samples = new float[sampleCount];
+        double beatInterval = 60.0 / bpm;
+        for (int beat = 0; ; beat++)
+        {
+            long start = (long)Math.Round(beat * beatInterval * sampleRate);
+            if (start >= sampleCount)
+            {
+                break;
+            }
+
+            for (int offset = 0; offset < clickLength && start + offset < sampleCount; offset++)
+            {
+                samples[start + offset] = (float)(1d - (offset / (double)clickLength));
+            }
+        }
+
+        using var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channels));
+        for (int index = 0; index < sampleCount; index++)
+        {
+            for (int channel = 0; channel < channels; channel++)
+            {
+                writer.WriteSample(samples[index]);
+            }
+        }
+    }
 }
