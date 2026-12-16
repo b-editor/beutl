@@ -3,8 +3,10 @@
 Recipes were run in December 2026. APIs change: when an answer differs from this page, read the source's current documentation instead of guessing. The examples need a POSIX shell, `curl`, and `jq`; any other HTTP client works as well. URL-encode search words.
 
 ```bash
-get() { curl -fsSL --retry 2 -m 120 -A 'media-asset-sourcing/1.0' "$@"; }
+get() { curl -fsSL --no-clobber --retry 2 -m 120 -A 'media-asset-sourcing/1.0' "$@"; }
 ```
+
+`--no-clobber` keeps an existing file and saves the new one with a number, such as `play.svg.1`.
 
 These are sources that were tested, as examples and as a fallback. They are **not** a ranking, and they cover some subjects badly: the sources that work without a key are strong in archive, science, and amateur material. Search the web for places that fit the project first, and combine them with these.
 
