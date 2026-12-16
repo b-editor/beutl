@@ -11,6 +11,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Gizmo;
+using Beutl.Graphics3D.Lighting;
 using Beutl.ProjectSystem;
 using Beutl.Utilities;
 using Beutl.ViewModels;
@@ -41,6 +42,21 @@ public partial class PlayerView
             public Vector3 AppliedScaleDelta { get; set; }
         }
 
+        private sealed class LightDragState
+        {
+            public required Light3D Light { get; init; }
+            public required IExpressionProperty<Vector3>? PositionProperty { get; init; }
+            public required IExpressionProperty<Vector3>? DirectionProperty { get; init; }
+            public required Vector3 StartPosition { get; init; }
+            public required Vector3 StartDirection { get; init; }
+            // Differs from StartDirection only when the direction is zero, which cannot be turned.
+            public required Vector3 StoredDirection { get; init; }
+            public required KeyFrameState<Vector3>? PositionKeyFrame { get; init; }
+            public required KeyFrameState<Vector3>? DirectionKeyFrame { get; init; }
+            public Vector3 AppliedPositionDelta { get; set; }
+            public Vector3 AppliedDirectionDelta { get; set; }
+        }
+
         private bool _rightPressed;
         private bool _leftPressed;
         private bool _hasMutatedDocument;
@@ -60,6 +76,8 @@ public partial class PlayerView
         private readonly List<Object3D> _pendingDragSelection = [];
         private Guid? _pendingDragPrimaryId;
         private readonly List<DragTargetState> _dragTargets = [];
+        private Light3D? _pendingDragLight;
+        private LightDragState? _lightDrag;
         private Vector3 _dragStartPivot;
         private Quaternion _dragGizmoOrientation = Quaternion.Identity;
         private GizmoMode _currentGizmoMode;
@@ -198,6 +216,8 @@ public partial class PlayerView
             _pendingDragSelection.Clear();
             _pendingDragPrimaryId = null;
             _dragTargets.Clear();
+            _pendingDragLight = null;
+            _lightDrag = null;
             _frameToScene = null;
 
             if (_scene3D == null || View.ViewportTransform is not { } viewport)
@@ -222,29 +242,70 @@ public partial class PlayerView
 
             // Sync active selection from scene state when this is a fresh press.
             IReadOnlyList<Object3D> existingSelection = ResolveCurrentSelection(_scene3D);
+            Light3D? selectedLight = ResolveCurrentLight(_scene3D);
 
             // Allow Ctrl+Drag directly on a gizmo handle for temporary snap inversion; Shift+Click skips gizmo to toggle selection.
-            if (!e.KeyModifiers.HasFlag(KeyModifiers.Shift) && existingSelection.Count > 0 && currentGizmoMode != GizmoMode.None)
+            if (!e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             {
-                (Vector3 pivot, Quaternion orientation, bool hasTarget) = RenderThread.Dispatcher.Invoke(() =>
-                    ResolveGizmoPivotAndOrientation(sceneResource, existingSelection, currentGizmoTarget), RenderThreadWait);
-
-                if (hasTarget)
+                if (selectedLight is not null && ViewModel.ActiveGizmoMode != GizmoMode.None)
                 {
-                    GizmoAxis gizmoAxis = RenderThread.Dispatcher.Invoke(() =>
-                        sceneResource.Renderer.GizmoHitTest(screenPoint, pivot, orientation, currentGizmoMode, currentGizmoSpace),
-                        RenderThreadWait);
-
-                    if (gizmoAxis != GizmoAxis.None)
+                    LightMarker? marker = RenderThread.Dispatcher.Invoke(() =>
+                        sceneResource.Renderer.FindLightMarker(selectedLight.Id.Value), RenderThreadWait);
+                    if (marker is { } lightMarker)
                     {
-                        _selectedGizmoAxis = gizmoAxis;
-                        _currentGizmoMode = currentGizmoMode;
-                        _currentGizmoSpace = currentGizmoSpace;
-                        _pendingDragSelection.AddRange(existingSelection);
-                        _pendingDragPrimaryId = currentGizmoTarget;
-                        e.Handled = true;
-                        return;
+                        GizmoMode lightMode = ViewModel.ActiveGizmoMode;
+                        GizmoAxis gizmoAxis = RenderThread.Dispatcher.Invoke(() =>
+                            sceneResource.Renderer.GizmoHitTest(screenPoint, lightMarker, lightMode, currentGizmoSpace),
+                            RenderThreadWait);
+
+                        if (gizmoAxis != GizmoAxis.None)
+                        {
+                            _selectedGizmoAxis = gizmoAxis;
+                            _currentGizmoMode = lightMode;
+                            _currentGizmoSpace = currentGizmoSpace;
+                            _pendingDragLight = selectedLight;
+                            e.Handled = true;
+                            return;
+                        }
                     }
+                }
+                else if (existingSelection.Count > 0 && currentGizmoMode != GizmoMode.None)
+                {
+                    (Vector3 pivot, Quaternion orientation, bool hasTarget) = RenderThread.Dispatcher.Invoke(() =>
+                        ResolveGizmoPivotAndOrientation(sceneResource, existingSelection, currentGizmoTarget), RenderThreadWait);
+
+                    if (hasTarget)
+                    {
+                        GizmoAxis gizmoAxis = RenderThread.Dispatcher.Invoke(() =>
+                            sceneResource.Renderer.GizmoHitTest(screenPoint, pivot, orientation, currentGizmoMode, currentGizmoSpace),
+                            RenderThreadWait);
+
+                        if (gizmoAxis != GizmoAxis.None)
+                        {
+                            _selectedGizmoAxis = gizmoAxis;
+                            _currentGizmoMode = ViewModel.ActiveGizmoMode;
+                            _currentGizmoSpace = currentGizmoSpace;
+                            _pendingDragSelection.AddRange(existingSelection);
+                            _pendingDragPrimaryId = currentGizmoTarget;
+                            e.Handled = true;
+                            return;
+                        }
+                    }
+                }
+            }
+
+            if (_scene3D.ShowLightMarkers.Value)
+            {
+                LightMarker? marker = RenderThread.Dispatcher.Invoke(() =>
+                    sceneResource.Renderer.LightMarkerHitTest(screenPoint), RenderThreadWait);
+                if (marker is { } hitMarker && hitMarker.Light.GetOriginal() is { } hitLight)
+                {
+                    ViewModel.Set3DLightSelection(_scene3D, hitLight);
+                    _currentGizmoMode = ViewModel.ActiveGizmoMode;
+                    _currentGizmoSpace = ViewModel.SelectedGizmoSpace.Value;
+                    _pendingDragLight = hitLight;
+                    e.Handled = true;
+                    return;
                 }
             }
 
@@ -276,7 +337,7 @@ public partial class PlayerView
                         {
                             updated.Add(hitObject);
                             ViewModel.Set3DSelection(_scene3D, updated, primary: hitObject);
-                            _currentGizmoMode = ViewModel.SelectedGizmoMode.Value;
+                            _currentGizmoMode = ViewModel.ActiveGizmoMode;
                             _currentGizmoSpace = ViewModel.SelectedGizmoSpace.Value;
                             _pendingDragSelection.AddRange(updated);
                             _pendingDragPrimaryId = hitObject.Id.Value;
@@ -286,7 +347,7 @@ public partial class PlayerView
                     {
                         // Plain click on an already multi-selected object keeps single selection consistent with 2D/3D editors.
                         ViewModel.Set3DSelection(_scene3D, [hitObject], primary: hitObject);
-                        _currentGizmoMode = ViewModel.SelectedGizmoMode.Value;
+                        _currentGizmoMode = ViewModel.ActiveGizmoMode;
                         _currentGizmoSpace = ViewModel.SelectedGizmoSpace.Value;
                         _pendingDragSelection.Add(hitObject);
                         _pendingDragPrimaryId = hitObject.Id.Value;
@@ -299,6 +360,14 @@ public partial class PlayerView
             }
 
             e.Handled = true;
+        }
+
+        private Light3D? ResolveCurrentLight(Scene3D scene)
+        {
+            if (ViewModel.Selected3DLight is { } selected && scene.GizmoLight.Value == selected.Id.Value)
+                return selected;
+
+            return null;
         }
 
         private IReadOnlyList<Object3D> ResolveCurrentSelection(Scene3D scene)
@@ -521,15 +590,33 @@ public partial class PlayerView
             AvaPoint position = e.GetPosition(Image);
             AvaPoint delta = position - _lastPosition;
 
-            if (_leftPressed && (_dragTargets.Count > 0 || _pendingDragSelection.Count > 0) && _camera != null)
+            if (_leftPressed
+                && (_dragTargets.Count > 0
+                    || _pendingDragSelection.Count > 0
+                    || _lightDrag is not null
+                    || _pendingDragLight is not null)
+                && _camera != null)
             {
-                if (View.RefusesEdit(_scene3D))
+                Light3D? dragLight = _lightDrag?.Light ?? _pendingDragLight;
+                if (View.RefusesEdit(_scene3D) || (dragLight is not null && View.RefusesEdit(dragLight)))
                 {
                     e.Handled = true;
                     return;
                 }
 
-                if (_dragTargets.Count == 0)
+                if (_lightDrag is null && _pendingDragLight is not null)
+                {
+                    CaptureLightDragState(_pendingDragLight);
+                    _pendingDragLight = null;
+                    if (_lightDrag is null)
+                    {
+                        e.Handled = true;
+                        return;
+                    }
+
+                    ViewModel.IsDragging3DGizmo = true;
+                }
+                else if (_lightDrag is null && _dragTargets.Count == 0)
                 {
                     try
                     {
@@ -572,28 +659,58 @@ public partial class PlayerView
 
                 AvaPoint totalDelta = position - _dragStartPosition;
 
-                switch (_currentGizmoMode)
+                if (_lightDrag is { } lightDrag)
                 {
-                    case GizmoMode.Translate:
-                        try
-                        {
-                            TranslateDragTargets(ToRenderDelta(_dragStartPosition, position), right, cameraUp, snapActive);
-                        }
-                        catch (TimeoutException ex)
-                        {
-                            // Without the render thread's world coordinates the move would go the wrong way.
-                            s_logger.LogWarning(ex, "Skipped a 3D move: the render thread did not answer in time.");
-                        }
+                    switch (_currentGizmoMode)
+                    {
+                        case GizmoMode.Translate:
+                            try
+                            {
+                                TranslateLightDrag(
+                                    lightDrag,
+                                    ToRenderDelta(_dragStartPosition, position),
+                                    right,
+                                    cameraUp,
+                                    snapActive);
+                            }
+                            catch (TimeoutException ex)
+                            {
+                                // Without the render thread's world coordinates the move would go the wrong way.
+                                s_logger.LogWarning(ex, "Skipped a 3D move: the render thread did not answer in time.");
+                            }
 
-                        break;
+                            break;
 
-                    case GizmoMode.Rotate:
-                        RotateDragTargets(totalDelta, snapActive);
-                        break;
+                        case GizmoMode.Rotate:
+                            RotateLightDrag(lightDrag, totalDelta, snapActive);
+                            break;
+                    }
+                }
+                else
+                {
+                    switch (_currentGizmoMode)
+                    {
+                        case GizmoMode.Translate:
+                            try
+                            {
+                                TranslateDragTargets(ToRenderDelta(_dragStartPosition, position), right, cameraUp, snapActive);
+                            }
+                            catch (TimeoutException ex)
+                            {
+                                // Without the render thread's world coordinates the move would go the wrong way.
+                                s_logger.LogWarning(ex, "Skipped a 3D move: the render thread did not answer in time.");
+                            }
 
-                    case GizmoMode.Scale:
-                        ScaleDragTargets(totalDelta, snapActive);
-                        break;
+                            break;
+
+                        case GizmoMode.Rotate:
+                            RotateDragTargets(totalDelta, snapActive);
+                            break;
+
+                        case GizmoMode.Scale:
+                            ScaleDragTargets(totalDelta, snapActive);
+                            break;
+                    }
                 }
 
                 _lastPosition = position;
@@ -659,6 +776,55 @@ public partial class PlayerView
 
         private void RotateDragTargets(AvaPoint totalDelta, bool snapActive)
         {
+            (Quaternion worldDeltaRotation, Vector3 hudRotationDelta) = ComputeWorldDeltaRotation(totalDelta, snapActive);
+
+            foreach (DragTargetState item in _dragTargets)
+            {
+                (Vector3 newLocalPos, Vector3 newLocalRot) = Viewport3DTransformMath.ApplyWorldRotationAroundPivot(
+                    item.StartLocalPosition,
+                    item.StartLocalRotation + item.AppliedRotDelta,
+                    item.StartWorldPosition,
+                    item.StartWorldOrientation,
+                    item.InvParentWorldMatrix,
+                    item.InvParentWorldRotation,
+                    _dragStartPivot,
+                    worldDeltaRotation);
+
+                Vector3 desiredPosDelta = newLocalPos - item.StartLocalPosition;
+                Vector3 posIncremental = desiredPosDelta - item.AppliedPosDelta;
+                if (posIncremental.LengthSquared() >= 1e-10f)
+                {
+                    if (!SetKeyFrameValue(item.PositionKeyFrame, posIncremental))
+                        item.Object.Position.Value = newLocalPos;
+                    item.AppliedPosDelta = desiredPosDelta;
+                    _hasMutatedDocument = true;
+                }
+
+                Vector3 desiredRotDelta = newLocalRot - item.StartLocalRotation;
+                Vector3 rotIncremental = desiredRotDelta - item.AppliedRotDelta;
+                if (rotIncremental.LengthSquared() >= 1e-10f)
+                {
+                    if (!SetKeyFrameValue(item.RotationKeyFrame, rotIncremental))
+                        item.Object.Rotation.Value = newLocalRot;
+                    item.AppliedRotDelta = desiredRotDelta;
+                    _hasMutatedDocument = true;
+                }
+            }
+
+            if (_dragTargets.Count == 1)
+            {
+                ViewModel.RefreshGizmoHud(_dragTargets[0].StartLocalRotation + _dragTargets[0].AppliedRotDelta);
+            }
+            else
+            {
+                ViewModel.RefreshGizmoHud(hudRotationDelta);
+            }
+        }
+
+        private (Quaternion WorldDeltaRotation, Vector3 HudRotationDelta) ComputeWorldDeltaRotation(
+            AvaPoint totalDelta,
+            bool snapActive)
+        {
             float snapStep = ViewModel.Viewport3DRotateSnapStep.Value;
             Quaternion worldDeltaRotation;
             Vector3 hudRotationDelta;
@@ -702,47 +868,114 @@ public partial class PlayerView
                     : localQ;
             }
 
-            foreach (DragTargetState item in _dragTargets)
+            return (worldDeltaRotation, hudRotationDelta);
+        }
+
+        private void CaptureLightDragState(Light3D light)
+        {
+            var context = CompositionContext;
+            IExpressionProperty<Vector3>? positionProperty = null;
+            IExpressionProperty<Vector3>? directionProperty = null;
+            Vector3 startPosition = Vector3.Zero;
+            Vector3 rawDirection = Vector3.Zero;
+            KeyFrameState<Vector3>? positionKeyFrame = null;
+            KeyFrameState<Vector3>? directionKeyFrame = null;
+
+            switch (light)
             {
-                (Vector3 newLocalPos, Vector3 newLocalRot) = Viewport3DTransformMath.ApplyWorldRotationAroundPivot(
-                    item.StartLocalPosition,
-                    item.StartLocalRotation + item.AppliedRotDelta,
-                    item.StartWorldPosition,
-                    item.StartWorldOrientation,
-                    item.InvParentWorldMatrix,
-                    item.InvParentWorldRotation,
-                    _dragStartPivot,
-                    worldDeltaRotation);
-
-                Vector3 desiredPosDelta = newLocalPos - item.StartLocalPosition;
-                Vector3 posIncremental = desiredPosDelta - item.AppliedPosDelta;
-                if (posIncremental.LengthSquared() >= 1e-10f)
-                {
-                    if (!SetKeyFrameValue(item.PositionKeyFrame, posIncremental))
-                        item.Object.Position.Value = newLocalPos;
-                    item.AppliedPosDelta = desiredPosDelta;
-                    _hasMutatedDocument = true;
-                }
-
-                Vector3 desiredRotDelta = newLocalRot - item.StartLocalRotation;
-                Vector3 rotIncremental = desiredRotDelta - item.AppliedRotDelta;
-                if (rotIncremental.LengthSquared() >= 1e-10f)
-                {
-                    if (!SetKeyFrameValue(item.RotationKeyFrame, rotIncremental))
-                        item.Object.Rotation.Value = newLocalRot;
-                    item.AppliedRotDelta = desiredRotDelta;
-                    _hasMutatedDocument = true;
-                }
+                case PointLight3D point:
+                    positionProperty = point.Position;
+                    startPosition = point.Position.Evaluate(context);
+                    positionKeyFrame = FindKeyFramePairOrNull(point.Position);
+                    break;
+                case SpotLight3D spot:
+                    positionProperty = spot.Position;
+                    startPosition = spot.Position.Evaluate(context);
+                    positionKeyFrame = FindKeyFramePairOrNull(spot.Position);
+                    directionProperty = spot.Direction;
+                    rawDirection = spot.Direction.Evaluate(context);
+                    directionKeyFrame = FindKeyFramePairOrNull(spot.Direction);
+                    break;
+                case DirectionalLight3D directional:
+                    directionProperty = directional.Direction;
+                    rawDirection = directional.Direction.Evaluate(context);
+                    directionKeyFrame = FindKeyFramePairOrNull(directional.Direction);
+                    break;
+                default:
+                    return;
             }
 
-            if (_dragTargets.Count == 1)
+            _dragStartPivot = startPosition;
+            _dragGizmoOrientation = light is PointLight3D
+                ? Quaternion.Identity
+                : LightGizmo.GetOrientation(rawDirection);
+            _dragWorldUnitsPerRenderPixel = GetWorldUnitsPerRenderPixelAt(_dragStartPivot);
+            _lightDrag = new LightDragState
             {
-                ViewModel.RefreshGizmoHud(_dragTargets[0].StartLocalRotation + _dragTargets[0].AppliedRotDelta);
-            }
-            else
+                Light = light,
+                PositionProperty = positionProperty,
+                DirectionProperty = directionProperty,
+                StartPosition = startPosition,
+                StartDirection = rawDirection == Vector3.Zero ? Vector3.UnitY : rawDirection,
+                StoredDirection = rawDirection,
+                PositionKeyFrame = positionKeyFrame,
+                DirectionKeyFrame = directionKeyFrame,
+            };
+        }
+
+        private void TranslateLightDrag(
+            LightDragState state,
+            AvaPoint totalRenderDelta,
+            Vector3 right,
+            Vector3 cameraUp,
+            bool snapActive)
+        {
+            if (state.PositionProperty is null)
+                return;
+
+            Vector3 rawScreenMovement = (right * (float)totalRenderDelta.X + cameraUp * -(float)totalRenderDelta.Y)
+                * _dragWorldUnitsPerRenderPixel;
+            float snapStep = ViewModel.Viewport3DTranslateSnapStep.Value;
+            Vector3 worldDelta = Viewport3DTransformMath.ComputeTranslationDelta(
+                _dragStartPivot,
+                rawScreenMovement,
+                _selectedGizmoAxis,
+                _currentGizmoSpace,
+                _dragGizmoOrientation,
+                snapActive,
+                snapStep);
+
+            Vector3 desiredPosition = state.StartPosition + worldDelta;
+            Vector3 incremental = worldDelta - state.AppliedPositionDelta;
+            if (incremental.LengthSquared() >= 1e-10f)
             {
-                ViewModel.RefreshGizmoHud(hudRotationDelta);
+                if (!SetKeyFrameValue(state.PositionKeyFrame, incremental))
+                    state.PositionProperty.Value = desiredPosition;
+                state.AppliedPositionDelta = worldDelta;
+                _hasMutatedDocument = true;
             }
+
+            ViewModel.RefreshGizmoHud(desiredPosition);
+        }
+
+        private void RotateLightDrag(LightDragState state, AvaPoint totalDelta, bool snapActive)
+        {
+            if (state.DirectionProperty is null)
+                return;
+
+            (Quaternion worldDeltaRotation, _) = ComputeWorldDeltaRotation(totalDelta, snapActive);
+            Vector3 newDirection = Vector3.Transform(state.StartDirection, worldDeltaRotation);
+            Vector3 desiredDelta = newDirection - state.StoredDirection;
+            Vector3 incremental = desiredDelta - state.AppliedDirectionDelta;
+            if (incremental.LengthSquared() >= 1e-10f)
+            {
+                if (!SetKeyFrameValue(state.DirectionKeyFrame, incremental))
+                    state.DirectionProperty.Value = newDirection;
+                state.AppliedDirectionDelta = desiredDelta;
+                _hasMutatedDocument = true;
+            }
+
+            ViewModel.RefreshGizmoHud(newDirection);
         }
 
         private void ScaleDragTargets(AvaPoint totalDelta, bool snapActive)
@@ -884,6 +1117,8 @@ public partial class PlayerView
             }
         }
 
+        public void OnPointerCaptureLost(PointerCaptureLostEventArgs e) => EndInteraction();
+
         public void EndInteraction()
         {
             bool commit = _hasMutatedDocument;
@@ -894,6 +1129,8 @@ public partial class PlayerView
             _pendingDragSelection.Clear();
             _pendingDragPrimaryId = null;
             _dragTargets.Clear();
+            _pendingDragLight = null;
+            _lightDrag = null;
             _selectedGizmoAxis = GizmoAxis.None;
             _frameToScene = null;
             _positionKeyFrame = null;
@@ -1216,6 +1453,8 @@ public partial class PlayerView
             _scene3D = scene3D;
             _isCameraOverride = PlayerViewModel.IsPreviewCameraOverrideActive(scene3D);
             _camera = PlayerViewModel.GetActiveCamera3D(scene3D);
+            if (ViewModel.IsCameraMode.Value)
+                scene3D.ShowLightMarkers.Value = true;
         }
 
         private Scene3D.Resource? PrepareScene3DForPick()

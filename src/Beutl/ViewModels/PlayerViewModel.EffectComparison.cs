@@ -223,18 +223,29 @@ public partial class PlayerViewModel : IEffectComparisonSelection
             int editVersion = Volatile.Read(ref _comparisonEditVersion);
             var capture = SceneSnapshot.Capture(scene);
             var gizmos = scene.Children.SelectMany(element => element.Objects).OfType<Scene3D>()
-                .Where(obj => obj.GizmoTarget.Value.HasValue)
-                .Select(obj => (Id: obj.Id.Value, Target: obj.GizmoTarget.Value, Mode: obj.GizmoMode.Value))
+                .Where(obj => obj.GizmoTarget.Value.HasValue
+                    || obj.GizmoLight.Value.HasValue
+                    || obj.ShowLightMarkers.Value)
+                .Select(obj => (
+                    Id: obj.Id.Value,
+                    Target: obj.GizmoTarget.Value,
+                    Mode: obj.GizmoMode.Value,
+                    Space: obj.GizmoSpace.Value,
+                    ShowLightMarkers: obj.ShowLightMarkers.Value,
+                    Light: obj.GizmoLight.Value))
                 .ToArray();
             return target.Capture = new(target, new Lazy<Scene>(() =>
             {
                 Scene detached = SceneSnapshot.Materialize(capture);
-                foreach (var (id, gizmoTarget, mode) in gizmos)
+                foreach (var (id, gizmoTarget, mode, space, showLightMarkers, light) in gizmos)
                 {
                     if (ReferenceScope.Find(detached, id) is Scene3D obj)
                     {
                         obj.GizmoTarget.Value = gizmoTarget;
                         obj.GizmoMode.Value = mode;
+                        obj.GizmoSpace.Value = space;
+                        obj.ShowLightMarkers.Value = showLightMarkers;
+                        obj.GizmoLight.Value = light;
                     }
                 }
 

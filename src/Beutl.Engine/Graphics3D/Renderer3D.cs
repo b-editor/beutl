@@ -37,6 +37,7 @@ internal sealed class Renderer3D : IRenderer3D
     private (int MaxSampleCount, Exception Failure)? _pendingDepthResolveFallback;
     private Camera3D.Resource? _lastCamera;
     private IReadOnlyList<Object3D.Resource>? _lastObjects;
+    private IReadOnlyList<Light3D.Resource>? _lastLights;
 
     public Renderer3D(IGraphicsContext context, int sampleCount = 1)
     {
@@ -314,6 +315,41 @@ internal sealed class Renderer3D : IRenderer3D
         bool separateGizmoOverlay = false,
         GizmoSpace? gizmoSpace = null,
         IReadOnlyList<Object3D.Resource>? gizmoTargets = null)
+        => Render(
+            compositionContext,
+            camera,
+            objects,
+            lights,
+            backgroundColor,
+            ambientColor,
+            ambientIntensity,
+            gizmoTarget,
+            gizmoMode,
+            skybox,
+            exportDepth,
+            separateGizmoOverlay,
+            gizmoSpace,
+            gizmoTargets,
+            showLightMarkers: false,
+            selectedLightId: null);
+
+    internal void Render(
+        CompositionContext compositionContext,
+        Camera3D.Resource camera,
+        IReadOnlyList<Object3D.Resource> objects,
+        IReadOnlyList<Light3D.Resource> lights,
+        Color backgroundColor,
+        Color ambientColor,
+        float ambientIntensity,
+        Object3D.Resource? gizmoTarget,
+        GizmoMode gizmoMode,
+        Skybox3D.Resource? skybox,
+        bool exportDepth,
+        bool separateGizmoOverlay,
+        GizmoSpace? gizmoSpace,
+        IReadOnlyList<Object3D.Resource>? gizmoTargets,
+        bool showLightMarkers,
+        Guid? selectedLightId)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -333,6 +369,7 @@ internal sealed class Renderer3D : IRenderer3D
 
         _lastCamera = camera;
         _lastObjects = objects;
+        _lastLights = lights;
 
         float aspectRatio = (float)Width / Height;
 
@@ -397,19 +434,48 @@ internal sealed class Renderer3D : IRenderer3D
                     exportDepth,
                     separateGizmoOverlay,
                     gizmoSpace,
-                    gizmoTargets);
+                    gizmoTargets,
+                    showLightMarkers,
+                    selectedLightId);
                 return;
             }
         }
 
-        bool hasGizmo = gizmoTarget != null && gizmoMode != GizmoMode.None;
+        List<LightMarker>? lightMarkers = showLightMarkers || selectedLightId.HasValue
+            ? LightGizmo.CreateMarkers(camera, lights, aspectRatio)
+            : null;
+        LightMarker? selectedLightMarker = null;
+        if (selectedLightId is { } selectedId && lightMarkers is not null)
+        {
+            foreach (LightMarker marker in lightMarkers)
+            {
+                if (marker.Light.GetOriginal()?.Id.Value == selectedId)
+                {
+                    selectedLightMarker = marker;
+                    break;
+                }
+            }
+        }
+
+        IReadOnlyList<LightMarker>? markersToDraw = showLightMarkers ? lightMarkers : null;
+        bool hasMarkers = markersToDraw is { Count: > 0 };
+        bool hasObjectGizmo = gizmoTarget != null && gizmoMode != GizmoMode.None;
+        bool hasLightGizmo = selectedLightMarker.HasValue && gizmoMode != GizmoMode.None;
+        bool hasGizmo = hasObjectGizmo || hasLightGizmo;
+        bool hasGizmoOrMarkers = hasGizmo || hasMarkers;
+        Guid? gizmoLightId = hasLightGizmo ? selectedLightId : null;
         GizmoSpace effectiveGizmoSpace = gizmoSpace ?? (gizmoMode == GizmoMode.Translate ? GizmoSpace.World : GizmoSpace.Local);
         Vector3 gizmoPosition = Vector3.Zero;
         Quaternion gizmoOrientation = Quaternion.Identity;
         List<Vector3>? secondaryMarkerPositions = null;
         if (hasGizmo)
         {
-            if (gizmoTargets is { Count: > 1 })
+            if (hasLightGizmo && selectedLightMarker is { } marker)
+            {
+                gizmoPosition = marker.Position;
+                gizmoOrientation = marker.Orientation;
+            }
+            else if (gizmoTargets is { Count: > 1 })
             {
                 List<Object3D.Resource> topmost = FilterTopmostSelected(objects, gizmoTargets);
                 if (topmost.Count > 1)
@@ -436,7 +502,10 @@ internal sealed class Renderer3D : IRenderer3D
                 gizmoPosition = GetWorldPosition(objects, gizmoTarget!);
                 gizmoOrientation = GetWorldOrientation(objects, gizmoTarget!);
             }
+        }
 
+        if (hasGizmoOrMarkers)
+        {
             // Snapshot scene depth before GizmoPass clears Geometry.DepthTexture for its handles.
             try
             {
@@ -460,7 +529,9 @@ internal sealed class Renderer3D : IRenderer3D
                     exportDepth,
                     separateGizmoOverlay,
                     gizmoSpace,
-                    gizmoTargets);
+                    gizmoTargets,
+                    showLightMarkers,
+                    selectedLightId);
                 return;
             }
 
@@ -475,7 +546,9 @@ internal sealed class Renderer3D : IRenderer3D
                     effectiveGizmoSpace,
                     aspectRatio,
                     clearColor: false,
-                    secondaryMarkerPositions: secondaryMarkerPositions);
+                    secondaryMarkerPositions: secondaryMarkerPositions,
+                    lightMarkers: markersToDraw,
+                    selectedLightId: gizmoLightId);
             }
         }
 
@@ -485,7 +558,7 @@ internal sealed class Renderer3D : IRenderer3D
 
         _context.CopyTexture(viewport.Flip.OutputTexture!, viewport.Output);
 
-        if (hasGizmo && separateGizmoOverlay)
+        if (hasGizmoOrMarkers && separateGizmoOverlay)
         {
             viewport.Gizmo.Execute(
                 camera,
@@ -496,7 +569,9 @@ internal sealed class Renderer3D : IRenderer3D
                 effectiveGizmoSpace,
                 aspectRatio,
                 clearColor: true,
-                secondaryMarkerPositions: secondaryMarkerPositions);
+                secondaryMarkerPositions: secondaryMarkerPositions,
+                lightMarkers: markersToDraw,
+                selectedLightId: gizmoLightId);
             viewport.Lighting.OutputTexture!.PrepareForSampling();
             viewport.Flip.Execute();
             viewport.Flip.PrepareForSampling();
@@ -973,6 +1048,55 @@ internal sealed class Renderer3D : IRenderer3D
             gizmoOrientation,
             gizmoMode,
             gizmoSpace);
+    }
+
+    internal GizmoAxis GizmoHitTest(Point screenPoint, LightMarker marker, GizmoMode gizmoMode, GizmoSpace gizmoSpace)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_lastCamera == null)
+            return GizmoAxis.None;
+
+        return GizmoHitTester.HitTest(
+            ToDevice(screenPoint),
+            Width,
+            Height,
+            _lastCamera,
+            marker.Position,
+            marker.Orientation,
+            gizmoMode,
+            gizmoSpace,
+            LightGizmo.HasRollRing(isLight: true, gizmoMode, gizmoSpace));
+    }
+
+    internal LightMarker? LightMarkerHitTest(Point screenPoint)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_lastCamera == null || _lastLights == null || Width <= 0 || Height <= 0)
+            return null;
+
+        List<LightMarker> markers = LightGizmo.CreateMarkers(_lastCamera, _lastLights, (float)Width / Height);
+        if (markers.Count == 0)
+            return null;
+
+        return LightGizmo.HitTest(ToDevice(screenPoint), Width, Height, _lastCamera, markers);
+    }
+
+    internal LightMarker? FindLightMarker(Guid lightId)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_lastCamera == null || _lastLights == null || Width <= 0 || Height <= 0)
+            return null;
+
+        foreach (LightMarker marker in LightGizmo.CreateMarkers(_lastCamera, _lastLights, (float)Width / Height))
+        {
+            if (marker.Light.GetOriginal()?.Id.Value == lightId)
+                return marker;
+        }
+
+        return null;
     }
 
     // Logical input -> device px to match Width/Height (see SurfaceDensity).

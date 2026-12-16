@@ -11,7 +11,7 @@ namespace Beutl.Graphics3D.Gizmo;
 public static class GizmoHitTester
 {
     // The gizmo's unit-sized geometry spans this share of the view height wherever the target is.
-    private const float ViewHeightFraction = 0.17f;
+    internal const float ViewHeightFraction = 0.17f;
     private const float ArrowRadius = 0.08f; // Larger than visual for easier clicking
     private const float RotateRingThickness = 0.08f; // Larger than visual for easier clicking
     private const float ScaleCubeSize = 0.12f; // Larger than visual for easier clicking
@@ -95,6 +95,18 @@ public static class GizmoHitTester
         Quaternion gizmoOrientation,
         GizmoMode gizmoMode,
         GizmoSpace gizmoSpace)
+        => HitTest(screenPoint, width, height, camera, gizmoPosition, gizmoOrientation, gizmoMode, gizmoSpace, hasZHandle: true);
+
+    internal static GizmoAxis HitTest(
+        Point screenPoint,
+        int width,
+        int height,
+        Camera3D.Resource camera,
+        Vector3 gizmoPosition,
+        Quaternion gizmoOrientation,
+        GizmoMode gizmoMode,
+        GizmoSpace gizmoSpace,
+        bool hasZHandle)
     {
         if (gizmoMode == GizmoMode.None)
             return GizmoAxis.None;
@@ -113,7 +125,7 @@ public static class GizmoHitTester
         GizmoAxis[] axes = [GizmoAxis.X, GizmoAxis.Y, GizmoAxis.Z];
         Vector3[] axisDirections = [Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ];
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < (hasZHandle ? 3 : 2); i++)
         {
             float distance = float.MaxValue;
             bool hit = gizmoMode switch

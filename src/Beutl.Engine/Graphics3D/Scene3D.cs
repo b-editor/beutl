@@ -26,6 +26,8 @@ public partial class Scene3D : Drawable, IFlowInputOperator
         HideProperty(GizmoTarget);
         HideProperty(GizmoTargets);
         HideProperty(GizmoSpace);
+        HideProperty(ShowLightMarkers);
+        HideProperty(GizmoLight);
         HideProperty(PreviewCameraOverride);
         Camera.Value = new PerspectiveCamera();
     }
@@ -141,6 +143,22 @@ public partial class Scene3D : Drawable, IFlowInputOperator
     [NotAutoSerialized]
     [NotTracked]
     public IExpressionProperty<GizmoSpace> GizmoSpace { get; } = Property.CreateExpression(Gizmo.GizmoSpace.World);
+
+    /// <summary>
+    /// Gets whether light markers are shown for the preview.
+    /// </summary>
+    /// <remarks>Editor state, like <see cref="GizmoTarget"/>.</remarks>
+    [NotAutoSerialized]
+    [NotTracked]
+    public IExpressionProperty<bool> ShowLightMarkers { get; } = Property.CreateExpression(false);
+
+    /// <summary>
+    /// Gets the selected light ID for gizmo visualization.
+    /// </summary>
+    /// <remarks>Editor state, like <see cref="GizmoTarget"/>.</remarks>
+    [NotAutoSerialized]
+    [NotTracked]
+    public IExpressionProperty<Guid?> GizmoLight { get; } = Property.CreateExpression<Guid?>();
 
     /// <summary>
     /// Gets an optional preview-only camera override (for example, an orthographic viewport camera).
