@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Animation;
+using Beutl.Audio.Effects;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
@@ -381,6 +382,10 @@ public sealed partial class SchemaGenerator
         else if (ownerType == typeof(PortalObject) && propertyName == nameof(PortalObject.Clear))
         {
             hints.Add("When true, the portal empties the Element's object flow before pulling, so the following flow operator consumes only this portal's intake instead of also consuming earlier objects in the same Element.");
+        }
+        else if (ownerType == typeof(DuckingEffect) && propertyName == nameof(DuckingEffect.SourceLayers))
+        {
+            hints.Add("SourceLayers are the Ids (Guid strings) of TimelineLayer entries in Scene.Layers, not ZIndex values or Element Ids. read_document returns them in Layers. A row without an entry gets one from the patch {\"Layers\":[{\"ZIndex\": n}]}; read its Id with read_document afterwards, as createdIds omits it. Reuse an existing entry, since only the first one per ZIndex counts. An Id of a layer that does not exist is ignored and ducks nothing. The detector reads each source layer's output after its gain and effects; Threshold is the source peak level in dBFS (default -24).");
         }
         else if (typeof(Drawable).IsAssignableFrom(ownerType)
                  && propertyName is nameof(Drawable.AlignmentX) or nameof(Drawable.AlignmentY))

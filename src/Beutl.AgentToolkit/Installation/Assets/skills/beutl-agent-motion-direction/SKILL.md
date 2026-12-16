@@ -41,7 +41,7 @@ A keyframe's `Easing` shapes the segment arriving at that keyframe. Assign disti
 - **Type as an event, not an opacity fade:** Prefer whole-word entrances on speech/beat cadence from a slight offset with `Blur` clearing (3–6 px → 0) or crisp cuts rather than bare opacity fades; reserve letter-by-letter typing strictly for actual product input fields.
 - **Typography hierarchy:** Check `list_fonts` before accepting a fallback. Keep headline/body weights regular-to-medium (400–550) and drive hierarchy with scale (headline ~7–11% H, supporting ~5–7% H, one hero figure ~22–29% H per film, readable UI text >= 4% H) and tighter display tracking rather than bolding everything. Never re-center surviving words during a phrase swap, and avoid lone serif-italic accent words inside sans copy.
 - **Color and effect economy:** Use one accent hue with one consistent meaning (e.g., active/arriving) and spend effects (`Bokeh`, `DropShadow`, subtle `Bloom`, `FilmGrain`) to separate depth—not as uniform wallpaper.
-- **Sound restraint:** When scoring or placing SFX, align key transitions with `analyze_audio_rhythm` markers, keep impact hits to 1–3 chosen moments rather than hitting every cut, duck music by ~6–10 dB during reading, and consider a brief silence before the biggest move.
+- **Sound restraint:** When scoring or placing SFX, align key transitions with `analyze_audio_rhythm` markers, keep impact hits to 1–3 chosen moments rather than hitting every cut, duck music by ~6–10 dB during reading, and consider a brief silence before the biggest move. For the mix, read `beutl-agent-sound-design`.
 
 ## Build order and honest visual review loop
 
