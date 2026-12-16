@@ -91,6 +91,281 @@ public sealed class AudioRhythmAnalyzerTests
         Assert.That(() => analyzer.AnalyzePcm(samples, 16000, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
     }
 
+    [TestCase(48000, 90.25)]
+    [TestCase(48000, 120)]
+    [TestCase(48000, 128.25)]
+    [TestCase(48000, 174.2)]
+    [TestCase(44100, 128.25)]
+    [TestCase(44100, 174.2)]
+    public void AnalyzePcm_FewMinutesOfClicks_KeepsEveryBeatOnTheRealGrid(int sampleRate, double bpm)
+    {
+        const double firstBeat = 0.137;
+        const double durationSeconds = 180;
+        float[] samples = CreateExactClickTrack(bpm, firstBeat, durationSeconds, sampleRate);
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+
+        AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
+
+        double[] beats = result.BeatTimesSeconds.ToArray();
+        double realBeatLength = 60d / bpm;
+        Assert.That(beats, Has.Length.GreaterThan(1));
+        double worstError = WorstBeatErrorSeconds(beats, bpm, firstBeat);
+        double reportedInterval = beats[1] - beats[0];
+        double multiple = Math.Round(reportedInterval / realBeatLength);
+        Assert.Multiple(() =>
+        {
+            Assert.That(worstError, Is.LessThanOrEqualTo(0.020), $"Tempo {bpm} at {sampleRate} Hz.");
+            Assert.That(multiple, Is.GreaterThanOrEqualTo(1));
+            Assert.That(reportedInterval, Is.EqualTo(multiple * realBeatLength).Within(0.001));
+            Assert.That(result.EstimatedBpm * multiple, Is.EqualTo(bpm).Within(0.02));
+            for (int i = 1; i < beats.Length; i++)
+            {
+                Assert.That(beats[i] - beats[i - 1], Is.EqualTo(reportedInterval).Within(0.001), $"Beat {i}.");
+            }
+
+            Assert.That(beats[0] - 0, Is.InRange(0, reportedInterval));
+            Assert.That(durationSeconds - beats[^1], Is.InRange(0, reportedInterval));
+        });
+    }
+
+    [Test]
+    public void AnalyzePcm_EighthNotesAsLoudAsTheBeats_StaysOnTheEighthNoteGrid()
+    {
+        const double bpm = 104.13;
+        const double firstBeat = 0.137;
+        const double durationSeconds = 120;
+        const int sampleRate = 48000;
+        float[] samples = CreateExactClickTrack(
+            bpm,
+            firstBeat,
+            durationSeconds,
+            sampleRate,
+            subdivisions: [1, 1]);
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+
+        AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
+
+        Assert.That(result.BeatTimesSeconds, Is.Not.Empty);
+        Assert.That(
+            WorstBeatErrorSeconds(result.BeatTimesSeconds, bpm, firstBeat, subdivisions: 2),
+            Is.LessThanOrEqualTo(0.020));
+    }
+
+    [Test]
+    public void AnalyzePcm_MissingBeatsAcrossASilentBreak_KeepsEveryBeatOnTheRealGrid()
+    {
+        const double bpm = 128.25;
+        const double firstBeat = 0.137;
+        const double durationSeconds = 180;
+        const int sampleRate = 48000;
+        double beatLength = 60d / bpm;
+        var random = new Random(5688);
+        float[] samples = CreateExactClickTrack(
+            bpm,
+            firstBeat,
+            durationSeconds,
+            sampleRate,
+            includeBeat: beat =>
+            {
+                double time = firstBeat + (beat * beatLength);
+                if (time is >= 80 and < 120)
+                {
+                    return false;
+                }
+
+                return random.NextDouble() >= 0.35;
+            });
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+
+        AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
+
+        double[] beats = result.BeatTimesSeconds.ToArray();
+        Assert.That(beats, Is.Not.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(WorstBeatErrorSeconds(beats, bpm, firstBeat), Is.LessThanOrEqualTo(0.020));
+            Assert.That(beats.Any(beat => beat is > 80 and < 120), "Beats inside the break.");
+            Assert.That(beats.Any(beat => beat < 80), "Beats before the break.");
+            Assert.That(beats.Any(beat => beat > 120), "Beats after the break.");
+        });
+    }
+
+    [Test]
+    public void AnalyzePcm_JitteredClicks_KeepsEveryBeatOnTheUnmovedGrid()
+    {
+        const double bpm = 128.25;
+        const double firstBeat = 0.137;
+        const double durationSeconds = 180;
+        const int sampleRate = 48000;
+        var random = new Random(5688);
+        int beatCount = (int)Math.Ceiling(durationSeconds / (60d / bpm)) + 2;
+        double[] jitters = new double[beatCount];
+        for (int i = 0; i < jitters.Length; i++)
+        {
+            jitters[i] = ((random.NextDouble() * 2d) - 1d) * 0.012;
+        }
+
+        float[] samples = CreateExactClickTrack(
+            bpm,
+            firstBeat,
+            durationSeconds,
+            sampleRate,
+            jitterSeconds: beat => jitters[beat]);
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+
+        AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
+
+        Assert.That(result.BeatTimesSeconds, Is.Not.Empty);
+        Assert.That(
+            WorstBeatErrorSeconds(result.BeatTimesSeconds, bpm, firstBeat),
+            Is.LessThanOrEqualTo(0.020));
+    }
+
+    [Test]
+    public async Task AnalyzeFile_WindowInsideLongClickTrack_ReturnsBeatsInFileSeconds()
+    {
+        const double bpm = 128.25;
+        const double firstBeat = 0.137;
+        const double durationSeconds = 150;
+        const double startSeconds = 37.3;
+        const double windowSeconds = 100;
+        const int sampleRate = 48000;
+        float[] samples = CreateExactClickTrack(bpm, firstBeat, durationSeconds, sampleRate);
+        string path = Path.Combine(Path.GetTempPath(), $"rhythm-window-{Guid.NewGuid():N}.wav");
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(new WaveDecoderInfo());
+        try
+        {
+            using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1)))
+            {
+                writer.WriteSamples(samples, 0, samples.Length);
+            }
+
+            var analyzer = new AudioRhythmAnalyzer(decoders);
+            AudioRhythmAnalysis result = await analyzer.AnalyzeFileAsync(
+                path,
+                startSeconds,
+                windowSeconds,
+                null,
+                null,
+                CancellationToken.None);
+
+            double[] beats = result.BeatTimesSeconds.ToArray();
+            double endSeconds = startSeconds + windowSeconds;
+            Assert.That(beats, Has.Length.GreaterThan(1));
+            double reportedInterval = beats[1] - beats[0];
+            Assert.Multiple(() =>
+            {
+                Assert.That(WorstBeatErrorSeconds(beats, bpm, firstBeat), Is.LessThanOrEqualTo(0.020));
+                Assert.That(beats[0], Is.GreaterThanOrEqualTo(startSeconds));
+                Assert.That(beats[^1], Is.LessThanOrEqualTo(endSeconds));
+                Assert.That(beats[0] - startSeconds, Is.LessThanOrEqualTo(reportedInterval));
+                Assert.That(endSeconds - beats[^1], Is.LessThanOrEqualTo(reportedInterval));
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public async Task AnalyzeFile_WithFixedExpectedBpm_ReturnsThatTempoAndItsGrid()
+    {
+        const double bpm = 120.4;
+        const double firstBeat = 0.137;
+        const double durationSeconds = 20;
+        const int sampleRate = 48000;
+        float[] samples = CreateExactClickTrack(bpm, firstBeat, durationSeconds, sampleRate);
+        string path = Path.Combine(Path.GetTempPath(), $"rhythm-expected-{Guid.NewGuid():N}.wav");
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(new WaveDecoderInfo());
+        try
+        {
+            using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1)))
+            {
+                writer.WriteSamples(samples, 0, samples.Length);
+            }
+
+            var analyzer = new AudioRhythmAnalyzer(decoders);
+            AudioRhythmAnalysis result = await analyzer.AnalyzeFileAsync(
+                path,
+                null,
+                null,
+                120,
+                120,
+                CancellationToken.None);
+
+            double[] beats = result.BeatTimesSeconds.ToArray();
+            Assert.That(result.EstimatedBpm, Is.EqualTo(120));
+            Assert.That(beats, Has.Length.GreaterThan(1));
+            Assert.Multiple(() =>
+            {
+                for (int i = 1; i < beats.Length; i++)
+                {
+                    Assert.That(beats[i] - beats[i - 1], Is.EqualTo(0.5).Within(0.0001), $"Beat {i}.");
+                }
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void AnalyzePcm_VeryShortInputs_GiveFiniteValues()
+    {
+        const int sampleRate = 48000;
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+
+        float[] oneClick = CreateExactClickTrack(120, 0.6, 1, sampleRate);
+        float[] twoClicks = CreateExactClickTrack(120, 0.25, 1, sampleRate);
+        float[] threeSeconds = CreateExactClickTrack(120, 0.1, 3, sampleRate);
+
+        Assert.Multiple(() =>
+        {
+            foreach (float[] samples in new[] { oneClick, twoClicks, threeSeconds })
+            {
+                AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
+                Assert.That(double.IsFinite(result.EstimatedBpm), Is.True);
+                Assert.That(double.IsFinite(result.Confidence), Is.True);
+                Assert.That(double.IsFinite(result.AnalyzedWindow.StartSeconds), Is.True);
+                Assert.That(double.IsFinite(result.AnalyzedWindow.DurationSeconds), Is.True);
+                Assert.That(result.BeatTimesSeconds.All(double.IsFinite), Is.True);
+                Assert.That(result.StrongOnsetTimesSeconds.All(double.IsFinite), Is.True);
+            }
+        });
+    }
+
+    [Test]
+    public void AnalyzePcm_TempoChangeInTheMiddle_ReturnsAnEvenGridInsideTheWindow()
+    {
+        const int sampleRate = 48000;
+        const double firstBeat = 0.137;
+        float[] firstHalf = CreateExactClickTrack(100, firstBeat, 60, sampleRate);
+        float[] secondHalf = CreateExactClickTrack(130, firstBeat, 60, sampleRate);
+        float[] samples = new float[firstHalf.Length + secondHalf.Length];
+        firstHalf.CopyTo(samples, 0);
+        secondHalf.CopyTo(samples, firstHalf.Length);
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+
+        AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
+
+        double[] beats = result.BeatTimesSeconds.ToArray();
+        Assert.That(beats, Has.Length.GreaterThan(1));
+        double interval = beats[1] - beats[0];
+        Assert.Multiple(() =>
+        {
+            Assert.That(beats[0], Is.GreaterThanOrEqualTo(0));
+            Assert.That(beats[^1], Is.LessThanOrEqualTo(120).Within(1e-9));
+            for (int i = 1; i < beats.Length; i++)
+            {
+                Assert.That(beats[i] - beats[i - 1], Is.EqualTo(interval).Within(0.001), $"Beat {i}.");
+            }
+        });
+    }
+
     [TestCase(1, 0)]
     [TestCase(2, 0)]
     [TestCase(6, 2)]
@@ -145,5 +420,77 @@ public sealed class AudioRhythmAnalyzerTests
         }
 
         return samples;
+    }
+
+    private static float[] CreateExactClickTrack(
+        double bpm,
+        double firstBeatSeconds,
+        double durationSeconds,
+        int sampleRate,
+        IReadOnlyList<double>? subdivisions = null,
+        Func<int, bool>? includeBeat = null,
+        Func<int, double>? jitterSeconds = null)
+    {
+        subdivisions ??= [1d];
+        int sampleCount = (int)Math.Round(durationSeconds * sampleRate);
+        float[] samples = new float[sampleCount];
+        double beatLength = 60d / bpm;
+        const int clickLength = 72;
+        for (int beat = 0; ; beat++)
+        {
+            double beatTime = firstBeatSeconds + (beat * beatLength);
+            if (beatTime >= durationSeconds)
+            {
+                break;
+            }
+
+            if (includeBeat != null && !includeBeat(beat))
+            {
+                continue;
+            }
+
+            double jitter = jitterSeconds?.Invoke(beat) ?? 0;
+            for (int subdivision = 0; subdivision < subdivisions.Count; subdivision++)
+            {
+                double strength = subdivisions[subdivision];
+                if (strength <= 0)
+                {
+                    continue;
+                }
+
+                double clickTime = beatTime
+                                   + (subdivision * beatLength / subdivisions.Count)
+                                   + jitter;
+                int clickStart = (int)Math.Round(clickTime * sampleRate);
+                if (clickStart < 0 || clickStart >= sampleCount)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < clickLength && clickStart + i < sampleCount; i++)
+                {
+                    samples[clickStart + i] = (float)(strength * (1d - (i / (double)clickLength)));
+                }
+            }
+        }
+
+        return samples;
+    }
+
+    private static double WorstBeatErrorSeconds(
+        IReadOnlyList<double> beats,
+        double bpm,
+        double firstBeatSeconds,
+        int subdivisions = 1)
+    {
+        double gridInterval = 60d / bpm / subdivisions;
+        double worst = 0;
+        foreach (double beat in beats)
+        {
+            double error = Math.Abs(Math.IEEERemainder(beat - firstBeatSeconds, gridInterval));
+            worst = Math.Max(worst, error);
+        }
+
+        return worst;
     }
 }
