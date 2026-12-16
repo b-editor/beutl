@@ -32,6 +32,10 @@ public static class BundledAgentToolkitAssets
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-shortform-director.SKILL.md"),
         new(
             AgentToolkitAssetKind.Skill,
+            "beutl-agent-sound-design/SKILL.md",
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-sound-design.SKILL.md"),
+        new(
+            AgentToolkitAssetKind.Skill,
             "beutl-agent-source-grounding/SKILL.md",
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.SKILL.md"),
         new(

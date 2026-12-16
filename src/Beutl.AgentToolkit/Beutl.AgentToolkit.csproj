@@ -24,6 +24,8 @@
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-motion-direction.references.anti-slop.md" />
     <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-reanimate\SKILL.md"
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-reanimate.SKILL.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-sound-design\SKILL.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-sound-design.SKILL.md" />
     <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-shortform-director\SKILL.md"
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-shortform-director.SKILL.md" />
     <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-source-grounding\SKILL.md"

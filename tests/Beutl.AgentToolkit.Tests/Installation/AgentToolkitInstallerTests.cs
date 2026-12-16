@@ -38,6 +38,7 @@ public sealed class AgentToolkitInstallerTests
                     "beutl-agent-motion-direction/SKILL.md", "beutl-agent-motion-direction/references/anti-slop.md",
                     "beutl-agent-reanimate/SKILL.md",
                     "beutl-agent-shortform-director/SKILL.md",
+                    "beutl-agent-sound-design/SKILL.md",
                     "beutl-agent-source-grounding/SKILL.md", "beutl-agent-source-grounding/agents/openai.yaml",
                     "media-asset-sourcing/SKILL.md", "media-asset-sourcing/references/sources.md"
                 }));
