@@ -478,12 +478,24 @@ public sealed class MobilePreviewTests
             0, true, 0, 7, 0.5);
         var sample = new float[960 * 2];
         long nextSample = (long)(1.2 * 48000);
-        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample, playbackTime: 1.2), Is.True);
+        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
         Assert.That(sample, Is.All.EqualTo(0.5f), "the elapsed render time does not hold the audio at frame time 0");
 
         nextSample = (long)(1.2 * 48000);
         Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample), Is.True);
         Assert.That(sample, Is.All.EqualTo(0.25f), "without a playback clock the frame's publish time defines the sample");
+
+        // Consecutive packets advance by 960 samples even when timer ticks are 25 ms apart.
+        nextSample = 0;
+        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame with { Clock = 0 }, 0.976, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
+        Assert.That(sample, Is.All.EqualTo(0.25f));
+        nextSample += 960;
+        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame with { Clock = 0 }, 1.001, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(sample[0], Is.EqualTo(0.25f), "the next 20 ms starts where the last packet ended, not at the late tick");
+            Assert.That(sample[^1], Is.EqualTo(0.5f));
+        });
     }
 
     [Test]
