@@ -391,6 +391,43 @@ public sealed class CheckSceneRhythmTests
         });
     }
 
+    [Test]
+    public async Task Rhythm_alignment_measures_only_the_checked_window()
+    {
+        string path = Path.Combine(_directory, "clicks.wav");
+        CheckSceneTestHelpers.WriteClickTrack(path, Bpm, 60);
+        Scene scene = CreateScene(duration: 60, startSeconds: 10);
+        double[] allClicks = FileClickTimes(Bpm, 60, 1, 4);
+        double[] inWindow = [.. allClicks.Where(time => time >= 10 && time < 30)];
+        foreach (double click in inWindow)
+        {
+            AddCut(scene, click, 0.2);
+        }
+
+        AddCut(scene, 5.0, 0.2);
+        AddCut(scene, 31.0, 0.2);
+
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions
+            {
+                Checks = [SceneCheckCategories.RhythmAlignment],
+                RhythmAudioPath = path,
+                StartSeconds = 10,
+                DurationSeconds = 20
+            });
+
+        Assert.Multiple(() =>
+        {
+            SceneCheckRhythmAlignment summary = response.RhythmAlignment!;
+            Assert.That(summary.Sections.Select(section => (section.StartSeconds, section.EndSeconds)),
+                Is.EqualTo(new[] { (10d, 25d), (25d, 30d) }));
+            Assert.That(summary.MomentCount, Is.EqualTo(inWindow.Length));
+            Assert.That(summary.AlignedMomentCount, Is.EqualTo(inWindow.Length));
+            Assert.That(response.Findings.Any(f => f.Code == SceneCheckCodes.CutOffBeat), Is.False);
+        });
+    }
+
     private Scene CreateScene(double duration, double startSeconds = 0)
     {
         Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, duration, startSeconds);
