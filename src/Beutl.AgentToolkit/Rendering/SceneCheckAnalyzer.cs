@@ -21,7 +21,7 @@ namespace Beutl.AgentToolkit.Rendering;
 
 // Sweeps a scene for objective layout, timing, and audio measurements. Findings are questions for the agent to
 // judge, not rules: no score and no pass/fail verdict is produced.
-public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
+public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
 {
     private const double FrameTolerancePixels = 0.5;
     private const double OverlapTolerancePixels = 1.0;
@@ -116,6 +116,7 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
         var findings = new List<SceneCheckFinding>();
         var unmeasured = new List<SceneCheckUnmeasuredObject>();
         var warnings = new List<string>();
+        SceneCheckMotionEasings? motionEasings = null;
 
         bool wantsTextBounds = enabledChecks.Contains(SceneCheckCategories.TextBounds);
         bool wantsTextOverlap = enabledChecks.Contains(SceneCheckCategories.TextOverlap);
@@ -236,6 +237,22 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
                 options.StaticChangedPixelRatioThreshold);
         }
 
+        if (enabledChecks.Contains(SceneCheckCategories.MotionEasings))
+        {
+            (IReadOnlyList<SceneCheckFinding> motionFindings,
+                IReadOnlyList<string> motionWarnings,
+                SceneCheckMotionEasings motionSummary) = AnalyzeMotionEasings(
+                    scene,
+                    windowStart,
+                    windowEnd,
+                    options,
+                    ignoreIds,
+                    cancellationToken);
+            findings.AddRange(motionFindings);
+            warnings.AddRange(motionWarnings);
+            motionEasings = motionSummary;
+        }
+
         if (enabledChecks.Contains(SceneCheckCategories.Audio))
         {
             (IReadOnlyList<SceneCheckFinding> audioFindings, IReadOnlyList<string> audioWarnings) =
@@ -279,7 +296,10 @@ public sealed class SceneCheckAnalyzer(DecoderRegistry decoders)
             completedChecks,
             orderedFindings,
             orderedUnmeasured,
-            orderedWarnings);
+            orderedWarnings)
+        {
+            MotionEasings = motionEasings
+        };
     }
 
     private static IReadOnlyList<string> ResolveChecks(IReadOnlyList<string>? checks)

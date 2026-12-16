@@ -12,6 +12,7 @@ public static class SceneCheckCategories
     public const string BlankFrames = "blank_frames";
     public const string StaticStretches = "static_stretches";
     public const string Audio = "audio";
+    public const string MotionEasings = "motion_easings";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -20,7 +21,8 @@ public static class SceneCheckCategories
         ReadingTime,
         BlankFrames,
         StaticStretches,
-        Audio
+        Audio,
+        MotionEasings
     ];
 }
 
@@ -35,6 +37,8 @@ public static class SceneCheckCodes
     public const string StaticStretch = "static_stretch";
     public const string AudioMissingOrUnreadable = "audio_missing_or_unreadable";
     public const string AudioClipSilent = "audio_clip_silent";
+    public const string LinearEasingMajority = "linear_easing_majority";
+    public const string UnanimatedClip = "unanimated_clip";
 }
 
 public sealed record SceneCheckTimeRange(double StartSeconds, double EndSeconds);
@@ -66,6 +70,16 @@ public sealed record SceneCheckUnmeasuredObject(
     string Type,
     string Reason);
 
+public sealed record SceneCheckEasingUse(string Easing, int SegmentCount);
+
+public sealed record SceneCheckMotionEasings(
+    int AnimatedPropertyCount,
+    int SegmentCount,
+    int LinearSegmentCount,
+    int CurvedSegmentCount,
+    int HoldSegmentCount,
+    IReadOnlyList<SceneCheckEasingUse> Easings);
+
 public sealed record CheckSceneResponse(
     string SchemaVersion,
     string SceneId,
@@ -78,7 +92,11 @@ public sealed record CheckSceneResponse(
     IReadOnlyList<string> ChecksRun,
     IReadOnlyList<SceneCheckFinding> Findings,
     IReadOnlyList<SceneCheckUnmeasuredObject> UnmeasuredObjects,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SceneCheckMotionEasings? MotionEasings { get; init; }
+}
 
 public sealed record SceneCheckOptions
 {
