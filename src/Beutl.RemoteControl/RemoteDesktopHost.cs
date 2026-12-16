@@ -39,18 +39,20 @@ public sealed class RemoteDesktopHostOptions
     public Action<Exception>? OnError { get; init; }
 }
 
-// The desktop's side of remote control: keeps the relay socket open while control from a phone is allowed, accepts
-// each phone connection on it or on a DataChannel, and asks the user about phones it does not know. A phone is
-// trusted only after its user approves it here; Beutl Web only tells the desktop which keys exist.
+// The desktop's side of remote control: keeps the relay socket open while signed in, accepts each phone connection
+// on it or on a DataChannel, and asks the user about phones it does not know. A phone is trusted only after its user
+// approves it here; Beutl Web only tells the desktop which keys exist. While control from a phone is off the socket
+// stays open so a phone can tell a running desktop that refuses control from one that is not running.
 public sealed class RemoteDesktopHost : IAsyncDisposable
 {
     private readonly object _gate = new();
     private readonly RemoteDeviceStore _store;
     private readonly RemoteDesktopHostOptions _options;
-    // Made when control is first turned on, so that a desktop that never uses it keeps no key, and a key file that
-    // cannot be read or written only keeps the relay from connecting.
+    // Made when the relay first runs (on sign-in), so that a desktop that never signs in keeps no key, and a key file
+    // that cannot be read or written only keeps the relay from connecting.
     private RemoteIdentity? _identity;
     private RemoteHost? _host;
+    private bool _allowControl;
     private readonly Dictionary<RemotePublicKey, RemoteApprovalRequest> _pending = [];
     private readonly HashSet<RemotePublicKey> _denied = [];
     private CancellationTokenSource? _run;
@@ -64,7 +66,7 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         _options = options;
     }
 
-    // This desktop's key, or null until control has been turned on.
+    // This desktop's key, or null until the relay has first run.
     public RemotePublicKey? PublicKey { get { lock (_gate) return _identity?.PublicKey; } }
 
     public RemoteRelayStatus Status { get { lock (_gate) return _status; } }
@@ -83,12 +85,17 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     // The pending approvals changed: a phone asked, or one was approved or denied.
     public event EventHandler? PendingChanged;
 
-    // Starts keeping the relay socket open. Does nothing while it already runs.
-    public void Start()
+    // Starts keeping the relay socket open while signed in. Does nothing while it already runs.
+    public void Start() => Start(allowControl: true);
+
+    // Starts the relay socket in the given control state. Control can be turned off and on without closing the
+    // socket with SetControlAllowedAsync, so phones can tell that this desktop is running with control off.
+    public void Start(bool allowControl)
     {
         lock (_gate)
         {
             if (_run is not null) return;
+            _allowControl = allowControl;
             _run = new CancellationTokenSource();
             try { EnsureHost(); }
             catch (Exception)
@@ -126,6 +133,7 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         {
             run = _run;
             _run = null;
+            _allowControl = false;
             task = _runTask;
         }
         if (run is null) return;
@@ -145,6 +153,45 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         lock (_gate) _pending.Clear();
         PendingChanged?.Invoke(this, EventArgs.Empty);
         SetStatus(RemoteRelayStatus.Stopped);
+    }
+
+    // Turns control from a phone on or off while keeping the relay socket open. Turning it off ends every session
+    // and refuses every phone with control-off; turning it on after this computer was replaced takes its key back.
+    public async Task SetControlAllowedAsync(bool allowControl)
+    {
+        bool changed;
+        lock (_gate)
+        {
+            changed = _allowControl != allowControl;
+            _allowControl = allowControl;
+        }
+        if (!changed) return;
+
+        if (!allowControl)
+        {
+            RemoteHost? host;
+            RemoteRelayClient? relay;
+            lock (_gate)
+            {
+                host = _host;
+                relay = _relay;
+            }
+            if (host is not null)
+            {
+                await Task.WhenAll(host.Sessions.Select(session =>
+                    session.CloseAsync("Control from a phone was turned off."))).ConfigureAwait(false);
+            }
+            // The closes are queued on the relay socket; let them leave before a phone asks again.
+            if (relay is not null) await relay.FlushAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            lock (_gate) _pending.Clear();
+            PendingChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else if (Status == RemoteRelayStatus.Replaced)
+        {
+            // Turning control off and on again takes this computer's key back.
+            await StopAsync().ConfigureAwait(false);
+            Start(allowControl: true);
+        }
     }
 
     // A transport that carries a phone's frames outside the relay, such as the preview's DataChannel.
@@ -202,9 +249,9 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         RemoteApprovalRequest? request = null;
         lock (_gate)
         {
-            // Turning control off refuses every phone, approved or not, on every transport. A phone that reaches a
-            // desktop while it turns control off is asked to retry rather than told to forget the desktop.
-            if (_run is null) return _host is null ? RemoteTrust.Untrusted : RemoteTrust.ApprovalRequired;
+            // Turning control off refuses every phone, approved or not, on every transport. A phone is told that
+            // control is off rather than to forget the desktop, so it can show that state.
+            if (_run is null || !_allowControl) return RemoteTrust.ControlOff;
             if (_store.IsTrusted(key)) return RemoteTrust.Trusted;
             if (_denied.Contains(key)) return RemoteTrust.Untrusted;
             if (!_pending.ContainsKey(key))

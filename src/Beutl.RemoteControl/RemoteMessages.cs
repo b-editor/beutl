@@ -38,6 +38,8 @@ public enum RemoteRejectReason
     [JsonStringEnumMemberName("untrusted")] Untrusted,
     // The host is asking its user to approve the client's key. The client may try again later.
     [JsonStringEnumMemberName("approval-required")] ApprovalRequired,
+    // The desktop is running, but control from a phone is turned off.
+    [JsonStringEnumMemberName("control-off")] ControlOff,
     // The hello names another host's key.
     [JsonStringEnumMemberName("wrong-host")] WrongHost,
     // The hello uses a wire version the host does not speak.

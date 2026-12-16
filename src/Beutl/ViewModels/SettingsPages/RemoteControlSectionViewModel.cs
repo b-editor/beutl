@@ -52,7 +52,7 @@ public sealed class RemoteControlSectionViewModel : IDisposable
 
     public ReactivePropertySlim<string> StatusText { get; } = new("");
 
-    // Empty until control has been turned on and this desktop has a key.
+    // Empty until this desktop has started the relay and made a key.
     public ReactivePropertySlim<string> ThisComputerKey { get; } = new("");
 
     public ObservableCollection<RemotePendingDeviceViewModel> Pending { get; } = [];

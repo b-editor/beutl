@@ -3375,6 +3375,7 @@
       "enum": [
         "untrusted",
         "approval-required",
+        "control-off",
         "wrong-host",
         "unsupported-version",
         "invalid"

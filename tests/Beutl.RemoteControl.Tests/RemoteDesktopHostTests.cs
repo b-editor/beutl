@@ -152,28 +152,57 @@ public sealed class RemoteDesktopHostTests
     }
 
     [Test]
-    public async Task TurningControlOffRefusesEvenApprovedPhones()
+    public async Task TurningControlOffKeepsTheRelayOpenAndRefusesWithControlOff()
     {
         await using var relay = new FakeRelay();
         var store = new RemoteDeviceStore(_directory);
         await using var desktop = CreateDesktop(relay, store);
-        using var phoneIdentity = RemoteIdentity.Create();
-        store.Trust(new RemoteTrustedDevice(phoneIdentity.PublicKey.Value, "Phone", "iOS", DateTimeOffset.UtcNow));
-
         desktop.Start();
         await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
-        await desktop.StopAsync();
+        await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey!);
+        desktop.Approve(phone.Identity.PublicKey);
+        var connection = await phone.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
+        var closed = RemotePair.NewSource<string?>();
+        connection.Session.Closed += (_, reason) => closed.TrySetResult(reason);
         int connections = relay.Connections;
+
+        await desktop.SetControlAllowedAsync(false);
+
+        Assert.That(await closed.Task.WaitAsync(s_timeout), Is.EqualTo("Control from a phone was turned off."));
+        Assert.That(desktop.Status, Is.EqualTo(RemoteRelayStatus.Online));
+        Assert.That(relay.Connections, Is.EqualTo(connections), "the relay socket stays open while signed in");
+        var viaRelay = await Assert.ThrowsAsync<RemoteRejectedException>(() => phone.ConnectAsync(desktop.PublicKey!));
+        Assert.That(viaRelay!.Reason, Is.EqualTo(RemoteRejectReason.ControlOff));
 
         // Turned off: a DataChannel that reaches the desktop is refused too.
         var (clientEnd, hostEnd) = MemoryTransport.CreatePair();
         Task accept = desktop.AcceptAsync(hostEnd);
-        var client = new RemoteClient(phoneIdentity, desktop.PublicKey!, new RemoteClientOptions { Info = new("x", "1") });
+        var client = new RemoteClient(phone.Identity, desktop.PublicKey!, new RemoteClientOptions { Info = new("x", "1") });
         var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => client.ConnectAsync(clientEnd));
         await accept.WaitAsync(s_timeout);
-        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ApprovalRequired),
-            "a phone reaching a desktop whose control is off retries instead of forgetting it");
-        Assert.That(relay.Connections, Is.EqualTo(connections), "the relay socket opens only while control is allowed");
+        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ControlOff));
+
+        await desktop.SetControlAllowedAsync(true);
+        var resumed = await phone.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
+        Assert.That(resumed.Resumed, Is.False);
+        Assert.That(resumed.Session.IsInitialized, Is.True);
+    }
+
+    [Test]
+    public async Task RelayStartsOpenWhileControlStartsOff()
+    {
+        await using var relay = new FakeRelay();
+        await using var desktop = CreateDesktop(relay);
+        desktop.Start(allowControl: false);
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey!);
+        desktop.Approve(phone.Identity.PublicKey);
+
+        var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => phone.ConnectAsync(desktop.PublicKey!));
+
+        Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ControlOff));
+        Assert.That(desktop.PublicKey, Is.Not.Null, "a signed-in desktop has its key even while control is off");
+        Assert.That(relay.Online(), Does.Contain("Studio Mac"));
     }
 
     [Test]
@@ -287,8 +316,8 @@ public sealed class RemoteDesktopHostTests
         Assert.That(second.Status, Is.EqualTo(RemoteRelayStatus.Online));
 
         // Turning control off and on again takes this computer's key back.
-        await first.StopAsync();
-        first.Start();
+        await first.SetControlAllowedAsync(false);
+        await first.SetControlAllowedAsync(true);
         await WaitUntilAsync(() => first.Status == RemoteRelayStatus.Online);
         await WaitUntilAsync(() => second.Status == RemoteRelayStatus.Replaced);
     }

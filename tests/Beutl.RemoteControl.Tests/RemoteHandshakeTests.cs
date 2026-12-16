@@ -100,6 +100,8 @@ public sealed class RemoteHandshakeTests
 
         string reject = JsonSerializer.Serialize<RemoteFrame>(new RemoteRejectFrame(RemoteRejectReason.ApprovalRequired), RemoteJson.Options);
         Assert.That(reject, Is.EqualTo("""{"type":"reject","reason":"approval-required"}"""));
+        string controlOff = JsonSerializer.Serialize<RemoteFrame>(new RemoteRejectFrame(RemoteRejectReason.ControlOff), RemoteJson.Options);
+        Assert.That(controlOff, Is.EqualTo("""{"type":"reject","reason":"control-off"}"""));
     }
 
     [Test]
