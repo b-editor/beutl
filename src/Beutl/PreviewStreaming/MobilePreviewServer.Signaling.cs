@@ -104,6 +104,17 @@ internal sealed partial class MobilePreviewServer
                 {
                     lock (_gate) SetViewer(id, null);
                 }
+                else
+                {
+                    lock (_gate)
+                    {
+                        if (!_stop.IsCancellationRequested)
+                        {
+                            if (_encoderTask.IsCompleted) _encoderTask = Task.Run(EncodeFramesAsync);
+                            if (_audioTask.IsCompleted) _audioTask = Task.Run(EncodeAudioAsync);
+                        }
+                    }
+                }
             }
             else if (payload.ValueKind == JsonValueKind.Object
                 && payload.TryGetProperty("candidate", out var candidate) && candidate.ValueKind == JsonValueKind.String

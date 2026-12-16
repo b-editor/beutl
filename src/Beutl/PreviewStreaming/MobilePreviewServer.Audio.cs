@@ -13,6 +13,7 @@ internal sealed partial class MobilePreviewServer
     private readonly List<AudioFrameSnapshot> _audio = [];
     private Task _audioTask = Task.CompletedTask;
     private bool _audioReset;
+    private long _audioVersion;
     private long? _playbackClockId;
     private double _playbackClockTime;
     private double _playbackClockAt;
@@ -35,6 +36,7 @@ internal sealed partial class MobilePreviewServer
         {
             _audio.Clear();
             _audioReset = true;
+            _audioVersion++;
             if (_latest is { } frame) _latest = frame with { Playing = false };
         }
     }
@@ -47,6 +49,7 @@ internal sealed partial class MobilePreviewServer
             if (_stop.IsCancellationRequested) return;
             _audio.Clear();
             _audioReset = true;
+            _audioVersion++;
         }
     }
 
@@ -77,6 +80,7 @@ internal sealed partial class MobilePreviewServer
                 double clock = _mediaClock.Elapsed.TotalSeconds;
                 bool sampled;
                 long playbackId;
+                long audioVersion;
                 lock (_gate)
                 {
                     if (_peers.Count == 0 || _latest is not { } frame) { nextSample = 0; continue; }
@@ -86,6 +90,7 @@ internal sealed partial class MobilePreviewServer
                         _audioReset = false;
                     }
                     playbackId = frame.PlaybackId;
+                    audioVersion = _audioVersion;
                     double? playbackTime = _playbackClockId == playbackId
                         ? _playbackClockTime + (clock - _playbackClockAt)
                         : null;
@@ -96,7 +101,9 @@ internal sealed partial class MobilePreviewServer
                 encoder ??= new PreviewEncoder(0, 0, false, audio: true);
                 byte[] data = await encoder.EncodeAsync(packet, false, _stop.Token).ConfigureAwait(false);
                 lock (_gate)
-                    if (_latest is not { Playing: true } current || current.PlaybackId != playbackId) continue;
+                    if (_audioVersion != audioVersion || _latest is not { Playing: true } current
+                        || current.PlaybackId != playbackId)
+                        continue;
                 uint timestamp = (uint)nextSample;
                 nextSample += PreviewEncodingFormat.AudioPacketSamples;
                 if (data.Length != 0 && _transport is { } transport)
