@@ -619,7 +619,7 @@ public partial class PlayerView
 
                     ViewModel.IsDragging3DGizmo = true;
                 }
-                else if (_dragTargets.Count == 0)
+                else if (_lightDrag is null && _dragTargets.Count == 0)
                 {
                     try
                     {

@@ -14,7 +14,6 @@ using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics3D.Gizmo;
-using Beutl.Graphics3D.Lighting;
 using Beutl.JsonConverters;
 using Beutl.Logging;
 using Beutl.Media;
@@ -367,23 +366,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         if (Scene == null) return;
 
         foreach (var scene3D in Scene.Children
-                     .SelectMany(static e => e.Objects)
+                     .SelectMany(e => e.Objects)
                      .OfType<Graphics3D.Scene3D>()
-                     .Where(static s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
+                     .Where(s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
         {
-            if (scene3D.GizmoTarget.Value.HasValue)
-            {
-                scene3D.GizmoMode.Value = mode;
-            }
-            else if (scene3D.GizmoLight.Value is { } lightId)
-            {
-                Light3D? light = _selected3DLight is { } selected && selected.Id.Value == lightId
-                    ? selected
-                    : FindLight3DById(lightId);
-                scene3D.GizmoMode.Value = light is not null && GetLightShape(light) is { } shape
-                    ? LightGizmo.GetEffectiveMode(shape, mode)
-                    : mode;
-            }
+            scene3D.GizmoMode.Value = scene3D.GizmoLight.Value.HasValue ? ActiveGizmoMode : mode;
         }
     }
 

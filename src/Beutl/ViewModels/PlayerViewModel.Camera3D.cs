@@ -77,6 +77,8 @@ public partial class PlayerViewModel
 
     public ReactivePropertySlim<string> GizmoHudUnit { get; } = new("");
 
+    internal ReactivePropertySlim<(float Small, float Large)> GizmoHudSteps { get; } = new((1f, 10f));
+
     internal Scene3D? Active3DScene => _active3DScene;
 
     internal IReadOnlyList<Object3D> Selected3DObjects => _selected3DObjects;
@@ -350,6 +352,13 @@ public partial class PlayerViewModel
                 GizmoMode.Scale => "×",
                 _ => "",
             };
+        GizmoHudSteps.Value = mode switch
+        {
+            GizmoMode.Scale => (0.01f, 0.1f),
+            GizmoMode.Rotate when light is not null => (0.01f, 0.1f),
+            GizmoMode.Rotate => (1f, 15f),
+            _ => (1f, 10f),
+        };
 
         int count = _selected3DObjects.Count + (light is not null ? 1 : 0);
         if (count == 0)
@@ -725,14 +734,9 @@ public partial class PlayerViewModel
         BoundingBox bounds;
         if (!TryComputeSelectionWorldBounds(scene, context, out bounds))
         {
-            Vector3 fallbackCenter = _selected3DLight switch
-            {
-                PointLight3D point => point.Position.Evaluate(context),
-                SpotLight3D spot => spot.Position.Evaluate(context),
-                _ => _selected3DObjects.Count > 0
-                    ? ComputeCurrentPivotFallback(context)
-                    : Vector3.Zero,
-            };
+            Vector3 fallbackCenter = _selected3DObjects.Count > 0
+                ? ComputeCurrentPivotFallback(context)
+                : Vector3.Zero;
             bounds = new BoundingBox(fallbackCenter - new Vector3(100f), fallbackCenter + new Vector3(100f));
         }
 
@@ -997,23 +1001,6 @@ public partial class PlayerViewModel
     {
         Element? element = target as Element ?? target.FindHierarchicalParent<Element>();
         return element is null || ElementEditability.IsEditable(element);
-    }
-
-    private Light3D? FindLight3DById(Guid id)
-    {
-        if (Scene is null)
-            return null;
-
-        foreach (Element element in Scene.Children)
-        {
-            foreach (EngineObject obj in element.Objects)
-            {
-                if (obj is Light3D light && light.Id.Value == id)
-                    return light;
-            }
-        }
-
-        return null;
     }
 
     private static LightMarkerShape? GetLightShape(Light3D light) => light switch
@@ -1286,26 +1273,20 @@ public partial class PlayerViewModel
         CompositionContext context,
         out BoundingBox bounds)
     {
-        if (_selected3DLight is { } light)
+        Vector3? lightPosition = _selected3DLight switch
         {
-            switch (light)
-            {
-                case PointLight3D point:
-                    return TryMakePointLightBox(point.Position.Evaluate(context), out bounds);
-                case SpotLight3D spot:
-                    return TryMakePointLightBox(spot.Position.Evaluate(context), out bounds);
-                case DirectionalLight3D:
-                    return TryComputeTargetWorldBounds(scene, [], out bounds);
-            }
-        }
-
-        return TryComputeTargetWorldBounds(scene, _selected3DObjects, out bounds);
-
-        static bool TryMakePointLightBox(Vector3 position, out BoundingBox lightBounds)
+            PointLight3D point => point.Position.Evaluate(context),
+            SpotLight3D spot => spot.Position.Evaluate(context),
+            _ => null,
+        };
+        if (lightPosition is { } position)
         {
-            lightBounds = new BoundingBox(position - new Vector3(100f), position + new Vector3(100f));
+            bounds = new BoundingBox(position - new Vector3(100f), position + new Vector3(100f));
             return true;
         }
+
+        // A directional light has no place of its own, so no selected objects means the whole scene is framed.
+        return TryComputeTargetWorldBounds(scene, _selected3DObjects, out bounds);
     }
 
     private bool TryComputeTargetWorldBounds(

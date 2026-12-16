@@ -127,6 +127,58 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     [AvaloniaTest]
+    [TestCase("Point")]
+    [TestCase("Directional")]
+    public async Task DraggingALight_InSeveralMoves_EndsWhereOneMoveDoes(string kind)
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        Light3D light = kind == "Point"
+            ? new PointLight3D { Position = { Value = new Vector3(-180, 120, 0) } }
+            : new DirectionalLight3D();
+        scene.Lights.Add(light);
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        var (view, window) = await OpenCameraPreviewAsync(editor);
+        try
+        {
+            Vector3 start = Value();
+            Vector3 oneMove = await Drag(steps: 1);
+            editor.HistoryManager.Undo();
+            editor.Player.Clear3DSelection();
+            Assert.That(Value(), Is.EqualTo(start));
+
+            Vector3 severalMoves = await Drag(steps: 5);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Vector3.Distance(oneMove, start), Is.GreaterThan(1e-2f));
+                Assert.That(Vector3.Distance(severalMoves, oneMove), Is.LessThan(1e-2f));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(1));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        Vector3 Value() => light is PointLight3D point ? point.Position.Value : ((DirectionalLight3D)light).Direction.Value;
+
+        async Task<Vector3> Drag(int steps)
+        {
+            await PreparePreview(view, window);
+            Point marker = ProjectLightMarker(editor, scene, light, view, window);
+            var offset = new Vector(50, 20);
+            window.MouseDown(marker, MouseButton.Left);
+            for (int i = 1; i <= steps; i++)
+                window.MouseMove(marker + offset * i / steps, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(marker + offset, MouseButton.Left);
+            return Value();
+        }
+    }
+
+    [AvaloniaTest]
     [TestCase(GizmoMode.Translate)]
     [TestCase(GizmoMode.Rotate)]
     [TestCase(GizmoMode.Scale)]

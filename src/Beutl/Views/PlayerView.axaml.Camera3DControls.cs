@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Graphics3D.Gizmo;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
 using Reactive.Bindings.Extensions;
@@ -32,8 +31,8 @@ public partial class PlayerView
         vm.GizmoHudX.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
         vm.GizmoHudY.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
         vm.GizmoHudZ.Subscribe(_ => SyncGizmoHudEditor(vm)).DisposeWith(_disposables);
-        vm.SelectedGizmoMode.Subscribe(_ => UpdateGizmoHudStepIncrements(vm)).DisposeWith(_disposables);
-        vm.Selected3DObjectLabel.Subscribe(_ => UpdateGizmoHudStepIncrements(vm)).DisposeWith(_disposables);
+        vm.GizmoHudSteps.Subscribe(steps => (gizmoHudEditor.SmallChange, gizmoHudEditor.LargeChange) = steps)
+            .DisposeWith(_disposables);
         vm.EditViewModel.HistoryManager.StateChanged.Subscribe(_ =>
         {
             void Refresh()
@@ -55,36 +54,8 @@ public partial class PlayerView
         vm.Viewport3DRotateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
         vm.Viewport3DScaleSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
 
-        UpdateGizmoHudStepIncrements(vm);
         SyncGizmoHudEditorForce(vm);
         SyncSnapStepTextBoxes(vm);
-    }
-
-    private void UpdateGizmoHudStepIncrements(PlayerViewModel vm)
-    {
-        GizmoMode mode = vm.ActiveGizmoMode;
-        if (vm.Selected3DLight is not null && mode == GizmoMode.Rotate)
-        {
-            gizmoHudEditor.SmallChange = 0.01f;
-            gizmoHudEditor.LargeChange = 0.1f;
-            return;
-        }
-
-        switch (mode)
-        {
-            case GizmoMode.Scale:
-                gizmoHudEditor.SmallChange = 0.01f;
-                gizmoHudEditor.LargeChange = 0.1f;
-                break;
-            case GizmoMode.Rotate:
-                gizmoHudEditor.SmallChange = 1f;
-                gizmoHudEditor.LargeChange = 15f;
-                break;
-            default:
-                gizmoHudEditor.SmallChange = 1f;
-                gizmoHudEditor.LargeChange = 10f;
-                break;
-        }
     }
 
     private void SyncGizmoHudEditor(PlayerViewModel vm)

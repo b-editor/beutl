@@ -265,16 +265,16 @@ internal static class GizmoMesh
             Vector3 s1 = new(nextCos * shaftRadius, nextSin * shaftRadius, zStart);
             Vector3 s2 = new(nextCos * shaftRadius, nextSin * shaftRadius, zHeadBase);
             Vector3 s3 = new(cos * shaftRadius, sin * shaftRadius, zHeadBase);
-            float shaftBrightness = (i & 1) == 0 ? 1.0f : 0.5f;
-            AddDoubleSidedTriangle(vertexList, indexList, s0, s1, s2, shaftBrightness);
-            AddDoubleSidedTriangle(vertexList, indexList, s0, s2, s3, shaftBrightness);
+            // Two dark sides keep a white light's arrow readable on a white background from any direction.
+            float sideBrightness = 0.2f + 0.8f * cos * cos;
+            AddDoubleSidedTriangle(vertexList, indexList, s0, s1, s2, sideBrightness);
+            AddDoubleSidedTriangle(vertexList, indexList, s0, s2, s3, sideBrightness);
             AddDoubleSidedTriangle(vertexList, indexList, shaftStartCenter, s1, s0, 0.75f);
 
             Vector3 h0 = new(cos * headRadius, sin * headRadius, zHeadBase);
             Vector3 h1 = new(nextCos * headRadius, nextSin * headRadius, zHeadBase);
-            float headBrightness = (i & 1) == 0 ? 1.0f : 0.5f;
-            AddDoubleSidedTriangle(vertexList, indexList, tip, h0, h1, headBrightness);
-            AddDoubleSidedTriangle(vertexList, indexList, headCenter, h1, h0, 0.75f);
+            AddDoubleSidedTriangle(vertexList, indexList, tip, h0, h1, sideBrightness);
+            AddDoubleSidedTriangle(vertexList, indexList, headCenter, h1, h0, 0.4f);
         }
 
         vertices = vertexList.ToArray();
