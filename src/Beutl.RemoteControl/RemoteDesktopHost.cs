@@ -160,10 +160,12 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     public async Task SetControlAllowedAsync(bool allowControl)
     {
         bool changed;
+        bool running;
         lock (_gate)
         {
             changed = _allowControl != allowControl;
             _allowControl = allowControl;
+            running = _run is not null;
         }
         if (!changed) return;
 
@@ -186,9 +188,10 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             lock (_gate) _pending.Clear();
             PendingChanged?.Invoke(this, EventArgs.Empty);
         }
-        else if (Status == RemoteRelayStatus.Replaced)
+        else if (running)
         {
-            // Turning control off and on again takes this computer's key back.
+            // Turning control back on reconnects, so turning it off and on still takes this computer's key back
+            // even when another Beutl replaced the socket before this host published Replaced.
             await StopAsync().ConfigureAwait(false);
             Start(allowControl: true);
         }

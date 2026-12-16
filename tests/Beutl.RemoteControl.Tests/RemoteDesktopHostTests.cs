@@ -183,6 +183,8 @@ public sealed class RemoteDesktopHostTests
         Assert.That(refused!.Reason, Is.EqualTo(RemoteRejectReason.ControlOff));
 
         await desktop.SetControlAllowedAsync(true);
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        await WaitUntilAsync(() => phone.Relay.Peers.Count == 1);
         var resumed = await phone.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
         Assert.That(resumed.Resumed, Is.False);
         Assert.That(resumed.Session.IsInitialized, Is.True);
@@ -318,6 +320,28 @@ public sealed class RemoteDesktopHostTests
         // Turning control off and on again takes this computer's key back.
         await first.SetControlAllowedAsync(false);
         await first.SetControlAllowedAsync(true);
+        await WaitUntilAsync(() => first.Status == RemoteRelayStatus.Online);
+        await WaitUntilAsync(() => second.Status == RemoteRelayStatus.Replaced);
+    }
+
+    [Test]
+    public async Task TurningControlOffAndOnDuringReplacementReclaimsTheKey()
+    {
+        await using var relay = new FakeRelay();
+        var store = new RemoteDeviceStore(_directory);
+        store.SetAllowControl(true);
+        await using var first = CreateDesktop(relay, store);
+        await using var second = CreateDesktop(relay, store);
+        first.Start();
+        await WaitUntilAsync(() => first.Status == RemoteRelayStatus.Online);
+
+        second.Start();
+        await WaitUntilAsync(() => second.Status == RemoteRelayStatus.Online);
+
+        // Toggle without waiting for the first desktop to observe that its socket was replaced.
+        await first.SetControlAllowedAsync(false);
+        await first.SetControlAllowedAsync(true);
+
         await WaitUntilAsync(() => first.Status == RemoteRelayStatus.Online);
         await WaitUntilAsync(() => second.Status == RemoteRelayStatus.Replaced);
     }

@@ -219,6 +219,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         {
             if (_disposed) return;
             string? account = profile;
+            bool allowControl = Store.AllowControl;
             // Another account's phones must not keep their sessions, so a change of account stops before it starts.
             bool wasRunning = _runningFor is not null;
             bool restart = _runningFor is not null && account != _runningFor;
@@ -232,7 +233,6 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     DismissAllPrompts();
                 }
                 if (account is null) return;
-                bool allowControl = Store.AllowControl;
                 if (!wasRunning || restart) Host.Start(allowControl);
                 else await Host.SetControlAllowedAsync(allowControl).ConfigureAwait(false);
                 if (!allowControl) DismissAllPrompts();
