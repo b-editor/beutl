@@ -90,7 +90,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         {
             // Only execution reports the reduced sample count. A cached scene or an ancestor would
             // hide that warning on subsequent previews, and a resize may restore the requested count.
-            if (scene.Renderer?.LastSampleAllocationFailure is not null)
+            // The same goes for a placeholder drawn because the targets could not be created.
+            if (scene.Renderer?.LastSampleAllocationFailure is not null || scene.ShowsPlaceholder)
                 context.DisableRenderCache();
 
             (int deviceWidth, int deviceHeight) = ResolveDeviceFootprint(bounds, workingScale);
@@ -198,7 +199,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             bounds: OpaqueRenderBoundsContract.Source(bounds),
             hitTest: RenderHitTestContract.Custom(
                 new SceneHitTest(camera, objects, bounds, workingScale,
-                    scene.BackgroundColor.A > 0 || (skybox is not null && skybox.ShowBackground)),
+                    scene.ShowsPlaceholder || scene.BackgroundColor.A > 0 || (skybox is not null && skybox.ShowBackground)),
                 static (state, context, point) => state.HitTest(context, point)),
             valueCardinality: RenderValueCardinality.ZeroOrOne,
             scale: RenderScaleContract.MaterializeAtWorkingScale,
@@ -435,10 +436,13 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
     private static void RenderCore(OpaqueRenderSession session, SceneExecutionSnapshot snapshot)
     {
+        if (session.Purpose == RenderRequestPurpose.Frame)
+            snapshot.Scene.ShowsPlaceholder = false;
+
         IGraphicsContext? graphicsContext = GraphicsContextFactory.SharedContext;
         if (graphicsContext is null || !graphicsContext.Supports3DRendering)
         {
-            ReportFailure(session, snapshot.Bounds, MessageStrings.Scene3DBackendUnavailable);
+            ReportFailure(session, snapshot, MessageStrings.Scene3DBackendUnavailable);
             return;
         }
 
@@ -462,7 +466,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                 && Renderer3D.FindExceededExtentLimit(Device3DExtentBudget.FromContext(graphicsContext), deviceWidth, deviceHeight)
                     is { } exceeded)
             {
-                ReportFailure(session, snapshot.Bounds, FormatExtentLimitMessage(exceeded));
+                ReportFailure(session, snapshot, FormatExtentLimitMessage(exceeded));
                 return;
             }
 
@@ -505,9 +509,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                 snapshot.Scene.Renderer?.Dispose();
                 snapshot.Scene.Renderer = null;
                 ThrowIfDeliveryAllocationFailure(session.Intent, ex);
-                session.ReportPreviewWarning(MessageStrings.Scene3DSurfaceUnavailable);
-                if (session.Purpose == RenderRequestPurpose.Frame)
-                    Scene3DPlaceholder.Draw(session, snapshot.Bounds);
+                ReportFailure(session, snapshot, MessageStrings.Scene3DSurfaceUnavailable);
                 return;
             }
 
@@ -548,7 +550,7 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         using SKSurface? surface = renderer.CreateSkiaSurface();
         if (surface is null)
         {
-            ReportFailure(session, snapshot.Bounds, MessageStrings.Scene3DSurfaceUnavailable);
+            ReportFailure(session, snapshot, MessageStrings.Scene3DSurfaceUnavailable);
             return;
         }
 
@@ -621,6 +623,14 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
     private static void ExecuteUnavailableScene(OpaqueRenderSession session, UnavailableSceneState state)
         => ReportFailure(session, state.Bounds, state.Message);
+
+    private static void ReportFailure(OpaqueRenderSession session, SceneExecutionSnapshot snapshot, string message)
+    {
+        if (session.Purpose == RenderRequestPurpose.Frame)
+            snapshot.Scene.ShowsPlaceholder = true;
+
+        ReportFailure(session, snapshot.Bounds, message);
+    }
 
     private static void ReportFailure(OpaqueRenderSession session, Rect bounds, string message)
     {

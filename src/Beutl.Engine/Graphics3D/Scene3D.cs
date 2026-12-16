@@ -160,6 +160,9 @@ public partial class Scene3D : Drawable, IFlowInputOperator
 
         internal Renderer3D? Renderer { get; set; }
 
+        // The last preview frame failed while executing and drew the placeholder instead of the scene.
+        internal bool ShowsPlaceholder { get; set; }
+
         /// <summary>
         /// Copies the last rendered depth attachment, in the same top-down pixel order as the color output.
         /// Values are device depth in [0, 1]; one is the far-plane clear value. Content that does not write
