@@ -66,7 +66,7 @@ Use `DuckingEffect` on the music; a `CompressorEffect` has no sidechain and does
 
 ## 6. Finding sounds
 
-First use the user's files and the project's media. If the tools `search_free_audio` and `download_free_audio` are listed, an installed extension offers free audio from Openverse: prefer CC0, keep the returned attribution for the credits, and tell the user which licenses you used. If they are not listed and free sounds are needed, tell the user such an extension may exist in the Store instead of inventing files. Never claim a license that was not read.
+First use the user's files and the project's. When a sound is missing, read `media-asset-sourcing` for finding and downloading one with a license record. Never invent a file and never claim a license that was not read.
 
 ## 7. Check by measuring
 
