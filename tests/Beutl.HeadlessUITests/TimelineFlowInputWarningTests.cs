@@ -15,7 +15,6 @@ using Beutl.Graphics3D;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
-using Beutl.Threading;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -210,12 +209,6 @@ public class TimelineFlowInputWarningTests
         {
             using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-3d-late",
                 MediaTime.FromSeconds(12));
-            // Let the timeline's low-priority render-thread callback run while 3D is still predicted supported.
-            var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            RenderThread.Dispatcher.Dispatch(() => drained.TrySetResult(), DispatchPriority.Low);
-            await drained.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            HeadlessTestHelpers.Settle();
-
             var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
                 typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
             Assert.That(added.IsSuccess, Is.True);
@@ -229,8 +222,8 @@ public class TimelineFlowInputWarningTests
 
             RenderThread.Dispatcher.Invoke(() =>
                 GraphicsContextFactory.ExchangeInstalledGraphics(new InstalledGraphics(null, null, null, FailedToInitialize: true)));
-            // Make the view ask again without editing the scene, so the flow-input cache is not cleared.
-            host.Model.Options.Value = host.Model.Options.Value with { Scale = 0.99f };
+            // Nothing is edited here: the settled context alone has to refresh the mark.
+            HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(3);
 
             Assert.That(host.Model.GetFlowInputWarning(receiver),

@@ -2,7 +2,6 @@
 using Avalonia.Threading;
 using Beutl.Engine;
 using Beutl.Graphics.Backend;
-using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
 using Beutl.Language;
@@ -48,6 +47,15 @@ public sealed partial class TimelineTabViewModel
         Disposable.Create(() => Scene.Edited -= OnEdited).AddTo(_disposables);
         Scene.FrameRate.GetObservable().Skip(1)
             .Subscribe(_ => Invalidate()).AddTo(_disposables);
+        GraphicsContextFactory.SharedContextSettled += OnSharedContextSettled;
+        Disposable.Create(() => GraphicsContextFactory.SharedContextSettled -= OnSharedContextSettled).AddTo(_disposables);
+
+        // The timeline can open before the first render finds out that this machine cannot draw 3D.
+        void OnSharedContextSettled()
+        {
+            if (!GraphicsContextFactory.Predict3DRenderingSupport())
+                Invalidate();
+        }
 
         void OnEdited(object? sender, EventArgs e)
         {
@@ -86,11 +94,5 @@ public sealed partial class TimelineTabViewModel
             _flowInputWarnings.Clear();
             FlowInputWarningsInvalidated?.Invoke();
         }
-
-        RenderThread.Dispatcher.Dispatch(() =>
-        {
-            if (!GraphicsContextFactory.Predict3DRenderingSupport())
-                Invalidate();
-        }, Beutl.Threading.DispatchPriority.Low);
     }
 }

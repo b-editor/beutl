@@ -20,6 +20,12 @@ public class GraphicsContextFactory
 
     public static IGraphicsContext? SharedContext { get; private set; }
 
+    /// <summary>
+    /// Raised on the render thread once building the shared context has succeeded or failed, which is when
+    /// <see cref="Predict3DRenderingSupport"/> stops being a guess.
+    /// </summary>
+    internal static event Action? SharedContextSettled;
+
     internal static VulkanInstance? VulkanInstance => s_vulkanInstance;
 
     /// <summary>
@@ -141,6 +147,8 @@ public class GraphicsContextFactory
                 s_logger.LogWarning(e, "Failed to initialize shared graphics context. Falling back to software rendering.");
                 s_failedToInitialize = true;
             }
+
+            SharedContextSettled?.Invoke();
         }
 
         return SharedContext;
@@ -288,6 +296,8 @@ public class GraphicsContextFactory
         s_vulkanInstance = replacement.VulkanInstance;
         s_selectedPhysicalDevice = replacement.PhysicalDevice;
         s_failedToInitialize = replacement.FailedToInitialize;
+        if (SharedContext is not null || s_failedToInitialize)
+            SharedContextSettled?.Invoke();
         return previous;
     }
 }
