@@ -421,6 +421,23 @@ public sealed class AudioRhythmAnalyzerTests
 
         return samples;
     }
+    [Test]
+    public void AnalyzePcm_GridThatStartsJustBeforeTheWindow_KeepsTheBeatAtZeroAndTheOthersInPlace()
+    {
+        const int sampleRate = 44100;
+        const double bpm = 120;
+        float[] samples = CreateExactClickTrack(bpm, 0, 8, sampleRate);
+        var analyzer = new AudioRhythmAnalyzer(new DecoderRegistry(new()));
+
+        AudioRhythmAnalysis result = analyzer.AnalyzePcm(samples, sampleRate);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.BeatTimesSeconds[0], Is.Zero);
+            // The grid that fits these clicks best starts 2 ms early. Moving all of it to 0 makes the last beat 4 ms late.
+            Assert.That(WorstBeatErrorSeconds(result.BeatTimesSeconds, bpm, 0), Is.LessThanOrEqualTo(0.003));
+        });
+    }
 
     private static float[] CreateExactClickTrack(
         double bpm,

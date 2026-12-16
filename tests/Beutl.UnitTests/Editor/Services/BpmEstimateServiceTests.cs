@@ -82,7 +82,6 @@ public sealed class BpmEstimateServiceTests
         string path = CreateClickTrack(bpm, sourceSeconds, sampleRate);
         (Scene scene, Element element) = CreateClip(
             path,
-            sourceSeconds,
             clipSeconds,
             sceneSeconds: 70,
             sampleRate: sampleRate);
@@ -151,7 +150,6 @@ public sealed class BpmEstimateServiceTests
 
     private (Scene Scene, Element Element) CreateClip(
         string path,
-        double sourceSeconds = SourceSeconds,
         double clipSeconds = SourceSeconds - TrimSeconds,
         double sceneSeconds = 12,
         int sampleRate = SampleRate)

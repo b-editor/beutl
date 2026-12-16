@@ -424,12 +424,8 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double beatIntervalSeconds = 60d / refinedBpm;
         double phase = SelectBeatPhase(onsets, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds, cancellationToken);
         phase = RefineBeatPhase(onsets, phase, beatIntervalSeconds);
-        if (phase < timeOffsetSeconds)
-        {
-            phase = timeOffsetSeconds;
-        }
-
-        double[] beatTimes = BuildBeatGrid(phase, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds);
+        double[] beatTimes = BuildBeatGrid(
+            phase, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds, hopSeconds);
         double alignment = BeatAlignmentScore(onsets, beatTimes);
         double confidence = Math.Clamp(
             (0.45 * Math.Min(1, onsets.Count / 8d)) + (0.35 * concentration) + (0.20 * alignment),
@@ -667,21 +663,24 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double phase,
         double beatIntervalSeconds,
         double timeOffsetSeconds,
-        double windowDurationSeconds)
+        double windowDurationSeconds,
+        double hopSeconds)
     {
         var beats = new List<double>();
         double windowEnd = timeOffsetSeconds + windowDurationSeconds;
+        // Onsets are measured to half a hop, so a beat this little before the window is the one at its start.
+        double earliest = timeOffsetSeconds - (hopSeconds / 2d) - 1e-6;
         double current = phase;
-        while (current - beatIntervalSeconds >= timeOffsetSeconds)
+        while (current - beatIntervalSeconds >= earliest)
         {
             current -= beatIntervalSeconds;
         }
 
         while (current <= windowEnd + 1e-6)
         {
-            if (current >= timeOffsetSeconds - 1e-6)
+            if (current >= earliest)
             {
-                beats.Add(current);
+                beats.Add(Math.Max(current, timeOffsetSeconds));
             }
 
             current += beatIntervalSeconds;

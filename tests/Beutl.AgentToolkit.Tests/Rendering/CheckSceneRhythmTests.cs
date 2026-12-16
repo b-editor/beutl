@@ -242,7 +242,8 @@ public sealed class CheckSceneRhythmTests
     public async Task A_click_on_a_section_boundary_is_found_once_in_place()
     {
         string path = Path.Combine(_directory, "clicks-120.wav");
-        CheckSceneTestHelpers.WriteClickTrack(path, 120, 30);
+        // Ends between two beats, so that the count does not depend on a beat at the very end.
+        CheckSceneTestHelpers.WriteClickTrack(path, 120, 29.75);
         Scene scene = CreateScene(duration: 30, startSeconds: 7);
         AddCut(scene, 15.0, 0.5);
 
@@ -252,9 +253,8 @@ public sealed class CheckSceneRhythmTests
         {
             SceneCheckRhythmAlignment summary = response.RhythmAlignment!;
             Assert.That(summary.Sections.Select(section => (section.StartSeconds, section.EndSeconds)),
-                Is.EqualTo(new[] { (0d, 15d), (15d, 30d) }));
-            // The refined grid keeps its tempo to the end of the 30 s window.
-            Assert.That(summary.BeatCount, Is.EqualTo(61));
+                Is.EqualTo(new[] { (0d, 15d), (15d, 29.75d) }));
+            Assert.That(summary.BeatCount, Is.EqualTo(60));
             Assert.That(summary.OnsetCount, Is.EqualTo(59).Within(2));
             Assert.That(summary.MomentCount, Is.EqualTo(1));
             Assert.That(summary.AlignedMomentCount, Is.EqualTo(1));
@@ -266,9 +266,10 @@ public sealed class CheckSceneRhythmTests
     public async Task A_steady_tone_introduces_no_false_onsets_at_section_boundaries()
     {
         string path = Path.Combine(_directory, "tone-click.wav");
-        WriteToneWithClick(path, seconds: 45, clickSeconds: 1);
+        // The start of the tone and the click make a grid that has no line near the cut at 15 s.
+        WriteToneWithClick(path, seconds: 45, clickSeconds: 0.77);
         Scene scene = CreateScene(duration: 40);
-        AddCut(scene, 15.0, 0.5);
+        Element onBoundary = AddCut(scene, 15.0, 0.5);
         Element late = AddCut(scene, 30.0, 0.5);
 
         CheckSceneResponse response = await AnalyzeAsync(scene, RhythmOptions(rhythmAudioPath: path));
@@ -278,12 +279,11 @@ public sealed class CheckSceneRhythmTests
             SceneCheckRhythmAlignment summary = response.RhythmAlignment!;
             Assert.That(summary.Sections.Count, Is.EqualTo(3));
             Assert.That(summary.MomentCount, Is.EqualTo(2));
-            // The grid inferred from the tone start and the click lands within tolerance of the 15 s cut.
-            Assert.That(summary.AlignedMomentCount, Is.EqualTo(1));
+            Assert.That(summary.AlignedMomentCount, Is.Zero);
             SceneCheckFinding[] findings = [.. response.Findings.Where(f => f.Code == SceneCheckCodes.CutOffBeat)];
             Assert.That(
                 findings.Select(f => f.ElementId),
-                Is.EquivalentTo(new[] { late.Id.Value.ToString() }));
+                Is.EquivalentTo(new[] { onBoundary.Id.Value.ToString(), late.Id.Value.ToString() }));
         });
     }
 
