@@ -206,7 +206,7 @@ public sealed partial class RenderTools(
     }
 
     [McpServerTool(Name = "analyze_audio_rhythm")]
-    [Description("Decodes an audio/music-bed file through Beutl's audio source path and returns measured BPM, beat times, and strong onset times as measurement data. Reads are unrestricted; nonexistent paths return media_not_found.")]
+    [Description("Decodes an audio/music-bed file through Beutl's audio source path and returns measured BPM, beat times, and strong onset times as measurement data. The beats are one evenly spaced grid for a steady tempo, so for music whose tempo changes, analyze windows with startSeconds and durationSeconds. Reads are unrestricted; nonexistent paths return media_not_found.")]
     public ValueTask<ToolResult<AnalyzeAudioRhythmResponse>> AnalyzeAudioRhythm(
         [Description("Absolute path of a readable audio file.")]
         string path,

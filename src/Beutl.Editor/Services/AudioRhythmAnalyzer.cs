@@ -39,6 +39,13 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
     private const double PeakThresholdOffset = 0.10;
     private const double PeakRefractorySeconds = 0.18;
     private const double AlignmentToleranceSeconds = 0.08;
+    private const int TempoHarmonicCount = 4;
+    private const double TempoInitialBlockSeconds = 32;
+    private const double TempoReachFractionCap = 0.04;
+    private const double HistogramBinWidthBpm = 0.5;
+    private const double TempoStepsPerBlock = 16;
+    private const int TempoFineSearchHalfWidth = 16;
+    private const double TempoFineSearchDivisor = 16;
 
     private static readonly double[] s_hannWindow = CreateHannWindow();
 
@@ -230,7 +237,15 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             return Empty(sampleRate, timeOffsetSeconds, durationSeconds);
         }
 
-        RhythmEstimate estimate = EstimateTempo(onsets, durationSeconds, minBpm, maxBpm, timeOffsetSeconds, cancellationToken);
+        double hopSeconds = HopSize / (double)sampleRate;
+        RhythmEstimate estimate = EstimateTempo(
+            onsets,
+            durationSeconds,
+            minBpm,
+            maxBpm,
+            timeOffsetSeconds,
+            hopSeconds,
+            cancellationToken);
         double[] strongOnsets = onsets
             .Select(onset => RoundSeconds(onset.TimeSeconds))
             .ToArray();
@@ -337,6 +352,7 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double minBpm,
         double maxBpm,
         double timeOffsetSeconds,
+        double hopSeconds,
         CancellationToken cancellationToken)
     {
         if (onsets.Count < 2)
@@ -376,31 +392,188 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             }
         }
 
+        double bpmEstimate;
+        double concentration;
         if (totalWeight <= 0)
         {
-            return new RhythmEstimate(0, 0, []);
-        }
-
-        int bestBin = 0;
-        for (int i = 1; i < histogram.Length; i++)
-        {
-            if (histogram[i] > histogram[bestBin])
+            // A range narrowed to one tempo has no histogram weight to choose from, so the constraint supplies it.
+            if (minBpm != maxBpm)
             {
-                bestBin = i;
+                return new RhythmEstimate(0, 0, []);
             }
+
+            bpmEstimate = minBpm;
+            concentration = 0;
+        }
+        else
+        {
+            int bestBin = 0;
+            for (int i = 1; i < histogram.Length; i++)
+            {
+                if (histogram[i] > histogram[bestBin])
+                {
+                    bestBin = i;
+                }
+            }
+
+            bpmEstimate = (bestBin + minBin) / (double)binsPerBpm;
+            concentration = histogram[bestBin] / totalWeight;
         }
 
-        double bpmEstimate = (bestBin + minBin) / (double)binsPerBpm;
-        double beatIntervalSeconds = 60d / bpmEstimate;
+        double refinedBpm = RefineTempo(onsets, bpmEstimate, minBpm, maxBpm, hopSeconds, cancellationToken);
+        double beatIntervalSeconds = 60d / refinedBpm;
         double phase = SelectBeatPhase(onsets, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds, cancellationToken);
-        double[] beatTimes = BuildBeatGrid(phase, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds);
+        phase = RefineBeatPhase(onsets, phase, beatIntervalSeconds);
+        double[] beatTimes = BuildBeatGrid(
+            phase, beatIntervalSeconds, timeOffsetSeconds, windowDurationSeconds, hopSeconds);
         double alignment = BeatAlignmentScore(onsets, beatTimes);
-        double concentration = histogram[bestBin] / totalWeight;
         double confidence = Math.Clamp(
             (0.45 * Math.Min(1, onsets.Count / 8d)) + (0.35 * concentration) + (0.20 * alignment),
             0,
             1);
-        return new RhythmEstimate(bpmEstimate, confidence, beatTimes);
+        return new RhythmEstimate(refinedBpm, confidence, beatTimes);
+    }
+
+    // Histogram bins are too coarse for a grid that spans minutes, so the tempo is refined against the onsets.
+    private static double RefineTempo(
+        IReadOnlyList<OnsetPeak> onsets,
+        double bpm,
+        double minBpm,
+        double maxBpm,
+        double hopSeconds,
+        CancellationToken cancellationToken)
+    {
+        double firstTimeSeconds = onsets[0].TimeSeconds;
+        double span = onsets[^1].TimeSeconds - firstTimeSeconds;
+        if (span <= 0)
+        {
+            return bpm;
+        }
+
+        double minFrequency = minBpm / 60d;
+        double maxFrequency = maxBpm / 60d;
+        double center = Math.Clamp(bpm / 60d, minFrequency, maxFrequency);
+        double reach = (center * Math.Min(TempoReachFractionCap, hopSeconds * center))
+                       + (HistogramBinWidthBpm / 2d / 60d);
+
+        double[] times = new double[onsets.Count];
+        double[] strengths = new double[onsets.Count];
+        for (int i = 0; i < onsets.Count; i++)
+        {
+            times[i] = onsets[i].TimeSeconds - firstTimeSeconds;
+            strengths[i] = onsets[i].Strength;
+        }
+
+        double blockSeconds = Math.Min(span, TempoInitialBlockSeconds);
+        int maxBlockCount = Math.Max(1, (int)Math.Ceiling(span / blockSeconds));
+        double[] blockReal = new double[maxBlockCount];
+        double[] blockImag = new double[maxBlockCount];
+
+        // Short blocks keep each block's peak wide enough for a coarse first search, and the block length grows
+        // until the whole recording narrows the peak to the precision the grid needs.
+        double step = 0;
+        while (true)
+        {
+            step = 1d / (TempoStepsPerBlock * blockSeconds);
+            int candidateCount = (int)Math.Ceiling(reach / step);
+            center = FindBestTempoFrequency(
+                times,
+                strengths,
+                center,
+                step,
+                candidateCount,
+                blockSeconds,
+                minFrequency,
+                maxFrequency,
+                blockReal,
+                blockImag,
+                cancellationToken);
+            if (blockSeconds >= span)
+            {
+                break;
+            }
+
+            reach = 2d * step;
+            blockSeconds = Math.Min(blockSeconds * 2d, span);
+        }
+
+        center = FindBestTempoFrequency(
+            times,
+            strengths,
+            center,
+            step / TempoFineSearchDivisor,
+            TempoFineSearchHalfWidth,
+            blockSeconds,
+            minFrequency,
+            maxFrequency,
+            blockReal,
+            blockImag,
+            cancellationToken);
+        return 60d * center;
+    }
+
+    private static double FindBestTempoFrequency(
+        double[] times,
+        double[] strengths,
+        double center,
+        double step,
+        int halfCount,
+        double blockSeconds,
+        double minFrequency,
+        double maxFrequency,
+        double[] blockReal,
+        double[] blockImag,
+        CancellationToken cancellationToken)
+    {
+        double bestFrequency = Math.Clamp(center, minFrequency, maxFrequency);
+        double bestScore = double.NegativeInfinity;
+        for (int k = -halfCount; k <= halfCount; k++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            double frequency = Math.Clamp(center + (k * step), minFrequency, maxFrequency);
+            double score = ScoreTempo(times, strengths, frequency, blockSeconds, blockReal, blockImag);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestFrequency = frequency;
+            }
+        }
+
+        return bestFrequency;
+    }
+
+    private static double ScoreTempo(
+        double[] times,
+        double[] strengths,
+        double frequency,
+        double blockSeconds,
+        double[] blockReal,
+        double[] blockImag)
+    {
+        int blockCount = Math.Max(1, (int)Math.Ceiling(times[^1] / blockSeconds));
+        double total = 0;
+        for (int harmonic = 1; harmonic <= TempoHarmonicCount; harmonic++)
+        {
+            Array.Clear(blockReal, 0, blockCount);
+            Array.Clear(blockImag, 0, blockCount);
+            double angularFrequency = 2d * Math.PI * harmonic * frequency;
+            for (int i = 0; i < times.Length; i++)
+            {
+                double time = times[i];
+                int block = Math.Min((int)Math.Floor(time / blockSeconds), blockCount - 1);
+                double angle = angularFrequency * time;
+                double strength = strengths[i];
+                blockReal[block] += strength * Math.Cos(angle);
+                blockImag[block] += strength * Math.Sin(angle);
+            }
+
+            for (int block = 0; block < blockCount; block++)
+            {
+                total += Math.Sqrt((blockReal[block] * blockReal[block]) + (blockImag[block] * blockImag[block]));
+            }
+        }
+
+        return total;
     }
 
     private static double SelectBeatPhase(
@@ -426,6 +599,26 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         }
 
         return bestPhase;
+    }
+
+    private static double RefineBeatPhase(IReadOnlyList<OnsetPeak> onsets, double phase, double beatIntervalSeconds)
+    {
+        double tolerance = Math.Min(AlignmentToleranceSeconds, beatIntervalSeconds / 8d);
+        double residualSum = 0;
+        double weightSum = 0;
+        foreach (OnsetPeak onset in onsets)
+        {
+            double residual = Math.IEEERemainder(onset.TimeSeconds - phase, beatIntervalSeconds);
+            if (Math.Abs(residual) > tolerance)
+            {
+                continue;
+            }
+
+            residualSum += residual * onset.Strength;
+            weightSum += onset.Strength;
+        }
+
+        return weightSum > 0 ? phase + (residualSum / weightSum) : phase;
     }
 
     private static double ScoreBeatPhase(
@@ -470,21 +663,24 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         double phase,
         double beatIntervalSeconds,
         double timeOffsetSeconds,
-        double windowDurationSeconds)
+        double windowDurationSeconds,
+        double hopSeconds)
     {
         var beats = new List<double>();
         double windowEnd = timeOffsetSeconds + windowDurationSeconds;
+        // Onsets are measured to half a hop, so a beat this little before the window is the one at its start.
+        double earliest = timeOffsetSeconds - (hopSeconds / 2d) - 1e-6;
         double current = phase;
-        while (current - beatIntervalSeconds >= timeOffsetSeconds)
+        while (current - beatIntervalSeconds >= earliest)
         {
             current -= beatIntervalSeconds;
         }
 
         while (current <= windowEnd + 1e-6)
         {
-            if (current >= timeOffsetSeconds - 1e-6)
+            if (current >= earliest)
             {
-                beats.Add(current);
+                beats.Add(Math.Max(current, timeOffsetSeconds));
             }
 
             current += beatIntervalSeconds;

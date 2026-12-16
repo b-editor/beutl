@@ -109,7 +109,7 @@ internal sealed class BpmEstimateView : UserControl
         CanConfirm = true;
         _ring.IsIndeterminate = false;
         _statusRow.IsVisible = false;
-        _bpm.Value = (decimal)Math.Round(bpm, 1, MidpointRounding.AwayFromZero);
+        _bpm.Value = (decimal)Math.Round(bpm, 2, MidpointRounding.AwayFromZero);
         // The box shows milliseconds; keep the estimate's precision so confirm applies what was measured.
         _offset.Value = (decimal)firstBeatOffsetSeconds;
         _fields.IsEnabled = true;

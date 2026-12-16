@@ -42,7 +42,7 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
         Maximum = 999,
         Value = value,
         Increment = 1,
-        FormatString = "F1",
+        FormatString = "0.0#",
         MinWidth = 140,
     };
 
