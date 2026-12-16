@@ -87,6 +87,8 @@ internal static class GizmoMesh
     // Center cube for uniform scale
     private const float CenterCubeSize = 0.12f;
 
+    public const float SpotLightMarkerLength = 0.28f;
+
     /// <summary>
     /// Creates translation gizmo geometry (3 arrows along X, Y, Z axes plus plane indicators).
     /// </summary>
@@ -215,7 +217,7 @@ internal static class GizmoMesh
     {
         var vertexList = new List<GizmoVertex>();
         var indexList = new List<uint>();
-        const float length = 0.28f;
+        const float length = SpotLightMarkerLength;
         const float radius = 0.13f;
         const int segments = 24;
         Vector3 tip = Vector3.Zero;

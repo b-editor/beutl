@@ -221,6 +221,31 @@ public sealed class LightGizmoTests
     }
 
     [Test]
+    public void HitTest_CoversTheWholeConeOfASpotLight()
+    {
+        using var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
+        using var spot = (SpotLight3D.Resource)new SpotLight3D
+        {
+            Position = { Value = Vector3.Zero },
+            Direction = { Value = Vector3.UnitX },
+        }.ToResource(CompositionContext.Default);
+
+        List<LightMarker> markers = LightGizmo.CreateMarkers(camera, [spot], (float)Width / Height);
+        LightMarker marker = markers.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Hits(0.01f), Is.True, "the tip");
+            Assert.That(Hits(0.27f), Is.True, "the wide end");
+            Assert.That(Hits(-0.1f), Is.False, "behind the light");
+        });
+
+        bool Hits(float along) => LightGizmo.HitTest(
+            Project(marker.Position + Vector3.UnitX * (along * marker.Scale), camera, (float)Width / Height),
+            Width, Height, camera, markers) is not null;
+    }
+
+    [Test]
     public void HitTest_ChoosesTheMarkerNearerToTheClick()
     {
         using var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);

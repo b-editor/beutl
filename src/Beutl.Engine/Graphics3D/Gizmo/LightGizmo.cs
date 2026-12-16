@@ -19,7 +19,13 @@ internal readonly record struct LightMarker(
     Vector3 Position,
     Quaternion Orientation,
     float Scale,
-    Vector3 Color);
+    Vector3 Color)
+{
+    /// <summary>The middle of the drawn shape. A spot light's cone starts at the light and opens away from it.</summary>
+    public Vector3 Center => Shape == LightMarkerShape.Spot
+        ? Position + Vector3.Transform(Vector3.UnitZ, Orientation) * (GizmoMesh.SpotLightMarkerLength * 0.5f * Scale)
+        : Position;
+}
 
 internal static class LightGizmo
 {
@@ -133,9 +139,10 @@ internal static class LightGizmo
             if (!float.IsFinite(scale) || scale <= 0f)
                 continue;
 
-            float distanceAlongRay = Vector3.Dot(marker.Position - ray.Origin, ray.Direction);
+            Vector3 center = marker.Center;
+            float distanceAlongRay = Vector3.Dot(center - ray.Origin, ray.Direction);
             Vector3 closest = distanceAlongRay >= 0f ? ray.GetPoint(distanceAlongRay) : ray.Origin;
-            float distance = Vector3.Distance(marker.Position, closest);
+            float distance = Vector3.Distance(center, closest);
             if (distance > HitRadius * scale)
                 continue;
 
@@ -185,6 +192,12 @@ internal static class LightGizmo
             _ => selected,
         };
     }
+
+    /// <summary>
+    /// Whether the gizmo has its Z ring. A light's local Z axis is its direction, which turning around cannot change.
+    /// </summary>
+    public static bool HasRollRing(bool isLight, GizmoMode mode, GizmoSpace space)
+        => !isLight || mode != GizmoMode.Rotate || space != GizmoSpace.Local;
 
     private static bool TryGetMarkerPosition(
         Camera3D.Resource camera,

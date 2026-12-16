@@ -306,7 +306,9 @@ public sealed class GizmoPass : GraphicsNode3D
                 case GizmoMode.Rotate:
                     vertexBuffer = _rotateVertexBuffer;
                     indexBuffer = _rotateIndexBuffer;
-                    indexCount = _rotateIndexCount;
+                    indexCount = LightGizmo.HasRollRing(hasSelectedLight, gizmoMode, gizmoSpace)
+                        ? _rotateIndexCount
+                        : _rotateIndexCount / 3 * 2; // The Z ring is the last of the three.
                     break;
                 case GizmoMode.Scale:
                     vertexBuffer = _scaleVertexBuffer;

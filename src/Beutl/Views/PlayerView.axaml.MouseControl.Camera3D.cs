@@ -49,6 +49,8 @@ public partial class PlayerView
             public required IExpressionProperty<Vector3>? DirectionProperty { get; init; }
             public required Vector3 StartPosition { get; init; }
             public required Vector3 StartDirection { get; init; }
+            // Differs from StartDirection only when the direction is zero, which cannot be turned.
+            public required Vector3 StoredDirection { get; init; }
             public required KeyFrameState<Vector3>? PositionKeyFrame { get; init; }
             public required KeyFrameState<Vector3>? DirectionKeyFrame { get; init; }
             public Vector3 AppliedPositionDelta { get; set; }
@@ -260,6 +262,9 @@ public partial class PlayerView
                                 lightMode,
                                 currentGizmoSpace),
                             RenderThreadWait);
+
+                        if (gizmoAxis == GizmoAxis.Z && !LightGizmo.HasRollRing(true, lightMode, currentGizmoSpace))
+                            gizmoAxis = GizmoAxis.None;
 
                         if (gizmoAxis != GizmoAxis.None)
                         {
@@ -920,6 +925,7 @@ public partial class PlayerView
                 DirectionProperty = directionProperty,
                 StartPosition = startPosition,
                 StartDirection = rawDirection == Vector3.Zero ? Vector3.UnitY : rawDirection,
+                StoredDirection = rawDirection,
                 PositionKeyFrame = positionKeyFrame,
                 DirectionKeyFrame = directionKeyFrame,
             };
@@ -967,7 +973,7 @@ public partial class PlayerView
 
             (Quaternion worldDeltaRotation, _) = ComputeWorldDeltaRotation(totalDelta, snapActive);
             Vector3 newDirection = Vector3.Transform(state.StartDirection, worldDeltaRotation);
-            Vector3 desiredDelta = newDirection - state.StartDirection;
+            Vector3 desiredDelta = newDirection - state.StoredDirection;
             Vector3 incremental = desiredDelta - state.AppliedDirectionDelta;
             if (incremental.LengthSquared() >= 1e-10f)
             {

@@ -339,6 +339,46 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     [AvaloniaTest]
+    public async Task TurningALight_WhoseAnimatedDirectionPassesZero_AppliesTheTurnedDirection()
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        var light = new DirectionalLight3D();
+        light.Direction.SetKeyFrameAnimation(new KeyFrameAnimation<Vector3>
+        {
+            KeyFrames =
+            {
+                new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = Vector3.UnitY } },
+                new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = -Vector3.UnitY } },
+            },
+        });
+        scene.Lights.Add(light);
+        IEditorClock clock = editor.GetRequiredService<IEditorClock>();
+        clock.Seek(MediaTime.FromSeconds(1));
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        var (view, window) = await OpenCameraPreviewAsync(editor);
+        try
+        {
+            Assert.That(Direction().Length(), Is.LessThan(1e-4f), "the control: the direction is zero at the playhead");
+            Point marker = ProjectLightMarker(editor, scene, light, view, window);
+            window.MouseDown(marker, MouseButton.Left);
+            window.MouseMove(marker + new Vector(20, 10), RawInputModifiers.LeftMouseButton);
+            window.MouseMove(marker + new Vector(40, 20), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(marker + new Vector(40, 20), MouseButton.Left);
+
+            Assert.That(Direction().Length(), Is.EqualTo(1f).Within(1e-3f));
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        Vector3 Direction() => light.Direction.Evaluate(new CompositionContext(clock.CurrentTime.Value));
+    }
+
+    [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
     public async Task FlowLight_CanBeDragged_UnlessItsElementLayerIsLocked(bool locked)

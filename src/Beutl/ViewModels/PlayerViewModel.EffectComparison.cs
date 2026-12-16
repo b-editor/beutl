@@ -230,18 +230,20 @@ public partial class PlayerViewModel : IEffectComparisonSelection
                     Id: obj.Id.Value,
                     Target: obj.GizmoTarget.Value,
                     Mode: obj.GizmoMode.Value,
+                    Space: obj.GizmoSpace.Value,
                     ShowLightMarkers: obj.ShowLightMarkers.Value,
                     Light: obj.GizmoLight.Value))
                 .ToArray();
             return target.Capture = new(target, new Lazy<Scene>(() =>
             {
                 Scene detached = SceneSnapshot.Materialize(capture);
-                foreach (var (id, gizmoTarget, mode, showLightMarkers, light) in gizmos)
+                foreach (var (id, gizmoTarget, mode, space, showLightMarkers, light) in gizmos)
                 {
                     if (ReferenceScope.Find(detached, id) is Scene3D obj)
                     {
                         obj.GizmoTarget.Value = gizmoTarget;
                         obj.GizmoMode.Value = mode;
+                        obj.GizmoSpace.Value = space;
                         obj.ShowLightMarkers.Value = showLightMarkers;
                         obj.GizmoLight.Value = light;
                     }
