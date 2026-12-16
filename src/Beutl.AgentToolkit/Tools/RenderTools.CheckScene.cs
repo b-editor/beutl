@@ -41,6 +41,10 @@ public sealed partial class RenderTools
         double silenceThresholdDb = AudioLoudnessOptions.DefaultSilenceThresholdDb,
         [Description("Shortest silent range to report, in seconds.")]
         double silenceMinDurationSeconds = AudioLoudnessOptions.DefaultSilenceMinDurationSeconds,
+        [Description("Length of the opening measured from the scene's visible start, in seconds, more than 0 and at most 10.")]
+        double openingSeconds = 2.0,
+        [Description("Highest peak changed pixel ratio between two opening samples that still counts as low motion, from 0 to 1.")]
+        double openingChangedPixelRatioThreshold = 0.01,
         CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(async () =>
@@ -75,6 +79,15 @@ public sealed partial class RenderTools
                 throw ReconcileException.Rejected("Supply a threshold between -120 and 0 dBFS.", nameof(silenceThresholdDb));
             if (!double.IsFinite(silenceMinDurationSeconds) || silenceMinDurationSeconds <= 0)
                 throw ReconcileException.Rejected("silenceMinDurationSeconds must be positive.", nameof(silenceMinDurationSeconds));
+            if (!double.IsFinite(openingSeconds) || openingSeconds is <= 0 or > 10)
+                throw ReconcileException.Rejected("openingSeconds must be greater than 0 and at most 10.", nameof(openingSeconds));
+            if (!double.IsFinite(openingChangedPixelRatioThreshold)
+                || openingChangedPixelRatioThreshold is < 0 or > 1)
+            {
+                throw ReconcileException.Rejected(
+                    "openingChangedPixelRatioThreshold must be between 0 and 1.",
+                    nameof(openingChangedPixelRatioThreshold));
+            }
 
             foreach (string check in checks ?? [])
             {
@@ -130,6 +143,8 @@ public sealed partial class RenderTools
                 StaticChangedPixelRatioThreshold = staticChangedPixelRatioThreshold,
                 SilenceThresholdDb = silenceThresholdDb,
                 SilenceMinDurationSeconds = silenceMinDurationSeconds,
+                OpeningSeconds = openingSeconds,
+                OpeningChangedPixelRatioThreshold = openingChangedPixelRatioThreshold,
             };
 
             return await _sceneCheckAnalyzer.AnalyzeAsync(scene, options, fonts, cancellationToken).ConfigureAwait(false);

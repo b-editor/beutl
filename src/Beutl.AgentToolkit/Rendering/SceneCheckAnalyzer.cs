@@ -40,7 +40,8 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         SceneCheckCategories.TextBounds,
         SceneCheckCategories.TextOverlap,
         SceneCheckCategories.BlankFrames,
-        SceneCheckCategories.StaticStretches
+        SceneCheckCategories.StaticStretches,
+        SceneCheckCategories.OpeningMotion
     ];
 
     public async ValueTask<CheckSceneResponse> AnalyzeAsync(
@@ -116,28 +117,54 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         var findings = new List<SceneCheckFinding>();
         var unmeasured = new List<SceneCheckUnmeasuredObject>();
         var warnings = new List<string>();
+        var completedChecks = new List<string>(checks);
         SceneCheckMotionEasings? motionEasings = null;
+        SceneCheckOpeningMotion? openingMotion = null;
 
         bool wantsTextBounds = enabledChecks.Contains(SceneCheckCategories.TextBounds);
         bool wantsTextOverlap = enabledChecks.Contains(SceneCheckCategories.TextOverlap);
         bool wantsBlankFrames = enabledChecks.Contains(SceneCheckCategories.BlankFrames);
         bool wantsStaticStretches = enabledChecks.Contains(SceneCheckCategories.StaticStretches);
-        bool needsRenderSweep = s_renderChecks.Any(enabledChecks.Contains) && samplePlan.Times.Count > 0;
+        bool wantsOpening = enabledChecks.Contains(SceneCheckCategories.OpeningMotion);
+        if (wantsOpening && windowStart != 0)
+        {
+            wantsOpening = false;
+            completedChecks.Remove(SceneCheckCategories.OpeningMotion);
+            warnings.Add(
+                $"opening_motion measures the scene's opening and runs only when the checked window starts at 0; skipped for the window starting at {N(windowStart)} s.");
+        }
+
+        double openingSeconds = double.IsFinite(options.OpeningSeconds)
+                                && options.OpeningSeconds is > 0 and <= 10
+            ? options.OpeningSeconds
+            : 2.0;
+        double openingLength = Math.Min(openingSeconds, windowEnd);
+        (List<MediaTime> openingTimes, double openingInterval) = wantsOpening
+            ? CreateOpeningSamplePlan(scene, openingLength)
+            : ([], 0);
+        if (wantsOpening && openingTimes.Count < 2)
+        {
+            warnings.Add(
+                $"opening_motion needs at least two frame samples in the opening; {openingTimes.Count} sample(s) were available.");
+        }
+
+        bool needsMainSweep = (wantsTextBounds || wantsTextOverlap || wantsBlankFrames || wantsStaticStretches)
+                              && samplePlan.Times.Count > 0;
+        bool needsOpeningSweep = wantsOpening && openingTimes.Count >= 2;
         int renderedSampleCount = 0;
 
         var visibleTexts = new HashSet<TextKey>();
         var measurements = new List<IReadOnlyList<MeasuredText>>();
         var coverage = new List<FrameCoverage>();
         var changedRatios = new List<double>();
-        IReadOnlyList<string> completedChecks = checks;
 
-        if (needsRenderSweep)
+        if (needsMainSweep || needsOpeningSweep)
         {
             bool gpuOnlyContent = StillRenderer.ContainsGpuOnlyContent(scene, null);
             if (gpuOnlyContent && !await StillRenderer.Has3DGraphicsContextAsync(cancellationToken).ConfigureAwait(false))
             {
-                string[] skippedChecks = [.. checks.Where(s_renderChecks.Contains)];
-                completedChecks = [.. checks.Where(check => !s_renderChecks.Contains(check))];
+                string[] skippedChecks = [.. completedChecks.Where(s_renderChecks.Contains)];
+                completedChecks.RemoveAll(s_renderChecks.Contains);
                 string gpuWarning =
                     $"The scene contains 3D content, but no GPU context with 3D rendering support is available; skipped render checks: {string.Join(", ", skippedChecks)}.";
                 warnings.Add(gpuWarning);
@@ -153,57 +180,84 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
             }
             else
             {
-                renderedSampleCount = samplePlan.Times.Count;
-                SweepResult sweep = await SweepAsync(
-                    scene,
-                    samplePlan.Times,
-                    options,
-                    fonts,
-                    ignoreIds,
-                    wantsTextBounds || wantsTextOverlap,
-                    wantsBlankFrames || wantsStaticStretches,
-                    wantsStaticStretches,
-                    cancellationToken).ConfigureAwait(false);
-
-                measurements = sweep.Measurements;
-                coverage = sweep.Coverage;
-                changedRatios = sweep.ChangedRatios;
-                warnings.AddRange(sweep.Warnings);
-                unmeasured.AddRange(sweep.Unmeasured);
-                visibleTexts.UnionWith(sweep.VisibleTexts);
-
-                if (wantsTextBounds)
+                if (needsMainSweep)
                 {
-                    AddTextBoundsFindings(
-                        findings,
-                        measurements,
+                    renderedSampleCount = samplePlan.Times.Count;
+                    SweepResult sweep = await SweepAsync(
+                        scene,
                         samplePlan.Times,
-                        frameSize,
-                        safeLeft,
-                        safeTop,
-                        safeWidth,
-                        safeHeight);
-                }
+                        options,
+                        fonts,
+                        ignoreIds,
+                        wantsTextBounds || wantsTextOverlap,
+                        wantsBlankFrames || wantsStaticStretches,
+                        wantsStaticStretches,
+                        cancellationToken).ConfigureAwait(false);
 
-                if (wantsTextOverlap)
-                {
-                    AddTextOverlapFindings(findings, warnings, measurements, samplePlan.Times, frameSize);
-                }
+                    measurements = sweep.Measurements;
+                    coverage = sweep.Coverage;
+                    changedRatios = sweep.ChangedRatios;
+                    warnings.AddRange(sweep.Warnings);
+                    unmeasured.AddRange(sweep.Unmeasured);
+                    visibleTexts.UnionWith(sweep.VisibleTexts);
 
-                if (wantsTextBounds || wantsTextOverlap)
-                {
-                    var measuredKeys = measurements
-                        .SelectMany(items => items)
-                        .Select(item => item.Key)
-                        .ToHashSet();
-                    foreach (TextKey text in visibleTexts)
+                    if (wantsTextBounds)
                     {
-                        if (!measuredKeys.Contains(text))
+                        AddTextBoundsFindings(
+                            findings,
+                            measurements,
+                            samplePlan.Times,
+                            frameSize,
+                            safeLeft,
+                            safeTop,
+                            safeWidth,
+                            safeHeight);
+                    }
+
+                    if (wantsTextOverlap)
+                    {
+                        AddTextOverlapFindings(findings, warnings, measurements, samplePlan.Times, frameSize);
+                    }
+
+                    if (wantsTextBounds || wantsTextOverlap)
+                    {
+                        var measuredKeys = measurements
+                            .SelectMany(items => items)
+                            .Select(item => item.Key)
+                            .ToHashSet();
+                        foreach (TextKey text in visibleTexts)
                         {
-                            unmeasured.Add(new SceneCheckUnmeasuredObject(
-                                text.ElementId, text.ObjectId, nameof(TextBlock), UnmeasuredReason));
+                            if (!measuredKeys.Contains(text))
+                            {
+                                unmeasured.Add(new SceneCheckUnmeasuredObject(
+                                    text.ElementId, text.ObjectId, nameof(TextBlock), UnmeasuredReason));
+                            }
                         }
                     }
+                }
+
+                if (needsOpeningSweep)
+                {
+                    SweepResult openingSweep = await SweepAsync(
+                        scene,
+                        openingTimes,
+                        options,
+                        fonts,
+                        ignoreIds,
+                        false,
+                        false,
+                        true,
+                        cancellationToken).ConfigureAwait(false);
+                    warnings.AddRange(openingSweep.Warnings);
+                    (IReadOnlyList<SceneCheckFinding> openingFindings, SceneCheckOpeningMotion openingSummary) =
+                        BuildOpeningMotion(
+                            openingTimes,
+                            openingSweep.ChangedRatios,
+                            openingLength,
+                            openingInterval,
+                            options);
+                    findings.AddRange(openingFindings);
+                    openingMotion = openingSummary;
                 }
             }
         }
@@ -298,7 +352,8 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
             orderedUnmeasured,
             orderedWarnings)
         {
-            MotionEasings = motionEasings
+            MotionEasings = motionEasings,
+            OpeningMotion = openingMotion
         };
     }
 

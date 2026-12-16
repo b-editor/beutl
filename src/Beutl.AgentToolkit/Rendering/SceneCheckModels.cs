@@ -13,6 +13,7 @@ public static class SceneCheckCategories
     public const string StaticStretches = "static_stretches";
     public const string Audio = "audio";
     public const string MotionEasings = "motion_easings";
+    public const string OpeningMotion = "opening_motion";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -22,7 +23,8 @@ public static class SceneCheckCategories
         BlankFrames,
         StaticStretches,
         Audio,
-        MotionEasings
+        MotionEasings,
+        OpeningMotion
     ];
 }
 
@@ -39,6 +41,7 @@ public static class SceneCheckCodes
     public const string AudioClipSilent = "audio_clip_silent";
     public const string LinearEasingMajority = "linear_easing_majority";
     public const string UnanimatedClip = "unanimated_clip";
+    public const string OpeningLowMotion = "opening_low_motion";
 }
 
 public sealed record SceneCheckTimeRange(double StartSeconds, double EndSeconds);
@@ -80,6 +83,14 @@ public sealed record SceneCheckMotionEasings(
     int HoldSegmentCount,
     IReadOnlyList<SceneCheckEasingUse> Easings);
 
+public sealed record SceneCheckOpeningMotion(
+    SceneCheckTimeRange TimeRange,
+    double SampleIntervalSeconds,
+    int SampleCount,
+    double AverageChangedPixelRatio,
+    double PeakChangedPixelRatio,
+    double PeakAtSeconds);
+
 public sealed record CheckSceneResponse(
     string SchemaVersion,
     string SceneId,
@@ -96,6 +107,9 @@ public sealed record CheckSceneResponse(
 {
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SceneCheckMotionEasings? MotionEasings { get; init; }
+
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SceneCheckOpeningMotion? OpeningMotion { get; init; }
 }
 
 public sealed record SceneCheckOptions
@@ -127,4 +141,8 @@ public sealed record SceneCheckOptions
     public double SilenceThresholdDb { get; init; } = AudioLoudnessOptions.DefaultSilenceThresholdDb;
 
     public double SilenceMinDurationSeconds { get; init; } = AudioLoudnessOptions.DefaultSilenceMinDurationSeconds;
+
+    public double OpeningSeconds { get; init; } = 2.0;
+
+    public double OpeningChangedPixelRatioThreshold { get; init; } = 0.01;
 }
