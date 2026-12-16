@@ -7,6 +7,7 @@ using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Audio;
 using Beutl.Audio.Effects;
+using Beutl.Audio.Effects.Equalizer;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Wave;
@@ -426,8 +427,8 @@ public sealed class SoundDesignSkillTests
                 [nameof(AudioEffectGroup.Children)] = new JsonArray(new JsonObject
                 {
                     ["$type"] = IdentityHelper.WriteDiscriminator(typeof(FadeEffect)),
-                    [nameof(FadeEffect.FadeIn)] = TimeString(FadeInMs / 1000),
-                    [nameof(FadeEffect.FadeOut)] = TimeString(FadeOutMs / 1000)
+                    [nameof(FadeEffect.FadeIn)] = "00:00:00.100",
+                    [nameof(FadeEffect.FadeOut)] = "00:00:00.200"
                 })
             }
         }));
@@ -565,6 +566,142 @@ public sealed class SoundDesignSkillTests
             Assert.That(scene.Layers.Single(layer => layer.Id.Value == musicLayerId).IsSolo.Value, Is.False);
             Assert.That(scene.Layers.Single(layer => layer.Id.Value == voiceLayerId).IsAudioMuted.Value, Is.False);
             Assert.That(scene.Children.Single(element => element.Id.Value.ToString() == voiceElementId).Start.Value.ToSeconds(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Equalizer_band_gain_patched_by_band_id_cuts_the_tone_at_that_frequency()
+    {
+        string tonePath = Path.Combine(_directory, "tone-2000.wav");
+        WriteTone(tonePath, seconds: 1, levelDb: MusicLevelDb, frequency: 2000);
+        Scene scene = CreateScene(seconds: 2);
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager manager = session.CreateManager();
+        RenderTools render = TestRenderTools.Create(manager, decoders: _decoders);
+        EditTools edit = new(manager);
+        Apply(edit, new JsonObject
+        {
+            ["Elements"] = new JsonArray(NewSoundElement("Tone", "Tone", 0, 1, zIndex: 0, tonePath))
+        });
+        JsonObject document = session.Documents.Read(session.Root);
+        JsonObject toneElement = FindElement(document, "Tone");
+        JsonObject toneSound = FindObject(toneElement, "Tone");
+        Apply(edit, PatchObject(toneElement, toneSound, new JsonObject
+        {
+            [nameof(Sound.Effect)] = new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(AudioEffectGroup)),
+                [nameof(AudioEffectGroup.Children)] = new JsonArray(new JsonObject
+                {
+                    ["$type"] = IdentityHelper.WriteDiscriminator(typeof(EqualizerEffect))
+                })
+            }
+        }));
+
+        document = session.Documents.Read(session.Root);
+        toneElement = FindElement(document, "Tone");
+        toneSound = FindObject(toneElement, "Tone");
+        JsonObject effectGroup = (JsonObject)toneSound[nameof(Sound.Effect)]!;
+        JsonObject equalizer = ((JsonArray)effectGroup[nameof(AudioEffectGroup.Children)]!).OfType<JsonObject>().Single();
+        JsonArray bands = (JsonArray)equalizer[nameof(EqualizerEffect.Bands)]!;
+        float[] frequencies = [.. bands.OfType<JsonObject>().Select(band => band[nameof(EqualizerBand.Frequency)]!.GetValue<float>())];
+        JsonObject band = bands.OfType<JsonObject>().Single(item => item[nameof(EqualizerBand.Frequency)]!.GetValue<float>() == 2000f);
+
+        Apply(edit, new JsonObject
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = toneElement[nameof(CoreObject.Id)]!.GetValue<string>(),
+                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = toneSound[nameof(CoreObject.Id)]!.GetValue<string>(),
+                    [nameof(Sound.Effect)] = new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = effectGroup[nameof(CoreObject.Id)]!.GetValue<string>(),
+                        [nameof(AudioEffectGroup.Children)] = new JsonArray(new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = equalizer[nameof(CoreObject.Id)]!.GetValue<string>(),
+                            [nameof(EqualizerEffect.Bands)] = new JsonArray(new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = band[nameof(CoreObject.Id)]!.GetValue<string>(),
+                                [nameof(EqualizerBand.Gain)] = -3f
+                            })
+                        })
+                    }
+                })
+            })
+        });
+
+        var sound = (SourceSound)scene.Children.Single().Objects.Single();
+        var group = (AudioEffectGroup)sound.Effect.Value!;
+        var equalizerEffect = (EqualizerEffect)group.Children.Single();
+        MeasureAudioLoudnessResponse measured = Read(await render.MeasureAudioLoudness(sections:
+            [new AudioLoudnessSectionInput("after-cut", 0.2, 0.8)]));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(frequencies, Is.EqualTo(new[] { 31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f }));
+            Assert.That(equalizerEffect.Bands.Single(item => item.Frequency.Value == 2000f).Gain.Value, Is.EqualTo(-3f).Within(1e-4));
+            Assert.That(measured.Sections!.Single().Readings.SamplePeakDbfs, Is.EqualTo(MusicLevelDb - 3).Within(0.5));
+        });
+    }
+
+    [Test]
+    public async Task Sound_design_skill_ducking_example_applies_through_apply_edit()
+    {
+        string skill = BundledAgentToolkitAssets.Load()
+            .Single(asset => asset.RelativePath == "beutl-agent-sound-design/SKILL.md").Content;
+        const string Fence = "```json";
+        int start = skill.IndexOf(Fence, StringComparison.Ordinal) + Fence.Length;
+        int end = skill.IndexOf("```", start, StringComparison.Ordinal);
+
+        string musicPath = Path.Combine(_directory, "music.wav");
+        string voicePath = Path.Combine(_directory, "voice.wav");
+        WriteTone(musicPath, seconds: 4, levelDb: MusicLevelDb, frequency: 1000);
+        WriteTone(voicePath, seconds: 1, levelDb: -12, frequency: 1000);
+        Scene scene = CreateScene(seconds: 4);
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager manager = session.CreateManager();
+        EditTools edit = new(manager);
+        RenderTools render = TestRenderTools.Create(manager, decoders: _decoders);
+        Apply(edit, new JsonObject
+        {
+            ["Elements"] = new JsonArray(
+                NewSoundElement("Music bed", "Music", 0, 4, zIndex: 1, musicPath),
+                NewSoundElement("Voice", "Voice", 1, 1, zIndex: 0, voicePath))
+        });
+        Apply(edit, new JsonObject
+        {
+            ["Layers"] = new JsonArray(
+                new JsonObject { [nameof(TimelineLayer.Name)] = "Voice", [nameof(TimelineLayer.ZIndex)] = 0 },
+                new JsonObject { [nameof(TimelineLayer.Name)] = "Music", [nameof(TimelineLayer.ZIndex)] = 1 })
+        });
+        JsonObject document = session.Documents.Read(session.Root);
+        Guid voiceLayerId = LayerId(document, "Voice");
+        JsonObject musicElement = FindElement(document, "Music bed");
+        JsonObject musicSound = FindObject(musicElement, "Music");
+        string effectJson = skill[start..end].Replace("<voice-layer-id>", voiceLayerId.ToString(), StringComparison.Ordinal);
+        JsonObject effect = JsonNode.Parse(effectJson)!.AsObject();
+
+        Apply(edit, PatchObject(musicElement, musicSound, new JsonObject { [nameof(Sound.Effect)] = effect }));
+
+        var sound = (SourceSound)scene.Children.Single(e => e.Name.Value == "Music bed").Objects.Single();
+        var group = (AudioEffectGroup)sound.Effect.Value!;
+        var ducking = (DuckingEffect)group.Children.Single();
+        JsonObject duckingJson = (JsonObject)((JsonArray)effect["Children"]!)[0]!;
+        MeasureAudioLoudnessResponse measured = Read(await render.MeasureAudioLoudness(sections:
+            [new AudioLoudnessSectionInput("voice", 1.2, 1.8)]));
+        double expected = 20 * Math.Log10(
+            Math.Pow(10, -12 / 20.0) + Math.Pow(10, (MusicLevelDb - ducking.Reduction.Value) / 20.0));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ducking.SourceLayers.Select(source => source.Id), Is.EqualTo(new[] { voiceLayerId }));
+            Assert.That(ducking.Threshold.Value, Is.EqualTo(duckingJson[nameof(DuckingEffect.Threshold)]!.GetValue<float>()));
+            Assert.That(ducking.Reduction.Value, Is.EqualTo(duckingJson[nameof(DuckingEffect.Reduction)]!.GetValue<float>()));
+            Assert.That(ducking.Attack.Value, Is.EqualTo(duckingJson[nameof(DuckingEffect.Attack)]!.GetValue<float>()));
+            Assert.That(ducking.Release.Value, Is.EqualTo(duckingJson[nameof(DuckingEffect.Release)]!.GetValue<float>()));
+            Assert.That(measured.Sections!.Single().Readings.SamplePeakDbfs, Is.EqualTo(expected).Within(0.15));
         });
     }
 
