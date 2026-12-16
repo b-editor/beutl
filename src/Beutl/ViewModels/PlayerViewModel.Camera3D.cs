@@ -280,6 +280,41 @@ public partial class PlayerViewModel
         Set3DSelection(_active3DScene, []);
     }
 
+    // Runs after each history change, not while an edit is made: moving an item takes it out and puts it back in one edit.
+    internal void DropDeleted3DSelection()
+    {
+        if (Scene is null)
+            return;
+
+        if (_active3DScene is not null && !IsInProject(_active3DScene))
+        {
+            SetActive3DScene(null);
+            return;
+        }
+
+        if (_selected3DLight is not null && !IsInProject(_selected3DLight))
+        {
+            Clear3DSelection();
+            return;
+        }
+
+        if (_selected3DObjects.Count == 0)
+            return;
+
+        var remaining = new List<Object3D>(_selected3DObjects.Count);
+        foreach (Object3D obj in _selected3DObjects)
+        {
+            if (IsInProject(obj))
+                remaining.Add(obj);
+        }
+
+        if (remaining.Count != _selected3DObjects.Count)
+            Set3DSelection(_active3DScene, remaining, _primarySelected3DObject);
+    }
+
+    private static bool IsInProject(IHierarchical item)
+        => item.FindHierarchicalParent<Scene>() is not null;
+
     private void UpdateSelectionState()
     {
         ResetGizmoHudSession();
