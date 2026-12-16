@@ -19,7 +19,7 @@ public sealed partial class RenderTools
         double? durationSeconds = null,
         [Description("Sampling interval in seconds for rendered frame checks. Clamped by maxSamples so the sweep stays bounded.")]
         double sampleIntervalSeconds = 0.25,
-        [Description("Maximum number of evenly spaced frame samples. Gap midpoints for blank-frame checks may add up to 32 more samples.")]
+        [Description("Maximum number of evenly spaced frame samples. Gap midpoints for blank-frame checks may add up to 32 more samples, and opening_motion adds its own, at most 10 per second of openingSeconds.")]
         int maxSamples = 120,
         [Description("Render scale for the frame sweep. 0.5 keeps bounds in logical scene pixels while rendering half-size frames.")]
         float renderScale = 0.5f,

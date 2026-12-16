@@ -398,6 +398,60 @@ public sealed class CheckSceneMotionTests
             Is.False);
     }
 
+    [TestCase(0, 8, false, false)]
+    [TestCase(0, 8, true, true)]
+    [TestCase(0, 2, true, false)]
+    [TestCase(0, 2, true, true)]
+    public async Task A_portal_blocks_a_still_clip_only_when_it_draws_in_the_checked_window(
+        double portalStart,
+        double portalLength,
+        bool visible,
+        bool checkAfterPortal)
+    {
+        Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 8);
+        Element element = CheckSceneTestHelpers.AddElement(scene, 0, 8);
+        element.ZIndex.Value = 1;
+        element.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White));
+        Element holder = CheckSceneTestHelpers.AddElement(scene, portalStart, portalLength);
+        holder.ZIndex.Value = 0;
+        holder.IsVisibleInOutput.Value = visible;
+        holder.AddObject(new PortalObject { Count = { Value = 1 } });
+        double windowStart = checkAfterPortal ? 4 : 0;
+
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            MotionOptions() with { StartSeconds = windowStart, DurationSeconds = 4 });
+
+        bool draws = visible && portalStart + portalLength > windowStart;
+        Assert.That(
+            response.Findings.Any(f => f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()),
+            Is.EqualTo(!draws));
+    }
+
+    [TestCase(5, true)]
+    [TestCase(3, false)]
+    public async Task A_hold_moves_a_clip_only_when_it_ends_in_the_checked_window(double holdEnd, bool still)
+    {
+        Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 8);
+        Element element = CheckSceneTestHelpers.AddElement(scene, 0, 8);
+        RectShape shape = CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White);
+        shape.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
+            false,
+            (0, 100, new LinearEasing()),
+            (holdEnd, 50, new HoldEasing())));
+        element.AddObject(shape);
+
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            MotionOptions() with { StartSeconds = 1, DurationSeconds = 4 });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.MotionEasings!.HoldSegmentCount, Is.EqualTo(1));
+            Assert.That(response.Findings.Any(f => f.Code == SceneCheckCodes.UnanimatedClip), Is.EqualTo(still));
+        });
+    }
+
     [Test]
     public async Task Unanimated_clip_is_reported_for_a_shape_with_blur_and_gradient()
     {

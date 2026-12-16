@@ -198,7 +198,7 @@ public sealed partial class SceneCheckAnalyzer
             if (seconds < windowStart - 1e-9
                 || seconds >= windowEnd - 1e-9
                 || seconds < stretchStart - 1e-9
-                || seconds > analyzedEnd + 1e-9)
+                || seconds >= analyzedEnd - 1e-9)
             {
                 return;
             }
@@ -219,12 +219,15 @@ public sealed partial class SceneCheckAnalyzer
             candidates.Add(new RhythmMomentCandidate(element, seconds, transitionStart));
         }
 
+        bool HasMoments(Element element)
+            => element.IsEnabled.Value
+               && element.IsVisibleInOutput.Value
+               && !ignoreIds.Contains(element.Id.Value)
+               && HasVisualObject(element);
+
         foreach (Element element in scene.Children)
         {
-            if (!element.IsEnabled.Value
-                || !element.IsVisibleInOutput.Value
-                || ignoreIds.Contains(element.Id.Value)
-                || !HasVisualObject(element))
+            if (!HasMoments(element))
             {
                 continue;
             }
@@ -238,7 +241,9 @@ public sealed partial class SceneCheckAnalyzer
                 AddMoment(element, element.Start.Value, false);
             }
 
-            if (ElementTransitions.GetBoundaryAtEnd(element) is { Incoming: null } endTransition)
+            // The element after it, when there is one, adds the transition they share.
+            if (ElementTransitions.GetBoundaryAtEnd(element) is { } endTransition
+                && (endTransition.Incoming is not { } incoming || !HasMoments(incoming)))
             {
                 AddMoment(element, endTransition.Region.Start, true);
             }

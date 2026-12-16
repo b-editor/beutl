@@ -52,6 +52,25 @@ public sealed class CheckSceneOpeningTests
     }
 
     [Test]
+    public async Task The_peak_is_compared_with_the_threshold_before_it_is_rounded()
+    {
+        // 16 of 14400 pixels change, a ratio of 0.00111 that is shown as 0.0011.
+        Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 2);
+        Element element = CheckSceneTestHelpers.AddElement(scene, 1, 1);
+        element.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(4, 4, Colors.White));
+
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            OpeningOptions() with { RenderScale = 1, OpeningChangedPixelRatioThreshold = 0.0011 });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.OpeningMotion!.PeakChangedPixelRatio, Is.EqualTo(0.0011));
+            Assert.That(response.Findings.Any(f => f.Code == SceneCheckCodes.OpeningLowMotion), Is.False);
+        });
+    }
+
+    [Test]
     public async Task A_moving_shape_raises_the_opening_change_and_reports_no_low_motion()
     {
         Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 2);

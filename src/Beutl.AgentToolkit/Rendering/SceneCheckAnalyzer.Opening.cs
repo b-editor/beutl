@@ -101,7 +101,7 @@ public sealed partial class SceneCheckAnalyzer
             : 0.01;
         int pixelThreshold = Math.Clamp(options.PixelDeltaThreshold, 1, 3 * byte.MaxValue);
 
-        if (roundedPeak <= threshold)
+        if (peak <= threshold)
         {
             findings.Add(new SceneCheckFinding(
                 SceneCheckCodes.OpeningLowMotion,

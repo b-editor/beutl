@@ -177,6 +177,45 @@ public sealed class CheckSceneRhythmTests
     }
 
     [Test]
+    public async Task An_exit_transition_counts_when_the_next_element_is_hidden()
+    {
+        string path = Path.Combine(_directory, "clicks-120.wav");
+        CheckSceneTestHelpers.WriteClickTrack(path, 120, 10);
+        Scene scene = CreateScene(duration: 8);
+        Element outgoing = AddCut(scene, 0, 5);
+        outgoing.ExitTransition.Value = new CrossDissolveTransition
+        {
+            Duration = { Value = MediaTime.FromSeconds(0.3) }
+        };
+        Element incoming = AddCut(scene, 5, 3);
+        incoming.IsVisibleInOutput.Value = false;
+
+        CheckSceneResponse response = await AnalyzeAsync(scene, RhythmOptions(rhythmAudioPath: path));
+
+        SceneCheckFinding finding = response.Findings.Single(f => f.Code == SceneCheckCodes.CutOffBeat);
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.RhythmAlignment!.MomentCount, Is.EqualTo(1));
+            Assert.That(finding.ElementId, Is.EqualTo(outgoing.Id.Value.ToString()));
+            Assert.That(finding.TimeRange, Is.EqualTo(new SceneCheckTimeRange(4.7, 4.7)));
+        });
+    }
+
+    [Test]
+    public async Task A_cut_where_the_source_ends_is_left_out()
+    {
+        string path = Path.Combine(_directory, "clicks-120.wav");
+        CheckSceneTestHelpers.WriteClickTrack(path, 120, 4);
+        Scene scene = CreateScene(duration: 8);
+        AddCut(scene, 2, 2);
+        AddCut(scene, 4, 2);
+
+        CheckSceneResponse response = await AnalyzeAsync(scene, RhythmOptions(rhythmAudioPath: path));
+
+        Assert.That(response.RhythmAlignment!.MomentCount, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task Elements_that_start_on_the_same_frame_are_one_moment_and_the_first_frame_is_left_out()
     {
         string path = Path.Combine(_directory, "clicks-120.wav");

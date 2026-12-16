@@ -275,7 +275,7 @@ public sealed partial class SceneCheckAnalyzer
             return false;
         }
 
-        if (segments.Count > 0)
+        if (segments.Any(segment => segment.MovesInRange))
         {
             return false;
         }
@@ -332,7 +332,7 @@ public sealed partial class SceneCheckAnalyzer
             return false;
         }
 
-        return !IsCoveredByPortal(portals, element);
+        return !IsCoveredByPortal(portals, element, windowRange);
     }
 
     private static bool IsAllowedStillVisual(EngineObject obj, ref int visualCount)
@@ -471,7 +471,7 @@ public sealed partial class SceneCheckAnalyzer
         var portals = new List<(TimeRange Range, PortalObject Portal)>();
         foreach (Element holder in scene.Children)
         {
-            if (!holder.IsEnabled.Value) continue;
+            if (!holder.IsEnabled.Value || !holder.IsVisibleInOutput.Value) continue;
 
             foreach (EngineObject obj in holder.Objects)
             {
@@ -484,12 +484,14 @@ public sealed partial class SceneCheckAnalyzer
 
     private static bool IsCoveredByPortal(
         IReadOnlyList<(TimeRange Range, PortalObject Portal)> portals,
-        Element target)
+        Element target,
+        TimeRange windowRange)
     {
         int targetLayer = target.ZIndex.Value;
+        TimeRange checkedRange = target.Range.Intersect(windowRange);
         foreach ((TimeRange range, PortalObject portal) in portals)
         {
-            if (!range.Intersects(target.Range) || targetLayer <= portal.ZIndex.Value) continue;
+            if (!range.Intersects(checkedRange) || targetLayer <= portal.ZIndex.Value) continue;
 
             // An expression can make the span any length.
             if (portal.Count.HasExpression || targetLayer <= portal.ZIndex.Value + portal.Count.Value) return true;
@@ -640,10 +642,10 @@ public sealed partial class SceneCheckAnalyzer
                 TimeRange segmentRange = TimeRange.FromRange(
                     animation.Offset + previousTime,
                     animation.Offset + currentTime);
-                TimeRange overlap = segmentRange
-                    .Intersect(element.Range)
+                TimeRange visibleRange = element.Range
                     .Intersect(animation.OwnerRange)
                     .Intersect(windowRange);
+                TimeRange overlap = segmentRange.Intersect(visibleRange);
                 if (overlap.Duration <= MediaTime.Zero)
                 {
                     continue;
@@ -662,6 +664,8 @@ public sealed partial class SceneCheckAnalyzer
                 segments.Add(new MotionSegment(
                     overlap,
                     category,
+                    // A hold keeps the old value until its end, so nothing moves when it ends outside the range.
+                    category != EasingCategory.Hold || segmentRange.End < visibleRange.End,
                     easing?.GetType().Name ?? "Unknown",
                     animation.PropertyName,
                     animation.OwnerTypeName,
@@ -702,6 +706,7 @@ public sealed partial class SceneCheckAnalyzer
     private sealed record MotionSegment(
         TimeRange Range,
         EasingCategory Category,
+        bool MovesInRange,
         string EasingTypeName,
         string PropertyName,
         string OwnerTypeName,
