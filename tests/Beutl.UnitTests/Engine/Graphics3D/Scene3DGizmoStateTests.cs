@@ -1,6 +1,7 @@
 ﻿using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Effects;
@@ -18,6 +19,7 @@ using Beutl.Serialization;
 using Beutl.UnitTests.Engine.Graphics.Backend;
 using Beutl.UnitTests.TestInfrastructure;
 using Moq;
+using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics3D;
 
@@ -148,12 +150,8 @@ public sealed class Scene3DGizmoStateTests
             {
                 var scene = new Scene(160, 120, string.Empty);
                 var threeD = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
-                threeD.AddObject(new Scene3D
-                {
-                    RenderWidth = { Value = 160 },
-                    RenderHeight = { Value = 120 },
-                    BackgroundColor = { Value = Colors.Blue },
-                });
+                // No background and no objects: only the placeholder can answer a click.
+                threeD.AddObject(new Scene3D { RenderWidth = { Value = 160 }, RenderHeight = { Value = 120 } });
                 scene.Children.Add(threeD);
                 var twoD = new Element { Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 1 } };
                 twoD.AddObject(new RectShape
@@ -164,12 +162,68 @@ public sealed class Scene3DGizmoStateTests
                 });
                 scene.Children.Add(twoD);
                 using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
-                renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.Zero));
+                CompositionFrame frame = renderer.Compositor.EvaluateGraphics(MediaTime.Zero);
+                Assert.That(renderer.HitTest(frame, new Point(150, 110)), Is.Null,
+                    "The control: the scene has nothing to click before its targets fail.");
+                renderer.Render(frame);
+                Assert.That(renderer.HitTest(frame, new Point(150, 110)), Is.InstanceOf<Scene3D>(),
+                    "The placeholder answers over its whole area.");
                 using Bitmap preview = renderer.Snapshot();
                 using Bitmap clean = renderer.SnapshotWithoutGizmos()!;
                 Assert.That(clean, Is.Not.Null);
-                Assert.That(clean.GetPixelSpan().ToArray(), Is.EqualTo(preview.GetPixelSpan().ToArray()));
-                Assert.That(clean.GetPixelSpan().ToArray(), Has.Some.Not.Zero, "The 2D content must still be drawn.");
+                Assert.That(renderer.HitTest(frame, new Point(150, 110)), Is.InstanceOf<Scene3D>(),
+                    "The clean snapshot leaves the preview's placeholder clickable.");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(clean.GetPixelSpan().ToArray(), Is.Not.EqualTo(preview.GetPixelSpan().ToArray()),
+                        "The preview has the placeholder while the clean snapshot does not.");
+                    Assert.That(clean.GetPixelSpan().ToArray(), Has.Some.Not.Zero, "The 2D content must still be drawn.");
+                });
+
+                SKBitmap previewPixels = preview.SKBitmap;
+                SKBitmap cleanPixels = clean.SKBitmap;
+                int cleanDrawn = 0;
+                int placeholderLikePixels = 0;
+                int previewPlaceholderPixels = 0;
+                int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
+                for (int y = 0; y < clean.Height; y++)
+                {
+                    for (int x = 0; x < clean.Width; x++)
+                    {
+                        SKColor cleanPixel = cleanPixels.GetPixel(x, y);
+                        SKColor previewPixel = previewPixels.GetPixel(x, y);
+                        if (cleanPixel.Alpha != 0)
+                        {
+                            cleanDrawn++;
+                            minX = Math.Min(minX, x);
+                            minY = Math.Min(minY, y);
+                            maxX = Math.Max(maxX, x);
+                            maxY = Math.Max(maxY, y);
+                            if (!(cleanPixel.Red > cleanPixel.Green && cleanPixel.Red > cleanPixel.Blue))
+                                placeholderLikePixels++;
+                        }
+                        else if (previewPixel.Alpha != 0)
+                        {
+                            previewPlaceholderPixels++;
+                        }
+                    }
+                }
+
+                int centerX = (minX + maxX) / 2;
+                int centerY = (minY + maxY) / 2;
+                SKColor cleanCenter = cleanPixels.GetPixel(centerX, centerY);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(cleanDrawn, Is.GreaterThan(0), "The 2D content must still be drawn.");
+                    Assert.That(cleanCenter.Red, Is.GreaterThan(200),
+                        "The 2D red rectangle is at the center of what the clean snapshot draws.");
+                    Assert.That(previewPixels.GetPixel(centerX, centerY), Is.EqualTo(cleanCenter),
+                        "The 2D red rectangle is in both pictures.");
+                    Assert.That(placeholderLikePixels, Is.Zero,
+                        "The clean snapshot must not contain any placeholder pixels.");
+                    Assert.That(previewPlaceholderPixels, Is.GreaterThan(0),
+                        "The control: the preview has placeholder pixels where the clean snapshot is empty.");
+                });
                 device.Verify(c => c.CreateTextureArray(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<uint>(), It.IsAny<TextureFormat>()),
                     Times.AtLeastOnce, "The control must exercise a real 3D allocation failure.");
             }

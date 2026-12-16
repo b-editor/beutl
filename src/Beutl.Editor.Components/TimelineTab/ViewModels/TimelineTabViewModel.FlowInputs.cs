@@ -1,8 +1,10 @@
 ﻿using System.Globalization;
 using Avalonia.Threading;
 using Beutl.Engine;
+using Beutl.Graphics.Backend;
 using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Reactive.Bindings.Extensions;
 
@@ -16,14 +18,27 @@ public sealed partial class TimelineTabViewModel
 
     internal string? GetFlowInputWarning(Element element)
     {
-        if (_flowInputWarnings.TryGetValue(element, out string? warning)) return warning;
-        if (!element.Objects.Any(obj => obj is IFlowInputOperator)) return null;
+        string? warning = null;
+        if (_flowInputWarnings.TryGetValue(element, out string? cached))
+        {
+            warning = cached;
+        }
+        else if (element.Objects.Any(obj => obj is IFlowInputOperator))
+        {
+            IReadOnlyList<EngineObject> missing = FlowInputDiagnostics.FindMissingInputs(Scene, element);
+            warning = missing.Count == 0 ? null : string.Join("\n\n", missing.Select(obj => string.Format(CultureInfo.CurrentCulture,
+                ((IFlowInputOperator)obj).MissingInputMessage, TypeDisplayHelpers.GetLocalizedName(obj.GetType()))));
+            _flowInputWarnings.Add(element, warning);
+        }
 
-        IReadOnlyList<EngineObject> missing = FlowInputDiagnostics.FindMissingInputs(Scene, element);
-        warning = missing.Count == 0 ? null : string.Join("\n\n", missing.Select(obj => string.Format(CultureInfo.CurrentCulture,
-            ((IFlowInputOperator)obj).MissingInputMessage, TypeDisplayHelpers.GetLocalizedName(obj.GetType()))));
-        _flowInputWarnings.Add(element, warning);
-        return warning;
+        if (GraphicsContextFactory.Predict3DRenderingSupport()
+            || !element.Objects.Any(static obj => obj is Scene3D { IsEnabled.Value: true }))
+        {
+            return warning;
+        }
+
+        string backendUnavailable = MessageStrings.Scene3DBackendUnavailable;
+        return warning is null ? backendUnavailable : string.Join("\n\n", backendUnavailable, warning);
     }
 
     private void TrackFlowInputWarnings()
@@ -32,6 +47,15 @@ public sealed partial class TimelineTabViewModel
         Disposable.Create(() => Scene.Edited -= OnEdited).AddTo(_disposables);
         Scene.FrameRate.GetObservable().Skip(1)
             .Subscribe(_ => Invalidate()).AddTo(_disposables);
+        GraphicsContextFactory.SharedContextSettled += OnSharedContextSettled;
+        Disposable.Create(() => GraphicsContextFactory.SharedContextSettled -= OnSharedContextSettled).AddTo(_disposables);
+
+        // The timeline can open before the first render finds out that this machine cannot draw 3D.
+        void OnSharedContextSettled()
+        {
+            if (!GraphicsContextFactory.Predict3DRenderingSupport())
+                Invalidate();
+        }
 
         void OnEdited(object? sender, EventArgs e)
         {

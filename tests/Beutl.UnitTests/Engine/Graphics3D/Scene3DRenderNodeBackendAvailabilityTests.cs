@@ -9,8 +9,8 @@ using static Beutl.UnitTests.Engine.Graphics3D.Scene3DRenderNodeTestScenes;
 
 namespace Beutl.UnitTests.Engine.Graphics3D;
 
-// A 3D scene exists only on the 3D backend, so without one the node records nothing: no bounds, no value and
-// no hit, so that an undrawn scene neither answers clicks nor swallows those meant for the 2D content beneath it.
+// A 3D scene exists only on the 3D backend, so without one the preview draws a placeholder over the scene's
+// rectangle, which records its bounds and answers clicks for the whole scene.
 [NonParallelizable]
 [TestFixture]
 public sealed class Scene3DRenderNodeBackendAvailabilityTests
@@ -19,14 +19,14 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
     private static readonly Point s_sceneCenter = new(16, 12);
 
     [Test]
-    public void HitTest_WithoutA3DCapableBackend_ReportsNoHit()
+    public void HitTest_WithoutA3DCapableBackend_HitsThePlaceholderInPreview()
     {
         Assert.Multiple(() =>
         {
             Assert.That(
                 HitTestSceneCenter(supports3DRendering: false),
-                Is.False,
-                "a scene the request cannot draw must not answer a hit over its bounds");
+                Is.True,
+                "the preview placeholder answers a hit over the scene's bounds");
             Assert.That(
                 HitTestSceneCenter(supports3DRendering: true),
                 Is.True,
@@ -35,16 +35,16 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
     }
 
     [Test]
-    public void Recording_WithoutA3DCapableBackend_PublishesNothing()
+    public void Recording_WithoutA3DCapableBackend_RecordsThePlaceholderBounds()
     {
         using RenderNodeMeasurementProbe without = MeasureScene(supports3DRendering: false);
         using RenderNodeMeasurementProbe with = MeasureScene(supports3DRendering: true);
 
         Assert.Multiple(() =>
         {
-            Assert.That(without.Measurement.HasFragments, Is.False,
-                "a scene the request cannot draw records no fragment at all");
-            Assert.That(without.Measurement.OutputBounds.IsEmpty, Is.True);
+            Assert.That(without.Measurement.HasFragments, Is.True,
+                "the preview placeholder records a fragment over the scene's bounds");
+            Assert.That(without.Measurement.OutputBounds, Is.EqualTo(s_sceneBounds));
             Assert.That(with.Measurement.HasFragments, Is.True,
                 "the control: with a backend the scene records its value");
             Assert.That(with.Measurement.OutputBounds, Is.EqualTo(s_sceneBounds));
@@ -52,11 +52,12 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
     }
 
     [Test]
-    public void HitTest_WithoutA3DCapableBackend_LeavesThe2DContentBeneathAnswering()
+    public void HitTest_WithoutA3DCapableBackend_CoversItsAreaOverThe2DContent()
     {
         var rect = new Rect(0, 0, 8, 8);
         var insideRectOnly = new Point(4, 4);
         var insideSceneOnly = new Point(24, 16);
+        var outsideBoth = new Point(48, 40);
         using var fill = new SolidColorBrush(Colors.Red).ToResource(CompositionContext.Default);
         using var root = new ContainerRenderNode();
         using var scene = CreateScene(s_sceneBounds);
@@ -68,14 +69,16 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
         Assert.Multiple(() =>
         {
             Assert.That(renderer.HitTest(insideRectOnly), Is.True,
-                "the 2D content beneath the undrawn scene still answers");
-            Assert.That(renderer.HitTest(insideSceneOnly), Is.False,
-                "where only the undrawn scene lies there is nothing to hit");
+                "the 2D content beneath the placeholder still answers");
+            Assert.That(renderer.HitTest(insideSceneOnly), Is.True,
+                "the placeholder covers the whole area of the scene");
+            Assert.That(renderer.HitTest(outsideBoth), Is.False,
+                "a point outside both still hits nothing");
         });
     }
 
     [Test]
-    public void HitTest_AfterTheSharedContextFailedToInitialize_ReportsNoHit()
+    public void HitTest_AfterTheSharedContextFailedToInitialize_HitsThePlaceholder()
     {
         // The production path: no request value is stated, so the renderer predicts from the process-wide
         // graphics state, which here records that building the shared context failed.
@@ -88,15 +91,15 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(afterFailure, Is.False,
-                "once the shared context is known to be unbuildable the scene is never drawn, so never hit");
+            Assert.That(afterFailure, Is.True,
+                "once the shared context is known to be unbuildable the preview draws a placeholder that answers");
             Assert.That(beforeAnyContext, Is.True,
                 "the control: before any context exists the first allocation builds one, so the scene records");
         });
     }
 
     [Test]
-    public void HitTest_UnderAContextWithout3DRendering_ReportsNoHit()
+    public void HitTest_UnderAContextWithout3DRendering_HitsThePlaceholder()
     {
         var context = new Mock<IGraphicsContext>();
         context.SetupGet(static c => c.Supports3DRendering).Returns(false);
@@ -105,7 +108,7 @@ public sealed class Scene3DRenderNodeBackendAvailabilityTests
             new InstalledGraphics(context.Object, null, null, FailedToInitialize: false),
             supports3DRendering: null);
 
-        Assert.That(result, Is.False, "an installed context that cannot render 3D leaves the scene undrawn");
+        Assert.That(result, Is.True, "an installed context that cannot render 3D previews a placeholder that answers");
     }
 
     private static bool HitTestSceneCenterUnder(InstalledGraphics graphics, bool? supports3DRendering)

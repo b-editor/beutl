@@ -8,7 +8,11 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Services;
+using Beutl.Graphics.Backend;
+using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -124,5 +128,162 @@ public class TimelineFlowInputWarningTests
         {
             CultureInfo.CurrentUICulture = original;
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Scene3DWarning_AppearsWhenBackendIsUnavailable_AndFollowsSceneAndInputState()
+    {
+        CultureInfo originalCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        InstalledGraphics previous = RenderThread.Dispatcher.Invoke(() =>
+            GraphicsContextFactory.ExchangeInstalledGraphics(new InstalledGraphics(null, null, null, FailedToInitialize: true)));
+        try
+        {
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-3d",
+                MediaTime.FromSeconds(12));
+            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            Assert.That(added.IsSuccess, Is.True);
+            Element receiver = added.Items.Single().PrimaryElement;
+            Element cube = added.Elements.Single(element => element != receiver);
+            Scene3D scene3D = receiver.Objects.OfType<Scene3D>().Single();
+            string reason = MessageStrings.Scene3DBackendUnavailable;
+
+            Border border = AssertWarning(host, receiver, reason);
+            HeadlessCapture.SaveIfRequested(host.Window, nameof(TimelineFlowInputWarningTests), "scene3d-warning");
+            host.Window.MouseMove(border.TranslatePoint(new Rect(border.Bounds.Size).Center, host.Window)!.Value);
+            ToolTip.SetIsOpen(border, true);
+            HeadlessTestHelpers.Render(3);
+            if (host.Window.OpenedPopups.LastOrDefault()?.Child is { } popup)
+                HeadlessCapture.SaveIfRequested(popup, nameof(TimelineFlowInputWarningTests), "scene3d-tooltip");
+            ToolTip.SetIsOpen(border, false);
+
+            host.Model.ClearSelected();
+            host.Window.MouseMove(new Point(5, 5));
+            host.Model.Options.Value = host.Model.Options.Value with { Scale = 0.05f };
+            AssertCompactWarning(host, receiver, true);
+            HeadlessCapture.SaveIfRequested(host.Window, nameof(TimelineFlowInputWarningTests), "scene3d-compact");
+            Rect compactBounds = host.Model.GetElementBounds(receiver);
+            host.Window.MouseMove(host.Timeline.TranslatePoint(compactBounds.Center, host.Window)!.Value);
+            Assert.That(ToolTip.GetTip(AssertWarning(host, receiver, reason)), Does.Contain(reason));
+
+            host.Window.MouseMove(new Point(5, 5));
+            host.Model.Options.Value = host.Model.Options.Value with { Scale = 1 };
+            scene3D.IsEnabled.Value = false;
+            AssertNoWarning(host, receiver);
+            host.Model.Options.Value = host.Model.Options.Value with { Scale = 0.05f };
+            host.Window.MouseMove(new Point(5, 5));
+            AssertCompactWarning(host, receiver, false);
+            host.Model.Options.Value = host.Model.Options.Value with { Scale = 1 };
+
+            var plainAdded = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(RectShape), MediaTime.Zero, MediaTime.FromSeconds(2), 2));
+            Assert.That(plainAdded.IsSuccess, Is.True);
+            Element plain = plainAdded.Elements.Single();
+            AssertNoWarning(host, plain);
+
+            scene3D.IsEnabled.Value = true;
+            var editor = (EditViewModel)host.Model.EditorContext;
+            editor.GetRequiredService<IElementStructureService>().Delete(host.Scene, [cube]);
+            string inputWarning = string.Format(
+                CultureInfo.CurrentCulture,
+                MessageStrings.FlowInputMissingObject3D,
+                TypeDisplayHelpers.GetLocalizedName(typeof(Scene3D)));
+            Border both = AssertWarning(host, receiver, reason);
+            Assert.That(ToolTip.GetTip(both), Is.EqualTo($"{reason}\n\n{inputWarning}"));
+        }
+        finally
+        {
+            RenderThread.Dispatcher.Invoke(() => GraphicsContextFactory.ExchangeInstalledGraphics(previous));
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Scene3DWarning_IsNotCachedBeforeTheBackendIsKnownUnavailable()
+    {
+        await TestReset.ResetShellAsync();
+        InstalledGraphics previous = RenderThread.Dispatcher.Invoke(() =>
+            GraphicsContextFactory.ExchangeInstalledGraphics(new InstalledGraphics(null, null, null, FailedToInitialize: false)));
+        try
+        {
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-3d-late",
+                MediaTime.FromSeconds(12));
+            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(Scene3D), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            Assert.That(added.IsSuccess, Is.True);
+            Element receiver = added.Items.Single().PrimaryElement;
+
+            HeadlessTestHelpers.Render(3);
+            Assert.That(host.Model.GetFlowInputWarning(receiver), Is.Null,
+                "the control: while 3D is predicted supported a connected scene has no warning");
+            ElementView? before = FindElementView(host, receiver);
+            Assert.That(before?.FindControl<Control>("flowInputWarningIcon")?.IsVisible ?? false, Is.False);
+
+            RenderThread.Dispatcher.Invoke(() =>
+                GraphicsContextFactory.ExchangeInstalledGraphics(new InstalledGraphics(null, null, null, FailedToInitialize: true)));
+            // Nothing is edited here: the settled context alone has to refresh the mark.
+            HeadlessTestHelpers.Settle();
+            HeadlessTestHelpers.Render(3);
+
+            Assert.That(host.Model.GetFlowInputWarning(receiver),
+                Is.EqualTo(MessageStrings.Scene3DBackendUnavailable));
+            ElementView view = FindElementView(host, receiver)!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(view, Is.Not.Null);
+                Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.True,
+                    "the mark must appear once 3D support is known to be missing");
+                Assert.That(ToolTip.GetTip(view.FindControl<Border>("border")!),
+                    Does.Contain(MessageStrings.Scene3DBackendUnavailable));
+            });
+        }
+        finally
+        {
+            RenderThread.Dispatcher.Invoke(() => GraphicsContextFactory.ExchangeInstalledGraphics(previous));
+        }
+    }
+
+    private static ElementView? FindElementView(TimelineTestHost host, Element element)
+        => host.Timeline.Children.OfType<ElementView>()
+            .SingleOrDefault(view => (view.DataContext as ElementViewModel)?.Model == element);
+
+    private static Border AssertWarning(TimelineTestHost host, Element element, string hint)
+    {
+        HeadlessTestHelpers.Render(3);
+        ElementView view = FindElementView(host, element)!;
+        Assert.That(view, Is.Not.Null);
+        Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.True);
+        Border clip = view.FindControl<Border>("border")!;
+        Assert.That(ToolTip.GetTip(clip), Does.Contain(hint));
+        return clip;
+    }
+
+    private static void AssertNoWarning(TimelineTestHost host, Element element)
+    {
+        HeadlessTestHelpers.Render(3);
+        ElementView view = FindElementView(host, element)!;
+        Assert.That(view, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.False);
+            Assert.That(ToolTip.GetTip(view.FindControl<Border>("border")!), Is.Null);
+        });
+    }
+
+    private static void AssertCompactWarning(TimelineTestHost host, Element element, bool expected)
+    {
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Timeline.Children.OfType<CompactElementLayer>(), Is.Not.Empty);
+        Assert.That(FindElementView(host, element), Is.Null);
+
+        Rect clip = host.Model.GetElementBounds(element);
+        Point clipTop = host.Timeline.TranslatePoint(new Point(clip.Center.X, clip.Top), host.Window)!.Value;
+        double scale = host.Window.RenderScaling;
+        int x = (int)Math.Floor(clipTop.X * scale);
+        using var frame = host.Window.CaptureRenderedFrame()!;
+        var marker = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, (int)Math.Floor((clipTop.Y + 4) * scale)));
+        var fill = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, (int)Math.Floor((clipTop.Y + 8) * scale)));
+        Assert.That(marker != fill, Is.EqualTo(expected), "The compact marker should be drawn while a warning is shown.");
     }
 }
