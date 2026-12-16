@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -200,6 +201,42 @@ internal static class SamplePatchBuilder
                 })
                 .ToArray<JsonNode?>())
         };
+    }
+
+    public static JsonObject CreateFloatAnimation(params (double Seconds, float Value, Easing Easing)[] keyframes)
+    {
+        string animationType = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>));
+        string keyFrameType = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<float>));
+        return new JsonObject
+        {
+            ["$type"] = animationType,
+            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(keyframes
+                .Select(keyframe => new JsonObject
+                {
+                    ["$type"] = keyFrameType,
+                    [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
+                    [nameof(KeyFrame<float>.Value)] = keyframe.Value,
+                    [nameof(KeyFrame.Easing)] = CreateEasingNode(keyframe.Easing)
+                })
+                .ToArray<JsonNode?>())
+        };
+    }
+
+    private static JsonNode CreateEasingNode(Easing easing)
+    {
+        if (easing is SpringEasing spring)
+        {
+            return new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(SpringEasing)),
+                [nameof(SpringEasing.Mass)] = spring.Mass,
+                [nameof(SpringEasing.Stiffness)] = spring.Stiffness,
+                [nameof(SpringEasing.Damping)] = spring.Damping,
+                [nameof(SpringEasing.InitialVelocity)] = spring.InitialVelocity
+            };
+        }
+
+        return IdentityHelper.WriteDiscriminator(easing.GetType());
     }
 
     public static string[] SearchTokens(string? query)

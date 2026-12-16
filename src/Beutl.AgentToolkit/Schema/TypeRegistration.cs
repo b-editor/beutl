@@ -149,7 +149,8 @@ public static class TypeRegistration
             + "Give it by the bare name \"SpringEasing\" for the defaults (Mass 1, Stiffness 100, Damping 10, InitialVelocity 0), or as a parameterized object "
             + "{\"$type\": \"[Beutl.Engine]Beutl.Animation.Easings:SpringEasing\", \"Mass\": 1, \"Stiffness\": 100, \"Damping\": 10, \"InitialVelocity\": 0} "
             + "in a keyframe's Easing. Mass and Stiffness must be finite and greater than 0, Damping finite and 0 or more, and InitialVelocity finite; "
-            + "omitted parameters take their defaults. Lower Damping oscillates more; Stiffness/Mass sets how fast it settles.";
+            + "omitted parameters take their defaults. Lower Damping oscillates more; Stiffness/Mass sets how fast it settles. "
+            + "Stiffness/Damping presets with Mass 1: 300/35 crisp without overshoot, 300/24 about 5% overshoot, 200/15 playful with about 14%.";
     }
 
     private static void RegisterEngineObjects()
