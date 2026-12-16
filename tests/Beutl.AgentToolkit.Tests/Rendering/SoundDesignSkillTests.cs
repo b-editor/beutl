@@ -12,7 +12,6 @@ using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Wave;
 using Beutl.ProjectSystem;
-using Beutl.Serialization;
 using Beutl.Services;
 using NAudio.Wave;
 
@@ -705,6 +704,166 @@ public sealed class SoundDesignSkillTests
         });
     }
 
+    [Test]
+    public async Task Complete_little_scene_follows_the_skill_steps()
+    {
+        string voicePath = Path.Combine(_directory, "voice-bursts.wav");
+        WriteBursts(voicePath, seconds: 1.8, levelDb: -6, frequency: 440, bursts: [(0.1, 0.4), (1.0, 0.4)]);
+        string musicPath = Path.Combine(_directory, "music.wav");
+        WriteTone(musicPath, seconds: 4, levelDb: -6, frequency: 2000);
+        string hitPath = Path.Combine(_directory, "hit.wav");
+        const double HitFileTime = 0.2;
+        const double HitOffset = 0.05;
+        WriteHit(hitPath, seconds: 0.6, hitTime: HitFileTime, hitDuration: 0.004, levelDb: -6);
+        Scene scene = CreateScene(seconds: 4);
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager manager = session.CreateManager();
+        EditTools edit = new(manager);
+        MarkerTools markers = new(manager);
+        RenderTools render = TestRenderTools.Create(manager, decoders: _decoders);
+
+        // Three rows, named by content, with starting levels and separate layers.
+        Apply(edit, new JsonObject
+        {
+            ["Layers"] = new JsonArray(
+                new JsonObject { [nameof(TimelineLayer.Name)] = "Voice", [nameof(TimelineLayer.ZIndex)] = 0 },
+                new JsonObject { [nameof(TimelineLayer.Name)] = "Effects", [nameof(TimelineLayer.ZIndex)] = 1 },
+                new JsonObject { [nameof(TimelineLayer.Name)] = "Music", [nameof(TimelineLayer.ZIndex)] = 2 })
+        });
+        JsonObject document = session.Documents.Read(session.Root);
+        Guid voiceLayerId = LayerId(document, "Voice");
+        Apply(edit, new JsonObject
+        {
+            ["Elements"] = new JsonArray(
+                NewSoundElement("Voice lines", "Voice", 0.4, 1.8, zIndex: 0, voicePath),
+                NewSoundElement("Music bed", "Music", 0, 4, zIndex: 2, musicPath,
+                    new JsonObject { [nameof(Sound.Gain)] = 13f }),
+                NewSoundElement("Cut hit", "Hit", 1.85, 0.5, zIndex: 1, hitPath,
+                    new JsonObject
+                    {
+                        [nameof(Sound.OffsetPosition)] = TimeString(HitOffset),
+                        [nameof(Sound.Speed)] = 100f
+                    }))
+        });
+
+        // The skill's ducking object, then the fade and band cut on the same music chain.
+        string skill = BundledAgentToolkitAssets.Load()
+            .Single(asset => asset.RelativePath == "beutl-agent-sound-design/SKILL.md").Content;
+        const string Fence = "```json";
+        int fenceStart = skill.IndexOf(Fence, StringComparison.Ordinal) + Fence.Length;
+        int fenceEnd = skill.IndexOf("```", fenceStart, StringComparison.Ordinal);
+        JsonObject duckingEffect = JsonNode.Parse(
+            skill[fenceStart..fenceEnd].Replace("<voice-layer-id>", voiceLayerId.ToString(), StringComparison.Ordinal))!.AsObject();
+        document = session.Documents.Read(session.Root);
+        JsonObject musicElement = FindElement(document, "Music bed");
+        JsonObject musicSound = FindObject(musicElement, "Music");
+        Apply(edit, PatchObject(musicElement, musicSound, new JsonObject { [nameof(Sound.Effect)] = duckingEffect }));
+
+        document = session.Documents.Read(session.Root);
+        musicElement = FindElement(document, "Music bed");
+        musicSound = FindObject(musicElement, "Music");
+        JsonObject effectGroup = (JsonObject)musicSound[nameof(Sound.Effect)]!;
+        Apply(edit, new JsonObject
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = musicElement[nameof(CoreObject.Id)]!.GetValue<string>(),
+                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = musicSound[nameof(CoreObject.Id)]!.GetValue<string>(),
+                    [nameof(Sound.Effect)] = new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = effectGroup[nameof(CoreObject.Id)]!.GetValue<string>(),
+                        [nameof(AudioEffectGroup.Children)] = new JsonArray(
+                            new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(FadeEffect)),
+                                [nameof(FadeEffect.FadeIn)] = "00:00:00.020",
+                                [nameof(FadeEffect.FadeOut)] = "00:00:00.400"
+                            },
+                            new JsonObject
+                            {
+                                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(EqualizerEffect)),
+                                [nameof(CoreObject.Name)] = "Cut around speech"
+                            })
+                    }
+                })
+            })
+        });
+
+        document = session.Documents.Read(session.Root);
+        musicElement = FindElement(document, "Music bed");
+        musicSound = FindObject(musicElement, "Music");
+        effectGroup = (JsonObject)musicSound[nameof(Sound.Effect)]!;
+        JsonObject equalizer = ((JsonArray)effectGroup[nameof(AudioEffectGroup.Children)]!)
+            .OfType<JsonObject>()
+            .Single(child => (string?)child["$type"] == IdentityHelper.WriteDiscriminator(typeof(EqualizerEffect)));
+        JsonObject equalizerBand = ((JsonArray)equalizer[nameof(EqualizerEffect.Bands)]!)
+            .OfType<JsonObject>()
+            .Single(band => band[nameof(EqualizerBand.Frequency)]!.GetValue<float>() == 2000f);
+        Apply(edit, new JsonObject
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = musicElement[nameof(CoreObject.Id)]!.GetValue<string>(),
+                [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = musicSound[nameof(CoreObject.Id)]!.GetValue<string>(),
+                    [nameof(Sound.Effect)] = new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = effectGroup[nameof(CoreObject.Id)]!.GetValue<string>(),
+                        [nameof(AudioEffectGroup.Children)] = new JsonArray(new JsonObject
+                        {
+                            [nameof(CoreObject.Id)] = equalizer[nameof(CoreObject.Id)]!.GetValue<string>(),
+                            [nameof(EqualizerEffect.Bands)] = new JsonArray(new JsonObject
+                            {
+                                [nameof(CoreObject.Id)] = equalizerBand[nameof(CoreObject.Id)]!.GetValue<string>(),
+                                [nameof(EqualizerBand.Gain)] = -3f
+                            })
+                        })
+                    }
+                })
+            })
+        });
+
+        // The hit starts on the cut at 2.0 s: Start = 2.0 - (0.2 - 0.05) = 1.85.
+        double hitStart = 2.0 - (HitFileTime - HitOffset);
+        Assert.That(scene.Children.Single(element => element.Name.Value == "Cut hit").Start.Value.ToSeconds(),
+            Is.EqualTo(hitStart).Within(1e-6));
+
+        foreach ((double time, string name) in new[]
+                 {
+                     (0.0, "music intro"),
+                     (0.5, "voice 1"),
+                     (0.9, "gap 1"),
+                     (1.4, "voice 2"),
+                     (1.8, "gap 2"),
+                     (2.0, "hit on cut"),
+                     (2.1, "music tail")
+                 })
+        {
+            Read(await markers.AddMarker(timeSeconds: time, name: name));
+        }
+
+        MeasureAudioLoudnessResponse measured = Read(await render.MeasureAudioLoudness(perMarker: true));
+
+        AudioLoudnessSectionReadings Section(string name) => measured.Sections!.Single(section => section.Name == name);
+        Assert.Multiple(() =>
+        {
+            Assert.That(measured.Sections!.Select(section => section.Name), Is.EqualTo(new[]
+            {
+                "music intro", "voice 1", "gap 1", "voice 2", "gap 2", "hit on cut", "music tail"
+            }));
+            Assert.That(Section("music intro").Readings.SamplePeakDbfs, Is.EqualTo(-26.72).Within(0.6));
+            Assert.That(Section("voice 1").Readings.SamplePeakDbfs, Is.GreaterThan(-7));
+            Assert.That(Section("gap 1").Readings.SamplePeakDbfs, Is.EqualTo(-26.72).Within(0.6));
+            Assert.That(Section("voice 2").Readings.SamplePeakDbfs, Is.GreaterThan(-7));
+            Assert.That(Section("gap 2").Readings.SamplePeakDbfs, Is.LessThan(-28));
+            Assert.That(Section("hit on cut").Readings.SamplePeakDbfs, Is.InRange(-7.5, -5.0));
+            Assert.That(Section("music tail").Readings.SamplePeakDbfs, Is.EqualTo(-26.72).Within(0.6));
+        });
+    }
+
     [TearDown]
     public void TearDown()
     {
@@ -837,6 +996,27 @@ public sealed class SoundDesignSkillTests
             float sample = 0;
             if (i >= hitStart && i < hitStart + hitCount)
                 sample = (float)(amplitude * Math.Cos(2 * Math.PI * 1000 * (i - hitStart) / SampleRate));
+            writer.WriteSample(sample);
+            writer.WriteSample(sample);
+        }
+    }
+
+    private static void WriteBursts(
+        string path, double seconds, double levelDb, double frequency, (double Start, double Duration)[] bursts)
+    {
+        using var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 2));
+        int count = (int)Math.Round(seconds * SampleRate);
+        double amplitude = Math.Pow(10, levelDb / 20);
+        for (int i = 0; i < count; i++)
+        {
+            double time = i / (double)SampleRate;
+            float sample = 0;
+            foreach ((double start, double duration) in bursts)
+            {
+                if (time >= start && time < start + duration)
+                    sample = (float)(amplitude * Math.Sin(2 * Math.PI * frequency * (time - start)));
+            }
+
             writer.WriteSample(sample);
             writer.WriteSample(sample);
         }
