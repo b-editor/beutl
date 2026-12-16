@@ -40,9 +40,9 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
             PropertyAdapter.GetObservable()
                 .Subscribe(value =>
                 {
+                    string? desc = LinkedFrom?.PropertyAdapter?.Description ?? PropertyAdapter.Description;
                     if (value is CoreObject obj)
                     {
-                        var desc = PropertyAdapter.Description;
                         var typeDesc = TypeDisplayHelpers.GetLocalizedDescription(obj.GetType());
                         if (!string.IsNullOrEmpty(desc) && !string.IsNullOrEmpty(typeDesc))
                         {
@@ -59,7 +59,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
                     }
                     else
                     {
-                        Description.Value = PropertyAdapter.Description;
+                        Description.Value = desc;
                     }
                 })
                 .DisposeWith(Disposables);
@@ -191,7 +191,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
             return;
         }
 
-        if (HasExpression.Value && !CanEditUnderExpression) return;
+        if (BlocksValueEdit) return;
         if (_previewingExpression)
         {
             // Controls confirm the displayed result; the preview already wrote the underlying value.
@@ -234,7 +234,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         // Like SetValue(oldValue, newValue): replacing the current value can repair the element, as when a
         // file-backed editor puts a valid file in place of a source that loading dropped.
         _previewingExpression = false;
-        if (IsDisposed || (HasExpression.Value && !CanEditUnderExpression) || !CanReplace(GetEditingValue(), newValue)) return;
+        if (IsDisposed || BlocksValueEdit || !CanReplace(GetEditingValue(), newValue)) return;
         WriteValue(newValue);
 
         CompleteElementRepair();
@@ -248,7 +248,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
             {
                 var typed = (PropertyEditorViewModel<TValue>)editor;
                 bool own = ReferenceEquals(typed, this);
-                if (own || !typed.HasExpression.Value || typed.CanEditUnderExpression)
+                if (own || !typed.BlocksValueEdit)
                     edit(typed, own);
             },
             commit,
@@ -314,7 +314,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     internal TValue? SetCurrentValueAndGetCoerced(TValue? value, bool relative, bool directUnderlying = false, int? editedComponents = null)
     {
         if (IsDisposed) return default;
-        if (!IsElementEditable || (HasExpression.Value && !CanEditUnderExpression))
+        if (!IsElementEditable || BlocksValueEdit)
             return ShownValue.Value;
 
         TValue? underlying = HasExpression.Value ? ComputeUnderlyingPreview(value, relative, directUnderlying, editedComponents) : value;

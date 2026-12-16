@@ -4,6 +4,7 @@ using Beutl.Api.Objects;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.RemoteControl;
+using Beutl.Utilities;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
@@ -98,10 +99,18 @@ internal sealed class RemoteControlService : IAsyncDisposable
                         (_, parameters, cancellationToken) => ThreadActions.AnswerQuestionAsync(parameters, cancellationToken));
                     Methods.Add<RemoteThreadParams, object?>(write, RemoteThreadWriteMethods.CancelTurn,
                         (_, parameters, cancellationToken) => ThreadActions.CancelTurnAsync(parameters, cancellationToken));
+                    Methods.Add<RemoteSurfaceResponseParams, object?>(RemoteThreadWriteMethods.SurfaceCapability,
+                        RemoteThreadWriteMethods.RespondSurface,
+                        (_, parameters, cancellationToken) => ThreadActions.RespondSurfaceAsync(parameters, cancellationToken));
                 }
             }
         }
         Store = new RemoteDeviceStore(directory);
+        try { Store.SetAccount(_api.AuthenticatedUser.Value?.Profile.Id); }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            _logger.LogWarning(ex, "Could not save the remote control account.");
+        }
         Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
         {
             ConnectRelay = (key, cancellationToken) => _api.ConnectRemoteRelayAsync(
@@ -156,31 +165,60 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal static string PhoneName(string name)
         => string.IsNullOrWhiteSpace(name) ? SettingsStrings.RemoteControl_UnknownDevice : name;
 
-    public void SetAllowControl(bool value) => Store.SetAllowControl(value);
+    public void SetAllowControl(bool value)
+    {
+        try { Store.SetAllowControl(value); }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex)) { ReportSaveFailure(ex); }
+    }
 
     // The preview's DataChannel, when a phone moves its session there: the Mobile Preview tab's, or a phone's own stream.
     public void AcceptDataChannel(IRemoteTransport transport) => _ = Host.AcceptAsync(transport);
 
     public void Approve(RemotePublicKey key)
     {
-        Host.Approve(key);
-        DismissPrompt(key);
+        try
+        {
+            Host.Approve(key);
+            DismissPrompt(key);
+        }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex)) { ReportSaveFailure(ex); }
     }
 
     public void Deny(RemotePublicKey key)
     {
-        Host.Deny(key);
-        DismissPrompt(key);
+        try
+        {
+            Host.Deny(key);
+            DismissPrompt(key);
+        }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex)) { ReportSaveFailure(ex); }
     }
 
-    public Task RevokeAsync(RemotePublicKey key) => Host.RevokeAsync(key);
+    public async Task RevokeAsync(RemotePublicKey key)
+    {
+        try { await Host.RevokeAsync(key).ConfigureAwait(false); }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex)) { ReportSaveFailure(ex); }
+    }
+
+    private void ReportSaveFailure(Exception exception)
+    {
+        _logger.LogWarning(exception, "Could not save remote control settings.");
+        _notifications.ShowWarning(SettingsStrings.RemoteControl, SettingsStrings.RemoteControl_SaveFailed);
+    }
 
     private void Update()
     {
+        string? profile = _api.AuthenticatedUser.Value?.Profile.Id;
+        try { Store.SetAccount(profile); }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            _logger.LogWarning(ex, "Could not save the remote control account.");
+            _notifications.ShowWarning(SettingsStrings.RemoteControl, SettingsStrings.RemoteControl_SaveFailed);
+        }
         lock (_gate)
         {
             if (_disposed) return;
-            string? account = Store.AllowControl ? _api.AuthenticatedUser.Value?.Profile.Id : null;
+            string? account = Store.AllowControl ? profile : null;
             // Another account's phones must not keep their sessions, so a change of account stops before it starts.
             bool restart = _runningFor is not null && account != _runningFor;
             _runningFor = account;

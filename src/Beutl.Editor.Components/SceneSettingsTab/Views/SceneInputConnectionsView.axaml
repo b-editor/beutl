@@ -1,0 +1,73 @@
+<UserControl x:Class="Beutl.Editor.Components.SceneSettingsTab.Views.SceneInputConnectionsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:viewModel="using:Beutl.Editor.Components.SceneSettingsTab.ViewModels"
+             MinWidth="220"
+             MaxWidth="320"
+             x:CompileBindings="True"
+             x:DataType="viewModel:SceneInputConnectionsViewModel">
+    <StackPanel>
+        <TextBlock x:Name="titleText"
+                   Margin="0,0,0,4"
+                   FontWeight="SemiBold"
+                   Text="{Binding Name}"
+                   TextWrapping="Wrap" />
+        <!--  The entries reach past the title by their own padding, so that their texts start at its edge.  -->
+        <ScrollViewer x:Name="scrollViewer"
+                      MaxHeight="320"
+                      Margin="-6,0"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+            <Panel>
+                <ItemsControl x:Name="entriesList" ItemsSource="{Binding Entries}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="viewModel:SceneInputConnectionViewModel">
+                            <Grid Margin="0,2" ColumnDefinitions="*,Auto">
+                                <Button x:Name="entryButton"
+                                        Padding="6,4"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Click="Entry_Click"
+                                        Theme="{StaticResource TransparentButton}">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Text="{Binding ElementLabel}" TextWrapping="Wrap" />
+                                        <TextBlock FontSize="11"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Text="{Binding PropertyPath}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="unlinkButton"
+                                        Grid.Column="1"
+                                        Margin="4,0,0,0"
+                                        Padding="0"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.Name="{x:Static lang:Strings.Unlink}"
+                                        Classes="size-24x24"
+                                        Click="Unlink_Click"
+                                        IsEnabled="{Binding CanUnlink}"
+                                        Theme="{StaticResource TransparentButton}"
+                                        ToolTip.Tip="{x:Static lang:Strings.Unlink}">
+                                    <icons:FluentIcon FontSize="12" Icon="Dismiss" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="emptyText"
+                           Margin="6,0"
+                           IsVisible="{Binding IsEmpty.Value}"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Text="{x:Static lang:MessageStrings.SceneInput_NoConnections}"
+                           TextWrapping="Wrap" />
+            </Panel>
+        </ScrollViewer>
+        <Button x:Name="connectButton"
+                Margin="0,6,0,0"
+                HorizontalAlignment="Left"
+                Click="Connect_Click"
+                Content="{x:Static lang:Strings.ConnectProperties}" />
+    </StackPanel>
+</UserControl>

@@ -142,7 +142,7 @@ public abstract partial class CoreObject : ICoreObject
 
     public virtual void Serialize(ICoreSerializationContext context)
     {
-        IProperty[] saved = [.. RegisteredProperties.Where(IsAutoSerialized)];
+        IProperty[] saved = [.. RegisteredProperties.Where(SavesProperty)];
         // Base fields come first, then Id and Name, as files have them.
         foreach (IProperty property in saved)
         {
@@ -176,6 +176,8 @@ public abstract partial class CoreObject : ICoreObject
     internal virtual void SerializeMembers(ICoreSerializationContext context, IProperty[] saved)
     {
     }
+
+    internal virtual bool SavesProperty(IProperty property) => IsAutoSerialized(property);
 
     internal virtual void DeserializeMembers(ICoreSerializationContext context)
     {

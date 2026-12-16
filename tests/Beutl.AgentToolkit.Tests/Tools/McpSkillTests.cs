@@ -1,6 +1,9 @@
-﻿using Beutl.AgentToolkit.Installation;
+﻿using System.Text.Json;
+using System.Text.RegularExpressions;
+using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using ModelContextProtocol.Client;
 using ModelContextProtocol.Extensions.Skills;
 using ModelContextProtocol.Protocol;
 
@@ -8,6 +11,45 @@ namespace Beutl.AgentToolkit.Tests.Tools;
 
 public sealed class McpSkillTests
 {
+    // `tool_name(argument: ...)` or `tool_name(argument=...)` in an inline code span.
+    private static readonly Regex s_toolCall = new(@"`([a-z][a-z0-9_]*)\(([A-Za-z]\w*\s*[:=][^`\n]*)\)`");
+    private static readonly Regex s_argumentName = new(@"(?:^|,)\s*([A-Za-z]\w*)\s*[:=]");
+
+    [Test]
+    public async Task Skills_call_tools_and_parameters_that_exist()
+    {
+        await using var server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        var tools = (await server.Client.ListToolsAsync()).ToDictionary(tool => tool.Name, StringComparer.Ordinal);
+        var failures = new List<string>();
+        var filesWithCalls = new HashSet<string>();
+
+        foreach (AgentToolkitAsset asset in BundledAgentToolkitAssets.Load())
+        {
+            foreach (Match call in s_toolCall.Matches(asset.Content))
+            {
+                filesWithCalls.Add(asset.RelativePath);
+                // Tools of a running editor are not listed here, so a call of one needs an exception in this test.
+                if (!tools.TryGetValue(call.Groups[1].Value, out McpClientTool? tool))
+                {
+                    failures.Add($"{asset.RelativePath}: {call.Value} names a missing tool.");
+                    continue;
+                }
+
+                JsonElement parameters = tool.JsonSchema.GetProperty("properties");
+                failures.AddRange(s_argumentName.Matches(call.Groups[2].Value)
+                    .Select(argument => argument.Groups[1].Value)
+                    .Where(name => !parameters.TryGetProperty(name, out _))
+                    .Select(name => $"{asset.RelativePath}: {call.Value} names a missing parameter '{name}'."));
+            }
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(failures, Is.Empty);
+            Assert.That(filesWithCalls, Does.Contain("beutl-agent-reanimate/SKILL.md"), "the pattern must find calls");
+        });
+    }
+
     [Test]
     public async Task Stdio_server_lists_and_serves_the_bundled_skills()
     {

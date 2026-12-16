@@ -67,6 +67,9 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
             item.Edited -= OnElementEdited;
             lock (_elementIndexLock) _transitionElements.Remove(item);
         };
+        Inputs.Attached += input => input.Edited += OnInputEdited;
+        Inputs.Detached += input => input.Edited -= OnInputEdited;
+        Inputs.CollectionChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
         Edited += (_, _) => { lock (_elementIndexLock) _elementIndex?.InvalidateTransitions(); };
         // An added group is applied to the lookup as it arrives, so the groups a split adds after every cut do
         // not rebuild it. Any other change drops it until the next lookup.
@@ -155,6 +158,11 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
         => scene is not null ? IFrameRateSource.Normalize(scene.FrameRate.Value) : IFrameRateSource.DefaultFrameRate;
 
     Rational IFrameRateSource.GetFrameRate() => ReadFrameRate(this);
+
+    // The values the scene's properties can link to. Serialize writes them only when there are any, so other scenes' files
+    // stay as they were.
+    [NotAutoSerialized]
+    public IListProperty<SceneInput> Inputs { get; } = new ListProperty<SceneInput> { AffectsRender = false };
 
     // Serialize and Deserialize write and read the elements, groups and markers themselves.
     [NotAutoSerialized]
@@ -432,6 +440,11 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
         => Edited?.Invoke(e.Property.GetOwnerObject(), EventArgs.Empty);
 
     private void OnElementEdited(object? sender, EventArgs e)
+    {
+        Edited?.Invoke(sender, e);
+    }
+
+    private void OnInputEdited(object? sender, EventArgs e)
     {
         Edited?.Invoke(sender, e);
     }

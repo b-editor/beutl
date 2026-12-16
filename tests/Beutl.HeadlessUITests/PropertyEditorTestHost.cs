@@ -2,6 +2,7 @@
 using Beutl.Editor;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Observers;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Extensibility;
@@ -30,6 +31,11 @@ internal static class PropertyEditorTestHost
             (typeof(Beutl.Services.LibraryService), TestShell.Library),
             (typeof(Beutl.Editor.Services.ObjectTemplateService), TestShell.Templates)));
         Assert.That(PropertyEditorHost.TryCreateControl(context!, place, out Control? control), Is.True);
+        if (control is PropertyLinkRow linkRow)
+        {
+            linkRow.Children.Remove(linkRow.Editor);
+            control = linkRow.Editor;
+        }
         control!.DataContext = context;
         return ((PropertyEditorViewModel)context!, control);
     }

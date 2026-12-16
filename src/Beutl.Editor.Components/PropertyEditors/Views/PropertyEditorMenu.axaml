@@ -30,6 +30,7 @@
             <icons:FluentIcon x:Name="symbolIcon"
                               Classes.hasAnimation="{Binding HasAnimation.Value}"
                               Classes.hasExpression="{Binding HasExpression.Value}"
+                              Classes.linked="{Binding IsLinked.Value}"
                               Classes.atKeyFrame="{Binding IsAtKeyFrame.Value}">
                 <icons:FluentIcon.Styles>
                     <Style Selector="icons|FluentIcon">
@@ -42,8 +43,12 @@
                         <Setter Property="Icon" Value="Diamond" />
                         <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCaution}" />
                     </Style>
-                    <Style Selector="icons|FluentIcon.hasExpression:not(.hasAnimation)">
+                    <Style Selector="icons|FluentIcon.hasExpression:not(.hasAnimation):not(.linked)">
                         <Setter Property="Icon" Value="MathFormula" />
+                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccess}" />
+                    </Style>
+                    <Style Selector="icons|FluentIcon.linked:not(.hasAnimation)">
+                        <Setter Property="Icon" Value="Link" />
                         <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccess}" />
                     </Style>
                 </icons:FluentIcon.Styles>
@@ -54,13 +59,24 @@
                               FontSize="10"
                               HorizontalAlignment="Right"
                               VerticalAlignment="Bottom"
+                              Classes.linked="{Binding IsLinked.Value}"
                               Foreground="{DynamicResource SystemFillColorSuccess}"
-                              Icon="MathFormula"
                               IsHitTestVisible="False">
+                <icons:FluentIcon.Styles>
+                    <Style Selector="icons|FluentIcon">
+                        <Setter Property="Icon" Value="MathFormula" />
+                    </Style>
+                    <Style Selector="icons|FluentIcon.linked">
+                        <Setter Property="Icon" Value="Link" />
+                    </Style>
+                </icons:FluentIcon.Styles>
                 <icons:FluentIcon.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="HasAnimation.Value" />
-                        <Binding Path="HasExpression.Value" />
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                            <Binding Path="HasExpression.Value" />
+                            <Binding Path="IsLinked.Value" />
+                        </MultiBinding>
                     </MultiBinding>
                 </icons:FluentIcon.IsVisible>
             </icons:FluentIcon>

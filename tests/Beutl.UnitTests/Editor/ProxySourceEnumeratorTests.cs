@@ -1191,6 +1191,58 @@ public class ProxySourceEnumeratorTests
             Is.SupersetOf(new[] { "current.mov", "animated.mov" }));
     }
 
+    [Test]
+    public void EnumerateVideoSources_FollowsAVideoInputThatAClipLinksTo()
+    {
+        Scene scene = CreateScene("input-video.scene");
+        var holder = new SourceVideo();
+        holder.Source.Value = CreateVideoSource("input-video.mov");
+        var input = new SceneInput { Name = { Value = "Video" } };
+        input.PropertyNames.Add(nameof(SourceVideo.Source));
+        input.Holder.Value = holder;
+        scene.Inputs.Add(input);
+
+        var linked = new SourceVideo();
+        linked.Source.Expression = new ReferenceExpression<VideoSource?>(holder.Id.Value, nameof(SourceVideo.Source));
+        Element element = ElementWith(linked);
+        scene.Children.Add(element);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(FileNames(element), Is.EqualTo(new[] { "input-video.mov" }));
+            Assert.That(ProxySourceEnumerator.EnumerateFileSources(scene).Select(Path.GetFileName), Does.Contain("input-video.mov"));
+        });
+    }
+
+    [Test]
+    public void TheKeyframesOfAnInputAreReadAtSceneTime()
+    {
+        Scene scene = CreateScene("input-keyframes.scene");
+        var holder = new SourceVideo();
+        var animation = new KeyFrameAnimation<VideoSource?>();
+        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(5) }, Value = { Value = CreateVideoSource("at-5.mov") } });
+        animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(6) }, Value = { Value = CreateVideoSource("at-6.mov") } });
+        holder.Source.SetKeyFrameAnimation(animation);
+        var input = new SceneInput { Name = { Value = "Video" } };
+        input.PropertyNames.Add(nameof(SourceVideo.Source));
+        input.Holder.Value = holder;
+        scene.Inputs.Add(input);
+
+        var linked = new SourceVideo();
+        linked.Source.Expression = new ReferenceExpression<VideoSource?>(holder.Id.Value, nameof(SourceVideo.Source));
+        Element element = ElementWith(linked);
+        element.Start.Value = MediaTime.FromSeconds(5);
+        element.Length.Value = MediaTime.FromSeconds(3);
+        scene.Children.Add(element);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Missing(scene, MediaTime.FromSeconds(5)).Select(Path.GetFileName), Is.EqualTo(new[] { "at-5.mov" }));
+            Assert.That(Missing(scene, MediaTime.FromSeconds(7)).Select(Path.GetFileName), Is.EqualTo(new[] { "at-6.mov" }));
+            Assert.That(Files(element, new TimeRange(MediaTime.FromSeconds(2), MediaTime.Zero)), Is.EqualTo(new[] { "at-6.mov" }));
+        });
+    }
+
     private static IEnumerable<string> FileNames(Element element)
         => ProxySourceEnumerator.EnumerateVideoSources(element).Select(FileName);
 

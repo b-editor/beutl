@@ -147,7 +147,7 @@ public sealed class AgentHostSceneRoutingTests
                 "duplicate_elements", "roll_elements", "slide_elements",
                 "split_on_silence", "split_on_cuts", "find_gaps", "close_all_gaps", "save_object_template", "apply_object_template",
                 "import_subtitles", "list_subtitles", "export_subtitles",
-                "list_markers", "add_marker", "edit_marker", "remove_marker"
+                "list_markers", "add_marker", "edit_marker", "remove_marker", "compare_scene_with_media"
             ];
             foreach (string name in sceneTools)
             {

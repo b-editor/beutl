@@ -910,6 +910,9 @@
   <data name="RemoteControl_Status_Retrying" xml:space="preserve">
     <value>Beutl Web に接続できません。再試行しています…</value>
   </data>
+  <data name="RemoteControl_Status_Replaced" xml:space="preserve">
+    <value>別の Beutl がこのコンピューターの鍵を使っています。操作をオフにしてからオンにすると引き継げます。</value>
+  </data>
   <data name="RemoteControl_ThisComputer" xml:space="preserve">
     <value>このコンピューターの鍵: {0}</value>
   </data>
@@ -942,6 +945,9 @@
   </data>
   <data name="RemoteControl_Remove" xml:space="preserve">
     <value>解除</value>
+  </data>
+  <data name="RemoteControl_SaveFailed" xml:space="preserve">
+    <value>リモート操作の設定を保存できませんでした。Beutl フォルダーに書き込めるか確認してください。</value>
   </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>設定の同期</value>

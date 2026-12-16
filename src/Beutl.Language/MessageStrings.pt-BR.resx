@@ -424,6 +424,30 @@ Deseja reiniciar o aplicativo?</value>
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>A expressão está definida</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>Vinculado a "{0}" de "{1}"</value>
+  </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Vinculado à entrada da cena "{0}"</value>
+  </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Para adicionar uma entrada, pressione + e clique em uma propriedade, ou escolha "Vincular à entrada da cena" no menu de uma propriedade.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Selecione um elemento e clique nas propriedades para torná-las entradas. Pressione Esc para terminar.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Selecione um elemento e clique nas propriedades para conectar a "{0}". Pressione Esc para terminar.</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>Nenhuma propriedade está conectada a esta entrada.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>A entrada não pode ser excluída enquanto elementos bloqueados a usarem: {0}</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>A propriedade vinculada não está disponível nesta cena</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Há atualizações de pacotes disponíveis.</value>
   </data>

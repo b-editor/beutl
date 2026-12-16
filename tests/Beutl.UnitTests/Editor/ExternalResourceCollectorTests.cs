@@ -1,6 +1,8 @@
 ﻿using Beutl.Editor;
 using Beutl.Engine;
+using Beutl.Graphics;
 using Beutl.Media;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
@@ -354,6 +356,26 @@ public class ExternalResourceCollectorTests
         // Even if the current volume aliases the two names, relocate the reference so a
         // relative ../project URI remains valid when imported on a case-sensitive volume.
         Assert.That(collector.FileSources.Select(source => source.OriginalUri), Is.EqualTo(new[] { new Uri(asset) }));
+    }
+
+    [Test]
+    public void Collect_WithSceneInputHoldingAnExternalImage_CollectsTheImage()
+    {
+        string externalFile = Path.Combine(_externalDir, "input.png");
+        File.WriteAllText(externalFile, "dummy content");
+        var scene = new Scene(64, 64, "Scene") { Uri = new Uri(Path.Combine(_testProjectDir, "scene.scene")) };
+        var holder = new SourceImage();
+        var image = new ImageSource();
+        image.ReadFrom(new Uri(externalFile));
+        holder.Source.Value = image;
+        var input = new SceneInput { Name = { Value = "Image" } };
+        input.PropertyNames.Add(nameof(SourceImage.Source));
+        input.Holder.Value = holder;
+        scene.Inputs.Add(input);
+
+        ExternalResourceCollector collector = ExternalResourceCollector.Collect(scene, _testProjectDir);
+
+        Assert.That(collector.FileSources.Select(source => source.OriginalUri), Does.Contain(new Uri(externalFile)));
     }
 
     private class TestHierarchical : Hierarchical
