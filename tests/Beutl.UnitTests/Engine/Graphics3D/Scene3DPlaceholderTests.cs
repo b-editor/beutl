@@ -81,6 +81,15 @@ public sealed class Scene3DPlaceholderTests
         });
     }
 
+    [Test]
+    public void AVeryThinScene_DrawsThePlaceholder()
+    {
+        using Scene3D.Resource scene = CreateScene(new Rect(0, 0, 8192, 0.001f));
+        using var node = new Scene3DRenderNode(scene);
+
+        Assert.DoesNotThrow(() => Render(node, s_frameBounds, supports3D: false).Dispose());
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void Auxiliary_DrawsNothing(bool supports3D)

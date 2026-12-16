@@ -40,8 +40,9 @@ internal static class Scene3DPlaceholder
                 canvas.DrawRect(rect, fill);
             }
 
-            float stripeWidth = u / 40f;
-            float stripeSpacing = u / 20f;
+            // A long, thin scene would otherwise ask for a stripe every fraction of a pixel.
+            float stripeSpacing = MathF.Max(u / 20f, MathF.Max(width, height) / 200f);
+            float stripeWidth = stripeSpacing / 2f;
             using (var stripeBuilder = new SKPathBuilder())
             {
                 float spacing = stripeSpacing * MathF.Sqrt(2f);
@@ -83,7 +84,7 @@ internal static class Scene3DPlaceholder
                     StrokeWidth = lineWidth,
                     StrokeCap = SKStrokeCap.Butt,
                     StrokeJoin = SKStrokeJoin.Miter,
-                    Color = new SKColor(0, 0, 0, 128),
+                    Color = new SKColor(0, 0, 0, 204),
                 };
                 canvas.DrawPath(border, borderPaint);
 
@@ -136,7 +137,7 @@ internal static class Scene3DPlaceholder
             StrokeWidth = lineWidth * 2f,
             StrokeCap = SKStrokeCap.Round,
             StrokeJoin = SKStrokeJoin.Round,
-            Color = new SKColor(0, 0, 0, 128),
+            Color = new SKColor(0, 0, 0, 204),
         };
         canvas.DrawPath(cube, paint);
         paint.StrokeWidth = lineWidth;
