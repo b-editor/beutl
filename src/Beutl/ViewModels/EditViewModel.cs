@@ -214,6 +214,13 @@ public sealed partial class EditViewModel
         HistoryManager = new HistoryManager(sequenceGenerator);
         HistoryManager.Subscribe(observer)
             .DisposeWith(_disposables);
+        HistoryManager.StateChanged.Subscribe(_ =>
+        {
+            if (Dispatcher.UIThread.CheckAccess())
+                Player?.DropDeleted3DSelection();
+            else
+                Dispatcher.UIThread.Post(() => Player?.DropDeleted3DSelection());
+        }).DisposeWith(_disposables);
         WarnAboutEditsPendingAfterInput();
         Usage = new EditorUsageTracker(Scene, HistoryManager).DisposeWith(_disposables);
 
