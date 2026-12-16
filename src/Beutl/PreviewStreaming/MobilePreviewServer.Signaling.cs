@@ -110,8 +110,16 @@ internal sealed partial class MobilePreviewServer
                     {
                         if (!_stop.IsCancellationRequested)
                         {
-                            if (_encoderTask.IsCompleted) _encoderTask = Task.Run(EncodeFramesAsync);
-                            if (_audioTask.IsCompleted) _audioTask = Task.Run(EncodeAudioAsync);
+                            if (_videoEncoderNeedsRestart || _encoderTask.IsCompleted)
+                            {
+                                _videoEncoderNeedsRestart = false;
+                                _encoderTask = Task.Run(EncodeFramesAsync);
+                            }
+                            if (_audioEncoderNeedsRestart || _audioTask.IsCompleted)
+                            {
+                                _audioEncoderNeedsRestart = false;
+                                _audioTask = Task.Run(EncodeAudioAsync);
+                            }
                         }
                     }
                 }

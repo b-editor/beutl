@@ -102,18 +102,23 @@ internal sealed partial class MobilePreviewServer
                 encoder ??= new PreviewEncoder(0, 0, false, audio: true);
                 byte[] data = await encoder.EncodeAsync(packet, false, _stop.Token).ConfigureAwait(false);
                 lock (_gate)
+                {
                     if (_audioVersion != audioVersion || _latest is not { Playing: true } current
                         || current.PlaybackId != playbackId)
                         continue;
-                uint timestamp = (uint)nextSample;
-                nextSample += PreviewEncodingFormat.AudioPacketSamples;
-                if (data.Length != 0 && _transport is { } transport)
-                    transport.SendMedia(data, timestamp, video: false);
+                    uint timestamp = (uint)nextSample;
+                    nextSample += PreviewEncodingFormat.AudioPacketSamples;
+                    // The version and state check stays under the lock through submission, so a
+                    // quality change, pause or seek cannot slip an already-sampled packet out.
+                    if (data.Length != 0 && _transport is { } transport)
+                        transport.SendMedia(data, timestamp, video: false);
+                }
             }
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            lock (_gate) _audioEncoderNeedsRestart = true;
             Log.CreateLogger<MobilePreviewServer>().LogError(ex, "Could not encode preview audio.");
             OnEncodingFailed();
         }

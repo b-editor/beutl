@@ -276,6 +276,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     if (!disposed)
                     {
                         _server = server;
+                        _audioEpoch++;
                         server.SetBackground(ViewerId, _quality == RemotePreviewQuality.Background);
                         if (_playing) server.SetPlaybackClock(_playbackId, PositionLocked().ToSeconds());
                     }
@@ -602,7 +603,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     _lastAudioEpoch = audioEpoch;
                     server = _server;
                     scene = _scene;
-                    active = !_disposed && server is not null && _playing && _quality == RemotePreviewQuality.Full;
+                    active = !_disposed && server is not null && server.HasViewer
+                        && _playing && _quality == RemotePreviewQuality.Full;
                     _audioActive = active;
                     position = _playing ? PlayedLocked() : PositionLocked();
                     anchor = _anchor;

@@ -325,6 +325,56 @@ public sealed class RemotePlaybackTests
     }
 
     [AvaloniaTest]
+    public async Task Reopening_the_stream_during_playback_restarts_audio_at_the_playhead()
+    {
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-audio-reopen", 320, 180, duration: MediaTime.FromSeconds(10));
+        scene.Children.Add(CreateAudioElement(length: 10));
+        try
+        {
+            await using var harness = await Harness.StartAsync(_directory);
+            string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
+            await harness.OpenAsync(id);
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
+            var playback = harness.Service.Playbacks!.Active.Single();
+            var audio = new ConcurrentQueue<AudioFrameSnapshot>();
+            playback.AudioPublished += block => audio.Enqueue(block);
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
+            await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.Zero);
+            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count >= 3, TimeSpan.FromSeconds(10),
+                "The initial audio lookahead was published.");
+            var first = audio.First();
+            MediaTime ahead = audio.Max(block => block.StartTime);
+            int count = audio.Count;
+            var before = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.State,
+                new RemotePlaybackParams(id));
+
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Close, new RemotePlaybackParams(id));
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "second", PreviewTransportTests.Offer));
+            await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer
+                && signal.ConnectionId == "second");
+
+            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count > count, TimeSpan.FromSeconds(10),
+                "Audio restarts on the reopened stream.");
+            var resumed = audio.ElementAt(count);
+            Assert.Multiple(() =>
+            {
+                Assert.That(resumed.PlaybackId, Is.EqualTo(first.PlaybackId));
+                Assert.That(resumed.StartTime.ToSeconds(), Is.GreaterThanOrEqualTo(before.Position - 0.1),
+                    "the reopened stream starts audio at the current playhead");
+                Assert.That(resumed.StartTime, Is.LessThan(ahead),
+                    "the audio cursor was reset instead of resuming past the old lookahead");
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Playback_needs_the_project_loaded_and_ends_when_the_phone_leaves_it()
     {
         var (project, _, _) = await TestShell.OpenNewSceneAsync("remote-leave", 160, 90, duration: MediaTime.FromSeconds(5));

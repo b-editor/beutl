@@ -184,6 +184,7 @@ internal sealed partial class MobilePreviewServer
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            lock (_gate) _videoEncoderNeedsRestart = true;
             Log.CreateLogger<MobilePreviewServer>().LogError(ex, "Could not encode mobile preview.");
             OnEncodingFailed();
         }
