@@ -67,7 +67,7 @@ Use an API, `curl`, `wget`, or the search and fetch tools of your harness first.
 
 Open the pages you need and save single files; for many files use the site's API. Leave a CAPTCHA, a login, and a payment to the user.
 
-Stay within rate limits, send a User-Agent that names your tool, and do not download whole catalogs. Do not put the user's name, e-mail address, or project name into requests. Use an API key or a login only when the user has provided it for this purpose.
+Stay within rate limits, send a User-Agent that names your tool, and do not download whole catalogs. Do not put the user's name, e-mail address, or project name into requests. Use an API key or a login, including one the browser already has, only when the user has provided it for this purpose.
 
 ## 6. Record the source at once
 

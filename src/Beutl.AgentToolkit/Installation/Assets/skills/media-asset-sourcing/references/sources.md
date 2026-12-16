@@ -3,10 +3,10 @@
 Recipes were run in December 2026. APIs change: when an answer differs from this page, read the source's current documentation instead of guessing. The examples need a POSIX shell, `curl`, and `jq`; any other HTTP client works as well. URL-encode search words.
 
 ```bash
-get() { curl -fsSL --no-clobber --retry 2 -m 120 -A 'media-asset-sourcing/1.0' "$@"; }
+get() { curl -fsSL --retry 2 -m 120 -A 'media-asset-sourcing/1.0' "$@"; }
 ```
 
-`--no-clobber` keeps an existing file and saves the new one with a number added to its name, so look up which file was written.
+`-o` overwrites an existing file, so give each download a new name.
 
 These are sources that were tested, as examples and as a fallback. They are **not** a ranking, and they cover some subjects badly: the sources that work without a key are strong in archive, science, and amateur material. Search the web for places that fit the project first, and combine them with these.
 
@@ -88,7 +88,7 @@ yt-dlp --skip-download --print '%(title)s | %(uploader)s | %(license)s | %(webpa
 **Download only the needed part,** as H.264 and AAC in MP4, which opens nearly everywhere:
 
 ```bash
-yt-dlp --no-playlist -t mp4 --download-sections '*5-12' --write-info-json -P resources/video -o '%(id)s.%(ext)s' 'https://www.youtube.com/watch?v=-U5_GOl4Uhc'
+yt-dlp --no-playlist -t mp4 --download-sections '*5-12' --write-info-json -P resources/video -o '%(id)s_%(section_start)s-%(section_end)s.%(ext)s' 'https://www.youtube.com/watch?v=-U5_GOl4Uhc'
 ```
 
 - `-t mp4` prefers H.264 over a higher resolution in another codec. For 1440p or 2160p choose a format with `-F` and `-f`, and expect VP9 or AV1.
@@ -157,10 +157,10 @@ No key, everything CC0. It wants a User-Agent and asks that users are told where
 get 'https://api.polyhaven.com/assets?type=models&categories=furniture' | jq -r 'to_entries[] | [.key, .value.name, .value.polycount] | @tsv' | head -20
 mkdir -p ArmChair_01 && get 'https://api.polyhaven.com/files/ArmChair_01' |
   jq -r '.gltf["1k"].gltf | [.url, (.url | split("/") | last)], (.include | to_entries[] | [.value.url, .key]) | @tsv' |
-  while IFS="$(printf '\t')" read -r url file; do mkdir -p "ArmChair_01/$(dirname "$file")"; get -o "ArmChair_01/$file" "$url"; done
+  while IFS="$(printf '\t')" read -r url file; do mkdir -p "ArmChair_01/$(dirname "$file")"; get -o "ArmChair_01/$file" "$url" || { echo "FAILED: $file"; break; }; done
 ```
 
-`type` is `models`, `hdris`, or `textures`. A glTF model is several files: keep the `include` paths, or the model has no geometry or textures. HDRIs are at `.hdri["2k"].hdr.url`. 1k or 2k is enough for most shots.
+`type` is `models`, `hdris`, or `textures`. A glTF model is several files: keep the `include` paths, or the model has no geometry or textures. After `FAILED`, run the whole command again. HDRIs are at `.hdri["2k"].hdr.url`. 1k or 2k is enough for most shots.
 
 ## ambientCG: textures
 
