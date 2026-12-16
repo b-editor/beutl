@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Avalonia.Headless.NUnit;
 using Beutl.Agents;
+using Beutl.Editor.Models;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -158,6 +159,111 @@ public sealed class RemotePlaybackTests
                 Assert.That(full, Is.GreaterThan(background * 2), "full quality renders at the stream's full rate");
                 Assert.That(change.IsPlaying, Is.True);
             });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_plays_audio_for_its_own_playhead_and_resets_it_on_seek_and_pause()
+    {
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-audio", 320, 180, duration: MediaTime.FromSeconds(10));
+        scene.Children.Add(CreateAudioElement(length: 10));
+        try
+        {
+            await using var harness = await Harness.StartAsync(_directory);
+            string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
+            await harness.OpenAsync(id);
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
+            var playback = harness.Service.Playbacks!.Active.Single();
+            var audio = new ConcurrentQueue<AudioFrameSnapshot>();
+            playback.AudioPublished += block => audio.Enqueue(block);
+
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek,
+                new RemotePlaybackSeekParams(id, 1.0));
+            await Task.Delay(150);
+            Assert.That(audio, Is.Empty, "a paused playback publishes no audio");
+
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
+            await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.FromSeconds(1));
+            var first = audio.First(block => block.StartTime == MediaTime.FromSeconds(1));
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.PlaybackId, Is.GreaterThan(0));
+                Assert.That(first.SampleCount, Is.GreaterThan(0));
+                Assert.That(first.Interleaved.Any(sample => Math.Abs(sample) > 0.1f), Is.True,
+                    "the scene's sound is in the phone's audio");
+            });
+
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek,
+                new RemotePlaybackSeekParams(id, 5.0));
+            await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.FromSeconds(5));
+            var second = audio.First(block => block.StartTime == MediaTime.FromSeconds(5));
+            Assert.That(second.PlaybackId, Is.GreaterThan(first.PlaybackId),
+                "a seek starts a new playback id");
+
+            var paused = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Pause,
+                new RemotePlaybackParams(id));
+            await Task.Delay(100);
+            int count = audio.Count;
+            await Task.Delay(300);
+            Assert.That(audio.Count, Is.EqualTo(count), "a paused playback publishes no more audio");
+
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
+            await WaitForAudioAsync(audio, block => block.PlaybackId > second.PlaybackId);
+            var resumed = audio.First(block => block.PlaybackId > second.PlaybackId);
+            Assert.Multiple(() =>
+            {
+                Assert.That(resumed.StartTime.ToSeconds(), Is.EqualTo(paused.Position).Within(1e-4),
+                    "playing again starts audio from the paused playhead");
+                Assert.That(resumed.Interleaved.Any(sample => Math.Abs(sample) > 0.1f), Is.True);
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Background_quality_skips_audio_and_full_quality_resumes_it()
+    {
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-audio-background", 320, 180, duration: MediaTime.FromSeconds(10));
+        scene.Children.Add(CreateAudioElement(length: 10));
+        try
+        {
+            await using var harness = await Harness.StartAsync(_directory);
+            string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
+            await harness.OpenAsync(id);
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
+            var playback = harness.Service.Playbacks!.Active.Single();
+            var audio = new ConcurrentQueue<AudioFrameSnapshot>();
+            playback.AudioPublished += block => audio.Enqueue(block);
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
+            await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.Zero);
+
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Background));
+            await harness.WaitForChangeAsync(state => state.Quality == RemotePreviewQuality.Background);
+            await Task.Delay(150);
+            int count = audio.Count;
+            await Task.Delay(600);
+            Assert.That(audio.Count, Is.EqualTo(count), "the background stream publishes no audio");
+
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
+                new RemotePreviewQualityParams(id, RemotePreviewQuality.Full));
+            await harness.WaitForChangeAsync(state => state.Quality == RemotePreviewQuality.Full);
+            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count > count, TimeSpan.FromSeconds(10),
+                "audio resumes after returning to full quality");
+            var resumed = audio.ElementAt(count);
+            Assert.That(resumed.StartTime, Is.GreaterThan(MediaTime.Zero),
+                "the resumed audio starts at the current playhead, not from the beginning");
         }
         finally
         {
@@ -393,6 +499,17 @@ public sealed class RemotePlaybackTests
         return element;
     }
 
+    private static Element CreateAudioElement(double start = 0, double length = 5)
+    {
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(start) },
+            Length = { Value = MediaTime.FromSeconds(length) }
+        };
+        element.AddObject(new StepAudioSound());
+        return element;
+    }
+
     private static async Task<int> CountFramesAsync(Func<int> read)
     {
         // Settle into the new rate first.
@@ -405,6 +522,10 @@ public sealed class RemotePlaybackTests
     private static Task WaitForFrameAsync(ConcurrentQueue<(MediaTime Time, int Width, int Height)> frames,
         Func<(MediaTime Time, int Width, int Height), bool> match)
         => HeadlessTestHelpers.WaitUntilAsync(() => frames.Any(match), TimeSpan.FromSeconds(10), "The frame was not streamed.");
+
+    private static Task WaitForAudioAsync(ConcurrentQueue<AudioFrameSnapshot> audio,
+        Func<AudioFrameSnapshot, bool> match)
+        => HeadlessTestHelpers.WaitUntilAsync(() => audio.Any(match), TimeSpan.FromSeconds(10), "Audio was not published.");
 
     private static async Task<int> CodeOfAsync(Task task)
     {

@@ -441,7 +441,9 @@ project that is not loaded is refused with `-32017`.
   candidates with `preview/candidate`. The host uses the ICE servers the offer lists: on the same network none are
   needed, and STUN finds most other paths (TURN credentials for the phone are b-editor/beutl-web#403). With `relayOnly` the host keeps to the relayed settings, as it does for a
   TURN viewer of the Mobile Preview tab. Frames are rendered only while a stream is open; the phone's stream carries
-  no audio yet (#5546). `preview/close` ends the stream and keeps the playhead.
+  its video and, while `full`, the scene's audio composed for the phone's own playhead. Pausing, seeking and playing
+  again start the audio at the phone's playhead instead of the desktop's; `background` carries video only.
+  `preview/close` ends the stream and keeps the playhead.
 - **Quality:** `preview/setQuality` with `background` while the picture is only a blurred backdrop, such as behind
   the agent screen: 4 frames a second, at most 640 pixels on the longer side, 250 kbps (VP8) or 400 kbps (VP9 HDR).
   `full` while the preview is shown: 30 frames a second up to 1920 pixels at 8 or 12 Mbps on a direct path, and 15

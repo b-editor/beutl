@@ -12,6 +12,7 @@ internal sealed partial class MobilePreviewServer
 {
     private readonly List<AudioFrameSnapshot> _audio = [];
     private Task _audioTask = Task.CompletedTask;
+    private bool _audioReset;
 
     internal void PublishAudio(AudioFrameSnapshot audio)
     {
@@ -30,7 +31,19 @@ internal sealed partial class MobilePreviewServer
         lock (_gate)
         {
             _audio.Clear();
+            _audioReset = true;
             if (_latest is { } frame) _latest = frame with { Playing = false };
+        }
+    }
+
+    // Drops the blocks of the current playback, so the next sample starts at the new playhead.
+    internal void ClearAudio()
+    {
+        lock (_gate)
+        {
+            if (_stop.IsCancellationRequested) return;
+            _audio.Clear();
+            _audioReset = true;
         }
     }
 
@@ -52,6 +65,11 @@ internal sealed partial class MobilePreviewServer
                 lock (_gate)
                 {
                     if (_peers.Count == 0 || _latest is not { } frame) { nextSample = 0; continue; }
+                    if (_audioReset)
+                    {
+                        nextSample = 0;
+                        _audioReset = false;
+                    }
                     playbackId = frame.PlaybackId;
                     sampled = SampleCurrentAudio(_audio, frame, clock, ref nextSample, MemoryMarshal.Cast<byte, float>(packet.AsSpan()));
                 }
