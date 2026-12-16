@@ -200,6 +200,24 @@
   <data name="EditProperty" xml:space="preserve">
     <value>속성 편집</value>
   </data>
+  <data name="CreateSceneInput" xml:space="preserve">
+    <value>장면 입력 만들기</value>
+  </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>장면 입력에 연결</value>
+  </data>
+  <data name="UnlinkSceneInput" xml:space="preserve">
+    <value>장면 입력 연결 해제</value>
+  </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>장면 입력 이름 바꾸기</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>장면 입력 삭제</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>장면 입력 이동</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>템플릿 적용</value>
   </data>

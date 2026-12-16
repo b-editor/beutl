@@ -15,11 +15,21 @@ internal static class TargetObjectSearchHelper
         if (scene == null) return [];
 
         var searcher = new ObjectSearcher(scene, obj =>
-            obj is T && obj is not IPresenter<T>);
+            obj is T && obj is not IPresenter<T> && !IsInsideSceneInput(obj));
 
         return searcher.SearchAll()
             .Cast<T>()
             .Select(x => new TargetObjectInfo(CoreObjectHelper.GetDisplayName(x), x))
             .ToList();
+    }
+
+    private static bool IsInsideSceneInput(object obj)
+    {
+        for (IHierarchical? current = obj as IHierarchical; current is not null; current = current.HierarchicalParent)
+        {
+            if (current is SceneInput) return true;
+        }
+
+        return false;
     }
 }

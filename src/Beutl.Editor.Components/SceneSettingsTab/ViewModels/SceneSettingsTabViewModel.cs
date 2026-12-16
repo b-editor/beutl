@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -10,9 +11,10 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 
-public sealed class SceneSettingsTabViewModel : IToolContext
+public sealed class SceneSettingsTabViewModel : IToolContext, IPropertyLinkSelectionHost
 {
     private readonly CompositeDisposable _disposable = [];
+    private readonly IPropertyLinkSelection? _linkSelection;
     private IEditorContext _editorContext;
     private Scene _scene;
     private ITimelineOptionsProvider _optionsProvider;
@@ -22,6 +24,7 @@ public sealed class SceneSettingsTabViewModel : IToolContext
         _editorContext = editorContext;
         _scene = editorContext.GetService<Scene>()!;
         _optionsProvider = editorContext.GetService<ITimelineOptionsProvider>()!;
+        _linkSelection = editorContext.GetService<IPropertyLinkSelection>();
         IObservable<Media.PixelSize> frameSize = _scene.FrameSize.GetObservable();
         Width = frameSize.Select(v => v.Width)
             .ToReactiveProperty()
@@ -81,6 +84,8 @@ public sealed class SceneSettingsTabViewModel : IToolContext
         Revert = new ReactiveCommand()
             .WithSubscribe(RevertInputs)
             .DisposeWith(_disposable);
+
+        Inputs = new SceneInputListViewModel(editorContext, _scene);
     }
 
     private async Task ApplyAsync()
@@ -205,7 +210,11 @@ public sealed class SceneSettingsTabViewModel : IToolContext
 
     public ReadOnlyReactivePropertySlim<bool> CanApply { get; }
 
+    internal SceneInputListViewModel Inputs { get; }
+
     public ToolTabExtension Extension => SceneSettingsTabExtension.Instance;
+
+    IPropertyLinkSelection? IPropertyLinkSelectionHost.LinkSelection => _linkSelection;
 
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
 
@@ -236,6 +245,7 @@ public sealed class SceneSettingsTabViewModel : IToolContext
 
     public void Dispose()
     {
+        Inputs.Dispose();
         _disposable.Dispose();
         _editorContext = null!;
         _scene = null!;

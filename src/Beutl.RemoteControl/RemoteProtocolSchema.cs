@@ -69,6 +69,7 @@ public static class RemoteProtocolSchema
         typeof(RemoteThreadSent),
         typeof(RemotePermissionResponseParams),
         typeof(RemoteQuestionAnswerParams),
+        typeof(RemoteSurfaceResponseParams),
         typeof(RemotePlaybackResolution),
         typeof(RemotePreviewQuality),
         typeof(RemotePreviewSignalType),

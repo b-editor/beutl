@@ -424,6 +424,30 @@ Czy chcesz uruchomić aplikację ponownie?</value>
   <data name="ExpressionIsSet" xml:space="preserve">
     <value>Ustawiono wyrażenie</value>
   </data>
+  <data name="LinkedToProperty" xml:space="preserve">
+    <value>Połączono z „{0}” elementu „{1}”</value>
+  </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Połączono z wejściem sceny „{0}”</value>
+  </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Aby dodać wejście, naciśnij + i kliknij właściwość albo wybierz „Połącz z wejściem sceny” w menu właściwości.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Wybierz element i kliknij właściwości, które mają stać się wejściami. Naciśnij Esc, aby zakończyć.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Wybierz element i kliknij właściwości, które chcesz połączyć z „{0}”. Naciśnij Esc, aby zakończyć.</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>Żadna właściwość nie jest połączona z tym wejściem.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>Nie można usunąć wejścia, dopóki używają go zablokowane elementy: {0}</value>
+  </data>
+  <data name="LinkedPropertyNotInScene" xml:space="preserve">
+    <value>Połączona właściwość nie jest dostępna w tej scenie</value>
+  </data>
   <data name="PackageUpdatesAvailable" xml:space="preserve">
     <value>Dostępne są aktualizacje pakietów.</value>
   </data>

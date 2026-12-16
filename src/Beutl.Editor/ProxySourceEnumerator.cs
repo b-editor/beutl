@@ -69,7 +69,7 @@ public static partial class ProxySourceEnumerator
             skipDisabledElements,
             renderTarget,
             localRange,
-            sceneWindow).Select(use => use.Source);
+            sceneWindow ?? localRange?.AddStart(element.Start.Value)).Select(use => use.Source);
     }
 
     /// <summary>

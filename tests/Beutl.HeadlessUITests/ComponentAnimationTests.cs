@@ -714,7 +714,7 @@ public class ComponentAnimationTests
             var (vm, control) = PropertyEditorTestHost.CreateControl(new AnimatablePropertyAdapter<Vector3>(owner.Value, owner));
             using (vm)
             {
-                vm.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
+                vm.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History, new Element()));
                 var window = new Window
                 {
                     Width = width,

@@ -375,6 +375,14 @@ public partial class EditViewModel
 
         if (operation is ICollectionChangeOperation collectionOp)
         {
+            if (IsInputListChange(collectionOp)
+                || FindSceneInputFromObject(collectionOp.Object) is not null
+                || collectionOp.Items.Any(item => item is CoreObject coreObj && FindSceneInputFromObject(coreObj) is not null))
+            {
+                yield return InputRange();
+                yield break;
+            }
+
             Element? element = FindElementFromObject(collectionOp.Object);
             if (element != null)
             {
@@ -390,10 +398,29 @@ public partial class EditViewModel
         }
     }
 
+    // An input can change every element, also one past the end of the scene.
+    private TimeRange InputRange()
+        => Scene.Children.Aggregate(
+            new TimeRange(Scene.Start.Value, Scene.Duration.Value), (range, element) => range.Union(element.Range));
+
+    private static bool IsInputListChange(ICollectionChangeOperation operation)
+        => operation.Object is Scene
+           && PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath) == nameof(Scene.Inputs);
+
+    private static SceneInput? FindSceneInputFromObject(object obj)
+        => (obj as IHierarchical)?.EnumerateAncestors<SceneInput>().FirstOrDefault();
+
     private TimeRange? GetAffectedTimeRangeFromUpdateOperation(IUpdatePropertyValueOperation updateOp)
     {
         CoreObject obj = updateOp.Object;
         string propertyPath = updateOp.PropertyPath;
+
+        if (obj is SceneInput input)
+        {
+            return PropertyPathHelper.GetPropertyNameFromPath(propertyPath) == nameof(CoreObject.Name)
+                ? null
+                : InputRange();
+        }
 
         if (obj is Element element)
         {
@@ -445,6 +472,11 @@ public partial class EditViewModel
         if (parentElement != null)
         {
             return parentElement.Range;
+        }
+
+        if (FindSceneInputFromObject(obj) is not null)
+        {
+            return InputRange();
         }
 
         return null;

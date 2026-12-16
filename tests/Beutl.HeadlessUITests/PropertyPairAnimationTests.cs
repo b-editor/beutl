@@ -14,6 +14,7 @@ using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
@@ -120,6 +121,35 @@ public sealed class PropertyPairAnimationTests
             Assert.That(shape.Height.GetKeyFrameAnimation(), Is.Null);
             Assert.That(pair.Animation, Is.Null);
         });
+    }
+
+    // The keyframes that stay below a link can differ, since each of the two was linked on its own.
+    [AvaloniaTest]
+    public async Task Links_of_both_to_another_pair_join_them_over_keyframes_that_differ()
+    {
+        (EditViewModel editor, RectShape shape, Element element) = await CreateAsync(animated: false);
+        shape.Width.SetKeyFrameAnimation(Keys((0, 100), (2, 200)));
+        shape.Height.SetKeyFrameAnimation(Keys((0, 50)));
+        var other = new RectShape();
+        element.AddObject(other);
+        editor.HistoryManager.Commit();
+        PropertyPair pair = PropertyPair.Find(shape.Width)!;
+        HeadlessTestHelpers.Settle();
+        Assert.That(pair.IsSeparated.Value, Is.True);
+
+        shape.Width.Expression = new ReferenceExpression<float>(other.Id.Value, nameof(RectShape.Width));
+        shape.Height.Expression = new ReferenceExpression<float>(other.Id.Value, nameof(RectShape.Height));
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(pair.IsSeparated.Value, Is.False);
+            Assert.That(pair.Animation, Is.Null);
+        });
+
+        shape.Width.Expression = null;
+        shape.Height.Expression = null;
+        HeadlessTestHelpers.Settle();
+        Assert.That(pair.IsSeparated.Value, Is.True);
     }
 
     [AvaloniaTest]

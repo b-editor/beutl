@@ -346,11 +346,10 @@ public sealed partial class BrushEditor : UserControl
 
     private void OnColorChanged(object? sender, (Color2 OldValue, Color2 NewValue) e)
     {
-        if (DataContext is not BrushEditorViewModel { IsElementEditable: true } viewModel) return;
-        if (viewModel.Value.Value is not SolidColorBrush solid) return;
-        if (viewModel.IsDisposed) return;
+        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
+        if (viewModel.FindEditedColor() is not { } color) return;
 
-        _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => solid.Color.Value = e.NewValue.ToBtlColor());
+        _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => color.Value = e.NewValue.ToBtlColor());
         viewModel.InvalidateFrameCache();
     }
 

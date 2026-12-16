@@ -1,0 +1,81 @@
+<UserControl x:Class="Beutl.Editor.Components.SceneSettingsTab.Views.SceneInputItemView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:pe="using:Beutl.Controls.PropertyEditors"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:viewModel="using:Beutl.Editor.Components.SceneSettingsTab.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="viewModel:SceneInputItemViewModel">
+    <UserControl.Styles>
+        <!--  A person names the inputs, so a name can be longer than a narrow row, which puts the keyframe buttons over
+              the end of the name.  -->
+        <Style Selector=":is(pe|PropertyEditor):compact /template/ TextBlock#PART_HeaderTextBlock">
+            <Setter Property="Margin" Value="4,0,48,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector=":is(pe|PropertyEditor):compact[KeyFrameCount=0] /template/ TextBlock#PART_HeaderTextBlock">
+            <Setter Property="Margin" Value="4,0,0,0" />
+        </Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="Auto,*">
+        <Border x:Name="dragBorder"
+                Padding="{DynamicResource ToolTabBarIconButtonPadding}"
+                VerticalAlignment="Center"
+                Background="Transparent"
+                CornerRadius="{DynamicResource ControlCornerRadius}"
+                Cursor="SizeNorthSouth">
+            <Border.Styles>
+                <Style Selector="Border:pointerover">
+                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                </Style>
+            </Border.Styles>
+            <icons:FluentIcon VerticalAlignment="Center"
+                              FontSize="16"
+                              Icon="ReOrderDotsVertical" />
+        </Border>
+
+        <Panel x:Name="editorHost" Grid.Column="1" />
+
+        <Grid x:Name="fallbackHost"
+              Grid.Column="1"
+              Margin="8,0,4,0"
+              ColumnDefinitions="*,Auto"
+              IsVisible="False">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="fallbackNameText"
+                           Text="{Binding Name}"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="fallbackMessageText"
+                           FontSize="11"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Text="{Binding FallbackMessage}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+            <Button x:Name="fallbackMenuButton"
+                    Grid.Column="1"
+                    Width="24"
+                    Height="24"
+                    Padding="0"
+                    VerticalAlignment="Center"
+                    Theme="{StaticResource TransparentButton}">
+                <Button.Flyout>
+                    <ui:FAMenuFlyout>
+                        <ui:FAMenuFlyoutItem x:Name="fallbackRenameItem"
+                                             Click="FallbackRename_Click"
+                                             Text="{x:Static lang:Strings.Rename}" />
+                        <ui:FAMenuFlyoutItem x:Name="fallbackDeleteItem"
+                                             Click="FallbackDelete_Click"
+                                             Text="{x:Static lang:Strings.Delete}">
+                            <ui:FAMenuFlyoutItem.IconSource>
+                                <icons:FluentIconSource Icon="Delete" />
+                            </ui:FAMenuFlyoutItem.IconSource>
+                        </ui:FAMenuFlyoutItem>
+                    </ui:FAMenuFlyout>
+                </Button.Flyout>
+                <icons:FluentIcon FontSize="16" Icon="MoreVertical" />
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>

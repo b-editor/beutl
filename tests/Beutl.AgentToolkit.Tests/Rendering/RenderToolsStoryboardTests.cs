@@ -756,6 +756,7 @@ public sealed class RenderToolsStoryboardTests
     [TestCase("export_video")]
     [TestCase("render_storyboard")]
     [TestCase("measure_frame_differences")]
+    [TestCase("compare_scene_with_media")]
     public async Task Every_render_scale_tool_rejects_over_limit_extent_before_rendering(string toolName)
     {
         string workspace = TestWorkspace.CreateDirectory();
@@ -801,6 +802,14 @@ public sealed class RenderToolsStoryboardTests
                     timeSeconds: [0, 0.5],
                     renderScale: 9,
                     cancellationToken: CancellationToken.None)).Error;
+                break;
+            case "compare_scene_with_media":
+                error = ToolResultReader.Read<CompareSceneWithMediaResponse>(
+                    await tools.CompareSceneWithMedia(
+                        Path.Combine(workspace, "reference.testcuts"),
+                        timeSeconds: [0],
+                        renderScale: 9,
+                        cancellationToken: CancellationToken.None)).Error;
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(toolName), toolName, null);
@@ -850,6 +859,10 @@ public sealed class RenderToolsStoryboardTests
             Path.Combine(workspace, "busy-export.unknown"),
             background: true,
             cancellationToken: CancellationToken.None);
+        ToolResult<CompareSceneWithMediaResponse> comparison = ToolResultReader.Read<CompareSceneWithMediaResponse>(
+            await tools.CompareSceneWithMedia(
+                Path.Combine(workspace, "busy-reference.testcuts"),
+                cancellationToken: CancellationToken.None));
 
         Assert.Multiple(() =>
         {
@@ -857,7 +870,8 @@ public sealed class RenderToolsStoryboardTests
             AssertWorkspaceBusy(storyboard);
             AssertWorkspaceBusy(motion);
             AssertWorkspaceBusy(export);
-            Assert.That(outputOperations.AcquireAttempts, Is.EqualTo(4));
+            AssertWorkspaceBusy(comparison);
+            Assert.That(outputOperations.AcquireAttempts, Is.EqualTo(5));
             Assert.That(Directory.GetFiles(workspace, "*", SearchOption.AllDirectories), Is.Empty);
         });
     }

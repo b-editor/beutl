@@ -73,6 +73,71 @@ public sealed class RemoteDeviceStoreTests
     }
 
     [Test]
+    public void ApprovedPhonesBelongToTheSignedInAccount()
+    {
+        var store = new RemoteDeviceStore(_directory);
+        using var phone = RemoteIdentity.Create();
+        store.SetAccount("alice");
+        store.SetAllowControl(true);
+        store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "Phone", "iOS", DateTimeOffset.UnixEpoch));
+
+        var same = new RemoteDeviceStore(_directory);
+        same.SetAccount("alice");
+        Assert.That(same.IsTrusted(phone.PublicKey), Is.True);
+
+        // Signing out keeps the account's phones; signing in as another account forgets them.
+        same.SetAccount(null);
+        Assert.That(same.IsTrusted(phone.PublicKey), Is.True);
+        same.SetAccount("bob");
+        Assert.That(same.Devices, Is.Empty);
+        Assert.That(same.IsTrusted(phone.PublicKey), Is.False);
+        Assert.That(same.AllowControl, Is.True);
+        same.SetAccount("alice");
+        Assert.That(same.Devices, Is.Empty, "the earlier account's approvals were forgotten on the change");
+        var restored = new RemoteDeviceStore(_directory);
+        restored.SetAccount("bob");
+        Assert.That(restored.Devices, Is.Empty);
+    }
+
+    [Test]
+    public void AFailedAccountSwitchDoesNotReenterFromChanged()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Ignore("Directory write permissions differ on Windows.");
+        var store = new RemoteDeviceStore(_directory);
+        using var phone = RemoteIdentity.Create();
+        store.SetAccount("alice");
+        store.SetAllowControl(true);
+        store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "Phone", "iOS", DateTimeOffset.UnixEpoch));
+
+        UnixFileMode mode = File.GetUnixFileMode(_directory);
+        File.SetUnixFileMode(_directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            int changes = 0;
+            bool reentered = false;
+            store.Changed += (_, _) =>
+            {
+                changes++;
+                if (!reentered)
+                {
+                    reentered = true;
+                    // The service updates on Changed and calls SetAccount for the same account again.
+                    store.SetAccount("bob");
+                }
+            };
+            Assert.That(() => store.SetAccount("bob"),
+                Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+            Assert.That(changes, Is.EqualTo(1));
+            Assert.That(store.Devices, Is.Empty, "the new account's in-memory list is clear even when the write failed");
+            Assert.That(() => store.SetAccount("bob"), Throws.Nothing, "the failed account is remembered in memory");
+        }
+        finally
+        {
+            File.SetUnixFileMode(_directory, mode);
+        }
+    }
+
+    [Test]
     public void ADamagedFileApprovesNobody()
     {
         Directory.CreateDirectory(_directory);

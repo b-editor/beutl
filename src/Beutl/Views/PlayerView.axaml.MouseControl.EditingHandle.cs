@@ -1,6 +1,7 @@
 ﻿using Avalonia.Input;
 using Beutl.Animation;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
 using Beutl.ViewModels;
@@ -23,6 +24,7 @@ public partial class PlayerView
         private Action<BtlPoint>? _moveUnbound;
         private KeyFrameState<BtlPoint>? _keyFrames;
         private (BtlPoint Previous, BtlPoint Next) _keyFrameStart;
+        private IProperty<BtlPoint>? _editedProperty;
         private BtlPoint _valueStart;
         private BtlPoint _appliedDelta;
 
@@ -47,9 +49,14 @@ public partial class PlayerView
 
             if (handle.Property is { } property)
             {
-                _keyFrames = FindKeyFramePair(property, clock, model.EditViewModel.Scene);
-                _valueStart = property.Value;
-                _keyFrameStart = KeyFrameDeltaHelper.CaptureStartValues(_keyFrames?.Previous, _keyFrames?.Next, _valueStart);
+                _editedProperty = PropertyLinks.FindEdited(property) as IProperty<BtlPoint>;
+                if (_editedProperty is { } edited)
+                {
+                    _keyFrames = FindKeyFramePair(edited, clock, model.EditViewModel.Scene);
+                    _valueStart = edited.Value;
+                    _keyFrameStart = KeyFrameDeltaHelper.CaptureStartValues(
+                        _keyFrames?.Previous, _keyFrames?.Next, _valueStart);
+                }
             }
             else
             {
@@ -93,12 +100,14 @@ public partial class PlayerView
         // keyframes when it is animated.
         private void Move(BtlPoint position)
         {
-            if (handle.Property is not { } property)
+            if (handle.Property is null)
             {
                 _moveUnbound?.Invoke(position);
                 return;
             }
 
+            if (_editedProperty is not { } property) return;
+            if (view.RefusesEdit(property.GetOwnerObject() as IHierarchical)) return;
             BtlPoint delta = position - handle.Position;
             if (_keyFrames?.Components is { } components)
             {
@@ -131,6 +140,7 @@ public partial class PlayerView
             _pointer = null;
             _drag = null;
             _moveUnbound = null;
+            _editedProperty = null;
             if (pointer is not null && ReferenceEquals(pointer.Captured, view.framePanel))
                 pointer.Capture(null);
         }

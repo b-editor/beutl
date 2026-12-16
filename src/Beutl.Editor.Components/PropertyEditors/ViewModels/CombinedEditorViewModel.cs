@@ -66,11 +66,13 @@ public sealed class CombinedEditorViewModel<T, TTuple> : VectorEditorViewModel<T
 
     internal override IObservable<IReadOnlyList<IPropertyAdapter>?> SeparatedProperties => _separatedProperties;
 
-    // Each property has a name of its own, so its row needs none above it, and its menu joins the two again. In a node
-    // each has an input port of its own and stays apart.
-    internal override bool ShowsSeparatedHeader => false;
+    internal override bool CanLinkToSceneInput() => !_adapter.IsSeparated.Value && base.CanLinkToSceneInput();
 
-    internal override bool UnseparatesFromNestedEditors => !_adapter.IsInNode.Value;
+    // Each property has a name of its own, so its row needs none above it, unless the host named the two together, and its
+    // menu joins the two again. In a node each has an input port of its own and stays apart.
+    internal override bool ShowsSeparatedHeader => RowName is not null;
+
+    internal override bool UnseparatesFromNestedEditors => !ShowsSeparatedHeader && !_adapter.IsInNode.Value;
 
     internal override string? ExpressionError
         => _adapter.Components.Select(component => component.ExpressionError).FirstOrDefault(error => error != null);
@@ -229,7 +231,7 @@ public sealed class CombinedEditorViewModel<T, TTuple> : VectorEditorViewModel<T
 
 // The properties as the one value of the row, which is PropertyPair unless the row is in a node.
 internal sealed class CombinedPropertyAdapter<T, TTuple>
-    : IPropertyAdapter<TTuple>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter, IDisposable
+    : IPropertyAdapter<TTuple>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter, IJoinedPropertyAdapter, IDisposable
     where T : struct, INumber<T>
     where TTuple : struct
 {
@@ -293,6 +295,16 @@ internal sealed class CombinedPropertyAdapter<T, TTuple>
     public bool HasExpression => Expression != null;
 
     public IObservable<IExpression?> ObserveExpression => PropertyPair.NullWhile(_isSeparated, Pair.ObserveExpression);
+
+    public IObservable<bool> ObserveIsLinked
+        => _isSeparated
+            .Select(separated => separated
+                ? Observable.Return(false)
+                : Properties
+                    .Select(property => ((IExpressionPropertyAdapter)property).ObserveExpression
+                        .Select(_ => PropertyLinks.IsLinked(property.GetEngineProperty())))
+                    .CombineLatest(links => links.All(linked => linked)))
+            .Switch();
 
     Attribute[] IPropertyAdapter.GetAttributes() => _first.GetAttributes();
 

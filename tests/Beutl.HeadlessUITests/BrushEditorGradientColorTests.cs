@@ -12,9 +12,11 @@ using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
 using Beutl.Threading;
@@ -132,6 +134,45 @@ public sealed class BrushEditorGradientColorTests
 
         Assert.That(viewModel.SwatchBrush.Value, Is.SameAs(viewModel.AvaloniaBrush.Value));
         Assert.That(viewModel.DisplayStops.Value, Is.Null);
+    }
+
+    [AvaloniaTest]
+    public void The_swatch_edits_and_shows_the_color_that_the_brushs_color_follows()
+    {
+        var own = new SolidColorBrush(Colors.Black);
+        var followed = new SolidColorBrush(Colors.White);
+        var shape = new RectShape { Fill = { Value = own } };
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
+        element.AddObject(shape);
+        var followedElement = new Element { Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 1 } };
+        followedElement.AddObject(new RectShape { Fill = { Value = followed } });
+        var scene = new Scene { Children = { element, followedElement } };
+        _ = new BeutlApplication { Projects = { new Project { Items = { scene } } } };
+        own.Color.Expression = new ReferenceExpression<Color>(followed.Id.Value, nameof(SolidColorBrush.Color));
+        using var history = new HistoryScope(scene);
+        using var viewModel = new BrushEditorViewModel(
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+        viewModel.Accept(ServiceVisitor.For(history.History, element));
+        SettleEngineChange();
+        var swatch = (Avalonia.Media.SolidColorBrush)viewModel.SwatchBrush.Value!;
+        Assert.That(swatch.Color, Is.EqualTo(AvaColors.White));
+
+        viewModel.SetColor(Colors.White, Colors.Red);
+        SettleEngineChange();
+        Assert.Multiple(() =>
+        {
+            Assert.That(followed.Color.Value, Is.EqualTo(Colors.Red));
+            Assert.That(own.Color.Value, Is.EqualTo(Colors.Black));
+            Assert.That(swatch.Color, Is.EqualTo(AvaColors.Red));
+        });
+
+        history.History.Undo();
+        SettleEngineChange();
+        Assert.That(swatch.Color, Is.EqualTo(AvaColors.White));
+
+        followedElement.IsLocked.Value = true;
+        viewModel.SetColor(Colors.White, Colors.Red);
+        Assert.That(followed.Color.Value, Is.EqualTo(Colors.White), "A locked element takes no edit through a link.");
     }
 
     [AvaloniaTest]

@@ -200,6 +200,24 @@
   <data name="EditProperty" xml:space="preserve">
     <value>Modifier une propriété</value>
   </data>
+  <data name="CreateSceneInput" xml:space="preserve">
+    <value>Créer une entrée de la scène</value>
+  </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Lier à une entrée de la scène</value>
+  </data>
+  <data name="UnlinkSceneInput" xml:space="preserve">
+    <value>Dissocier de l'entrée de la scène</value>
+  </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>Renommer l'entrée de la scène</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>Supprimer l'entrée de la scène</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>Déplacer l'entrée de la scène</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Appliquer un modèle</value>
   </data>

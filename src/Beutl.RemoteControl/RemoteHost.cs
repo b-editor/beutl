@@ -47,6 +47,7 @@ public sealed class RemoteHost : IAsyncDisposable
     private readonly RemoteIdentity _identity;
     private readonly RemoteHostOptions _options;
     private readonly List<RemoteSession> _sessions = [];
+    private readonly HashSet<RemotePublicKey> _revoked = [];
     private bool _disposed;
 
     public RemoteHost(RemoteIdentity identity, RemoteHostOptions options)
@@ -92,13 +93,13 @@ public sealed class RemoteHost : IAsyncDisposable
                 throw new RemoteProtocolException("The first sealed message is not open.");
 
             // Trust can be revoked while the handshake runs.
-            if (_options.Trust(client!) != RemoteTrust.Trusted)
+            if (!IsTrusted(client!))
                 throw new RemoteProtocolException("The client's key is no longer trusted.");
 
             RemoteSession session = Resolve(client!, open.Resume, out bool resumed);
             // Checked again once the session is listed: a revocation either saw it in Sessions and closes it, or
             // removed the key before this check.
-            if (_options.Trust(client!) != RemoteTrust.Trusted)
+            if (!IsTrusted(client!))
             {
                 await session.CloseAsync("The device was revoked.").ConfigureAwait(false);
                 throw new RemoteProtocolException("The client's key is no longer trusted.");
@@ -118,12 +119,24 @@ public sealed class RemoteHost : IAsyncDisposable
         }
     }
 
-    // Ends every session of a device, as when its user revokes it. Its transports close at once.
+    // Ends every session of a device, as when its user revokes it. Its transports close at once. The peer is also
+    // refused for new connections here, so a caller does not have to remove it from its trust list first; call
+    // Allow once the user trusts the device again.
     public async Task RevokeAsync(RemotePublicKey peer)
     {
         RemoteSession[] sessions;
-        lock (_gate) sessions = _sessions.Where(session => session.Peer.Equals(peer)).ToArray();
+        lock (_gate)
+        {
+            _revoked.Add(peer);
+            sessions = _sessions.Where(session => session.Peer.Equals(peer)).ToArray();
+        }
         await Task.WhenAll(sessions.Select(session => session.CloseAsync("The device was revoked."))).ConfigureAwait(false);
+    }
+
+    // Lets a revoked peer connect again once it is trusted again.
+    public void Allow(RemotePublicKey peer)
+    {
+        lock (_gate) _revoked.Remove(peer);
     }
 
     public async ValueTask DisposeAsync()
@@ -146,12 +159,23 @@ public sealed class RemoteHost : IAsyncDisposable
             || !RemotePublicKey.TryParse(hello.Ephemeral, out _)
             || !RemoteHandshake.IsValidNonce(hello.Nonce))
             return RemoteRejectReason.Invalid;
-        return _options.Trust(client) switch
+        RemoteTrust trust = _options.Trust(client);
+        if (trust == RemoteTrust.Trusted && IsRevoked(client))
+            return RemoteRejectReason.Untrusted;
+        return trust switch
         {
             RemoteTrust.Trusted => null,
             RemoteTrust.ApprovalRequired => RemoteRejectReason.ApprovalRequired,
             _ => RemoteRejectReason.Untrusted,
         };
+    }
+
+    private bool IsTrusted(RemotePublicKey key)
+        => _options.Trust(key) == RemoteTrust.Trusted && !IsRevoked(key);
+
+    private bool IsRevoked(RemotePublicKey key)
+    {
+        lock (_gate) return _revoked.Contains(key);
     }
 
     private RemoteSession Resolve(RemotePublicKey client, RemoteResume? resume, out bool resumed)

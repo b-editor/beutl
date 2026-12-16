@@ -9,6 +9,8 @@ public enum RemoteRelayStatus
     Online,
     // The last attempt failed; another follows after a delay.
     Retrying,
+    // Another Beutl connected with this computer's key; this one stopped reconnecting until control is turned on again.
+    Replaced,
 }
 
 // A phone whose key the desktop does not trust yet. Approve or Deny answers it.
@@ -29,6 +31,10 @@ public sealed class RemoteDesktopHostOptions
     public TimeSpan MinRetryDelay { get; init; } = TimeSpan.FromSeconds(1);
 
     public TimeSpan MaxRetryDelay { get; init; } = TimeSpan.FromMinutes(1);
+
+    // Unknown phones waiting for approval. Further unknown keys are refused until one is answered, so a phone that
+    // opens many keys cannot pile up notifications.
+    public int MaxPendingApprovals { get; init; } = 8;
 
     public Action<Exception>? OnError { get; init; }
 }
@@ -158,12 +164,15 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     public void Approve(RemotePublicKey key)
     {
         RemoteApprovalRequest? request;
+        lock (_gate) _pending.TryGetValue(key, out request);
+        // Save first: when the write fails the phone stays pending so the user can retry.
+        _store.Trust(new RemoteTrustedDevice(key.Value, request?.Name ?? "", request?.Platform ?? "", DateTimeOffset.UtcNow));
         lock (_gate)
         {
-            _pending.Remove(key, out request);
+            _pending.Remove(key);
             _denied.Remove(key);
+            if (_host is not null) _host.Allow(key);
         }
-        _store.Trust(new RemoteTrustedDevice(key.Value, request?.Name ?? "", request?.Platform ?? "", DateTimeOffset.UtcNow));
         PendingChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -178,13 +187,14 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         PendingChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // Forgets an approved phone and ends its sessions at once.
+    // Forgets an approved phone and ends its sessions at once. The host refuses it before the saved list is written,
+    // so a failed write leaves the phone refused instead of letting a new connection slip in.
     public async Task RevokeAsync(RemotePublicKey key)
     {
-        _store.Remove(key.Value);
         RemoteHost? host;
         lock (_gate) host = _host;
         if (host is not null) await host.RevokeAsync(key).ConfigureAwait(false);
+        _store.Remove(key.Value);
     }
 
     private RemoteTrust Trust(RemotePublicKey key)
@@ -192,12 +202,15 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         RemoteApprovalRequest? request = null;
         lock (_gate)
         {
-            // Turning control off refuses every phone, approved or not, on every transport.
-            if (_run is null) return RemoteTrust.Untrusted;
+            // Turning control off refuses every phone, approved or not, on every transport. A phone that reaches a
+            // desktop while it turns control off is asked to retry rather than told to forget the desktop.
+            if (_run is null) return _host is null ? RemoteTrust.Untrusted : RemoteTrust.ApprovalRequired;
             if (_store.IsTrusted(key)) return RemoteTrust.Trusted;
             if (_denied.Contains(key)) return RemoteTrust.Untrusted;
             if (!_pending.ContainsKey(key))
             {
+                if (_pending.Count >= Math.Max(1, _options.MaxPendingApprovals))
+                    return RemoteTrust.Untrusted;
                 // The relay's list names the device; a phone that is not listed is still asked about, by its key.
                 RemoteRelayPeer? peer = _relay?.Peers.FirstOrDefault(p => p.Key == key.Value);
                 request = new RemoteApprovalRequest(key, peer?.Name ?? "", peer?.Platform ?? "");
@@ -220,6 +233,7 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         {
             SetStatus(RemoteRelayStatus.Connecting);
             DateTimeOffset connectedAt = default;
+            bool replaced = false;
             try
             {
                 EnsureHost();
@@ -230,9 +244,11 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
                 relay.TransportOpened += transport => _ = AcceptAsync(transport);
                 relay.PeersChanged += () => PeersChanged?.Invoke(this, EventArgs.Empty);
                 lock (_gate) _relay = relay;
+                Task completion = relay.Start();
                 connectedAt = DateTimeOffset.UtcNow;
                 SetStatus(RemoteRelayStatus.Online);
-                await relay.Completion.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await completion.WaitAsync(cancellationToken).ConfigureAwait(false);
+                replaced = relay.CloseStatus == RemoteRelayClient.ReplacedCloseCode;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -246,6 +262,14 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             {
                 lock (_gate) _relay = null;
                 PeersChanged?.Invoke(this, EventArgs.Empty);
+            }
+
+            // Another Beutl took this computer's key (relay close 4000). Reconnecting would take it back and start a
+            // loop between the two, so stop here until control is turned off and on.
+            if (replaced)
+            {
+                SetStatus(RemoteRelayStatus.Replaced);
+                return;
             }
 
             // A socket that stayed up a while was a working connection; start the back-off over.

@@ -24,6 +24,9 @@ public sealed partial class SceneSettingsTabExtension : ToolTabExtension
 
     public override int DefaultOrder => 3;
 
+    // The inputs lie below the settings, so a person who comes back to them finds the tab scrolled as it was.
+    public override bool ReuseContentAcrossActivation => true;
+
     public override FAIconSource? GetIcon()
     {
         return new FluentIconSource { Icon = Icon.PlaySettings };
