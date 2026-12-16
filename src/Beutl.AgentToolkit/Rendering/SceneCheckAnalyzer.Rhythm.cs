@@ -93,18 +93,28 @@ public sealed partial class SceneCheckAnalyzer
         var beats = new List<double>();
         var onsets = new List<double>();
         int sampleRate = scene.GetSampleRate();
+
+        // The nearest beat of a cut beside the edge of the stretch can lie outside it. Those beats are matched but
+        // not counted, and the extra padding keeps the start of the analyzed audio from adding a false onset there.
+        double outerReach = Math.Max(RhythmPadSeconds, toleranceSeconds);
         try
         {
             for (int index = 0; index < sectionBounds.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 (double sectionStart, double sectionEnd) = sectionBounds[index];
+                bool isFirst = index == 0;
+                bool isLast = index == sectionBounds.Count - 1;
+                double paddedStart = sectionStart - RhythmPadSeconds - (isFirst ? outerReach : 0);
+                double paddedEnd = sectionEnd + RhythmPadSeconds + (isLast ? outerReach : 0);
+                double keptStart = sectionStart - (isFirst ? outerReach : RhythmDuplicateToleranceSeconds);
+                double keptEnd = sectionEnd + (isLast ? outerReach : RhythmDuplicateToleranceSeconds);
                 AudioRhythmAnalysis analysis;
                 double offset;
                 if (rhythmElement is not null)
                 {
-                    double analysisStart = Math.Max(sectionStart - RhythmPadSeconds, sourceAvailableStart);
-                    double analysisEnd = Math.Min(sectionEnd + RhythmPadSeconds, sourceAvailableEnd);
+                    double analysisStart = Math.Max(paddedStart, sourceAvailableStart);
+                    double analysisEnd = Math.Min(paddedEnd, sourceAvailableEnd);
                     if (analysisEnd <= analysisStart)
                     {
                         continue;
@@ -126,8 +136,8 @@ public sealed partial class SceneCheckAnalyzer
                 }
                 else
                 {
-                    double analysisStart = Math.Max(0, sectionStart - RhythmPadSeconds);
-                    double analysisEnd = Math.Min(sourceAvailableEnd, sectionEnd + RhythmPadSeconds);
+                    double analysisStart = Math.Max(0, paddedStart);
+                    double analysisEnd = Math.Min(sourceAvailableEnd, paddedEnd);
                     double analysisDuration = Math.Max(0, analysisEnd - analysisStart);
                     analysis = await analyzer.AnalyzeFileAsync(
                         audioPath!,
@@ -147,7 +157,7 @@ public sealed partial class SceneCheckAnalyzer
                 foreach (double beat in analysis.BeatTimesSeconds)
                 {
                     double time = beat + offset;
-                    if (IsInsideRhythmSection(time, sectionStart, sectionEnd))
+                    if (time >= keptStart && time <= keptEnd)
                     {
                         beats.Add(time);
                     }
@@ -156,7 +166,7 @@ public sealed partial class SceneCheckAnalyzer
                 foreach (double onset in analysis.StrongOnsetTimesSeconds)
                 {
                     double time = onset + offset;
-                    if (IsInsideRhythmSection(time, sectionStart, sectionEnd))
+                    if (time >= keptStart && time <= keptEnd)
                     {
                         onsets.Add(time);
                     }
@@ -307,18 +317,19 @@ public sealed partial class SceneCheckAnalyzer
         AddFindingsWithLimit(offBeatFindings, warnings, SceneCheckCodes.CutOffBeat);
         var summary = new SceneCheckRhythmAlignment(
             sections,
-            beats.Count,
-            onsets.Count,
+            CountInStretch(beats),
+            CountInStretch(onsets),
             momentCount,
             alignedMomentCount);
         return new RhythmCheckResult(offBeatFindings, warnings, summary, true);
+
+        int CountInStretch(List<double> times)
+            => times.Count(time => time >= stretchStart - RhythmDuplicateToleranceSeconds
+                                   && time <= analyzedEnd + RhythmDuplicateToleranceSeconds);
     }
 
     // Two sections can place one beat a few milliseconds apart. At their boundary each could then leave it to the
-    // other, so both keep it and MergeNearRhythms makes it one again.
-    private static bool IsInsideRhythmSection(double time, double start, double end)
-        => time >= start - RhythmDuplicateToleranceSeconds && time <= end + RhythmDuplicateToleranceSeconds;
-
+    // other, so both keep it and this makes it one again.
     private static List<double> MergeNearRhythms(List<double> sorted)
     {
         if (sorted.Count <= 1)

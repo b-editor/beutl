@@ -428,6 +428,45 @@ public sealed class CheckSceneRhythmTests
         });
     }
 
+    [Test]
+    public async Task Cuts_beside_the_window_edges_are_compared_with_beats_just_outside_it()
+    {
+        const double late = 0.133;
+        string path = Path.Combine(_directory, "clicks.wav");
+        CheckSceneTestHelpers.WriteClickTrack(path, Bpm, 60);
+        double[] clicks = FileClickTimes(Bpm, 60, 1, 4);
+        double before = clicks.First(time => time > 10);
+        double after = clicks.First(time => time > 30);
+        double windowStart = before + 0.1;
+        double windowEnd = after - 0.1;
+
+        Scene scene = CreateScene(duration: 60, startSeconds: 10);
+        AddCut(scene, before + late, 0.2);
+        AddCut(scene, after - late, 0.2);
+        SceneCheckOptions options = new()
+        {
+            Checks = [SceneCheckCategories.RhythmAlignment],
+            RhythmAudioPath = path,
+            StartSeconds = windowStart,
+            DurationSeconds = windowEnd - windowStart
+        };
+
+        CheckSceneResponse strict = await AnalyzeAsync(scene, options);
+        CheckSceneResponse tolerant = await AnalyzeAsync(scene, options with { BeatToleranceMilliseconds = 200 });
+
+        SceneCheckFinding[] findings = [.. strict.Findings.Where(f => f.Code == SceneCheckCodes.CutOffBeat)];
+        Assert.Multiple(() =>
+        {
+            Assert.That(findings, Has.Length.EqualTo(2));
+            Assert.That(findings[0].DeltaMilliseconds, Is.EqualTo(late * 1000).Within(20));
+            Assert.That(findings[1].DeltaMilliseconds, Is.EqualTo(-late * 1000).Within(20));
+            Assert.That(tolerant.RhythmAlignment!.AlignedMomentCount, Is.EqualTo(2));
+            Assert.That(tolerant.Findings.Any(f => f.Code == SceneCheckCodes.CutOffBeat), Is.False);
+            Assert.That(strict.RhythmAlignment!.BeatCount,
+                Is.EqualTo((int)Math.Round((after - before) / BeatInterval) - 1));
+        });
+    }
+
     private Scene CreateScene(double duration, double startSeconds = 0)
     {
         Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, duration, startSeconds);
