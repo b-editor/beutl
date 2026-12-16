@@ -932,6 +932,30 @@
   <data name="LinkToAnotherProperty_Prompt" xml:space="preserve">
     <value>Cliquez sur la propriété à lier. Appuyez sur Esc pour annuler.</value>
   </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Lier à une entrée de la scène</value>
+  </data>
+  <data name="NewSceneInput" xml:space="preserve">
+    <value>Nouvelle entrée</value>
+  </data>
+  <data name="AddSceneInput" xml:space="preserve">
+    <value>Ajouter une entrée</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>Dissocier</value>
+  </data>
+  <data name="SceneInputs" xml:space="preserve">
+    <value>Entrées de la scène</value>
+  </data>
+  <data name="ShowConnectedProperties" xml:space="preserve">
+    <value>Propriétés connectées…</value>
+  </data>
+  <data name="ConnectProperties" xml:space="preserve">
+    <value>Connecter des propriétés…</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Terminé</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Rétablir la longueur d'origine</value>
   </data>

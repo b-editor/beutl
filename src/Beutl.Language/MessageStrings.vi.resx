@@ -427,6 +427,24 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
   <data name="LinkedToProperty" xml:space="preserve">
     <value>Đã liên kết với "{0}" của "{1}"</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Đã liên kết với đầu vào của cảnh "{0}"</value>
+  </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Để thêm đầu vào, hãy nhấn + và nhấp vào một thuộc tính, hoặc chọn "Liên kết với đầu vào của cảnh" trong menu của thuộc tính.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Chọn một phần tử và nhấp vào các thuộc tính để tạo thành đầu vào. Nhấn Esc để hoàn tất.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Chọn một phần tử và nhấp vào các thuộc tính cần kết nối với "{0}". Nhấn Esc để hoàn tất.</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>Không có thuộc tính nào được kết nối với đầu vào này.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>Không thể xóa đầu vào khi các phần tử bị khóa đang sử dụng nó: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Thuộc tính được liên kết không khả dụng trong cảnh này</value>
   </data>

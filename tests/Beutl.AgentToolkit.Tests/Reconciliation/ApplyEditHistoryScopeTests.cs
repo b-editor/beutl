@@ -601,6 +601,11 @@ public sealed class ApplyEditHistoryScopeTests
             markedElement.Markers.Add(marker);
         }
 
+        foreach (SceneInput input in instances.OfType<SceneInput>())
+        {
+            scene.Inputs.Add(input);
+        }
+
         return scene;
     }
 

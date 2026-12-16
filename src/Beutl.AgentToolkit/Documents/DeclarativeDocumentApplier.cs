@@ -119,6 +119,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             case Marker marker:
                 ApplyMarker(marker, desired, isNew);
                 break;
+            case SceneInput input:
+                ApplySceneInput(input, desired, isNew);
+                break;
             default:
                 JsonObject payload = (JsonObject)desired.DeepClone();
                 if (!isNew)
@@ -225,7 +228,36 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             }
         }
 
-        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers)];
+        JsonArray? inputsArray = null;
+        if (desired.TryGetPropertyValue(nameof(Scene.Inputs), out JsonNode? inputsNode))
+        {
+            inputsArray = RequireArrayMember(inputsNode, nameof(Scene.Inputs));
+            for (int index = 0; index < inputsArray.Count; index++)
+            {
+                if (inputsArray[index] is not JsonObject inputJson)
+                {
+                    string entryPath = CreateIdentityListItemPath(nameof(Scene.Inputs), index);
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"List entry at '{entryPath}' is not an object.",
+                        entryPath,
+                        "Each Inputs member must be a JSON object; remove null/primitive entries."));
+                }
+
+                // A text would name a file to read the holder from and to save it to.
+                if (inputJson[nameof(SceneInput.Holder)] is not (null or JsonObject))
+                {
+                    string holderPath = $"{CreateIdentityListItemPath(nameof(Scene.Inputs), index)}/{nameof(SceneInput.Holder)}";
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"'{holderPath}' is not an object.",
+                        holderPath,
+                        "Give the holder as a JSON object of a concrete type from get_schema."));
+                }
+            }
+        }
+
+        HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers), nameof(Scene.Inputs)];
         if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
             && IsUnchangedDocumentTime(durationNode, MediaTimeJsonConverter.LengthToWrite(scene.Start.Value, scene.Duration.Value)))
         {
@@ -241,6 +273,17 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             ? heightNode!.GetValue<int>()
             : scene.FrameSize.Value.Height;
         scene.FrameSize.Value = new PixelSize(width, height);
+
+        // Inputs are [NotAutoSerialized] but custom-serialized by Scene, so reconcile them by Id before the elements
+        // that link to them.
+        if (inputsArray is not null)
+        {
+            ApplyIdentityList(scene.Inputs, typeof(SceneInput), nameof(Scene.Inputs), inputsArray, scene);
+        }
+        else
+        {
+            scene.Inputs.Clear();
+        }
 
         if (desired.TryGetPropertyValue("Elements", out JsonNode? elementsNode))
         {
@@ -352,6 +395,23 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         else
         {
             element.Markers.Clear();
+        }
+    }
+
+    private void ApplySceneInput(SceneInput input, JsonObject desired, bool isNew)
+    {
+        JsonObject payload = (JsonObject)desired.DeepClone();
+        // The scene's file holds an input and its value, so a document can give them no file of their own.
+        payload.Remove("Uri");
+        (payload[nameof(SceneInput.Holder)] as JsonObject)?.Remove("Uri");
+        NormalizeRegisteredPropertyValues(input, payload);
+
+        // A changed holder stays the object that the links lead to.
+        List<(CoreObject Value, JsonObject Desired)> changedValues = TakeChangedValuesOfTheSameObject(input, payload);
+        CoreSerializer.PopulateFromJsonObject(input, input.GetType(), payload, CreateOptions(input));
+        foreach ((CoreObject value, JsonObject valueDesired) in changedValues)
+        {
+            ApplyCoreObject(value, valueDesired, isNew);
         }
     }
 
@@ -471,7 +531,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // The populate would replace these values with new objects. A value saved as text is left out when unchanged, so no
     // edit is recorded; a changed value of the same type and Id is taken out to apply in place and keep unknown members.
     private List<(CoreObject Value, JsonObject Desired)> TakeChangedValuesOfTheSameObject(
-        EngineObject target, JsonObject payload)
+        CoreObject target, JsonObject payload)
     {
         var values = new List<(CoreObject, JsonObject)>();
         JsonObject? current = null;
@@ -616,7 +676,8 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     }
 
     // A merge patch's null deletes the member, so an absent member is how a property is cleared. It returns the
-    // property to its default, not to null, since some defaults are not null.
+    // property to its default, not to null, since some defaults are not null. A property that is not saved never appears
+    // in a document, so its absence carries no intent.
     private static void ResetAbsentObjectProperties(
         EngineObject target,
         JsonObject desired,
@@ -625,6 +686,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         foreach (IProperty property in target.Properties.Where(property => !target.IsBaseField(property)))
         {
             if (property is IListProperty
+                || !target.SavesProperty(property)
                 || property.ValueType.IsValueType
                 || property.ValueType == typeof(string)
                 || desired.ContainsKey(property.Name)

@@ -111,15 +111,18 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
                 if (context is PropertyEditorViewModel { LinkedFrom: null } viewModel)
                 {
                     IPropertyLinkSelection? linkSelection = viewModel.GetService<IPropertyLinkSelection>();
+                    IReadOnlyList<IProperty> engineProperties = viewModel.EngineProperties;
                     if (linkSelection is not null
-                        || viewModel.PropertyAdapter.GetEngineProperty() is IExpressionProperty { IsReference: false })
+                        || engineProperties.Count > 0
+                        && engineProperties.All(property => property is IExpressionProperty { IsReference: false }))
                     {
                         control = new PropertyLinkRow(editor, viewModel, linkSelection);
                     }
                 }
                 break;
             case PropertyEditorSurface.Panel when context is PropertyEditorViewModel { LinkedFrom: null } expressionModel
-                && expressionModel.PropertyAdapter.GetEngineProperty() is IExpressionProperty { IsReference: false }
+                && expressionModel.EngineProperties is { Count: > 0 } engineProperties
+                && engineProperties.All(property => property is IExpressionProperty { IsReference: false })
                 && control.GetLogicalDescendants().OfType<PropertyEditorMenu>().Any():
                 control = new PropertyLinkRow(
                     control, expressionModel, expressionModel.GetService<IPropertyLinkSelection>());

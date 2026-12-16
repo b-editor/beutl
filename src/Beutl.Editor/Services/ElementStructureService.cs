@@ -276,7 +276,7 @@ internal sealed class ElementStructureService : IElementStructureService
         }
     }
 
-    private static bool ShiftLocalKeyFrames(object root, MediaTime delta)
+    internal static bool ShiftLocalKeyFrames(object root, MediaTime delta)
     {
         bool shifted = false;
         foreach (IKeyFrameAnimation anim in ChildObjects.Walk(root, static obj => obj is ProjectItem)

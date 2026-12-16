@@ -63,6 +63,11 @@ public partial class Scene
         context.SetValue("Height", FrameSize.Value.Height);
         context.SetValue("Groups", ElementGroups.Write(Groups));
         context.SetValue(nameof(Markers), Markers);
+        if (Inputs.Count > 0)
+        {
+            context.SetValue(nameof(Inputs), Inputs);
+        }
+
         Recovery.WriteMetadata(context);
 
         if (context.Mode.HasFlag(CoreSerializationMode.SaveReferencedObjects))
@@ -173,6 +178,13 @@ public partial class Scene
             && context.GetValue<SceneMarker[]>(nameof(Markers)) is { } markers)
         {
             Markers.AddRange(markers);
+        }
+
+        Inputs.Clear();
+        if (context.Contains(nameof(Inputs))
+            && context.GetValue<SceneInput[]>(nameof(Inputs)) is { } inputs)
+        {
+            Inputs.AddRange(inputs);
         }
 
         if (context.GetValue<JsonNode>("Elements") is { } elementsJson)

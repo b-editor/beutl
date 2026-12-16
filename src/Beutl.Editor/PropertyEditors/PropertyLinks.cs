@@ -18,6 +18,14 @@ internal static class PropertyLinks
     // the links lead out of its scene, to nothing, to another type of value or back to one of them.
     public static IProperty? FindEdited(IProperty property) => Walk(property, null, null, out _);
 
+    // The property the link of property names, or null when it has no link or the link leads nowhere.
+    public static IProperty? FindFollowed(IProperty property)
+        => TryFollow(property, null, out IProperty? next) ? next : null;
+
+    // The Id of the object whose property the link of property names, which may be gone, or null when it has no link.
+    public static Guid? FindLinkedObjectId(IProperty property)
+        => TryGetLink(property, out Guid objectId, out _) ? objectId : null;
+
     // FindEdited now, and again whenever the expression of a property on the way changes or an object they name comes
     // or goes.
     public static IObservable<IProperty?> ObserveEdited(IProperty property)
@@ -99,30 +107,43 @@ internal static class PropertyLinks
                 return null;
             onTheWay?.Add(current);
 
-            if (!TryGetLink(current, out Guid objectId, out string? propertyName))
+            if (!TryFollow(current, namedIds, out IProperty? next))
                 return current;
-
-            namedIds?.Add(objectId);
-
-            if (current.GetOwnerObject() is not IHierarchical anchor)
-                return null;
-
-            ICoreObject rootObject = anchor.FindHierarchicalRoot() as ICoreObject ?? BeutlApplication.Current;
-            var lookup = new PropertyLookup(rootObject, anchor);
-            if (lookup.FindById(objectId) is not CoreObject owner)
-                return null;
-
-            IProperty? next = PropertyLookup.FindProperty(owner, propertyName);
-            if (next is null || next.ValueType != current.ValueType)
-                return null;
-
-            Scene? currentScene = (current.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true);
-            Scene? nextScene = (next.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true);
-            if (!ReferenceEquals(currentScene, nextScene))
+            if (next is null)
                 return null;
 
             current = next;
         }
+    }
+
+    // Follows one link of current, noting the object it names for observers. False when it has no link.
+    private static bool TryFollow(IProperty current, HashSet<Guid>? namedIds, out IProperty? next)
+    {
+        next = null;
+        if (!TryGetLink(current, out Guid objectId, out string? propertyName))
+            return false;
+
+        namedIds?.Add(objectId);
+
+        if (current.GetOwnerObject() is not IHierarchical anchor)
+            return true;
+
+        ICoreObject rootObject = anchor.FindHierarchicalRoot() as ICoreObject ?? BeutlApplication.Current;
+        var lookup = new PropertyLookup(rootObject, anchor);
+        if (lookup.FindById(objectId) is not CoreObject owner)
+            return true;
+
+        IProperty? found = PropertyLookup.FindProperty(owner, propertyName);
+        if (found is null || found.ValueType != current.ValueType)
+            return true;
+
+        Scene? currentScene = (current.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true);
+        Scene? nextScene = (found.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true);
+        if (!ReferenceEquals(currentScene, nextScene))
+            return true;
+
+        next = found;
+        return true;
     }
 
     private static bool TryGetLink(

@@ -200,6 +200,24 @@
   <data name="EditProperty" xml:space="preserve">
     <value>Edit Property</value>
   </data>
+  <data name="CreateSceneInput" xml:space="preserve">
+    <value>Create Scene Input</value>
+  </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Link to Scene Input</value>
+  </data>
+  <data name="UnlinkSceneInput" xml:space="preserve">
+    <value>Unlink from Scene Input</value>
+  </data>
+  <data name="RenameSceneInput" xml:space="preserve">
+    <value>Rename Scene Input</value>
+  </data>
+  <data name="DeleteSceneInput" xml:space="preserve">
+    <value>Delete Scene Input</value>
+  </data>
+  <data name="MoveSceneInput" xml:space="preserve">
+    <value>Move Scene Input</value>
+  </data>
   <data name="ApplyTemplate" xml:space="preserve">
     <value>Apply Template</value>
   </data>

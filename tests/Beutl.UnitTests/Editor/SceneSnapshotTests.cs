@@ -40,6 +40,26 @@ public sealed class SceneSnapshotTests
         Assert.That(SceneSnapshot.Create(scene).Layers.Single().Name.Value, Is.EqualTo("2"));
     }
 
+    // An export reads the copy, so a property that follows an input must find the copy's own input.
+    [Test]
+    public void Create_CopiesTheInputsThatPropertiesFollow()
+    {
+        var scene = new Scene(320, 240, "Export");
+        _ = new BeutlApplication { Projects = { new Project { Items = { scene } } } };
+        var holder = new TextBlock { Text = { Value = "At export" } };
+        scene.Inputs.Add(new SceneInput { Holder = { Value = holder }, PropertyNames = { nameof(TextBlock.Text) } });
+        AddText(scene).Text.Expression = new ReferenceExpression<string?>(holder.Id.Value, nameof(TextBlock.Text));
+
+        Scene snapshot = SceneSnapshot.Create(scene);
+        holder.Text.Value = "Edited later";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(EvaluateText(scene), Is.EqualTo("Edited later"));
+            Assert.That(EvaluateText(snapshot), Is.EqualTo("At export"));
+        });
+    }
+
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(false, true)]

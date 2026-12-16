@@ -427,6 +427,24 @@ Do you want to restart the application?</value>
   <data name="LinkedToProperty" xml:space="preserve">
     <value>Linked to {0} of {1}</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Linked to the scene input "{0}"</value>
+  </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>To add an input, press + and click a property, or choose "Link to Scene Input" in the menu of a property.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Select an element and click the properties to make inputs of. Press Esc to finish.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Select an element and click the properties to connect to "{0}". Press Esc to finish.</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>No property is connected to this input.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>The input cannot be deleted while locked elements use it: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>The linked property is not available in this scene</value>
   </data>

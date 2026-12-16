@@ -16,6 +16,7 @@ internal sealed partial class SceneRecovery(Scene scene)
     private IListProperty<Element> Children => _scene.Children;
     private IEnumerable<TimelineLayer> Layers => _scene.Layers;
     private IEnumerable<SceneMarker> Markers => _scene.Markers;
+    private IEnumerable<SceneInput> Inputs => _scene.Inputs;
 
     internal const string RecoveredDescendantIdsKey = "RecoveredDescendantIds";
     internal const string RecoveredDescendantIdentitiesKey = "RecoveredDescendantIdentities";

@@ -189,9 +189,10 @@ public static class MergePatch
                 || s_directives.Any(item.ContainsKey));
         }
 
-        // Scene.Markers and Element.Markers are always Id-keyed, even when an element has no Markers key yet
-        // or a scene's Markers list is empty, so Id-less inserts still mint Ids deterministically.
+        // Scene.Markers, Element.Markers and Scene.Inputs are always Id-keyed, even when the list is absent or empty,
+        // so Id-less inserts still mint Ids deterministically.
         return path.EndsWith("/Markers", StringComparison.Ordinal)
+               || path.EndsWith("/Inputs", StringComparison.Ordinal)
                || (target is not null && HasIdentitySyntax(target))
                || HasIdentitySyntax(patch);
     }

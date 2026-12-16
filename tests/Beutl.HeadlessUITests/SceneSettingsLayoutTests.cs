@@ -155,8 +155,12 @@ public class SceneSettingsLayoutTests
             if (height == 160)
             {
                 Assert.That(scroll.Extent.Height, Is.GreaterThan(scroll.Viewport.Height));
-                window.MouseWheel(new Point(2, height / 2d), new Vector(0, -20));
-                HeadlessTestHelpers.Render();
+                // The inputs of the scene lie below the actions, so the wheel stops where the actions show.
+                for (int notch = 0; notch < 40 && !IsInViewport(apply, scroll); notch++)
+                {
+                    window.MouseWheel(new Point(2, height / 2d), new Vector(0, -1));
+                    HeadlessTestHelpers.Render();
+                }
                 Assert.That(scroll.Offset.Y, Is.GreaterThan(0));
             }
             AssertInViewport(apply, scroll);
@@ -263,6 +267,10 @@ public class SceneSettingsLayoutTests
             window.Close();
         }
     }
+
+    private static bool IsInViewport(Control control, ScrollViewer scroll)
+        => control.TranslatePoint(default, scroll) is { Y: >= 0 } topLeft
+           && topLeft.Y + control.Bounds.Height <= scroll.Viewport.Height;
 
     private static void AssertInViewport(Control control, ScrollViewer scroll)
     {

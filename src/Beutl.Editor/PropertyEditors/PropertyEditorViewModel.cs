@@ -93,9 +93,13 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             ? expr.ObserveExpression.Select(x => x != null)
             : Observable.ReturnThenNever(false);
 
-        IObservable<bool> hasLink = property is IExpressionPropertyAdapter expressionProperty
-            ? expressionProperty.ObserveExpression.Select(_ => PropertyLinks.IsLinked(property.GetEngineProperty()))
-            : Observable.ReturnThenNever(false);
+        IObservable<bool> hasLink = property switch
+        {
+            IJoinedPropertyAdapter joined => joined.ObserveIsLinked,
+            IExpressionPropertyAdapter expressionProperty
+                => expressionProperty.ObserveExpression.Select(_ => PropertyLinks.IsLinked(property.GetEngineProperty())),
+            _ => Observable.ReturnThenNever(false),
+        };
 
         HasLink = hasLink
             .CombineLatest(_editsSeveralElements, (linked, several) => linked && !several)
@@ -187,6 +191,36 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // The properties this editor edits, for those that look a row up by its property.
     internal virtual IReadOnlyList<IPropertyAdapter> EditedProperties => [PropertyAdapter];
 
+    // The engine properties of EditedProperties, or an empty list when one of them has none.
+    internal IReadOnlyList<IProperty> EngineProperties
+    {
+        get
+        {
+            IReadOnlyList<IPropertyAdapter> edited = EditedProperties;
+            var properties = new IProperty[edited.Count];
+            for (int i = 0; i < edited.Count; i++)
+            {
+                if (edited[i].GetEngineProperty() is not { } property) return [];
+                properties[i] = property;
+            }
+
+            return properties;
+        }
+    }
+
+    // Whether the row's properties can follow an input of its scene, as the property menu offers.
+    internal virtual bool CanLinkToSceneInput()
+    {
+        IReadOnlyList<IProperty> properties = EngineProperties;
+        return !IsDisposed
+            && !EditsSeveralElements
+            && PropertyAdapter is IExpressionPropertyAdapter
+            && PropertyAdapter.GetEngineProperty() is not IExpressionProperty { IsReference: true }
+            && SeparatedComponents.Value is null
+            && this.GetService<GraphNode>() is null
+            && SceneInputOperations.CanLink(EditingScene, properties);
+    }
+
     // The properties nested editors show in place of the combined control, or null while that control shows.
     internal virtual IObservable<IReadOnlyList<IPropertyAdapter>?> SeparatedProperties => SeparatedComponents
         .Select(IReadOnlyList<IPropertyAdapter>? (animation) => animation is CoreObject obj
@@ -247,6 +281,36 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     internal void Own(IDisposable disposable) => Disposables.Add(disposable);
 
+    // These act on the properties of the row itself, which an editor that takes its place in the row leaves to it.
+    internal void LinkToSceneInput(SceneInput input)
+    {
+        IReadOnlyList<IProperty> properties = EngineProperties;
+        if (!IsElementEditable || !SceneInputOperations.CanLink(EditingScene, properties)) return;
+
+        SceneInputOperations.Link(input, properties);
+        Commit(CommandNames.LinkToSceneInput);
+    }
+
+    internal void LinkToNewSceneInput()
+    {
+        IReadOnlyList<IProperty> properties = EngineProperties;
+        if (!IsElementEditable || EditingScene is not { } scene
+            || !SceneInputOperations.CanLink(scene, properties) || !SceneInputOperations.CanCreate(properties)) return;
+
+        SceneInput input = SceneInputOperations.Create(scene, properties, CurrentTimeValue);
+        SceneInputOperations.Link(input, properties);
+        Commit(CommandNames.CreateSceneInput);
+    }
+
+    internal void UnlinkFromSceneInput()
+    {
+        IReadOnlyList<IProperty> properties = EngineProperties;
+        if (!IsElementEditable || properties.Count == 0) return;
+
+        SceneInputOperations.Unlink(properties, CurrentTimeValue);
+        Commit(CommandNames.UnlinkSceneInput);
+    }
+
     public bool CanReset => GetDefaultValue() != null;
 
     // The value that takes the place of the property's default, for a host that knows where this one rests: a pin
@@ -270,7 +334,10 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         }
     }
 
-    public string Header => LinkedFrom?.Header ?? _header;
+    // The name the host gives the row in place of the property's.
+    internal string? RowName { get; set; }
+
+    public string Header => LinkedFrom?.Header ?? (RowName is { } name ? FormatHeader(name) : _header);
 
     public string FormatHeader(string displayName) => _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol})";
 

@@ -427,6 +427,24 @@
   <data name="LinkedToProperty" xml:space="preserve">
     <value>Связано со свойством «{0}» элемента «{1}»</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Связано с входом сцены «{0}»</value>
+  </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Чтобы добавить вход, нажмите + и щёлкните свойство или выберите «Связать с входом сцены» в меню свойства.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Выберите элемент и щёлкните свойства, которые должны стать входами. Esc завершает выбор.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Выберите элемент и щёлкните свойства, которые нужно связать с «{0}». Esc завершает выбор.</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>С этим входом не связано ни одного свойства.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>Вход нельзя удалить, пока его используют заблокированные элементы: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>Связанное свойство недоступно в этой сцене</value>
   </data>

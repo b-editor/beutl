@@ -350,7 +350,7 @@ internal sealed partial class SceneRecovery
     private IEnumerable<CoreObject> EnumerateSceneOwnedObjects()
     {
         // Scene serializes these collections explicitly, independent of property metadata.
-        foreach (CoreObject sceneObject in Layers.Cast<CoreObject>().Concat(Markers))
+        foreach (CoreObject sceneObject in Layers.Cast<CoreObject>().Concat(Markers).Concat(Inputs))
         {
             foreach (CoreObject obj in EnumerateSceneOwnedGraphObjects(sceneObject))
                 yield return obj;
@@ -359,6 +359,7 @@ internal sealed partial class SceneRecovery
         foreach (IProperty property in _scene.Properties)
         {
             if (ReferenceEquals(property, _scene.Children) || ReferenceEquals(property, _scene.Layers) || ReferenceEquals(property, _scene.Markers)
+                || ReferenceEquals(property, _scene.Inputs)
                 || !CoreObject.IsAutoSerialized(property)
                 || property.Value is not { } value)
             {

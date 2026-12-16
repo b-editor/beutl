@@ -932,6 +932,30 @@
   <data name="LinkToAnotherProperty_Prompt" xml:space="preserve">
     <value>Щёлкните свойство, с которым нужно связать. Esc отменяет выбор.</value>
   </data>
+  <data name="LinkToSceneInput" xml:space="preserve">
+    <value>Связать с входом сцены</value>
+  </data>
+  <data name="NewSceneInput" xml:space="preserve">
+    <value>Новый вход</value>
+  </data>
+  <data name="AddSceneInput" xml:space="preserve">
+    <value>Добавить вход</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>Разорвать связь</value>
+  </data>
+  <data name="SceneInputs" xml:space="preserve">
+    <value>Входы сцены</value>
+  </data>
+  <data name="ShowConnectedProperties" xml:space="preserve">
+    <value>Связанные свойства…</value>
+  </data>
+  <data name="ConnectProperties" xml:space="preserve">
+    <value>Связать свойства…</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
   <data name="ChangeToOriginalLength" xml:space="preserve">
     <value>Вернуть исходную длину</value>
   </data>

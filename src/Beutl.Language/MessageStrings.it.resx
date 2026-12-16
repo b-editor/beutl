@@ -427,6 +427,24 @@ Riavviare l'applicazione?</value>
   <data name="LinkedToProperty" xml:space="preserve">
     <value>Collegato a "{0}" di "{1}"</value>
   </data>
+  <data name="LinkedToSceneInput" xml:space="preserve">
+    <value>Collegato all'input della scena "{0}"</value>
+  </data>
+  <data name="SceneInputs_Empty" xml:space="preserve">
+    <value>Per aggiungere un input, premi + e fai clic su una proprietà, oppure scegli "Collega all'input della scena" nel menu di una proprietà.</value>
+  </data>
+  <data name="SceneInputs_PickNew" xml:space="preserve">
+    <value>Selezionare un elemento e fare clic sulle proprietà da trasformare in input. Premere Esc per terminare.</value>
+  </data>
+  <data name="SceneInput_PickConnections" xml:space="preserve">
+    <value>Selezionare un elemento e fare clic sulle proprietà da collegare a "{0}". Premere Esc per terminare.</value>
+  </data>
+  <data name="SceneInput_NoConnections" xml:space="preserve">
+    <value>Nessuna proprietà è collegata a questo input.</value>
+  </data>
+  <data name="SceneInput_LockedConnections" xml:space="preserve">
+    <value>L'input non può essere eliminato mentre è usato da elementi bloccati: {0}</value>
+  </data>
   <data name="LinkedPropertyNotInScene" xml:space="preserve">
     <value>La proprietà collegata non è disponibile in questa scena</value>
   </data>

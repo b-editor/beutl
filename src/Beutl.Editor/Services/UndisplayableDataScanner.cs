@@ -137,6 +137,9 @@ internal static class UndisplayableDataScanner
         foreach (SceneMarker marker in scene.Markers)
             VisitObjectGraph(marker, project, scene, element: null, (visit, issue) => entries.Add(CreateEntry(visit, issue, project, scene)));
 
+        foreach (SceneInput input in scene.Inputs)
+            VisitObjectGraph(input, project, scene, element: null, (visit, issue) => entries.Add(CreateEntry(visit, issue, project, scene)));
+
         foreach (Element element in scene.Children)
             VisitObjectGraph(element, project, scene, element, (visit, issue) => entries.Add(CreateEntry(visit, issue, project, scene)));
     }

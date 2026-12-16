@@ -84,11 +84,13 @@ public sealed class CombinedEditorTests
         return animation;
     }
 
-    private static PropertyEditorTestHost.ServiceVisitor Services(HistoryManager history, IReadOnlyReactiveProperty<MediaTime>? time = null)
+    private static PropertyEditorTestHost.ServiceVisitor Services(
+        HistoryManager history, IReadOnlyReactiveProperty<MediaTime>? time = null, Element? element = null)
     {
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(value => value.CurrentTime).Returns(time ?? new ReactivePropertySlim<MediaTime>());
-        return new PropertyEditorTestHost.ServiceVisitor((typeof(HistoryManager), history), (typeof(IEditorClock), clock.Object));
+        return new PropertyEditorTestHost.ServiceVisitor(
+            (typeof(HistoryManager), history), (typeof(IEditorClock), clock.Object), (typeof(Element), element));
     }
 
     private static bool IsSeparated(IPropertyEditorContext context)
@@ -228,7 +230,7 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(transform);
         using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
-        var editor = (Vector2Editor<float>)((StackPanel)CreateControl(combined)).Children[0];
+        var editor = (Vector2Editor<float>)((PropertyLinkRow)((StackPanel)CreateControl(combined)).Children[0]).Editor;
 
         Assert.Multiple(() =>
         {
@@ -249,7 +251,7 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(shape);
         using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
-        var editor = (Vector2Editor<float>)((StackPanel)CreateControl(combined)).Children[0];
+        var editor = (Vector2Editor<float>)((PropertyLinkRow)((StackPanel)CreateControl(combined)).Children[0]).Editor;
 
         Assert.That(editor.FirstHeader, Is.EqualTo(Strings.Width));
         Assert.That(editor.SecondHeader, Is.EqualTo(Strings.Height));
@@ -994,7 +996,7 @@ public sealed class CombinedEditorTests
         var transform = new TranslateTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
         using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
-        combined.Accept(Services(history.History));
+        combined.Accept(Services(history.History, element: new Element()));
         var window = new Window { Width = 480, Height = 400, Content = CreateControl(combined) };
         try
         {
@@ -1272,7 +1274,7 @@ public sealed class CombinedEditorTests
         using PropertyEditorTestHost.HistoryScope history = new(transform);
         using CombinedEditorViewModel<float, (float, float, float)> combined = CreateCombined<(float, float, float)>(transform);
         combined.Accept(Services(history.History));
-        var editor = (Vector3Editor<float>)((StackPanel)CreateControl(combined)).Children[0];
+        var editor = (Vector3Editor<float>)((PropertyLinkRow)((StackPanel)CreateControl(combined)).Children[0]).Editor;
 
         Assert.Multiple(() =>
         {
