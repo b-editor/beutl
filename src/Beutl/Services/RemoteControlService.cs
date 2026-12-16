@@ -9,10 +9,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
-// Lets the Beutl mobile app control this desktop (#5521). While "allow control from a phone" is on and an account is
-// signed in, the desktop keeps a socket to the account's relay on Beutl Web and answers phones on it; a phone it does
-// not know is asked about in a notification and in the Account settings. The methods phones call are added on top of
-// this channel by later work; see docs/remote-control/README.md.
+// Lets the Beutl mobile app control this desktop (#5521). While an account is signed in, the desktop keeps a socket
+// to the account's relay on Beutl Web; a phone it does not know is asked about in a notification and in the Account
+// settings when control from a phone is on. The methods phones call are added on top of this channel by later work;
+// see docs/remote-control/README.md.
 internal sealed class RemoteControlService : IAsyncDisposable
 {
     private readonly ILogger _logger = Log.CreateLogger<RemoteControlService>();
@@ -218,8 +218,10 @@ internal sealed class RemoteControlService : IAsyncDisposable
         lock (_gate)
         {
             if (_disposed) return;
-            string? account = Store.AllowControl ? profile : null;
+            string? account = profile;
+            bool allowControl = Store.AllowControl;
             // Another account's phones must not keep their sessions, so a change of account stops before it starts.
+            bool wasRunning = _runningFor is not null;
             bool restart = _runningFor is not null && account != _runningFor;
             _runningFor = account;
             // One change at a time, in order: a stop still in progress must finish before the next start.
@@ -230,7 +232,10 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     await Host.StopAsync().ConfigureAwait(false);
                     DismissAllPrompts();
                 }
-                if (account is not null) Host.Start();
+                if (account is null) return;
+                if (!wasRunning || restart) Host.Start(allowControl);
+                else await Host.SetControlAllowedAsync(allowControl).ConfigureAwait(false);
+                if (!allowControl) DismissAllPrompts();
             }, TaskScheduler.Default).Unwrap();
         }
     }

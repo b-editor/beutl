@@ -21,7 +21,7 @@ The protocol has four layers. Each is independent of the one below it.
 A transport carries **frames**: one JSON object per transport message, as UTF-8 text. It must deliver frames in order
 or end; it never reorders or silently drops a frame. Two transports exist:
 
-- **Beutl Web relay.** Always available while the desktop allows control from a phone. The relay forwards frames
+- **Beutl Web relay.** Always available while the desktop is signed in to the account. The relay forwards frames
   between the two devices without reading them. It is used for the project list, threads and notifications.
 - **WebRTC DataChannel.** While a project is open on the phone, the session moves to a reliable, ordered DataChannel
   on the same peer connection as the preview stream, for lower latency. It works over TURN-only paths like the
@@ -94,11 +94,13 @@ key only after its user approves it on the desktop, so a compromised Beutl Web c
 approved device may perform every action; there are no per-action permissions. Revoking a device on the desktop ends
 its sessions at once.
 
-On the desktop, "Control from a phone" in the Account settings turns the relay socket on and off; while it is off,
-the desktop refuses every phone, approved or not, on every transport. An unknown phone's hello gets
-`approval-required`, and the desktop shows a notification with Allow and Deny, naming the phone as the relay lists it
-and the first 16 characters of its fingerprint. Deny refuses the key until Beutl restarts. The desktop keeps its key
-pair and the approved phones in `~/.beutl/remote-control/` (`identity.key`, readable only by the user, and
+On the desktop, "Control from a phone" in the Account settings turns control on and off while the relay socket stays
+open to the signed-in account. Turning it off ends every session and refuses every phone, approved or not, on every
+transport with `control-off`; a phone can therefore tell a running desktop that does not allow control from one that
+is not running. While control is on, an unknown phone's hello gets `approval-required`, and the desktop shows a
+notification with Allow and Deny, naming the phone as the relay lists it and the first 16 characters of its
+fingerprint. Deny refuses the key until Beutl restarts. Signing out closes the relay socket. The desktop keeps its
+key pair and the approved phones in `~/.beutl/remote-control/` (`identity.key`, readable only by the user, and
 `state.json`); they are not synced between computers.
 
 Receivers must check that a public key is a point on the curve before using it (an invalid point can leak the private
@@ -122,8 +124,9 @@ client                                              host
   another key.
 - `ephemeral` is a P-256 key pair created for this connection only; `nonce` is 32 random bytes in base64url.
 
-The host checks the client's key against its trust list. An unknown key gets `reject` with `approval-required` while
-the desktop asks its user; the client tries again later. A key the host will not trust gets `untrusted`.
+The host checks whether control from a phone is allowed and then the client's key against its trust list. While
+control is off, every hello gets `reject` with `control-off`. An unknown key gets `reject` with `approval-required`
+while the desktop asks its user; the client tries again later. A key the host will not trust gets `untrusted`.
 
 ### Key derivation
 

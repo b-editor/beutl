@@ -6,6 +6,8 @@ public enum RemoteTrust
     // Unknown key: the host asks its user, and the client is told to try again after approval.
     ApprovalRequired,
     Untrusted,
+    // The desktop is running, but control from a phone is turned off.
+    ControlOff,
 }
 
 public sealed class RemoteHostOptions
@@ -166,6 +168,7 @@ public sealed class RemoteHost : IAsyncDisposable
         {
             RemoteTrust.Trusted => null,
             RemoteTrust.ApprovalRequired => RemoteRejectReason.ApprovalRequired,
+            RemoteTrust.ControlOff => RemoteRejectReason.ControlOff,
             _ => RemoteRejectReason.Untrusted,
         };
     }
