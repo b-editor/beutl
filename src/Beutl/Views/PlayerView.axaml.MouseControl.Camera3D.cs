@@ -255,16 +255,8 @@ public partial class PlayerView
                     {
                         GizmoMode lightMode = ViewModel.ActiveGizmoMode;
                         GizmoAxis gizmoAxis = RenderThread.Dispatcher.Invoke(() =>
-                            sceneResource.Renderer.GizmoHitTest(
-                                screenPoint,
-                                lightMarker.Position,
-                                lightMarker.Orientation,
-                                lightMode,
-                                currentGizmoSpace),
+                            sceneResource.Renderer.GizmoHitTest(screenPoint, lightMarker, lightMode, currentGizmoSpace),
                             RenderThreadWait);
-
-                        if (gizmoAxis == GizmoAxis.Z && !LightGizmo.HasRollRing(true, lightMode, currentGizmoSpace))
-                            gizmoAxis = GizmoAxis.None;
 
                         if (gizmoAxis != GizmoAxis.None)
                         {

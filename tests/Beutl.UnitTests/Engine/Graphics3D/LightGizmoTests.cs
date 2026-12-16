@@ -246,6 +246,36 @@ public sealed class LightGizmoTests
     }
 
     [Test]
+    public void AHiddenRollRing_LeavesItsPlaceToTheRingsItCrosses()
+    {
+        using var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);
+        float scale = GizmoHitTester.GetWorldScale(camera, Vector3.Zero, (float)Width / Height);
+        int takenByZ = 0;
+        int lost = 0;
+        for (int degrees = 0; degrees < 360; degrees += 2)
+        {
+            float angle = degrees * MathF.PI / 180f;
+            // Around the X ring, seen from the side.
+            var orientation = Quaternion.CreateFromYawPitchRoll(0.6f, 0.4f, 0f);
+            Vector3 onXRing = new Vector3(0, MathF.Cos(angle), MathF.Sin(angle)) * GizmoDimensions.RotateRingRadius * scale;
+            Point point = Project(Vector3.Transform(onXRing, orientation), camera, (float)Width / Height);
+            if (Hit(hasZHandle: true) == GizmoAxis.Z)
+                takenByZ++;
+            if (Hit(hasZHandle: false) is not (GizmoAxis.X or GizmoAxis.Y))
+                lost++;
+
+            GizmoAxis Hit(bool hasZHandle) => GizmoHitTester.HitTest(
+                point, Width, Height, camera, Vector3.Zero, orientation, GizmoMode.Rotate, GizmoSpace.Local, hasZHandle);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(takenByZ, Is.GreaterThan(0), "the control: the Z ring takes some of the X ring's points");
+            Assert.That(lost, Is.Zero);
+        });
+    }
+
+    [Test]
     public void HitTest_ChoosesTheMarkerNearerToTheClick()
     {
         using var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);

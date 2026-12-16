@@ -1050,6 +1050,25 @@ internal sealed class Renderer3D : IRenderer3D
             gizmoSpace);
     }
 
+    internal GizmoAxis GizmoHitTest(Point screenPoint, LightMarker marker, GizmoMode gizmoMode, GizmoSpace gizmoSpace)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_lastCamera == null)
+            return GizmoAxis.None;
+
+        return GizmoHitTester.HitTest(
+            ToDevice(screenPoint),
+            Width,
+            Height,
+            _lastCamera,
+            marker.Position,
+            marker.Orientation,
+            gizmoMode,
+            gizmoSpace,
+            LightGizmo.HasRollRing(isLight: true, gizmoMode, gizmoSpace));
+    }
+
     internal LightMarker? LightMarkerHitTest(Point screenPoint)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
