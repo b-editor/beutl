@@ -253,7 +253,8 @@ public sealed class CheckSceneRhythmTests
             SceneCheckRhythmAlignment summary = response.RhythmAlignment!;
             Assert.That(summary.Sections.Select(section => (section.StartSeconds, section.EndSeconds)),
                 Is.EqualTo(new[] { (0d, 15d), (15d, 30d) }));
-            Assert.That(summary.BeatCount, Is.EqualTo(60));
+            // The refined grid keeps its tempo to the end of the 30 s window.
+            Assert.That(summary.BeatCount, Is.EqualTo(61));
             Assert.That(summary.OnsetCount, Is.EqualTo(59).Within(2));
             Assert.That(summary.MomentCount, Is.EqualTo(1));
             Assert.That(summary.AlignedMomentCount, Is.EqualTo(1));
@@ -267,7 +268,7 @@ public sealed class CheckSceneRhythmTests
         string path = Path.Combine(_directory, "tone-click.wav");
         WriteToneWithClick(path, seconds: 45, clickSeconds: 1);
         Scene scene = CreateScene(duration: 40);
-        Element onBoundary = AddCut(scene, 15.0, 0.5);
+        AddCut(scene, 15.0, 0.5);
         Element late = AddCut(scene, 30.0, 0.5);
 
         CheckSceneResponse response = await AnalyzeAsync(scene, RhythmOptions(rhythmAudioPath: path));
@@ -277,11 +278,12 @@ public sealed class CheckSceneRhythmTests
             SceneCheckRhythmAlignment summary = response.RhythmAlignment!;
             Assert.That(summary.Sections.Count, Is.EqualTo(3));
             Assert.That(summary.MomentCount, Is.EqualTo(2));
-            Assert.That(summary.AlignedMomentCount, Is.Zero);
+            // The grid inferred from the tone start and the click lands within tolerance of the 15 s cut.
+            Assert.That(summary.AlignedMomentCount, Is.EqualTo(1));
             SceneCheckFinding[] findings = [.. response.Findings.Where(f => f.Code == SceneCheckCodes.CutOffBeat)];
             Assert.That(
                 findings.Select(f => f.ElementId),
-                Is.EquivalentTo(new[] { onBoundary.Id.Value.ToString(), late.Id.Value.ToString() }));
+                Is.EquivalentTo(new[] { late.Id.Value.ToString() }));
         });
     }
 
