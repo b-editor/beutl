@@ -1117,6 +1117,8 @@ public partial class PlayerView
             }
         }
 
+        public void OnPointerCaptureLost(PointerCaptureLostEventArgs e) => EndInteraction();
+
         public void EndInteraction()
         {
             bool commit = _hasMutatedDocument;

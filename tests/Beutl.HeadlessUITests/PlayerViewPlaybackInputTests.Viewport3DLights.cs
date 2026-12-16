@@ -339,6 +339,41 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     [AvaloniaTest]
+    public async Task LosingThePointerDuringALightDrag_CommitsWhatWasDragged()
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        var light = new PointLight3D { Position = { Value = new Vector3(-180, 120, 0) } };
+        scene.Lights.Add(light);
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        var (view, window) = await OpenCameraPreviewAsync(editor);
+        try
+        {
+            Vector3 start = light.Position.Value;
+            Point marker = ProjectLightMarker(editor, scene, light, view, window);
+            window.MouseDown(marker, MouseButton.Left);
+            window.MouseMove(marker + new Vector(40, 0), RawInputModifiers.LeftMouseButton);
+            using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
+            view.framePanel.RaiseEvent(new PointerCaptureLostEventArgs(view.framePanel, pointer));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(light.Position.Value, Is.Not.EqualTo(start));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(1));
+                Assert.That(editor.Player.IsDragging3DGizmo, Is.False);
+            });
+            window.MouseUp(marker + new Vector(40, 0), MouseButton.Left);
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task TurningALight_WhoseAnimatedDirectionPassesZero_AppliesTheTurnedDirection()
     {
         EditViewModel editor = await OpenEditor();
