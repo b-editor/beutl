@@ -1,7 +1,4 @@
-﻿using Beutl.Audio;
-using Beutl.Audio.Composing;
-using Beutl.Audio.Graph;
-using Beutl.Media;
+﻿using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
@@ -39,102 +36,33 @@ internal static class BpmEstimateService
             return null;
         }
 
-        // Composition reads the live scene's graph, so it stays on the thread that owns the scene while only the
-        // analysis itself moves to the pool.
-        TaskScheduler owner = SynchronizationContext.Current is null
-            ? TaskScheduler.Current
-            : TaskScheduler.FromCurrentSynchronizationContext();
-        var samples = new float[totalSamples];
-        var services = new SceneRenderServices(fonts, decoders);
-        var composer = new Composer { SampleRate = sampleRate, ChannelLayout = scene.GetChannelLayout() };
-        var compositor = new SceneCompositor(scene, services) { ForceOriginalSource = true };
-        try
+        var range = new TimeRange(
+            element.Start.Value,
+            MediaTime.FromSamples(totalSamples, sampleRate));
+        float[] samples = await ElementAudioSampler.ReadMonoAsync(
+            scene,
+            element,
+            range,
+            sampleRate,
+            fonts,
+            decoders,
+            cancellationToken,
+            progress).ConfigureAwait(false);
+
+        var analyzer = new AudioRhythmAnalyzer(decoders);
+        AudioRhythmAnalysis analysis = await Task.Run(
+            () => analyzer.AnalyzePcm(samples, sampleRate),
+            cancellationToken).ConfigureAwait(false);
+        if (!(analysis.EstimatedBpm > 0) || analysis.BeatTimesSeconds.Count == 0)
         {
-            int reported = -1;
-            for (int written = 0; written < totalSamples;)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                int count = Math.Min(sampleRate, totalSamples - written);
-                int destination = written;
-                var window = new TimeRange(
-                    element.Start.Value + MediaTime.FromSamples(written, sampleRate),
-                    AudioProcessContext.GetDurationForSampleCount(count, sampleRate));
-
-                await Task.Factory.StartNew(
-                    () => ComposeWindow(window, count, destination),
-                    cancellationToken,
-                    TaskCreationOptions.DenyChildAttach,
-                    owner).ConfigureAwait(false);
-
-                written += count;
-                int percent = (int)((long)written * 100 / totalSamples);
-                if (percent != reported)
-                {
-                    reported = percent;
-                    progress?.Report(percent);
-                }
-            }
-
-            var analyzer = new AudioRhythmAnalyzer(decoders);
-            AudioRhythmAnalysis analysis = await Task.Run(
-                () => analyzer.AnalyzePcm(samples, sampleRate),
-                cancellationToken).ConfigureAwait(false);
-            if (!(analysis.EstimatedBpm > 0) || analysis.BeatTimesSeconds.Count == 0)
-            {
-                return null;
-            }
-
-            // The grid repeats, so only the first beat's phase within a beat matters.
-            double bpm = Math.Round(analysis.EstimatedBpm, 1, MidpointRounding.AwayFromZero);
-            double firstBeatSceneSeconds = element.Start.Value.ToSeconds() + analysis.BeatTimesSeconds[0];
-            double offset = MapOffsetSeconds(firstBeatSceneSeconds, 60d / bpm);
-            return new BpmEstimate(bpm, offset);
-        }
-        finally
-        {
-            await Task.Factory.StartNew(
-                () =>
-                {
-                    try
-                    {
-                        composer.Dispose();
-                    }
-                    finally
-                    {
-                        compositor.Dispose();
-                    }
-                },
-                CancellationToken.None,
-                TaskCreationOptions.DenyChildAttach,
-                owner).ConfigureAwait(false);
+            return null;
         }
 
-        void ComposeWindow(TimeRange window, int count, int destination)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            using var reads = new AudioReadScope();
-            using AudioBuffer? buffer = composer.Compose(window, compositor.EvaluateElementAudio(element, window));
-            if (reads.HasFailures)
-            {
-                throw new InvalidDataException("Audio could not be read.");
-            }
-
-            if (buffer is { SampleCount: > 0, ChannelCount: > 0 })
-            {
-                // Mix every channel: after pan and routing, one channel alone can be silent.
-                int copied = Math.Min(count, buffer.SampleCount);
-                Span<float> target = samples.AsSpan(destination, copied);
-                float scale = 1f / buffer.ChannelCount;
-                for (int channel = 0; channel < buffer.ChannelCount; channel++)
-                {
-                    Span<float> source = buffer.GetChannelData(channel)[..copied];
-                    for (int i = 0; i < copied; i++)
-                    {
-                        target[i] += source[i] * scale;
-                    }
-                }
-            }
-        }
+        // The grid repeats, so only the first beat's phase within a beat matters.
+        double bpm = Math.Round(analysis.EstimatedBpm, 1, MidpointRounding.AwayFromZero);
+        double firstBeatSceneSeconds = element.Start.Value.ToSeconds() + analysis.BeatTimesSeconds[0];
+        double offset = MapOffsetSeconds(firstBeatSceneSeconds, 60d / bpm);
+        return new BpmEstimate(bpm, offset);
     }
 
     // Where a beat in scene time falls within the grid's repeating beat, in [0, beatLength).

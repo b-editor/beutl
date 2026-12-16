@@ -11,7 +11,7 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class RenderTools
 {
     [McpServerTool(Name = "check_scene", ReadOnly = true)]
-    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, and audio findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, static stretches, missing or unreadable audio, and audio clips playing silence. Reports each finding as a code with its time range, measured value, and reference, plus Element/object IDs for element- and object-scoped findings (omitted for scene-wide findings such as first_frame_empty, blank_span, and static_stretch). Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
+    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, audio, and motion findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, static stretches, missing or unreadable audio, and audio clips playing silence; motion_easings reports linear_easing_majority and unanimated_clip for keyframed motion, opening_motion reports opening_low_motion for low change in the opening, and rhythm_alignment reports cut_off_beat against beats and onsets when a source is supplied. Reports each finding as a code with its time range, measured value, and reference, plus Element/object IDs for element- and object-scoped findings (omitted for scene-wide findings such as first_frame_empty, blank_span, static_stretch, and opening_low_motion). Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
     public ValueTask<ToolResult<CheckSceneResponse>> CheckScene(
         [Description("Start of the checked window in seconds from the scene's visible start. Defaults to 0.")]
         double startSeconds = 0,
@@ -19,17 +19,17 @@ public sealed partial class RenderTools
         double? durationSeconds = null,
         [Description("Sampling interval in seconds for rendered frame checks. Clamped by maxSamples so the sweep stays bounded.")]
         double sampleIntervalSeconds = 0.25,
-        [Description("Maximum number of evenly spaced frame samples. Gap midpoints for blank-frame checks may add up to 32 more samples.")]
+        [Description("Maximum number of evenly spaced frame samples. Gap midpoints for blank-frame checks may add up to 32 more samples, and opening_motion adds its own, at most 10 per second of openingSeconds.")]
         int maxSamples = 120,
         [Description("Render scale for the frame sweep. 0.5 keeps bounds in logical scene pixels while rendering half-size frames.")]
         float renderScale = 0.5f,
-        [Description("Check categories to run: text_bounds, text_overlap, reading_time, blank_frames, static_stretches, audio. Omit for all.")]
+        [Description("Check categories to run: text_bounds, text_overlap, reading_time, blank_frames, static_stretches, audio, motion_easings, opening_motion, rhythm_alignment. Omit for all; rhythm_alignment needs rhythmElementId or rhythmAudioPath.")]
         string[]? checks = null,
         [Description("Element or object IDs to ignore, for intended overlaps or off-frame text. Values must be GUIDs.")]
         string[]? ignoreIds = null,
         [Description("Fraction of the frame considered title-safe, centered. Defaults to 0.9, matching the preview guide.")]
         double titleSafeScale = 0.9,
-        [Description("Shortest unchanged stretch to report as a static_stretch, in seconds.")]
+        [Description("Shortest unchanged stretch to report as a static_stretch, and shortest on-screen time for an unanimated_clip, in seconds.")]
         double staticStretchMinSeconds = 3.0,
         [Description("Sum of absolute red, green and blue sRGB deltas above which a pixel counts as changed, from 1 to 765.")]
         int pixelDeltaThreshold = 48,
@@ -41,6 +41,16 @@ public sealed partial class RenderTools
         double silenceThresholdDb = AudioLoudnessOptions.DefaultSilenceThresholdDb,
         [Description("Shortest silent range to report, in seconds.")]
         double silenceMinDurationSeconds = AudioLoudnessOptions.DefaultSilenceMinDurationSeconds,
+        [Description("Length of the opening measured from the scene's visible start, in seconds, more than 0 and at most 10.")]
+        double openingSeconds = 2.0,
+        [Description("Highest peak changed pixel ratio between two opening samples that still counts as low motion, from 0 to 1.")]
+        double openingChangedPixelRatioThreshold = 0.01,
+        [Description("Element ID whose audio supplies the beats and onsets rhythm_alignment compares against, usually the music bed.")]
+        string? rhythmElementId = null,
+        [Description("Absolute path of an audio file outside the scene whose beats and onsets rhythm_alignment compares against, lined up with the scene's visible start.")]
+        string? rhythmAudioPath = null,
+        [Description("Distance in milliseconds from the nearest beat or onset above which a rhythm_alignment cut is reported, more than 0 and at most 1000.")]
+        double beatToleranceMilliseconds = 50,
         CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(async () =>
@@ -75,6 +85,21 @@ public sealed partial class RenderTools
                 throw ReconcileException.Rejected("Supply a threshold between -120 and 0 dBFS.", nameof(silenceThresholdDb));
             if (!double.IsFinite(silenceMinDurationSeconds) || silenceMinDurationSeconds <= 0)
                 throw ReconcileException.Rejected("silenceMinDurationSeconds must be positive.", nameof(silenceMinDurationSeconds));
+            if (!double.IsFinite(openingSeconds) || openingSeconds is <= 0 or > 10)
+                throw ReconcileException.Rejected("openingSeconds must be greater than 0 and at most 10.", nameof(openingSeconds));
+            if (!double.IsFinite(openingChangedPixelRatioThreshold)
+                || openingChangedPixelRatioThreshold is < 0 or > 1)
+            {
+                throw ReconcileException.Rejected(
+                    "openingChangedPixelRatioThreshold must be between 0 and 1.",
+                    nameof(openingChangedPixelRatioThreshold));
+            }
+            if (!double.IsFinite(beatToleranceMilliseconds) || beatToleranceMilliseconds is <= 0 or > 1000)
+            {
+                throw ReconcileException.Rejected(
+                    "beatToleranceMilliseconds must be greater than 0 and at most 1000.",
+                    nameof(beatToleranceMilliseconds));
+            }
 
             foreach (string check in checks ?? [])
             {
@@ -85,6 +110,41 @@ public sealed partial class RenderTools
                         nameof(checks));
                 }
             }
+
+            bool hasElementSource = rhythmElementId is not null;
+            bool hasFileSource = rhythmAudioPath is not null;
+            if (hasElementSource && hasFileSource)
+            {
+                throw ReconcileException.Rejected(
+                    "Supply either rhythmElementId or rhythmAudioPath, not both.",
+                    nameof(rhythmAudioPath));
+            }
+
+            bool rhythmRequested = checks is { Length: > 0 }
+                                   && checks.Contains(SceneCheckCategories.RhythmAlignment, StringComparer.Ordinal);
+            if (!hasElementSource && !hasFileSource && rhythmRequested)
+            {
+                throw ReconcileException.Rejected(
+                    "rhythm_alignment requires rhythmElementId or rhythmAudioPath.",
+                    nameof(rhythmElementId));
+            }
+
+            Guid? parsedRhythmElementId = null;
+            if (hasElementSource)
+            {
+                if (!Guid.TryParse(rhythmElementId, out Guid id))
+                {
+                    throw ReconcileException.Rejected(
+                        $"rhythmElementId contains '{rhythmElementId}', which is not a GUID.",
+                        nameof(rhythmElementId));
+                }
+
+                parsedRhythmElementId = id;
+            }
+
+            string? resolvedRhythmAudioPath = hasFileSource
+                ? ToolPaths.RequireAbsolute(rhythmAudioPath, nameof(rhythmAudioPath))
+                : null;
 
             HashSet<Guid>? parsedIgnoreIds = null;
             if (ignoreIds is { Length: > 0 })
@@ -114,6 +174,31 @@ public sealed partial class RenderTools
             }
 
             renderScale = ValidateRenderScale(scene, renderScale, "check_scene");
+            if (parsedRhythmElementId is { } rhythmId)
+            {
+                Element? rhythmElement = scene.Children.FirstOrDefault(element => element.Id.Value == rhythmId);
+                if (rhythmElement is null)
+                {
+                    throw ReconcileException.Rejected(
+                        $"rhythmElementId '{rhythmId}' does not name an Element of this scene.",
+                        nameof(rhythmElementId));
+                }
+
+                if (!rhythmElement.IsEnabled.Value)
+                {
+                    throw ReconcileException.Rejected(
+                        $"rhythmElementId '{rhythmId}' names a disabled Element.",
+                        nameof(rhythmElementId));
+                }
+
+                if (!SilenceWaveform.HasAnalyzableAudio(rhythmElement))
+                {
+                    throw ReconcileException.Rejected(
+                        $"rhythmElementId '{rhythmId}' names an Element without analyzable audio.",
+                        nameof(rhythmElementId));
+                }
+            }
+
             var options = new SceneCheckOptions
             {
                 StartSeconds = startSeconds,
@@ -130,6 +215,11 @@ public sealed partial class RenderTools
                 StaticChangedPixelRatioThreshold = staticChangedPixelRatioThreshold,
                 SilenceThresholdDb = silenceThresholdDb,
                 SilenceMinDurationSeconds = silenceMinDurationSeconds,
+                OpeningSeconds = openingSeconds,
+                OpeningChangedPixelRatioThreshold = openingChangedPixelRatioThreshold,
+                RhythmElementId = parsedRhythmElementId,
+                RhythmAudioPath = resolvedRhythmAudioPath,
+                BeatToleranceMilliseconds = beatToleranceMilliseconds,
             };
 
             return await _sceneCheckAnalyzer.AnalyzeAsync(scene, options, fonts, cancellationToken).ConfigureAwait(false);

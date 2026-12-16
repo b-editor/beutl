@@ -11,6 +11,15 @@ internal sealed record AudioRhythmWindow(
     double StartSeconds,
     double DurationSeconds);
 
+internal sealed record AudioRhythmFile(
+    SoundSource.Resource Resource,
+    string FullPath,
+    int SampleRate,
+    double DurationSeconds) : IDisposable
+{
+    public void Dispose() => Resource.Dispose();
+}
+
 internal sealed record AudioRhythmAnalysis(
     int SampleRate,
     AudioRhythmWindow AnalyzedWindow,
@@ -49,44 +58,15 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        string fullPath = Path.GetFullPath(path);
-        if (!File.Exists(fullPath))
-        {
-            throw new AudioRhythmException(
-                AudioRhythmError.MediaNotFound,
-                $"Media file not found: {fullPath}",
-                fullPath);
-        }
+        using AudioRhythmFile file = OpenAudioFile(path);
+        SoundSource.Resource resource = file.Resource;
 
         double normalizedStartSeconds = NormalizeStartSeconds(startSeconds);
         (double minBpm, double maxBpm) = NormalizeBpmRange(expectedBpmMin, expectedBpmMax);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var source = new SoundSource();
-        source.ReadFrom(UriHelper.CreateFromPath(fullPath));
-        using var resource = (SoundSource.Resource)source.ToResource(new CompositionContext(MediaTime.Zero)
-        {
-            Decoders = decoders,
-            DisableResourceShare = true
-        });
-
-        if (resource.MediaReader is null || resource.SampleRate <= 0)
-        {
-            throw new AudioRhythmException(
-                AudioRhythmError.CodecUnavailable,
-                $"No audio decoder could open '{fullPath}'.");
-        }
-
-        int sampleRate = resource.SampleRate;
-        double sourceDurationSeconds = resource.Duration > MediaTime.Zero
-            ? resource.Duration.ToSeconds()
-            : resource.MediaReader.AudioInfo.NumSamples.ToDouble() / Math.Max(1, sampleRate);
-        if (sourceDurationSeconds <= 0)
-        {
-            throw new AudioRhythmException(
-                AudioRhythmError.CodecUnavailable,
-                $"Audio duration could not be read from '{fullPath}'.");
-        }
+        int sampleRate = file.SampleRate;
+        double sourceDurationSeconds = file.DurationSeconds;
 
         double availableDurationSeconds = Math.Max(0, sourceDurationSeconds - normalizedStartSeconds);
         double normalizedDurationSeconds = NormalizeDurationSeconds(durationSeconds, availableDurationSeconds);
@@ -111,7 +91,7 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         {
             throw new AudioRhythmException(
                 AudioRhythmError.CodecUnavailable,
-                $"Audio samples could not be read from '{fullPath}'.");
+                $"Audio samples could not be read from '{file.FullPath}'.");
         }
 
         using (audio)
@@ -130,6 +110,55 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
                 normalizedStartSeconds,
                 cancellationToken);
             return ValueTask.FromResult(zeroBased);
+        }
+    }
+
+    internal AudioRhythmFile OpenAudioFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        string fullPath = Path.GetFullPath(path);
+        if (!File.Exists(fullPath))
+        {
+            throw new AudioRhythmException(
+                AudioRhythmError.MediaNotFound,
+                $"Media file not found: {fullPath}",
+                fullPath);
+        }
+
+        var source = new SoundSource();
+        source.ReadFrom(UriHelper.CreateFromPath(fullPath));
+        var resource = (SoundSource.Resource)source.ToResource(new CompositionContext(MediaTime.Zero)
+        {
+            Decoders = decoders,
+            DisableResourceShare = true
+        });
+
+        try
+        {
+            if (resource.MediaReader is null || resource.SampleRate <= 0)
+            {
+                throw new AudioRhythmException(
+                    AudioRhythmError.CodecUnavailable,
+                    $"No audio decoder could open '{fullPath}'.");
+            }
+
+            int sampleRate = resource.SampleRate;
+            double durationSeconds = resource.Duration > MediaTime.Zero
+                ? resource.Duration.ToSeconds()
+                : resource.MediaReader.AudioInfo.NumSamples.ToDouble() / Math.Max(1, sampleRate);
+            if (durationSeconds <= 0)
+            {
+                throw new AudioRhythmException(
+                    AudioRhythmError.CodecUnavailable,
+                    $"Audio duration could not be read from '{fullPath}'.");
+            }
+
+            return new AudioRhythmFile(resource, fullPath, sampleRate, durationSeconds);
+        }
+        catch
+        {
+            resource.Dispose();
+            throw;
         }
     }
 

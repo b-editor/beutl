@@ -19,7 +19,7 @@ Before placing clips or styling effects, map the narrative on the timeline with 
 
 - **Cut anything that adds no new information:** Run `split_on_silence(mode: "ripple_delete")` on talking-head or voiceover layers to strip dead pauses (start around `thresholdDb: -40`, `minimumMilliseconds: 250–350`, `paddingMilliseconds: 60–100`, keeping `includeLinked: true` so video follows audio).
 - **Inspect static stretches:** Run `check_scene` and inspect `static_stretch` windows; if a stretch holds on the same visual with no new information, introduce a framing punch-in, B-roll cut, visual callout, or trim the line.
-- **Beat-driven accents:** If a music bed is present, call `analyze_audio_rhythm` and align pattern interrupts, punch-ins, and text reveals to detected beats or onsets.
+- **Beat-driven accents:** If a music bed is present, call `analyze_audio_rhythm` and align pattern interrupts, punch-ins, and text reveals to detected beats or onsets. Run `check_scene` with `rhythmElementId` set to the music Element to measure cuts and transition starts with `rhythm_alignment`.
 
 ## 3. Caption everything cleanly
 
@@ -34,7 +34,7 @@ Short-form viewers frequently watch muted or on small screens:
 
 Review the cut like a viewer scrolling a phone feed:
 
-1. **Opening 2-second check:** Render full-size frames at `0.0 s`, `0.5 s`, `1.2 s`, and `2.0 s` with `render_still` or `render_storyboard`. Confirm the first frame is not blank (`first_frame_empty`) and immediately communicates visual interest.
+1. **Opening 2-second check:** Render full-size frames at `0.0 s`, `0.5 s`, `1.2 s`, and `2.0 s` with `render_still` or `render_storyboard`. Confirm the first frame is not blank (`first_frame_empty`), inspect `openingMotion` and `opening_low_motion` from `check_scene`, and confirm the opening immediately communicates visual interest.
 2. **Small-screen legibility check:** Render a low-`renderScale` storyboard (for example `renderScale: 0.35`) to verify headline and caption readability at phone scale.
 3. **Audio levels check:** Run `measure_audio_loudness` (and `perMarker: true` across beats) to check speech clarity and consistent energy, targeting typical web delivery levels (around -14 LUFS, true peak <= -1 dBTP) while noting that audio was measured rather than heard.
 4. **Diagnostic mapping:** When iterating on an underperforming cut with the user, separate symptoms cleanly—weak first 2 seconds (hook), slow mid-section or static visuals (pacing/editing), unclear captions or audio balance (execution), versus core angle (concept)—so edits target the actual bottleneck.
