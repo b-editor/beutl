@@ -39,6 +39,14 @@ public static class BundledAgentToolkitAssets
             "beutl-agent-source-grounding/agents/openai.yaml",
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.agents.openai.yaml"),
         new(
+            AgentToolkitAssetKind.Skill,
+            "media-asset-sourcing/SKILL.md",
+            "Beutl.AgentToolkit.Installation.Assets.skills.media-asset-sourcing.SKILL.md"),
+        new(
+            AgentToolkitAssetKind.Skill,
+            "media-asset-sourcing/references/sources.md",
+            "Beutl.AgentToolkit.Installation.Assets.skills.media-asset-sourcing.references.sources.md"),
+        new(
             AgentToolkitAssetKind.Subagent,
             "beutl-agent-timeline-builder.md",
             "Beutl.AgentToolkit.Installation.Assets.agents.beutl-agent-timeline-builder.md"),

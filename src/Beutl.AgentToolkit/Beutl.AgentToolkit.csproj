@@ -30,6 +30,10 @@
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.SKILL.md" />
     <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-source-grounding\agents\openai.yaml"
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-source-grounding.agents.openai.yaml" />
+    <EmbeddedResource Include="Installation\Assets\skills\media-asset-sourcing\SKILL.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.media-asset-sourcing.SKILL.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\media-asset-sourcing\references\sources.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.media-asset-sourcing.references.sources.md" />
     <EmbeddedResource Include="Installation\Assets\agents\beutl-agent-timeline-builder.md"
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.agents.beutl-agent-timeline-builder.md" />
     <EmbeddedResource Include="Installation\Assets\agents\beutl-agent-look-applier.md"

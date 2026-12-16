@@ -68,7 +68,8 @@ public sealed partial class QueryTools(
             RecommendSkill("beutl-agent-motion-direction", "Directing motion graphics—anti-slop craft rules, timing, easing and SpringEasing curves, camera grammar, choreography, 3D depth staging, typography hierarchy, and honest visual reviews.", "Read when authoring original motion design or upgrading slideshow-like pacing."),
             RecommendSkill("beutl-agent-reanimate", "Rebuilding or closely following a reference video in Beutl—\"make it like this video\", remaking a clip as an editable project, or matching a reference's cuts, layout, or motion.", "Read when rebuilding a reference video or matching its shots, layout, and motion."),
             RecommendSkill("beutl-agent-shortform-director", "Planning, pacing, captioning, and verifying vertical short-form social videos (9:16 Reels, Shorts, TikTok) with strong opening hooks and tight beat structure.", "Read when structuring or editing short-form social cuts."),
-            RecommendSkill("beutl-agent-source-grounding", "Checking coordinates, units, bounds, and runtime behavior.", "Source inspection is optional.")
+            RecommendSkill("beutl-agent-source-grounding", "Checking coordinates, units, bounds, and runtime behavior.", "Source inspection is optional."),
+            RecommendSkill("media-asset-sourcing", "Finding, checking, downloading, and crediting sound effects, music, images, video, icons, fonts, and 3D assets from free sources, YouTube, and other sites.", "Read before searching for material the user has not supplied.")
         ];
 
     private static RecommendedSkill RecommendSkill(string name, string whenToUse, string guidance)
