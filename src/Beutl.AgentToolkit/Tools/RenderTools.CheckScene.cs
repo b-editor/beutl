@@ -45,6 +45,12 @@ public sealed partial class RenderTools
         double openingSeconds = 2.0,
         [Description("Highest peak changed pixel ratio between two opening samples that still counts as low motion, from 0 to 1.")]
         double openingChangedPixelRatioThreshold = 0.01,
+        [Description("Element ID whose audio supplies the beats and onsets rhythm_alignment compares against, usually the music bed.")]
+        string? rhythmElementId = null,
+        [Description("Absolute path of an audio file outside the scene whose beats and onsets rhythm_alignment compares against, lined up with the scene's visible start.")]
+        string? rhythmAudioPath = null,
+        [Description("Distance in milliseconds from the nearest beat or onset above which a rhythm_alignment cut is reported, more than 0 and at most 1000.")]
+        double beatToleranceMilliseconds = 50,
         CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(async () =>
@@ -88,6 +94,12 @@ public sealed partial class RenderTools
                     "openingChangedPixelRatioThreshold must be between 0 and 1.",
                     nameof(openingChangedPixelRatioThreshold));
             }
+            if (!double.IsFinite(beatToleranceMilliseconds) || beatToleranceMilliseconds is <= 0 or > 1000)
+            {
+                throw ReconcileException.Rejected(
+                    "beatToleranceMilliseconds must be greater than 0 and at most 1000.",
+                    nameof(beatToleranceMilliseconds));
+            }
 
             foreach (string check in checks ?? [])
             {
@@ -98,6 +110,41 @@ public sealed partial class RenderTools
                         nameof(checks));
                 }
             }
+
+            bool hasElementSource = rhythmElementId is not null;
+            bool hasFileSource = rhythmAudioPath is not null;
+            if (hasElementSource && hasFileSource)
+            {
+                throw ReconcileException.Rejected(
+                    "Supply either rhythmElementId or rhythmAudioPath, not both.",
+                    nameof(rhythmAudioPath));
+            }
+
+            bool rhythmRequested = checks is { Length: > 0 }
+                                   && checks.Contains(SceneCheckCategories.RhythmAlignment, StringComparer.Ordinal);
+            if (!hasElementSource && !hasFileSource && rhythmRequested)
+            {
+                throw ReconcileException.Rejected(
+                    "rhythm_alignment requires rhythmElementId or rhythmAudioPath.",
+                    nameof(rhythmElementId));
+            }
+
+            Guid? parsedRhythmElementId = null;
+            if (hasElementSource)
+            {
+                if (!Guid.TryParse(rhythmElementId, out Guid id))
+                {
+                    throw ReconcileException.Rejected(
+                        $"rhythmElementId contains '{rhythmElementId}', which is not a GUID.",
+                        nameof(rhythmElementId));
+                }
+
+                parsedRhythmElementId = id;
+            }
+
+            string? resolvedRhythmAudioPath = hasFileSource
+                ? ToolPaths.RequireAbsolute(rhythmAudioPath, nameof(rhythmAudioPath))
+                : null;
 
             HashSet<Guid>? parsedIgnoreIds = null;
             if (ignoreIds is { Length: > 0 })
@@ -127,6 +174,31 @@ public sealed partial class RenderTools
             }
 
             renderScale = ValidateRenderScale(scene, renderScale, "check_scene");
+            if (parsedRhythmElementId is { } rhythmId)
+            {
+                Element? rhythmElement = scene.Children.FirstOrDefault(element => element.Id.Value == rhythmId);
+                if (rhythmElement is null)
+                {
+                    throw ReconcileException.Rejected(
+                        $"rhythmElementId '{rhythmId}' does not name an Element of this scene.",
+                        nameof(rhythmElementId));
+                }
+
+                if (!rhythmElement.IsEnabled.Value)
+                {
+                    throw ReconcileException.Rejected(
+                        $"rhythmElementId '{rhythmId}' names a disabled Element.",
+                        nameof(rhythmElementId));
+                }
+
+                if (!SilenceWaveform.HasAnalyzableAudio(rhythmElement))
+                {
+                    throw ReconcileException.Rejected(
+                        $"rhythmElementId '{rhythmId}' names an Element without analyzable audio.",
+                        nameof(rhythmElementId));
+                }
+            }
+
             var options = new SceneCheckOptions
             {
                 StartSeconds = startSeconds,
@@ -145,6 +217,9 @@ public sealed partial class RenderTools
                 SilenceMinDurationSeconds = silenceMinDurationSeconds,
                 OpeningSeconds = openingSeconds,
                 OpeningChangedPixelRatioThreshold = openingChangedPixelRatioThreshold,
+                RhythmElementId = parsedRhythmElementId,
+                RhythmAudioPath = resolvedRhythmAudioPath,
+                BeatToleranceMilliseconds = beatToleranceMilliseconds,
             };
 
             return await _sceneCheckAnalyzer.AnalyzeAsync(scene, options, fonts, cancellationToken).ConfigureAwait(false);

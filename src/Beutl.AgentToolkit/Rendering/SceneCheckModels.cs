@@ -14,6 +14,7 @@ public static class SceneCheckCategories
     public const string Audio = "audio";
     public const string MotionEasings = "motion_easings";
     public const string OpeningMotion = "opening_motion";
+    public const string RhythmAlignment = "rhythm_alignment";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -24,7 +25,8 @@ public static class SceneCheckCategories
         StaticStretches,
         Audio,
         MotionEasings,
-        OpeningMotion
+        OpeningMotion,
+        RhythmAlignment
     ];
 }
 
@@ -42,6 +44,7 @@ public static class SceneCheckCodes
     public const string LinearEasingMajority = "linear_easing_majority";
     public const string UnanimatedClip = "unanimated_clip";
     public const string OpeningLowMotion = "opening_low_motion";
+    public const string CutOffBeat = "cut_off_beat";
 }
 
 public sealed record SceneCheckTimeRange(double StartSeconds, double EndSeconds);
@@ -65,7 +68,11 @@ public sealed record SceneCheckFinding(
     int? SampleCount = null,
     bool SingleSample = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? Detail = null);
+    string? Detail = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? DeltaMilliseconds { get; init; }
+}
 
 public sealed record SceneCheckUnmeasuredObject(
     string ElementId,
@@ -91,6 +98,19 @@ public sealed record SceneCheckOpeningMotion(
     double PeakChangedPixelRatio,
     double PeakAtSeconds);
 
+public sealed record SceneCheckRhythmSection(
+    double StartSeconds,
+    double EndSeconds,
+    double EstimatedBpm,
+    double Confidence);
+
+public sealed record SceneCheckRhythmAlignment(
+    IReadOnlyList<SceneCheckRhythmSection> Sections,
+    int BeatCount,
+    int OnsetCount,
+    int MomentCount,
+    int AlignedMomentCount);
+
 public sealed record CheckSceneResponse(
     string SchemaVersion,
     string SceneId,
@@ -105,11 +125,14 @@ public sealed record CheckSceneResponse(
     IReadOnlyList<SceneCheckUnmeasuredObject> UnmeasuredObjects,
     IReadOnlyList<string> Warnings)
 {
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SceneCheckMotionEasings? MotionEasings { get; init; }
 
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SceneCheckOpeningMotion? OpeningMotion { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SceneCheckRhythmAlignment? RhythmAlignment { get; init; }
 }
 
 public sealed record SceneCheckOptions
@@ -145,4 +168,10 @@ public sealed record SceneCheckOptions
     public double OpeningSeconds { get; init; } = 2.0;
 
     public double OpeningChangedPixelRatioThreshold { get; init; } = 0.01;
+
+    public Guid? RhythmElementId { get; init; }
+
+    public string? RhythmAudioPath { get; init; }
+
+    public double BeatToleranceMilliseconds { get; init; } = 50;
 }

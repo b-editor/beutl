@@ -55,7 +55,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         ArgumentNullException.ThrowIfNull(fonts);
 
         PixelSize frameSize = scene.FrameSize.Value;
-        IReadOnlyList<string> checks = ResolveChecks(options.Checks);
+        IReadOnlyList<string> checks = ResolveChecks(options);
         var enabledChecks = new HashSet<string>(checks, StringComparer.Ordinal);
         IReadOnlySet<Guid> ignoreIds = options.IgnoreIds ?? new HashSet<Guid>();
 
@@ -120,6 +120,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         var completedChecks = new List<string>(checks);
         SceneCheckMotionEasings? motionEasings = null;
         SceneCheckOpeningMotion? openingMotion = null;
+        SceneCheckRhythmAlignment? rhythmAlignment = null;
 
         bool wantsTextBounds = enabledChecks.Contains(SceneCheckCategories.TextBounds);
         bool wantsTextOverlap = enabledChecks.Contains(SceneCheckCategories.TextOverlap);
@@ -133,6 +134,8 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
             warnings.Add(
                 $"opening_motion measures the scene's opening and runs only when the checked window starts at 0; skipped for the window starting at {N(windowStart)} s.");
         }
+
+        bool wantsRhythm = enabledChecks.Contains(SceneCheckCategories.RhythmAlignment);
 
         double openingSeconds = double.IsFinite(options.OpeningSeconds)
                                 && options.OpeningSeconds is > 0 and <= 10
@@ -307,6 +310,28 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
             motionEasings = motionSummary;
         }
 
+        if (wantsRhythm)
+        {
+            RhythmCheckResult rhythmResult = await AnalyzeRhythmAsync(
+                scene,
+                windowStart,
+                windowEnd,
+                options,
+                fonts,
+                ignoreIds,
+                cancellationToken).ConfigureAwait(false);
+            warnings.AddRange(rhythmResult.Warnings);
+            if (rhythmResult.Ran)
+            {
+                findings.AddRange(rhythmResult.Findings);
+                rhythmAlignment = rhythmResult.Summary;
+            }
+            else
+            {
+                completedChecks.Remove(SceneCheckCategories.RhythmAlignment);
+            }
+        }
+
         if (enabledChecks.Contains(SceneCheckCategories.Audio))
         {
             (IReadOnlyList<SceneCheckFinding> audioFindings, IReadOnlyList<string> audioWarnings) =
@@ -353,19 +378,25 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
             orderedWarnings)
         {
             MotionEasings = motionEasings,
-            OpeningMotion = openingMotion
+            OpeningMotion = openingMotion,
+            RhythmAlignment = rhythmAlignment
         };
     }
 
-    private static IReadOnlyList<string> ResolveChecks(IReadOnlyList<string>? checks)
+    private static IReadOnlyList<string> ResolveChecks(SceneCheckOptions options)
     {
-        if (checks is not { Count: > 0 })
+        bool hasRhythmSource = options.RhythmElementId.HasValue
+                               || !string.IsNullOrWhiteSpace(options.RhythmAudioPath);
+        IReadOnlyList<string> available = hasRhythmSource
+            ? SceneCheckCategories.All
+            : [.. SceneCheckCategories.All.Where(check => check != SceneCheckCategories.RhythmAlignment)];
+        if (options.Checks is not { Count: > 0 })
         {
-            return SceneCheckCategories.All;
+            return available;
         }
 
-        var requested = new HashSet<string>(checks, StringComparer.Ordinal);
-        return [.. SceneCheckCategories.All.Where(requested.Contains)];
+        var requested = new HashSet<string>(options.Checks, StringComparer.Ordinal);
+        return [.. available.Where(requested.Contains)];
     }
 
     private static SamplePlan CreateSamplePlan(
