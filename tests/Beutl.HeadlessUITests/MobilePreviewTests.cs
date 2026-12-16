@@ -467,6 +467,26 @@ public sealed class MobilePreviewTests
     }
 
     [Test]
+    public void Playback_clock_keeps_audio_on_the_playhead_when_a_frame_renders_late()
+    {
+        var blocks = new[] {
+            new AudioFrameSnapshot(Enumerable.Repeat(0.25f, 48000 * 2).ToArray(), 48000, 2, MediaTime.Zero) { PlaybackId = 7 },
+            new AudioFrameSnapshot(Enumerable.Repeat(0.5f, 48000 * 2).ToArray(), 48000, 2, MediaTime.FromSeconds(1)) { PlaybackId = 7 }
+        };
+        // The frame shows time 0, but it was published at clock 0.5 after a slow render.
+        using var frame = new MobilePreviewServer.PendingFrame(SolidFrame(0, 0, 0), UIToneMappingOperator.None,
+            0, true, 0, 7, 0.5);
+        var sample = new float[960 * 2];
+        long nextSample = (long)(1.2 * 48000);
+        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample, playbackTime: 1.2), Is.True);
+        Assert.That(sample, Is.All.EqualTo(0.5f), "the elapsed render time does not hold the audio at frame time 0");
+
+        nextSample = (long)(1.2 * 48000);
+        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample), Is.True);
+        Assert.That(sample, Is.All.EqualTo(0.25f), "without a playback clock the frame's publish time defines the sample");
+    }
+
+    [Test]
     public void Hdr_conversion_preserves_highlights_above_reference_white()
     {
         using var bitmap = new Bitmap(32, 32, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);

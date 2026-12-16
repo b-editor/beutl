@@ -13,6 +13,9 @@ internal sealed partial class MobilePreviewServer
     private readonly List<AudioFrameSnapshot> _audio = [];
     private Task _audioTask = Task.CompletedTask;
     private bool _audioReset;
+    private long? _playbackClockId;
+    private double _playbackClockTime;
+    private double _playbackClockAt;
 
     internal void PublishAudio(AudioFrameSnapshot audio)
     {
@@ -47,6 +50,18 @@ internal sealed partial class MobilePreviewServer
         }
     }
 
+    // Anchors a playback's scene time to the media clock. Unlike a video frame, this clock keeps
+    // advancing while a frame renders or between low-rate frames, so audio stays on the playhead.
+    internal void SetPlaybackClock(long playbackId, double time)
+    {
+        lock (_gate)
+        {
+            _playbackClockId = playbackId;
+            _playbackClockTime = time;
+            _playbackClockAt = _mediaClock.Elapsed.TotalSeconds;
+        }
+    }
+
     private async Task EncodeAudioAsync()
     {
         PreviewEncoder? encoder = null;
@@ -71,7 +86,11 @@ internal sealed partial class MobilePreviewServer
                         _audioReset = false;
                     }
                     playbackId = frame.PlaybackId;
-                    sampled = SampleCurrentAudio(_audio, frame, clock, ref nextSample, MemoryMarshal.Cast<byte, float>(packet.AsSpan()));
+                    double? playbackTime = _playbackClockId == playbackId
+                        ? _playbackClockTime + (clock - _playbackClockAt)
+                        : null;
+                    sampled = SampleCurrentAudio(_audio, frame, clock, ref nextSample,
+                        MemoryMarshal.Cast<byte, float>(packet.AsSpan()), playbackTime);
                 }
                 if (!sampled) continue;
                 encoder ??= new PreviewEncoder(0, 0, false, audio: true);
@@ -95,7 +114,7 @@ internal sealed partial class MobilePreviewServer
 
     // Writes one packet into output; false when there is nothing to play.
     internal static bool SampleCurrentAudio(IReadOnlyList<AudioFrameSnapshot> blocks, PendingFrame frame,
-        double clock, ref long nextSample, Span<float> output)
+        double clock, ref long nextSample, Span<float> output, double? playbackTime = null)
     {
         const double rate = PreviewEncodingFormat.SampleRate;
         if (!frame.Playing) { nextSample = 0; return false; }
@@ -103,7 +122,8 @@ internal sealed partial class MobilePreviewServer
         // and Playing flag; seek/restart selects a different PlaybackId instead of expiring a frame.
         // RTP timestamps advance by one packet (960 samples), independent of timer jitter.
         if (nextSample == 0 || clock - nextSample / rate > 0.1) nextSample = (long)(clock * rate);
-        return SampleAudio(blocks, frame.PlaybackId, frame.Time + nextSample / rate - frame.Clock, output);
+        return SampleAudio(blocks, frame.PlaybackId,
+            playbackTime ?? frame.Time + nextSample / rate - frame.Clock, output);
     }
 
     internal static bool SampleAudio(IReadOnlyList<AudioFrameSnapshot> blocks, long playbackId, double time, Span<float> output)
