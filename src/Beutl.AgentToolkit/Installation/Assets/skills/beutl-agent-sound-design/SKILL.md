@@ -24,14 +24,14 @@ Put voice, effects, and music on their own timeline rows. Give each sound its ow
 | -18 | 13 |
 | -20 | 10 |
 
-Music under speech is commonly 15 to 20 dB below the voice; music without speech can sit much closer. Check the levels by measurement rather than trusting the table.
+Music under speech is commonly 15 to 20 dB below the voice, and music without speech sits much closer. With ducking (section 3), this is the level after the reduction: set the music's `Gain` for the parts without speech, and let the ducking do the rest. Check the levels by measurement, because files differ in loudness.
 
 ## 3. Duck the music under speech
 
 Use `DuckingEffect` on the music; a `CompressorEffect` has no sidechain and does not duck. `SourceLayers` holds TimelineLayer Ids, not ZIndex values or Element Ids.
 
-1. Give each row that needs a layer entry one. A scene has no `Layers` entry until it is touched: apply a patch such as `{"Layers":[{"ZIndex":0,"Name":"Voice"},{"ZIndex":1,"Name":"Music"}]}`. New layers are not listed in `createdIds`; read their `Id` from `read_document`. To choose the Id in the same patch, put `{"$replace":true}` first in `Layers`, because plain Id-bearing entries on the existing `Layers` array are rejected as stale.
-2. Patch the music SourceSound's `Effect` with this object, replacing `<voice-layer-id>` with the voice layer Id:
+1. Get the Id of the voice's layer. Look in `Layers` of `read_document` for the entry with the voice's `ZIndex` and use its `Id`. A row has no entry until something changed it; then add one with a patch such as `{"Layers":[{"ZIndex":0,"Name":"Voice"}]}` and read its `Id` from `read_document`, because `createdIds` does not list it. Do not add a second entry for a row: only the first one counts.
+2. Patch the music SourceSound's `Effect` with this object, replacing `<voice-layer-id>` with the voice layer Id. When the sound already has effects, patch that group by its `Id` and add only the `DuckingEffect` to its `Children`, so the others stay:
 
 ```json
 {

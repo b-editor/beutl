@@ -385,7 +385,7 @@ public sealed partial class SchemaGenerator
         }
         else if (ownerType == typeof(DuckingEffect) && propertyName == nameof(DuckingEffect.SourceLayers))
         {
-            hints.Add("SourceLayers are the Ids (Guid strings) of TimelineLayer entries in Scene.Layers, not ZIndex values or Element Ids. A scene has no Layers entry until a layer is touched: apply_edit patch {\"Layers\":[{\"ZIndex\": n}]} adds one and read_document returns its Layers[...].Id (createdIds omits it). To choose an Id in the same patch, make {\"$replace\":true} the first Layers element because Layers already exists as an array. An Id of a layer that does not exist is ignored and ducks nothing. The detector reads each source layer's output after its gain and effects; Threshold is the source peak level in dBFS (default -24).");
+            hints.Add("SourceLayers are the Ids (Guid strings) of TimelineLayer entries in Scene.Layers, not ZIndex values or Element Ids. read_document returns them in Layers. A row without an entry gets one from the patch {\"Layers\":[{\"ZIndex\": n}]}; read its Id with read_document afterwards, as createdIds omits it. Reuse an existing entry, since only the first one per ZIndex counts. An Id of a layer that does not exist is ignored and ducks nothing. The detector reads each source layer's output after its gain and effects; Threshold is the source peak level in dBFS (default -24).");
         }
         else if (typeof(Drawable).IsAssignableFrom(ownerType)
                  && propertyName is nameof(Drawable.AlignmentX) or nameof(Drawable.AlignmentY))

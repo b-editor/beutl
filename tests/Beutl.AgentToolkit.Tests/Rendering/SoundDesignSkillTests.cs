@@ -104,67 +104,61 @@ public sealed class SoundDesignSkillTests
     }
 
     [Test]
-    public async Task One_patch_with_chosen_layer_ids_uses_the_replace_sentinel_and_sets_ducking()
+    public async Task Only_the_first_layer_entry_of_a_row_ducks_and_other_effects_stay()
     {
         string musicPath = Path.Combine(_directory, "music.wav");
         string voicePath = Path.Combine(_directory, "voice.wav");
         WriteTone(musicPath, seconds: 4, levelDb: MusicLevelDb, frequency: 1000);
         WriteTone(voicePath, seconds: 1, levelDb: -12, frequency: 1000);
         Scene scene = CreateScene(seconds: 4);
+        var existing = new TimelineLayer { ZIndex = { Value = 0 }, Name = { Value = "Narration" } };
+        scene.Layers.Add(existing);
         using var session = new AgentToolkitTestSession(scene);
         AgentSessionManager manager = session.CreateManager();
         EditTools edit = new(manager);
         RenderTools render = TestRenderTools.Create(manager, decoders: _decoders);
-
         Apply(edit, new JsonObject
         {
             ["Elements"] = new JsonArray(
                 NewSoundElement("Music bed", "Music", 0, 4, zIndex: 1, musicPath),
-                NewSoundElement("Voice", "Voice", 1, 1, zIndex: 0, voicePath))
+                NewSoundElement("Voice", "Voice", 1, 1, zIndex: 0, voicePath)),
+            ["Layers"] = new JsonArray(new JsonObject { [nameof(TimelineLayer.ZIndex)] = 0, [nameof(TimelineLayer.Name)] = "Second" })
         });
-        JsonObject document = session.Documents.Read(session.Root);
-        JsonObject musicElement = FindElement(document, "Music bed");
-        JsonObject musicSound = FindObject(musicElement, "Music");
-        Guid voiceLayerId = Guid.NewGuid();
-        Guid musicLayerId = Guid.NewGuid();
-        JsonObject duckingPatch = AddDuckingPatch(musicElement, musicSound, voiceLayerId, DuckingReductionDb);
-        JsonArray chosenLayers = new JsonArray(
-            new JsonObject
-            {
-                [nameof(CoreObject.Id)] = voiceLayerId.ToString(),
-                [nameof(TimelineLayer.ZIndex)] = 0,
-                [nameof(TimelineLayer.Name)] = "Voice"
-            },
-            new JsonObject
-            {
-                [nameof(CoreObject.Id)] = musicLayerId.ToString(),
-                [nameof(TimelineLayer.ZIndex)] = 1,
-                [nameof(TimelineLayer.Name)] = "Music"
-            });
-        JsonObject plainChosen = (JsonObject)duckingPatch.DeepClone();
-        plainChosen["Layers"] = chosenLayers.DeepClone();
-        ToolResult<ApplyEditResponse> plain = edit.ApplyEdit(patch: plainChosen, schemaVersion: SchemaVersion.Current);
-        Assert.Multiple(() =>
-        {
-            Assert.That(plain.IsSuccess, Is.False);
-            Assert.That(plain.Error?.Code, Is.EqualTo(ErrorCode.StaleHandle));
-        });
-        var replaceLayers = new JsonArray(new JsonObject { ["$replace"] = true });
-        foreach (JsonObject layer in chosenLayers.OfType<JsonObject>())
-            replaceLayers.Add(layer.DeepClone());
-        duckingPatch["Layers"] = replaceLayers;
+        var sound = (SourceSound)scene.Children.Single(e => e.Name.Value == "Music bed").Objects.Single();
+        var fade = new FadeEffect();
+        ((AudioEffectGroup)sound.Effect.Value!).Children.Add(fade);
 
-        Apply(edit, duckingPatch);
-
-        Assert.Multiple(() =>
+        async Task<float> VoiceSectionPeakAsync(Guid layerId)
         {
-            Assert.That(scene.Layers.Select(layer => layer.Id.Value), Is.EquivalentTo(new[] { voiceLayerId, musicLayerId }));
-        });
-        MeasureAudioLoudnessResponse measured = Read(await render.MeasureAudioLoudness(sections:
-            [new AudioLoudnessSectionInput("voice", 1.2, 1.8)]));
-        double expected = 20 * Math.Log10(
-            Math.Pow(10, -12 / 20.0) + Math.Pow(10, (MusicLevelDb - DuckingReductionDb) / 20.0));
-        Assert.That(measured.Sections!.Single().Readings.SamplePeakDbfs, Is.EqualTo(expected).Within(0.15));
+            JsonObject document = session.Documents.Read(session.Root);
+            JsonObject element = FindElement(document, "Music bed");
+            JsonObject music = FindObject(element, "Music");
+            var group = (AudioEffectGroup)sound.Effect.Value!;
+            foreach (DuckingEffect old in group.Children.OfType<DuckingEffect>().ToArray())
+                group.Children.Remove(old);
+            Apply(edit, PatchObject(element, music, new JsonObject
+            {
+                [nameof(Sound.Effect)] = new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = group.Id.Value.ToString(),
+                    [nameof(AudioEffectGroup.Children)] = new JsonArray(new JsonObject
+                    {
+                        ["$type"] = IdentityHelper.WriteDiscriminator(typeof(DuckingEffect)),
+                        [nameof(DuckingEffect.SourceLayers)] = new JsonArray(layerId.ToString()),
+                        [nameof(DuckingEffect.Reduction)] = DuckingReductionDb
+                    })
+                }
+            }));
+            Assert.That(group.Children, Has.Count.EqualTo(2).And.Contain(fade));
+            MeasureAudioLoudnessResponse measured = Read(await render.MeasureAudioLoudness(sections:
+                [new AudioLoudnessSectionInput("voice", 1.4, 1.8)]));
+            return (float)measured.Sections!.Single().Readings.SamplePeakDbfs!;
+        }
+
+        double Sum(double musicDb) => 20 * Math.Log10(Math.Pow(10, -12 / 20.0) + Math.Pow(10, musicDb / 20.0));
+        Guid second = scene.Layers.Single(layer => layer.Name.Value == "Second").Id.Value;
+        Assert.That(await VoiceSectionPeakAsync(second), Is.EqualTo(Sum(MusicLevelDb)).Within(0.15));
+        Assert.That(await VoiceSectionPeakAsync(existing.Id.Value), Is.EqualTo(Sum(MusicLevelDb - DuckingReductionDb)).Within(0.15));
     }
 
     [Test]
@@ -255,7 +249,7 @@ public sealed class SoundDesignSkillTests
         PropertyDescriptor sourceLayers = descriptor.Properties.Single(property => property.Name == nameof(DuckingEffect.SourceLayers));
 
         Assert.That(sourceLayers.UsageHint, Does.Contain("TimelineLayer").And.Contain("Layers").And.Contain("ZIndex")
-            .And.Contain("read_document").And.Contain("$replace").And.Contain("ignored"));
+            .And.Contain("read_document").And.Contain("first one per ZIndex").And.Contain("ignored"));
     }
 
     [Test]
