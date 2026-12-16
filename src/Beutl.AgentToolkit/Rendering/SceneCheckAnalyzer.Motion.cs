@@ -104,6 +104,7 @@ public sealed partial class SceneCheckAnalyzer
         TimeRange windowRange = TimeRange.FromRange(
             scene.FromWindowTime(MediaTime.FromSeconds(windowStart)),
             scene.FromWindowTime(MediaTime.FromSeconds(windowEnd)));
+        List<(TimeRange Range, PortalObject Portal)> portals = CollectPortals(scene);
 
         foreach (Element element in scene.Children)
         {
@@ -150,6 +151,7 @@ public sealed partial class SceneCheckAnalyzer
                     element,
                     allObjects,
                     allSegments,
+                    portals,
                     windowRange,
                     windowStart,
                     windowEnd,
@@ -258,6 +260,7 @@ public sealed partial class SceneCheckAnalyzer
         Element element,
         IReadOnlyList<object> objects,
         IReadOnlyList<MotionSegment> segments,
+        IReadOnlyList<(TimeRange Range, PortalObject Portal)> portals,
         TimeRange windowRange,
         double windowStart,
         double windowEnd,
@@ -329,7 +332,7 @@ public sealed partial class SceneCheckAnalyzer
             return false;
         }
 
-        return !IsCoveredByPortal(scene, element);
+        return !IsCoveredByPortal(portals, element);
     }
 
     private static bool IsAllowedStillVisual(EngineObject obj, ref int visualCount)
@@ -462,42 +465,34 @@ public sealed partial class SceneCheckAnalyzer
                && end.Region.Intersects(windowRange);
     }
 
-    private static bool IsCoveredByPortal(Scene scene, Element target)
+    // Collected once, so that a scene with many clips is not walked again for each of them.
+    private static List<(TimeRange Range, PortalObject Portal)> CollectPortals(Scene scene)
     {
-        TimeRange targetRange = target.Range;
+        var portals = new List<(TimeRange Range, PortalObject Portal)>();
         foreach (Element holder in scene.Children)
         {
-            if (!holder.IsEnabled.Value
-                || !holder.Range.Intersects(targetRange))
-            {
-                continue;
-            }
+            if (!holder.IsEnabled.Value) continue;
 
             foreach (EngineObject obj in holder.Objects)
             {
-                if (obj is not PortalObject { IsEnabled.Value: true } portal)
-                {
-                    continue;
-                }
-
-                int portalLayer = portal.ZIndex.Value;
-                int targetLayer = target.ZIndex.Value;
-                if (portal.Count.HasExpression)
-                {
-                    if (targetLayer > portalLayer)
-                    {
-                        return true;
-                    }
-                }
-                else
-                {
-                    int count = portal.Count.Value;
-                    if (count > 0 && targetLayer > portalLayer && targetLayer <= portalLayer + count)
-                    {
-                        return true;
-                    }
-                }
+                if (obj is PortalObject { IsEnabled.Value: true } portal) portals.Add((holder.Range, portal));
             }
+        }
+
+        return portals;
+    }
+
+    private static bool IsCoveredByPortal(
+        IReadOnlyList<(TimeRange Range, PortalObject Portal)> portals,
+        Element target)
+    {
+        int targetLayer = target.ZIndex.Value;
+        foreach ((TimeRange range, PortalObject portal) in portals)
+        {
+            if (!range.Intersects(target.Range) || targetLayer <= portal.ZIndex.Value) continue;
+
+            // An expression can make the span any length.
+            if (portal.Count.HasExpression || targetLayer <= portal.ZIndex.Value + portal.Count.Value) return true;
         }
 
         return false;

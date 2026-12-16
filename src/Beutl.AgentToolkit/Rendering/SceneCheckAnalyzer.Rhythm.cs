@@ -12,7 +12,6 @@ public sealed partial class SceneCheckAnalyzer
     private const double RhythmJoinRemainderSeconds = 5;
     private const double RhythmPadSeconds = 0.5;
     private const double RhythmMaxAnalysisSeconds = 600;
-    private const double RhythmBoundaryEpsilon = 1e-6;
     private const double RhythmDuplicateToleranceSeconds = 0.05;
 
     private async ValueTask<RhythmCheckResult> AnalyzeRhythmAsync(
@@ -145,11 +144,10 @@ public sealed partial class SceneCheckAnalyzer
                     Round(sectionEnd),
                     analysis.EstimatedBpm,
                     analysis.Confidence));
-                bool isLastSection = index == sectionBounds.Count - 1;
                 foreach (double beat in analysis.BeatTimesSeconds)
                 {
                     double time = beat + offset;
-                    if (IsInsideRhythmSection(time, sectionStart, sectionEnd, isLastSection))
+                    if (IsInsideRhythmSection(time, sectionStart, sectionEnd))
                     {
                         beats.Add(time);
                     }
@@ -158,7 +156,7 @@ public sealed partial class SceneCheckAnalyzer
                 foreach (double onset in analysis.StrongOnsetTimesSeconds)
                 {
                     double time = onset + offset;
-                    if (IsInsideRhythmSection(time, sectionStart, sectionEnd, isLastSection))
+                    if (IsInsideRhythmSection(time, sectionStart, sectionEnd))
                     {
                         onsets.Add(time);
                     }
@@ -316,17 +314,10 @@ public sealed partial class SceneCheckAnalyzer
         return new RhythmCheckResult(offBeatFindings, warnings, summary, true);
     }
 
-    private static bool IsInsideRhythmSection(double time, double start, double end, bool isLastSection)
-    {
-        if (time < start - RhythmBoundaryEpsilon)
-        {
-            return false;
-        }
-
-        return isLastSection
-            ? time <= end + RhythmBoundaryEpsilon
-            : time < end - RhythmBoundaryEpsilon;
-    }
+    // Two sections can place one beat a few milliseconds apart. At their boundary each could then leave it to the
+    // other, so both keep it and MergeNearRhythms makes it one again.
+    private static bool IsInsideRhythmSection(double time, double start, double end)
+        => time >= start - RhythmDuplicateToleranceSeconds && time <= end + RhythmDuplicateToleranceSeconds;
 
     private static List<double> MergeNearRhythms(List<double> sorted)
     {

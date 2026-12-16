@@ -214,7 +214,7 @@ public sealed class CheckSceneRhythmTests
             SceneCheckRhythmAlignment summary = response.RhythmAlignment!;
             Assert.That(summary.Sections.Select(section => (section.StartSeconds, section.EndSeconds)),
                 Is.EqualTo(new[] { (0d, 15d), (15d, 30d) }));
-            Assert.That(summary.BeatCount, Is.EqualTo(58));
+            Assert.That(summary.BeatCount, Is.EqualTo(60));
             Assert.That(summary.OnsetCount, Is.EqualTo(59).Within(2));
             Assert.That(summary.MomentCount, Is.EqualTo(1));
             Assert.That(summary.AlignedMomentCount, Is.EqualTo(1));
