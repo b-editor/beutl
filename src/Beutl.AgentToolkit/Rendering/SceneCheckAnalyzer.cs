@@ -147,6 +147,8 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
             : ([], 0);
         if (wantsOpening && openingTimes.Count < 2)
         {
+            wantsOpening = false;
+            completedChecks.Remove(SceneCheckCategories.OpeningMotion);
             warnings.Add(
                 $"opening_motion needs at least two frame samples in the opening; {openingTimes.Count} sample(s) were available.");
         }

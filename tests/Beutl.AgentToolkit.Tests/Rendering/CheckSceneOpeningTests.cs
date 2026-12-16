@@ -191,6 +191,24 @@ public sealed class CheckSceneOpeningTests
         });
     }
 
+    [Test]
+    public async Task Fewer_than_two_opening_samples_leaves_opening_motion_out_of_checks_run()
+    {
+        Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 0.05);
+        Element element = CheckSceneTestHelpers.AddElement(scene, 0, 0.05);
+        element.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White));
+
+        CheckSceneResponse response = await AnalyzeAsync(scene, OpeningOptions());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.ChecksRun, Does.Not.Contain(SceneCheckCategories.OpeningMotion));
+            Assert.That(response.OpeningMotion, Is.Null);
+            Assert.That(response.Warnings, Has.Some.Contains("opening_motion"));
+            Assert.That(response.Findings.Any(f => f.Code == SceneCheckCodes.OpeningLowMotion), Is.False);
+        });
+    }
+
     private static SceneCheckOptions OpeningOptions(double start = 0)
         => new()
         {

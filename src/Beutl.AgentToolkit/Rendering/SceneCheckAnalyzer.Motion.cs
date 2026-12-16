@@ -117,8 +117,20 @@ public sealed partial class SceneCheckAnalyzer
             }
 
             List<object> objects = [.. ChildObjects.Walk(element, child => SkipMotionChild(child, ignoreIds))];
-            List<MotionAnimation> animations = EnumerateMotionAnimations(objects);
+            List<MotionAnimation> animations = EnumerateMotionAnimations(element, objects);
             List<MotionSegment> segments = CollectMotionSegments(scene, element, animations, windowRange, cancellationToken);
+
+            List<object> allObjects = ignoreIds.Count == 0
+                ? objects
+                : [.. ChildObjects.Walk(element, static child => SkipMotionChild(child, null))];
+            List<MotionSegment> allSegments = ignoreIds.Count == 0
+                ? segments
+                : CollectMotionSegments(
+                    scene,
+                    element,
+                    EnumerateMotionAnimations(element, allObjects),
+                    windowRange,
+                    cancellationToken);
 
             foreach (MotionSegment segment in segments)
             {
@@ -136,9 +148,8 @@ public sealed partial class SceneCheckAnalyzer
             if (IsUnanimatedClipCandidate(
                     scene,
                     element,
-                    objects,
-                    segments,
-                    ignoreIds,
+                    allObjects,
+                    allSegments,
                     windowRange,
                     windowStart,
                     windowEnd,
@@ -247,7 +258,6 @@ public sealed partial class SceneCheckAnalyzer
         Element element,
         IReadOnlyList<object> objects,
         IReadOnlyList<MotionSegment> segments,
-        IReadOnlySet<Guid> ignoreIds,
         TimeRange windowRange,
         double windowStart,
         double windowEnd,
@@ -270,7 +280,7 @@ public sealed partial class SceneCheckAnalyzer
         int visualCount = 0;
         foreach (EngineObject obj in element.Objects)
         {
-            if (!IsAllowedStillVisual(obj, ignoreIds, ref visualCount))
+            if (!IsAllowedStillVisual(obj, ref visualCount))
             {
                 return false;
             }
@@ -290,12 +300,12 @@ public sealed partial class SceneCheckAnalyzer
                     return false;
                 }
 
-                if (obj is FilterEffect effect && !IsAllowedFilterEffect(effect, ignoreIds))
+                if (obj is FilterEffect effect && !IsAllowedFilterEffect(effect))
                 {
                     return false;
                 }
 
-                if (obj is Brush brush && !IsAllowedBrush(brush, ignoreIds))
+                if (obj is Brush brush && !IsAllowedBrush(brush))
                 {
                     return false;
                 }
@@ -319,12 +329,12 @@ public sealed partial class SceneCheckAnalyzer
             return false;
         }
 
-        return !IsCoveredByPortal(scene, element, ignoreIds);
+        return !IsCoveredByPortal(scene, element);
     }
 
-    private static bool IsAllowedStillVisual(EngineObject obj, IReadOnlySet<Guid> ignoreIds, ref int visualCount)
+    private static bool IsAllowedStillVisual(EngineObject obj, ref int visualCount)
     {
-        if (!obj.IsEnabled.Value || ignoreIds.Contains(obj.Id.Value))
+        if (!obj.IsEnabled.Value)
         {
             return true;
         }
@@ -343,7 +353,7 @@ public sealed partial class SceneCheckAnalyzer
         {
             foreach (Drawable child in group.Children)
             {
-                if (!IsAllowedStillVisual(child, ignoreIds, ref visualCount)) return false;
+                if (!IsAllowedStillVisual(child, ref visualCount)) return false;
             }
 
             return true;
@@ -353,7 +363,7 @@ public sealed partial class SceneCheckAnalyzer
         {
             foreach (Drawable child in decorator.Children)
             {
-                if (!IsAllowedStillVisual(child, ignoreIds, ref visualCount)) return false;
+                if (!IsAllowedStillVisual(child, ref visualCount)) return false;
             }
 
             return true;
@@ -368,9 +378,9 @@ public sealed partial class SceneCheckAnalyzer
         return false;
     }
 
-    private static bool IsAllowedFilterEffect(FilterEffect effect, IReadOnlySet<Guid> ignoreIds)
+    private static bool IsAllowedFilterEffect(FilterEffect effect)
     {
-        if (!effect.IsEnabled.Value || ignoreIds.Contains(effect.Id.Value))
+        if (!effect.IsEnabled.Value)
         {
             return true;
         }
@@ -384,7 +394,7 @@ public sealed partial class SceneCheckAnalyzer
         {
             foreach (FilterEffect child in group.Children)
             {
-                if (!IsAllowedFilterEffect(child, ignoreIds))
+                if (!IsAllowedFilterEffect(child))
                 {
                     return false;
                 }
@@ -396,9 +406,9 @@ public sealed partial class SceneCheckAnalyzer
         return s_allowedFilterEffects.Contains(effect.GetType());
     }
 
-    private static bool IsAllowedBrush(Brush brush, IReadOnlySet<Guid> ignoreIds)
+    private static bool IsAllowedBrush(Brush brush)
     {
-        if (!brush.IsEnabled.Value || ignoreIds.Contains(brush.Id.Value))
+        if (!brush.IsEnabled.Value)
         {
             return true;
         }
@@ -452,13 +462,12 @@ public sealed partial class SceneCheckAnalyzer
                && end.Region.Intersects(windowRange);
     }
 
-    private static bool IsCoveredByPortal(Scene scene, Element target, IReadOnlySet<Guid> ignoreIds)
+    private static bool IsCoveredByPortal(Scene scene, Element target)
     {
         TimeRange targetRange = target.Range;
         foreach (Element holder in scene.Children)
         {
             if (!holder.IsEnabled.Value
-                || ignoreIds.Contains(holder.Id.Value)
                 || !holder.Range.Intersects(targetRange))
             {
                 continue;
@@ -466,8 +475,7 @@ public sealed partial class SceneCheckAnalyzer
 
             foreach (EngineObject obj in holder.Objects)
             {
-                if (obj is not PortalObject { IsEnabled.Value: true } portal
-                    || ignoreIds.Contains(portal.Id.Value))
+                if (obj is not PortalObject { IsEnabled.Value: true } portal)
                 {
                     continue;
                 }
@@ -495,18 +503,25 @@ public sealed partial class SceneCheckAnalyzer
         return false;
     }
 
-    private static bool SkipMotionChild(object child, IReadOnlySet<Guid> ignoreIds)
+    private static bool SkipMotionChild(object child, IReadOnlySet<Guid>? ignoreIds)
     {
         if (child is ProjectItem)
         {
             return true;
         }
 
+        if (child is Sound)
+        {
+            return true;
+        }
+
         return child is EngineObject obj
-               && (!obj.IsEnabled.Value || ignoreIds.Contains(obj.Id.Value));
+               && (!obj.IsEnabled.Value || ignoreIds?.Contains(obj.Id.Value) == true);
     }
 
-    private static List<MotionAnimation> EnumerateMotionAnimations(IReadOnlyList<object> objects)
+    private static List<MotionAnimation> EnumerateMotionAnimations(
+        Element element,
+        IReadOnlyList<object> objects)
     {
         var result = new List<MotionAnimation>();
         var visited = new HashSet<IKeyFrameAnimation>();
@@ -515,6 +530,7 @@ public sealed partial class SceneCheckAnalyzer
         {
             if (item is EngineObject obj)
             {
+                TimeRange ownerRange = ResolveOwnerRange(element, obj.TimeRange.Value);
                 foreach (IProperty property in obj.Properties)
                 {
                     if (property is IExpressionProperty { Expression: { } expression } && expression is not IKeyFrameExpression)
@@ -541,11 +557,11 @@ public sealed partial class SceneCheckAnalyzer
                             {
                                 MediaTime offset = animation.UseGlobalClock.Value
                                     ? MediaTime.Zero
-                                    : obj.TimeRange.Value.Start;
+                                    : ownerRange.Start;
                                 result.Add(new MotionAnimation(
                                     animation,
                                     offset,
-                                    obj.TimeRange.Value,
+                                    ownerRange,
                                     $"{property.Name}.{component.Name}",
                                     obj.GetType().Name,
                                     obj.Id.Value.ToString()));
@@ -556,11 +572,11 @@ public sealed partial class SceneCheckAnalyzer
                     {
                         MediaTime offset = animation.UseGlobalClock.Value
                             ? MediaTime.Zero
-                            : obj.TimeRange.Value.Start;
+                            : ownerRange.Start;
                         result.Add(new MotionAnimation(
                             animation,
                             offset,
-                            obj.TimeRange.Value,
+                            ownerRange,
                             property.Name,
                             obj.GetType().Name,
                             obj.Id.Value.ToString()));
@@ -585,11 +601,12 @@ public sealed partial class SceneCheckAnalyzer
                 }
 
                 GraphNode owner = parent;
-                MediaTime offset = animation.UseGlobalClock.Value ? MediaTime.Zero : owner.Start;
+                TimeRange ownerRange = ResolveOwnerRange(element, owner.TimeRange.Value);
+                MediaTime offset = animation.UseGlobalClock.Value ? MediaTime.Zero : ownerRange.Start;
                 result.Add(new MotionAnimation(
                     animation,
                     offset,
-                    owner.TimeRange.Value,
+                    ownerRange,
                     member.Property!.DisplayName,
                     owner.GetType().Name,
                     owner.Id.Value.ToString()));
@@ -598,6 +615,9 @@ public sealed partial class SceneCheckAnalyzer
 
         return result;
     }
+
+    private static TimeRange ResolveOwnerRange(Element element, TimeRange ownerRange)
+        => ownerRange.Duration > MediaTime.Zero ? ownerRange : element.Range;
 
     private static List<MotionSegment> CollectMotionSegments(
         Scene scene,

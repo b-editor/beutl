@@ -32,8 +32,8 @@ internal static class ElementAudioSampler
             return [];
         }
 
-        // Composition reads the live scene's graph, so it stays on the thread that owns the scene while only the
-        // analysis itself moves to the pool.
+        // Composition reads the live scene's graph, so composition and its cleanup both stay on the thread that
+        // owns the scene; callers move the analysis itself to the pool.
         TaskScheduler owner = SynchronizationContext.Current is null
             ? TaskScheduler.Current
             : TaskScheduler.FromCurrentSynchronizationContext();
