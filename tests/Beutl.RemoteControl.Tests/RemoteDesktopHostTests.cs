@@ -184,8 +184,11 @@ public sealed class RemoteDesktopHostTests
 
         await desktop.SetControlAllowedAsync(true);
         await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
-        await WaitUntilAsync(() => phone.Relay.Peers.Count == 1);
-        var resumed = await phone.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
+        // A fresh phone connection starts with the post-restart peer list, not the stale one from before it.
+        await using var fresh = await ConnectPhoneAsync(relay, desktop.PublicKey!);
+        desktop.Approve(fresh.Identity.PublicKey);
+        await WaitUntilAsync(() => fresh.Relay.Peers.Any(peer => peer.Fingerprint == desktop.PublicKey!.Fingerprint));
+        var resumed = await fresh.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
         Assert.That(resumed.Resumed, Is.False);
         Assert.That(resumed.Session.IsInitialized, Is.True);
     }
