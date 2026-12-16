@@ -11,7 +11,7 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class RenderTools
 {
     [McpServerTool(Name = "check_scene", ReadOnly = true)]
-    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, and audio findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, static stretches, missing or unreadable audio, and audio clips playing silence. Reports each finding as a code with its time range, measured value, and reference, plus Element/object IDs for element- and object-scoped findings (omitted for scene-wide findings such as first_frame_empty, blank_span, and static_stretch). Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
+    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, audio, and motion findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, static stretches, missing or unreadable audio, and audio clips playing silence; motion_easings reports linear_easing_majority and unanimated_clip for keyframed motion, opening_motion reports opening_low_motion for low change in the opening, and rhythm_alignment reports cut_off_beat against beats and onsets when a source is supplied. Reports each finding as a code with its time range, measured value, and reference, plus Element/object IDs for element- and object-scoped findings (omitted for scene-wide findings such as first_frame_empty, blank_span, static_stretch, and opening_low_motion). Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
     public ValueTask<ToolResult<CheckSceneResponse>> CheckScene(
         [Description("Start of the checked window in seconds from the scene's visible start. Defaults to 0.")]
         double startSeconds = 0,
@@ -23,13 +23,13 @@ public sealed partial class RenderTools
         int maxSamples = 120,
         [Description("Render scale for the frame sweep. 0.5 keeps bounds in logical scene pixels while rendering half-size frames.")]
         float renderScale = 0.5f,
-        [Description("Check categories to run: text_bounds, text_overlap, reading_time, blank_frames, static_stretches, audio. Omit for all.")]
+        [Description("Check categories to run: text_bounds, text_overlap, reading_time, blank_frames, static_stretches, audio, motion_easings, opening_motion, rhythm_alignment. Omit for all; rhythm_alignment needs rhythmElementId or rhythmAudioPath.")]
         string[]? checks = null,
         [Description("Element or object IDs to ignore, for intended overlaps or off-frame text. Values must be GUIDs.")]
         string[]? ignoreIds = null,
         [Description("Fraction of the frame considered title-safe, centered. Defaults to 0.9, matching the preview guide.")]
         double titleSafeScale = 0.9,
-        [Description("Shortest unchanged stretch to report as a static_stretch, in seconds.")]
+        [Description("Shortest unchanged stretch to report as a static_stretch, and shortest on-screen time for an unanimated_clip, in seconds.")]
         double staticStretchMinSeconds = 3.0,
         [Description("Sum of absolute red, green and blue sRGB deltas above which a pixel counts as changed, from 1 to 765.")]
         int pixelDeltaThreshold = 48,
