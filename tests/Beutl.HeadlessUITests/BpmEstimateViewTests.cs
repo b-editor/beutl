@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Globalization;
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Audio;
 using Beutl.Editor.Components.Views;
@@ -185,13 +186,34 @@ public sealed class BpmEstimateViewTests
             {
                 Assert.That(view.BpmInput.Value, Is.EqualTo(110m));
                 Assert.That(view.BpmInput.MinWidth, Is.EqualTo(140));
-                Assert.That(view.BpmInput.FormatString, Is.EqualTo("F1"));
+                Assert.That(view.BpmInput.FormatString, Is.EqualTo("0.0#"));
                 Assert.That(view.OffsetInput.Value, Is.EqualTo(0.4375m));
                 Assert.That(view.OffsetInput.MinWidth, Is.EqualTo(140));
                 Assert.That(view.OffsetInput.FormatString, Is.EqualTo("F3"));
                 Assert.That(view.Fields.Children, Has.Count.EqualTo(4));
                 Assert.That(flyout.ConfirmButton!.IsEnabled, Is.True);
             });
+        }
+    }
+
+    [AvaloniaTest]
+    public void The_estimate_keeps_the_second_decimal()
+    {
+        var current = new BpmGridOptions(90, 4, MediaTime.FromSeconds(1), false);
+        BpmGridOptions? applied = null;
+        var (flyout, host) = ShowEstimate(current, grid => applied = grid);
+        using (host)
+        {
+            flyout.EstimateView.ShowResult(128.25, 0.4375);
+            HeadlessTestHelpers.Render(2);
+
+            Assert.That(
+                flyout.EstimateView.BpmInput.Text,
+                Is.EqualTo(128.25m.ToString("0.0#", CultureInfo.CurrentCulture)));
+            HeadlessTestHelpers.Click(flyout.ConfirmButton!, move: true);
+
+            Assert.That(applied, Is.Not.Null);
+            Assert.That(applied!.Value.Bpm, Is.EqualTo(128.25));
         }
     }
 

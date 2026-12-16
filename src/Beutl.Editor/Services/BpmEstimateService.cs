@@ -59,7 +59,7 @@ internal static class BpmEstimateService
         }
 
         // The grid repeats, so only the first beat's phase within a beat matters.
-        double bpm = Math.Round(analysis.EstimatedBpm, 1, MidpointRounding.AwayFromZero);
+        double bpm = Math.Round(analysis.EstimatedBpm, 2, MidpointRounding.AwayFromZero);
         double firstBeatSceneSeconds = element.Start.Value.ToSeconds() + analysis.BeatTimesSeconds[0];
         double offset = MapOffsetSeconds(firstBeatSceneSeconds, 60d / bpm);
         return new BpmEstimate(bpm, offset);

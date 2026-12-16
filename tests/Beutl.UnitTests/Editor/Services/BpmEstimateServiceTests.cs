@@ -73,6 +73,55 @@ public sealed class BpmEstimateServiceTests
     }
 
     [Test]
+    public async Task A_clip_keeps_its_tempo_and_grid_over_the_first_minute()
+    {
+        const double bpm = 128.25;
+        const double sourceSeconds = 65;
+        const double clipSeconds = 62;
+        const int sampleRate = 48000;
+        string path = CreateClickTrack(bpm, sourceSeconds, sampleRate);
+        (Scene scene, Element element) = CreateClip(
+            path,
+            sourceSeconds,
+            clipSeconds,
+            sceneSeconds: 70,
+            sampleRate: sampleRate);
+
+        BpmEstimate? estimate = await BpmEstimateService.AnalyzeAsync(
+            scene, element, TestFonts.Manager, _decoders, CancellationToken.None);
+
+        Assert.That(estimate, Is.Not.Null);
+        double gridBeatLength = 60d / estimate!.Value.Bpm;
+        double realBeatLength = 60d / bpm;
+        // The source's first beat is at 0, so in scene time the grid starts at ClipStartSeconds - TrimSeconds.
+        double realBeatBase = ClipStartSeconds - TrimSeconds;
+        double windowEnd = ClipStartSeconds + BpmEstimateService.MaxAnalysisSeconds;
+        double worstError = 0;
+        for (int beat = 0; ; beat++)
+        {
+            double realBeat = realBeatBase + (beat * realBeatLength);
+            if (realBeat > windowEnd)
+            {
+                break;
+            }
+
+            if (realBeat < ClipStartSeconds)
+            {
+                continue;
+            }
+
+            double error = Math.Abs(Math.IEEERemainder(realBeat - estimate.Value.FirstBeatOffsetSeconds, gridBeatLength));
+            worstError = Math.Max(worstError, error);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(estimate.Value.Bpm, Is.EqualTo(bpm).Within(0.02));
+            Assert.That(worstError, Is.LessThanOrEqualTo(0.030));
+        });
+    }
+
+    [Test]
     public void An_estimate_turns_the_grid_on_but_keeps_its_subdivisions()
     {
         var current = new BpmGridOptions(90, 6, MediaTime.FromSeconds(1), false);
@@ -100,19 +149,24 @@ public sealed class BpmEstimateServiceTests
         });
     }
 
-    private (Scene Scene, Element Element) CreateClip(string path)
+    private (Scene Scene, Element Element) CreateClip(
+        string path,
+        double sourceSeconds = SourceSeconds,
+        double clipSeconds = SourceSeconds - TrimSeconds,
+        double sceneSeconds = 12,
+        int sampleRate = SampleRate)
     {
         var scene = new Scene(1280, 720, "bpm")
         {
-            Duration = { Value = MediaTime.FromSeconds(12) },
-            SampleRate = { Value = SampleRate },
+            Duration = { Value = MediaTime.FromSeconds(sceneSeconds) },
+            SampleRate = { Value = sampleRate },
         };
         var project = new Project();
         project.Items.Add(scene);
         var element = new Element
         {
             Start = { Value = MediaTime.FromSeconds(ClipStartSeconds) },
-            Length = { Value = MediaTime.FromSeconds(SourceSeconds - TrimSeconds) },
+            Length = { Value = MediaTime.FromSeconds(clipSeconds) },
         };
         var sound = new SourceSound
         {
@@ -125,12 +179,12 @@ public sealed class BpmEstimateServiceTests
     }
 
     // Float PCM with a short click on every beat.
-    private string CreateClickTrack(double bpm, double durationSeconds)
+    private string CreateClickTrack(double bpm, double durationSeconds, int sampleRate = SampleRate)
     {
         string path = Path.Combine(
             TestContext.CurrentContext.WorkDirectory, $"bpm-click-{bpm:F0}-{Guid.NewGuid():N}.wav");
-        float[] samples = CreateClickSamples(bpm, durationSeconds);
-        using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 1)))
+        float[] samples = CreateClickSamples(bpm, durationSeconds, sampleRate);
+        using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1)))
         {
             writer.WriteSamples(samples, 0, samples.Length);
         }
@@ -139,14 +193,21 @@ public sealed class BpmEstimateServiceTests
         return path;
     }
 
-    private static float[] CreateClickSamples(double bpm, double durationSeconds)
+    private static float[] CreateClickSamples(double bpm, double durationSeconds, int sampleRate)
     {
-        int sampleCount = (int)Math.Round(durationSeconds * SampleRate);
+        int sampleCount = (int)Math.Round(durationSeconds * sampleRate);
         var samples = new float[sampleCount];
-        int beatSamples = (int)Math.Round(SampleRate * 60d / bpm);
+        double beatLength = 60d / bpm;
         const int clickLength = 72;
-        for (int beatStart = 0; beatStart < sampleCount; beatStart += beatSamples)
+        for (int beat = 0; ; beat++)
         {
+            double beatTime = beat * beatLength;
+            if (beatTime >= durationSeconds)
+            {
+                break;
+            }
+
+            int beatStart = (int)Math.Round(beatTime * sampleRate);
             for (int i = 0; i < clickLength && beatStart + i < sampleCount; i++)
             {
                 samples[beatStart + i] = (float)(1d - (i / (double)clickLength));
