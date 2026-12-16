@@ -475,7 +475,13 @@ public sealed partial class SceneCheckAnalyzer
 
             foreach (EngineObject obj in holder.Objects)
             {
-                if (obj is PortalObject { IsEnabled.Value: true } portal) portals.Add((holder.Range, portal));
+                if (obj is not PortalObject { IsEnabled.Value: true } portal) continue;
+
+                portals.Add((holder.Range, portal));
+
+                // A transition draws its elements past their own ranges.
+                if (ElementTransitions.GetBoundaryAtStart(holder) is { } start) portals.Add((start.Region, portal));
+                if (ElementTransitions.GetBoundaryAtEnd(holder) is { } end) portals.Add((end.Region, portal));
             }
         }
 

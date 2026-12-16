@@ -428,6 +428,37 @@ public sealed class CheckSceneMotionTests
             Is.EqualTo(!draws));
     }
 
+    [Test]
+    public async Task A_portal_drawn_past_its_range_by_a_transition_blocks_a_still_clip()
+    {
+        Scene scene = CheckSceneTestHelpers.CreateScene(_directory, 160, 90, 8);
+        Element element = CheckSceneTestHelpers.AddElement(scene, 0, 8);
+        element.ZIndex.Value = 1;
+        element.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.White));
+        Element holder = CheckSceneTestHelpers.AddElement(scene, 0, 3);
+        holder.ZIndex.Value = 0;
+        holder.AddObject(new PortalObject { Count = { Value = 1 } });
+        Element next = CheckSceneTestHelpers.AddElement(scene, 3, 5);
+        next.ZIndex.Value = 0;
+        next.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(160, 90, Colors.Red));
+        next.EnterTransition.Value = new CrossDissolveTransition
+        {
+            Duration = { Value = MediaTime.FromSeconds(2) }
+        };
+
+        CheckSceneResponse response = await AnalyzeAsync(
+            scene,
+            MotionOptions() with { StartSeconds = 3.5, DurationSeconds = 4 });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ElementTransitions.GetBoundaryAtEnd(holder)!.Value.Region.End.ToSeconds(), Is.GreaterThan(3.5));
+            Assert.That(
+                response.Findings.Any(f => f.Code == SceneCheckCodes.UnanimatedClip && f.ElementId == element.Id.Value.ToString()),
+                Is.False);
+        });
+    }
+
     [TestCase(5, true)]
     [TestCase(3, false)]
     public async Task A_hold_moves_a_clip_only_when_it_ends_in_the_checked_window(double holdEnd, bool still)
