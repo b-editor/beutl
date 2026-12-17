@@ -119,7 +119,7 @@ public sealed class RemoteThreadActionTests
             Assert.That(File.ReadAllBytes(attachment.Path), Is.EqualTo(image));
         });
         var message = await harness.NextEventAsync("userMessage");
-        JsonElement attachmentJson = message.GetProperty("attachments").Single();
+        JsonElement attachmentJson = message.GetProperty("attachments").EnumerateArray().Single();
         Assert.Multiple(() =>
         {
             Assert.That(message.GetProperty("text").GetString(), Is.EqualTo("Tighten this title"));
