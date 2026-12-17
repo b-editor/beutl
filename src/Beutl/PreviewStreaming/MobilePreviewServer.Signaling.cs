@@ -104,6 +104,25 @@ internal sealed partial class MobilePreviewServer
                 {
                     lock (_gate) SetViewer(id, null);
                 }
+                else
+                {
+                    lock (_gate)
+                    {
+                        if (!_stop.IsCancellationRequested)
+                        {
+                            if (_videoEncoderNeedsRestart || _encoderTask.IsCompleted)
+                            {
+                                _videoEncoderNeedsRestart = false;
+                                _encoderTask = Task.Run(EncodeFramesAsync);
+                            }
+                            if (_audioEncoderNeedsRestart || _audioTask.IsCompleted)
+                            {
+                                _audioEncoderNeedsRestart = false;
+                                _audioTask = Task.Run(EncodeAudioAsync);
+                            }
+                        }
+                    }
+                }
             }
             else if (payload.ValueKind == JsonValueKind.Object
                 && payload.TryGetProperty("candidate", out var candidate) && candidate.ValueKind == JsonValueKind.String

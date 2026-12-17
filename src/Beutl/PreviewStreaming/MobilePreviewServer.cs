@@ -13,12 +13,15 @@ internal sealed partial class MobilePreviewServer : IAsyncDisposable
     private DateTimeOffset _codeExpires;
     private Task? _disposeTask;
     private Task _encoderTask = Task.CompletedTask;
+    private bool _videoEncoderNeedsRestart;
+    private bool _audioEncoderNeedsRestart;
 
     private MobilePreviewServer() { }
 
     internal Uri Endpoint { get; private set; } = null!;
     internal string PairingCode { get { lock (_gate) return _pairingCode; } }
     internal DateTimeOffset CodeExpires { get { lock (_gate) return _codeExpires; } }
+    internal bool HasViewer { get { lock (_gate) return _peers.Count != 0; } }
     internal event EventHandler? ClientsChanged;
 
     internal void RenewPairingCode()

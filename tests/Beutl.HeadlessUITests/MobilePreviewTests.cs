@@ -467,6 +467,38 @@ public sealed class MobilePreviewTests
     }
 
     [Test]
+    public void Playback_clock_keeps_audio_on_the_playhead_when_a_frame_renders_late()
+    {
+        var blocks = new[] {
+            new AudioFrameSnapshot(Enumerable.Repeat(0.25f, 48000 * 2).ToArray(), 48000, 2, MediaTime.Zero) { PlaybackId = 7 },
+            new AudioFrameSnapshot(Enumerable.Repeat(0.5f, 48000 * 2).ToArray(), 48000, 2, MediaTime.FromSeconds(1)) { PlaybackId = 7 }
+        };
+        // The frame shows time 0, but it was published at clock 0.5 after a slow render.
+        using var frame = new MobilePreviewServer.PendingFrame(SolidFrame(0, 0, 0), UIToneMappingOperator.None,
+            0, true, 0, 7, 0.5);
+        var sample = new float[960 * 2];
+        long nextSample = (long)(1.2 * 48000);
+        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
+        Assert.That(sample, Is.All.EqualTo(0.5f), "the elapsed render time does not hold the audio at frame time 0");
+
+        nextSample = (long)(1.2 * 48000);
+        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame, 1.2, ref nextSample, sample), Is.True);
+        Assert.That(sample, Is.All.EqualTo(0.25f), "without a playback clock the frame's publish time defines the sample");
+
+        // Consecutive packets advance by 960 samples even when timer ticks are 25 ms apart.
+        nextSample = 0;
+        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame with { Clock = 0 }, 0.976, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
+        Assert.That(sample, Is.All.EqualTo(0.25f));
+        nextSample += 960;
+        Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame with { Clock = 0 }, 1.001, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(sample[0], Is.EqualTo(0.25f), "the next 20 ms starts where the last packet ended, not at the late tick");
+            Assert.That(sample[^1], Is.EqualTo(0.5f));
+        });
+    }
+
+    [Test]
     public void Hdr_conversion_preserves_highlights_above_reference_white()
     {
         using var bitmap = new Bitmap(32, 32, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb);
