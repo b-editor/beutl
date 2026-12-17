@@ -154,6 +154,7 @@ public sealed partial class UnlitMaterial : Material3D
                 : MaterialGpuResources.ResolveColorMap(context, EffectiveColorMap, out colorFromPart);
             float coverage = colorFromPart ? 1f : 0f;
             float alwaysCovered = context.ReadsPartColorMapWhereCovered ? 1f : 0f;
+            int sampleCount = context.RenderPass.SampleCount;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = drawBindings.Acquire();
@@ -171,9 +172,10 @@ public sealed partial class UnlitMaterial : Material3D
                 Alpha = AlphaMode switch
                 {
                     Materials.AlphaMode.Opaque => new Vector4(0f, straight ? 2f : 1f, coverage, alwaysCovered),
-                    Materials.AlphaMode.Mask => new Vector4(AlphaCutoff, 1f, coverage, alwaysCovered),
+                    Materials.AlphaMode.Mask => new Vector4(AlphaCutoff, sampleCount > 1 ? 3f : 1f, coverage, alwaysCovered),
                     _ => new Vector4(1f / 255f, 0f, coverage, alwaysCovered),
                 },
+                SampleCount = new Vector4(sampleCount, 0f, 0f, 0f),
             };
 
             drawBindings.UploadAndBind(bindings, in ubo, context.RenderPass, pipeline);
@@ -205,6 +207,7 @@ public sealed partial class UnlitMaterial : Material3D
             public Matrix4x4 Projection;
             public Vector4 BaseColor;
             public Vector4 Alpha;
+            public Vector4 SampleCount;
         }
 
         // Both stages bind this block at descriptor binding 0, so they must declare the same fields in
@@ -216,9 +219,11 @@ public sealed partial class UnlitMaterial : Material3D
                 mat4 projection;
                 vec4 baseColor;
                 // x: the alpha a pixel needs to be kept, y: 1 when kept pixels are opaque, 2 when also not premultiplied,
-                // z: 1 when the map is the part's, whose alpha is coverage, w: 1 when it is always read where the part
-                // covers the pixel.
+                // 3 when they are opaque and the cut-out edge keeps a share of the samples, z: 1 when the map is the
+                // part's, whose alpha is coverage, w: 1 when it is always read where the part covers the pixel.
                 vec4 alpha;
+                // x: the samples per pixel of the render pass.
+                vec4 sampleCount;
             } material;
             """;
 
@@ -258,11 +263,29 @@ public sealed partial class UnlitMaterial : Material3D
             layout(location = 0) out vec4 outColor;
 
             void main() {
+                // A shader that writes the sample mask has to write it on every path.
+                gl_SampleMask[0] = -1;
                 vec4 texel = material.alpha.z != 0.0
                     ? partColorMap(colorMap, fragTexCoord, fragCoveredTexCoord, material.alpha.w != 0.0)
                     : texture(colorMap, fragTexCoord);
 
                 vec4 color = material.baseColor * texel;
+                if (material.alpha.y == 3.0) {
+                    // A pixel the cut-out keeps keeps all its samples. Across about one pixel outside the cutoff, a
+                    // share of the samples rises to that. They stay opaque, so resolving does not darken them twice.
+                    float share = clamp((color.a - material.alpha.x) / max(fwidth(color.a), 1e-4) + 1.0, 0.0, 1.0);
+                    int samples = int(material.sampleCount.x);
+                    int kept = int(share * float(samples) + 0.5);
+                    // A pixel the share adds below the cutoff with no alpha has no color to show either.
+                    if (kept == 0 || (color.a < material.alpha.x && color.a < 1.0 / 255.0)) {
+                        discard;
+                    }
+
+                    gl_SampleMask[0] = kept >= samples ? -1 : (1 << kept) - 1;
+                    outColor = vec4(color.rgb / max(color.a, 1.0 / 255.0), 1.0);
+                    return;
+                }
+
                 if (color.a < material.alpha.x) {
                     discard;
                 }
