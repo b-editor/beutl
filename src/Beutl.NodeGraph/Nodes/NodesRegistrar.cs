@@ -79,6 +79,7 @@ public static class NodesRegistrar
             .Add<FilterEffectNode<Brightness>>(GraphicsStrings.Brightness)
             .Add<FilterEffectNode<OpacityEffect>>(GraphicsStrings.OpacityEffect)
             .Add<FilterEffectNode<Gamma>>(GraphicsStrings.Gamma)
+            .Add<FilterEffectNode<ToneMapping>>(GraphicsStrings.ToneMapping)
             .Add<FilterEffectNode<ColorGrading>>(GraphicsStrings.ColorGrading)
             .Add<FilterEffectNode<Curves>>(GraphicsStrings.Curves)
             .Add<FilterEffectNode<FilmGrain>>(GraphicsStrings.FilmGrain)
