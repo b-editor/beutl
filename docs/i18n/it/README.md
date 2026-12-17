@@ -62,7 +62,7 @@ Usa il rendering GPU basato su Vulkan, con MoltenVK su macOS e un ripiego softwa
 - **Particelle:** emettitori per effetti come fuoco, fumo e scintille.
 - **Color grading:** curve tonali, LUT `.cube` e gestione del colore HDR / a gamma estesa.
 - **Espressioni:** collega le proprietà e calcola i parametri a partire da altri valori.
-- **Scene 3D (sperimentale):** combina composizioni 2D con camere, illuminazione, mesh e materiali PBR.
+- **Scene 3D:** combina composizioni 2D con camere, illuminazione, mesh e materiali PBR.
 
 ### Agenti IA
 

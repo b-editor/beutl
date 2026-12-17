@@ -1468,7 +1468,7 @@
     <value>3D Scene</value>
   </data>
   <data name="LibraryGroup3D" xml:space="preserve">
-    <value>3D (Experimental)</value>
+    <value>3D</value>
   </data>
   <data name="Scene3D_AmbientColor" xml:space="preserve">
     <value>Ambient Color</value>

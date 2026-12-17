@@ -62,7 +62,7 @@ Usa el renderizado por GPU basado en Vulkan, con MoltenVK en macOS y una alterna
 - **Partículas:** emisores para efectos como fuego, humo y destellos.
 - **Corrección de color:** curvas de tono, LUT `.cube` y gestión de color HDR / de gama amplia.
 - **Expresiones:** vincula propiedades y calcula parámetros a partir de otros valores.
-- **Escenas 3D (experimental):** combina composiciones 2D con cámaras, iluminación, mallas y materiales PBR.
+- **Escenas 3D:** combina composiciones 2D con cámaras, iluminación, mallas y materiales PBR.
 
 ### Agentes de IA
 
