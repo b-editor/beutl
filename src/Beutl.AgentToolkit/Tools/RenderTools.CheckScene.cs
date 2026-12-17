@@ -11,7 +11,7 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class RenderTools
 {
     [McpServerTool(Name = "check_scene", ReadOnly = true)]
-    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, audio, and motion findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, static stretches, missing or unreadable audio, and audio clips playing silence; motion_easings reports linear_easing_majority and unanimated_clip for keyframed motion, opening_motion reports opening_low_motion for low change in the opening, and rhythm_alignment reports cut_off_beat against beats and onsets when a source is supplied. Reports each finding as a code with its time range, measured value, and reference, plus Element/object IDs for element- and object-scoped findings (omitted for scene-wide findings such as first_frame_empty, blank_span, static_stretch, and opening_low_motion). Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
+    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, audio, and motion findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, frames that one flat colour or gradient fills for a moment between detailed frames (flat_frame, as at the full cover of a wipe), frames that for a moment show much less than the frames around them (content_dip, as when old content leaves before new content arrives or a card waits empty at a scene start), static stretches, missing or unreadable audio, and audio clips playing silence; motion_easings reports linear_easing_majority and unanimated_clip for keyframed motion, opening_motion reports opening_low_motion for low change in the opening, and rhythm_alignment reports cut_off_beat against beats and onsets when a source is supplied. Reports each finding as a code with its time range, measured value, and reference, plus Element/object IDs for element- and object-scoped findings (omitted for scene-wide findings such as first_frame_empty, blank_span, flat_frame, content_dip, static_stretch, and opening_low_motion). Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
     public ValueTask<ToolResult<CheckSceneResponse>> CheckScene(
         [Description("Start of the checked window in seconds from the scene's visible start. Defaults to 0.")]
         double startSeconds = 0,
@@ -19,11 +19,11 @@ public sealed partial class RenderTools
         double? durationSeconds = null,
         [Description("Sampling interval in seconds for rendered frame checks. Clamped by maxSamples so the sweep stays bounded.")]
         double sampleIntervalSeconds = 0.25,
-        [Description("Maximum number of evenly spaced frame samples. Gap midpoints for blank-frame checks may add up to 32 more samples, and opening_motion adds its own, at most 10 per second of openingSeconds.")]
+        [Description("Maximum number of evenly spaced frame samples. Gap midpoints for blank-frame checks may add up to 32 more samples, flat_frames and content_dips render up to 160 more frames around transitions and around samples that are flat or dip, and opening_motion adds its own, at most 10 per second of openingSeconds.")]
         int maxSamples = 120,
         [Description("Render scale for the frame sweep. 0.5 keeps bounds in logical scene pixels while rendering half-size frames.")]
         float renderScale = 0.5f,
-        [Description("Check categories to run: text_bounds, text_overlap, reading_time, blank_frames, static_stretches, audio, motion_easings, opening_motion, rhythm_alignment. Omit for all; rhythm_alignment needs rhythmElementId or rhythmAudioPath.")]
+        [Description("Check categories to run: text_bounds, text_overlap, reading_time, blank_frames, flat_frames, content_dips, static_stretches, audio, motion_easings, opening_motion, rhythm_alignment. Omit for all; rhythm_alignment needs rhythmElementId or rhythmAudioPath.")]
         string[]? checks = null,
         [Description("Element or object IDs to ignore, for intended overlaps or off-frame text. Values must be GUIDs.")]
         string[]? ignoreIds = null,
@@ -37,6 +37,8 @@ public sealed partial class RenderTools
         int foregroundLumaThreshold = 24,
         [Description("Changed pixel ratio at or below which two frames count as unchanged, from 0 to 1.")]
         double staticChangedPixelRatioThreshold = 0.002,
+        [Description("Longest flat or content-dip state that flat_frames and content_dips report, in seconds, more than 0 and at most 10; a longer one counts as a deliberate hold, such as a one-colour title card. content_dips also compares each frame with the frames this far before and after it.")]
+        double transitionMaxSeconds = 1.0,
         [Description("Peak level in dBFS, from -120 to 0, at or below which audio counts as silent.")]
         double silenceThresholdDb = AudioLoudnessOptions.DefaultSilenceThresholdDb,
         [Description("Shortest silent range to report, in seconds.")]
@@ -79,6 +81,13 @@ public sealed partial class RenderTools
                 throw ReconcileException.Rejected(
                     "staticChangedPixelRatioThreshold must be between 0 and 1.",
                     nameof(staticChangedPixelRatioThreshold));
+            }
+
+            if (!double.IsFinite(transitionMaxSeconds) || transitionMaxSeconds is <= 0 or > 10)
+            {
+                throw ReconcileException.Rejected(
+                    "transitionMaxSeconds must be greater than 0 and at most 10.",
+                    nameof(transitionMaxSeconds));
             }
 
             if (!double.IsFinite(silenceThresholdDb) || silenceThresholdDb is < -120 or > 0)
@@ -213,6 +222,7 @@ public sealed partial class RenderTools
                 PixelDeltaThreshold = pixelDeltaThreshold,
                 ForegroundLumaThreshold = foregroundLumaThreshold,
                 StaticChangedPixelRatioThreshold = staticChangedPixelRatioThreshold,
+                TransitionMaxSeconds = transitionMaxSeconds,
                 SilenceThresholdDb = silenceThresholdDb,
                 SilenceMinDurationSeconds = silenceMinDurationSeconds,
                 OpeningSeconds = openingSeconds,

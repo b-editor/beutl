@@ -10,6 +10,8 @@ public static class SceneCheckCategories
     public const string TextOverlap = "text_overlap";
     public const string ReadingTime = "reading_time";
     public const string BlankFrames = "blank_frames";
+    public const string FlatFrames = "flat_frames";
+    public const string ContentDips = "content_dips";
     public const string StaticStretches = "static_stretches";
     public const string Audio = "audio";
     public const string MotionEasings = "motion_easings";
@@ -22,6 +24,8 @@ public static class SceneCheckCategories
         TextOverlap,
         ReadingTime,
         BlankFrames,
+        FlatFrames,
+        ContentDips,
         StaticStretches,
         Audio,
         MotionEasings,
@@ -38,6 +42,8 @@ public static class SceneCheckCodes
     public const string TextReadingTime = "text_reading_time";
     public const string FirstFrameEmpty = "first_frame_empty";
     public const string BlankSpan = "blank_span";
+    public const string FlatFrame = "flat_frame";
+    public const string ContentDip = "content_dip";
     public const string StaticStretch = "static_stretch";
     public const string AudioMissingOrUnreadable = "audio_missing_or_unreadable";
     public const string AudioClipSilent = "audio_clip_silent";
@@ -160,6 +166,8 @@ public sealed record SceneCheckOptions
     public int ForegroundLumaThreshold { get; init; } = 24;
 
     public double StaticChangedPixelRatioThreshold { get; init; } = 0.002;
+
+    public double TransitionMaxSeconds { get; init; } = 1.0;
 
     public double SilenceThresholdDb { get; init; } = AudioLoudnessOptions.DefaultSilenceThresholdDb;
 

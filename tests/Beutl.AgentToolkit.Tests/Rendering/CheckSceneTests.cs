@@ -432,6 +432,9 @@ public sealed class CheckSceneTests
         await AssertRejected(tools.CheckScene(foregroundLumaThreshold: -1), "foregroundLumaThreshold");
         await AssertRejected(tools.CheckScene(foregroundLumaThreshold: 300), "foregroundLumaThreshold");
         await AssertRejected(tools.CheckScene(staticChangedPixelRatioThreshold: 1.1), "staticChangedPixelRatioThreshold");
+        await AssertRejected(tools.CheckScene(transitionMaxSeconds: 0), "transitionMaxSeconds");
+        await AssertRejected(tools.CheckScene(transitionMaxSeconds: 11), "transitionMaxSeconds");
+        await AssertRejected(tools.CheckScene(transitionMaxSeconds: double.NaN), "transitionMaxSeconds");
         await AssertRejected(tools.CheckScene(silenceThresholdDb: 1), "silenceThresholdDb");
         await AssertRejected(tools.CheckScene(silenceMinDurationSeconds: 0), "silenceMinDurationSeconds");
         await AssertRejected(tools.CheckScene(openingSeconds: 0), "openingSeconds");
