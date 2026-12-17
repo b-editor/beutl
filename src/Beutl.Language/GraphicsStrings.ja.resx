@@ -1463,7 +1463,7 @@
     <value>3Dシーン</value>
   </data>
   <data name="LibraryGroup3D" xml:space="preserve">
-    <value>3D（実験的）</value>
+    <value>3D</value>
   </data>
   <data name="Scene3D_AmbientColor" xml:space="preserve">
     <value>環境色</value>

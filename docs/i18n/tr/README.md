@@ -62,7 +62,7 @@ Vulkan tabanlı GPU işlemeyi kullanın; macOS'ta MoltenVK ve GPU bulunmadığı
 - **Parçacıklar:** Ateş, duman ve kıvılcım gibi efektler için yayıcılar.
 - **Renk düzenleme:** Ton eğrileri, `.cube` LUT'lar ve HDR / geniş renk gamı yönetimi.
 - **İfadeler (Expressions):** Özellikleri birbirine bağlayın ve parametreleri diğer değerlerden hesaplayın.
-- **3B sahneler (deneysel):** 2B bileşimleri kameralar, ışıklandırma, ağlar (mesh) ve PBR materyalleriyle birleştirin.
+- **3B sahneler:** 2B bileşimleri kameralar, ışıklandırma, ağlar (mesh) ve PBR materyalleriyle birleştirin.
 
 ### Yapay Zekâ Ajanları
 

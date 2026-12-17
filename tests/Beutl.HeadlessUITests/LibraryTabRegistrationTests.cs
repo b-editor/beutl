@@ -153,8 +153,8 @@ public sealed class LibraryTabRegistrationTests
     }
 
     [AvaloniaTest]
-    [TestCase("en-US", "3D (Experimental)", "Luma Color", "Sound", "Geometry", "Pen")]
-    [TestCase("ja-JP", "3D（実験的）", "ルマカラー", "サウンド", "ジオメトリー", "ペン")]
+    [TestCase("en-US", "3D", "Luma Color", "Sound", "Geometry", "Pen")]
+    [TestCase("ja-JP", "3D", "ルマカラー", "サウンド", "ジオメトリー", "ペン")]
     public void The_library_localizes_the_3D_group_luma_color_and_item_types(
         string cultureName, string groupName, string lumaColor, string sound, string geometry, string pen)
     {

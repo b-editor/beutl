@@ -62,7 +62,7 @@ Use Vulkan-based GPU rendering, with MoltenVK on macOS and a software fallback w
 - **Particles:** Emitters for effects such as fire, smoke, and sparkles.
 - **Color grading:** Tone curves, `.cube` LUTs, and HDR / wide-gamut color management.
 - **Expressions:** Link properties and compute parameters from other values.
-- **3D scenes (experimental):** Combine 2D compositions with cameras, lighting, meshes, and PBR materials.
+- **3D scenes:** Combine 2D compositions with cameras, lighting, meshes, and PBR materials.
 
 ### AI Agents
 

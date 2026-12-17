@@ -62,7 +62,7 @@ Sử dụng kết xuất GPU dựa trên Vulkan, với MoltenVK trên macOS và 
 - **Hạt:** bộ phát cho các hiệu ứng như lửa, khói và tia lấp lánh.
 - **Chỉnh màu:** đường cong tông màu, LUT `.cube`, và quản lý màu HDR / gam màu rộng.
 - **Biểu thức:** liên kết các thuộc tính và tính tham số từ các giá trị khác.
-- **Cảnh 3D (thử nghiệm):** kết hợp bố cục 2D với camera, ánh sáng, lưới và vật liệu PBR.
+- **Cảnh 3D:** kết hợp bố cục 2D với camera, ánh sáng, lưới và vật liệu PBR.
 
 ### Tác nhân AI
 

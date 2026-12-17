@@ -62,7 +62,7 @@ Profitez du rendu GPU basé sur Vulkan, avec MoltenVK sur macOS et un repli logi
 - **Particules :** émetteurs pour des effets comme le feu, la fumée et les étincelles.
 - **Étalonnage :** courbes de tonalité, LUT `.cube` et gestion des couleurs HDR / à large gamut.
 - **Expressions :** reliez des propriétés et calculez des paramètres à partir d'autres valeurs.
-- **Scènes 3D (expérimental) :** combinez des compositions 2D avec des caméras, des lumières, des maillages et des matériaux PBR.
+- **Scènes 3D :** combinez des compositions 2D avec des caméras, des lumières, des maillages et des matériaux PBR.
 
 ### Agents d'IA
 

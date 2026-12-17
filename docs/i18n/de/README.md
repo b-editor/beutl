@@ -62,7 +62,7 @@ Nutzen Sie GPU-Rendering auf Vulkan-Basis, mit MoltenVK unter macOS und einem So
 - **Partikel:** Emitter für Effekte wie Feuer, Rauch und Funkeln.
 - **Color Grading:** Tonwertkurven, `.cube`-LUTs und HDR- bzw. Wide-Gamut-Farbverwaltung.
 - **Ausdrücke:** Eigenschaften verknüpfen und Parameter aus anderen Werten berechnen.
-- **3D-Szenen (experimentell):** 2D-Kompositionen mit Kameras, Beleuchtung, Meshes und PBR-Materialien kombinieren.
+- **3D-Szenen:** 2D-Kompositionen mit Kameras, Beleuchtung, Meshes und PBR-Materialien kombinieren.
 
 ### KI-Agenten
 

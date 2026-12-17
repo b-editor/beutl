@@ -62,7 +62,7 @@ Korzystaj z renderowania GPU opartego na Vulkan, z MoltenVK w systemie macOS i p
 - **Cząsteczki:** emitery do efektów takich jak ogień, dym i iskry.
 - **Korekcja kolorów:** krzywe tonalne, LUT-y `.cube` oraz zarządzanie kolorem HDR / o szerokiej gamie.
 - **Wyrażenia:** łącz właściwości i obliczaj parametry na podstawie innych wartości.
-- **Sceny 3D (eksperymentalne):** łącz kompozycje 2D z kamerami, oświetleniem, siatkami i materiałami PBR.
+- **Sceny 3D:** łącz kompozycje 2D z kamerami, oświetleniem, siatkami i materiałami PBR.
 
 ### Agenci AI
 
