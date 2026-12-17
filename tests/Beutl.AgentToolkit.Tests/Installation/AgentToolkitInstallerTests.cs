@@ -35,9 +35,7 @@ public sealed class AgentToolkitInstallerTests
                 Is.EquivalentTo(new[]
                 {
                     "beutl-agent-timeline-from-shotlist/SKILL.md", "beutl-agent-look-effect-chain/SKILL.md",
-                    "beutl-agent-motion-direction/SKILL.md", "beutl-agent-motion-direction/references/anti-slop.md",
                     "beutl-agent-reanimate/SKILL.md",
-                    "beutl-agent-shortform-director/SKILL.md",
                     "beutl-agent-sound-design/SKILL.md",
                     "beutl-agent-source-grounding/SKILL.md", "beutl-agent-source-grounding/agents/openai.yaml",
                     "media-asset-sourcing/SKILL.md", "media-asset-sourcing/references/sources.md"
@@ -66,19 +64,19 @@ public sealed class AgentToolkitInstallerTests
             "beutl-agent-source-grounding",
             "agents",
             "openai.yaml");
-        string antiSlopReferencePath = Path.Combine(
+        string sourcesReferencePath = Path.Combine(
             _tempRoot,
             "skills",
-            "beutl-agent-motion-direction",
+            "media-asset-sourcing",
             "references",
-            "anti-slop.md");
+            "sources.md");
 
         Assert.Multiple(() =>
         {
             Assert.That(File.Exists(metadataPath), Is.True);
             Assert.That(File.ReadAllText(metadataPath), Does.Contain("Beutl Agent Source Grounding"));
-            Assert.That(File.Exists(antiSlopReferencePath), Is.True);
-            Assert.That(File.ReadAllText(antiSlopReferencePath), Does.Contain("SpringEasing"));
+            Assert.That(File.Exists(sourcesReferencePath), Is.True);
+            Assert.That(File.ReadAllText(sourcesReferencePath), Does.Contain("yt-dlp"));
         });
     }
 
