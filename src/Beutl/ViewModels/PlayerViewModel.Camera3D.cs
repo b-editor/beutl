@@ -3,6 +3,8 @@ using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.PropertyEditors;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics3D;
@@ -538,6 +540,11 @@ public partial class PlayerViewModel
             };
             if (property is null)
                 return false;
+            if (PropertyLinks.FindEdited(property) is not IProperty<Vector3> editedProperty
+                || RefusesFollowedEdit(editedProperty, refusesEdit))
+            {
+                return false;
+            }
 
             if (mode == GizmoMode.Rotate && input.LengthSquared() < 1e-12f)
             {
@@ -551,9 +558,10 @@ public partial class PlayerViewModel
             if (delta.LengthSquared() < 1e-10f)
                 return false;
 
-            ApplyVector3Delta(property, delta, current);
-            _gizmoHudSessionMutated = true;
-            return true;
+            bool applied = ApplyVector3Delta(property, delta, current);
+            if (applied)
+                _gizmoHudSessionMutated = true;
+            return applied;
         }
 
         if (_selected3DObjects.Count == 0)
@@ -582,6 +590,11 @@ public partial class PlayerViewModel
                 GizmoMode.Scale => obj.Scale,
                 _ => obj.Position,
             };
+            if (PropertyLinks.FindEdited(prop) is not IProperty<Vector3> editedProp
+                || RefusesFollowedEdit(editedProp, refusesEdit))
+            {
+                return false;
+            }
 
             if (mode == GizmoMode.Scale)
             {
@@ -596,9 +609,10 @@ public partial class PlayerViewModel
             if (delta.LengthSquared() < 1e-10f)
                 return false;
 
-            ApplyVector3Delta(prop, delta, current);
-            _gizmoHudSessionMutated = true;
-            return true;
+            bool applied = ApplyVector3Delta(prop, delta, current);
+            if (applied)
+                _gizmoHudSessionMutated = true;
+            return applied;
         }
 
         // Multi-select batch transform around shared pivot, evaluated cumulatively from the session start snapshot.
@@ -632,6 +646,7 @@ public partial class PlayerViewModel
         }
 
         RenderSelectionSnapshot sessionSnapshot = _gizmoHudSession.MultiSnapshot!;
+        var written = new HashSet<IProperty>(ReferenceEqualityComparer.Instance);
         bool changed = false;
         if (mode == GizmoMode.Translate)
         {
@@ -641,11 +656,8 @@ public partial class PlayerViewModel
                 Vector3 desiredPos = startPos + Vector3.TransformNormal(worldDelta, item.InvParentWorldMatrix);
                 Vector3 currentPos = item.Object.Position.Evaluate(context);
                 Vector3 posDelta = desiredPos - currentPos;
-                if (posDelta.LengthSquared() > 1e-10f)
-                {
-                    ApplyVector3Delta(item.Object.Position, posDelta, currentPos);
+                if (ApplyEditedVector3Delta(item.Object.Position, posDelta, currentPos, written, refusesEdit))
                     changed = true;
-                }
             }
         }
         else if (mode == GizmoMode.Rotate)
@@ -673,18 +685,12 @@ public partial class PlayerViewModel
 
                 Vector3 currentPos = item.Object.Position.Evaluate(context);
                 Vector3 posDelta = desiredPos - currentPos;
-                if (posDelta.LengthSquared() > 1e-10f)
-                {
-                    ApplyVector3Delta(item.Object.Position, posDelta, currentPos);
+                if (ApplyEditedVector3Delta(item.Object.Position, posDelta, currentPos, written, refusesEdit))
                     changed = true;
-                }
 
                 Vector3 rotDelta = desiredRot - currentRot;
-                if (rotDelta.LengthSquared() > 1e-10f)
-                {
-                    ApplyVector3Delta(item.Object.Rotation, rotDelta, currentRot);
+                if (ApplyEditedVector3Delta(item.Object.Rotation, rotDelta, currentRot, written, refusesEdit))
                     changed = true;
-                }
             }
         }
         else if (mode == GizmoMode.Scale)
@@ -708,19 +714,13 @@ public partial class PlayerViewModel
 
                 Vector3 currentPos = item.Object.Position.Evaluate(context);
                 Vector3 posDelta = desiredPos - currentPos;
-                if (posDelta.LengthSquared() > 1e-10f)
-                {
-                    ApplyVector3Delta(item.Object.Position, posDelta, currentPos);
+                if (ApplyEditedVector3Delta(item.Object.Position, posDelta, currentPos, written, refusesEdit))
                     changed = true;
-                }
 
                 Vector3 currentScale = item.Object.Scale.Evaluate(context);
                 Vector3 scaleDelta = desiredScale - currentScale;
-                if (scaleDelta.LengthSquared() > 1e-10f)
-                {
-                    ApplyVector3Delta(item.Object.Scale, scaleDelta, currentScale);
+                if (ApplyEditedVector3Delta(item.Object.Scale, scaleDelta, currentScale, written, refusesEdit))
                     changed = true;
-                }
             }
         }
 
@@ -799,13 +799,14 @@ public partial class PlayerViewModel
             {
                 perspective.Position.Value = newPos;
                 perspective.Target.Value = newTarget;
+                return true;
             }
-            else
-            {
-                ApplyVector3Delta(perspective.Position, newPos - currentPos, currentPos);
-                ApplyVector3Delta(perspective.Target, newTarget - currentTarget, currentTarget);
+
+            bool written = ApplyVector3Delta(perspective.Position, newPos - currentPos, currentPos);
+            written |= ApplyVector3Delta(perspective.Target, newTarget - currentTarget, currentTarget);
+            if (written)
                 EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
-            }
+            return written;
         }
         else if (camera is OrthographicCamera ortho)
         {
@@ -833,23 +834,22 @@ public partial class PlayerViewModel
                 ortho.Width.Value = newWidth;
                 if (newFar > far)
                     ortho.FarPlane.Value = newFar;
+                return true;
             }
-            else
-            {
-                ApplyVector3Delta(ortho.Position, newPos - currentPos, currentPos);
-                ApplyVector3Delta(ortho.Target, newTarget - currentTarget, currentTarget);
-                ApplyScalarDelta(ortho.Width, newWidth - currentWidth, currentWidth);
-                if (newFar > far)
-                    ApplyScalarDelta(ortho.FarPlane, newFar - far, far);
+
+            bool written = ApplyVector3Delta(ortho.Position, newPos - currentPos, currentPos);
+            written |= ApplyVector3Delta(ortho.Target, newTarget - currentTarget, currentTarget);
+            written |= ApplyScalarDelta(ortho.Width, newWidth - currentWidth, currentWidth);
+            if (newFar > far)
+                written |= ApplyScalarDelta(ortho.FarPlane, newFar - far, far);
+            if (written)
                 EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
-            }
+            return written;
         }
         else
         {
             return false;
         }
-
-        return true;
     }
 
     public bool ToggleOrthographicPreview()
@@ -1072,27 +1072,69 @@ public partial class PlayerViewModel
         UpdateSelectionState();
     }
 
-    private void ApplyVector3Delta(IProperty<Vector3> property, Vector3 delta, Vector3 currentValue)
+    private bool RefusesFollowedEdit(IProperty property, Func<IHierarchical, bool>? refusesEdit)
+    {
+        if (property.GetOwnerObject() is not IHierarchical owner || IsEditable(owner))
+            return false;
+        refusesEdit?.Invoke(owner);
+        return true;
+    }
+
+    private bool ApplyEditedVector3Delta(
+        IProperty<Vector3> property,
+        Vector3 delta,
+        Vector3 currentValue,
+        HashSet<IProperty> written,
+        Func<IHierarchical, bool>? refusesEdit)
+    {
+        if (PropertyLinks.FindEdited(property) is not IProperty<Vector3> edited)
+            return false;
+        // The first item claims the followed property even when it has nothing left to change, as on a confirm that
+        // repeats the preview, so a later item cannot write its own value there.
+        if (!written.Add(edited))
+            return false;
+        if (delta.LengthSquared() <= 1e-10f)
+            return false;
+        if (RefusesFollowedEdit(edited, refusesEdit))
+            return false;
+        return ApplyVector3Delta(property, delta, currentValue);
+    }
+
+    // The history drops the cached frames of the element it changed. The element whose property follows the edited
+    // one through a link shows the change as well, so drop its frames too.
+    internal void InvalidateFollowerFrames(IProperty follower)
+    {
+        if ((follower.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true) is { } element)
+            ((IFrameCacheInvalidator)EditViewModel).Invalidate(element.Range);
+    }
+
+    private bool ApplyVector3Delta(IProperty<Vector3> property, Vector3 delta, Vector3 currentValue)
     {
         if (Scene is null)
-            return;
+            return false;
+        if (PropertyLinks.FindEdited(property) is not IProperty<Vector3> edited)
+            return false;
+        if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
+            return false;
+        if (!ReferenceEquals(edited, property))
+            InvalidateFollowerFrames(property);
 
         Rational rate = Scene.GetFrameRate();
         MediaTime globalKeyTime = CurrentFrame.Value;
 
-        if (property.GetPropertyAnimation() is IComponentAnimation<Vector3> components)
+        if (edited.GetPropertyAnimation() is IComponentAnimation<Vector3> components)
         {
             components.TransformValues(value => value + delta, globalKeyTime);
-            return;
+            return true;
         }
 
-        if (property.GetKeyFrameAnimation() is KeyFrameAnimation<Vector3> animation)
+        if (edited.GetKeyFrameAnimation() is KeyFrameAnimation<Vector3> animation)
         {
             MediaTime keyTime = animation.ToLocal(globalKeyTime).RoundToFrame(rate, MidpointRounding.AwayFromZero);
             if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<Vector3> atFrame)
             {
                 atFrame.Value.Value += delta;
-                return;
+                return true;
             }
 
             (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
@@ -1100,28 +1142,35 @@ public partial class PlayerViewModel
             {
                 if (prev is KeyFrame<Vector3> p) p.Value.Value += delta;
                 if (next is KeyFrame<Vector3> n) n.Value.Value += delta;
-                return;
+                return true;
             }
         }
 
-        property.Value = currentValue + delta;
+        edited.Value = currentValue + delta;
+        return true;
     }
 
-    private void ApplyScalarDelta(IProperty<float> property, float delta, float currentValue)
+    private bool ApplyScalarDelta(IProperty<float> property, float delta, float currentValue)
     {
         if (Scene is null)
-            return;
+            return false;
+        if (PropertyLinks.FindEdited(property) is not IProperty<float> edited)
+            return false;
+        if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
+            return false;
+        if (!ReferenceEquals(edited, property))
+            InvalidateFollowerFrames(property);
 
         Rational rate = Scene.GetFrameRate();
         MediaTime globalKeyTime = CurrentFrame.Value;
 
-        if (property.GetKeyFrameAnimation() is KeyFrameAnimation<float> animation)
+        if (edited.GetKeyFrameAnimation() is KeyFrameAnimation<float> animation)
         {
             MediaTime keyTime = animation.ToLocal(globalKeyTime).RoundToFrame(rate, MidpointRounding.AwayFromZero);
             if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<float> atFrame)
             {
                 atFrame.Value.Value += delta;
-                return;
+                return true;
             }
 
             (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
@@ -1129,11 +1178,12 @@ public partial class PlayerViewModel
             {
                 if (prev is KeyFrame<float> p) p.Value.Value += delta;
                 if (next is KeyFrame<float> n) n.Value.Value += delta;
-                return;
+                return true;
             }
         }
 
-        property.Value = currentValue + delta;
+        edited.Value = currentValue + delta;
+        return true;
     }
 
     private sealed record SelectionTransformItem(
