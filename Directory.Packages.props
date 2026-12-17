@@ -5,17 +5,17 @@
   <ItemGroup>
     <PackageVersion Include="Aigamo.ResXGenerator" Version="4.4.0" />
     <PackageVersion Include="AsyncImageLoader.Avalonia" Version="4.0.0" />
-    <PackageVersion Include="Avalonia" Version="12.2.1" />
-    <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="12.2.1" />
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
     <PackageVersion Include="Avalonia.Controls.ItemsRepeater" Version="12.0.0" />
     <PackageVersion Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <PackageVersion Include="PanAndZoom" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
-    <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
-    <PackageVersion Include="Avalonia.Headless.NUnit" Version="12.2.1" />
-    <PackageVersion Include="Avalonia.Skia" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Headless.NUnit" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
     <!-- The Reactive variant preserves the System.Reactive scheduler used by ReactiveProperty. -->
     <PackageVersion Include="ReactiveUI.Avalonia.Reactive" Version="12.1.9" />
     <PackageVersion Include="Silk.NET.MoltenVK.Native" Version="2.23.0" />
@@ -37,7 +37,7 @@
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageVersion Include="Xaml.Behaviors.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Xaml.Behaviors.Interactivity" Version="12.2.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="Dotnet.Bundle" Version="0.9.13" />
@@ -55,10 +55,10 @@
     <PackageVersion Include="Clipper2" Version="2.0.0" />
     <PackageVersion Include="HarfBuzzSharp" Version="14.4.0" />
     <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="14.4.0" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.13.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.13.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyModel" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.1" />
@@ -66,7 +66,7 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.ObjectPool" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.JavaScript.LibNode" Version="26.3.0" />
+    <PackageVersion Include="Microsoft.JavaScript.LibNode" Version="26.3.27" />
     <PackageVersion Include="Microsoft.JavaScript.NodeApi" Version="0.9.47" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
@@ -82,7 +82,7 @@
     <PackageVersion Include="Nuke.Common" Version="10.1.0" />
     <PackageVersion Include="NUnit" Version="5.0.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
-    <PackageVersion Include="OpenTelemetry" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry" Version="1.22.0" />
     <PackageVersion Include="QRCoder" Version="1.9.0" />
     <PackageVersion Include="ReactiveProperty" Version="9.10.0" />
     <PackageVersion Include="RoyalApps.RoyalTerminal.Avalonia" Version="0.7.2" />
@@ -106,7 +106,7 @@
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="11.0.1" />
     <PackageVersion Include="Tomlyn" Version="2.11.2" />
-    <PackageVersion Include="Vortice.MediaFoundation" Version="3.8.3" />
-    <PackageVersion Include="Vortice.XAudio2" Version="3.8.3" />
+    <PackageVersion Include="Vortice.MediaFoundation" Version="3.9.0" />
+    <PackageVersion Include="Vortice.XAudio2" Version="3.9.0" />
   </ItemGroup>
 </Project>
