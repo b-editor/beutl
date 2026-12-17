@@ -33,23 +33,29 @@ public sealed class UnlitMaskCoverageTests
 
     private DirectoryInfo _directory = null!;
     private ImageTextureSource _map = null!;
+    private ImageTextureSource _sharpMap = null!;
 
-    // A diagonal alpha edge that ramps over 8 texels, 2 px on screen, as the edges of a smoothly drawn cut-out do.
-    // The cut-out still decides each pixel at once, so without coverage the edge is a hard staircase.
     [OneTimeSetUp]
-    public void CreateMap()
+    public void CreateMaps()
     {
         _directory = Directory.CreateTempSubdirectory("beutl-mask-coverage-");
-        string path = Path.Combine(_directory.FullName, "map.png");
-        using (var bitmap = new SKBitmap(new SKImageInfo(256, 256, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
+        // A diagonal alpha edge that ramps over 8 texels, 2 px on screen, as the edges of a smoothly drawn cut-out
+        // do. The cut-out still decides each pixel at once, so without coverage the edge is a hard staircase.
+        _map = CreateMap("map.png", 256, (x, y) => Math.Clamp((x - y) / 8f + 0.5f, 0f, 1f));
+        // A hard vertical edge, one texel per pixel and on pixel boundaries, inside one 2x2 pixel quad: the pixel
+        // beside it reads an alpha of exactly 0 next to one that reads 1.
+        _sharpMap = CreateMap("sharp.png", 64, (x, _) => x >= 31 ? 1f : 0f);
+    }
+
+    private ImageTextureSource CreateMap(string name, int size, Func<int, int, float> alphaAt)
+    {
+        string path = Path.Combine(_directory.FullName, name);
+        using (var bitmap = new SKBitmap(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
         {
-            for (int y = 0; y < 256; y++)
+            for (int y = 0; y < size; y++)
             {
-                for (int x = 0; x < 256; x++)
-                {
-                    float alpha = Math.Clamp((x - y) / 8f + 0.5f, 0f, 1f);
-                    bitmap.SetPixel(x, y, new SKColor(255, 255, 255, (byte)MathF.Round(alpha * 255)));
-                }
+                for (int x = 0; x < size; x++)
+                    bitmap.SetPixel(x, y, new SKColor(255, 255, 255, (byte)MathF.Round(alphaAt(x, y) * 255)));
             }
 
             using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
@@ -59,7 +65,7 @@ public sealed class UnlitMaskCoverageTests
 
         var image = new ImageSource();
         image.ReadFrom(new Uri(path));
-        _map = new ImageTextureSource { Source = { Value = image } };
+        return new ImageTextureSource { Source = { Value = image } };
     }
 
     [OneTimeTearDown]
@@ -219,6 +225,33 @@ public sealed class UnlitMaskCoverageTests
         Assert.That(partial, Is.GreaterThan(total / 2));
     }
 
+    // A pixel beside a hard edge reads no color at all, so it must not keep samples and show black there.
+    [Test]
+    public void MaskCutout_WithMsaa4x_AtAHardEdge_AddsNoDarkFringe()
+    {
+        (byte[] pixels, int samples) = Render(AntiAliasingMode.Msaa4x, Colors.Transparent, sharp: true);
+
+        Assert.That(samples, Is.EqualTo(4));
+        ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
+        int mismatched = 0;
+        for (int y = 32; y <= 96; y++)
+        {
+            for (int x = 32; x <= 96; x++)
+            {
+                Vector4 color = ReadColor(values, x, y);
+                if (MathF.Abs(color.Y - color.W) > 2f / 255f)
+                {
+                    mismatched++;
+                    if (mismatched <= 5)
+                        TestContext.Out.WriteLine($"Pixel ({x}, {y}) is {color}.");
+                }
+            }
+        }
+
+        TestContext.Out.WriteLine($"Hard edge: mismatched {mismatched}");
+        Assert.That(mismatched, Is.Zero);
+    }
+
     // An alpha exactly at the cutoff is kept, as without multisampling, and not half of its samples.
     [Test]
     public void MaskCutout_WithMsaa4x_KeepsFlatAlphaAtTheCutoffWhole()
@@ -257,9 +290,10 @@ public sealed class UnlitMaskCoverageTests
     }
 
     private (byte[] Pixels, int Samples) Render(
-        AntiAliasingMode antiAliasing, Color? background = null, float alphaCutoff = 0.5f)
+        AntiAliasingMode antiAliasing, Color? background = null, float alphaCutoff = 0.5f, bool sharp = false)
     {
-        Scene3D scene = CreateScene(antiAliasing, background ?? Colors.Black, alphaCutoff);
+        Scene3D scene = CreateScene(
+            antiAliasing, background ?? Colors.Black, alphaCutoff, sharp ? _sharpMap : _map, shift: !sharp);
         return GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
             GpuTestEnvironment.EnsureAvailable();
@@ -284,7 +318,8 @@ public sealed class UnlitMaskCoverageTests
         });
     }
 
-    private Scene3D CreateScene(AntiAliasingMode antiAliasing, Color background, float alphaCutoff)
+    private Scene3D CreateScene(
+        AntiAliasingMode antiAliasing, Color background, float alphaCutoff, ImageTextureSource map, bool shift)
     {
         var scene = new Scene3D
         {
@@ -307,7 +342,7 @@ public sealed class UnlitMaskCoverageTests
             Width = { Value = 2f },
             Height = { Value = 2f },
             Rotation = { Value = new Vector3(90f, 0f, 0f) },
-            Position = { Value = new Vector3(HalfPixelShift, HalfPixelShift, 0f) },
+            Position = { Value = shift ? new Vector3(HalfPixelShift, HalfPixelShift, 0f) : Vector3.Zero },
             Material =
             {
                 Value = new UnlitMaterial
@@ -316,7 +351,7 @@ public sealed class UnlitMaskCoverageTests
                     Opacity = { Value = 1f },
                     AlphaMode = { Value = AlphaMode.Mask },
                     AlphaCutoff = { Value = alphaCutoff },
-                    ColorMap = { Value = _map },
+                    ColorMap = { Value = map },
                 },
             },
         });
