@@ -34,6 +34,8 @@ public sealed class UnlitMaskCoverageTests
     private DirectoryInfo _directory = null!;
     private ImageTextureSource _map = null!;
 
+    // A diagonal alpha edge that ramps over 8 texels, 2 px on screen, as the edges of a smoothly drawn cut-out do.
+    // The cut-out still decides each pixel at once, so without coverage the edge is a hard staircase.
     [OneTimeSetUp]
     public void CreateMap()
     {
@@ -44,7 +46,10 @@ public sealed class UnlitMaskCoverageTests
             for (int y = 0; y < 256; y++)
             {
                 for (int x = 0; x < 256; x++)
-                    bitmap.SetPixel(x, y, new SKColor(255, 255, 255, x > y ? (byte)255 : (byte)0));
+                {
+                    float alpha = Math.Clamp((x - y) / 8f + 0.5f, 0f, 1f);
+                    bitmap.SetPixel(x, y, new SKColor(255, 255, 255, (byte)MathF.Round(alpha * 255)));
+                }
             }
 
             using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
@@ -141,12 +146,55 @@ public sealed class UnlitMaskCoverageTests
             }
         }
 
+        // The background is opaque, so a partly kept edge must not leave a pixel partly transparent.
+        int translucent = 0;
+        for (int y = 32; y <= 96; y++)
+        {
+            for (int x = 32; x <= 96; x++)
+            {
+                if (MathF.Abs(ReadColor(values, x, y).W - 1f) > 1f / 255f)
+                    translucent++;
+            }
+        }
+
         TestContext.Out.WriteLine(
             $"4x: partial {partial}/{edgePixels}, values {string.Join(", ", partialValues.Take(8))}, "
-            + $"away wrong {awayWrong}/{awayPixels}");
+            + $"away wrong {awayWrong}/{awayPixels}, translucent {translucent}");
         Assert.That(partialValues, Has.Count.GreaterThan(0), "Expected some partial edge pixels.");
         Assert.That(partial, Is.GreaterThanOrEqualTo(edgePixels / 2));
         Assert.That(awayWrong, Is.Zero);
+        Assert.That(translucent, Is.Zero);
+    }
+
+    // Over a transparent background the resolved edge is premultiplied: its color is its alpha times the full color.
+    [Test]
+    public void MaskCutout_WithMsaa4x_OverTransparency_StaysPremultiplied()
+    {
+        (byte[] pixels, int samples) = Render(AntiAliasingMode.Msaa4x, Colors.Transparent);
+
+        Assert.That(samples, Is.EqualTo(4));
+        ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
+        int partial = 0;
+        int mismatched = 0;
+        for (int y = 32; y <= 96; y++)
+        {
+            for (int x = 32; x <= 96; x++)
+            {
+                Vector4 color = ReadColor(values, x, y);
+                if (color.W > 0.1f && color.W < 0.9f)
+                    partial++;
+                if (MathF.Abs(color.Y - color.W) > 2f / 255f || color.X > 1f / 255f || color.Z > 1f / 255f)
+                {
+                    mismatched++;
+                    if (mismatched <= 5)
+                        TestContext.Out.WriteLine($"Pixel ({x}, {y}) is {color}.");
+                }
+            }
+        }
+
+        TestContext.Out.WriteLine($"Transparent 4x: partial {partial}, mismatched {mismatched}");
+        Assert.That(partial, Is.GreaterThan(31));
+        Assert.That(mismatched, Is.Zero);
     }
 
     [Test]
@@ -179,9 +227,9 @@ public sealed class UnlitMaskCoverageTests
                && MathF.Abs(color.W - expected.W) <= tolerance;
     }
 
-    private (byte[] Pixels, int Samples) Render(AntiAliasingMode antiAliasing)
+    private (byte[] Pixels, int Samples) Render(AntiAliasingMode antiAliasing, Color? background = null)
     {
-        Scene3D scene = CreateScene(antiAliasing);
+        Scene3D scene = CreateScene(antiAliasing, background ?? Colors.Black);
         return GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
             GpuTestEnvironment.EnsureAvailable();
@@ -206,13 +254,13 @@ public sealed class UnlitMaskCoverageTests
         });
     }
 
-    private Scene3D CreateScene(AntiAliasingMode antiAliasing)
+    private Scene3D CreateScene(AntiAliasingMode antiAliasing, Color background)
     {
         var scene = new Scene3D
         {
             RenderWidth = { Value = Size },
             RenderHeight = { Value = Size },
-            BackgroundColor = { Value = Colors.Black },
+            BackgroundColor = { Value = background },
             AmbientIntensity = { Value = 1f },
             AntiAliasing = { Value = antiAliasing },
         };
