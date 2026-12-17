@@ -3035,6 +3035,40 @@
         "id"
       ]
     },
+    "RemoteProjectCreateParams": {
+      "description": "The parameters of projects/create.",
+      "type": "object",
+      "properties": {
+        "templateId": {
+          "description": "The template's ID from projects/templates.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The new project's folder and file name; absent to let the host choose the first free default.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "templateId"
+      ]
+    },
+    "RemoteProjectCreated": {
+      "description": "The result of projects/create: the new project, as projects/list lists it.",
+      "type": "object",
+      "properties": {
+        "project": {
+          "description": "The new project.",
+          "$ref": "#/$defs/RemoteProject"
+        }
+      },
+      "required": [
+        "project"
+      ]
+    },
     "RemoteProjectList": {
       "description": "The result of projects/list: the host's recent projects, most recent first.",
       "type": "object",
@@ -3270,6 +3304,110 @@
         "joined",
         "scenes",
         "threads"
+      ]
+    },
+    "RemoteProjectTemplate": {
+      "description": "A template a phone can create a new project from.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The template's ID, for projects/create.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The template's name.",
+          "type": "string"
+        },
+        "width": {
+          "description": "Width in pixels of the project's first scene.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Height in pixels of the project's first scene.",
+          "type": "integer"
+        },
+        "frameRate": {
+          "description": "Frames per second, as the template dialog shows it, such as \"30\" or \"29.97\".",
+          "type": "string"
+        },
+        "isUserTemplate": {
+          "description": "The template copies a user project package; absent or false for a built-in format.",
+          "type": "boolean",
+          "default": false
+        },
+        "frameLabel": {
+          "description": "A built-in template's shape label, such as \"16:9\".",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "width",
+        "height",
+        "frameRate"
+      ]
+    },
+    "RemoteProjectTemplates": {
+      "description": "The result of projects/templates: the built-in formats and the host's user templates.",
+      "type": "object",
+      "properties": {
+        "templates": {
+          "description": "The templates, built-in ones first.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The template's ID, for projects/create.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The template's name.",
+                "type": "string"
+              },
+              "width": {
+                "description": "Width in pixels of the project's first scene.",
+                "type": "integer"
+              },
+              "height": {
+                "description": "Height in pixels of the project's first scene.",
+                "type": "integer"
+              },
+              "frameRate": {
+                "description": "Frames per second, as the template dialog shows it, such as \"30\" or \"29.97\".",
+                "type": "string"
+              },
+              "isUserTemplate": {
+                "description": "The template copies a user project package; absent or false for a built-in format.",
+                "type": "boolean",
+                "default": false
+              },
+              "frameLabel": {
+                "description": "A built-in template's shape label, such as \"16:9\".",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "width",
+              "height",
+              "frameRate"
+            ]
+          }
+        }
+      },
+      "required": [
+        "templates"
       ]
     },
     "RemoteProjectsChanged": {

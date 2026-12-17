@@ -4,17 +4,29 @@ using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.Helpers;
 using Beutl.PreviewStreaming;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
+using Beutl.ViewModels.Dialogs;
 
 namespace Beutl.Services;
+
+// Creating projects from templates on behalf of phones (#50).
+internal interface IRemoteProjectCreator
+{
+    Task<IReadOnlyList<RemoteProjectTemplate>> ListTemplatesAsync(CancellationToken cancellationToken);
+
+    // Creates and opens the project on the current window, and returns the new project file's full path.
+    Task<string> CreateProjectAsync(string templateId, string? name, CancellationToken cancellationToken);
+}
 
 // The app's project list for phones: the recent projects of the start screen, the projects loaded in any window, the
 // agent runtime's turns and threads, and the thumbnails; the projects phones open, loaded in the background of the
 // current window; and the Agent tab hosts of the windows, which run what phones do to threads.
 internal sealed class AppRemoteProjectSources
-    : IRemoteProjectSources, IRemoteProjectLoader, IRemoteThreadSource, IRemoteAgentHosts, IRemoteSceneSource, IDisposable
+    : IRemoteProjectSources, IRemoteProjectLoader, IRemoteProjectCreator, IRemoteThreadSource, IRemoteAgentHosts,
+        IRemoteSceneSource, IDisposable
 {
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
@@ -58,6 +70,64 @@ internal sealed class AppRemoteProjectSources
         => _agents.ListThreadsAsync(projectFile, cancellationToken);
 
     public string GetThumbnailPath(string projectFile) => ProjectThumbnailService.GetPath(projectFile);
+
+    public async Task<IReadOnlyList<RemoteProjectTemplate>> ListTemplatesAsync(CancellationToken cancellationToken)
+    {
+        var templates = ProjectTemplateItem.CreateBuiltIn()
+            .Select(template => ToRemoteTemplate(template, isUserTemplate: false))
+            .ToList();
+        IReadOnlyList<ProjectTemplateItem> userTemplates =
+            await ProjectTemplateLibrary.CreateDefault().LoadAsync(cancellationToken).ConfigureAwait(false);
+        templates.AddRange(userTemplates.Select(template => ToRemoteTemplate(template, isUserTemplate: true)));
+        return templates;
+    }
+
+    public Task<string> CreateProjectAsync(string templateId, string? name, CancellationToken cancellationToken)
+        => Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_ledger.Current is not { } window || !window.Services.Any())
+                throw new RemoteRpcException(RemoteErrorCodes.ProjectHostUnavailable, "Beutl has no window to create a project in.");
+            var (projects, _) = window.Services.First();
+            ProjectTemplateItem? template = ProjectTemplateItem.CreateBuiltIn()
+                .FirstOrDefault(item => item.Id == templateId);
+            if (template is null)
+            {
+                IReadOnlyList<ProjectTemplateItem> userTemplates =
+                    await ProjectTemplateLibrary.CreateDefault().LoadAsync(cancellationToken).ConfigureAwait(false);
+                template = userTemplates.FirstOrDefault(item => item.Id == templateId)
+                    ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project template is not available.");
+            }
+
+            string location = CreateNewProjectViewModel.GetDefaultLocation(_view);
+            string projectName;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                projectName = NewDocumentValidation.UniqueName(location, "Project");
+            }
+            else
+            {
+                projectName = name.Trim();
+                if (projectName.Length > 120 || projectName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project name is not valid.");
+                if (Directory.Exists(Path.Combine(location, projectName)))
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                        "A project folder with that name already exists.");
+            }
+
+            Project? project = template.IsUserTemplate
+                ? await projects.CreateProjectFromTemplate(template.PackagePath!, projectName, location, beforeOpening: null)
+                : await projects.CreateProject(
+                    template.Width, template.Height, FrameRateText.Parse(template.FrameRate)!.Value,
+                    template.SampleRate, projectName, location, beforeOpening: null, template.ChannelLayout);
+            if (project?.Uri is not { IsFile: true } uri)
+                throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Beutl could not create the project.");
+            return uri.LocalPath;
+        });
+
+    private static RemoteProjectTemplate ToRemoteTemplate(ProjectTemplateItem template, bool isUserTemplate)
+        => new(template.Id, template.Name, template.Width, template.Height, template.FrameRate, isUserTemplate,
+            template.FrameLabel);
 
     public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string projectFile, Guid threadId, CancellationToken cancellationToken)
         => _agents.LoadTimelineAsync(projectFile, threadId, cancellationToken);
