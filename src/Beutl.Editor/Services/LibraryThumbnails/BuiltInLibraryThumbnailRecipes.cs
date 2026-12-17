@@ -200,6 +200,9 @@ internal static class BuiltInLibraryThumbnailRecipes
         LibraryThumbnailRecipes.Register<Gamma>((effect, context) =>
             context.Animate(effect.Amount, p => 100 + (150 * Wave(p))));
 
+        LibraryThumbnailRecipes.Register<ToneMapping>((effect, context) =>
+            context.Animate(effect.Exposure, p => 2 * Wave(p)));
+
         LibraryThumbnailRecipes.Register<Invert>((effect, context) =>
             context.Animate(effect.Amount, p => 100 * Wave(p)));
 

@@ -653,6 +653,12 @@
   <data name="Gamma" xml:space="preserve">
     <value>Гамма</value>
   </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>Тональное отображение</value>
+  </data>
+  <data name="ToneMapping_Operator" xml:space="preserve">
+    <value>Оператор</value>
+  </data>
   <data name="GeometryShape" xml:space="preserve">
     <value>Геометрия</value>
   </data>
@@ -2740,6 +2746,9 @@
   </data>
   <data name="Gamma_LibraryDescription" xml:space="preserve">
     <value>Осветляет или затемняет средние тона для настройки тонального баланса (гамма-коррекция, средние тона / gamma correction, midtones).</value>
+  </data>
+  <data name="ToneMapping_LibraryDescription" xml:space="preserve">
+    <value>Сжимает светлые участки выше белого с помощью плёночной кривой, чтобы яркий свет сохранял детали (тональное отображение, HDR, сглаживание светлых участков).</value>
   </data>
   <data name="ColorGrading_LibraryDescription" xml:space="preserve">
     <value>Регулирует общие цвета и тона изображения (цветокоррекция, баланс белого, грейдинг / color correction, white balance, grading).</value>

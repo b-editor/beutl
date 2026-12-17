@@ -653,6 +653,12 @@
   <data name="Gamma" xml:space="preserve">
     <value>伽马</value>
   </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>色调映射</value>
+  </data>
+  <data name="ToneMapping_Operator" xml:space="preserve">
+    <value>运算符</value>
+  </data>
   <data name="GeometryShape" xml:space="preserve">
     <value>几何图形</value>
   </data>
@@ -2740,6 +2746,9 @@
   </data>
   <data name="Gamma_LibraryDescription" xml:space="preserve">
     <value>调亮或调暗中间调以平衡影调（伽马校正、中间调 / gamma correction, midtones）。</value>
+  </data>
+  <data name="ToneMapping_LibraryDescription" xml:space="preserve">
+    <value>用电影风格的曲线压缩高于白色的高光，让强光保留细节（色调映射、HDR、高光滚降）。</value>
   </data>
   <data name="ColorGrading_LibraryDescription" xml:space="preserve">
     <value>调整图像的整体颜色和影调（色彩校正、白平衡、调色 / color correction, white balance, grading）。</value>

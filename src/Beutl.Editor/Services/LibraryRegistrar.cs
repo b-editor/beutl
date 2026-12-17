@@ -211,6 +211,7 @@ internal static class LibraryRegistrar
                         GraphicsStrings.HighContrast_LibraryDescription)
                     .AddFilterEffect<Lighting>(GraphicsStrings.Lighting, GraphicsStrings.Lighting_LibraryDescription)
                     .AddFilterEffect<Gamma>(GraphicsStrings.Gamma, GraphicsStrings.Gamma_LibraryDescription)
+                    .AddFilterEffect<ToneMapping>(GraphicsStrings.ToneMapping, GraphicsStrings.ToneMapping_LibraryDescription)
                     .AddFilterEffect<HueRotate>(GraphicsStrings.HueRotate, GraphicsStrings.HueRotate_LibraryDescription)
                     .AddFilterEffect<Saturate>(GraphicsStrings.Saturate, GraphicsStrings.Saturate_LibraryDescription)
                     .AddFilterEffect<LumaColor>(GraphicsStrings.LumaColor, GraphicsStrings.LumaColor_LibraryDescription)

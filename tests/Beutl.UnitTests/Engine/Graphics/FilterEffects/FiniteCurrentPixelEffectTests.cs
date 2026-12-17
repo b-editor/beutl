@@ -20,6 +20,21 @@ public sealed class FiniteCurrentPixelEffectTests
         });
     }
 
+    [TestCase(ToneMappingOperator.Reinhard, "return c / (float3(1.0) + c);")]
+    [TestCase(ToneMappingOperator.Aces, "clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), float3(0.0), float3(1.0))")]
+    [TestCase(ToneMappingOperator.Hable, "hablePartial(c) / hablePartial(float3(11.2))")]
+    public void ToneMapping_ShaderBoundsCurveAndHalfConversion(ToneMappingOperator op, string curve)
+    {
+        string source = RecordSource(new ToneMapping { Operator = { Value = op } });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(source, Does.Contain(curve));
+            Assert.That(source, Does.Contain("float3 mapped = clamp(curve(c), float3(0.0), float3(HALF_MAX));"));
+            Assert.That(source, Does.Contain("clamp(mapped * alpha, float3(-HALF_MAX), float3(HALF_MAX))"));
+        });
+    }
+
     [Test]
     public void ColorGrading_ShaderBoundsPowerBeforeLaterColorMath()
     {

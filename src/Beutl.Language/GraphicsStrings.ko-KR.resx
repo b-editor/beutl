@@ -653,6 +653,12 @@
   <data name="Gamma" xml:space="preserve">
     <value>감마</value>
   </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>톤 매핑</value>
+  </data>
+  <data name="ToneMapping_Operator" xml:space="preserve">
+    <value>연산자</value>
+  </data>
   <data name="GeometryShape" xml:space="preserve">
     <value>기하 도형</value>
   </data>
@@ -2740,6 +2746,9 @@
   </data>
   <data name="Gamma_LibraryDescription" xml:space="preserve">
     <value>중간톤을 밝게 하거나 어둡게 하여 톤 균형을 조절합니다 (감마 보정, 중간톤 / gamma correction, midtones).</value>
+  </data>
+  <data name="ToneMapping_LibraryDescription" xml:space="preserve">
+    <value>흰색을 넘는 하이라이트를 필름 방식 곡선으로 압축하여 강한 빛의 디테일을 유지합니다 (톤 매핑, HDR, 하이라이트 롤오프).</value>
   </data>
   <data name="ColorGrading_LibraryDescription" xml:space="preserve">
     <value>이미지의 전체적인 색과 톤을 조절합니다 (색 보정, 화이트 밸런스, 컬러 그레이딩 / color correction, white balance, grading).</value>
