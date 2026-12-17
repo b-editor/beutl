@@ -57,6 +57,8 @@ internal sealed class Renderer3D : IRenderer3D
     internal int ShadowCubeFaceSize => _shadowManager?.CubeFaceSize ?? 0;
     internal bool HasEnvironmentTarget => _viewport?.HasEnvironmentTarget == true;
     internal int EnvironmentCaptureCount => _viewport?.EnvironmentCaptureCount ?? 0;
+    internal int DrawnPartCount => _viewport?.Geometry.DrawnPartCount ?? 0;
+    internal int TransparentEntryCount { get; private set; }
 
     /// <summary>
     /// Device px per logical unit. Hit-test entry points multiply logical coordinates by this.
@@ -357,6 +359,7 @@ internal sealed class Renderer3D : IRenderer3D
         _hasResolvedDepth = false;
         _hasExportedDepth = false;
         _hasGizmoOverlay = false;
+        TransparentEntryCount = 0;
         if (_viewport is not { } viewport || _shadowManager == null)
             return;
 
@@ -375,7 +378,9 @@ internal sealed class Renderer3D : IRenderer3D
 
         using var opaqueObjects = new PooledList<Object3D.Resource>();
         using var transparentObjects = new PooledList<TransparentObjectEntry>();
-        SeparateObjectsByTransparency(objects, camera, opaqueObjects, transparentObjects);
+        var frustum = new ViewFrustum(camera.GetViewMatrix() * camera.GetProjectionMatrix(aspectRatio));
+        SeparateObjectsByTransparency(objects, camera, frustum, opaqueObjects, transparentObjects);
+        TransparentEntryCount = transparentObjects.Count;
 
         var (sceneCenter, sceneRadius) = CalculateSceneBounds(objects);
 
@@ -623,7 +628,7 @@ internal sealed class Renderer3D : IRenderer3D
     /// so they keep their own order.
     /// </summary>
     private static void SeparateObjectsByTransparency(
-        IReadOnlyList<Object3D.Resource> objects, Camera3D.Resource camera,
+        IReadOnlyList<Object3D.Resource> objects, Camera3D.Resource camera, ViewFrustum frustum,
         PooledList<Object3D.Resource> opaqueObjects, PooledList<TransparentObjectEntry> transparentEntries)
     {
         foreach (var obj in objects)
@@ -637,6 +642,10 @@ internal sealed class Renderer3D : IRenderer3D
             for (int part = 0; part < obj.PartCount; part++)
             {
                 if (obj.GetPartMaterial(part)?.IsTransparent != true)
+                    continue;
+
+                Mesh.Resource? mesh = obj.GetPartMesh(part);
+                if (mesh is { VertexCount: > 0 } && !frustum.MayContain(mesh.GetBoundingBox(), world))
                     continue;
 
                 transparentEntries.Add(new TransparentObjectEntry
