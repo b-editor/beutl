@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -27,6 +28,9 @@ public partial class PlayerView
         private sealed class DragTargetState
         {
             public required Object3D Object { get; init; }
+            public IProperty<Vector3>? PositionProperty { get; init; }
+            public IProperty<Vector3>? RotationProperty { get; init; }
+            public IProperty<Vector3>? ScaleProperty { get; init; }
             public required Vector3 StartLocalPosition { get; init; }
             public required Vector3 StartLocalRotation { get; init; }
             public required Vector3 StartLocalScale { get; init; }
@@ -45,8 +49,8 @@ public partial class PlayerView
         private sealed class LightDragState
         {
             public required Light3D Light { get; init; }
-            public required IExpressionProperty<Vector3>? PositionProperty { get; init; }
-            public required IExpressionProperty<Vector3>? DirectionProperty { get; init; }
+            public required IProperty<Vector3>? PositionProperty { get; init; }
+            public required IProperty<Vector3>? DirectionProperty { get; init; }
             public required Vector3 StartPosition { get; init; }
             public required Vector3 StartDirection { get; init; }
             // Differs from StartDirection only when the direction is zero, which cannot be turned.
@@ -71,6 +75,8 @@ public partial class PlayerView
         private DispatcherTimer? _movementTimer;
         private KeyFrameState<Vector3>? _positionKeyFrame;
         private KeyFrameState<Vector3>? _targetKeyFrame;
+        private IProperty<Vector3>? _editedCameraPosition;
+        private IProperty<Vector3>? _editedCameraTarget;
 
         // Left button object manipulation (single or multi-select batch)
         private readonly List<Object3D> _pendingDragSelection = [];
@@ -112,6 +118,45 @@ public partial class PlayerView
         private KeyFrameState<Vector3>? FindKeyFramePairOrNull(IProperty<Vector3> property)
         {
             return FindKeyFramePair(property, Clock, EditViewModel.Scene);
+        }
+
+        private static IProperty<T>? ResolveEdited<T>(IProperty<T> property, HashSet<IProperty>? claimed = null)
+        {
+            if (PropertyLinks.FindEdited(property) is not IProperty<T> edited)
+                return null;
+            if (claimed is not null && !claimed.Add(edited))
+                return null;
+            return edited;
+        }
+
+        private bool WriteVector3(
+            IProperty<Vector3>? property,
+            KeyFrameState<Vector3>? keyFrames,
+            Vector3 delta,
+            Vector3 newValue)
+        {
+            if (property is null)
+                return false;
+            if (View.RefusesEdit(property.GetOwnerObject() as IHierarchical))
+                return false;
+            if (!SetKeyFrameValue(keyFrames, delta))
+                property.Value = newValue;
+            return true;
+        }
+
+        private bool WriteScalar(
+            IProperty<float>? property,
+            KeyFrameState<float>? keyFrames,
+            float delta,
+            float newValue)
+        {
+            if (property is null)
+                return false;
+            if (View.RefusesEdit(property.GetOwnerObject() as IHierarchical))
+                return false;
+            if (!SetScalarKeyFrameValue(keyFrames, delta))
+                property.Value = newValue;
+            return true;
         }
 
         // キーフレームがない場合はfalseを返す
@@ -504,11 +549,18 @@ public partial class PlayerView
             _dragGizmoOrientation = captured.Orientation;
             _dragWorldUnitsPerRenderPixel = GetWorldUnitsPerRenderPixelAt(_dragStartPivot);
 
+            var claimed = new HashSet<IProperty>(ReferenceEqualityComparer.Instance);
             foreach (var item in captured.Items)
             {
+                IProperty<Vector3>? positionProperty = ResolveEdited(item.Obj.Position, claimed);
+                IProperty<Vector3>? rotationProperty = ResolveEdited(item.Obj.Rotation, claimed);
+                IProperty<Vector3>? scaleProperty = ResolveEdited(item.Obj.Scale, claimed);
                 _dragTargets.Add(new DragTargetState
                 {
                     Object = item.Obj,
+                    PositionProperty = positionProperty,
+                    RotationProperty = rotationProperty,
+                    ScaleProperty = scaleProperty,
                     StartLocalPosition = item.Obj.Position.Evaluate(CompositionContext),
                     StartLocalRotation = item.Obj.Rotation.Evaluate(CompositionContext),
                     StartLocalScale = item.Obj.Scale.Evaluate(CompositionContext),
@@ -516,9 +568,9 @@ public partial class PlayerView
                     StartWorldOrientation = item.WorldRot,
                     InvParentWorldMatrix = item.InvParent,
                     InvParentWorldRotation = item.InvParentRot,
-                    PositionKeyFrame = FindKeyFramePairOrNull(item.Obj.Position),
-                    RotationKeyFrame = FindKeyFramePairOrNull(item.Obj.Rotation),
-                    ScaleKeyFrame = FindKeyFramePairOrNull(item.Obj.Scale),
+                    PositionKeyFrame = positionProperty is null ? null : FindKeyFramePairOrNull(positionProperty),
+                    RotationKeyFrame = rotationProperty is null ? null : FindKeyFramePairOrNull(rotationProperty),
+                    ScaleKeyFrame = scaleProperty is null ? null : FindKeyFramePairOrNull(scaleProperty),
                 });
             }
         }
@@ -575,8 +627,17 @@ public partial class PlayerView
 
                 if (!_isCameraOverride)
                 {
-                    _positionKeyFrame = FindKeyFramePairOrNull(_camera.Position);
-                    _targetKeyFrame = FindKeyFramePairOrNull(_camera.Target);
+                    _editedCameraPosition = ResolveEdited(_camera.Position);
+                    _editedCameraTarget = ResolveEdited(_camera.Target);
+                    _positionKeyFrame = _editedCameraPosition is null ? null : FindKeyFramePairOrNull(_editedCameraPosition);
+                    _targetKeyFrame = _editedCameraTarget is null ? null : FindKeyFramePairOrNull(_editedCameraTarget);
+                }
+                else
+                {
+                    _editedCameraPosition = null;
+                    _editedCameraTarget = null;
+                    _positionKeyFrame = null;
+                    _targetKeyFrame = null;
                 }
             }
 
@@ -724,8 +785,8 @@ public partial class PlayerView
                     return;
                 }
 
-                OrbitCamera(_camera, delta);
-                if (!_isCameraOverride)
+                bool wrote = OrbitCamera(_camera, delta);
+                if (!_isCameraOverride && wrote)
                     _hasMutatedDocument = true;
 
                 _lastPosition = position;
@@ -755,13 +816,15 @@ public partial class PlayerView
                 if (incremental.LengthSquared() < 1e-10f)
                     continue;
 
-                if (!SetKeyFrameValue(item.PositionKeyFrame, incremental))
+                if (WriteVector3(
+                    item.PositionProperty,
+                    item.PositionKeyFrame,
+                    incremental,
+                    item.StartLocalPosition + desiredLocalDelta))
                 {
-                    item.Object.Position.Value = item.StartLocalPosition + desiredLocalDelta;
+                    item.AppliedPosDelta = desiredLocalDelta;
+                    _hasMutatedDocument = true;
                 }
-
-                item.AppliedPosDelta = desiredLocalDelta;
-                _hasMutatedDocument = true;
             }
 
             if (_dragTargets.Count == 1)
@@ -794,20 +857,22 @@ public partial class PlayerView
                 Vector3 posIncremental = desiredPosDelta - item.AppliedPosDelta;
                 if (posIncremental.LengthSquared() >= 1e-10f)
                 {
-                    if (!SetKeyFrameValue(item.PositionKeyFrame, posIncremental))
-                        item.Object.Position.Value = newLocalPos;
-                    item.AppliedPosDelta = desiredPosDelta;
-                    _hasMutatedDocument = true;
+                    if (WriteVector3(item.PositionProperty, item.PositionKeyFrame, posIncremental, newLocalPos))
+                    {
+                        item.AppliedPosDelta = desiredPosDelta;
+                        _hasMutatedDocument = true;
+                    }
                 }
 
                 Vector3 desiredRotDelta = newLocalRot - item.StartLocalRotation;
                 Vector3 rotIncremental = desiredRotDelta - item.AppliedRotDelta;
                 if (rotIncremental.LengthSquared() >= 1e-10f)
                 {
-                    if (!SetKeyFrameValue(item.RotationKeyFrame, rotIncremental))
-                        item.Object.Rotation.Value = newLocalRot;
-                    item.AppliedRotDelta = desiredRotDelta;
-                    _hasMutatedDocument = true;
+                    if (WriteVector3(item.RotationProperty, item.RotationKeyFrame, rotIncremental, newLocalRot))
+                    {
+                        item.AppliedRotDelta = desiredRotDelta;
+                        _hasMutatedDocument = true;
+                    }
                 }
             }
 
@@ -878,32 +943,43 @@ public partial class PlayerView
             IExpressionProperty<Vector3>? directionProperty = null;
             Vector3 startPosition = Vector3.Zero;
             Vector3 rawDirection = Vector3.Zero;
-            KeyFrameState<Vector3>? positionKeyFrame = null;
-            KeyFrameState<Vector3>? directionKeyFrame = null;
 
             switch (light)
             {
                 case PointLight3D point:
                     positionProperty = point.Position;
                     startPosition = point.Position.Evaluate(context);
-                    positionKeyFrame = FindKeyFramePairOrNull(point.Position);
                     break;
                 case SpotLight3D spot:
                     positionProperty = spot.Position;
                     startPosition = spot.Position.Evaluate(context);
-                    positionKeyFrame = FindKeyFramePairOrNull(spot.Position);
                     directionProperty = spot.Direction;
                     rawDirection = spot.Direction.Evaluate(context);
-                    directionKeyFrame = FindKeyFramePairOrNull(spot.Direction);
                     break;
                 case DirectionalLight3D directional:
                     directionProperty = directional.Direction;
                     rawDirection = directional.Direction.Evaluate(context);
-                    directionKeyFrame = FindKeyFramePairOrNull(directional.Direction);
                     break;
                 default:
                     return;
             }
+
+            var claimed = new HashSet<IProperty>(ReferenceEqualityComparer.Instance);
+            IProperty<Vector3>? editedPosition = null;
+            IProperty<Vector3>? editedDirection = null;
+            if (_currentGizmoMode == GizmoMode.Rotate)
+            {
+                editedDirection = directionProperty is null ? null : ResolveEdited(directionProperty, claimed);
+                editedPosition = positionProperty is null ? null : ResolveEdited(positionProperty, claimed);
+            }
+            else
+            {
+                editedPosition = positionProperty is null ? null : ResolveEdited(positionProperty, claimed);
+                editedDirection = directionProperty is null ? null : ResolveEdited(directionProperty, claimed);
+            }
+
+            KeyFrameState<Vector3>? positionKeyFrame = editedPosition is null ? null : FindKeyFramePairOrNull(editedPosition);
+            KeyFrameState<Vector3>? directionKeyFrame = editedDirection is null ? null : FindKeyFramePairOrNull(editedDirection);
 
             _dragStartPivot = startPosition;
             _dragGizmoOrientation = light is PointLight3D
@@ -913,8 +989,8 @@ public partial class PlayerView
             _lightDrag = new LightDragState
             {
                 Light = light,
-                PositionProperty = positionProperty,
-                DirectionProperty = directionProperty,
+                PositionProperty = editedPosition,
+                DirectionProperty = editedDirection,
                 StartPosition = startPosition,
                 StartDirection = rawDirection == Vector3.Zero ? Vector3.UnitY : rawDirection,
                 StoredDirection = rawDirection,
@@ -949,10 +1025,11 @@ public partial class PlayerView
             Vector3 incremental = worldDelta - state.AppliedPositionDelta;
             if (incremental.LengthSquared() >= 1e-10f)
             {
-                if (!SetKeyFrameValue(state.PositionKeyFrame, incremental))
-                    state.PositionProperty.Value = desiredPosition;
-                state.AppliedPositionDelta = worldDelta;
-                _hasMutatedDocument = true;
+                if (WriteVector3(state.PositionProperty, state.PositionKeyFrame, incremental, desiredPosition))
+                {
+                    state.AppliedPositionDelta = worldDelta;
+                    _hasMutatedDocument = true;
+                }
             }
 
             ViewModel.RefreshGizmoHud(desiredPosition);
@@ -969,10 +1046,11 @@ public partial class PlayerView
             Vector3 incremental = desiredDelta - state.AppliedDirectionDelta;
             if (incremental.LengthSquared() >= 1e-10f)
             {
-                if (!SetKeyFrameValue(state.DirectionKeyFrame, incremental))
-                    state.DirectionProperty.Value = newDirection;
-                state.AppliedDirectionDelta = desiredDelta;
-                _hasMutatedDocument = true;
+                if (WriteVector3(state.DirectionProperty, state.DirectionKeyFrame, incremental, newDirection))
+                {
+                    state.AppliedDirectionDelta = desiredDelta;
+                    _hasMutatedDocument = true;
+                }
             }
 
             ViewModel.RefreshGizmoHud(newDirection);
@@ -1023,10 +1101,11 @@ public partial class PlayerView
                 Vector3 incremental = desiredScaleDelta - item.AppliedScaleDelta;
                 if (incremental.LengthSquared() >= 1e-10f)
                 {
-                    if (!SetKeyFrameValue(item.ScaleKeyFrame, incremental))
-                        item.Object.Scale.Value = targetScale;
-                    item.AppliedScaleDelta = desiredScaleDelta;
-                    _hasMutatedDocument = true;
+                    if (WriteVector3(item.ScaleProperty, item.ScaleKeyFrame, incremental, targetScale))
+                    {
+                        item.AppliedScaleDelta = desiredScaleDelta;
+                        _hasMutatedDocument = true;
+                    }
                 }
 
                 ViewModel.RefreshGizmoHud(targetScale);
@@ -1061,27 +1140,29 @@ public partial class PlayerView
                 Vector3 posIncremental = desiredPosDelta - item.AppliedPosDelta;
                 if (posIncremental.LengthSquared() >= 1e-10f)
                 {
-                    if (!SetKeyFrameValue(item.PositionKeyFrame, posIncremental))
-                        item.Object.Position.Value = newLocalPos;
-                    item.AppliedPosDelta = desiredPosDelta;
-                    _hasMutatedDocument = true;
+                    if (WriteVector3(item.PositionProperty, item.PositionKeyFrame, posIncremental, newLocalPos))
+                    {
+                        item.AppliedPosDelta = desiredPosDelta;
+                        _hasMutatedDocument = true;
+                    }
                 }
 
                 Vector3 desiredScaleDelta = newLocalScale - item.StartLocalScale;
                 Vector3 scaleIncremental = desiredScaleDelta - item.AppliedScaleDelta;
                 if (scaleIncremental.LengthSquared() >= 1e-10f)
                 {
-                    if (!SetKeyFrameValue(item.ScaleKeyFrame, scaleIncremental))
-                        item.Object.Scale.Value = newLocalScale;
-                    item.AppliedScaleDelta = desiredScaleDelta;
-                    _hasMutatedDocument = true;
+                    if (WriteVector3(item.ScaleProperty, item.ScaleKeyFrame, scaleIncremental, newLocalScale))
+                    {
+                        item.AppliedScaleDelta = desiredScaleDelta;
+                        _hasMutatedDocument = true;
+                    }
                 }
             }
 
             ViewModel.RefreshGizmoHud(multiplier);
         }
 
-        private void OrbitCamera(Camera3D camera, AvaPoint delta)
+        private bool OrbitCamera(Camera3D camera, AvaPoint delta)
         {
             // マウスの動きに応じてYawとPitchを更新（ドラッグした方向へシーンを掴んで回す）
             _yaw -= (float)delta.X * RotationSpeed;
@@ -1102,10 +1183,13 @@ public partial class PlayerView
             var newTarget = cameraPosition + forward * targetDistance;
             var targetDelta = newTarget - currentTarget;
 
-            if (_isCameraOverride || !SetKeyFrameValue(_targetKeyFrame, targetDelta))
+            if (_isCameraOverride)
             {
                 camera.Target.Value = newTarget;
+                return true;
             }
+
+            return WriteVector3(_editedCameraTarget, _targetKeyFrame, targetDelta, newTarget);
         }
 
         public void OnReleased(PointerReleasedEventArgs e)
@@ -1135,6 +1219,8 @@ public partial class PlayerView
             _frameToScene = null;
             _positionKeyFrame = null;
             _targetKeyFrame = null;
+            _editedCameraPosition = null;
+            _editedCameraTarget = null;
             StopMovementTimer();
             _pressedKeys.Clear();
             if (commit)
@@ -1185,10 +1271,12 @@ public partial class PlayerView
                     }
                     else
                     {
-                        var widthKf = FindKeyFramePair(ortho.Width, Clock, EditViewModel.Scene);
-                        if (!SetScalarKeyFrameValue(widthKf, widthDelta))
-                            ortho.Width.Value = newWidth;
-                        EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
+                        IProperty<float>? editedWidth = ResolveEdited(ortho.Width);
+                        KeyFrameState<float>? widthKf = editedWidth is null
+                            ? null
+                            : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene);
+                        if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth))
+                            EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
                     }
                 }
 
@@ -1196,8 +1284,10 @@ public partial class PlayerView
                 return;
             }
 
-            var posKeyFrame = _isCameraOverride ? null : FindKeyFramePairOrNull(_camera.Position);
-            var targetKeyFrame = _isCameraOverride ? null : FindKeyFramePairOrNull(_camera.Target);
+            IProperty<Vector3>? editedPosition = _isCameraOverride ? null : ResolveEdited(_camera.Position);
+            IProperty<Vector3>? editedTarget = _isCameraOverride ? null : ResolveEdited(_camera.Target);
+            var posKeyFrame = editedPosition is null ? null : FindKeyFramePairOrNull(editedPosition);
+            var targetKeyFrame = editedTarget is null ? null : FindKeyFramePairOrNull(editedTarget);
 
             var position = _camera.Position.Evaluate(CompositionContext);
             var target = _camera.Target.Evaluate(CompositionContext);
@@ -1208,18 +1298,19 @@ public partial class PlayerView
             float speed = (float)e.Delta.Y * MoveSpeed * 3;
             var movement = forward * speed;
 
-            if (_isCameraOverride || !SetKeyFrameValue(posKeyFrame, movement))
+            if (_isCameraOverride)
             {
                 _camera.Position.Value = position + movement;
-            }
-
-            if (_isCameraOverride || !SetKeyFrameValue(targetKeyFrame, movement))
-            {
                 _camera.Target.Value = target + movement;
             }
+            else
+            {
+                bool wrote = WriteVector3(editedPosition, posKeyFrame, movement, position + movement);
+                wrote |= WriteVector3(editedTarget, targetKeyFrame, movement, target + movement);
+                if (wrote)
+                    EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
+            }
 
-            if (!_isCameraOverride)
-                EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
             e.Handled = true;
         }
 
@@ -1292,18 +1383,18 @@ public partial class PlayerView
 
             if (movement != Vector3.Zero)
             {
-                if (_isCameraOverride || !SetKeyFrameValue(_positionKeyFrame, movement))
+                if (_isCameraOverride)
                 {
                     _camera.Position.Value = position + movement;
-                }
-
-                if (_isCameraOverride || !SetKeyFrameValue(_targetKeyFrame, movement))
-                {
                     _camera.Target.Value = target + movement;
                 }
-
-                if (!_isCameraOverride)
-                    _hasMutatedDocument = true;
+                else
+                {
+                    bool wrote = WriteVector3(_editedCameraPosition, _positionKeyFrame, movement, position + movement);
+                    wrote |= WriteVector3(_editedCameraTarget, _targetKeyFrame, movement, target + movement);
+                    if (wrote)
+                        _hasMutatedDocument = true;
+                }
             }
         }
 
