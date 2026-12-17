@@ -1,0 +1,256 @@
+﻿using System.Numerics;
+using System.Runtime.InteropServices;
+using Beutl.Composition;
+using Beutl.Graphics;
+using Beutl.Graphics.Backend;
+using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Rendering.Cache;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Primitives;
+using Beutl.Graphics3D.Textures;
+using Beutl.Media;
+using Beutl.Media.Source;
+using SkiaSharp;
+
+namespace Beutl.Graphics3DTests;
+
+[TestFixture]
+[NonParallelizable]
+public sealed class UnlitMaskCoverageTests
+{
+    private const int Size = 128;
+
+    // At 45 degrees and this distance, one world unit spans 32 px, so the 2x2 square spans 64 x 64 px.
+    private const float CameraDistance = 4.8284271f;
+
+    // Shifts the square by half a pixel, so its outer edges cross pixel centers and MSAA gives them partial coverage.
+    private const float HalfPixelShift = 1f / 64f;
+
+    private static readonly Vector4 s_background = new(0f, 0f, 0f, 1f);
+    private static readonly Vector4 s_fullColor = new(0f, 1f, 0f, 1f);
+
+    private DirectoryInfo _directory = null!;
+    private ImageTextureSource _map = null!;
+
+    [OneTimeSetUp]
+    public void CreateMap()
+    {
+        _directory = Directory.CreateTempSubdirectory("beutl-mask-coverage-");
+        string path = Path.Combine(_directory.FullName, "map.png");
+        using (var bitmap = new SKBitmap(new SKImageInfo(256, 256, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
+        {
+            for (int y = 0; y < 256; y++)
+            {
+                for (int x = 0; x < 256; x++)
+                    bitmap.SetPixel(x, y, new SKColor(255, 255, 255, x > y ? (byte)255 : (byte)0));
+            }
+
+            using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            using FileStream stream = File.Create(path);
+            data.SaveTo(stream);
+        }
+
+        var image = new ImageSource();
+        image.ReadFrom(new Uri(path));
+        _map = new ImageTextureSource { Source = { Value = image } };
+    }
+
+    [OneTimeTearDown]
+    public void DeleteMap()
+    {
+        _directory.Delete(true);
+    }
+
+    [Test]
+    public void MaskCutout_WithoutMsaa_IsBinary()
+    {
+        (byte[] pixels, int samples) = Render(AntiAliasingMode.Off);
+
+        Assert.That(samples, Is.EqualTo(1));
+        ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
+        int full = 0;
+        int background = 0;
+        for (int y = 32; y <= 96; y++)
+        {
+            for (int x = 32; x <= 96; x++)
+            {
+                Vector4 color = ReadColor(values, x, y);
+                bool isBackground = IsNear(color, s_background);
+                bool isFull = IsNear(color, s_fullColor);
+                Assert.That(isBackground || isFull, Is.True,
+                    $"Pixel ({x}, {y}) is ({color.X:F3}, {color.Y:F3}, {color.Z:F3}, {color.W:F3}).");
+                if (isFull)
+                    full++;
+                else
+                    background++;
+            }
+        }
+
+        TestContext.Out.WriteLine($"Off: full {full}, background {background}");
+        Assert.That(full, Is.GreaterThan(1000));
+        Assert.That(background, Is.GreaterThan(1000));
+    }
+
+    [Test]
+    public void MaskCutout_WithMsaa4x_HasPartialEdgePixels()
+    {
+        (byte[] pixels, int samples) = Render(AntiAliasingMode.Msaa4x);
+
+        Assert.That(samples, Is.EqualTo(4));
+        ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
+        var partialValues = new SortedSet<float>();
+        int edgePixels = 0;
+        int partial = 0;
+        // Interior pixels whose centers lie on the diagonal, away from the square's outer edges.
+        for (int y = 33; y <= 94; y++)
+        {
+            for (int x = 33; x <= 94; x++)
+            {
+                if (x != y)
+                    continue;
+
+                edgePixels++;
+                float green = ReadColor(values, x, y).Y;
+                if (green > 0.1f && green < 0.9f)
+                {
+                    partial++;
+                    partialValues.Add(MathF.Round(green, 3));
+                }
+            }
+        }
+
+        // Pixels well away from the diagonal, the square's outer edges, and each other's coverage.
+        int awayPixels = 0;
+        int awayWrong = 0;
+        for (int y = 34; y <= 93; y++)
+        {
+            for (int x = 34; x <= 93; x++)
+            {
+                if (Math.Abs(x - y) < 3)
+                    continue;
+
+                awayPixels++;
+                Vector4 color = ReadColor(values, x, y);
+                if (!IsNear(color, s_background) && !IsNear(color, s_fullColor))
+                {
+                    awayWrong++;
+                    TestContext.Out.WriteLine($"Away pixel ({x}, {y}) is {color}.");
+                }
+            }
+        }
+
+        TestContext.Out.WriteLine(
+            $"4x: partial {partial}/{edgePixels}, values {string.Join(", ", partialValues.Take(8))}, "
+            + $"away wrong {awayWrong}/{awayPixels}");
+        Assert.That(partialValues, Has.Count.GreaterThan(0), "Expected some partial edge pixels.");
+        Assert.That(partial, Is.GreaterThanOrEqualTo(edgePixels / 2));
+        Assert.That(awayWrong, Is.Zero);
+    }
+
+    [Test]
+    public void MaskCutout_WithMsaa4x_KeepsPartialPolygonEdgePixels()
+    {
+        (byte[] pixels, int samples) = Render(AntiAliasingMode.Msaa4x);
+
+        Assert.That(samples, Is.EqualTo(4));
+        ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
+        int total = 0;
+        int partial = 0;
+        for (int x = 38; x <= 58; x++)
+        {
+            total++;
+            float green = ReadColor(values, x, 32).Y;
+            if (green > 0.1f && green < 0.9f)
+                partial++;
+        }
+
+        TestContext.Out.WriteLine($"Polygon edge: partial {partial}/{total}");
+        Assert.That(partial, Is.GreaterThan(total / 2));
+    }
+
+    private static bool IsNear(Vector4 color, Vector4 expected)
+    {
+        const float tolerance = 1f / 255f;
+        return MathF.Abs(color.X - expected.X) <= tolerance
+               && MathF.Abs(color.Y - expected.Y) <= tolerance
+               && MathF.Abs(color.Z - expected.Z) <= tolerance
+               && MathF.Abs(color.W - expected.W) <= tolerance;
+    }
+
+    private (byte[] Pixels, int Samples) Render(AntiAliasingMode antiAliasing)
+    {
+        Scene3D scene = CreateScene(antiAliasing);
+        return GpuTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            GpuTestEnvironment.EnsureAvailable();
+            CompositionContext context = CompositionContext.Default;
+            using Scene3D.Resource resource = scene.ToResource(context);
+            bool changed = false;
+            resource.Reconcile(scene, context, ref changed);
+            using var node = new Scene3DRenderNode(resource);
+            node.Update(resource);
+            using var renderer = new RenderNodeRenderer(node, new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Preview,
+                TargetDomain = new Rect(0, 0, Size, Size),
+                OutputScale = 1,
+                MaxWorkingScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled,
+            });
+            using RenderNodeRasterization raster = renderer.Rasterize();
+            Assert.That(raster.Bitmap, Is.Not.Null);
+            Assert.That(resource.Renderer, Is.Not.Null);
+            return (resource.Renderer!.DownloadPixels(), resource.Renderer.SampleCount);
+        });
+    }
+
+    private Scene3D CreateScene(AntiAliasingMode antiAliasing)
+    {
+        var scene = new Scene3D
+        {
+            RenderWidth = { Value = Size },
+            RenderHeight = { Value = Size },
+            BackgroundColor = { Value = Colors.Black },
+            AmbientIntensity = { Value = 1f },
+            AntiAliasing = { Value = antiAliasing },
+        };
+        scene.Camera.Value = new PerspectiveCamera
+        {
+            Position = { Value = new Vector3(0, 0, -CameraDistance) },
+            Target = { Value = Vector3.Zero },
+            Up = { Value = -Vector3.UnitY },
+            FieldOfView = { Value = 45f },
+            NearPlane = { Value = 0.1f },
+        };
+        scene.Objects.Add(new Plane3D
+        {
+            Width = { Value = 2f },
+            Height = { Value = 2f },
+            Rotation = { Value = new Vector3(90f, 0f, 0f) },
+            Position = { Value = new Vector3(HalfPixelShift, HalfPixelShift, 0f) },
+            Material =
+            {
+                Value = new UnlitMaterial
+                {
+                    Color = { Value = Color.FromRgb(0, 255, 0) },
+                    Opacity = { Value = 1f },
+                    AlphaMode = { Value = AlphaMode.Mask },
+                    ColorMap = { Value = _map },
+                },
+            },
+        });
+        return scene;
+    }
+
+    private static Vector4 ReadColor(ReadOnlySpan<Half> values, int x, int y)
+    {
+        int i = (y * Size + x) * 4;
+        return new Vector4(
+            (float)values[i],
+            (float)values[i + 1],
+            (float)values[i + 2],
+            (float)values[i + 3]);
+    }
+}

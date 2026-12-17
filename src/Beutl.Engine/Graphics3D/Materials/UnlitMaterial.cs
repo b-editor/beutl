@@ -47,16 +47,21 @@ public sealed partial class UnlitMaterial : Material3D
         // The pipelines differ in whether they cull back faces and write depth, so each combination has one.
         private const int DoubleSidedVariantBit = 1;
         private const int WritesDepthVariantBit = 2;
+        private const int CoverageVariantBit = 4;
 
-        private readonly IPipeline3D?[] _pipelines = new IPipeline3D?[4];
-        private readonly MaterialDrawBindingPool?[] _drawBindings = new MaterialDrawBindingPool?[4];
+        private readonly IPipeline3D?[] _pipelines = new IPipeline3D?[8];
+        private readonly MaterialDrawBindingPool?[] _drawBindings = new MaterialDrawBindingPool?[8];
         private IRenderPass3D? _pipelineRenderPass;
         private ISampler? _sampler;
         private ITexture2D? _defaultWhiteTexture;
+        private int _sampleCount = 1;
 
         protected internal override IPipeline3D? Pipeline => _pipelines[Variant];
 
-        private int Variant => (IsDoubleSided ? DoubleSidedVariantBit : 0) | (WritesDepth ? WritesDepthVariantBit : 0);
+        private int Variant =>
+            (IsDoubleSided ? DoubleSidedVariantBit : 0) |
+            (WritesDepth ? WritesDepthVariantBit : 0) |
+            (AlphaMode == Materials.AlphaMode.Mask && _sampleCount > 1 ? CoverageVariantBit : 0);
 
         /// <summary>A color map supplied by the owning object in place of <see cref="ColorMap"/>.</summary>
         internal TextureSource.Resource? ContentMap { get; set; }
@@ -118,12 +123,21 @@ public sealed partial class UnlitMaterial : Material3D
             var fragmentSpirv = shaderCompiler.CompileToSpirv(FragmentShaderSource, ShaderStage.Fragment);
 
             var descriptorBindings = MaterialGpuResources.CreateDescriptorBindings(textureCount: 1);
+            _sampleCount = context.RenderPass.SampleCount;
 
             for (int variant = 0; variant < _pipelines.Length; variant++)
             {
+                if ((variant & CoverageVariantBit) != 0 && _sampleCount <= 1)
+                    continue;
+
                 PipelineOptions options = PipelineOptions.Transparent;
                 options.CullMode = (variant & DoubleSidedVariantBit) != 0 ? CullMode.None : CullMode.Back;
                 options.DepthWriteEnabled = (variant & WritesDepthVariantBit) != 0;
+                if ((variant & CoverageVariantBit) != 0)
+                {
+                    options.AlphaToCoverageEnabled = true;
+                    options.BlendEnabled = false;
+                }
 
                 IPipeline3D pipeline = graphicsContext.CreatePipeline3D(
                     context.RenderPass,
@@ -171,7 +185,11 @@ public sealed partial class UnlitMaterial : Material3D
                 Alpha = AlphaMode switch
                 {
                     Materials.AlphaMode.Opaque => new Vector4(0f, straight ? 2f : 1f, coverage, alwaysCovered),
-                    Materials.AlphaMode.Mask => new Vector4(AlphaCutoff, 1f, coverage, alwaysCovered),
+                    Materials.AlphaMode.Mask => new Vector4(
+                        AlphaCutoff,
+                        (variant & CoverageVariantBit) != 0 ? 3f : 1f,
+                        coverage,
+                        alwaysCovered),
                     _ => new Vector4(1f / 255f, 0f, coverage, alwaysCovered),
                 },
             };
@@ -182,6 +200,7 @@ public sealed partial class UnlitMaterial : Material3D
         partial void PostDispose(bool disposing)
         {
             _pipelineRenderPass = null;
+            _sampleCount = 1;
             IsPipelineInitialized = false;
             for (int variant = 0; variant < _pipelines.Length; variant++)
             {
@@ -216,6 +235,7 @@ public sealed partial class UnlitMaterial : Material3D
                 mat4 projection;
                 vec4 baseColor;
                 // x: the alpha a pixel needs to be kept, y: 1 when kept pixels are opaque, 2 when also not premultiplied,
+                // 3 when alpha becomes coverage,
                 // z: 1 when the map is the part's, whose alpha is coverage, w: 1 when it is always read where the part
                 // covers the pixel.
                 vec4 alpha;
@@ -263,6 +283,17 @@ public sealed partial class UnlitMaterial : Material3D
                     : texture(colorMap, fragTexCoord);
 
                 vec4 color = material.baseColor * texel;
+                if (material.alpha.y == 3.0) {
+                    float width = max(fwidth(color.a), 1e-4);
+                    float coverage = clamp((color.a - material.alpha.x) / width + 0.5, 0.0, 1.0);
+                    if (coverage <= 0.0) {
+                        discard;
+                    }
+
+                    outColor = vec4(color.rgb / max(color.a, 1.0 / 255.0), coverage);
+                    return;
+                }
+
                 if (color.a < material.alpha.x) {
                     discard;
                 }

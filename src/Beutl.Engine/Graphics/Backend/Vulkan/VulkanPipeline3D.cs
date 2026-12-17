@@ -179,7 +179,10 @@ internal sealed unsafe class VulkanPipeline3D : IPipeline3D, IVulkanContextResou
                 {
                     SType = StructureType.PipelineMultisampleStateCreateInfo,
                     SampleShadingEnable = Vk.False,
-                    RasterizationSamples = (SampleCountFlags)renderPass.SampleCount
+                    RasterizationSamples = (SampleCountFlags)renderPass.SampleCount,
+                    AlphaToCoverageEnable = state.AlphaToCoverageEnabled && renderPass.SampleCount > 1
+                        ? Vk.True
+                        : Vk.False
                 };
 
                 var depthStencil = DescribeDepthStencil(in state);

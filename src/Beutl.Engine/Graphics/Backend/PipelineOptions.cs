@@ -54,6 +54,11 @@ public struct PipelineOptions
     public bool BlendEnabled { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the output alpha becomes a sample coverage mask (<see cref="Default"/>: false).
+    /// </summary>
+    public bool AlphaToCoverageEnabled { get; set; }
+
+    /// <summary>
     /// Gets or sets the source color blend factor (<see cref="Default"/>: One).
     /// </summary>
     public BlendFactor SrcColorBlendFactor { get; set; }
