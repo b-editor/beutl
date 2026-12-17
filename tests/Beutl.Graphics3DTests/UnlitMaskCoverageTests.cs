@@ -106,24 +106,25 @@ public sealed class UnlitMaskCoverageTests
         Assert.That(samples, Is.EqualTo(4));
         ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
         var partialValues = new SortedSet<float>();
-        int edgePixels = 0;
+        int edgeRows = 0;
         int partial = 0;
-        // Interior pixels whose centers lie on the diagonal, away from the square's outer edges.
-        for (int y = 33; y <= 94; y++)
+        // Rows away from the square's outer edges, each with a partial pixel within two pixels of the diagonal.
+        for (int y = 35; y <= 92; y++)
         {
-            for (int x = 33; x <= 94; x++)
+            edgeRows++;
+            bool rowHasPartial = false;
+            for (int x = y - 2; x <= y + 2; x++)
             {
-                if (x != y)
-                    continue;
-
-                edgePixels++;
                 float green = ReadColor(values, x, y).Y;
                 if (green > 0.1f && green < 0.9f)
                 {
-                    partial++;
+                    rowHasPartial = true;
                     partialValues.Add(MathF.Round(green, 3));
                 }
             }
+
+            if (rowHasPartial)
+                partial++;
         }
 
         // Pixels well away from the diagonal, the square's outer edges, and each other's coverage.
@@ -158,10 +159,10 @@ public sealed class UnlitMaskCoverageTests
         }
 
         TestContext.Out.WriteLine(
-            $"4x: partial {partial}/{edgePixels}, values {string.Join(", ", partialValues.Take(8))}, "
+            $"4x: partial {partial}/{edgeRows}, values {string.Join(", ", partialValues.Take(8))}, "
             + $"away wrong {awayWrong}/{awayPixels}, translucent {translucent}");
         Assert.That(partialValues, Has.Count.GreaterThan(0), "Expected some partial edge pixels.");
-        Assert.That(partial, Is.GreaterThanOrEqualTo(edgePixels / 2));
+        Assert.That(partial, Is.GreaterThanOrEqualTo(edgeRows / 2));
         Assert.That(awayWrong, Is.Zero);
         Assert.That(translucent, Is.Zero);
     }
@@ -218,6 +219,34 @@ public sealed class UnlitMaskCoverageTests
         Assert.That(partial, Is.GreaterThan(total / 2));
     }
 
+    // An alpha exactly at the cutoff is kept, as without multisampling, and not half of its samples.
+    [Test]
+    public void MaskCutout_WithMsaa4x_KeepsFlatAlphaAtTheCutoffWhole()
+    {
+        (byte[] pixels, int samples) = Render(AntiAliasingMode.Msaa4x, alphaCutoff: 1f);
+
+        Assert.That(samples, Is.EqualTo(4));
+        ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
+        int kept = 0;
+        int wrong = 0;
+        for (int y = 34; y <= 93; y++)
+        {
+            for (int x = 34; x <= 93; x++)
+            {
+                if (x - y < 4)
+                    continue;
+
+                kept++;
+                if (!IsNear(ReadColor(values, x, y), s_fullColor))
+                    wrong++;
+            }
+        }
+
+        TestContext.Out.WriteLine($"Cutoff 1: wrong {wrong}/{kept}");
+        Assert.That(kept, Is.GreaterThan(1000));
+        Assert.That(wrong, Is.Zero);
+    }
+
     private static bool IsNear(Vector4 color, Vector4 expected)
     {
         const float tolerance = 1f / 255f;
@@ -227,9 +256,10 @@ public sealed class UnlitMaskCoverageTests
                && MathF.Abs(color.W - expected.W) <= tolerance;
     }
 
-    private (byte[] Pixels, int Samples) Render(AntiAliasingMode antiAliasing, Color? background = null)
+    private (byte[] Pixels, int Samples) Render(
+        AntiAliasingMode antiAliasing, Color? background = null, float alphaCutoff = 0.5f)
     {
-        Scene3D scene = CreateScene(antiAliasing, background ?? Colors.Black);
+        Scene3D scene = CreateScene(antiAliasing, background ?? Colors.Black, alphaCutoff);
         return GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
             GpuTestEnvironment.EnsureAvailable();
@@ -254,7 +284,7 @@ public sealed class UnlitMaskCoverageTests
         });
     }
 
-    private Scene3D CreateScene(AntiAliasingMode antiAliasing, Color background)
+    private Scene3D CreateScene(AntiAliasingMode antiAliasing, Color background, float alphaCutoff)
     {
         var scene = new Scene3D
         {
@@ -285,6 +315,7 @@ public sealed class UnlitMaskCoverageTests
                     Color = { Value = Color.FromRgb(0, 255, 0) },
                     Opacity = { Value = 1f },
                     AlphaMode = { Value = AlphaMode.Mask },
+                    AlphaCutoff = { Value = alphaCutoff },
                     ColorMap = { Value = _map },
                 },
             },

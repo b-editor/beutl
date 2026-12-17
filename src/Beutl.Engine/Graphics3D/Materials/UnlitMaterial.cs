@@ -271,9 +271,9 @@ public sealed partial class UnlitMaterial : Material3D
 
                 vec4 color = material.baseColor * texel;
                 if (material.alpha.y == 3.0) {
-                    // A cut-out edge keeps a share of the pixel's samples that rises from 0 to 1 across about one
-                    // pixel around the cutoff. The kept samples stay opaque, so resolving does not darken it twice.
-                    float share = clamp((color.a - material.alpha.x) / max(fwidth(color.a), 1e-4) + 0.5, 0.0, 1.0);
+                    // A pixel the cut-out keeps keeps all its samples. Across about one pixel outside the cutoff, a
+                    // share of the samples rises to that. They stay opaque, so resolving does not darken them twice.
+                    float share = clamp((color.a - material.alpha.x) / max(fwidth(color.a), 1e-4) + 1.0, 0.0, 1.0);
                     int samples = int(material.sampleCount.x);
                     int kept = int(share * float(samples) + 0.5);
                     if (kept == 0) {
