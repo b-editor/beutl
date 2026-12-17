@@ -276,8 +276,8 @@ public sealed partial class UnlitMaterial : Material3D
                     float share = clamp((color.a - material.alpha.x) / max(fwidth(color.a), 1e-4) + 1.0, 0.0, 1.0);
                     int samples = int(material.sampleCount.x);
                     int kept = int(share * float(samples) + 0.5);
-                    // A pixel with no alpha has no color to show either.
-                    if (kept == 0 || color.a < 1.0 / 255.0) {
+                    // A pixel the share adds below the cutoff with no alpha has no color to show either.
+                    if (kept == 0 || (color.a < material.alpha.x && color.a < 1.0 / 255.0)) {
                         discard;
                     }
 

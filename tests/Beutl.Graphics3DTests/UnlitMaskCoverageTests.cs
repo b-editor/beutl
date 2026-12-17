@@ -252,13 +252,17 @@ public sealed class UnlitMaskCoverageTests
         Assert.That(mismatched, Is.Zero);
     }
 
-    // An alpha exactly at the cutoff is kept, as without multisampling, and not half of its samples.
-    [Test]
-    public void MaskCutout_WithMsaa4x_KeepsFlatAlphaAtTheCutoffWhole()
+    // A flat alpha the cut-out keeps draws as it does without multisampling: exactly at the cutoff it keeps all its
+    // samples, not half, and below 1/255 over a lower cutoff it is not dropped as a pixel without color.
+    [TestCase(1f, 1f)]
+    [TestCase(0.001f, 0.002f)]
+    public void MaskCutout_WithMsaa4x_KeepsAFlatAlphaTheCutOutKeeps(float alphaCutoff, float opacity)
     {
-        (byte[] pixels, int samples) = Render(AntiAliasingMode.Msaa4x, alphaCutoff: 1f);
+        (byte[] single, _) = Render(AntiAliasingMode.Off, alphaCutoff: alphaCutoff, opacity: opacity);
+        (byte[] pixels, int samples) = Render(AntiAliasingMode.Msaa4x, alphaCutoff: alphaCutoff, opacity: opacity);
 
         Assert.That(samples, Is.EqualTo(4));
+        ReadOnlySpan<Half> expected = MemoryMarshal.Cast<byte, Half>(single);
         ReadOnlySpan<Half> values = MemoryMarshal.Cast<byte, Half>(pixels);
         int kept = 0;
         int wrong = 0;
@@ -269,13 +273,15 @@ public sealed class UnlitMaskCoverageTests
                 if (x - y < 4)
                     continue;
 
+                Vector4 reference = ReadColor(expected, x, y);
+                Assert.That(reference.W, Is.EqualTo(1f).Within(1f / 255f), $"Without MSAA, ({x}, {y}) is kept.");
                 kept++;
-                if (!IsNear(ReadColor(values, x, y), s_fullColor))
+                if (!IsNear(ReadColor(values, x, y), reference))
                     wrong++;
             }
         }
 
-        TestContext.Out.WriteLine($"Cutoff 1: wrong {wrong}/{kept}");
+        TestContext.Out.WriteLine($"Cutoff {alphaCutoff}, opacity {opacity}: wrong {wrong}/{kept}");
         Assert.That(kept, Is.GreaterThan(1000));
         Assert.That(wrong, Is.Zero);
     }
@@ -290,10 +296,14 @@ public sealed class UnlitMaskCoverageTests
     }
 
     private (byte[] Pixels, int Samples) Render(
-        AntiAliasingMode antiAliasing, Color? background = null, float alphaCutoff = 0.5f, bool sharp = false)
+        AntiAliasingMode antiAliasing,
+        Color? background = null,
+        float alphaCutoff = 0.5f,
+        bool sharp = false,
+        float opacity = 1f)
     {
         Scene3D scene = CreateScene(
-            antiAliasing, background ?? Colors.Black, alphaCutoff, sharp ? _sharpMap : _map, shift: !sharp);
+            antiAliasing, background ?? Colors.Black, alphaCutoff, opacity, sharp ? _sharpMap : _map, shift: !sharp);
         GpuTestEnvironment.EnsureAvailable();
         return GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
@@ -319,7 +329,12 @@ public sealed class UnlitMaskCoverageTests
     }
 
     private Scene3D CreateScene(
-        AntiAliasingMode antiAliasing, Color background, float alphaCutoff, ImageTextureSource map, bool shift)
+        AntiAliasingMode antiAliasing,
+        Color background,
+        float alphaCutoff,
+        float opacity,
+        ImageTextureSource map,
+        bool shift)
     {
         var scene = new Scene3D
         {
@@ -348,7 +363,7 @@ public sealed class UnlitMaskCoverageTests
                 Value = new UnlitMaterial
                 {
                     Color = { Value = Color.FromRgb(0, 255, 0) },
-                    Opacity = { Value = 1f },
+                    Opacity = { Value = opacity },
                     AlphaMode = { Value = AlphaMode.Mask },
                     AlphaCutoff = { Value = alphaCutoff },
                     ColorMap = { Value = map },
