@@ -149,8 +149,9 @@ public sealed class BeutlAgentWorkspaceHostTests
         var provider = providers[1];
         string projectPath = project.Uri!.LocalPath;
         var thread = await runtime.CreateThreadAsync(projectPath, provider, "Live test", workspace.DefaultPermissionMode);
-        var attachments = new[] { new AgentAttachedFile(Path.Combine(home, "frame.png"), "image/png") };
-        AgentUserAttachment[] userAttachments = [new(attachments[0].Path, "frame.png", "image/png", null, true)];
+        string framePath = Path.Combine(home, "frame.png");
+        var attachments = new[] { new AgentAttachedFile(framePath, "image/png", "frame.png") };
+        AgentUserAttachment[] userAttachments = [new(framePath, "frame.png", "image/png", null, true)];
         var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
             (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
         AgentContextSnapshot? observedContext = null;

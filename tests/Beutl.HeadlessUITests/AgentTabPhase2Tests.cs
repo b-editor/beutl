@@ -206,7 +206,7 @@ public sealed class AgentTabPhase2Tests
             Assert.That(model.Prompt, Is.Null.Or.Empty);
             Press(window, PhysicalKey.Enter);
             await HeadlessTestHelpers.WaitUntilAsync(() => workspace.SentAttachments.Count == 2 && !model.IsRunning);
-            Assert.That(workspace.SentAttachments, Does.Contain(text.File));
+            Assert.That(workspace.SentAttachments.Select(attachment => attachment.Path), Does.Contain(text.Path));
             Assert.That(await File.ReadAllTextAsync(text.Path), Is.EqualTo(longText));
             await clipboard.ClearAsync();
         }
