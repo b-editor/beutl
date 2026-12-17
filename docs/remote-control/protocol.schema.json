@@ -2284,7 +2284,7 @@
           "type": "number"
         },
         "jpeg": {
-          "description": "The frame image as a base64-encoded JPEG.",
+          "description": "The frame image as a base64-encoded JPEG, decoded at most 64 KiB.",
           "type": "string"
         },
         "rectangle": {

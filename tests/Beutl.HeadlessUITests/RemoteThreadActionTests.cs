@@ -12,6 +12,7 @@ using Beutl.RemoteControl;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Moq;
+using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
 
@@ -101,7 +102,11 @@ public sealed class RemoteThreadActionTests
         await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe,
             new RemoteThreadParams(harness.ProjectId, created.ThreadId));
 
-        byte[] image = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0xFF, 0xD9];
+        using var bitmap = new SKBitmap(16, 16);
+        using (var canvas = new SKCanvas(bitmap))
+            canvas.Clear(SKColors.CornflowerBlue);
+        using var encoded = SKImage.FromBitmap(bitmap).Encode(SKEncodedImageFormat.Jpeg, 80);
+        byte[] image = encoded.ToArray();
         var rectangle = new RemoteFrameRectangle(100, 50, 320, 180);
         var sent = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
             new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Tighten this title",
@@ -133,6 +138,20 @@ public sealed class RemoteThreadActionTests
             new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Bad frame",
                 new RemoteFrameAttachment(1, Convert.ToBase64String(image), new RemoteFrameRectangle(-1, 0, 10, 10)))));
         Assert.That(invalid, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        int notJpeg = await CodeOfAsync(harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Not a JPEG",
+                new RemoteFrameAttachment(1, Convert.ToBase64String("hello"u8.ToArray())))));
+        Assert.That(notJpeg, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        int truncated = await CodeOfAsync(harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Truncated JPEG",
+                new RemoteFrameAttachment(1, Convert.ToBase64String(
+                    [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0xFF, 0xD9])))));
+        Assert.That(truncated, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        int tooLarge = await CodeOfAsync(harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Too large frame",
+                new RemoteFrameAttachment(1, Convert.ToBase64String(new byte[RemoteThreadWriteMethods.MaxFrameJpegBytes + 1])))));
+        Assert.That(tooLarge, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        Assert.That(harness.Workspace.Submissions, Has.Count.EqualTo(1), "invalid frames are rejected before a turn starts");
         await harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.CancelTurn,
             new RemoteThreadParams(harness.ProjectId, created.ThreadId));
         await harness.NextEventAsync("turnCancelled");

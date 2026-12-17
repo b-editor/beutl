@@ -712,6 +712,28 @@ public sealed class AgentTabViewModelTests
         Assert.That(viewModel.Attachments, Is.Empty);
     }
 
+    [AvaloniaTest]
+    public async Task KeepsAPhoneFramesLabelAndRectangleWhenAnEditedMessageRestoresItsAttachment()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        string path = Path.Combine(workspace.Root, "frame.jpg");
+        await File.WriteAllBytesAsync(path, Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+        var file = new AgentAttachedFile(path, "image/jpeg", "Frame 12.34 s",
+            "Rectangle x=100, y=50, width=320, height=180 (scene px)");
+
+        using var attachment = AgentAttachment.CreateFile(file, static _ => { });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(attachment.Label, Is.EqualTo("Frame 12.34 s"));
+            Assert.That(attachment.Detail, Is.EqualTo("Rectangle x=100, y=50, width=320, height=180 (scene px)"));
+            Assert.That(attachment.Snapshot(), Is.EqualTo(new AgentUserAttachment(
+                path, "Frame 12.34 s", "image/jpeg",
+                "Rectangle x=100, y=50, width=320, height=180 (scene px)", true)));
+        });
+    }
+
     // The composer deletes a file it saved once the file leaves it unsent; a sent file stays with its thread (#4930).
     [AvaloniaTest]
     public async Task DeletesAPastedFileRemovedBeforeItIsSentAndKeepsSentAndUserFiles()
