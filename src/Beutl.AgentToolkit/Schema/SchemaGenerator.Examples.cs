@@ -221,7 +221,64 @@ public sealed partial class SchemaGenerator
                     typeof(KeyFrameAnimation<float>),
                     typeof(KeyFrame<float>),
                     typeof(SineEaseInOut)),
-                ["targeted", "3d", "scene3d", "camera", "camera-rig", "portal", "flow", "parallax", "keyframes", "animation"])
+                ["targeted", "3d", "scene3d", "camera", "camera-rig", "portal", "flow", "parallax", "keyframes", "animation"]),
+            new ExampleSpec(
+                CreateTextWordStaggerExample(),
+                [
+                    KnownLibraryItemFormats.Drawable,
+                    KnownLibraryItemFormats.EngineObject,
+                    KnownLibraryItemFormats.FilterEffect,
+                    KnownLibraryItemFormats.Transform,
+                    KnownLibraryItemFormats.Easing
+                ],
+                ExampleTypes(
+                    typeof(Element),
+                    typeof(TextBlock),
+                    typeof(DelayAnimationEffect),
+                    typeof(FilterEffectGroup),
+                    typeof(TransformEffect),
+                    typeof(TransformGroup),
+                    typeof(TranslateTransform),
+                    typeof(OpacityEffect),
+                    typeof(KeyFrameAnimation<float>),
+                    typeof(KeyFrame<float>),
+                    typeof(SpringEasing),
+                    typeof(LinearEasing),
+                    typeof(CubicEaseOut)),
+                ["text", "typography", "kinetic", "stagger", "per-word", "spring", "keyframes", "animation"]),
+            new ExampleSpec(
+                CreateWordSyncedCaptionExample(),
+                [
+                    KnownLibraryItemFormats.Drawable,
+                    KnownLibraryItemFormats.EngineObject,
+                    KnownLibraryItemFormats.FilterEffect,
+                    KnownLibraryItemFormats.Easing
+                ],
+                ExampleTypes(
+                    typeof(Element),
+                    typeof(TextBlock),
+                    typeof(RangeAnimatorEffect),
+                    typeof(KeyFrameAnimation<float>),
+                    typeof(KeyFrame<float>),
+                    typeof(LinearEasing),
+                    typeof(HoldEasing)),
+                ["text", "typography", "kinetic", "captions", "karaoke", "per-word", "word-sync", "highlight", "keyframes"]),
+            new ExampleSpec(
+                CreateScene3DTextCardsExample(),
+                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Easing],
+                ExampleTypes(
+                    typeof(Element),
+                    typeof(PortalObject),
+                    typeof(Scene3D),
+                    typeof(PerspectiveCamera),
+                    typeof(DrawableObject3D),
+                    typeof(TextBlock),
+                    typeof(RectShape),
+                    typeof(KeyFrameAnimation<Vector3>),
+                    typeof(KeyFrame<Vector3>),
+                    typeof(LinearEasing),
+                    typeof(SineEaseInOut)),
+                ["3d", "scene3d", "text", "typography", "cards", "depth", "parallax", "camera", "portal", "flow", "keyframes"])
         ];
         specs.AddRange(CreateCompositionTemplateExampleSpecs());
         return specs

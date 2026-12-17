@@ -75,6 +75,15 @@ To tune further, work from the damping ratio, `Damping / (2 * sqrt(Stiffness * M
 | End card hold | 0.6–1.4 s; final CTA beat <= 25% of total runtime |
 | Distance scaling | Short moves (~50–100 px) ~0.8–1.0x base; long moves (~300–400 px+) ~1.4–1.8x base |
 
+### Per-word text motion (`TextBlock.SplitByCharacters` = true)
+
+| Goal | Effect | Key settings |
+| --- | --- | --- |
+| Words enter one after another | `DelayAnimationEffect` | `Unit` Words, `Delay` 40–120 ms; the child effect's keyframes describe one word |
+| Line by line | `DelayAnimationEffect` | `Unit` Lines, also for text without spaces |
+| Highlight the spoken word k of N (from 0) | `RangeAnimatorEffect` | `Unit` Words, `Smoothness` 0, `ColorAmount` 100 with a contrasting `Color`, `RangeStart` 0, `RangeEnd` 100/N; `RangeOffset` -100, then k × 100/N with `HoldEasing` |
+| Keep spoken words colored | `RangeAnimatorEffect` | Same `Unit`, `Smoothness`, `ColorAmount` and `Color`; `RangeStart` and `RangeOffset` 0; `RangeEnd` 0, then (k + 1) × 100/N with `HoldEasing` |
+
 ---
 
 ## 3. Master lookup: AI default vs. motion director decision
