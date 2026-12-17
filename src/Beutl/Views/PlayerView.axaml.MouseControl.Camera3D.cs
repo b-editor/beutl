@@ -77,6 +77,8 @@ public partial class PlayerView
         private KeyFrameState<Vector3>? _targetKeyFrame;
         private IProperty<Vector3>? _editedCameraPosition;
         private IProperty<Vector3>? _editedCameraTarget;
+        // Properties this gesture edits through a link; their elements' cached frames go stale too.
+        private readonly HashSet<IProperty> _followers = new(ReferenceEqualityComparer.Instance);
 
         // Left button object manipulation (single or multi-select batch)
         private readonly List<Object3D> _pendingDragSelection = [];
@@ -120,10 +122,12 @@ public partial class PlayerView
             return FindKeyFramePair(property, Clock, EditViewModel.Scene);
         }
 
-        private static IProperty<T>? ResolveEdited<T>(IProperty<T> property, HashSet<IProperty>? claimed = null)
+        private IProperty<T>? ResolveEdited<T>(IProperty<T> property, HashSet<IProperty>? claimed = null)
         {
             if (PropertyLinks.FindEdited(property) is not IProperty<T> edited)
                 return null;
+            if (!ReferenceEquals(edited, property))
+                _followers.Add(property);
             if (claimed is not null && !claimed.Add(edited))
                 return null;
             return edited;
@@ -1224,10 +1228,20 @@ public partial class PlayerView
             StopMovementTimer();
             _pressedKeys.Clear();
             if (commit)
-            {
-                EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
-                ViewModel.RefreshGizmoHud();
-            }
+                CommitEdit();
+            else
+                _followers.Clear();
+
+            // A refused write leaves the requested value in the HUD.
+            ViewModel.RefreshGizmoHud();
+        }
+
+        private void CommitEdit()
+        {
+            foreach (IProperty follower in _followers)
+                ViewModel.InvalidateFollowerFrames(follower);
+            _followers.Clear();
+            EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
         }
 
         // Input and timer callbacks can run before the UI-side IsPlaying subscription is delivered.
@@ -1276,7 +1290,7 @@ public partial class PlayerView
                             ? null
                             : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene);
                         if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth))
-                            EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
+                            CommitEdit();
                     }
                 }
 
@@ -1308,7 +1322,7 @@ public partial class PlayerView
                 bool wrote = WriteVector3(editedPosition, posKeyFrame, movement, position + movement);
                 wrote |= WriteVector3(editedTarget, targetKeyFrame, movement, target + movement);
                 if (wrote)
-                    EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
+                    CommitEdit();
             }
 
             e.Handled = true;

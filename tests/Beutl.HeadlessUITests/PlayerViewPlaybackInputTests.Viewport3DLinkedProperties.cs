@@ -160,6 +160,47 @@ public partial class PlayerViewPlaybackInputTests
         }
     }
 
+    // Confirming repeats the preview. The first item has nothing left to change then, but it still owns the shared
+    // followed position, so a second item under a scaled group must not write its own, different value.
+    [AvaloniaTest]
+    public async Task Hud_confirm_keeps_the_value_the_first_item_gave_a_shared_followed_position()
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        (Cube3D a, Cube3D c, Cube3D b, _) = AddTwoLinkedCubes(
+            scene, new Vector3(-150, 0, 0), new Vector3(300, 0, 0), new Vector3(100, 0, 0));
+        var group = new Group3D { Scale = { Value = new Vector3(2, 2, 2) } };
+        scene.Objects.Remove(c);
+        group.Children.Add(c);
+        scene.Objects.Add(group);
+        editor.HistoryManager.Commit("test setup");
+        editor.HistoryManager.Clear();
+
+        var (view, window) = await OpenCameraPreviewAsync(editor);
+        try
+        {
+            editor.Player.SelectGizmoMode(GizmoMode.Translate);
+            editor.Player.Set3DSelection(scene, [a, c], primary: a);
+            await PreparePreview(view, window);
+
+            Vector3 start = b.Position.Value;
+            Vector3 input = new(250, 0, 0);
+            Assert.That(editor.Player.PreviewGizmoHudValues(input.X, input.Y, input.Z), Is.True);
+            Vector3 previewed = b.Position.Value;
+            editor.Player.ConfirmGizmoHudValues(input.X, input.Y, input.Z);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(previewed, Is.Not.EqualTo(start));
+                Assert.That(b.Position.Value, Is.EqualTo(previewed));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTest]
     [TestCase("Rotation")]
     [TestCase("Scale")]

@@ -4,6 +4,7 @@ using Beutl.Composition;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics3D;
@@ -655,11 +656,8 @@ public partial class PlayerViewModel
                 Vector3 desiredPos = startPos + Vector3.TransformNormal(worldDelta, item.InvParentWorldMatrix);
                 Vector3 currentPos = item.Object.Position.Evaluate(context);
                 Vector3 posDelta = desiredPos - currentPos;
-                if (posDelta.LengthSquared() > 1e-10f)
-                {
-                    if (ApplyEditedVector3Delta(item.Object.Position, posDelta, currentPos, written, refusesEdit))
-                        changed = true;
-                }
+                if (ApplyEditedVector3Delta(item.Object.Position, posDelta, currentPos, written, refusesEdit))
+                    changed = true;
             }
         }
         else if (mode == GizmoMode.Rotate)
@@ -687,18 +685,12 @@ public partial class PlayerViewModel
 
                 Vector3 currentPos = item.Object.Position.Evaluate(context);
                 Vector3 posDelta = desiredPos - currentPos;
-                if (posDelta.LengthSquared() > 1e-10f)
-                {
-                    if (ApplyEditedVector3Delta(item.Object.Position, posDelta, currentPos, written, refusesEdit))
-                        changed = true;
-                }
+                if (ApplyEditedVector3Delta(item.Object.Position, posDelta, currentPos, written, refusesEdit))
+                    changed = true;
 
                 Vector3 rotDelta = desiredRot - currentRot;
-                if (rotDelta.LengthSquared() > 1e-10f)
-                {
-                    if (ApplyEditedVector3Delta(item.Object.Rotation, rotDelta, currentRot, written, refusesEdit))
-                        changed = true;
-                }
+                if (ApplyEditedVector3Delta(item.Object.Rotation, rotDelta, currentRot, written, refusesEdit))
+                    changed = true;
             }
         }
         else if (mode == GizmoMode.Scale)
@@ -722,19 +714,13 @@ public partial class PlayerViewModel
 
                 Vector3 currentPos = item.Object.Position.Evaluate(context);
                 Vector3 posDelta = desiredPos - currentPos;
-                if (posDelta.LengthSquared() > 1e-10f)
-                {
-                    if (ApplyEditedVector3Delta(item.Object.Position, posDelta, currentPos, written, refusesEdit))
-                        changed = true;
-                }
+                if (ApplyEditedVector3Delta(item.Object.Position, posDelta, currentPos, written, refusesEdit))
+                    changed = true;
 
                 Vector3 currentScale = item.Object.Scale.Evaluate(context);
                 Vector3 scaleDelta = desiredScale - currentScale;
-                if (scaleDelta.LengthSquared() > 1e-10f)
-                {
-                    if (ApplyEditedVector3Delta(item.Object.Scale, scaleDelta, currentScale, written, refusesEdit))
-                        changed = true;
-                }
+                if (ApplyEditedVector3Delta(item.Object.Scale, scaleDelta, currentScale, written, refusesEdit))
+                    changed = true;
             }
         }
 
@@ -1103,11 +1089,23 @@ public partial class PlayerViewModel
     {
         if (PropertyLinks.FindEdited(property) is not IProperty<Vector3> edited)
             return false;
+        // The first item claims the followed property even when it has nothing left to change, as on a confirm that
+        // repeats the preview, so a later item cannot write its own value there.
         if (!written.Add(edited))
+            return false;
+        if (delta.LengthSquared() <= 1e-10f)
             return false;
         if (RefusesFollowedEdit(edited, refusesEdit))
             return false;
         return ApplyVector3Delta(property, delta, currentValue);
+    }
+
+    // The history drops the cached frames of the element it changed. The element whose property follows the edited
+    // one through a link shows the change as well, so drop its frames too.
+    internal void InvalidateFollowerFrames(IProperty follower)
+    {
+        if ((follower.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true) is { } element)
+            ((IFrameCacheInvalidator)EditViewModel).Invalidate(element.Range);
     }
 
     private bool ApplyVector3Delta(IProperty<Vector3> property, Vector3 delta, Vector3 currentValue)
@@ -1118,6 +1116,8 @@ public partial class PlayerViewModel
             return false;
         if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
             return false;
+        if (!ReferenceEquals(edited, property))
+            InvalidateFollowerFrames(property);
 
         Rational rate = Scene.GetFrameRate();
         MediaTime globalKeyTime = CurrentFrame.Value;
@@ -1158,6 +1158,8 @@ public partial class PlayerViewModel
             return false;
         if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
             return false;
+        if (!ReferenceEquals(edited, property))
+            InvalidateFollowerFrames(property);
 
         Rational rate = Scene.GetFrameRate();
         MediaTime globalKeyTime = CurrentFrame.Value;
