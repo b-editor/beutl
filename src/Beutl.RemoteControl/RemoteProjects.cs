@@ -21,6 +21,18 @@ public static class RemoteProjectMethods
     public const string Close = "projects/close";
 }
 
+// Creating a project from a template on the phone (#50). These methods extend "projects" and need their own
+// capability so a phone can tell a desktop that cannot create projects apart.
+public static class RemoteProjectCreateMethods
+{
+    public const string Capability = "projects.create";
+
+    // Request: no parameters; result: RemoteProjectTemplates.
+    public const string Templates = "projects/templates";
+    // Request: RemoteProjectCreateParams; result: RemoteProjectCreated.
+    public const string Create = "projects/create";
+}
+
 [JsonConverter(typeof(JsonStringEnumConverter<RemoteAgentState>))]
 public enum RemoteAgentState
 {
@@ -114,3 +126,26 @@ public sealed record RemoteProjectOpened(
 [Description("The parameters of projects/close.")]
 public sealed record RemoteProjectCloseParams(
     [property: Description("The project's ID.")] string Id);
+
+[Description("A template a phone can create a new project from.")]
+public sealed record RemoteProjectTemplate(
+    [property: Description("The template's ID, for projects/create.")] string Id,
+    [property: Description("The template's name.")] string Name,
+    [property: Description("Width in pixels of the project's first scene.")] int Width,
+    [property: Description("Height in pixels of the project's first scene.")] int Height,
+    [property: Description("Frames per second, as the template dialog shows it, such as \"30\" or \"29.97\".")] string FrameRate,
+    [property: Description("The template copies a user project package; absent or false for a built-in format.")] bool IsUserTemplate = false,
+    [property: Description("A built-in template's shape label, such as \"16:9\".")] string? FrameLabel = null);
+
+[Description("The result of projects/templates: the built-in formats and the host's user templates.")]
+public sealed record RemoteProjectTemplates(
+    [property: Description("The templates, built-in ones first.")] IReadOnlyList<RemoteProjectTemplate> Templates);
+
+[Description("The parameters of projects/create.")]
+public sealed record RemoteProjectCreateParams(
+    [property: Description("The template's ID from projects/templates.")] string TemplateId,
+    [property: Description("The new project's folder and file name; absent to let the host choose the first free default.")] string? Name = null);
+
+[Description("The result of projects/create: the new project, as projects/list lists it.")]
+public sealed record RemoteProjectCreated(
+    [property: Description("The new project.")] RemoteProject Project);

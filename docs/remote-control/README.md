@@ -315,6 +315,25 @@ still loading counts too, and an open that fails or is cancelled holds nothing. 
 saves and unloads it after its idle timeout (Settings, "Unload idle projects"), so a phone that reconnects within
 that time finds it still loaded.
 
+#### Creating a project from a template (`projects.create`)
+
+The project list's `+` action uses these methods, which extend `projects` and need the `projects.create` capability
+(a host that supports it answers `-32004` when the client did not negotiate it).
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `projects/templates` | client → host | none | `RemoteProjectTemplates` |
+| `projects/create` | client → host | `RemoteProjectCreateParams` | `RemoteProjectCreated` |
+
+- `projects/templates` lists the host's built-in formats first, then its user project templates (`isUserTemplate`
+  is true for a project package copied on creation). A template carries the size and frame rate its new project
+  starts with.
+- `projects/create` creates the project in the host's default project folder, from the template ID. `name` is the
+  folder and file name; omit it to let the host choose the first free default (`Project1`, `Project2`, ...). The
+  new project is opened on the host in the current window and returned as `projects/list` describes it; the host
+  also sends the usual `projects/changed` notification. An unknown template, an invalid name, or a name whose folder
+  already exists is refused with `-32602`.
+
 ### Threads (`threads`)
 
 An agent thread as the desktop's Agent tab sees it, whoever started its turns. Events are `AgentTimelineEvent`s in

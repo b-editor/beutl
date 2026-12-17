@@ -402,6 +402,67 @@ public sealed class RemoteProjectCatalogTests
         };
     }
 
+    [Test]
+    public async Task Phones_list_project_templates_and_create_a_project_from_one()
+    {
+        var sources = new FakeSources();
+        sources.Templates.Add(new RemoteProjectTemplate("builtin:square", "Square", 1080, 1080, "30/1", false, "1:1"));
+        string? requestedTemplate = null;
+        string? requestedName = null;
+        sources.CreateProject = (templateId, name) =>
+        {
+            requestedTemplate = templateId;
+            requestedName = name;
+            string file = WriteProject(name ?? "Project1", Guid.NewGuid());
+            sources.Recent.Insert(0, file);
+            sources.Raise(file);
+            return file;
+        };
+        await using var api = RemoteTestPhone.CreateApi();
+        await using var service = new RemoteControlService(api, new NotificationService(),
+            Path.Combine(_directory, "remote"), sources);
+        using var phone = RemoteIdentity.Create();
+        await RemoteTestPhone.StartAsync(service, phone);
+
+        await using (var client = RemoteTestPhone.CreateClient(service, phone,
+                         [RemoteProjectMethods.Capability, RemoteProjectCreateMethods.Capability]))
+        {
+            var connection = await RemoteTestPhone.ConnectAsync(service, client);
+            var templates = (await connection.Session.RequestAsync(RemoteProjectCreateMethods.Templates, null)
+                    .WaitAsync(s_timeout))
+                .Deserialize<RemoteProjectTemplates>(RemoteJson.Options)!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(templates.Templates, Has.Count.EqualTo(1));
+                Assert.That(templates.Templates[0],
+                    Is.EqualTo(new RemoteProjectTemplate("builtin:square", "Square", 1080, 1080, "30/1", false, "1:1")));
+            });
+
+            JsonElement createParams = JsonSerializer.SerializeToElement(
+                new RemoteProjectCreateParams("builtin:square", "Made"), RemoteJson.Options);
+            var created = (await connection.Session.RequestAsync(RemoteProjectCreateMethods.Create, createParams)
+                    .WaitAsync(s_timeout))
+                .Deserialize<RemoteProjectCreated>(RemoteJson.Options)!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(requestedTemplate, Is.EqualTo("builtin:square"));
+                Assert.That(requestedName, Is.EqualTo("Made"));
+                Assert.That(created.Project.Name, Is.EqualTo("Made"));
+                Assert.That(created.Project.Path, Is.EqualTo(Path.Combine(_directory, "Made", "Made.bep")));
+            });
+        }
+
+        await using (var client = RemoteTestPhone.CreateClient(service, phone, [RemoteProjectMethods.Capability], null))
+        {
+            var without = await RemoteTestPhone.ConnectAsync(service, client);
+            JsonElement createParams = JsonSerializer.SerializeToElement(
+                new RemoteProjectCreateParams("builtin:square"), RemoteJson.Options);
+            var refused = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+                without.Session.RequestAsync(RemoteProjectCreateMethods.Create, createParams));
+            Assert.That(refused!.Code, Is.EqualTo(RemoteErrorCodes.CapabilityNotNegotiated));
+        }
+    }
+
     // A project file, its scenes (1920 x 1080 at the default rate for five seconds, then 4K at 23.976 for twelve), and
     // the saved scene to open on.
     private string WriteProject(string name, Guid id, string? selected = null)
@@ -448,7 +509,7 @@ public sealed class RemoteProjectCatalogTests
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
     }
 
-    private sealed class FakeSources : IRemoteProjectSources
+    private sealed class FakeSources : IRemoteProjectSources, IRemoteProjectCreator
     {
         public List<string> Recent { get; } = [];
         public List<string> Open { get; } = [];
@@ -458,6 +519,8 @@ public sealed class RemoteProjectCatalogTests
         public int StateReads { get; private set; }
         public int ThreadListReads { get; private set; }
         public int ThumbnailReads { get; private set; }
+        public List<RemoteProjectTemplate> Templates { get; } = [];
+        public Func<string, string?, string>? CreateProject { get; set; }
 
         public event Action<string?>? Changed;
 
@@ -498,5 +561,13 @@ public sealed class RemoteProjectCatalogTests
             ThumbnailReads++;
             return projectFile + ".png";
         }
+
+        public Task<IReadOnlyList<RemoteProjectTemplate>> ListTemplatesAsync(CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<RemoteProjectTemplate>>([.. Templates]);
+
+        public Task<string> CreateProjectAsync(string templateId, string? name, CancellationToken cancellationToken)
+            => Task.FromResult(CreateProject is { } create
+                ? create(templateId, name)
+                : throw new InvalidOperationException("No project was created."));
     }
 }

@@ -47,6 +47,21 @@ internal sealed class RemoteControlService : IAsyncDisposable
             Methods.Add<RemoteThumbnailParams, RemoteThumbnail>(RemoteProjectMethods.Capability, RemoteProjectMethods.Thumbnail,
                 (_, parameters, cancellationToken) => Projects.GetThumbnailAsync(parameters, cancellationToken));
             Projects.Changed += change => Methods.Notify(RemoteProjectMethods.Capability, RemoteProjectMethods.Changed, change);
+            if (projects is IRemoteProjectCreator creator)
+            {
+                const string createCapability = RemoteProjectCreateMethods.Capability;
+                Methods.Add(createCapability, RemoteProjectCreateMethods.Templates,
+                    async (_, cancellationToken) => new RemoteProjectTemplates(
+                        await creator.ListTemplatesAsync(cancellationToken).ConfigureAwait(false)));
+                Methods.Add<RemoteProjectCreateParams, RemoteProjectCreated>(createCapability, RemoteProjectCreateMethods.Create,
+                    async (_, parameters, cancellationToken) =>
+                    {
+                        string file = await creator.CreateProjectAsync(parameters.TemplateId, parameters.Name, cancellationToken)
+                            .ConfigureAwait(false);
+                        RemoteProject project = await Projects.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
+                        return new RemoteProjectCreated(project);
+                    });
+            }
             if (projects is IRemoteProjectLoader loader)
             {
                 Opener = new RemoteProjectOpener(loader, Projects);
