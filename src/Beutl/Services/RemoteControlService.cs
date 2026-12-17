@@ -92,7 +92,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     Methods.Add<RemoteThreadCreateParams, RemoteThreadCreated>(write, RemoteThreadWriteMethods.Create,
                         (_, parameters, cancellationToken) => ThreadActions.CreateAsync(parameters, cancellationToken));
                     Methods.Add<RemoteThreadSendParams, RemoteThreadSent>(write, RemoteThreadWriteMethods.Send,
-                        (_, parameters, cancellationToken) => ThreadActions.SendAsync(parameters, cancellationToken));
+                        (session, parameters, cancellationToken) => ThreadActions.SendAsync(session, parameters, cancellationToken));
                     Methods.Add<RemotePermissionResponseParams, object?>(write, RemoteThreadWriteMethods.RespondPermission,
                         (_, parameters, cancellationToken) => ThreadActions.RespondPermissionAsync(parameters, cancellationToken));
                     Methods.Add<RemoteQuestionAnswerParams, object?>(write, RemoteThreadWriteMethods.AnswerQuestion,
@@ -102,6 +102,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     Methods.Add<RemoteSurfaceResponseParams, object?>(RemoteThreadWriteMethods.SurfaceCapability,
                         RemoteThreadWriteMethods.RespondSurface,
                         (_, parameters, cancellationToken) => ThreadActions.RespondSurfaceAsync(parameters, cancellationToken));
+                    Methods.AddCapability(RemoteThreadWriteMethods.FrameCapability);
                 }
             }
         }

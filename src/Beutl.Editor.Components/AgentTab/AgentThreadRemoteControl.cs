@@ -26,6 +26,11 @@ internal static class AgentThreadRemoteControl
     // null when the message was queued.
     public static async Task<Guid?> SendAsync(IAgentWorkspaceHost host, string projectPath, AgentThreadMetadata thread,
         AgentProviderDescriptor provider, string text, IEditorContext? editor, CancellationToken cancellationToken)
+        => await SendAsync(host, projectPath, thread, provider, text, editor, cancellationToken, null);
+
+    public static async Task<Guid?> SendAsync(IAgentWorkspaceHost host, string projectPath, AgentThreadMetadata thread,
+        AgentProviderDescriptor provider, string text, IEditorContext? editor, CancellationToken cancellationToken,
+        IReadOnlyList<AgentUserAttachment>? attachments)
     {
         Dispatcher.UIThread.VerifyAccess();
         AgentProjectThreadSessions project = host.ThreadSessions.ForProject(projectPath);
@@ -41,9 +46,12 @@ internal static class AgentThreadRemoteControl
                 throw new InvalidOperationException(AgentStrings.ThreadBusy);
 
             bool queued = controller.IsRunning;
-            var message = new AgentQueuedMessage(project.NewestEditor ?? editor, provider, text, includeSceneContext: true, [], [], null);
+            var message = new AgentQueuedMessage(project.NewestEditor ?? editor, provider, text, includeSceneContext: true,
+                attachments ?? [], [], null);
             // Starts the run at once; the task ends with the run, which reports its own failures in the thread.
             _ = controller.SubmitAsync(message);
+            if (attachments is { Count: > 0 })
+                host.MarkAttachmentsSent(attachments.Select(attachment => attachment.Path));
             return queued ? null : controller.ActiveTurnId;
         }
         finally

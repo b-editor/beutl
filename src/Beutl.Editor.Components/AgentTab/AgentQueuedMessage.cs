@@ -18,7 +18,8 @@ internal sealed class AgentQueuedMessage(
     public string Preview { get; } = text.Split(['\r', '\n'], 2)[0];
     public bool IncludeSceneContext { get; } = includeSceneContext;
     public IReadOnlyList<AgentAttachedFile> Attachments { get; } =
-        attachments.Select(attachment => new AgentAttachedFile(attachment.Path, attachment.MediaType)).ToArray();
+        attachments.Select(attachment => new AgentAttachedFile(
+            attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray();
     public IReadOnlyList<AgentContextMention>? Mentions { get; } = mentions;
 
     public AgentTurnRequest CreateRequest(Guid threadId, Guid turnId) => new(threadId, turnId, Text)

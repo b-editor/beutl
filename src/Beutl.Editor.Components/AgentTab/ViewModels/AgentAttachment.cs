@@ -40,17 +40,20 @@ internal sealed class AgentAttachment : AgentBindable, IDisposable
     {
         if (file.MediaType == AgentAttachmentStore.PastedTextMediaType)
         {
-            var (detail, preview) = ReadPastedText(file.Path);
-            return new AgentAttachment(file, AgentStrings.PastedText, detail, Icon.Document, null, remove, preview);
+            var (pastedDetail, preview) = ReadPastedText(file.Path);
+            return new AgentAttachment(file, AgentStrings.PastedText, pastedDetail, Icon.Document, null, remove, preview);
         }
 
         string name = System.IO.Path.GetFileName(file.Path);
-        string label = file.MediaType == "image/png"
-            ? name.StartsWith(AgentAttachmentStore.PastedImagePrefix, StringComparison.Ordinal)
-                ? AgentStrings.PastedImage
-                : AgentStrings.CurrentFrame
-            : name;
+        string label = !string.IsNullOrWhiteSpace(file.Label)
+            ? file.Label
+            : file.MediaType == "image/png"
+                ? name.StartsWith(AgentAttachmentStore.PastedImagePrefix, StringComparison.Ordinal)
+                    ? AgentStrings.PastedImage
+                    : AgentStrings.CurrentFrame
+                : name;
         string extension = System.IO.Path.GetExtension(file.Path).TrimStart('.').ToLowerInvariant();
+        string detail = !string.IsNullOrWhiteSpace(file.Detail) ? file.Detail : extension.ToUpperInvariant();
         string? type = file.MediaType?.Split('/', 2)[0].ToLowerInvariant();
         var icon = (type, extension) switch
         {
@@ -59,7 +62,7 @@ internal sealed class AgentAttachment : AgentBindable, IDisposable
             ("audio", _) or (_, "mp3" or "wav" or "m4a" or "aac" or "flac" or "ogg" or "opus" or "aiff") => Icon.MusicNote2,
             _ => Icon.Document
         };
-        return new AgentAttachment(file, label, extension.ToUpperInvariant(), icon,
+        return new AgentAttachment(file, label, detail, icon,
             icon == Icon.Image ? DecodeThumbnail(file.Path) : null, remove);
     }
 

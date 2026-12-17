@@ -12,6 +12,7 @@ using Beutl.RemoteControl;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Moq;
+using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
 
@@ -81,6 +82,80 @@ public sealed class RemoteThreadActionTests
         Assert.That(cancelled.GetProperty("turnId").GetString(), Is.EqualTo(sent.TurnId));
         await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Runtime.GetActiveThreads().Count == 0);
         Assert.That(harness.Workspace.Submissions, Has.Count.EqualTo(1), "a stopped turn leaves the queue waiting, as in the tab");
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_message_carries_a_preview_frame_and_rectangle()
+    {
+        await using var harness = await Harness.StartAsync();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Workspace.Bridge.Script = async (_, cancellationToken) =>
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        };
+
+        var providers = await harness.RequestAsync<RemoteAgentProviders>(RemoteThreadWriteMethods.Providers, null);
+        var created = await harness.RequestAsync<RemoteThreadCreated>(RemoteThreadWriteMethods.Create,
+            new RemoteThreadCreateParams(harness.ProjectId, providers.Providers.Single().Id));
+        Guid threadId = Guid.Parse(created.ThreadId);
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe,
+            new RemoteThreadParams(harness.ProjectId, created.ThreadId));
+
+        using var bitmap = new SKBitmap(16, 16);
+        using (var canvas = new SKCanvas(bitmap))
+            canvas.Clear(SKColors.CornflowerBlue);
+        using var encoded = SKImage.FromBitmap(bitmap).Encode(SKEncodedImageFormat.Jpeg, 80);
+        byte[] image = encoded.ToArray();
+        var rectangle = new RemoteFrameRectangle(100, 50, 320, 180);
+        var sent = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Tighten this title",
+                new RemoteFrameAttachment(12.34, Convert.ToBase64String(image), rectangle)));
+        await started.Task.WaitAsync(s_timeout);
+
+        var attachment = harness.Workspace.Submissions.Single().Attachments.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent.IsQueued, Is.False);
+            Assert.That(attachment.MediaType, Is.EqualTo("image/jpeg"));
+            Assert.That(attachment.Label, Is.EqualTo("Frame 12.34 s"));
+            Assert.That(attachment.Detail, Is.EqualTo("Rectangle x=100, y=50, width=320, height=180 (scene px)"));
+            Assert.That(File.Exists(attachment.Path), Is.True);
+            Assert.That(File.ReadAllBytes(attachment.Path), Is.EqualTo(image));
+        });
+        var message = await harness.NextEventAsync("userMessage");
+        JsonElement attachmentJson = message.GetProperty("attachments").EnumerateArray().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(message.GetProperty("text").GetString(), Is.EqualTo("Tighten this title"));
+            Assert.That(attachmentJson.GetProperty("path").GetString(), Is.EqualTo(attachment.Path));
+            Assert.That(attachmentJson.GetProperty("label").GetString(), Is.EqualTo("Frame 12.34 s"));
+            Assert.That(attachmentJson.GetProperty("detail").GetString(), Is.EqualTo(attachment.Detail));
+            Assert.That(attachmentJson.GetProperty("isImage").GetBoolean(), Is.True);
+        });
+
+        int invalid = await CodeOfAsync(harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Bad frame",
+                new RemoteFrameAttachment(1, Convert.ToBase64String(image), new RemoteFrameRectangle(-1, 0, 10, 10)))));
+        Assert.That(invalid, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        int notJpeg = await CodeOfAsync(harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Not a JPEG",
+                new RemoteFrameAttachment(1, Convert.ToBase64String("hello"u8.ToArray())))));
+        Assert.That(notJpeg, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        int truncated = await CodeOfAsync(harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Truncated JPEG",
+                new RemoteFrameAttachment(1, Convert.ToBase64String(
+                    [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0xFF, 0xD9])))));
+        Assert.That(truncated, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        int tooLarge = await CodeOfAsync(harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Too large frame",
+                new RemoteFrameAttachment(1, Convert.ToBase64String(new byte[RemoteThreadWriteMethods.MaxFrameJpegBytes + 1])))));
+        Assert.That(tooLarge, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        Assert.That(harness.Workspace.Submissions, Has.Count.EqualTo(1), "invalid frames are rejected before a turn starts");
+        await harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.CancelTurn,
+            new RemoteThreadParams(harness.ProjectId, created.ThreadId));
+        await harness.NextEventAsync("turnCancelled");
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Runtime.GetActiveThreads().Count == 0);
     }
 
     [AvaloniaTest]
@@ -303,7 +378,8 @@ public sealed class RemoteThreadActionTests
             var phone = RemoteIdentity.Create();
             await RemoteTestPhone.StartAsync(harness._service, phone);
             var client = RemoteTestPhone.CreateClient(harness._service, phone,
-                [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability, RemoteThreadWriteMethods.Capability],
+                [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability, RemoteThreadWriteMethods.Capability,
+                    RemoteThreadWriteMethods.FrameCapability],
                 (_, method, parameters) =>
                 {
                     if (method != RemoteThreadMethods.Event)

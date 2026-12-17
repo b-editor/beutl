@@ -175,7 +175,8 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         EditViewModel? edit, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
     {
         IReadOnlyList<AgentAttachedFile> attachments =
-            request.Attachments?.Select(attachment => new AgentAttachedFile(attachment.Path, attachment.MediaType)).ToArray() ?? [];
+            request.Attachments?.Select(attachment => new AgentAttachedFile(
+                attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray() ?? [];
         var context = await Dispatcher.UIThread.InvokeAsync(
             () => CaptureContext(edit, request.ThreadId, projectPath, request.IncludeSceneContext ?? true, attachments,
                 request.Mentions),
@@ -199,6 +200,9 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     public Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken)
         => _attachmentStore.SavePastedTextAsync(text, cancellationToken);
+
+    public Task<AgentAttachedFile> SaveFrameImageAsync(byte[] image, CancellationToken cancellationToken)
+        => _attachmentStore.SaveAsync("frame-", ".jpg", "image/jpeg", stream => stream.Write(image), cancellationToken);
 
     public void MarkAttachmentsSent(IEnumerable<string> paths) => _attachmentStore.MarkSent(paths);
 

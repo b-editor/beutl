@@ -11,6 +11,10 @@ public static class RemoteThreadWriteMethods
     public const string Capability = "threads.write";
     // Card responses extend threads.write and need their own capability so a phone can tell an older desktop apart.
     public const string SurfaceCapability = "threads.surface";
+    // Frame attachments extend threads.send and need their own capability so a phone can tell an older desktop apart.
+    public const string FrameCapability = "threads.frame";
+    // The largest decoded JPEG a frame attachment may carry, leaving room for base64 and the message text in one 128 KiB message.
+    public const int MaxFrameJpegBytes = 64 * 1024;
 
     // Request: none; result: RemoteAgentProviders.
     public const string Providers = "agents/providers";
@@ -87,7 +91,21 @@ public sealed record RemoteThreadCreated(
 public sealed record RemoteThreadSendParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The thread's ID.")] string ThreadId,
-    [property: Description("The user's message.")] string Text);
+    [property: Description("The user's message.")] string Text,
+    [property: Description("A preview frame and optional marked rectangle attached to the message.")] RemoteFrameAttachment? Frame = null);
+
+[Description("A rectangle marked on a preview frame, in scene pixels from the frame's top-left corner.")]
+public sealed record RemoteFrameRectangle(
+    [property: Description("The left edge in scene pixels.")] double X,
+    [property: Description("The top edge in scene pixels.")] double Y,
+    [property: Description("The width in scene pixels.")] double Width,
+    [property: Description("The height in scene pixels.")] double Height);
+
+[Description("A preview frame attached to a phone's message.")]
+public sealed record RemoteFrameAttachment(
+    [property: Description("The frame's time from the scene start, in seconds.")] double Time,
+    [property: Description("The frame image as a base64-encoded JPEG, decoded at most 64 KiB.")] string Jpeg,
+    [property: Description("The marked rectangle in scene pixels; absent when the whole frame is attached.")] RemoteFrameRectangle? Rectangle = null);
 
 [Description("The result of threads/send.")]
 public sealed record RemoteThreadSent(
