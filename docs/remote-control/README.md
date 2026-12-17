@@ -393,7 +393,8 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
   thread shows the turn live, with its permission requests and questions. An optional `frame` attaches a phone preview
   frame: its scene time in seconds, a base64 JPEG, and an optional marked rectangle in scene pixels from the frame's
   top-left. The desktop stores the image as a thread attachment and includes the time and rectangle as its label and
-  detail in the user message and agent context.
+  detail in the user message and agent context. This optional field needs the `threads.frame` capability; older desktops
+  reject a frame attachment, while text-only messages keep working with `threads.write`.
 - **Answers:** a permission request (`permissionRequested`) or a question (`userQuestionRequested`) can be answered on
   the desktop or by any phone; the first answer wins, and every side sees it resolved through its
   `permissionResolved` or `userQuestionResolved` event. The desktop's card shows the answer a phone gave. A later

@@ -359,7 +359,8 @@ public sealed class RemoteThreadActionTests
             var phone = RemoteIdentity.Create();
             await RemoteTestPhone.StartAsync(harness._service, phone);
             var client = RemoteTestPhone.CreateClient(harness._service, phone,
-                [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability, RemoteThreadWriteMethods.Capability],
+                [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability, RemoteThreadWriteMethods.Capability,
+                    RemoteThreadWriteMethods.FrameCapability],
                 (_, method, parameters) =>
                 {
                     if (method != RemoteThreadMethods.Event)

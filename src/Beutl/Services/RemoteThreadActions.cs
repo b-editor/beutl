@@ -45,8 +45,11 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
         return new RemoteThreadCreated(thread.Id.ToString("D"));
     }
 
-    public async Task<RemoteThreadSent> SendAsync(RemoteThreadSendParams parameters, CancellationToken cancellationToken)
+    public async Task<RemoteThreadSent> SendAsync(RemoteSession session, RemoteThreadSendParams parameters, CancellationToken cancellationToken)
     {
+        if (parameters.Frame is not null && !session.Supports(RemoteThreadWriteMethods.FrameCapability))
+            throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated,
+                "threads/send needs the \"threads.frame\" capability for a frame attachment.");
         if (string.IsNullOrWhiteSpace(parameters.Text))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "text is empty.");
         byte[]? frameImage = null;
