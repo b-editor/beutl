@@ -294,9 +294,9 @@ public sealed class UnlitMaskCoverageTests
     {
         Scene3D scene = CreateScene(
             antiAliasing, background ?? Colors.Black, alphaCutoff, sharp ? _sharpMap : _map, shift: !sharp);
+        GpuTestEnvironment.EnsureAvailable();
         return GpuTestEnvironment.InvokeOnRenderThread(() =>
         {
-            GpuTestEnvironment.EnsureAvailable();
             CompositionContext context = CompositionContext.Default;
             using Scene3D.Resource resource = scene.ToResource(context);
             bool changed = false;
