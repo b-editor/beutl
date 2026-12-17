@@ -390,7 +390,10 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
   in the editor of the project's newest open Agent tab, or with no scene when no editor of the project is open. The
   project must be loaded (`-32017` otherwise; `projects/open` loads it). While a turn runs, the message waits in the
   thread's queue, as the desktop queues it (`isQueued`), and starts when that turn ends. An Agent tab that shows the
-  thread shows the turn live, with its permission requests and questions.
+  thread shows the turn live, with its permission requests and questions. An optional `frame` attaches a phone preview
+  frame: its scene time in seconds, a base64 JPEG, and an optional marked rectangle in scene pixels from the frame's
+  top-left. The desktop stores the image as a thread attachment and includes the time and rectangle as its label and
+  detail in the user message and agent context.
 - **Answers:** a permission request (`permissionRequested`) or a question (`userQuestionRequested`) can be answered on
   the desktop or by any phone; the first answer wins, and every side sees it resolved through its
   `permissionResolved` or `userQuestionResolved` event. The desktop's card shows the answer a phone gave. A later

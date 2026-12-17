@@ -108,7 +108,8 @@ internal sealed partial class AgentTabViewModel
             if (!includeTurn && item is AgentUserItem user)
             {
                 var files = (user.Entry.Attachments ?? [])
-                    .Select(attachment => new AgentAttachedFile(attachment.Path, attachment.MediaType));
+                    .Select(attachment => new AgentAttachedFile(
+                        attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail));
                 await ApplyComposerDraftAsync(user.Text, user.Entry.Mentions, user.Entry.IncludeSceneContext ?? true, files, ct);
                 await SaveDraftAsync();
             }

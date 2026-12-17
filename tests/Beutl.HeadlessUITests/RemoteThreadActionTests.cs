@@ -84,6 +84,62 @@ public sealed class RemoteThreadActionTests
     }
 
     [AvaloniaTest]
+    public async Task A_phone_message_carries_a_preview_frame_and_rectangle()
+    {
+        await using var harness = await Harness.StartAsync();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Workspace.Bridge.Script = async (_, cancellationToken) =>
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        };
+
+        var providers = await harness.RequestAsync<RemoteAgentProviders>(RemoteThreadWriteMethods.Providers, null);
+        var created = await harness.RequestAsync<RemoteThreadCreated>(RemoteThreadWriteMethods.Create,
+            new RemoteThreadCreateParams(harness.ProjectId, providers.Providers.Single().Id));
+        Guid threadId = Guid.Parse(created.ThreadId);
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe,
+            new RemoteThreadParams(harness.ProjectId, created.ThreadId));
+
+        byte[] image = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0xFF, 0xD9];
+        var rectangle = new RemoteFrameRectangle(100, 50, 320, 180);
+        var sent = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Tighten this title",
+                new RemoteFrameAttachment(12.34, Convert.ToBase64String(image), rectangle)));
+        await started.Task.WaitAsync(s_timeout);
+
+        var attachment = harness.Workspace.Submissions.Single().Attachments.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent.IsQueued, Is.False);
+            Assert.That(attachment.MediaType, Is.EqualTo("image/jpeg"));
+            Assert.That(attachment.Label, Is.EqualTo("Frame 12.34 s"));
+            Assert.That(attachment.Detail, Is.EqualTo("Rectangle x=100, y=50, width=320, height=180 (scene px)"));
+            Assert.That(File.Exists(attachment.Path), Is.True);
+            Assert.That(File.ReadAllBytes(attachment.Path), Is.EqualTo(image));
+        });
+        var message = await harness.NextEventAsync("userMessage");
+        JsonElement attachmentJson = message.GetProperty("attachments").Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(message.GetProperty("text").GetString(), Is.EqualTo("Tighten this title"));
+            Assert.That(attachmentJson.GetProperty("path").GetString(), Is.EqualTo(attachment.Path));
+            Assert.That(attachmentJson.GetProperty("label").GetString(), Is.EqualTo("Frame 12.34 s"));
+            Assert.That(attachmentJson.GetProperty("detail").GetString(), Is.EqualTo(attachment.Detail));
+            Assert.That(attachmentJson.GetProperty("isImage").GetBoolean(), Is.True);
+        });
+
+        int invalid = await CodeOfAsync(harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Bad frame",
+                new RemoteFrameAttachment(1, Convert.ToBase64String(image), new RemoteFrameRectangle(-1, 0, 10, 10)))));
+        Assert.That(invalid, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        await harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.CancelTurn,
+            new RemoteThreadParams(harness.ProjectId, created.ThreadId));
+        await harness.NextEventAsync("turnCancelled");
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Runtime.GetActiveThreads().Count == 0);
+    }
+
+    [AvaloniaTest]
     public async Task A_permission_the_desktop_shows_is_answered_from_the_phone()
     {
         await using var harness = await Harness.StartAsync();

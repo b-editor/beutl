@@ -2275,6 +2275,56 @@
         }
       ]
     },
+    "RemoteFrameAttachment": {
+      "description": "A preview frame attached to a phone's message.",
+      "type": "object",
+      "properties": {
+        "time": {
+          "description": "The frame's time from the scene start, in seconds.",
+          "type": "number"
+        },
+        "jpeg": {
+          "description": "The frame image as a base64-encoded JPEG.",
+          "type": "string"
+        },
+        "rectangle": {
+          "description": "The marked rectangle in scene pixels; absent when the whole frame is attached.",
+          "$ref": "#/$defs/RemoteFrameRectangle"
+        }
+      },
+      "required": [
+        "time",
+        "jpeg"
+      ]
+    },
+    "RemoteFrameRectangle": {
+      "description": "A rectangle marked on a preview frame, in scene pixels from the frame's top-left corner.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "description": "The left edge in scene pixels.",
+          "type": "number"
+        },
+        "y": {
+          "description": "The top edge in scene pixels.",
+          "type": "number"
+        },
+        "width": {
+          "description": "The width in scene pixels.",
+          "type": "number"
+        },
+        "height": {
+          "description": "The height in scene pixels.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ]
+    },
     "RemoteHelloFrame": {
       "description": "The client's first frame. Keys are P-256 points in uncompressed SEC1 form, written as unpadded base64url.",
       "type": "object",
@@ -3945,6 +3995,10 @@
         "text": {
           "description": "The user's message.",
           "type": "string"
+        },
+        "frame": {
+          "description": "A preview frame and optional marked rectangle attached to the message.",
+          "$ref": "#/$defs/RemoteFrameAttachment"
         }
       },
       "required": [
