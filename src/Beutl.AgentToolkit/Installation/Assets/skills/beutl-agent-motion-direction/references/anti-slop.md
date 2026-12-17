@@ -81,8 +81,8 @@ To tune further, work from the damping ratio, `Damping / (2 * sqrt(Stiffness * M
 | --- | --- | --- |
 | Words enter one after another | `DelayAnimationEffect` | `Unit` Words, `Delay` 40–120 ms; the child effect's keyframes describe one word |
 | Line by line | `DelayAnimationEffect` | `Unit` Lines, also for text without spaces |
-| Highlight the spoken word k of N (from 0) | `RangeAnimatorEffect` | `Unit` Words, `Smoothness` 0, `RangeStart` 0, `RangeEnd` 100/N; `RangeOffset` -100, then k × 100/N with `HoldEasing` |
-| Keep spoken words colored | `RangeAnimatorEffect` | `RangeStart` and `RangeOffset` 0; `RangeEnd` 0, then (k + 1) × 100/N with `HoldEasing` |
+| Highlight the spoken word k of N (from 0) | `RangeAnimatorEffect` | `Unit` Words, `Smoothness` 0, `ColorAmount` 100 with a contrasting `Color`, `RangeStart` 0, `RangeEnd` 100/N; `RangeOffset` -100, then k × 100/N with `HoldEasing` |
+| Keep spoken words colored | `RangeAnimatorEffect` | Same `Unit`, `Smoothness`, `ColorAmount` and `Color`; `RangeStart` and `RangeOffset` 0; `RangeEnd` 0, then (k + 1) × 100/N with `HoldEasing` |
 
 ---
 
