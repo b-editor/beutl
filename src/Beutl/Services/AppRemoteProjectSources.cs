@@ -34,6 +34,7 @@ internal sealed class AppRemoteProjectSources
     private readonly LoadedProjects _ledger;
     private readonly SceneRenderServices _renderServices;
     private readonly EditorConfig _editorConfig;
+    private readonly SemaphoreSlim _projectCreation = new(1, 1);
 
     // renderServices: what phones' scenes are rendered with, as the preview renders: the app's fonts and decoders, and
     // its editor and proxy settings.
@@ -89,40 +90,50 @@ internal sealed class AppRemoteProjectSources
             if (_ledger.Current is not { } window || !window.Services.Any())
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectHostUnavailable, "Beutl has no window to create a project in.");
             var (projects, _) = window.Services.First();
-            ProjectTemplateItem? template = ProjectTemplateItem.CreateBuiltIn()
-                .FirstOrDefault(item => item.Id == templateId);
-            if (template is null)
+            await _projectCreation.WaitAsync(cancellationToken);
+            try
             {
-                IReadOnlyList<ProjectTemplateItem> userTemplates =
-                    await ProjectTemplateLibrary.CreateDefault().LoadAsync(cancellationToken).ConfigureAwait(false);
-                template = userTemplates.FirstOrDefault(item => item.Id == templateId)
-                    ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project template is not available.");
-            }
+                ProjectTemplateItem? template = ProjectTemplateItem.CreateBuiltIn()
+                    .FirstOrDefault(item => item.Id == templateId);
+                if (template is null)
+                {
+                    IReadOnlyList<ProjectTemplateItem> userTemplates =
+                        await ProjectTemplateLibrary.CreateDefault().LoadAsync(cancellationToken);
+                    template = userTemplates.FirstOrDefault(item => item.Id == templateId)
+                        ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project template is not available.");
+                }
 
-            string location = CreateNewProjectViewModel.GetDefaultLocation(_view);
-            string projectName;
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                projectName = NewDocumentValidation.UniqueName(location, "Project");
-            }
-            else
-            {
-                projectName = name.Trim();
-                if (projectName.Length > 120 || projectName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project name is not valid.");
-                if (Directory.Exists(Path.Combine(location, projectName)))
-                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                        "A project folder with that name already exists.");
-            }
+                // Default-name selection and creation run together here, so overlapping nameless requests pick
+                // distinct folders instead of racing for the same ProjectN.
+                string location = CreateNewProjectViewModel.GetDefaultLocation(_view);
+                string projectName;
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    projectName = NewDocumentValidation.UniqueName(location, "Project");
+                }
+                else
+                {
+                    projectName = name.Trim();
+                    if (projectName.Length > 120 || projectName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                        throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project name is not valid.");
+                    if (Directory.Exists(Path.Combine(location, projectName)))
+                        throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                            "A project folder with that name already exists.");
+                }
 
-            Project? project = template.IsUserTemplate
-                ? await projects.CreateProjectFromTemplate(template.PackagePath!, projectName, location, beforeOpening: null)
-                : await projects.CreateProject(
-                    template.Width, template.Height, FrameRateText.Parse(template.FrameRate)!.Value,
-                    template.SampleRate, projectName, location, beforeOpening: null, template.ChannelLayout);
-            if (project?.Uri is not { IsFile: true } uri)
-                throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Beutl could not create the project.");
-            return uri.LocalPath;
+                Project? project = template.IsUserTemplate
+                    ? await projects.CreateProjectFromTemplate(template.PackagePath!, projectName, location, beforeOpening: null)
+                    : await projects.CreateProject(
+                        template.Width, template.Height, FrameRateText.Parse(template.FrameRate)!.Value,
+                        template.SampleRate, projectName, location, beforeOpening: null, template.ChannelLayout);
+                if (project?.Uri is not { IsFile: true } uri)
+                    throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Beutl could not create the project.");
+                return uri.LocalPath;
+            }
+            finally
+            {
+                _projectCreation.Release();
+            }
         });
 
     private static RemoteProjectTemplate ToRemoteTemplate(ProjectTemplateItem template, bool isUserTemplate)
