@@ -71,17 +71,17 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
             [
                 new DescriptorBinding(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
                 new DescriptorBinding(1, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
-                new DescriptorBinding(2, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
-                new DescriptorBinding(3, DescriptorType.UniformBuffer, 1, ShaderStage.Fragment),
+                new DescriptorBinding(2, DescriptorType.UniformBuffer, 1, ShaderStage.Fragment),
+                new DescriptorBinding(3, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment),
             ],
             [
                 new DescriptorPoolSize(DescriptorType.CombinedImageSampler, 3),
                 new DescriptorPoolSize(DescriptorType.UniformBuffer, 1),
             ]);
-        _blurDescriptors.UpdateTexture(0, _occlusionTexture, _sampler);
-        _blurDescriptors.UpdateTexture(1, _positionTexture, _sampler);
-        _blurDescriptors.UpdateTexture(2, _normalMetallicTexture, _sampler);
-        _blurDescriptors.UpdateBuffer(3, _uniformBuffer);
+        _blurDescriptors.UpdateTexture(0, _positionTexture, _sampler);
+        _blurDescriptors.UpdateTexture(1, _normalMetallicTexture, _sampler);
+        _blurDescriptors.UpdateBuffer(2, _uniformBuffer);
+        _blurDescriptors.UpdateTexture(3, _occlusionTexture, _sampler);
     }
 
     protected override void OnResize(int width, int height)
@@ -199,7 +199,8 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
         }
         """;
 
-    private static string OcclusionFragmentShader(bool multisampled) => $$"""
+    // What both shaders read. Under MSAA a pixel is represented by its first covered sample.
+    private static string GBufferSource(bool multisampled) => $$"""
         #version 450
         #define MULTISAMPLED {{(multisampled ? 1 : 0)}}
 
@@ -252,6 +253,10 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
             return texelFetch(gNormalMetallic, pixel, 0);
         }
         #endif
+        """;
+
+    private static string OcclusionFragmentShader(bool multisampled) => $$"""
+        {{GBufferSource(multisampled)}}
 
         void main() {
             ivec2 pixel = ivec2(gl_FragCoord.xy);
@@ -320,6 +325,9 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
                 int occluderSample;
                 vec4 occluder = readPosition(samplePixel, occluderSample);
                 if (occluder.a < 0.5) continue;
+                // A pixel covers a stretch of a surface seen at a grazing angle, so depth alone would let a flat
+                // surface occlude itself, the more the lower the resolution. Only what rises above it counts.
+                if (dot(occluder.rgb - p, N) <= bias) continue;
 
                 float sampleDepth = -sampleView.z;
                 float occluderDepth = -(ao.view * vec4(occluder.rgb, 1.0)).z;
@@ -335,59 +343,9 @@ internal sealed class AmbientOcclusionPass : GraphicsNode3D
         """;
 
     private static string BlurFragmentShader(bool multisampled) => $$"""
-        #version 450
-        #define MULTISAMPLED {{(multisampled ? 1 : 0)}}
+        {{GBufferSource(multisampled)}}
 
-        #if MULTISAMPLED
-        #define GBUFFER_SAMPLER sampler2DMS
-        #define TEXTURE_SIZE_2D(tex) textureSize(tex)
-        #else
-        #define GBUFFER_SAMPLER sampler2D
-        #define TEXTURE_SIZE_2D(tex) textureSize(tex, 0)
-        #endif
-
-        layout(binding = 0) uniform sampler2D occlusionTexture;
-        layout(binding = 1) uniform GBUFFER_SAMPLER gPosition;
-        layout(binding = 2) uniform GBUFFER_SAMPLER gNormalMetallic;
-        layout(binding = 3) uniform AmbientOcclusionUBO {
-            mat4 view;
-            mat4 projection;
-            float radius;
-            float _pad1;
-            float _pad2;
-            float _pad3;
-        } ao;
-
-        layout(location = 0) out vec4 outColor;
-
-        #if MULTISAMPLED
-        int findCoveredSample(ivec2 pixel) {
-            int count = textureSamples(gPosition);
-            if (texelFetch(gPosition, pixel, 0).a >= 0.5) return 0;
-            for (int i = 1; i < count; i++) {
-                if (texelFetch(gPosition, pixel, i).a >= 0.5) return i;
-            }
-            return -1;
-        }
-
-        vec4 readPosition(ivec2 pixel, out int sampleIndex) {
-            sampleIndex = findCoveredSample(pixel);
-            return sampleIndex < 0 ? vec4(0.0) : texelFetch(gPosition, pixel, sampleIndex);
-        }
-
-        vec4 readNormal(ivec2 pixel, int sampleIndex) {
-            return sampleIndex < 0 ? vec4(0.0) : texelFetch(gNormalMetallic, pixel, sampleIndex);
-        }
-        #else
-        vec4 readPosition(ivec2 pixel, out int sampleIndex) {
-            sampleIndex = 0;
-            return texelFetch(gPosition, pixel, 0);
-        }
-
-        vec4 readNormal(ivec2 pixel, int sampleIndex) {
-            return texelFetch(gNormalMetallic, pixel, 0);
-        }
-        #endif
+        layout(binding = 3) uniform sampler2D occlusionTexture;
 
         void main() {
             ivec2 pixel = ivec2(gl_FragCoord.xy);

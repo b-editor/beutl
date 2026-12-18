@@ -159,6 +159,40 @@ public sealed class AmbientOcclusionTests
         });
     }
 
+    // A preview renders small, and then one pixel spans more of a floor seen at a grazing angle than the radius.
+    [TestCase(128, 72, 1)]
+    [TestCase(128, 72, 4)]
+    [TestCase(640, 360, 1)]
+    public void GrazingFloor_StaysCleanAtAnyResolution(int width, int height, int sampleCount)
+    {
+        IGraphicsContext context = GpuTestEnvironment.EnsureAvailable();
+        GpuTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            PerspectiveCamera camera = CreatePerspectiveCamera(new Vector3(0f, -130f, -950f), Vector3.Zero, 45f);
+            using var scene = CreateFlatFloorScene(context, Vector3.Zero, camera, width, height, sampleCount);
+            Frame off = scene.Render(0f);
+            Frame on = scene.Render(1f);
+
+            float minRatio = float.MaxValue;
+            int floorPixels = 0;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float offLuma = Luma(off.At(x, y));
+                    if (offLuma < 0.9f)
+                        continue;
+                    floorPixels++;
+                    minRatio = MathF.Min(minRatio, Luma(on.At(x, y)) / offLuma);
+                }
+            }
+
+            TestContext.Out.WriteLine($"grazing {width}x{height} at {sampleCount}x: {floorPixels} px, min ratio={minRatio:F4}");
+            Assert.That(floorPixels, Is.GreaterThan(width * height / 4));
+            Assert.That(minRatio, Is.GreaterThanOrEqualTo(0.97f), "A flat floor must not occlude itself.");
+        });
+    }
+
     [Test]
     public void RangeCheck_ObjectFarInFrontDoesNotDarkenWall()
     {
@@ -550,7 +584,13 @@ public sealed class AmbientOcclusionTests
             surfaceDensity: surfaceDensity, skybox: skybox);
     }
 
-    private static GpuScene CreateFlatFloorScene(IGraphicsContext context, Vector3 offset)
+    private static GpuScene CreateFlatFloorScene(
+        IGraphicsContext context,
+        Vector3 offset,
+        PerspectiveCamera? camera = null,
+        int width = ContactWidth,
+        int height = ContactHeight,
+        int sampleCount = 1)
     {
         var floor = new Cube3D
         {
@@ -560,11 +600,11 @@ public sealed class AmbientOcclusionTests
             Position = { Value = new Vector3(0f, 10f, 0f) + offset },
             Material = { Value = WhiteMaterial() },
         };
-        PerspectiveCamera camera = CreatePerspectiveCamera(
+        camera ??= CreatePerspectiveCamera(
             new Vector3(0f, -450f, -700f) + offset,
             new Vector3(0f, 0f, 0f) + offset,
             45f);
-        return new GpuScene(context, ContactWidth, ContactHeight, 1, camera, [floor]);
+        return new GpuScene(context, width, height, sampleCount, camera, [floor]);
     }
 
     private static GpuScene CreateRangeScene(IGraphicsContext context)
