@@ -133,13 +133,31 @@ public sealed partial class Model3D : Group3D
         foreach (MeshObject3D child in unmatched)
         {
             int index = Origin(child);
-            if (index < matches.Length && (byOrder || SourceNode(child) == null))
+            if (!byOrder && SourceNode(child) != null)
+            {
+                // A node with another name is the same one when it kept its shape. Another shape would not fit into
+                // the place of this child.
+                index = Enumerable.Range(0, matches.Length).Prepend(index)
+                    .FirstOrDefault(i => i < matches.Length && matches[i] == null && HasShape(child, source, i), matches.Length);
+            }
+
+            if (index < matches.Length)
                 matches[index] ??= child;
         }
 
         return matches;
 
         static string? SourceNode(MeshObject3D child) => ((ModelMesh)child.Mesh.Value!).SourceNode;
+
+        static bool HasShape(MeshObject3D child, ModelSource source, int index)
+        {
+            var mesh = (ModelMesh)child.Mesh.Value!;
+            MeshData data = source.GetLocalMeshData(index);
+            if (data.Vertices.Length != mesh.Vertices.Value.Length) return false;
+            if (!mesh.IsLocal) data = source.GetMeshData(index);
+            return data.Vertices.Select(vertex => vertex.Position)
+                .SequenceEqual(mesh.Vertices.Value.Select(vertex => vertex.Position));
+        }
     }
 
     internal Action CaptureGeometryRollback()

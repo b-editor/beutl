@@ -468,6 +468,38 @@ public sealed class ModelNodeImportTests
             => ((ModelMesh)((MeshObject3D)obj).Mesh.Value!).Vertices.Value.Max(vertex => vertex.Position.X);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Relink_keeps_the_edits_of_a_renamed_part_only_when_its_shape_stayed(bool otherShape)
+    {
+        GltfMeshDef first = MeshDef("FirstMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]));
+        GltfMeshDef second = MeshDef("SecondMesh", Primitive([0, 0, 0, 5, 0, 0, 0, 0.1f, 0.7f]));
+        GltfMeshDef third = MeshDef("ThirdMesh", Primitive([0, 0, 0, 9, 0, 0, 0, 9, 0]));
+        string path = Path.Combine(_root, "names.gltf");
+        WriteGltf(path, [first, second],
+            [NodeJson("A", mesh: 0), NodeJson("B", mesh: 1, translation: [20, 0, 0])], [0, 1]);
+        string renamed = Path.Combine(_root, "renamed.gltf");
+        WriteGltf(renamed, [first, otherShape ? third : second],
+            [NodeJson("A", mesh: 0), NodeJson("C", mesh: 1, translation: [20, 0, 0])], [0, 1]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+        model.Children[1].Name.Value = "Edited";
+        Guid id = model.Children[1].Id.Value;
+        var saved = new Uri(Path.Combine(_root, "names.json"));
+        CoreSerializer.StoreToUri(model, saved);
+        model = CoreSerializer.RestoreFromUri<Model3D>(saved);
+
+        var loaded = new ModelSource();
+        loaded.ReadFrom(new Uri(renamed));
+        model.Source.Value!.RelinkFrom(loaded);
+        model.SynchronizeSourceGeometry();
+
+        Assert.That(model.Children, Has.Count.EqualTo(2));
+        Assert.That(model.Children[1].Id.Value == id, Is.EqualTo(!otherShape));
+        Assert.That(model.Children[1].Name.Value, Is.EqualTo(otherShape ? "ThirdMesh" : "Edited"));
+    }
+
     [Test]
     public void A_tiny_scale_is_not_rounded_away()
     {
