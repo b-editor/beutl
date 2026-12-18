@@ -1,7 +1,7 @@
 ﻿using System.Text.Json;
 using Beutl.Agents;
-using Beutl.Editor.Services;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Services;
 using Beutl.Editor.Services.AI;
 using Beutl.RemoteControl;
 using SkiaSharp;
