@@ -307,6 +307,10 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         return Math.Round(beat * subdivisions, MidpointRounding.AwayFromZero) / subdivisions;
     }
 
+    internal Dictionary<Element, MediaTime> CaptureFollowerStarts()
+        => _markerFollowers.Concat(_beatFollowers).ToDictionary<Element, Element, MediaTime>(
+            element => element, element => element.Start.Value, ReferenceEqualityComparer.Instance);
+
     internal void UpdateElementFollowTarget(Element element)
     {
         if (element.FollowMarker.Value is not null)
