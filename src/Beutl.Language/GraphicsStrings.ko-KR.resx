@@ -1487,6 +1487,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>주변광 강도</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>앰비언트 오클루전</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>표면이 만나는 곳의 주변광을 어둡게 합니다. 0이면 꺼집니다.</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>앰비언트 오클루전 반경</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>표면이 주변을 어둡게 만드는 거리(씬 단위).</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>배경 색상</value>
   </data>

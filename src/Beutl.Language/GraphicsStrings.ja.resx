@@ -1483,6 +1483,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>環境光強度</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>環境遮蔽</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>面が接する部分の環境光を暗くします。0 でオフになります。</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>環境遮蔽の半径</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>面が周囲を暗くする距離（シーンの単位）。</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>背景色</value>
   </data>

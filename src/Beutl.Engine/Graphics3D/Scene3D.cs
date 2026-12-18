@@ -74,6 +74,22 @@ public partial class Scene3D : Drawable, IFlowInputOperator
     public IExpressionProperty<float> AmbientIntensity { get; } = Property.CreateAnimatable(0.2f);
 
     /// <summary>
+    /// Gets the strength of screen-space ambient occlusion.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.Scene3D_AmbientOcclusion),
+        Description = nameof(GraphicsStrings.Scene3D_AmbientOcclusion_Description), ResourceType = typeof(GraphicsStrings))]
+    [Range(0f, 2f), NumberStep(0.1, 0.01)]
+    public IExpressionProperty<float> AmbientOcclusion { get; } = Property.CreateAnimatable(0f);
+
+    /// <summary>
+    /// Gets the distance over which surfaces occlude their neighbors.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.Scene3D_AmbientOcclusionRadius),
+        Description = nameof(GraphicsStrings.Scene3D_AmbientOcclusionRadius_Description), ResourceType = typeof(GraphicsStrings))]
+    [Range(0.01f, float.MaxValue), NumberStep(10, 1)]
+    public IExpressionProperty<float> AmbientOcclusionRadius { get; } = Property.CreateAnimatable(50f);
+
+    /// <summary>
     /// Gets the width of the 3D render target.
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.Scene3D_RenderWidth), ResourceType = typeof(GraphicsStrings))]

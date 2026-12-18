@@ -28,9 +28,11 @@ public sealed class LightingPass : GraphicsNode3D
     private ITextureArray? _dummyShadowArray;
     private ITextureCubeArray? _dummyShadowCubeArray;
     private ITexture2D? _dummySkybox;
+    private ITexture2D? _dummyAmbientOcclusion;
     private ITextureCubeArray? _dummyEnvironmentPrefiltered;
     private ITextureCube? _dummyEnvironmentIrradiance;
     private ITexture2D? _boundSkybox;
+    private ITexture2D? _boundAmbientOcclusion;
     private ITextureCubeArray? _boundEnvironmentPrefiltered;
     private ITextureCube? _boundEnvironmentIrradiance;
 
@@ -76,9 +78,11 @@ public sealed class LightingPass : GraphicsNode3D
         _dummyShadowArray?.Dispose();
         _dummyShadowCubeArray?.Dispose();
         _dummySkybox?.Dispose();
+        _dummyAmbientOcclusion?.Dispose();
         _dummyEnvironmentPrefiltered?.Dispose();
         _dummyEnvironmentIrradiance?.Dispose();
         _boundSkybox = null;
+        _boundAmbientOcclusion = null;
         _boundEnvironmentPrefiltered = null;
         _boundEnvironmentIrradiance = null;
 
@@ -127,6 +131,9 @@ public sealed class LightingPass : GraphicsNode3D
         // The descriptor is always bound. The shader only reads the image when a skybox was rendered.
         _dummySkybox = Context.CreateTexture2D(1, 1, TextureFormat.BGRA8Unorm);
         _dummySkybox.PrepareForSampling();
+        // The descriptor is always bound. The shader only reads the image when ambient occlusion is on.
+        _dummyAmbientOcclusion = Context.CreateTexture2D(1, 1, TextureFormat.R8Unorm);
+        _dummyAmbientOcclusion.PrepareForSampling();
         // The environment descriptors are always bound; the shader skips them unless skyboxFlags has bit 2.
         _dummyEnvironmentPrefiltered = Context.CreateTextureCubeArray(
             1, EnvironmentLightingPass.RoughnessLevels, TextureFormat.RGBA16Float);
@@ -141,7 +148,7 @@ public sealed class LightingPass : GraphicsNode3D
         var vertexSpirv = ShaderCompiler.CompileToSpirv(LightingVertexShader, ShaderStage.Vertex);
         var fragmentSpirv = ShaderCompiler.CompileToSpirv(LightingFragmentShader(_depthTexture.SampleCount > 1), ShaderStage.Fragment);
 
-        // Descriptor bindings: 4 G-Buffer samplers, 3 uniform buffers and 5 lighting textures
+        // Descriptor bindings: 4 G-Buffer samplers, 3 uniform buffers and 6 lighting textures
         var descriptorBindings = new DescriptorBinding[]
         {
             new(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment), // Position
@@ -155,7 +162,8 @@ public sealed class LightingPass : GraphicsNode3D
             new(8, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment), // Shadow cube map array
             new(9, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment), // Skybox
             new(10, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment), // Environment prefiltered cube array
-            new(11, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)  // Environment irradiance cube
+            new(11, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment), // Environment irradiance cube
+            new(12, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)  // Ambient occlusion
         };
 
         // Use fullscreen pipeline (no vertex input, no depth test)
@@ -169,7 +177,7 @@ public sealed class LightingPass : GraphicsNode3D
 
         var poolSizes = new DescriptorPoolSize[]
         {
-            new(DescriptorType.CombinedImageSampler, 9),  // 4 G-Buffer + 2 shadow + skybox + 2 environment
+            new(DescriptorType.CombinedImageSampler, 10), // 4 G-Buffer + 2 shadow + skybox + 2 environment + AO
             new(DescriptorType.UniformBuffer, 3)          // Camera + Lights + Shadow
         };
 
@@ -183,6 +191,7 @@ public sealed class LightingPass : GraphicsNode3D
         _descriptorSet.UpdateTexture(9, _dummySkybox, _gBufferSampler);
         _descriptorSet.UpdateTextureCubeArray(10, _dummyEnvironmentPrefiltered, _environmentSampler);
         _descriptorSet.UpdateTextureCube(11, _dummyEnvironmentIrradiance, _environmentSampler);
+        _descriptorSet.UpdateTexture(12, _dummyAmbientOcclusion, _gBufferSampler);
     }
 
     /// <summary>
@@ -239,7 +248,8 @@ public sealed class LightingPass : GraphicsNode3D
         float ambientIntensity,
         ShadowUBO? shadowData = null)
         => Execute(camera, lightDataList, backgroundColor, ambientColor, ambientIntensity, shadowData,
-            skybox: null, environmentPrefiltered: null, environmentIrradiance: null, environmentIntensity: 0f);
+            skybox: null, environmentPrefiltered: null, environmentIrradiance: null, environmentIntensity: 0f,
+            ambientOcclusion: null, ambientOcclusionStrength: 0f);
 
     internal void Execute(
         Camera.Camera3D.Resource camera,
@@ -251,7 +261,9 @@ public sealed class LightingPass : GraphicsNode3D
         ITexture2D? skybox,
         ITextureCubeArray? environmentPrefiltered,
         ITextureCube? environmentIrradiance,
-        float environmentIntensity)
+        float environmentIntensity,
+        ITexture2D? ambientOcclusion = null,
+        float ambientOcclusionStrength = 0f)
     {
         if (Framebuffer == null || RenderPass == null || _pipeline == null || _descriptorSet == null)
             return;
@@ -276,6 +288,13 @@ public sealed class LightingPass : GraphicsNode3D
             _boundEnvironmentIrradiance = environmentIrradiance;
         }
 
+        if (!ReferenceEquals(ambientOcclusion, _boundAmbientOcclusion))
+        {
+            _descriptorSet.UpdateTexture(12,
+                ambientOcclusion ?? _dummyAmbientOcclusion!, _gBufferSampler!);
+            _boundAmbientOcclusion = ambientOcclusion;
+        }
+
         bool hasEnvironment = environmentPrefiltered is not null && environmentIrradiance is not null;
         var ubo = new LightingPassUBO
         {
@@ -284,6 +303,8 @@ public sealed class LightingPass : GraphicsNode3D
             AmbientColor = ambientColor.ToLinearPremultiplied().AsVector3() * ambientIntensity,
             BackgroundColor = backgroundColor.ToLinearPremultiplied(),
             SkyboxFlags = (skybox is null ? 0 : 1) | (hasEnvironment ? 2 : 0),
+            AmbientOcclusionStrength = ambientOcclusion is not null && float.IsFinite(ambientOcclusionStrength)
+                && ambientOcclusionStrength > 0f ? ambientOcclusionStrength : 0f,
         };
         _cameraUniformBuffer!.Upload(new ReadOnlySpan<LightingPassUBO>(ref ubo));
 
@@ -311,7 +332,7 @@ public sealed class LightingPass : GraphicsNode3D
     {
         DisposeResources([_descriptorSet, _pipeline, _lightsBuffer, _cameraUniformBuffer, _shadowBuffer,
             _gBufferSampler, _shadowSampler, _environmentSampler, _dummyShadowArray, _dummyShadowCubeArray,
-            _dummySkybox, _dummyEnvironmentPrefiltered, _dummyEnvironmentIrradiance,
+            _dummySkybox, _dummyAmbientOcclusion, _dummyEnvironmentPrefiltered, _dummyEnvironmentIrradiance,
             Framebuffer, RenderPass, OutputTexture]);
     }
 
@@ -417,6 +438,10 @@ public sealed class LightingPass : GraphicsNode3D
             vec3 ambientColor;
             int skyboxFlags;
             vec4 backgroundColor;
+            float ambientOcclusionStrength;
+            float _pad1;
+            float _pad2;
+            float _pad3;
         } camera;
 
         layout(binding = 5) uniform LightsUBO {
@@ -440,6 +465,7 @@ public sealed class LightingPass : GraphicsNode3D
         layout(binding = 9) uniform sampler2D skyBackground;
         layout(binding = 10) uniform samplerCubeArray environmentPrefiltered;
         layout(binding = 11) uniform samplerCube environmentIrradiance;
+        layout(binding = 12) uniform sampler2D ambientOcclusion;
 
         layout(location = 0) out vec4 outColor;
 
@@ -654,14 +680,14 @@ public sealed class LightingPass : GraphicsNode3D
             return (kD * albedo / PI + specular) * radiance * NdotL * shadowFactor;
         }
 
-        vec4 shade(vec4 positionSample, vec4 normalMetallicSample, vec4 albedoRoughnessSample, vec4 emissionAOSample) {
+        vec4 shade(vec4 positionSample, vec4 normalMetallicSample, vec4 albedoRoughnessSample, vec4 emissionAOSample, float screenAO) {
             vec3 worldPos = positionSample.rgb;
             vec3 N = normalize(normalMetallicSample.rgb * 2.0 - 1.0);
             float metallic = normalMetallicSample.a;
             vec3 albedo = albedoRoughnessSample.rgb;
             float roughness = max(albedoRoughnessSample.a, 0.04);
             vec3 emission = emissionAOSample.rgb;
-            float ao = emissionAOSample.a;
+            float ao = emissionAOSample.a * screenAO;
 
             vec3 V = normalize(camera.cameraPosition - worldPos);
 
@@ -704,9 +730,9 @@ public sealed class LightingPass : GraphicsNode3D
         }
 
         #if MULTISAMPLED
-        vec4 shadeSample(ivec2 pixel, int sampleIndex, vec4 position, vec4 normalMetallic) {
+        vec4 shadeSample(ivec2 pixel, int sampleIndex, vec4 position, vec4 normalMetallic, float screenAO) {
             return shade(position, normalMetallic,
-                texelFetch(gAlbedoRoughness, pixel, sampleIndex), texelFetch(gEmissionAO, pixel, sampleIndex));
+                texelFetch(gAlbedoRoughness, pixel, sampleIndex), texelFetch(gEmissionAO, pixel, sampleIndex), screenAO);
         }
         #endif
 
@@ -722,6 +748,10 @@ public sealed class LightingPass : GraphicsNode3D
         }
 
         void main() {
+            float screenAO = 1.0;
+            if (camera.ambientOcclusionStrength > 0.0) {
+                screenAO = pow(texelFetch(ambientOcclusion, ivec2(gl_FragCoord.xy), 0).r, camera.ambientOcclusionStrength);
+            }
         #if MULTISAMPLED
             ivec2 pixel = ivec2(gl_FragCoord.xy);
             int count = textureSamples(gPosition);
@@ -743,7 +773,7 @@ public sealed class LightingPass : GraphicsNode3D
             }
             if (sampleIndex == count) {
                 if (firstCovered) {
-                    outColor = shade(firstPosition, firstNormal, firstAlbedoRoughness, firstEmissionAO);
+                    outColor = shade(firstPosition, firstNormal, firstAlbedoRoughness, firstEmissionAO, screenAO);
                 } else {
                     writeBackground();
                 }
@@ -755,7 +785,7 @@ public sealed class LightingPass : GraphicsNode3D
             for (int i = 0; i < count; i++) {
                 vec4 position = texelFetch(gPosition, pixel, i);
                 if (position.a >= 0.5) {
-                    sum += shadeSample(pixel, i, position, texelFetch(gNormalMetallic, pixel, i));
+                    sum += shadeSample(pixel, i, position, texelFetch(gNormalMetallic, pixel, i), screenAO);
                     covered++;
                 }
             }
@@ -772,7 +802,7 @@ public sealed class LightingPass : GraphicsNode3D
                 return;
             }
             outColor = shade(position, texture(gNormalMetallic, fragTexCoord),
-                texture(gAlbedoRoughness, fragTexCoord), texture(gEmissionAO, fragTexCoord));
+                texture(gAlbedoRoughness, fragTexCoord), texture(gEmissionAO, fragTexCoord), screenAO);
         #endif
         }
         """;
@@ -785,6 +815,10 @@ public sealed class LightingPass : GraphicsNode3D
         public Vector3 AmbientColor;
         public int SkyboxFlags;
         public Vector4 BackgroundColor;
+        public float AmbientOcclusionStrength;
+        private float _pad1;
+        private float _pad2;
+        private float _pad3;
     }
 
     [StructLayout(LayoutKind.Sequential)]

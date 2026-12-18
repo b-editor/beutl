@@ -1488,6 +1488,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>Ambient Intensity</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>Ambient Occlusion</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>Darkens ambient light where surfaces meet. 0 turns it off.</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>Ambient Occlusion Radius</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>How far a surface darkens its neighbors, in the scene's units.</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>Background Color</value>
   </data>

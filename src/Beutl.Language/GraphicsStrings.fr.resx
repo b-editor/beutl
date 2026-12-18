@@ -1487,6 +1487,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>Intensité ambiante</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>Occlusion ambiante</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>Assombrit la lumière ambiante là où les surfaces se rencontrent. 0 la désactive.</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>Rayon d'occlusion ambiante</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>Jusqu'où une surface assombrit ses voisines, dans les unités de la scène.</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>Couleur d'arrière-plan</value>
   </data>

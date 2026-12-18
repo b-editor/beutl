@@ -1487,6 +1487,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>Intensidade ambiente</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>Oclusão de ambiente</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>Escurece a luz ambiente onde as superfícies se encontram. 0 desativa.</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>Raio de oclusão de ambiente</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>Até onde uma superfície escurece as vizinhas, nas unidades da cena.</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>Cor de fundo</value>
   </data>

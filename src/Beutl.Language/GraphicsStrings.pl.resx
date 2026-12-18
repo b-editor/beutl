@@ -1487,6 +1487,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>Natężenie otoczenia</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>Okluzja otoczenia</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>Przyciemnia światło otoczenia tam, gdzie spotykają się powierzchnie. 0 wyłącza efekt.</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>Promień okluzji otoczenia</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>Jak daleko powierzchnia przyciemnia sąsiednie, w jednostkach sceny.</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>Kolor tła</value>
   </data>

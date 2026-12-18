@@ -1487,6 +1487,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>Ortam yoğunluğu</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>Ortam tıkanıklığı (ambient occlusion)</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>Yüzeylerin birleştiği yerlerde ortam ışığını karartır. 0 kapatır.</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>Ortam tıkanıklığı yarıçapı</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>Bir yüzeyin komşularını sahne birimleri cinsinden ne kadar karartacağı.</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>Arka plan rengi</value>
   </data>

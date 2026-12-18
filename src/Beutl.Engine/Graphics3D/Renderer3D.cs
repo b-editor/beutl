@@ -55,6 +55,7 @@ internal sealed class Renderer3D : IRenderer3D
     internal bool HasSkyboxTarget => _viewport?.HasSkyboxTarget == true;
     internal int ShadowMap2DSize => _shadowManager?.ShadowMapSize2D ?? 0;
     internal int ShadowCubeFaceSize => _shadowManager?.CubeFaceSize ?? 0;
+    internal bool HasAmbientOcclusionTarget => _viewport?.HasAmbientOcclusionTarget == true;
     internal bool HasEnvironmentTarget => _viewport?.HasEnvironmentTarget == true;
     internal int EnvironmentCaptureCount => _viewport?.EnvironmentCaptureCount ?? 0;
     internal int DrawnPartCount => _viewport?.Geometry.DrawnPartCount ?? 0;
@@ -64,6 +65,12 @@ internal sealed class Renderer3D : IRenderer3D
     /// Device px per logical unit. Hit-test entry points multiply logical coordinates by this.
     /// </summary>
     public float SurfaceDensity { get; set; } = 1f;
+
+    internal float AmbientOcclusion { get; set; }
+    internal float AmbientOcclusionRadius { get; set; } = 50f;
+
+    internal static bool IsAmbientOcclusionEnabled(float strength, float radius)
+        => float.IsFinite(strength) && strength > 0f && float.IsFinite(radius) && radius > 0f;
 
     /// <summary>
     /// Finds the first required attachment that exceeds a reported device limit, in allocation order.
@@ -140,6 +147,12 @@ internal sealed class Renderer3D : IRenderer3D
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _viewport?.EnsureSkyboxTarget();
+    }
+
+    internal void EnsureAmbientOcclusionTarget()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _viewport?.EnsureAmbientOcclusionTarget();
     }
 
     /// <summary>
@@ -394,6 +407,14 @@ internal sealed class Renderer3D : IRenderer3D
         viewport.Geometry.Execute(compositionContext, camera, opaqueObjects, aspectRatio, lightDataList, ambientColor, ambientIntensity, SurfaceDensity);
         viewport.Geometry.PrepareForSampling();
 
+        bool ambientOcclusionEnabled = IsAmbientOcclusionEnabled(AmbientOcclusion, AmbientOcclusionRadius);
+        if (ambientOcclusionEnabled)
+        {
+            viewport.EnsureAmbientOcclusionTarget();
+            viewport.AmbientOcclusion!.Execute(camera, aspectRatio, AmbientOcclusionRadius);
+            viewport.AmbientOcclusion.PrepareForSampling();
+        }
+
         ITexture2D? skyBackground = skybox is { IsEnabled: true, ShowBackground: true, Opacity: > 0 }
             ? viewport.RenderSkybox(camera, skybox, SurfaceDensity)
             : null;
@@ -405,7 +426,9 @@ internal sealed class Renderer3D : IRenderer3D
         viewport.Lighting.BindShadowMaps(_shadowManager);
         viewport.Lighting.Execute(camera, lightDataList, backgroundColor, ambientColor, ambientIntensity, shadowUbo,
             skyBackground, environment?.Prefiltered, environment?.Irradiance,
-            MathF.Max(skybox?.LightingIntensity ?? 0f, 0f));
+            MathF.Max(skybox?.LightingIntensity ?? 0f, 0f),
+            ambientOcclusionEnabled ? viewport.AmbientOcclusion!.OutputTexture : null,
+            ambientOcclusionEnabled ? AmbientOcclusion : 0f);
 
         if (transparentObjects.Count > 0)
         {
@@ -1124,6 +1147,7 @@ internal sealed class Renderer3D : IRenderer3D
     {
         private SkyboxPass? _skybox;
         private EnvironmentLightingPass? _environment;
+        private AmbientOcclusionPass? _ambientOcclusion;
 
         public GeometryPass Geometry { get; private set; } = null!;
         public LightingPass Lighting { get; private set; } = null!;
@@ -1226,8 +1250,30 @@ internal sealed class Renderer3D : IRenderer3D
             => GizmoOutput ??= context.CreateTexture2D(Output.Width, Output.Height, TextureFormat.RGBA16Float);
 
         public bool HasSkyboxTarget => _skybox != null;
+        public bool HasAmbientOcclusionTarget => _ambientOcclusion != null;
+        public AmbientOcclusionPass? AmbientOcclusion => _ambientOcclusion;
         public bool HasEnvironmentTarget => _environment != null;
         public int EnvironmentCaptureCount => _environment?.CaptureCount ?? 0;
+
+        public void EnsureAmbientOcclusionTarget()
+        {
+            if (_ambientOcclusion != null)
+                return;
+
+            var pass = new AmbientOcclusionPass(
+                context, compiler, Geometry.PositionTexture!, Geometry.NormalMetallicTexture!);
+            try
+            {
+                pass.Initialize(Output.Width, Output.Height);
+            }
+            catch
+            {
+                pass.Dispose();
+                throw;
+            }
+
+            _ambientOcclusion = pass;
+        }
 
         public void EnsureSkyboxTarget()
         {
@@ -1286,7 +1332,8 @@ internal sealed class Renderer3D : IRenderer3D
 
         public void Dispose()
         {
-            RenderNode3D.DisposeResources([Flip, DepthResolve, DepthExport, Gizmo, Transparent, Lighting, _environment, _skybox, Geometry, GizmoOutput, Output]);
+            RenderNode3D.DisposeResources([Flip, DepthResolve, DepthExport, Gizmo, Transparent, Lighting,
+                _environment, _skybox, _ambientOcclusion, Geometry, GizmoOutput, Output]);
         }
     }
 }
