@@ -650,6 +650,33 @@
   <data name="CSharpScriptEffect" xml:space="preserve">
     <value>C# 脚本</value>
   </data>
+  <data name="CSharpScriptDrawable" xml:space="preserve">
+    <value>C# 脚本绘制</value>
+  </data>
+  <data name="ScriptParameters" xml:space="preserve">
+    <value>参数</value>
+  </data>
+  <data name="ScriptParameterValue" xml:space="preserve">
+    <value>值</value>
+  </data>
+  <data name="NumberScriptParameter" xml:space="preserve">
+    <value>数值</value>
+  </data>
+  <data name="ColorScriptParameter" xml:space="preserve">
+    <value>颜色</value>
+  </data>
+  <data name="PointScriptParameter" xml:space="preserve">
+    <value>点</value>
+  </data>
+  <data name="BooleanScriptParameter" xml:space="preserve">
+    <value>布尔值</value>
+  </data>
+  <data name="TextScriptParameter" xml:space="preserve">
+    <value>文本</value>
+  </data>
+  <data name="ImageScriptParameter" xml:space="preserve">
+    <value>图像</value>
+  </data>
   <data name="Gamma" xml:space="preserve">
     <value>伽马</value>
   </data>
@@ -2857,6 +2884,9 @@
   </data>
   <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
     <value>运行 C# 脚本来应用自定义效果（C# 脚本、脚本效果 / C# scripting, scripted effect）。</value>
+  </data>
+  <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
+    <value>使用 C# 脚本和可编辑的参数绘制形状、文本和图像（程序化图形、画布 / procedural graphics, canvas）。</value>
   </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>使用 SkSL 编写的 Skia 着色器处理图像（Skia 着色器、自定义着色器 / Skia shader, custom shader）。</value>

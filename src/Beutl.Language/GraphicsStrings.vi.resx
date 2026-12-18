@@ -650,6 +650,33 @@
   <data name="CSharpScriptEffect" xml:space="preserve">
     <value>Script C#</value>
   </data>
+  <data name="CSharpScriptDrawable" xml:space="preserve">
+    <value>Vẽ bằng script C#</value>
+  </data>
+  <data name="ScriptParameters" xml:space="preserve">
+    <value>Tham số</value>
+  </data>
+  <data name="ScriptParameterValue" xml:space="preserve">
+    <value>Giá trị</value>
+  </data>
+  <data name="NumberScriptParameter" xml:space="preserve">
+    <value>Số</value>
+  </data>
+  <data name="ColorScriptParameter" xml:space="preserve">
+    <value>Màu</value>
+  </data>
+  <data name="PointScriptParameter" xml:space="preserve">
+    <value>Điểm</value>
+  </data>
+  <data name="BooleanScriptParameter" xml:space="preserve">
+    <value>Boolean</value>
+  </data>
+  <data name="TextScriptParameter" xml:space="preserve">
+    <value>Văn bản</value>
+  </data>
+  <data name="ImageScriptParameter" xml:space="preserve">
+    <value>Hình ảnh</value>
+  </data>
   <data name="Gamma" xml:space="preserve">
     <value>Gamma</value>
   </data>
@@ -2857,6 +2884,9 @@
   </data>
   <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Chạy một script C# để áp dụng hiệu ứng tùy chỉnh (C# scripting, scripted effect).</value>
+  </data>
+  <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
+    <value>Vẽ hình, văn bản và hình ảnh bằng script C# với các tham số có thể chỉnh sửa (procedural graphics, canvas).</value>
   </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Xử lý ảnh bằng shader Skia tùy chỉnh viết bằng SkSL (Skia shader, custom shader).</value>
