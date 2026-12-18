@@ -386,6 +386,46 @@ DataChannel, or through encrypted temporary storage on Beutl Web when it runs on
   local file or Web object is cleaned up when the session ends. `downloadBegin` only serves files the desktop offers
   (for example a finished export).
 
+### Project materials (`projects.materials`)
+
+Importing a file the phone uploaded as a project material (#48). A desktop that offers the `files` capability
+stores each upload under the remote-control files directory and returns `RemoteFileReceived`; these methods need
+`projects.materials` in addition to `projects`.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `materials/import` | client → host | `RemoteImportMaterialParams` | `RemoteMaterial` |
+
+- **Import:** `materials/import` copies the received file named by `fileId` (the ID from `files/uploadFinish`) into
+  the project's `resources/materials` folder, using a unique file name when one exists. It returns the material's ID
+  (its file name), display name, media type, full host path and whether it is an image.
+- **Attaching to a message:** a material's `path`, `name` and `mediaType` can be passed in
+  `RemoteThreadSendParams.files` to `threads/send` (at most four). The file must be inside the project and exist on
+  the host. This optional field needs the `threads.files` capability; older desktops reject file attachments while
+  text and frame attachments keep working.
+
+### Exports (`exports`)
+
+Starting an export from the phone and following its progress (#49). The exported file is then offered through
+`files/downloadBegin` with the export's `offerId`.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `exports/start` | client → host | `RemoteExportStartParams` | `RemoteExport` |
+| `exports/status` | client → host | `RemoteExportParams` | `RemoteExport` |
+| `exports/cancel` | client → host | `RemoteExportParams` | `RemoteExport` |
+| `exports/changed` | host → client notification | `RemoteExport` | |
+
+- **Starting:** `exports/start` exports the chosen scene of a loaded project (the opening scene when `scene` is
+  absent) through a registered headless encoder to a fresh file under `remote-control/exports`. The project must be
+  loaded (`-32017` otherwise).
+- **Progress:** `RemoteExport` reports `state` (`running`, `completed`, `failed` or `cancelled`), completed and total
+  frames, and when complete `fileName`, `mediaType` and `offerId`. The host sends `exports/changed` as the export
+  progresses and when it ends. `File`/frame totals are the export's own frame count; for an audio-only format they are
+  elapsed time units as reported by the exporter.
+- **Receiving:** after `completed`, call `files/downloadBegin` with `offerId`. The exported file is offered with
+  media type `video/mp4`; `exports/cancel` requests cancellation of a running export.
+
 ### Threads (`threads`)
 
 An agent thread as the desktop's Agent tab sees it, whoever started its turns. Events are `AgentTimelineEvent`s in
@@ -466,7 +506,9 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
   128 KiB message), and an optional marked rectangle in scene pixels from the frame's top-left. The desktop validates
   the JPEG, stores the image as a thread attachment, and includes the time and rectangle as its label and detail in the
   user message and agent context. This optional field needs the `threads.frame` capability; older desktops reject a
-  frame attachment, while text-only messages keep working with `threads.write`.
+  frame attachment, while text-only messages keep working with `threads.write`. An optional `files` array attaches up
+  to four project material files by their host paths (`RemoteThreadFileAttachment`); each must exist inside the
+  project. This needs the `threads.files` capability.
 - **Answers:** a permission request (`permissionRequested`) or a question (`userQuestionRequested`) can be answered on
   the desktop or by any phone; the first answer wins, and every side sees it resolved through its
   `permissionResolved` or `userQuestionResolved` event. The desktop's card shows the answer a phone gave. A later
