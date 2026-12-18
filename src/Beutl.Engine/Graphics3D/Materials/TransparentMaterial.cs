@@ -86,6 +86,9 @@ public sealed partial class TransparentMaterial : Material3D
 
         protected internal override bool IsDoubleSided => DoubleSided;
 
+        // Reflections stay visible at zero opacity, but not once the color is fully transparent.
+        protected internal override bool IsInvisible => Color.A == 0;
+
         public override void EnsurePipeline(RenderContext3D context)
         {
             int variant = CurrentVariant;

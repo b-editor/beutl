@@ -160,6 +160,28 @@ public class HitTester3DVisibilityTests
         });
     }
 
+    // Glass still reflects at zero opacity.
+    [TestCase(0, 0.5f, false)]
+    [TestCase(1, 0.5f, true)]
+    [TestCase(255, 0f, true)]
+    public void Glass_IsHitAndCastsAShadow_UnlessItsColorIsFullyTransparent(byte alpha, float opacity, bool expected)
+    {
+        using var camera = CreateCamera(farPlane: 10000);
+        var cube = new Cube3D();
+        cube.Material.Value = new Beutl.Graphics3D.Materials.TransparentMaterial
+        {
+            Color = { Value = new Color(alpha, 255, 255, 255) },
+            Opacity = { Value = opacity },
+        };
+        using var resource = (Object3D.Resource)cube.ToResource(CompositionContext.Default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(HitTester3D.HitTest(s_center, 1920, 1080, camera, [resource]) is not null, Is.EqualTo(expected));
+            Assert.That(resource.PartCastsVisibleShadow(0), Is.EqualTo(expected));
+        });
+    }
+
     // An opaque unlit mesh is drawn in the transparent pass but writes depth, so the earlier one stays visible.
     [Test]
     public void CoincidentOpaqueUnlitMeshes_TheEarlierOneTakesTheHit()
