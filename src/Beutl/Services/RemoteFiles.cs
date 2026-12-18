@@ -26,7 +26,9 @@ internal sealed class RemoteFiles : IDisposable
     private const long MaxReceivedBytes = 512L * 1024 * 1024;
     private const int MaxReceivedFolders = 256;
     private static readonly TimeSpan MinReceivedAge = TimeSpan.FromHours(1);
+    private static readonly TimeSpan IdleTransferTimeout = TimeSpan.FromMinutes(10);
     private const int MaxPendingTransfers = 16;
+    private const int MaxPendingTransfersPerSession = 8;
     private const long MaxPendingUploadBytes = 256L * 1024 * 1024;
     private readonly BeutlApiApplication _api;
     private readonly string _directory;
@@ -38,6 +40,7 @@ internal sealed class RemoteFiles : IDisposable
     private readonly Dictionary<string, Transfer> _transfers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AuthenticatedUser?> _pendingDeletes = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _cleanupStop = new();
+    private readonly SemaphoreSlim _deleteWake = new(0, int.MaxValue);
     private readonly HashSet<RemoteSession> _tracked = [];
     private Task _deleteTask = Task.CompletedTask;
     private bool _deletesRunning;
@@ -106,6 +109,7 @@ internal sealed class RemoteFiles : IDisposable
     private async Task<RemoteFileTransfer> BeginUploadAsync(RemoteSession session, RemoteFileUploadParams parameters,
         AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
     {
+        PruneIdleTransfers();
         ValidateFile(parameters.Name, parameters.MediaType, parameters.Size);
         bool direct = session.IsDirect;
         if (!direct)
@@ -121,6 +125,8 @@ internal sealed class RemoteFiles : IDisposable
             MediaType = parameters.MediaType,
             Size = parameters.Size,
             User = expectedUser,
+            LastActivity = DateTimeOffset.UtcNow,
+            TempPath = direct ? Path.Combine(_directory, $".upload-{id}") : null,
         };
         lock (_gate)
         {
@@ -129,6 +135,7 @@ internal sealed class RemoteFiles : IDisposable
                 .Where(item => item.IsUpload)
                 .Sum(item => item.Size);
             if (_transfers.Count >= MaxPendingTransfers
+                || _transfers.Values.Count(item => ReferenceEquals(item.Session, session)) >= MaxPendingTransfersPerSession
                 || pendingUploadBytes + parameters.Size > MaxPendingUploadBytes)
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                     "Too many file transfers are open. Finish or cancel one before starting another.");
@@ -139,8 +146,7 @@ internal sealed class RemoteFiles : IDisposable
             if (direct)
             {
                 Directory.CreateDirectory(_directory);
-                transfer.TempPath = Path.Combine(_directory, $".upload-{id}");
-                await File.WriteAllBytesAsync(transfer.TempPath, [], cancellationToken).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(transfer.TempPath!, [], cancellationToken).ConfigureAwait(false);
             }
             else
             {
@@ -154,6 +160,18 @@ internal sealed class RemoteFiles : IDisposable
             DeleteTemp(transfer.TempPath);
             if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
             throw;
+        }
+        bool retained;
+        lock (_gate)
+        {
+            retained = _transfers.ContainsKey(id) && !session.IsClosed;
+            if (!retained) _transfers.Remove(id);
+        }
+        if (!retained)
+        {
+            DeleteTemp(transfer.TempPath);
+            if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
+            throw new RemoteSessionClosedException("The session ended.");
         }
         TrackSession(session);
         return Describe(transfer);
@@ -177,6 +195,7 @@ internal sealed class RemoteFiles : IDisposable
             stream.Seek(parameters.Offset, SeekOrigin.Begin);
             stream.Write(data);
             transfer.Written += data.Length;
+            transfer.LastActivity = DateTimeOffset.UtcNow;
         }
     }
 
@@ -257,6 +276,7 @@ internal sealed class RemoteFiles : IDisposable
     private async Task<RemoteFileTransfer> BeginDownloadAsync(RemoteSession session, RemoteFileDownloadParams parameters,
         AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
     {
+        PruneIdleTransfers();
         if (_offers is null)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The desktop has no files to download.");
         RemoteFileOffer offer = await _offers.FindDownloadAsync(parameters.OfferId, cancellationToken).ConfigureAwait(false)
@@ -279,11 +299,13 @@ internal sealed class RemoteFiles : IDisposable
             Size = info.Length,
             SourcePath = offer.Path,
             User = expectedUser,
+            LastActivity = DateTimeOffset.UtcNow,
         };
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_transfers.Count >= MaxPendingTransfers)
+            if (_transfers.Count >= MaxPendingTransfers
+                || _transfers.Values.Count(item => ReferenceEquals(item.Session, session)) >= MaxPendingTransfersPerSession)
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                     "Too many file transfers are open. Finish or cancel one before starting another.");
             _transfers.Add(id, transfer);
@@ -305,6 +327,17 @@ internal sealed class RemoteFiles : IDisposable
             lock (_gate) _transfers.Remove(id);
             if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
             throw;
+        }
+        bool retained;
+        lock (_gate)
+        {
+            retained = _transfers.ContainsKey(id) && !session.IsClosed;
+            if (!retained) _transfers.Remove(id);
+        }
+        if (!retained)
+        {
+            if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
+            throw new RemoteSessionClosedException("The session ended.");
         }
         TrackSession(session);
         return Describe(transfer);
@@ -332,6 +365,7 @@ internal sealed class RemoteFiles : IDisposable
                     throw new RemoteRpcException(RemoteErrorCodes.InternalError, "The file changed during the transfer.");
             }
             transfer.Written += count;
+            transfer.LastActivity = DateTimeOffset.UtcNow;
             return new RemoteFileDownloadChunk(Convert.ToBase64String(buffer), transfer.Written >= transfer.Size);
         }
     }
@@ -498,13 +532,36 @@ internal sealed class RemoteFiles : IDisposable
 
     private void QueueWebDelete(string url, AuthenticatedUser? expectedUser)
     {
+        bool running;
         lock (_deletesGate)
         {
             _pendingDeletes[url] = expectedUser;
-            if (_deletesRunning) return;
-            _deletesRunning = true;
+            running = _deletesRunning;
+            if (!running) _deletesRunning = true;
+        }
+        if (running)
+        {
+            _deleteWake.Release();
+            return;
         }
         _deleteTask = RunPendingDeletesAsync();
+    }
+
+    private void PruneIdleTransfers()
+    {
+        DateTimeOffset cutoff = DateTimeOffset.UtcNow - IdleTransferTimeout;
+        Transfer[] expired;
+        lock (_gate)
+        {
+            expired = [.. _transfers.Values.Where(transfer => transfer.LastActivity < cutoff)];
+            foreach (Transfer transfer in expired)
+                _transfers.Remove(transfer.Id);
+        }
+        foreach (Transfer transfer in expired)
+        {
+            DeleteTemp(transfer.TempPath);
+            if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
+        }
     }
 
     private async Task RunPendingDeletesAsync()
@@ -527,7 +584,7 @@ internal sealed class RemoteFiles : IDisposable
                 bool failed = await RunDeleteBatchAsync(batch).ConfigureAwait(false);
                 if (!failed)
                     continue;
-                await Task.Delay(TimeSpan.FromSeconds(30), _cleanupStop.Token).ConfigureAwait(false);
+                await _deleteWake.WaitAsync(TimeSpan.FromSeconds(30), _cleanupStop.Token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -731,6 +788,7 @@ internal sealed class RemoteFiles : IDisposable
         try
         {
             Task drain = AttemptPendingDeletesAsync();
+            _deleteWake.Release();
             Task.WhenAny(Task.WhenAll(_deleteTask, drain), Task.Delay(TimeSpan.FromSeconds(5)))
                 .GetAwaiter().GetResult();
         }
@@ -756,6 +814,7 @@ internal sealed class RemoteFiles : IDisposable
         public string? Url { get; set; }
         public AuthenticatedUser? User { get; init; }
         public bool Finishing { get; set; }
+        public DateTimeOffset LastActivity { get; set; }
         public long Written { get; set; }
     }
 }
