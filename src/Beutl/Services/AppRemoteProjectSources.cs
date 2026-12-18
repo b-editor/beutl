@@ -274,6 +274,18 @@ internal sealed class AppRemoteProjectSources
                     return;
                 try
                 {
+                    // Git marks object files read-only on Windows, which blocks deleting the checkout first.
+                    var options = new EnumerationOptions
+                    {
+                        RecurseSubdirectories = true,
+                        AttributesToSkip = FileAttributes.ReparsePoint,
+                    };
+                    foreach (string file in Directory.EnumerateFiles(destination, "*", options))
+                    {
+                        FileAttributes attributes = File.GetAttributes(file);
+                        if (attributes.HasFlag(FileAttributes.ReadOnly))
+                            File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+                    }
                     Directory.Delete(destination, recursive: true);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

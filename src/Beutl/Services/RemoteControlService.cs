@@ -23,6 +23,9 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private readonly object _gate = new();
     private readonly Dictionary<RemotePublicKey, CancellationTokenSource> _prompts = [];
     private readonly ConcurrentDictionary<RemoteSession, string> _sessionAccounts = new();
+    // The account whose relay was started: sessions accepted by it belong to this account, not whichever account the
+    // desktop happens to be switching to while the connection is still closing.
+    private string? _hostAccount;
     private Task _update = Task.CompletedTask;
     // The account the host runs for, or null while it is stopped.
     private string? _runningFor;
@@ -185,7 +188,14 @@ internal sealed class RemoteControlService : IAsyncDisposable
 
     private void AttachSession(RemoteSession session)
     {
-        _sessionAccounts[session] = _api.AuthenticatedUser.Value?.Profile.Id ?? string.Empty;
+        string current = _api.AuthenticatedUser.Value?.Profile.Id ?? string.Empty;
+        string accepted;
+        lock (_gate)
+            accepted = _hostAccount ?? string.Empty;
+        if (accepted != current)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "The desktop account changed. Reconnect to this desktop.");
+        _sessionAccounts[session] = accepted;
         session.Closed += (_, _) => _sessionAccounts.TryRemove(session, out _);
         Methods.Attach(session);
     }
@@ -284,10 +294,17 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 if (restart || account is null)
                 {
                     await Host.StopAsync().ConfigureAwait(false);
+                    lock (_gate)
+                        _hostAccount = null;
                     DismissAllPrompts();
                 }
                 if (account is null) return;
-                if (!wasRunning || restart) Host.Start(allowControl);
+                if (!wasRunning || restart)
+                {
+                    lock (_gate)
+                        _hostAccount = account;
+                    Host.Start(allowControl);
+                }
                 else await Host.SetControlAllowedAsync(allowControl).ConfigureAwait(false);
                 if (!allowControl) DismissAllPrompts();
             }, TaskScheduler.Default).Unwrap();
