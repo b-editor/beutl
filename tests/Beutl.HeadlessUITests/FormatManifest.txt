@@ -1032,7 +1032,7 @@ Beutl.Utilities
   keys: Acceleration, ThreadCount
 [Beutl.Extensions.FFmpeg.Core]Beutl.Extensions.FFmpeg.Encoding:FFmpegVideoEncoderSettings
   sealed
-  keys: Bitrate, Codec, CodecOptions, ColorPrimaries, ColorRange, ColorSpace, ColorTrc, DestinationSize, Format, FrameRate, Id, KeyframeRate, Name, Options, SourceSize
+  keys: Bitrate, Codec, CodecOptions, ColorPrimaries, ColorRange, ColorSpace, ColorTrc, ContainerOptions, DestinationSize, Format, FrameRate, Id, KeyframeRate, Name, Options, SourceSize
 [Beutl.NodeGraph].Generative:GenerationRecord
   sealed
   keys: CreatedAt, Fingerprint, Id, Image, IsPinned, ModelId, Name, ParameterFingerprint, Seed, Summary, Video

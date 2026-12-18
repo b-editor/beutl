@@ -490,7 +490,10 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         _warnings.Clear();
         bool encodeVideo = false, encodeAudio = false;
         OutputFormat outputFormat = GuessOutputFormat(OutputFile);
-        using (var muxer = MediaMuxer.Create(OutputFile, outputFormat))
+        // A muxer that writes through a stream has no URL, and movflags=+faststart reopens the file by its URL to move the
+        // index to the front. Only an encode with container options opens the file by its path.
+        using FileStream? fs = ContainerOptions.Count == 0 ? File.Create(OutputFile) : null;
+        using (var muxer = fs is null ? MediaMuxer.Create(OutputFile, outputFormat) : MediaMuxer.Create(fs, outputFormat))
         using (var videoFrame = new MediaFrame())
         using (var audioFrame = new MediaFrame())
         {
