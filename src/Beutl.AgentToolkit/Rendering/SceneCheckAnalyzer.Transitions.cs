@@ -56,8 +56,9 @@ public sealed partial class SceneCheckAnalyzer
         List<string> warnings,
         CancellationToken cancellationToken)
     {
-        List<DetailSample> samples = ToDetailSamples(sampleTimes, sweep.DetailRatios, sweep.Coverage);
-        TransitionProbePlan plan = CreateTransitionProbePlan(scene, samples, sweep.ChangedRatios, transitionMaxSeconds);
+        List<DetailSample> samples = ToDetailSamples(sampleTimes, sweep.DetailRatios, sweep.Coverage, probe: false);
+        TransitionProbePlan plan = CreateTransitionProbePlan(
+            scene, samples, sweep.ChangedRatios, transitionMaxSeconds, cancellationToken);
         if (plan.Times.Count > 0)
         {
             SweepResult probeSweep = await SweepAsync(
@@ -74,7 +75,7 @@ public sealed partial class SceneCheckAnalyzer
             warnings.AddRange(probeSweep.Warnings);
             samples = MergeDetailSamples(
                 samples,
-                ToDetailSamples(plan.Times, probeSweep.DetailRatios, probeSweep.Coverage));
+                ToDetailSamples(plan.Times, probeSweep.DetailRatios, probeSweep.Coverage, probe: true));
         }
 
         if (plan.ProbedGaps < plan.GapCount)
@@ -154,13 +155,14 @@ public sealed partial class SceneCheckAnalyzer
     private static List<DetailSample> ToDetailSamples(
         IReadOnlyList<MediaTime> times,
         IReadOnlyList<double> detailRatios,
-        IReadOnlyList<FrameCoverage> coverage)
+        IReadOnlyList<FrameCoverage> coverage,
+        bool probe)
     {
         var samples = new List<DetailSample>(times.Count);
         for (int index = 0; index < times.Count && index < detailRatios.Count; index++)
         {
             bool blank = index < coverage.Count && coverage[index].ForegroundPixels == 0;
-            samples.Add(new DetailSample(times[index], detailRatios[index], blank));
+            samples.Add(new DetailSample(times[index], detailRatios[index], blank, probe));
         }
 
         return samples;
@@ -172,7 +174,8 @@ public sealed partial class SceneCheckAnalyzer
         Scene scene,
         IReadOnlyList<DetailSample> samples,
         IReadOnlyList<double> changedRatios,
-        double windowSeconds)
+        double windowSeconds,
+        CancellationToken cancellationToken)
     {
         int count = samples.Count;
         bool[] candidates = [.. samples.Select(IsFlat)];
@@ -202,9 +205,14 @@ public sealed partial class SceneCheckAnalyzer
         int probedGaps = 0;
         foreach (int gap in gaps)
         {
-            List<MediaTime> frames = FramesBetween(samples[gap].Time, samples[gap + 1].Time, rate);
-            List<MediaTime> chosen = Spread(frames, MaxTransitionProbesPerGap);
-            if (times.Count + chosen.Count > MaxTransitionProbeFrames) break;
+            cancellationToken.ThrowIfCancellationRequested();
+            List<MediaTime>? chosen = PickFramesBetween(
+                samples[gap].Time,
+                samples[gap + 1].Time,
+                rate,
+                MaxTransitionProbesPerGap,
+                MaxTransitionProbeFrames - times.Count);
+            if (chosen is null) break;
 
             times.AddRange(chosen);
             probedGaps++;
@@ -214,29 +222,28 @@ public sealed partial class SceneCheckAnalyzer
         return new TransitionProbePlan(ordered, probedGaps, gaps.Count);
     }
 
-    private static List<MediaTime> FramesBetween(MediaTime start, MediaTime end, Rational rate)
+    // At most maximum frames strictly between start and end, evenly spread and including the first and the last,
+    // picked by frame number so that a long gap costs no more than a short one. Null when they would not fit in
+    // budget, the probes left for the call.
+    internal static List<MediaTime>? PickFramesBetween(
+        MediaTime start, MediaTime end, Rational rate, int maximum, int budget)
     {
-        var frames = new List<MediaTime>();
         long first = start.ToFrame(rate, MidpointRounding.ToNegativeInfinity) + 1;
         long last = end.ToFrame(rate, MidpointRounding.ToPositiveInfinity) - 1;
-        for (long frame = first; frame <= last; frame++)
+        long available = last - first + 1;
+        if (available <= 0 || maximum <= 0) return [];
+
+        int count = (int)Math.Min(available, maximum);
+        if (count > budget) return null;
+
+        var chosen = new List<MediaTime>(count);
+        for (int index = 0; index < count; index++)
         {
+            long frame = count == 1
+                ? first
+                : first + (long)Math.Round(index * (available - 1) / (double)(count - 1));
             MediaTime time = MediaTime.FromFrames(frame, rate);
-            if (time > start && time < end) frames.Add(time);
-        }
-
-        return frames;
-    }
-
-    private static List<MediaTime> Spread(List<MediaTime> frames, int maximum)
-    {
-        if (frames.Count <= maximum) return frames;
-
-        var chosen = new List<MediaTime>(maximum);
-        for (int index = 0; index < maximum; index++)
-        {
-            int pick = (int)Math.Round(index * (frames.Count - 1) / (double)(maximum - 1));
-            if (chosen.Count == 0 || chosen[^1] != frames[pick]) chosen.Add(frames[pick]);
+            if (time > start && time < end && (chosen.Count == 0 || chosen[^1] != time)) chosen.Add(time);
         }
 
         return chosen;
@@ -363,9 +370,15 @@ public sealed partial class SceneCheckAnalyzer
             index++;
 
             // Only a flat run between detailed frames is transitional: at the window's edge it may open or close the
-            // video, and a run of blank samples is blank_span's.
+            // video. A run of blank samples is blank_span's when it holds a sample of the regular grid; blank_frames
+            // sees only those, so a blank run that only probes found between two samples is reported here.
             if (start == 0 || end == count - 1) continue;
-            if (Enumerable.Range(start, end - start + 1).All(sample => samples[sample].Blank)) continue;
+            if (Enumerable.Range(start, end - start + 1)
+                .All(sample => samples[sample].Blank)
+                && Enumerable.Range(start, end - start + 1).Any(sample => !samples[sample].Probe))
+            {
+                continue;
+            }
 
             double duration = samples[end].Seconds - samples[start].Seconds + frameSeconds;
             if (duration > maxSeconds + Epsilon) continue;
@@ -414,7 +427,8 @@ public sealed partial class SceneCheckAnalyzer
         }
     }
 
-    private readonly record struct DetailSample(MediaTime Time, double DetailRatio, bool Blank)
+    // Probe marks a frame rendered between the regular samples, which blank_frames does not see.
+    private readonly record struct DetailSample(MediaTime Time, double DetailRatio, bool Blank, bool Probe)
     {
         public double Seconds => Time.ToSeconds();
     }

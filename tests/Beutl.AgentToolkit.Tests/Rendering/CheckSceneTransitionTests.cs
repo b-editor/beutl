@@ -140,6 +140,60 @@ public sealed class CheckSceneTransitionTests
         });
     }
 
+    [Test]
+    public async Task A_blank_gap_only_the_probes_see_is_a_flat_frame()
+    {
+        // From 1.4 s an Element covers three frames but draws nothing visible, as a fully transparent wipe does, so
+        // the timeline has no gap to sample. The 0.25 s grid samples 1.25 s and 1.5 s, so only the probes between
+        // them see the blank frames, which blank_frames, reading the grid, cannot report. On a grid of one frame
+        // the samples see them, and they stay blank_span's alone.
+        Scene scene = CreateScene(3);
+        AddStripes(scene, 0, 1.4, offset: 0);
+        CheckSceneTestHelpers.AddElement(scene, 1.4, 3 * Frame)
+            .AddObject(CheckSceneTestHelpers.CreateFullFrameRect(Width, Height, Color.FromArgb(0, 0, 0, 0)));
+        AddStripes(scene, 1.4 + (3 * Frame), 1.6 - (3 * Frame), offset: 4);
+
+        CheckSceneResponse coarse = await AnalyzeAsync(scene, new SceneCheckOptions { RenderScale = 1 });
+        CheckSceneResponse fine = await AnalyzeAsync(
+            scene,
+            new SceneCheckOptions { RenderScale = 1, SampleIntervalSeconds = Frame });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                coarse.Findings.Single(item => item.Code == SceneCheckCodes.FlatFrame).TimeRange,
+                Is.EqualTo(new SceneCheckTimeRange(1.4, 1.467)));
+            Assert.That(coarse.Findings.Any(item => item.Code == SceneCheckCodes.BlankSpan), Is.False);
+            Assert.That(fine.Findings.Any(item => item.Code == SceneCheckCodes.BlankSpan), Is.True);
+            Assert.That(fine.Findings.Any(item => item.Code == SceneCheckCodes.FlatFrame), Is.False);
+        });
+    }
+
+    [Test]
+    public void Probes_in_a_long_gap_are_picked_by_frame_number()
+    {
+        var rate = new Rational(60);
+        List<MediaTime>? hours = SceneCheckAnalyzer.PickFramesBetween(
+            MediaTime.Zero, MediaTime.FromSeconds(2 * 60 * 60), rate, maximum: 8, budget: 160);
+        List<MediaTime>? quarter = SceneCheckAnalyzer.PickFramesBetween(
+            MediaTime.FromSeconds(1.25), MediaTime.FromSeconds(1.5), new Rational(30), maximum: 8, budget: 160);
+        List<MediaTime>? over = SceneCheckAnalyzer.PickFramesBetween(
+            MediaTime.Zero, MediaTime.FromSeconds(10), rate, maximum: 8, budget: 7);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(hours, Has.Count.EqualTo(8));
+            Assert.That(hours![0], Is.EqualTo(MediaTime.FromFrames(1, rate)));
+            Assert.That(hours[^1], Is.EqualTo(MediaTime.FromFrames((2 * 60 * 60 * 60) - 1, rate)));
+            Assert.That(hours, Is.Ordered.And.Unique);
+            // Every frame strictly between 1.25 s and 1.5 s at 30 fps.
+            Assert.That(
+                quarter,
+                Is.EqualTo(Enumerable.Range(38, 7).Select(frame => MediaTime.FromFrames(frame, new Rational(30)))));
+            Assert.That(over, Is.Null);
+        });
+    }
+
     private Scene CreateScene(double duration)
         => CheckSceneTestHelpers.CreateScene(_directory, Width, Height, duration);
 
