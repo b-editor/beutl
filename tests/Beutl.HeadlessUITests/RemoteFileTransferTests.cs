@@ -76,6 +76,22 @@ public sealed class RemoteFileTransferTests
         await RequestAsync<RemoteFileFinishParams, JsonElement>(session, RemoteFileMethods.DownloadFinish,
             new RemoteFileFinishParams(download.TransferId));
         Assert.That(assembled.ToArray(), Is.EqualTo(payload));
+
+        string emptyPath = Path.Combine(_directory, "empty.bin");
+        File.WriteAllBytes(emptyPath, []);
+        offers.Files["empty"] = new RemoteFileOffer(emptyPath, "empty.bin", "application/octet-stream");
+        RemoteFileTransfer empty = await RequestAsync<RemoteFileDownloadParams, RemoteFileTransfer>(session,
+            RemoteFileMethods.DownloadBegin, new RemoteFileDownloadParams("empty"));
+        RemoteFileDownloadChunk finalChunk = await RequestAsync<RemoteFileDownloadChunkParams, RemoteFileDownloadChunk>(
+            session, RemoteFileMethods.DownloadChunk,
+            new RemoteFileDownloadChunkParams(empty.TransferId, 0, empty.ChunkSize));
+        Assert.Multiple(() =>
+        {
+            Assert.That(finalChunk.Data, Is.Empty);
+            Assert.That(finalChunk.Done, Is.True);
+        });
+        await RequestAsync<RemoteFileFinishParams, JsonElement>(session, RemoteFileMethods.DownloadFinish,
+            new RemoteFileFinishParams(empty.TransferId));
     }
 
     [AvaloniaTest]

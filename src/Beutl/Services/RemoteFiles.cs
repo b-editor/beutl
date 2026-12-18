@@ -1,6 +1,8 @@
-﻿using System.Net.Http.Headers;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Beutl.Api;
+using Beutl.Api.Objects;
 using Beutl.RemoteControl;
 using Beutl.Utilities;
 
@@ -21,49 +23,69 @@ internal sealed class RemoteFiles : IDisposable
     private const int ChunkSize = 64 * 1024;
     // Keeps direct chunks and relay byte buffers bounded; a phone can still send photos and short videos.
     private const long MaxFileSize = 64L * 1024 * 1024;
+    private const long MaxReceivedBytes = 512L * 1024 * 1024;
+    private const int MaxReceivedFolders = 256;
     private readonly BeutlApiApplication _api;
     private readonly string _directory;
     private readonly IRemoteFileOfferSource? _offers;
+    private readonly Func<RemoteSession, AuthenticatedUser?> _approvedUserOf;
     private readonly object _gate = new();
+    private readonly object _deletesGate = new();
     private readonly Dictionary<string, Transfer> _transfers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AuthenticatedUser?> _pendingDeletes = new(StringComparer.Ordinal);
+    private readonly CancellationTokenSource _cleanupStop = new();
     private readonly HashSet<RemoteSession> _tracked = [];
+    private bool _deletesRunning;
     private bool _disposed;
 
-    public RemoteFiles(BeutlApiApplication api, string directory, IRemoteFileOfferSource? offers)
+    public RemoteFiles(BeutlApiApplication api, string directory, IRemoteFileOfferSource? offers,
+        Func<RemoteSession, AuthenticatedUser?>? approvedUserOf = null)
     {
         _api = api;
         _directory = directory;
         _offers = offers;
+        _approvedUserOf = approvedUserOf ?? (_ => api.AuthenticatedUser.Value);
     }
 
     public void Register(RemoteMethods methods)
     {
         const string capability = RemoteFileMethods.Capability;
         methods.Add<RemoteFileUploadParams, RemoteFileTransfer>(capability, RemoteFileMethods.UploadBegin,
-            (session, parameters, cancellationToken) => BeginUploadAsync(session, parameters, cancellationToken));
+            (session, parameters, cancellationToken) =>
+                BeginUploadAsync(session, parameters, _approvedUserOf(session), cancellationToken));
         methods.Add<RemoteFileChunkParams, object?>(capability, RemoteFileMethods.UploadChunk,
-            (session, parameters, _) =>
+            (session, parameters, _token) =>
             {
+                _ = _approvedUserOf(session);
                 UploadChunk(session, parameters);
                 return Task.FromResult<object?>(null);
             });
         methods.Add<RemoteFileFinishParams, RemoteFileReceived>(capability, RemoteFileMethods.UploadFinish,
-            (session, parameters, cancellationToken) => FinishUploadAsync(session, parameters, cancellationToken));
+            (session, parameters, cancellationToken) =>
+                FinishUploadAsync(session, parameters, _approvedUserOf(session), cancellationToken));
         methods.Add<RemoteFileDownloadParams, RemoteFileTransfer>(capability, RemoteFileMethods.DownloadBegin,
-            (session, parameters, cancellationToken) => BeginDownloadAsync(session, parameters, cancellationToken));
+            (session, parameters, cancellationToken) =>
+                BeginDownloadAsync(session, parameters, _approvedUserOf(session), cancellationToken));
         methods.Add<RemoteFileDownloadChunkParams, RemoteFileDownloadChunk>(capability, RemoteFileMethods.DownloadChunk,
-            (session, parameters, _) => Task.FromResult(DownloadChunk(session, parameters)));
+            (session, parameters, _token) =>
+            {
+                _ = _approvedUserOf(session);
+                return Task.FromResult(DownloadChunk(session, parameters));
+            });
         methods.Add<RemoteFileFinishParams, object?>(capability, RemoteFileMethods.DownloadFinish,
-            (session, parameters, cancellationToken) => FinishDownloadAsync(session, parameters, cancellationToken));
+            (session, parameters, cancellationToken) =>
+                FinishDownloadAsync(session, parameters, _approvedUserOf(session), cancellationToken));
     }
 
     private async Task<RemoteFileTransfer> BeginUploadAsync(RemoteSession session, RemoteFileUploadParams parameters,
-        CancellationToken cancellationToken)
+        AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
     {
         ValidateFile(parameters.Name, parameters.MediaType, parameters.Size);
         bool direct = session.IsDirect;
         if (!direct)
-            EnsureSignedIn();
+            EnsureSignedIn(expectedUser);
+        lock (_gate)
+            ObjectDisposedException.ThrowIf(_disposed, this);
         string id = NewTransferId();
         var transfer = new Transfer
         {
@@ -74,22 +96,32 @@ internal sealed class RemoteFiles : IDisposable
             Name = SafeFileName(parameters.Name),
             MediaType = parameters.MediaType,
             Size = parameters.Size,
+            User = expectedUser,
         };
-        if (direct)
+        try
         {
-            Directory.CreateDirectory(_directory);
-            transfer.TempPath = Path.Combine(_directory, $".upload-{id}");
-            await File.WriteAllBytesAsync(transfer.TempPath, [], cancellationToken).ConfigureAwait(false);
+            if (direct)
+            {
+                Directory.CreateDirectory(_directory);
+                transfer.TempPath = Path.Combine(_directory, $".upload-{id}");
+                await File.WriteAllBytesAsync(transfer.TempPath, [], cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                transfer.Key = RandomNumberGenerator.GetBytes(32);
+                transfer.Url = FileUrl(id);
+            }
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                _transfers.Add(id, transfer);
+            }
         }
-        else
+        catch
         {
-            transfer.Key = RandomNumberGenerator.GetBytes(32);
-            transfer.Url = FileUrl(id);
-        }
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _transfers.Add(id, transfer);
+            DeleteTemp(transfer.TempPath);
+            if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
+            throw;
         }
         TrackSession(session);
         return Describe(transfer);
@@ -117,12 +149,13 @@ internal sealed class RemoteFiles : IDisposable
     }
 
     private async Task<RemoteFileReceived> FinishUploadAsync(RemoteSession session, RemoteFileFinishParams parameters,
-        CancellationToken cancellationToken)
+        AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
     {
         ValidateSha256(parameters.Sha256);
         Transfer transfer = RemoveTransfer(session, parameters.TransferId, isUpload: true);
         try
         {
+            RequireApproved(expectedUser);
             byte[] bytes;
             if (transfer.Mode == RemoteFileTransferMode.Direct)
             {
@@ -131,9 +164,20 @@ internal sealed class RemoteFiles : IDisposable
             }
             else
             {
-                byte[] encrypted = await GetWebFileAsync(transfer.Url!, cancellationToken).ConfigureAwait(false);
-                // The receiver owns the object once it has the bytes; DELETE it even if validation below fails.
-                await DeleteWebFileAsync(transfer.Url!).ConfigureAwait(false);
+                byte[] encrypted;
+                try
+                {
+                    encrypted = await GetWebFileAsync(transfer.Url!, transfer.User, MaxFileSize + 28, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Keep the relay object in the retrying cleanup queue when retrieval fails.
+                    QueueWebDelete(transfer.Url!, transfer.User);
+                    throw;
+                }
+                // The receiver owns the object once it has the bytes; retry deletion even if validation below fails.
+                QueueWebDelete(transfer.Url!, transfer.User);
                 bytes = Decrypt(encrypted, transfer.Key!);
             }
             if (bytes.LongLength != transfer.Size)
@@ -153,7 +197,7 @@ internal sealed class RemoteFiles : IDisposable
     }
 
     private async Task<RemoteFileTransfer> BeginDownloadAsync(RemoteSession session, RemoteFileDownloadParams parameters,
-        CancellationToken cancellationToken)
+        AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
     {
         if (_offers is null)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The desktop has no files to download.");
@@ -165,6 +209,8 @@ internal sealed class RemoteFiles : IDisposable
         string name = SafeFileName(string.IsNullOrWhiteSpace(offer.Name) ? info.Name : offer.Name);
         ValidateFile(name, offer.MediaType, info.Length);
         bool direct = session.IsDirect;
+        lock (_gate)
+            ObjectDisposedException.ThrowIf(_disposed, this);
         string id = NewTransferId();
         var transfer = new Transfer
         {
@@ -176,19 +222,29 @@ internal sealed class RemoteFiles : IDisposable
             MediaType = offer.MediaType,
             Size = info.Length,
             SourcePath = offer.Path,
+            User = expectedUser,
         };
-        if (!direct)
+        try
         {
-            EnsureSignedIn();
-            transfer.Key = RandomNumberGenerator.GetBytes(32);
-            transfer.Url = FileUrl(id);
-            byte[] bytes = await File.ReadAllBytesAsync(offer.Path, cancellationToken).ConfigureAwait(false);
-            await PutWebFileAsync(transfer.Url, Encrypt(bytes, transfer.Key), cancellationToken).ConfigureAwait(false);
+            if (!direct)
+            {
+                EnsureSignedIn(expectedUser);
+                transfer.Key = RandomNumberGenerator.GetBytes(32);
+                transfer.Url = FileUrl(id);
+                byte[] bytes = await File.ReadAllBytesAsync(offer.Path, cancellationToken).ConfigureAwait(false);
+                await PutWebFileAsync(transfer.Url, transfer.User, Encrypt(bytes, transfer.Key), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                _transfers.Add(id, transfer);
+            }
         }
-        lock (_gate)
+        catch
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _transfers.Add(id, transfer);
+            if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
+            throw;
         }
         TrackSession(session);
         return Describe(transfer);
@@ -203,8 +259,10 @@ internal sealed class RemoteFiles : IDisposable
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "This transfer uses Beutl Web storage, not chunks.");
         lock (_gate)
         {
-            if (parameters.Offset != transfer.Written || transfer.Written >= transfer.Size)
+            if (parameters.Offset != transfer.Written)
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The chunk offset is not valid.");
+            if (transfer.Written >= transfer.Size)
+                return new RemoteFileDownloadChunk(string.Empty, true);
             int count = (int)Math.Min(Math.Min(parameters.Length, ChunkSize), transfer.Size - transfer.Written);
             byte[] buffer = new byte[count];
             using (var stream = new FileStream(transfer.SourcePath!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -219,13 +277,14 @@ internal sealed class RemoteFiles : IDisposable
     }
 
     private async Task<object?> FinishDownloadAsync(RemoteSession session, RemoteFileFinishParams parameters,
-        CancellationToken cancellationToken)
+        AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
     {
+        RequireApproved(expectedUser);
         Transfer transfer = RemoveTransfer(session, parameters.TransferId, isUpload: false);
         if (transfer.Mode == RemoteFileTransferMode.Direct && transfer.Written < transfer.Size)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The transfer has not finished.");
         if (transfer.Url is not null)
-            await DeleteWebFileAsync(transfer.Url).ConfigureAwait(false);
+            QueueWebDelete(transfer.Url, transfer.User);
         return null;
     }
 
@@ -282,21 +341,31 @@ internal sealed class RemoteFiles : IDisposable
         foreach (Transfer transfer in removed)
         {
             DeleteTemp(transfer.TempPath);
-            if (transfer.Url is { } url) _ = DeleteWebFileAsync(url);
+            if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
         }
     }
 
-    private void EnsureSignedIn()
+    private void EnsureSignedIn(AuthenticatedUser? expectedUser)
     {
-        if (_api.AuthenticatedUser.Value is null)
+        if (expectedUser is null)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                 "Sign in to Beutl on the desktop to transfer files through Beutl Web.");
+        RequireApproved(expectedUser);
+    }
+
+    private void RequireApproved(AuthenticatedUser? expectedUser)
+    {
+        if (!ReferenceEquals(expectedUser, _api.AuthenticatedUser.Value))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "The desktop account changed. Reconnect to this desktop.");
     }
 
     private string FileUrl(string id) => $"{BeutlApiApplication.BaseUrl.TrimEnd('/')}/api/v3/remote/files/{id}";
 
-    private async Task<byte[]> GetWebFileAsync(string url, CancellationToken cancellationToken)
+    private async Task<byte[]> GetWebFileAsync(string url, AuthenticatedUser? expectedUser, long maxBytes,
+        CancellationToken cancellationToken)
     {
+        EnsureSignedIn(expectedUser);
         var result = await _api.SendAuthenticatedAsync(async (authorization, token) =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -306,13 +375,29 @@ internal sealed class RemoteFiles : IDisposable
             if (!response.IsSuccessStatusCode)
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                     $"The temporary file is not available on Beutl Web ({response.StatusCode}).");
-            return await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+            if (response.Content.Headers.ContentLength is { } length && length > maxBytes)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "The temporary file is larger than the transfer allows.");
+            await using Stream stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            byte[] chunk = new byte[81920];
+            int read;
+            while ((read = await stream.ReadAsync(chunk, token).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + read > maxBytes)
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                        "The temporary file is larger than the transfer allows.");
+                buffer.Write(chunk, 0, read);
+            }
+            return buffer.ToArray();
+        }, cancellationToken, expectedUser).ConfigureAwait(false);
         return result.Value;
     }
 
-    private async Task PutWebFileAsync(string url, byte[] bytes, CancellationToken cancellationToken)
+    private async Task PutWebFileAsync(string url, AuthenticatedUser? expectedUser, byte[] bytes,
+        CancellationToken cancellationToken)
     {
+        EnsureSignedIn(expectedUser);
         await _api.SendAuthenticatedAsync(async (authorization, token) =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Put, url) { Content = new ByteArrayContent(bytes) };
@@ -322,34 +407,140 @@ internal sealed class RemoteFiles : IDisposable
                 throw new RemoteRpcException(RemoteErrorCodes.InternalError,
                     $"Beutl Web could not store the temporary file ({response.StatusCode}).");
             return true;
-        }, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken, expectedUser).ConfigureAwait(false);
     }
 
-    private async Task DeleteWebFileAsync(string url)
+    private async Task<bool> DeleteWebFileAsync(string url, AuthenticatedUser? expectedUser)
     {
         try
         {
-            await _api.SendAuthenticatedAsync(async (authorization, token) =>
+            EnsureSignedIn(expectedUser);
+            var result = await _api.SendAuthenticatedAsync(async (authorization, token) =>
             {
                 using var request = new HttpRequestMessage(HttpMethod.Delete, url);
                 request.Headers.Authorization = AuthenticationHeaderValue.Parse(authorization);
                 using HttpResponseMessage response = await _api.HttpClient.SendAsync(request, token).ConfigureAwait(false);
-                return true;
-            }, CancellationToken.None).ConfigureAwait(false);
+                return response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NotFound;
+            }, CancellationToken.None, expectedUser).ConfigureAwait(false);
+            return result.Value;
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
-            // The temporary object is deleted when read anyway; a failed cleanup must not fail the transfer.
+            // Keep failed cleanup for a later retry; an abandoned object also expires by lifecycle rule.
+            return false;
+        }
+    }
+
+    private void QueueWebDelete(string url, AuthenticatedUser? expectedUser)
+    {
+        lock (_deletesGate)
+        {
+            _pendingDeletes[url] = expectedUser;
+            if (_deletesRunning) return;
+            _deletesRunning = true;
+        }
+        _ = RunPendingDeletesAsync();
+    }
+
+    private async Task RunPendingDeletesAsync()
+    {
+        try
+        {
+            while (!_cleanupStop.IsCancellationRequested)
+            {
+                KeyValuePair<string, AuthenticatedUser?>[] batch;
+                lock (_deletesGate)
+                {
+                    if (_pendingDeletes.Count == 0) return;
+                    batch = [.. _pendingDeletes];
+                }
+                bool failed = false;
+                foreach ((string url, AuthenticatedUser? expectedUser) in batch)
+                {
+                    bool deleted = await DeleteWebFileAsync(url, expectedUser).ConfigureAwait(false);
+                    if (deleted)
+                    {
+                        lock (_deletesGate)
+                        {
+                            if (_pendingDeletes.TryGetValue(url, out AuthenticatedUser? current)
+                                && ReferenceEquals(current, expectedUser))
+                                _pendingDeletes.Remove(url);
+                        }
+                    }
+                    else
+                    {
+                        failed = true;
+                    }
+                }
+                if (!failed)
+                    continue;
+                await Task.Delay(TimeSpan.FromSeconds(30), _cleanupStop.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            lock (_deletesGate)
+                _deletesRunning = false;
         }
     }
 
     private string SaveReceived(Transfer transfer, byte[] bytes)
     {
-        string folder = Path.Combine(_directory, "received", transfer.Id);
+        string root = Path.Combine(_directory, "received");
+        string folder = Path.Combine(root, transfer.Id);
         Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, transfer.Name);
         File.WriteAllBytes(path, bytes);
+        PruneReceived(root, transfer.Id);
         return path;
+    }
+
+    private static void PruneReceived(string root, string keepTransferId)
+    {
+        try
+        {
+            DirectoryInfo[] folders = [.. new DirectoryInfo(root).EnumerateDirectories()
+                .OrderBy(folder => folder.LastWriteTimeUtc)];
+            long total = 0;
+            foreach (DirectoryInfo folder in folders)
+                total += DirectorySize(folder);
+            int count = folders.Length;
+            foreach (DirectoryInfo folder in folders)
+            {
+                if (folder.Name == keepTransferId) continue;
+                if (total <= MaxReceivedBytes && count <= MaxReceivedFolders) break;
+                long size = DirectorySize(folder);
+                try
+                {
+                    folder.Delete(recursive: true);
+                    total -= size;
+                    count--;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // An undeletable old upload is left for the next prune attempt.
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Pruning is best-effort; the new upload is already stored.
+        }
+    }
+
+    private static long DirectorySize(DirectoryInfo folder)
+    {
+        try
+        {
+            return folder.EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
     }
 
     private static void ValidateFile(string name, string mediaType, long size)
@@ -429,8 +620,9 @@ internal sealed class RemoteFiles : IDisposable
         foreach (Transfer transfer in removed)
         {
             DeleteTemp(transfer.TempPath);
-            if (transfer.Url is { } url) _ = DeleteWebFileAsync(url);
+            if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
         }
+        _cleanupStop.Cancel();
     }
 
     private sealed class Transfer
@@ -446,6 +638,7 @@ internal sealed class RemoteFiles : IDisposable
         public string? SourcePath { get; init; }
         public byte[]? Key { get; set; }
         public string? Url { get; set; }
+        public AuthenticatedUser? User { get; init; }
         public long Written { get; set; }
     }
 }

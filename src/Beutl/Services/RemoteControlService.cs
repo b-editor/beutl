@@ -174,7 +174,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
         IRemoteFileOfferSource? offerSource = files ?? projects as IRemoteFileOfferSource;
         if (offerSource is not null)
         {
-            Files = new RemoteFiles(_api, Path.Combine(directory, "files"), offerSource);
+            Files = new RemoteFiles(_api, Path.Combine(directory, "files"), offerSource,
+                session => EnsureSessionAccount(session).User);
             Files.Register(Methods);
         }
     }
