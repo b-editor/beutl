@@ -277,10 +277,12 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         SceneRenderer renderer,
         List<RenderedTextBounds> result)
     {
+        // Bounds an effect makes as large as the frame say nothing about where the text is.
         if (obj is TextBlock textBlock && textBlock.IsEnabled.Value
             && renderer.GetBoundary(textBlock) is { } bounds
             && bounds.Width > 0
-            && bounds.Height > 0)
+            && bounds.Height > 0
+            && !renderer.IsBoundarySizedByFrame(textBlock))
         {
             // Attribute the bound to the TextBlock's own owning element, not the outer loop element:
             // a grouped/portaled child can originate from a different element, and downstream

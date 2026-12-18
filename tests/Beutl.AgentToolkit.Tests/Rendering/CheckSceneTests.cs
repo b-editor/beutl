@@ -6,8 +6,10 @@ using Beutl.AgentToolkit.Tools;
 using Beutl.Audio;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
+using Beutl.Graphics.Transitions;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -152,6 +154,84 @@ public sealed class CheckSceneTests
         });
 
         Assert.That(ignored.Findings.Any(item => item.Code == SceneCheckCodes.TextOverlap), Is.False);
+    }
+
+    [Test]
+    public async Task Text_an_effect_measures_as_the_whole_frame_is_left_unmeasured_instead_of_overlapping_everything()
+    {
+        Scene scene = CreateScene(160, 90, 1);
+        Element element = AddElement(scene, 0, 1);
+        TextBlock plain = CreateText("AB", 12, AlignmentX.Left, AlignmentY.Top, 20, 20);
+        // A TransformEffect applied to its targets, the default, has no bounds before it draws, so the renderer
+        // measures the text it moves as large as the whole frame.
+        TextBlock targeted = CreateText("AB", 12, AlignmentX.Left, AlignmentY.Top, 100, 50);
+        targeted.FilterEffect.Value = new TransformEffect { Transform = { Value = new TranslateTransform(4, 0) } };
+        var grouped = CreateText("AB", 12, AlignmentX.Left, AlignmentY.Top, 60, 50);
+        grouped.FilterEffect.Value = new TransformEffect { Transform = { Value = new TranslateTransform(0, 4) } };
+        var group = new DrawableGroup();
+        group.Children.Add(grouped);
+        // The same effect applied to the content as a whole keeps the bounds, so moving that text past the frame
+        // is still reported.
+        TextBlock moved = CreateText("AB", 12, AlignmentX.Left, AlignmentY.Top, 20, 50);
+        moved.FilterEffect.Value = new TransformEffect
+        {
+            Transform = { Value = new TranslateTransform(150, 0) },
+            ApplyToTarget = { Value = false }
+        };
+        element.AddObject(plain);
+        element.AddObject(targeted);
+        element.AddObject(group);
+        element.AddObject(moved);
+
+        CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
+        {
+            Checks = [SceneCheckCategories.TextBounds, SceneCheckCategories.TextOverlap],
+            SampleIntervalSeconds = 0.5
+        });
+
+        string[] frameSized = [targeted.Id.Value.ToString(), grouped.Id.Value.ToString()];
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                response.Findings.Where(item =>
+                    frameSized.Contains(item.ObjectId) || frameSized.Contains(item.RelatedObjectId)),
+                Is.Empty);
+            Assert.That(
+                response.Findings.Select(item => (item.Code, item.ObjectId)),
+                Does.Contain((SceneCheckCodes.TextOutsideFrame, moved.Id.Value.ToString())));
+            Assert.That(response.UnmeasuredObjects.Select(item => item.ObjectId), Is.EquivalentTo(frameSized));
+            Assert.That(
+                response.UnmeasuredObjects.Select(item => item.Reason),
+                Has.All.Contains("whole frame").And.All.Contains("TransformEffect"));
+        });
+    }
+
+    [Test]
+    public async Task Text_an_effect_measures_as_the_whole_frame_is_left_unmeasured_while_a_clip_transition_draws_it()
+    {
+        // The transition draws both sides itself from 0.5 s to the cut, so the texts have no entries of their own.
+        Scene scene = CreateScene(160, 90, 2);
+        Element outgoing = AddElement(scene, 0, 1);
+        TextBlock targeted = CreateText("AB", 12, AlignmentX.Left, AlignmentY.Top, 100, 50);
+        targeted.FilterEffect.Value = new TransformEffect { Transform = { Value = new TranslateTransform(4, 0) } };
+        outgoing.AddObject(targeted);
+        outgoing.ExitTransition.Value = new CrossDissolveTransition();
+        Element incoming = AddElement(scene, 1, 1);
+        incoming.AddObject(CreateText("CD", 12, AlignmentX.Left, AlignmentY.Top, 20, 20));
+
+        CheckSceneResponse response = await AnalyzeAsync(scene, new SceneCheckOptions
+        {
+            Checks = [SceneCheckCategories.TextBounds, SceneCheckCategories.TextOverlap],
+            SampleIntervalSeconds = 0.25
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Findings, Is.Empty);
+            Assert.That(
+                response.UnmeasuredObjects.Select(item => item.ObjectId),
+                Is.EqualTo(new[] { targeted.Id.Value.ToString() }));
+        });
     }
 
     [Test]

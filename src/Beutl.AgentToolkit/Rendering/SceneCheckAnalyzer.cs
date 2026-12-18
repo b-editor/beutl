@@ -34,6 +34,8 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         "The text bounds could not be measured at any rendered sample.";
     private const string SceneDrawableReason =
         "Text inside a referenced SceneDrawable is not inspected for bounds or reading time.";
+    private const string FrameSizedReason =
+        "An effect on the text, such as TransformEffect with ApplyToTarget or DelayAnimationEffect, has no bounds until it draws, so the text measures as large as the whole frame; text_bounds and text_overlap skip the samples where it does.";
 
     private static readonly string[] s_renderChecks =
     [
@@ -618,11 +620,21 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                                          element, context, ignoreIds, result.Unmeasured))
                             {
                                 result.VisibleTexts.Add(key);
-                                if (renderer.GetBoundary(textBlock) is { } bounds
-                                    && HasArea(bounds))
+                                if (renderer.GetBoundary(textBlock) is not { } bounds || !HasArea(bounds))
                                 {
-                                    sampleMeasurements.Add(new MeasuredText(key, textBlock.Name.Value, bounds));
+                                    continue;
                                 }
+
+                                // Bounds as large as the frame would read as text leaving the title-safe area and
+                                // overlapping every other text.
+                                if (renderer.IsBoundarySizedByFrame(textBlock))
+                                {
+                                    result.Unmeasured.Add(new SceneCheckUnmeasuredObject(
+                                        key.ElementId, key.ObjectId, nameof(TextBlock), FrameSizedReason));
+                                    continue;
+                                }
+
+                                sampleMeasurements.Add(new MeasuredText(key, textBlock.Name.Value, bounds));
                             }
                         }
 
