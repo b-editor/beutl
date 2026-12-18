@@ -130,6 +130,11 @@ internal static class LibraryRegistrar
             );
 
         library
+            .AddMultiple(GraphicsStrings.CSharpScriptDrawable, GraphicsStrings.CSharpScriptDrawable_LibraryDescription, m => m
+                .BindDrawable<CSharpScriptDrawable>()
+            );
+
+        library
             .AddMultiple(Strings.Portal, Strings.Portal_LibraryDescription, m => m
                 .BindEngineObject<PortalObject>()
             );

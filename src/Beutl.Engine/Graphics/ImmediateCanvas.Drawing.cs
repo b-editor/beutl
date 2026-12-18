@@ -280,9 +280,15 @@ public partial class ImmediateCanvas
 
     private void KeepTextColorExact(SKPaint paint)
     {
+        if (Canvas.Context != null) KeepTextColorExactOnGpu(paint);
+    }
+
+    // Also for text recorded into a picture: the recording canvas has no context, but a GPU canvas may replay it.
+    internal static void KeepTextColorExactOnGpu(SKPaint paint)
+    {
         // Only a solid color leaves the paint without a shader. Black and white channels stay exact in 8 bits at any alpha.
         SKColor color = paint.Color;
-        if (paint.Shader != null || Canvas.Context == null
+        if (paint.Shader != null
             || (IsBlackOrWhite(color.Red) && IsBlackOrWhite(color.Green) && IsBlackOrWhite(color.Blue)))
         {
             return;

@@ -1,4 +1,5 @@
 ﻿using Beutl.Graphics.Effects;
+using Beutl.Scripting;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 
@@ -6,12 +7,12 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 public sealed class ScriptEditorViewModel : ValueEditorViewModel<string?>
 {
-    private readonly IScriptCompilableEffect? _validator;
+    private readonly IScriptCompilable? _validator;
 
     public ScriptEditorViewModel(IPropertyAdapter<string?> property)
         : base(property)
     {
-        _validator = Activator.CreateInstance(property.ImplementedType) as IScriptCompilableEffect;
+        _validator = Activator.CreateInstance(property.ImplementedType) as IScriptCompilable;
 
         Value
             .Throttle(TimeSpan.FromMilliseconds(500))

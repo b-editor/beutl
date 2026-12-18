@@ -650,6 +650,33 @@
   <data name="CSharpScriptEffect" xml:space="preserve">
     <value>Skrypt C#</value>
   </data>
+  <data name="CSharpScriptDrawable" xml:space="preserve">
+    <value>Rysowanie skryptem C#</value>
+  </data>
+  <data name="ScriptParameters" xml:space="preserve">
+    <value>Parametry</value>
+  </data>
+  <data name="ScriptParameterValue" xml:space="preserve">
+    <value>Wartość</value>
+  </data>
+  <data name="NumberScriptParameter" xml:space="preserve">
+    <value>Liczba</value>
+  </data>
+  <data name="ColorScriptParameter" xml:space="preserve">
+    <value>Kolor</value>
+  </data>
+  <data name="PointScriptParameter" xml:space="preserve">
+    <value>Punkt</value>
+  </data>
+  <data name="BooleanScriptParameter" xml:space="preserve">
+    <value>Wartość logiczna</value>
+  </data>
+  <data name="TextScriptParameter" xml:space="preserve">
+    <value>Tekst</value>
+  </data>
+  <data name="ImageScriptParameter" xml:space="preserve">
+    <value>Obraz</value>
+  </data>
   <data name="Gamma" xml:space="preserve">
     <value>Gamma</value>
   </data>
@@ -2857,6 +2884,9 @@
   </data>
   <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Uruchamia skrypt C#, aby zastosować efekt niestandardowy (C# scripting, scripted effect).</value>
+  </data>
+  <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
+    <value>Rysuje kształty, tekst i obrazy za pomocą skryptu C# z edytowalnymi parametrami (procedural graphics, canvas).</value>
   </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Przetwarza obraz niestandardowym shaderem Skia napisanym w SkSL (Skia shader, custom shader).</value>

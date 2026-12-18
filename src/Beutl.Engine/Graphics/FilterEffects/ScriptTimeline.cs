@@ -3,7 +3,7 @@ using Beutl.Engine;
 
 namespace Beutl.Graphics.Effects;
 
-/// <summary>The clock a script effect hands to its script: the element's duration, the local time and the progress.</summary>
+/// <summary>The duration, local time and progress of the object that runs a frame script.</summary>
 internal struct ScriptTimeline
 {
     public float Progress { get; private set; }
