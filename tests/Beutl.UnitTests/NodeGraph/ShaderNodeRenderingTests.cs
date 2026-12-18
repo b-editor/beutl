@@ -877,6 +877,7 @@ public partial class ShaderNodeRenderingTests
     [TestCase("PassThenBlur")]
     [TestCase("StateWithItsBlur")]
     [TestCase("GroupedBlurThenPass")]
+    [TestCase("GroupedPassMergedWithItsBlur")]
     [TestCase("Pass")]
     public void ARepeatOfABodyWithFilterEffectNodesMatchesTheSameBodiesInARow(string body)
     {
@@ -887,7 +888,9 @@ public partial class ShaderNodeRenderingTests
         var repeat = graph.Add(new ShaderRepeatNode());
         graph.Connect(repeat.Items.OfType<IInputPort>().First(), shape);
         GraphGroup group = repeat.Group.Value;
-        group.Connect((IInputPort)group.Output.Value!.Items[0], Body(group, (IOutputPort)group.Input.Value!.Items[0]));
+        var loopState = (IOutputPort)group.Input.Value!.Items[0];
+        var loopNext = (IInputPort)group.Output.Value!.Items[0];
+        Connection written = group.Connect(loopNext, Body(group, loopState));
         graph.Connect(graph.Add(new OutputNode()).InputPort, repeat.Items.OfType<IOutputPort>().First());
 
         GraphModel reference = Rectangle(referenceFiles, out IOutputPort picture);
@@ -914,6 +917,13 @@ public partial class ShaderNodeRenderingTests
                 Assert.That(Channel(actual, index), Is.EqualTo(Channel(expected, index)).Within(1f / 256), $"{count} iterations, at {index}");
         }
 
+        // An edit inside reaches every iteration's own graph: passed straight through, the state stays the rectangle.
+        group.Disconnect(written);
+        group.Connect(loopNext, loopState);
+        reference.Disconnect(shown!);
+        reference.Connect(referenceOutput.InputPort, chain[0]);
+        Assert.That(RenderScene(renderer, MediaTime.Zero, 1), Is.EqualTo(RenderScene(referenceRenderer, MediaTime.Zero, 1)));
+
         IOutputPort Body(GraphModel target, IOutputPort state)
         {
             return body switch
@@ -923,7 +933,9 @@ public partial class ShaderNodeRenderingTests
                 "PassThenBlur" => Blur(target, Pass(target, state)),
                 // The state also goes on without a picture between, so each iteration records the one before it.
                 "StateWithItsBlur" => Merge(target, state, Blur(target, state)),
-                "GroupedBlurThenPass" => Grouped(target, state),
+                "GroupedBlurThenPass" => Grouped(target, state, static (inner, input) => Pass(inner, Blur(inner, input))),
+                // The way back to the state goes into a group and out through its own input.
+                "GroupedPassMergedWithItsBlur" => Merge(target, Grouped(target, state, Pass), Blur(target, state)),
                 _ => Pass(target, state)
             };
         }
@@ -951,8 +963,7 @@ public partial class ShaderNodeRenderingTests
             return merge.Out("color");
         }
 
-        // A picture inside a group still stops the way back to the last state.
-        static IOutputPort Grouped(GraphModel target, IOutputPort input)
+        static IOutputPort Grouped(GraphModel target, IOutputPort input, Func<GraphModel, IOutputPort, IOutputPort> content)
         {
             var group = target.Add(new GroupNode());
             GraphGroup inner = group.Group.Value;
@@ -962,7 +973,7 @@ public partial class ShaderNodeRenderingTests
             var outOf = new GroupOutput.GroupOutputPort<ShaderGraphValue<ShaderImage>> { Name = { Value = "Out" } };
             boundaryIn.Items.Add(into);
             boundaryOut.Items.Add(outOf);
-            inner.Connect(outOf, Pass(inner, Blur(inner, into)));
+            inner.Connect(outOf, content(inner, into));
             Assert.That(group.Items, Has.Count.EqualTo(2), "The group mirrors its boundary.");
             target.Connect((IInputPort)group.Items[1], input);
             return (IOutputPort)group.Items[0];
