@@ -287,6 +287,39 @@ public sealed class CSharpScriptDrawableRenderTests
         });
     }
 
+    // On the GPU, Skia gives glyphs 8-bit colors, which in the linear working space round dark grays: sRGB 8 drew as
+    // 13 (#4288). Script text is recorded into a picture first and must keep the color as TextBlock does.
+    [Test]
+    public void DarkTextKeepsItsSrgbValue()
+    {
+        var drawable = Create("""
+            Canvas.FillStyle = Color.FromRgb(8, 8, 8);
+            Canvas.SetFont("", 56);
+            Canvas.FillText("I", 36, 64);
+            """);
+
+        WithRenderer(drawable, renderer =>
+        {
+            using Bitmap frame = RenderFrame(renderer);
+            // The pixels the glyph covers fully hold the fill's own color; antialiased edges are left out.
+            var channels = new List<int>();
+            for (int y = 0; y < FrameHeight; y++)
+            {
+                foreach (Bgra8888 pixel in frame.GetRow<Bgra8888>(y))
+                {
+                    if (pixel.A == 255) channels.AddRange([pixel.R, pixel.G, pixel.B]);
+                }
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(channels, Has.Count.GreaterThan(90));
+                Assert.That(channels, Is.All.EqualTo(8).Within(1),
+                    $"sRGB 8 drew as {(channels.Count == 0 ? "nothing" : $"{channels.Min()} to {channels.Max()}")}");
+            }
+        });
+    }
+
     private static CSharpScriptDrawable Create(string script)
         => new() { Script = { Value = script } };
 

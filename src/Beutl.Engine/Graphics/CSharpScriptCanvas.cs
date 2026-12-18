@@ -243,7 +243,10 @@ public sealed class CSharpScriptCanvas : IDisposable
         if (formatted.GetTextBlob() is { } blob)
         {
             Vector offset = TextOffset(formatted);
-            _canvas.DrawText(blob, x + offset.X, y + offset.Y, GetPaint(FillStyle));
+            SKPaint paint = GetPaint(FillStyle);
+            // The picture is replayed on the GPU as well, where a glyph's color would round as TextBlock's once did.
+            ImmediateCanvas.KeepTextColorExactOnGpu(paint);
+            _canvas.DrawText(blob, x + offset.X, y + offset.Y, paint);
         }
     }
 
