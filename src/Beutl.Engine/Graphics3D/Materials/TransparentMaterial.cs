@@ -246,8 +246,7 @@ public sealed partial class TransparentMaterial : Material3D
             layout(location = 0) out vec3 fragWorldPos;
             layout(location = 1) out vec3 fragNormal;
             layout(location = 2) out vec2 fragTexCoord;
-            layout(location = 3) out vec3 fragViewDir;
-            layout(location = 4) centroid out vec2 fragCoveredTexCoord;
+            layout(location = 3) centroid out vec2 fragCoveredTexCoord;
 
             void main() {
                 vec4 worldPos = material.model * vec4(inPosition, 1.0);
@@ -257,7 +256,6 @@ public sealed partial class TransparentMaterial : Material3D
                 fragNormal = mat3(transpose(inverse(material.model))) * inNormal;
                 fragTexCoord = inTexCoord;
                 fragCoveredTexCoord = inTexCoord;
-                fragViewDir = normalize(material.cameraPosition.xyz - worldPos.xyz);
             }
             """;
 
@@ -271,8 +269,7 @@ public sealed partial class TransparentMaterial : Material3D
             layout(location = 0) in vec3 fragWorldPos;
             layout(location = 1) in vec3 fragNormal;
             layout(location = 2) in vec2 fragTexCoord;
-            layout(location = 3) in vec3 fragViewDir;
-            layout(location = 4) centroid in vec2 fragCoveredTexCoord;
+            layout(location = 3) centroid in vec2 fragCoveredTexCoord;
 
             {{MaterialUboSource}}
 
@@ -293,7 +290,7 @@ public sealed partial class TransparentMaterial : Material3D
 
             void main() {
                 vec3 N = normalize(fragNormal);
-                vec3 V = normalize(fragViewDir);
+                vec3 V = normalize(material.cameraPosition.xyz - fragWorldPos);
 
             #if DOUBLE_SIDED
                 // A mirroring transform reverses the winding but not the normals.

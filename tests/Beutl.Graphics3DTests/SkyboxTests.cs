@@ -648,6 +648,67 @@ public sealed class SkyboxTests
             SunIntensity = { Value = 0f },
         };
 
+    [Test]
+    public void TransparentMaterial_ReflectionDoesNotDependOnTheSubdivisionOfALargePane()
+    {
+        GpuTestEnvironment.EnsureAvailable();
+        WithImage(32, 16, (_, y) => y < 8 ? SKColors.Red : SKColors.Blue, image =>
+        {
+            GpuTestEnvironment.InvokeOnRenderThread(() =>
+            {
+                Frame whole = RenderPane(segments: 1);
+                Frame subdivided = RenderPane(segments: 32);
+                float largest = 0f, red = 0f, blue = 0f;
+                for (int y = 0; y < Size; y++)
+                {
+                    for (int x = 0; x < Size; x++)
+                    {
+                        Vector4 pixel = subdivided.Pixel(x, y);
+                        largest = MathF.Max(largest, Vector4.Distance(whole.Pixel(x, y), pixel));
+                        red = MathF.Max(red, pixel.X);
+                        blue = MathF.Max(blue, pixel.Z);
+                    }
+                }
+
+                TestContext.Out.WriteLine($"Largest difference {largest}, red {red}, blue {blue}");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(red, Is.GreaterThan(0.1f), "The pane reflects the upper half of the sky.");
+                    Assert.That(blue, Is.GreaterThan(0.1f), "The pane reflects the lower half of the sky.");
+                    Assert.That(largest, Is.LessThan(0.01f));
+                });
+            });
+
+            Frame RenderPane(int segments)
+            {
+                using var scene = new TestScene(new EquirectangularSkybox
+                {
+                    Texture = { Value = image },
+                    LightsScene = { Value = true },
+                    ShowBackground = { Value = false },
+                    Intensity = { Value = 8f },
+                });
+                LookAtPane(scene.Camera);
+                // Close to the pane and away from its center, the distances to its corners differ a lot.
+                scene.Camera.Position.Value = new Vector3(15f, 10f, -1.5f);
+                scene.Camera.Target.Value = new Vector3(15f, 10f, 0f);
+                scene.Scene.BackgroundColor.Value = Colors.Black;
+                scene.Scene.AmbientIntensity.Value = 0f;
+                Plane3D pane = MakeGlassPane(
+                    new TransparentMaterial
+                    {
+                        Color = { Value = Color.FromArgb(255, 0, 0, 0) },
+                        Opacity = { Value = 0.5f },
+                        Roughness = { Value = 0.1f },
+                    }, width: 40f, height: 40f);
+                pane.WidthSegments.Value = segments;
+                pane.HeightSegments.Value = segments;
+                scene.Scene.Objects.Add(pane);
+                return scene.Render();
+            }
+        });
+    }
+
     private static void LookAtPane(Camera3D camera, bool front = true)
     {
         camera.Position.Value = new Vector3(0f, 0f, front ? -PaneCameraDistance : PaneCameraDistance);
