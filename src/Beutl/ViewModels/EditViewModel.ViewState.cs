@@ -13,6 +13,9 @@ namespace Beutl.ViewModels;
 
 public partial class EditViewModel
 {
+    // Whether this session moved the grid in from a view state an older version wrote.
+    private bool _beatGridMigrated;
+
     private string ViewStateDirectory()
     {
         return EditorConstants.GetViewStateDirectory(Scene.Uri!);
@@ -50,10 +53,15 @@ public partial class EditViewModel
                 ["subdivisions"] = _timelineOptionsProvider.Options.Value.BpmGrid.Subdivisions,
                 ["offset"] = _timelineOptionsProvider.Options.Value.BpmGrid.Offset.ToTimeSpan().ToString("c"),
                 ["is-enabled"] = _timelineOptionsProvider.Options.Value.BpmGrid.IsEnabled,
-                // The scene holds the grid now; the values above are a copy for older versions, never read back in.
-                ["in-scene"] = true,
             }
         };
+        // The scene holds the grid now; the values above are a copy for older versions, never read back in. A grid moved
+        // in from an older view state this session may not have reached the scene's file yet, so that view state stays
+        // as it was until the scene is opened again with the grid saved.
+        if (!_beatGridMigrated)
+        {
+            ((JsonObject)json["bpm-grid"]!)["in-scene"] = true;
+        }
 
         DockHost.WriteToJson(json);
 
@@ -96,6 +104,7 @@ public partial class EditViewModel
                 && jsonObject["bpm-grid"] is JsonObject oldGrid
                 && !oldGrid.ContainsKey("in-scene"))
             {
+                _beatGridMigrated = true;
                 using (HistoryManager.SuppressRecording())
                 {
                     Scene.Bpm.Value = timelineOptions.BpmGrid.Bpm;
