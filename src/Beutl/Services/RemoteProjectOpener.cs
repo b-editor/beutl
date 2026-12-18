@@ -18,6 +18,10 @@ internal interface IRemoteProjectLoader
 internal interface IRemoteHostedRepositoryLoader
 {
     Task<string> CloneHostedRepositoryAsync(string repositoryId, CancellationToken cancellationToken);
+
+    // Makes a cloned project's file discoverable as a listed project before it is described, so its returned ID can be
+    // resolved by later requests.
+    Task IncludeProjectAsync(string projectFile, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 // projects/open and projects/close (#5526). A project stays loaded while a phone holds it, and its lease ends when the
@@ -84,6 +88,7 @@ internal sealed class RemoteProjectOpener
         RemoteProject project;
         try
         {
+            await _hostedLoader.IncludeProjectAsync(file, cancellationToken).ConfigureAwait(false);
             // Read the ID after loading added the clone to the recent list, since the list may assign it a path-based ID
             // when another listed project already has the project file's own ID.
             project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
@@ -182,9 +187,10 @@ internal sealed class RemoteProjectOpener
         }
         if (!kept)
             lease.Dispose();
+        // Track before throwing so a session that closed after the lease was recorded still releases it.
+        Track(session);
         if (session.IsClosed)
             throw new RemoteSessionClosedException("The session ended.");
-        Track(session);
         return kept;
     }
 

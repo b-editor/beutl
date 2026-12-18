@@ -9,11 +9,13 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
+using Beutl.Logging;
 using Beutl.PreviewStreaming;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 using Beutl.Utilities;
 using Beutl.ViewModels.Dialogs;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
@@ -39,6 +41,7 @@ internal sealed class AppRemoteProjectSources
     : IRemoteProjectSources, IRemoteProjectLoader, IRemoteProjectCreator, IRemoteHostedRepositorySource,
         IRemoteHostedRepositoryLoader, IRemoteThreadSource, IRemoteAgentHosts, IRemoteSceneSource, IDisposable
 {
+    private static readonly ILogger s_logger = Log.CreateLogger<AppRemoteProjectSources>();
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
     private readonly AgentRuntimeManager _agents;
@@ -233,13 +236,24 @@ internal sealed class AppRemoteProjectSources
                 ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The hosted repository is not available.");
 
             if (TryGetHostedClone(id, out string remembered))
-                return remembered;
+            {
+                var rememberedInstallation = new GitInstallationLocator(_configuration.VersionControlConfig);
+                var rememberedLocator = new LocalRepositoryLocator(rememberedInstallation, _api);
+                if (await rememberedLocator.FindProjectAsync([remembered], id, cancellationToken).ConfigureAwait(false)
+                    is { } verified)
+                {
+                    return await IncludeHostedProjectAsync(id, verified, cancellationToken).ConfigureAwait(false);
+                }
+                ForgetHostedClone(id);
+            }
 
             string[] paths = await OnUIThreadAsync(() => _view.RecentProjects.Distinct(StringComparer.Ordinal).ToArray());
             var installation = new GitInstallationLocator(_configuration.VersionControlConfig);
             var locator = new LocalRepositoryLocator(installation, _api);
             if (await locator.FindProjectAsync(paths, id, cancellationToken).ConfigureAwait(false) is { } existing)
-                return existing;
+            {
+                return await IncludeHostedProjectAsync(id, existing, cancellationToken).ConfigureAwait(false);
+            }
 
             string parent = await OnUIThreadAsync(() => CreateNewProjectViewModel.GetDefaultLocation(_view));
             Directory.CreateDirectory(parent);
@@ -253,38 +267,63 @@ internal sealed class AppRemoteProjectSources
             string destination = Path.Combine(parent, candidate);
             await Task.Run(() => GitRepositoryCloner.CheckDestination(destination), cancellationToken).ConfigureAwait(false);
             var cloner = new GitRepositoryCloner(installation);
+            bool cloned = false;
+            void Cleanup()
+            {
+                if (!cloned)
+                    return;
+                try
+                {
+                    Directory.Delete(destination, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    s_logger.LogWarning(ex, "Could not remove a failed hosted clone at {Directory}.", destination);
+                }
+            }
+
             try
             {
-                await HostedGitRepositoryConnection.ConfigureAsync(service, user, repository,
-                    (remote, token) => cloner.CloneAsync(remote, destination, revision: null, progress: null, token),
-                    cancellationToken).ConfigureAwait(false);
+                string projectFile = await HostedGitRepositoryConnection.ConfigureAsync(service, user, repository,
+                    async (remote, token) =>
+                    {
+                        await cloner.CloneAsync(remote, destination, revision: null, progress: null, token)
+                            .ConfigureAwait(false);
+                        cloned = true;
+                        // Validate the checkout inside the credential setup so a no-project or cancelled discovery
+                        // revokes the temporary write token too.
+                        string[] files = await Task.Run(
+                            () => GitRepositoryCloner.FindProjectFiles(destination, token).ToArray(),
+                            token).ConfigureAwait(false);
+                        if (files.Length == 0)
+                            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                                "The hosted repository has no Beutl project.");
+                        return files.FirstOrDefault(file => string.Equals(
+                            Path.GetFileNameWithoutExtension(file), repository.Name,
+                            StringComparison.OrdinalIgnoreCase)) ?? files[0];
+                    }, cancellationToken).ConfigureAwait(false);
+                return await IncludeHostedProjectAsync(id, projectFile, cancellationToken).ConfigureAwait(false);
             }
             catch (HostedGitApiException ex)
             {
+                Cleanup();
                 throw HostedCloneError(ex);
             }
             catch (GitOperationException ex)
             {
+                Cleanup();
                 throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
             }
             catch (InvalidOperationException ex)
             {
+                Cleanup();
                 throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
             }
-
-            string[] files = await Task.Run(
-                () => GitRepositoryCloner.FindProjectFiles(destination, cancellationToken).ToArray(),
-                cancellationToken).ConfigureAwait(false);
-            if (files.Length == 0)
-                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                    "The hosted repository has no Beutl project.");
-            string projectFile = files.FirstOrDefault(file => string.Equals(Path.GetFileNameWithoutExtension(file), repository.Name,
-                StringComparison.OrdinalIgnoreCase)) ?? files[0];
-            lock (_hostedClonesGate)
+            catch
             {
-                _hostedClones[id] = projectFile;
+                Cleanup();
+                throw;
             }
-            return projectFile;
         }
         finally
         {
@@ -318,6 +357,39 @@ internal sealed class AppRemoteProjectSources
         }
         projectFile = string.Empty;
         return false;
+    }
+
+    private void ForgetHostedClone(Guid id)
+    {
+        lock (_hostedClonesGate)
+        {
+            _hostedClones.Remove(id);
+        }
+    }
+
+    private async Task<string> IncludeHostedProjectAsync(Guid id, string projectFile, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await OnUIThreadAsync(() =>
+        {
+            _view.UpdateRecentProject(projectFile);
+            return true;
+        }).ConfigureAwait(false);
+        lock (_hostedClonesGate)
+        {
+            _hostedClones[id] = projectFile;
+        }
+        return projectFile;
+    }
+
+    public Task IncludeProjectAsync(string projectFile, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return OnUIThreadAsync(() =>
+        {
+            _view.UpdateRecentProject(projectFile);
+            return true;
+        });
     }
 
     private static RemoteRpcException HostedCloneError(HostedGitApiException exception)

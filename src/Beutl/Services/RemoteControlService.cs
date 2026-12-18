@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using Beutl.Api;
 using Beutl.Api.Objects;
 using Beutl.Language;
@@ -21,6 +22,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private readonly IDisposable _userSubscription;
     private readonly object _gate = new();
     private readonly Dictionary<RemotePublicKey, CancellationTokenSource> _prompts = [];
+    private readonly ConcurrentDictionary<RemoteSession, string> _sessionAccounts = new();
     private Task _update = Task.CompletedTask;
     // The account the host runs for, or null while it is stopped.
     private string? _runningFor;
@@ -89,12 +91,19 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 {
                     const string hostedCapability = RemoteHostedRepositoryMethods.Capability;
                     Methods.Add(hostedCapability, RemoteHostedRepositoryMethods.List,
-                        async (_, cancellationToken) => new RemoteHostedRepositories(
-                            await hosted.ListHostedRepositoriesAsync(cancellationToken).ConfigureAwait(false)));
+                        async (session, cancellationToken) =>
+                        {
+                            EnsureSessionAccount(session);
+                            return new RemoteHostedRepositories(
+                                await hosted.ListHostedRepositoriesAsync(cancellationToken).ConfigureAwait(false));
+                        });
                     Methods.Add<RemoteHostedRepositoryOpenParams, RemoteProjectOpened>(
                         hostedCapability, RemoteHostedRepositoryMethods.Open,
                         (session, parameters, cancellationToken) =>
-                            Opener.OpenHostedAsync(session, parameters, cancellationToken));
+                        {
+                            EnsureSessionAccount(session);
+                            return Opener.OpenHostedAsync(session, parameters, cancellationToken);
+                        });
                 }
             }
             if (projects is IRemoteThreadSource threads)
@@ -145,7 +154,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 new RemoteRelayDevice("host", key.Value, DeviceName, Platform, BeutlApplication.Version), cancellationToken),
             Info = new RemotePeerInfo("Beutl", BeutlApplication.Version),
             Capabilities = Methods.Capabilities,
-            SessionInitialized = Methods.Attach,
+            SessionInitialized = AttachSession,
             OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
         });
         Host.ApprovalRequested += OnApprovalRequested;
@@ -173,6 +182,23 @@ internal sealed class RemoteControlService : IAsyncDisposable
     public RemoteDesktopHost Host { get; }
 
     public bool IsSignedIn => _api.AuthenticatedUser.Value is not null;
+
+    private void AttachSession(RemoteSession session)
+    {
+        _sessionAccounts[session] = _api.AuthenticatedUser.Value?.Profile.Id ?? string.Empty;
+        session.Closed += (_, _) => _sessionAccounts.TryRemove(session, out _);
+        Methods.Attach(session);
+    }
+
+    // The hosted methods read the current account's repositories, so a session approved for an earlier account must not
+    // use them while the account change is stopping the old host.
+    private void EnsureSessionAccount(RemoteSession session)
+    {
+        string current = _api.AuthenticatedUser.Value?.Profile.Id ?? string.Empty;
+        if (!_sessionAccounts.TryGetValue(session, out string? approved) || approved != current)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "The desktop account changed. Reconnect to this desktop.");
+    }
 
     // Completes when the host has followed the last change of the setting or the account.
     internal Task UpdateCompletion { get { lock (_gate) return _update; } }
