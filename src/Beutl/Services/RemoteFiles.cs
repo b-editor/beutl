@@ -25,6 +25,8 @@ internal sealed class RemoteFiles : IDisposable
     private const long MaxFileSize = 64L * 1024 * 1024;
     private const long MaxReceivedBytes = 512L * 1024 * 1024;
     private const int MaxReceivedFolders = 256;
+    private const int MaxPendingTransfers = 16;
+    private const long MaxPendingUploadBytes = 256L * 1024 * 1024;
     private readonly BeutlApiApplication _api;
     private readonly string _directory;
     private readonly IRemoteFileOfferSource? _offers;
@@ -35,6 +37,7 @@ internal sealed class RemoteFiles : IDisposable
     private readonly Dictionary<string, AuthenticatedUser?> _pendingDeletes = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _cleanupStop = new();
     private readonly HashSet<RemoteSession> _tracked = [];
+    private Task _deleteTask = Task.CompletedTask;
     private bool _deletesRunning;
     private bool _disposed;
 
@@ -86,6 +89,16 @@ internal sealed class RemoteFiles : IDisposable
             EnsureSignedIn(expectedUser);
         lock (_gate)
             ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_gate)
+        {
+            long pendingUploadBytes = _transfers.Values
+                .Where(transfer => transfer.IsUpload)
+                .Sum(transfer => transfer.Written);
+            if (_transfers.Count >= MaxPendingTransfers
+                || pendingUploadBytes + parameters.Size > MaxPendingUploadBytes)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "Too many file transfers are open. Finish or cancel one before starting another.");
+        }
         string id = NewTransferId();
         var transfer = new Transfer
         {
@@ -152,30 +165,24 @@ internal sealed class RemoteFiles : IDisposable
         AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
     {
         ValidateSha256(parameters.Sha256);
-        Transfer transfer = RemoveTransfer(session, parameters.TransferId, isUpload: true);
+        RequireApproved(expectedUser);
+        Transfer transfer = GetTransfer(session, parameters.TransferId, isUpload: true);
         try
         {
-            RequireApproved(expectedUser);
             byte[] bytes;
             if (transfer.Mode == RemoteFileTransferMode.Direct)
             {
+                transfer = RemoveTransfer(session, parameters.TransferId, isUpload: true);
                 bytes = await File.ReadAllBytesAsync(transfer.TempPath!, cancellationToken).ConfigureAwait(false);
                 File.Delete(transfer.TempPath!);
             }
             else
             {
-                byte[] encrypted;
-                try
-                {
-                    encrypted = await GetWebFileAsync(transfer.Url!, transfer.User, MaxFileSize + 28, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch
-                {
-                    // Keep the relay object in the retrying cleanup queue when retrieval fails.
-                    QueueWebDelete(transfer.Url!, transfer.User);
-                    throw;
-                }
+                // On a failed GET keep the transfer so the phone can retry uploadFinish; the object stays in the
+                // session's cleanup lifecycle if the phone gives up instead.
+                byte[] encrypted = await GetWebFileAsync(transfer.Url!, transfer.User, MaxFileSize + 28,
+                    cancellationToken).ConfigureAwait(false);
+                transfer = RemoveTransfer(session, parameters.TransferId, isUpload: true);
                 // The receiver owns the object once it has the bytes; retry deletion even if validation below fails.
                 QueueWebDelete(transfer.Url!, transfer.User);
                 bytes = Decrypt(encrypted, transfer.Key!);
@@ -211,6 +218,12 @@ internal sealed class RemoteFiles : IDisposable
         bool direct = session.IsDirect;
         lock (_gate)
             ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_gate)
+        {
+            if (_transfers.Count >= MaxPendingTransfers)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "Too many file transfers are open. Finish or cancel one before starting another.");
+        }
         string id = NewTransferId();
         var transfer = new Transfer
         {
@@ -439,7 +452,7 @@ internal sealed class RemoteFiles : IDisposable
             if (_deletesRunning) return;
             _deletesRunning = true;
         }
-        _ = RunPendingDeletesAsync();
+        _deleteTask = RunPendingDeletesAsync();
     }
 
     private async Task RunPendingDeletesAsync()
@@ -621,6 +634,14 @@ internal sealed class RemoteFiles : IDisposable
         {
             DeleteTemp(transfer.TempPath);
             if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
+        }
+        try
+        {
+            _deleteTask.Wait(TimeSpan.FromSeconds(5));
+        }
+        catch (AggregateException)
+        {
+            // Deletion failures are retained for the lifecycle rule after shutdown.
         }
         _cleanupStop.Cancel();
     }
