@@ -222,6 +222,9 @@ public sealed class EncodingContainerOptionsTests
         string outputPath = Path.Combine(_workDir, "tags.mp4");
         RequireDefaultEncoders(outputPath);
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: false);
+        // The encoder ignores an option it does not know, so the report leaves it out.
+        controller.VideoSettings.Options.Value.Add(new AdditionalOption("no_such_option", "1"));
+        controller.VideoSettings.Options.Value.Add(new AdditionalOption("g", "30"));
 
         await EncodeAsync(controller);
 
@@ -231,7 +234,8 @@ public sealed class EncodingContainerOptionsTests
             Assert.That(controller.ColorTransferName, Is.EqualTo("bt709"));
             Assert.That(controller.ColorMatrixName, Is.EqualTo("bt709"));
             Assert.That(controller.ColorRangeName, Is.EqualTo("tv"));
-            Assert.That(controller.WrittenVideoOptions, Is.Not.Null);
+            Assert.That(controller.WrittenVideoOptions, Does.ContainKey("g"));
+            Assert.That(controller.WrittenVideoOptions, Does.Not.ContainKey("no_such_option"));
         });
     }
 

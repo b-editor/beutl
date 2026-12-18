@@ -398,8 +398,6 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             }
         }
 
-        WrittenVideoOptions = selectedOptions.GroupBy(option => option.Key, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.Ordinal);
         var options = new MediaDictionary(selectedOptions);
 
         encoder = MediaEncoder.Create(codec, codecContext =>
@@ -441,11 +439,14 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 codecContext.Flags |= ffmpeg.AV_CODEC_FLAG_GLOBAL_HEADER;
             }
         }, options);
+        // FFmpeg leaves the options the encoder did not take in the dictionary; only the rest were written.
+        var leftover = new HashSet<string>(options.Keys, StringComparer.Ordinal);
+        WrittenVideoOptions = selectedOptions.Where(option => !leftover.Contains(option.Key))
+            .GroupBy(option => option.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.Ordinal);
         if (!RejectUnknownOptions)
         {
-            string[] ignored = [.. options.Keys
-                .Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)];
+            string[] ignored = [.. leftover.Order(StringComparer.Ordinal)];
             if (ignored.Length > 0)
             {
                 AddWarning(
