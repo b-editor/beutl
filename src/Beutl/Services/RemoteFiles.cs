@@ -306,84 +306,87 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The desktop has no files to download.");
         RemoteFileOffer offer = await _offers.FindDownloadAsync(parameters.OfferId, cancellationToken).ConfigureAwait(false)
             ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file is not offered any more.");
-        string offerId = parameters.OfferId;
-        try
-        {
-            return await StartDownloadAsync(session, parameters, offer, offerId, expectedUser, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch
-        {
-            _offers.ReleaseDownload(offerId);
-            throw;
-        }
+        return await StartDownloadAsync(session, parameters, offer, parameters.OfferId, expectedUser, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task<RemoteFileTransfer> StartDownloadAsync(RemoteSession session,
         RemoteFileDownloadParams parameters, RemoteFileOffer offer, string offerId,
         AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
     {
-        var info = new FileInfo(offer.Path);
-        if (!info.Exists)
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file is missing.");
-        string name = SafeFileName(string.IsNullOrWhiteSpace(offer.Name) ? info.Name : offer.Name);
-        bool direct = session.IsDirect;
-        ValidateFile(name, offer.MediaType, info.Length, direct ? MaxDirectDownloadFileSize : MaxFileSize);
-        string id = NewTransferId();
-        var transfer = new Transfer
-        {
-            Id = id,
-            Session = session,
-            Mode = direct ? RemoteFileTransferMode.Direct : RemoteFileTransferMode.Relay,
-            IsUpload = false,
-            Name = name,
-            MediaType = offer.MediaType,
-            Size = info.Length,
-            SourcePath = offer.Path,
-            OfferId = offerId,
-            User = expectedUser,
-            LastActivity = DateTimeOffset.UtcNow,
-        };
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_transfers.Count >= MaxPendingTransfers
-                || _transfers.Values.Count(item => ReferenceEquals(item.Session, session)) >= MaxPendingTransfersPerSession)
-                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                    "Too many file transfers are open. Finish or cancel one before starting another.");
-            _transfers.Add(id, transfer);
-        }
+        Transfer? transfer = null;
         try
         {
-            if (!direct)
+            var info = new FileInfo(offer.Path);
+            if (!info.Exists)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file is missing.");
+            string name = SafeFileName(string.IsNullOrWhiteSpace(offer.Name) ? info.Name : offer.Name);
+            bool direct = session.IsDirect;
+            ValidateFile(name, offer.MediaType, info.Length, direct ? MaxDirectDownloadFileSize : MaxFileSize);
+            string id = NewTransferId();
+            transfer = new Transfer
             {
-                EnsureSignedIn(expectedUser);
-                transfer.Key = RandomNumberGenerator.GetBytes(32);
-                transfer.Url = FileUrl(id);
-                byte[] bytes = await File.ReadAllBytesAsync(offer.Path, cancellationToken).ConfigureAwait(false);
-                await PutWebFileAsync(transfer.Url, transfer.User, Encrypt(bytes, transfer.Key), cancellationToken)
-                    .ConfigureAwait(false);
+                Id = id,
+                Session = session,
+                Mode = direct ? RemoteFileTransferMode.Direct : RemoteFileTransferMode.Relay,
+                IsUpload = false,
+                Name = name,
+                MediaType = offer.MediaType,
+                Size = info.Length,
+                SourcePath = offer.Path,
+                OfferId = offerId,
+                User = expectedUser,
+                LastActivity = DateTimeOffset.UtcNow,
+            };
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                if (_transfers.Count >= MaxPendingTransfers
+                    || _transfers.Values.Count(item => ReferenceEquals(item.Session, session)) >= MaxPendingTransfersPerSession)
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                        "Too many file transfers are open. Finish or cancel one before starting another.");
+                _transfers.Add(id, transfer);
             }
+            try
+            {
+                if (!direct)
+                {
+                    EnsureSignedIn(expectedUser);
+                    transfer.Key = RandomNumberGenerator.GetBytes(32);
+                    transfer.Url = FileUrl(id);
+                    byte[] bytes = await File.ReadAllBytesAsync(offer.Path, cancellationToken).ConfigureAwait(false);
+                    await PutWebFileAsync(transfer.Url, transfer.User, Encrypt(bytes, transfer.Key), cancellationToken)
+                        .ConfigureAwait(false);
+                }
+            }
+            catch
+            {
+                lock (_gate) _transfers.Remove(id);
+                if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
+                throw;
+            }
+            bool retained;
+            lock (_gate)
+            {
+                retained = _transfers.ContainsKey(id) && !session.IsClosed;
+                if (!retained) _transfers.Remove(id);
+            }
+            if (!retained)
+            {
+                if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
+                throw new RemoteSessionClosedException("The session ended.");
+            }
+            TrackSession(session);
+            return Describe(transfer);
         }
         catch
         {
-            lock (_gate) _transfers.Remove(id);
-            if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
+            if (transfer is not null)
+                ReleaseOffer(transfer);
+            else
+                _offers.ReleaseDownload(offerId);
             throw;
         }
-        bool retained;
-        lock (_gate)
-        {
-            retained = _transfers.ContainsKey(id) && !session.IsClosed;
-            if (!retained) _transfers.Remove(id);
-        }
-        if (!retained)
-        {
-            if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
-            throw new RemoteSessionClosedException("The session ended.");
-        }
-        TrackSession(session);
-        return Describe(transfer);
     }
 
     private RemoteFileDownloadChunk DownloadChunk(RemoteSession session, RemoteFileDownloadChunkParams parameters)
@@ -460,7 +463,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
 
     private void ReleaseOffer(Transfer transfer)
     {
-        if (transfer.OfferId is { } offerId)
+        if (transfer.OfferId is { } offerId && Interlocked.Exchange(ref transfer.OfferReleased, 1) == 0)
             _offers?.ReleaseDownload(offerId);
     }
 
@@ -862,6 +865,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         public string? Url { get; set; }
         public AuthenticatedUser? User { get; init; }
         public string? OfferId { get; init; }
+        public int OfferReleased;
         public bool Finishing { get; set; }
         public DateTimeOffset LastActivity { get; set; }
         public long Written { get; set; }
