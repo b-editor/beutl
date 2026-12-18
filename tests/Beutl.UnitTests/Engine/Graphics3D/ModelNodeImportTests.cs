@@ -335,6 +335,68 @@ public sealed class ModelNodeImportTests
     }
 
     [Test]
+    public void A_named_node_without_a_transform_stays_a_group_and_an_unnamed_one_does_not()
+    {
+        string path = Path.Combine(_root, "joints.gltf");
+        WriteGltf(path, [MeshDef("HandMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+        [
+            NodeJson("Arm", children: [1], translation: [1, 0, 0]),
+            NodeJson("Joint", children: [2]),
+            NodeJson(null, children: [3]),
+            NodeJson("Hand", mesh: 0, translation: [2, 0, 0]),
+        ], [0]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        var arm = (Group3D)model.Children.Single();
+        var joint = (Group3D)arm.Children.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(joint.Name.Value, Is.EqualTo("Joint"));
+            Assert.That(joint.Children.Single().Name.Value, Is.EqualTo("Hand"));
+        });
+    }
+
+    // The second node mirrors. With a shear in the third one the whole file is imported flat.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Baked_tangents_follow_the_texture_on_the_transformed_surface(bool sheared)
+    {
+        string path = Path.Combine(_root, "textured.gltf");
+        WriteGltf(path,
+            [MeshDef("Textured", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1], textureCoordinates: [0, 0, 1, 0.5f, 0, 1]))],
+            [
+                NodeJson("Stretched", mesh: 0, scale: [2, 3, 0.5f]),
+                NodeJson("Mirrored", mesh: 0, scale: [-2, 3, 0.5f]),
+                NodeJson("Third", mesh: 0,
+                    matrix: [1, 0, 0, 0, sheared ? 0.5f : 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+            ], [0, 1, 2]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        Assert.That(source.HasNodeTree, Is.EqualTo(!sheared));
+
+        var signs = new List<float>();
+        for (int i = 0; i < source.MeshCount; i++)
+        {
+            var vertices = source.GetMeshData(i).Vertices;
+            Vector3 edge1 = vertices[1].Position - vertices[0].Position;
+            Vector3 edge2 = vertices[2].Position - vertices[0].Position;
+            Vector2 uv1 = vertices[1].TexCoord - vertices[0].TexCoord;
+            Vector2 uv2 = vertices[2].TexCoord - vertices[0].TexCoord;
+            float area = (uv1.X * uv2.Y) - (uv2.X * uv1.Y);
+            Vector3 alongU = Vector3.Normalize(((edge1 * uv2.Y) - (edge2 * uv1.Y)) / area);
+            Vector3 alongV = Vector3.Normalize(((edge2 * uv1.X) - (edge1 * uv2.X)) / area);
+            Vector4 tangent = vertices[0].Tangent;
+            var direction = new Vector3(tangent.X, tangent.Y, tangent.Z);
+            AssertVector(direction, alongU, $"tangent of mesh {i}", 1e-3f);
+            signs.Add(MathF.Sign(Vector3.Dot(Vector3.Cross(vertices[0].Normal, direction) * tangent.W, alongV)));
+        }
+
+        Assert.That(signs.Distinct().Count(), Is.EqualTo(1), "A mirrored surface keeps the side of its bitangent.");
+    }
+
+    [Test]
     public void A_slightly_sheared_node_in_small_units_imports_flat()
     {
         string path = Path.Combine(_root, "small.gltf");
@@ -1083,8 +1145,9 @@ public sealed class ModelNodeImportTests
         return path;
     }
 
-    private static GltfPrimitive Primitive(float[] positions, float[]? normals = null, int material = -1)
-        => new(positions, normals, material);
+    private static GltfPrimitive Primitive(
+        float[] positions, float[]? normals = null, int material = -1, float[]? textureCoordinates = null)
+        => new(positions, normals, material, textureCoordinates);
 
     private static GltfMeshDef MeshDef(string? name, params GltfPrimitive[] primitives)
         => new(name, primitives);
@@ -1113,7 +1176,8 @@ public sealed class ModelNodeImportTests
         return node;
     }
 
-    private sealed record GltfPrimitive(float[] Positions, float[]? Normals, int Material);
+    private sealed record GltfPrimitive(
+        float[] Positions, float[]? Normals, int Material, float[]? TextureCoordinates);
     private sealed record GltfMeshDef(string? Name, GltfPrimitive[] Primitives);
 
     private static void WriteGltf(string path, GltfMeshDef[] meshes, JsonObject[] nodes, int[] roots)
@@ -1133,6 +1197,8 @@ public sealed class ModelNodeImportTests
                 attributes["POSITION"] = AddAccessor(primitive.Positions, bufferViews, accessors, buffer);
                 if (primitive.Normals is { } normals)
                     attributes["NORMAL"] = AddAccessor(normals, bufferViews, accessors, buffer);
+                if (primitive.TextureCoordinates is { } textureCoordinates)
+                    attributes["TEXCOORD_0"] = AddAccessor(textureCoordinates, bufferViews, accessors, buffer, stride: 2);
                 var prim = new JsonObject { ["attributes"] = attributes, ["mode"] = 4 };
                 if (primitive.Material >= 0)
                 {
@@ -1179,7 +1245,8 @@ public sealed class ModelNodeImportTests
         File.WriteAllText(path, root.ToJsonString());
     }
 
-    private static int AddAccessor(float[] values, JsonArray bufferViews, JsonArray accessors, List<byte> buffer)
+    private static int AddAccessor(
+        float[] values, JsonArray bufferViews, JsonArray accessors, List<byte> buffer, int stride = 3)
     {
         byte[] bytes = values.SelectMany(BitConverter.GetBytes).ToArray();
         int offset = buffer.Count;
@@ -1195,7 +1262,6 @@ public sealed class ModelNodeImportTests
         int viewIndex = bufferViews.Count - 1;
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
-        int stride = values.Length % 3 == 0 && values.Length >= 3 ? 3 : 2;
         if (stride == 3)
         {
             for (int i = 0; i < values.Length; i += 3)

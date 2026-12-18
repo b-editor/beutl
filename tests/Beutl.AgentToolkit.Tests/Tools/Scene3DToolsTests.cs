@@ -1147,7 +1147,7 @@ public sealed class Scene3DToolsTests
     }
 
     [Test]
-    public void ReadScene3D_reports_nested_model_parts_as_model_generated()
+    public void ReadScene3D_reports_model_parts_inside_groups_as_model_generated()
     {
         Scene scene = TestWorkspace.CreateScene("scene3d-nested-model");
         string directory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
@@ -1185,7 +1185,8 @@ public sealed class Scene3DToolsTests
         Assert.Multiple(() =>
         {
             Assert.That(groupNode.Type, Is.EqualTo(typeof(Group3D).FullName));
-            Assert.That(groupNode.SourceKind, Is.EqualTo("model-generated"));
+            // Nothing tells a group of the file from one the user added.
+            Assert.That(groupNode.SourceKind, Is.EqualTo("child"));
             Assert.That(partNode.Type, Is.EqualTo(typeof(MeshObject3D).FullName));
             Assert.That(partNode.SourceKind, Is.EqualTo("model-generated"));
             Assert.That(partNode.ModelMeshIndex, Is.EqualTo(0));

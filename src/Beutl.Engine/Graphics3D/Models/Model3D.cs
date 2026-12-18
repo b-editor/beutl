@@ -210,7 +210,7 @@ public sealed partial class Model3D : Group3D
         }
         foreach (Object3D child in childObjects)
             group.Children.Add(child);
-        if (IsIdentity(group) && group.Children.Count == 1)
+        if (node.Name == null && IsIdentity(group) && group.Children.Count == 1)
         {
             Object3D only = group.Children[0];
             group.Children.Clear();

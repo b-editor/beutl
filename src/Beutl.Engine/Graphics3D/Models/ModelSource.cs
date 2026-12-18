@@ -564,7 +564,7 @@ public class ModelSource : EngineObject, IFileSource
         foreach (Vertex3D vertex in local.Vertices)
         {
             Vector3 tangent = NormalizeOrKeep(Vector3.TransformNormal(
-                new Vector3(vertex.Tangent.X, vertex.Tangent.Y, vertex.Tangent.Z), normalMatrix));
+                new Vector3(vertex.Tangent.X, vertex.Tangent.Y, vertex.Tangent.Z), matrix));
             vertices.Add(new Vertex3D(
                 Vector3.Transform(vertex.Position, matrix),
                 NormalizeOrKeep(Vector3.TransformNormal(vertex.Normal, normalMatrix)),
