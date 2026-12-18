@@ -247,6 +247,43 @@ public class Scene3DContentsTests
     }
 
     [Test]
+    public void AClearingPortalInAnInputKeepsWhatTheReceiverAlreadyHas()
+    {
+        var scene = new Scene();
+        var own = new Cube3D();
+        AddElement(scene, layer: 0, own, new PortalObject { Count = { Value = 1 } }, new Scene3D());
+        var input = new Sphere3D();
+        AddElement(scene, layer: 1, new PortalObject { Clear = { Value = true } }, input);
+
+        Scene3DContent content = AssertMatchesComposer(scene, MediaTime.Zero);
+        Assert.That(content.Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[] { own, input }));
+    }
+
+    [Test]
+    public void ASceneInAnInputDoesNotTakeTheInputsBeforeIt()
+    {
+        var scene = new Scene();
+        var outer = new Scene3D();
+        AddReceiver(scene, layer: 0, outer, portalCount: 2);
+        var cube = new Cube3D();
+        AddElement(scene, layer: 1, cube);
+        var inner = new Scene3D();
+        AddElement(scene, layer: 2, inner);
+
+        using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
+        Scene3D.Resource resource = compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>()
+            .Single(item => ReferenceEquals(item.GetOriginal(), outer));
+        IReadOnlyList<Scene3DContent> contents = Scene3DContents.Resolve(scene, MediaTime.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Originals(resource.Objects), Is.EqualTo(new EngineObject[] { cube }));
+            Assert.That(contents.Single(item => item.Scene == outer).Objects.Select(item => item.Object),
+                Is.EqualTo(new EngineObject[] { cube }));
+            Assert.That(contents.Single(item => item.Scene == inner).Objects, Is.Empty);
+        });
+    }
+
+    [Test]
     public void DisabledSceneLeavesItsInputsToAnEnabledOne()
     {
         var scene = new Scene();

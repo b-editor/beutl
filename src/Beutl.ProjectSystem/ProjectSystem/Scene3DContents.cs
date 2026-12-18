@@ -131,7 +131,13 @@ internal static class Scene3DContents
                     (int First, int Last) span = portal.GetInputLayerSpan(context.Get(portal.Count));
                     int index = 0;
                     while (PortalObject.TakeNextInput(remaining, span, ref index) is { } input)
-                        ProcessElement(input, context, remaining, flow, results);
+                    {
+                        // As in the compositor, an input neither clears nor takes what came before it.
+                        var inputFlow = new List<FlowItem>();
+                        ProcessElement(input, context, remaining, inputFlow, results);
+                        flow.AddRange(inputFlow);
+                    }
+
                     break;
 
                 case Scene3D scene3D:
