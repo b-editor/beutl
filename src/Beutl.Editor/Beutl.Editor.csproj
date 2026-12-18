@@ -31,6 +31,7 @@
 
     <ItemGroup>
         <PackageReference Include="NuGet.ProjectModel" />
+        <PackageReference Include="OpenTelemetry" />
       <PackageReference Include="System.Reactive" />
     </ItemGroup>
 
