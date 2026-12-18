@@ -558,7 +558,9 @@ internal sealed class RemoteFiles : IDisposable
         Transfer[] expired;
         lock (_gate)
         {
-            expired = [.. _transfers.Values.Where(transfer => transfer.LastActivity < cutoff)];
+            expired = [.. _transfers.Values.Where(transfer =>
+                transfer.IsUpload && transfer.Mode == RemoteFileTransferMode.Direct
+                && transfer.LastActivity < cutoff)];
             foreach (Transfer transfer in expired)
                 _transfers.Remove(transfer.Id);
         }
@@ -589,6 +591,10 @@ internal sealed class RemoteFiles : IDisposable
                 bool failed = await RunDeleteBatchAsync(batch).ConfigureAwait(false);
                 if (!failed)
                     continue;
+                while (_deleteWake.Wait(0))
+                {
+                    // Discard wake signals accumulated while successful batches were already processing.
+                }
                 await _deleteWake.WaitAsync(TimeSpan.FromSeconds(30), _cleanupStop.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
