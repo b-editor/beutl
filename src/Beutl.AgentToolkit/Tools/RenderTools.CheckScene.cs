@@ -11,7 +11,7 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class RenderTools
 {
     [McpServerTool(Name = "check_scene", ReadOnly = true)]
-    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, audio, and motion findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, frames that one flat colour or gradient fills for a moment between detailed frames (flat_frame, as at the full cover of a wipe), frames that for a moment show much less than the frames around them (content_dip, as when old content leaves before new content arrives or a card waits empty at a scene start), static stretches, missing or unreadable audio, and audio clips playing silence; motion_easings reports linear_easing_majority and unanimated_clip for keyframed motion, opening_motion reports opening_low_motion for low change in the opening, and rhythm_alignment reports cut_off_beat against beats and onsets when a source is supplied. Reports each finding as a code with its time range, measured value, and reference, plus Element/object IDs for element- and object-scoped findings (omitted for scene-wide findings such as first_frame_empty, blank_span, flat_frame, content_dip, static_stretch, and opening_low_motion). Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
+    [Description("Sweeps the current scene, or a time window of it, for objective layout, timing, audio, and motion findings: text outside the frame or title-safe area, overlapping text, text visible for less time than its length needs, blank frames, frames that one flat colour or gradient fills for a moment between detailed frames (flat_frame, as at the full cover of a wipe), frames that for a moment show much less than the frames around them (content_dip, as when old content leaves before new content arrives or a card waits empty at a scene start), static stretches, missing or unreadable audio, and audio clips playing silence; flashes measures every frame, up to 7200, and reports flash_rate for windows with more than three general or red flashes per second; motion_easings reports linear_easing_majority and unanimated_clip for keyframed motion, opening_motion reports opening_low_motion for low change in the opening, and rhythm_alignment reports cut_off_beat against beats and onsets when a source is supplied. Reports each finding as a code with its time range, measured value, and reference, plus Element/object IDs for element- and object-scoped findings (omitted for scene-wide findings such as first_frame_empty, blank_span, flat_frame, content_dip, flash_rate, static_stretch, and opening_low_motion). Returns no score, grade, or pass/fail verdict; treat findings as questions to judge, not rules.")]
     public ValueTask<ToolResult<CheckSceneResponse>> CheckScene(
         [Description("Start of the checked window in seconds from the scene's visible start. Defaults to 0.")]
         double startSeconds = 0,
@@ -23,7 +23,7 @@ public sealed partial class RenderTools
         int maxSamples = 120,
         [Description("Render scale for the frame sweep. 0.5 keeps bounds in logical scene pixels while rendering half-size frames.")]
         float renderScale = 0.5f,
-        [Description("Check categories to run: text_bounds, text_overlap, reading_time, blank_frames, flat_frames, content_dips, static_stretches, audio, motion_easings, opening_motion, rhythm_alignment. Omit for all; rhythm_alignment needs rhythmElementId or rhythmAudioPath.")]
+        [Description("Check categories to run: text_bounds, text_overlap, reading_time, blank_frames, flat_frames, content_dips, flashes, static_stretches, audio, motion_easings, opening_motion, rhythm_alignment. Omit for all; rhythm_alignment needs rhythmElementId or rhythmAudioPath.")]
         string[]? checks = null,
         [Description("Element or object IDs to ignore, for intended overlaps or off-frame text. Values must be GUIDs.")]
         string[]? ignoreIds = null,
@@ -53,6 +53,8 @@ public sealed partial class RenderTools
         string? rhythmAudioPath = null,
         [Description("Distance in milliseconds from the nearest beat or onset above which a rhythm_alignment cut is reported, more than 0 and at most 1000.")]
         double beatToleranceMilliseconds = 50,
+        [Description("Minimum share of the frame that must change in one direction to count a flash transition, more than 0 and at most 1. Defaults to 0.25.")]
+        double flashAreaShare = SceneCheckOptions.DefaultFlashAreaShare,
         CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(async () =>
@@ -89,6 +91,9 @@ public sealed partial class RenderTools
                     "transitionMaxSeconds must be greater than 0 and at most 10.",
                     nameof(transitionMaxSeconds));
             }
+
+            if (!double.IsFinite(flashAreaShare) || flashAreaShare is <= 0 or > 1)
+                throw ReconcileException.Rejected("flashAreaShare must be greater than 0 and at most 1.", nameof(flashAreaShare));
 
             if (!double.IsFinite(silenceThresholdDb) || silenceThresholdDb is < -120 or > 0)
                 throw ReconcileException.Rejected("Supply a threshold between -120 and 0 dBFS.", nameof(silenceThresholdDb));
@@ -223,6 +228,7 @@ public sealed partial class RenderTools
                 ForegroundLumaThreshold = foregroundLumaThreshold,
                 StaticChangedPixelRatioThreshold = staticChangedPixelRatioThreshold,
                 TransitionMaxSeconds = transitionMaxSeconds,
+                FlashAreaShare = flashAreaShare,
                 SilenceThresholdDb = silenceThresholdDb,
                 SilenceMinDurationSeconds = silenceMinDurationSeconds,
                 OpeningSeconds = openingSeconds,

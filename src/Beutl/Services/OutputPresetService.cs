@@ -353,7 +353,6 @@ public sealed class OutputPresetService : IOutputPresetStore
             new AdditionalOption("preset", "veryslow"),
             new AdditionalOption("crf", "18"),
             new AdditionalOption("profile", "high"),
-            new AdditionalOption("level", "4.0"),
         ]);
         var aud = new FFmpegAudioEncoderSettings();
         aud.Bitrate.Value = 320000;
@@ -470,7 +469,7 @@ public sealed class OutputPresetService : IOutputPresetStore
             preset: "slow",
             crf: "20",
             profile: "high",
-            level: "5.1");
+            level: "5.2");
 
         changed |= AddH264Preset(
             presetKey: "Platform.Twitter_1080p",

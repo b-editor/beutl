@@ -646,6 +646,33 @@
   <data name="CSharpScriptEffect" xml:space="preserve">
     <value>C#スクリプト</value>
   </data>
+  <data name="CSharpScriptDrawable" xml:space="preserve">
+    <value>C# スクリプト描画</value>
+  </data>
+  <data name="ScriptParameters" xml:space="preserve">
+    <value>パラメーター</value>
+  </data>
+  <data name="ScriptParameterValue" xml:space="preserve">
+    <value>値</value>
+  </data>
+  <data name="NumberScriptParameter" xml:space="preserve">
+    <value>数値</value>
+  </data>
+  <data name="ColorScriptParameter" xml:space="preserve">
+    <value>色</value>
+  </data>
+  <data name="PointScriptParameter" xml:space="preserve">
+    <value>座標</value>
+  </data>
+  <data name="BooleanScriptParameter" xml:space="preserve">
+    <value>真偽値</value>
+  </data>
+  <data name="TextScriptParameter" xml:space="preserve">
+    <value>テキスト</value>
+  </data>
+  <data name="ImageScriptParameter" xml:space="preserve">
+    <value>画像</value>
+  </data>
   <data name="Gamma" xml:space="preserve">
     <value>ガンマ</value>
   </data>
@@ -2853,6 +2880,9 @@
   </data>
   <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
     <value>C#スクリプトを実行して独自のエフェクトを適用します（C#スクリプト、スクリプトエフェクト / C# scripting, scripted effect）。</value>
+  </data>
+  <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
+    <value>C# スクリプトで図形やテキスト、画像を描きます。編集可能なパラメーターで描画内容を変えられます（プロシージャル描画、キャンバス / procedural graphics, canvas）。</value>
   </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>SkSLで書いたSkiaシェーダーで画像を加工します（Skiaシェーダー、カスタムシェーダー / Skia shader, custom shader）。</value>

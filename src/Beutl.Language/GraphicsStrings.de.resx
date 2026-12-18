@@ -650,6 +650,33 @@
   <data name="CSharpScriptEffect" xml:space="preserve">
     <value>C#-Skript</value>
   </data>
+  <data name="CSharpScriptDrawable" xml:space="preserve">
+    <value>C#-Skriptzeichnung</value>
+  </data>
+  <data name="ScriptParameters" xml:space="preserve">
+    <value>Parameter</value>
+  </data>
+  <data name="ScriptParameterValue" xml:space="preserve">
+    <value>Wert</value>
+  </data>
+  <data name="NumberScriptParameter" xml:space="preserve">
+    <value>Zahl</value>
+  </data>
+  <data name="ColorScriptParameter" xml:space="preserve">
+    <value>Farbe</value>
+  </data>
+  <data name="PointScriptParameter" xml:space="preserve">
+    <value>Punkt</value>
+  </data>
+  <data name="BooleanScriptParameter" xml:space="preserve">
+    <value>Boolescher Wert</value>
+  </data>
+  <data name="TextScriptParameter" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="ImageScriptParameter" xml:space="preserve">
+    <value>Bild</value>
+  </data>
   <data name="Gamma" xml:space="preserve">
     <value>Gamma</value>
   </data>
@@ -2857,6 +2884,9 @@
   </data>
   <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Führt ein C#-Skript aus, um einen benutzerdefinierten Effekt anzuwenden (C#-Skripting, skriptbasierter Effekt / C# scripting, scripted effect).</value>
+  </data>
+  <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
+    <value>Zeichnet Formen, Text und Bilder mit einem C#-Skript und bearbeitbaren Parametern (prozedurale Grafik, Leinwand / procedural graphics, canvas).</value>
   </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Verarbeitet das Bild mit einem benutzerdefinierten Skia-Shader in SkSL (Skia-Shader, benutzerdefinierter Shader / Skia shader, custom shader).</value>

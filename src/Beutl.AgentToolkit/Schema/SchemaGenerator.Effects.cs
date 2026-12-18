@@ -1,6 +1,8 @@
 ﻿using Beutl.AgentToolkit.Common;
+using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.NodeGraph;
+using Beutl.Scripting;
 using Beutl.Services;
 using static Beutl.AgentToolkit.Schema.SamplePatchBuilder;
 
@@ -24,18 +26,18 @@ public sealed partial class SchemaGenerator
     public ShaderCompilationCheck ValidateShader(string effectType, string script)
     {
         TypeRegistration.EnsureRegistered();
-        Type? type = ResolveFilterEffectType(effectType);
+        Type? type = ResolveScriptTargetType(effectType);
         if (type is null)
         {
-            return new ShaderCompilationCheck(effectType, "unknown_type", $"No registered FilterEffect matches '{effectType}'.");
+            return new ShaderCompilationCheck(effectType, "unknown_type", $"No registered script target matches '{effectType}'.");
         }
 
-        if (Activator.CreateInstance(type) is not IScriptCompilableEffect effect)
+        if (!type.IsAssignableTo(typeof(IScriptCompilable)) || Activator.CreateInstance(type) is not IScriptCompilable target)
         {
             return new ShaderCompilationCheck(type.Name, "not_script_effect", $"{type.Name} does not accept a compilable script.");
         }
 
-        ScriptCompilationResult result = effect.ValidateScript(script ?? string.Empty);
+        ScriptCompilationResult result = target.ValidateScript(script ?? string.Empty);
         string status = result.Status switch
         {
             ScriptCompilationStatus.Compiled => "compiled",
@@ -45,7 +47,7 @@ public sealed partial class SchemaGenerator
         return new ShaderCompilationCheck(type.Name, status, result.Error);
     }
 
-    private Type? ResolveFilterEffectType(string token)
+    private Type? ResolveScriptTargetType(string token)
     {
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -53,7 +55,9 @@ public sealed partial class SchemaGenerator
         }
 
         string trimmed = token.Trim();
-        return EnumerateFilterEffectTypes()
+        return EnumerateRegisteredTypes().Select(item => item.Type)
+            .Where(type => type.IsAssignableTo(typeof(IScriptCompilable))
+                || type.IsAssignableTo(typeof(FilterEffect)) || type.IsAssignableTo(typeof(Drawable)))
             .FirstOrDefault(type =>
                 string.Equals(type.Name, trimmed, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(type.FullName, trimmed, StringComparison.Ordinal)

@@ -2,6 +2,7 @@
 using Beutl.Audio.Effects;
 using Beutl.Audio.Effects.Equalizer;
 using Beutl.Editor.Services;
+using Beutl.Graphics;
 using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Transformation;
@@ -156,6 +157,12 @@ public static class TypeRegistration
     private static void RegisterEngineObjects()
     {
         Register<GradientStop>(KnownLibraryItemFormats.EngineObject);
+        Register<NumberScriptParameter>(KnownLibraryItemFormats.EngineObject);
+        Register<ColorScriptParameter>(KnownLibraryItemFormats.EngineObject);
+        Register<PointScriptParameter>(KnownLibraryItemFormats.EngineObject);
+        Register<BooleanScriptParameter>(KnownLibraryItemFormats.EngineObject);
+        Register<TextScriptParameter>(KnownLibraryItemFormats.EngineObject);
+        Register<ImageScriptParameter>(KnownLibraryItemFormats.EngineObject);
         Register<EqualizerBand>(KnownLibraryItemFormats.EngineObject);
         Register<PathFigure>(KnownLibraryItemFormats.EngineObject);
         Register<LineSegment>(KnownLibraryItemFormats.EngineObject);

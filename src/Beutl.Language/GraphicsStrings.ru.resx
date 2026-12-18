@@ -650,6 +650,33 @@
   <data name="CSharpScriptEffect" xml:space="preserve">
     <value>Скрипт C#</value>
   </data>
+  <data name="CSharpScriptDrawable" xml:space="preserve">
+    <value>Рисование скриптом C#</value>
+  </data>
+  <data name="ScriptParameters" xml:space="preserve">
+    <value>Параметры</value>
+  </data>
+  <data name="ScriptParameterValue" xml:space="preserve">
+    <value>Значение</value>
+  </data>
+  <data name="NumberScriptParameter" xml:space="preserve">
+    <value>Число</value>
+  </data>
+  <data name="ColorScriptParameter" xml:space="preserve">
+    <value>Цвет</value>
+  </data>
+  <data name="PointScriptParameter" xml:space="preserve">
+    <value>Точка</value>
+  </data>
+  <data name="BooleanScriptParameter" xml:space="preserve">
+    <value>Логическое значение</value>
+  </data>
+  <data name="TextScriptParameter" xml:space="preserve">
+    <value>Текст</value>
+  </data>
+  <data name="ImageScriptParameter" xml:space="preserve">
+    <value>Изображение</value>
+  </data>
   <data name="Gamma" xml:space="preserve">
     <value>Гамма</value>
   </data>
@@ -2857,6 +2884,9 @@
   </data>
   <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Запускает скрипт C#, чтобы применить собственный эффект (скрипты C#, скриптовый эффект / C# scripting, scripted effect).</value>
+  </data>
+  <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
+    <value>Рисует фигуры, текст и изображения с помощью скрипта C# с редактируемыми параметрами (процедурная графика, холст / procedural graphics, canvas).</value>
   </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Обрабатывает изображение собственным шейдером Skia на SkSL (шейдер Skia, пользовательский шейдер / Skia shader, custom shader).</value>

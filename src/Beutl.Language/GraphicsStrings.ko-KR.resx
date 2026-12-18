@@ -650,6 +650,33 @@
   <data name="CSharpScriptEffect" xml:space="preserve">
     <value>C# 스크립트</value>
   </data>
+  <data name="CSharpScriptDrawable" xml:space="preserve">
+    <value>C# 스크립트 그리기</value>
+  </data>
+  <data name="ScriptParameters" xml:space="preserve">
+    <value>매개변수</value>
+  </data>
+  <data name="ScriptParameterValue" xml:space="preserve">
+    <value>값</value>
+  </data>
+  <data name="NumberScriptParameter" xml:space="preserve">
+    <value>숫자</value>
+  </data>
+  <data name="ColorScriptParameter" xml:space="preserve">
+    <value>색상</value>
+  </data>
+  <data name="PointScriptParameter" xml:space="preserve">
+    <value>점</value>
+  </data>
+  <data name="BooleanScriptParameter" xml:space="preserve">
+    <value>부울</value>
+  </data>
+  <data name="TextScriptParameter" xml:space="preserve">
+    <value>텍스트</value>
+  </data>
+  <data name="ImageScriptParameter" xml:space="preserve">
+    <value>이미지</value>
+  </data>
   <data name="Gamma" xml:space="preserve">
     <value>감마</value>
   </data>
@@ -2857,6 +2884,9 @@
   </data>
   <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
     <value>C# 스크립트를 실행해 사용자 정의 효과를 적용합니다 (C# 스크립팅, 스크립트 효과 / C# scripting, scripted effect).</value>
+  </data>
+  <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
+    <value>C# 스크립트와 편집 가능한 매개변수로 도형, 텍스트, 이미지를 그립니다 (절차적 그래픽, 캔버스 / procedural graphics, canvas).</value>
   </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>SkSL로 작성한 Skia 셰이더로 이미지를 처리합니다 (Skia 셰이더, 사용자 정의 셰이더 / Skia shader, custom shader).</value>
