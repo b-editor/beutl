@@ -2,12 +2,17 @@
 using Avalonia.Threading;
 using Beutl.AgentHost;
 using Beutl.Agents;
+using Beutl.Api;
+using Beutl.Api.Clients;
+using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.VersionControl;
 using Beutl.PreviewStreaming;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
+using Beutl.Utilities;
 using Beutl.ViewModels.Dialogs;
 
 namespace Beutl.Services;
@@ -21,12 +26,18 @@ internal interface IRemoteProjectCreator
     Task<string> CreateProjectAsync(string templateId, string? name, CancellationToken cancellationToken);
 }
 
+// Lists the hosted repositories of the signed-in desktop account that are not cloned on the host yet (#5563).
+internal interface IRemoteHostedRepositorySource
+{
+    Task<IReadOnlyList<RemoteHostedRepository>> ListHostedRepositoriesAsync(CancellationToken cancellationToken);
+}
+
 // The app's project list for phones: the recent projects of the start screen, the projects loaded in any window, the
 // agent runtime's turns and threads, and the thumbnails; the projects phones open, loaded in the background of the
 // current window; and the Agent tab hosts of the windows, which run what phones do to threads.
 internal sealed class AppRemoteProjectSources
-    : IRemoteProjectSources, IRemoteProjectLoader, IRemoteProjectCreator, IRemoteThreadSource, IRemoteAgentHosts,
-        IRemoteSceneSource, IDisposable
+    : IRemoteProjectSources, IRemoteProjectLoader, IRemoteProjectCreator, IRemoteHostedRepositorySource,
+        IRemoteHostedRepositoryLoader, IRemoteThreadSource, IRemoteAgentHosts, IRemoteSceneSource, IDisposable
 {
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
@@ -34,12 +45,16 @@ internal sealed class AppRemoteProjectSources
     private readonly LoadedProjects _ledger;
     private readonly SceneRenderServices _renderServices;
     private readonly EditorConfig _editorConfig;
+    private readonly BeutlApiApplication _api;
+    private readonly GlobalConfiguration _configuration;
     private readonly SemaphoreSlim _projectCreation = new(1, 1);
+    private readonly SemaphoreSlim _hostedClone = new(1, 1);
 
     // renderServices: what phones' scenes are rendered with, as the preview renders: the app's fonts and decoders, and
     // its editor and proxy settings.
     public AppRemoteProjectSources(BeutlApplication app, ViewConfig view, AgentRuntimeManager agents, LoadedProjects ledger,
-        SceneRenderServices renderServices, EditorConfig editorConfig)
+        SceneRenderServices renderServices, EditorConfig editorConfig, BeutlApiApplication api,
+        GlobalConfiguration configuration)
     {
         _renderServices = renderServices;
         _editorConfig = editorConfig;
@@ -47,6 +62,8 @@ internal sealed class AppRemoteProjectSources
         _ledger = ledger;
         _view = view;
         _agents = agents;
+        _api = api;
+        _configuration = configuration;
         _view.RecentProjects.CollectionChanged += OnListChanged;
         _app.Projects.CollectionChanged += OnProjectsChanged;
         _agents.ThreadActivityChanged += OnThreadActivityChanged;
@@ -139,6 +156,123 @@ internal sealed class AppRemoteProjectSources
     private static RemoteProjectTemplate ToRemoteTemplate(ProjectTemplateItem template, bool isUserTemplate)
         => new(template.Id, template.Name, template.Width, template.Height, template.FrameRate, isUserTemplate,
             template.FrameLabel);
+
+    public async Task<IReadOnlyList<RemoteHostedRepository>> ListHostedRepositoriesAsync(CancellationToken cancellationToken)
+    {
+        if (_api.AuthenticatedUser.Value is not { } user)
+            return [];
+        HostedGitRepositoryService service = _api.GetResource<HostedGitRepositoryService>();
+        IReadOnlyList<GitRepositorySummary> repositories;
+        try
+        {
+            repositories = await service.ListAsync(cancellationToken, user).ConfigureAwait(false);
+        }
+        catch (HostedGitApiException ex)
+        {
+            throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
+        }
+
+        string[] paths = await OnUIThreadAsync(() => _view.RecentProjects.Distinct(StringComparer.Ordinal).ToArray());
+        var locator = new LocalRepositoryLocator(new GitInstallationLocator(_configuration.VersionControlConfig));
+        Dictionary<string, Guid> local = await locator.FindProjectRepositoriesAsync(paths, repositories, cancellationToken)
+            .ConfigureAwait(false);
+        var cloned = local.Values.ToHashSet();
+        return repositories
+            .Where(repository => Guid.TryParseExact(repository.Id, "D", out Guid id)
+                && id != Guid.Empty && !cloned.Contains(id))
+            .OrderByDescending(repository => repository.UpdatedAt)
+            .Select(repository => new RemoteHostedRepository(repository.Id, repository.Name, repository.UpdatedAt))
+            .ToArray();
+    }
+
+    public async Task<string> CloneHostedRepositoryAsync(string repositoryId, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParseExact(repositoryId, "D", out Guid id) || id == Guid.Empty)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The hosted repository ID is not valid.");
+        if (_api.AuthenticatedUser.Value is not { } user)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "Sign in to Beutl on the desktop to clone hosted repositories.");
+
+        HostedGitRepositoryService service = _api.GetResource<HostedGitRepositoryService>();
+        await _hostedClone.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            IReadOnlyList<GitRepositorySummary> repositories =
+                await service.ListAsync(cancellationToken, user).ConfigureAwait(false);
+            GitRepositorySummary repository = repositories.FirstOrDefault(item =>
+                    Guid.TryParseExact(item.Id, "D", out Guid itemId) && itemId == id)
+                ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The hosted repository is not available.");
+
+            string[] paths = await OnUIThreadAsync(() => _view.RecentProjects.Distinct(StringComparer.Ordinal).ToArray());
+            var installation = new GitInstallationLocator(_configuration.VersionControlConfig);
+            var locator = new LocalRepositoryLocator(installation, _api);
+            if (await locator.FindProjectAsync(paths, id, cancellationToken).ConfigureAwait(false) is { } existing)
+                return existing;
+
+            string parent = await OnUIThreadAsync(() => CreateNewProjectViewModel.GetDefaultLocation(_view));
+            Directory.CreateDirectory(parent);
+            string folder = RepositoryFolderName(repository.Name);
+            string candidate = folder;
+            for (int number = 2; Directory.Exists(Path.Combine(parent, candidate)) || File.Exists(Path.Combine(parent, candidate));
+                 number++)
+            {
+                candidate = $"{folder}-{number}";
+            }
+            string destination = Path.Combine(parent, candidate);
+            await Task.Run(() => GitRepositoryCloner.CheckDestination(destination), cancellationToken).ConfigureAwait(false);
+            var cloner = new GitRepositoryCloner(installation);
+            try
+            {
+                await HostedGitRepositoryConnection.ConfigureAsync(service, user, repository,
+                    (remote, token) => cloner.CloneAsync(remote, destination, revision: null, progress: null, token),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (HostedGitApiException ex)
+            {
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, ex.Message);
+            }
+            catch (GitOperationException ex)
+            {
+                throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
+            }
+
+            string[] files = await Task.Run(
+                () => GitRepositoryCloner.FindProjectFiles(destination, cancellationToken).ToArray(),
+                cancellationToken).ConfigureAwait(false);
+            if (files.Length == 0)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "The hosted repository has no Beutl project.");
+            return files.FirstOrDefault(file => string.Equals(Path.GetFileNameWithoutExtension(file), repository.Name,
+                StringComparison.OrdinalIgnoreCase)) ?? files[0];
+        }
+        finally
+        {
+            _hostedClone.Release();
+        }
+    }
+
+    private static string RepositoryFolderName(string name)
+    {
+        char[] invalid = Path.GetInvalidFileNameChars();
+        string sanitized = new string(name
+            .Where(character => !char.IsControl(character)
+                && character is not ('<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*')
+                && !invalid.Contains(character))
+            .ToArray()).Trim().TrimEnd('.');
+        return sanitized.Length == 0 ? "Repository" : sanitized;
+    }
 
     public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string projectFile, Guid threadId, CancellationToken cancellationToken)
         => _agents.LoadTimelineAsync(projectFile, threadId, cancellationToken);

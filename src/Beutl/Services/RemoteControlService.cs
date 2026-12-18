@@ -64,7 +64,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
             }
             if (projects is IRemoteProjectLoader loader)
             {
-                Opener = new RemoteProjectOpener(loader, Projects);
+                Opener = new RemoteProjectOpener(loader, Projects, projects as IRemoteHostedRepositoryLoader);
                 Methods.Add<RemoteProjectOpenParams, RemoteProjectOpened>(RemoteProjectMethods.Capability, RemoteProjectMethods.Open,
                     (session, parameters, cancellationToken) => Opener.OpenAsync(session, parameters, cancellationToken));
                 Methods.Add<RemoteProjectCloseParams, object?>(RemoteProjectMethods.Capability, RemoteProjectMethods.Close,
@@ -83,6 +83,18 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     Playbacks.Register(Methods);
                     Timelines = new RemoteTimelines(scenes, Projects, Playbacks.ScenePathOf);
                     Timelines.Register(Methods);
+                }
+                if (projects is IRemoteHostedRepositorySource hosted
+                    && projects is IRemoteHostedRepositoryLoader hostedLoader)
+                {
+                    const string hostedCapability = RemoteHostedRepositoryMethods.Capability;
+                    Methods.Add(hostedCapability, RemoteHostedRepositoryMethods.List,
+                        async (_, cancellationToken) => new RemoteHostedRepositories(
+                            await hosted.ListHostedRepositoriesAsync(cancellationToken).ConfigureAwait(false)));
+                    Methods.Add<RemoteHostedRepositoryOpenParams, RemoteProjectOpened>(
+                        hostedCapability, RemoteHostedRepositoryMethods.Open,
+                        (session, parameters, cancellationToken) =>
+                            Opener.OpenHostedAsync(session, parameters, cancellationToken));
                 }
             }
             if (projects is IRemoteThreadSource threads)

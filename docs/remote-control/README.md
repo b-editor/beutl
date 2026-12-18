@@ -334,6 +334,27 @@ The project list's `+` action uses these methods, which extend `projects` and ne
   also sends the usual `projects/changed` notification. An unknown template, an invalid name, or a name whose folder
   already exists is refused with `-32602`.
 
+#### Hosted repositories (`projects.hosted`)
+
+The project list also offers the signed-in desktop account's hosted repositories that are not cloned on the host
+yet. These methods extend `projects` and need the `projects.hosted` capability.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `projects/hosted` | client → host | none | `RemoteHostedRepositories` |
+| `projects/hosted/open` | client → host | `RemoteHostedRepositoryOpenParams` | `RemoteProjectOpened` |
+
+- `projects/hosted` lists the hosted repositories of the desktop's account that no recent project is a clone of,
+  most recently updated first. A phone without a signed-in desktop account gets an empty list. A repository whose
+  clone exists elsewhere on the desktop is only found when its path is in the recent projects list.
+- `projects/hosted/open` clones the repository into the host's default project folder when no clone is found,
+  choosing a free folder named after the repository, then opens its project in the background exactly as
+  `projects/open` does. If the clone has several Beutl projects, the one named after the repository is opened,
+  otherwise the first. The result is the new project's `RemoteProjectOpened`; the phone also receives the usual
+  `projects/changed` notification. An unknown repository ID, a signed-out desktop, or a repository without a Beutl
+  project is refused with `-32602`. The project stays loaded and held by the phone like one opened with
+  `projects/open`, so close it with `projects/close` using the returned project ID.
+
 ### Threads (`threads`)
 
 An agent thread as the desktop's Agent tab sees it, whoever started its turns. Events are `AgentTimelineEvent`s in

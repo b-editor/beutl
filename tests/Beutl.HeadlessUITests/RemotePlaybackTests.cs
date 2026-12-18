@@ -667,7 +667,8 @@ public sealed class RemotePlaybackTests
             var api = RemoteTestPhone.CreateApi();
             harness._owned.Add(api);
             var sources = new AppRemoteProjectSources(BeutlApplication.Current, TestShell.Configuration.ViewConfig, runtime,
-                TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(), TestShell.Configuration.EditorConfig);
+                TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(), TestShell.Configuration.EditorConfig,
+                api, TestShell.Configuration);
             IRemoteProjectSources projects = sources;
             if (gated)
                 projects = harness.Gate = new GatedScenes(sources);

@@ -2363,6 +2363,79 @@
         "nonce"
       ]
     },
+    "RemoteHostedRepositories": {
+      "description": "The result of projects/hosted: the account's hosted repositories that are not cloned on the host, most recently updated first.",
+      "type": "object",
+      "properties": {
+        "repositories": {
+          "description": "The repositories.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The repository's ID, for projects/hosted/open.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The repository's name.",
+                "type": "string"
+              },
+              "updatedAt": {
+                "description": "When the repository was last updated on the host's account.",
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "updatedAt"
+            ]
+          }
+        }
+      },
+      "required": [
+        "repositories"
+      ]
+    },
+    "RemoteHostedRepository": {
+      "description": "A hosted repository of the signed-in account that is not cloned on the host yet.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The repository's ID, for projects/hosted/open.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The repository's name.",
+          "type": "string"
+        },
+        "updatedAt": {
+          "description": "When the repository was last updated on the host's account.",
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "updatedAt"
+      ]
+    },
+    "RemoteHostedRepositoryOpenParams": {
+      "description": "The parameters of projects/hosted/open.",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "description": "The repository's ID from projects/hosted.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repositoryId"
+      ]
+    },
     "RemoteIceServer": {
       "description": "An ICE server for the host's peer connection, as WebRTC's RTCIceServer.",
       "type": "object",
