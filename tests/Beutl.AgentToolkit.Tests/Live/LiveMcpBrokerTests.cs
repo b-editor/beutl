@@ -143,6 +143,9 @@ public sealed class LiveMcpBrokerTests
         }), ErrorCode.ValidationRejected);
         AssertError(await client.CallToolAsync("read_operation_status",
             new Dictionary<string, object?> { ["instanceId"] = unknown }), ErrorCode.InstanceUnavailable);
+        // get_started recommends the skills of this server wherever it runs, yet it runs in the instance it names.
+        AssertError(await client.CallToolAsync("get_started",
+            new Dictionary<string, object?> { ["instanceId"] = unknown }), ErrorCode.InstanceUnavailable);
         // The schema leaves the session optional for live calls; a headless call still has to name one.
         CallToolResult noTarget = await client.CallToolAsync("add_scene", new Dictionary<string, object?>
         {

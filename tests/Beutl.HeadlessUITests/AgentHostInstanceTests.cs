@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.AgentToolkit;
+using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -185,6 +186,45 @@ public sealed class AgentHostInstanceTests
                 new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }), "instance_unavailable");
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    // An agent reads skills from the server it is connected to, and an editor's host serves no optional skill. So
+    // get_started recommends the skills of the agent's server, also when the call names an instance and runs there.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Get_started_recommends_the_skills_of_the_agent_server_also_when_an_editor_answers(bool filmCraft)
+    {
+        await TestReset.ResetShellAsync();
+        string directory = CreateDirectory("beutl-instance-tests-");
+        await using AgentHostEndpoint host = CreateHost(
+            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices), directory, AgentHostInstanceTestWorker.Token);
+        try
+        {
+            await host.StartAsync();
+            IReadOnlySet<string> groups = filmCraft
+                ? AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft)
+                : AgentToolkitOptionalGroups.None;
+            await using AgentServerHarness server = await AgentServerHarness.StartAsync(directory, optionalSkillGroups: groups);
+
+            JsonArray headless = Success(await server.Client.CallToolAsync("get_started"))["recommendedSkills"]!.AsArray();
+            JsonArray live = Success(await server.Client.CallToolAsync("get_started",
+                new Dictionary<string, object?> { ["instanceId"] = host.InstanceId }))["recommendedSkills"]!.AsArray();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Names(headless).Contains("beutl-agent-film-craft"), Is.EqualTo(filmCraft));
+                Assert.That(Names(live), Is.EqualTo(Names(headless)));
+                Assert.That(JsonNode.DeepEquals(live, headless), Is.True, live.ToJsonString());
+            });
+        }
+        finally
+        {
+            await host.StopAsync();
+            Directory.Delete(directory, true);
+        }
+
+        static string[] Names(JsonArray skills) => [.. skills.Select(skill => skill!["name"]!.GetValue<string>())];
     }
 
     [AvaloniaTest]
@@ -541,7 +581,9 @@ public sealed class AgentHostInstanceTests
     {
         public McpClient Client => client;
 
-        public static async Task<AgentServerHarness> StartAsync(string registryDirectory, TimeSpan? watchInterval = null)
+        // optionalSkillGroups stand for the groups the launcher names (AgentToolkitOptionalGroups.EnvironmentVariable).
+        public static async Task<AgentServerHarness> StartAsync(
+            string registryDirectory, TimeSpan? watchInterval = null, IReadOnlySet<string>? optionalSkillGroups = null)
         {
             var serverInput = new AnonymousPipeServerStream(PipeDirection.In);
             var serverOutput = new AnonymousPipeServerStream(PipeDirection.Out);
@@ -556,7 +598,7 @@ public sealed class AgentHostInstanceTests
             builder.Services
                 .AddMcpServer()
                 .WithStreamServerTransport(serverInput, serverOutput)
-                .WithAgentToolkitTools();
+                .WithAgentToolkitTools(optionalSkillGroups);
             IHost host = builder.Build();
             await host.StartAsync();
 

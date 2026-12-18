@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Configuration;
@@ -259,10 +260,43 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
 
         // An explicit target never moves: a window that has closed fails here even if a replacement is
         // registered, so an edit cannot land in another project or fall back to the headless editor.
-        return await peers.ForwardAsync(
+        CallToolResult result = await peers.ForwardAsync(
                 instanceId, LiveToolRouting.WithoutArgument(request, arguments!, InstanceIdArgument), context.Server,
                 cancellationToken)
             .ConfigureAwait(false);
+        return request.Name == QueryTools.GetStartedToolName
+            ? WithServedSkills(result, context.Services?.GetService<AgentToolkitServedSkills>())
+            : result;
+    }
+
+    // An editor's get_started recommends the skills its own host serves, and that host serves no optional skill. The
+    // agent reads skills from this server, though, which serves the optional ones its launcher names, so the answer
+    // recommends this server's skills instead, as a call without instanceId does. An answer without a list of them,
+    // such as an error, is passed on as it is.
+    private static CallToolResult WithServedSkills(CallToolResult forwarded, AgentToolkitServedSkills? servedSkills)
+    {
+        if (forwarded.Content.FirstOrDefault() is not TextContentBlock text)
+            return forwarded;
+
+        JsonObject? payload;
+        try
+        {
+            payload = JsonNode.Parse(text.Text) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return forwarded;
+        }
+
+        if (payload?["value"] is JsonObject value && value["recommendedSkills"] is JsonArray)
+        {
+            value["recommendedSkills"] = JsonSerializer.SerializeToNode(
+                QueryTools.CreateRecommendedSkills(servedSkills?.OptionalGroups ?? AgentToolkitOptionalGroups.None),
+                ToolResultExtensions.ToolSerializerOptions);
+            text.Text = payload.ToJsonString(ToolResultExtensions.ToolSerializerOptions);
+        }
+
+        return forwarded;
     }
 
     private bool TryGetPeers([NotNullWhen(true)] out AgentHostPeerClient? peers, [NotNullWhen(false)] out ToolError? unavailable)

@@ -56,6 +56,7 @@ public sealed partial class QueryTools(
     IOpenProjectFonts? openProject = null, DestructiveGuard? destructiveGuard = null,
     AgentToolkitServedSkills? servedSkills = null) : ToolBase
 {
+    internal const string GetStartedToolName = "get_started";
     private const string RawHttpNote = "Raw HTTP MCP responses are Server-Sent Events. Read the JSON from the data: line, then decode result.content[0].text as the tool JSON payload. When returnImageContent=true, subsequent content blocks may include image/png data for visual review. notifications/initialized may return no body.";
 
     private readonly SchemaGenerator _schemaGenerator = schemaGenerator;
@@ -69,7 +70,9 @@ public sealed partial class QueryTools(
         (AgentToolkitOptionalGroups.FilmCraft, RecommendSkill("beutl-agent-film-craft", "Planning and directing an original video from a brief—story, look, motion, sound, and review—with HyperFrames' film-craft references carried out in Beutl.", "Read before planning an original film; read each file it names under references/ at the same URI with that path in place of SKILL.md."))
     ];
 
-    private IReadOnlyList<RecommendedSkill> CreateRecommendedSkills()
+    // What get_started recommends on a server that serves the optional skills of optionalGroups. LiveMcpBroker puts
+    // it in the answers editors give the stdio server too, as agents read skills from the stdio server.
+    internal static IReadOnlyList<RecommendedSkill> CreateRecommendedSkills(IReadOnlySet<string> optionalGroups)
         =>
         [
             RecommendSkill("beutl-agent-timeline-from-shotlist", "Making a video from a brief, even a one-line request such as a teaser, trailer, promo, or title sequence, or editing timeline structure, timing, transforms, groups, and keyframes.", "Read before the first edit for the editing API contract."),
@@ -78,14 +81,14 @@ public sealed partial class QueryTools(
             RecommendSkill("beutl-agent-sound-design", "Layering and mixing voice, effects, and music—sidechain ducking, placing hits and whooshes, fades, EQ, and measuring the mix.", "Read when mixing sound or placing effects on the picture."),
             RecommendSkill("beutl-agent-source-grounding", "Checking coordinates, units, bounds, and runtime behavior.", "Source inspection is optional."),
             RecommendSkill("media-asset-sourcing", "Finding, checking, downloading, and crediting sound effects, music, images, video, icons, fonts, and 3D assets from free sources, YouTube, and other sites.", "Read before searching for material the user has not supplied."),
-            .. s_optionalSkills.Where(optional => _optionalSkillGroups.Contains(optional.Group)).Select(optional => optional.Skill)
+            .. s_optionalSkills.Where(optional => optionalGroups.Contains(optional.Group)).Select(optional => optional.Skill)
         ];
 
     private static RecommendedSkill RecommendSkill(string name, string whenToUse, string guidance)
         => new(name, whenToUse,
             $"Read {AgentToolkitMcpServer.GetSkillUri(name)} with resources/read or open the installed SKILL.md. {guidance}");
 
-    [McpServerTool(Name = "get_started")]
+    [McpServerTool(Name = GetStartedToolName)]
     [Description("Returns the editing API workflow: discover/open, inspect schema and document data, apply edits, render, save, and export. Describes operation semantics only; it does not choose a creative direction or judge whether a video is finished.")]
     public ToolResult<GettingStartedResponse> GetStarted()
         => Execute(() => new GettingStartedResponse(
@@ -111,7 +114,7 @@ public sealed partial class QueryTools(
                 "Call send_feedback on your own judgment when a built-in tool misbehaves or a documented capability is missing; name the tool and error code, leave out project content, paths and prompts, and continue the task if the report cannot be sent.",
                 "export_video writes to the requested path. Exported pixels follow the file's declared transfer, BT.709 by default, so a tool that decodes without converting reads mid grays darker (#80 as #75); that is correct and needs no grading afterwards. Successful validation, rendering, saving, or exporting confirms that operation only; the agent evaluates the result against the user's request."
             ],
-            CreateRecommendedSkills(),
+            CreateRecommendedSkills(_optionalSkillGroups),
             SchemaGenerator.CreateListedCategoryAliases(),
             RawHttpNote));
 
