@@ -242,7 +242,7 @@ internal sealed class AppRemoteProjectSources
                 if (await rememberedLocator.FindProjectAsync([remembered], id, cancellationToken).ConfigureAwait(false)
                     is { } verified)
                 {
-                    return await IncludeHostedProjectAsync(id, verified, cancellationToken).ConfigureAwait(false);
+                    return verified;
                 }
                 ForgetHostedClone(id);
             }
@@ -252,7 +252,7 @@ internal sealed class AppRemoteProjectSources
             var locator = new LocalRepositoryLocator(installation, _api);
             if (await locator.FindProjectAsync(paths, id, cancellationToken).ConfigureAwait(false) is { } existing)
             {
-                return await IncludeHostedProjectAsync(id, existing, cancellationToken).ConfigureAwait(false);
+                return existing;
             }
 
             string parent = await OnUIThreadAsync(() => CreateNewProjectViewModel.GetDefaultLocation(_view));
@@ -313,9 +313,10 @@ internal sealed class AppRemoteProjectSources
                         string projectFile = files.FirstOrDefault(file => string.Equals(
                             Path.GetFileNameWithoutExtension(file), repository.Name,
                             StringComparison.OrdinalIgnoreCase)) ?? files[0];
-                        // Include the new checkout inside the token setup so a cancellation or failure here also
-                        // revokes the temporary write token before the checkout is removed.
-                        return await IncludeHostedProjectAsync(id, projectFile, token).ConfigureAwait(false);
+                        // Remember the checkout inside the token setup so a failure here also revokes the temporary
+                        // write token before the checkout is removed. Listing it waits until the load succeeds.
+                        RememberHostedClone(id, projectFile);
+                        return projectFile;
                     }, cancellationToken).ConfigureAwait(false);
             }
             catch (HostedGitApiException ex)
@@ -381,19 +382,10 @@ internal sealed class AppRemoteProjectSources
         }
     }
 
-    private async Task<string> IncludeHostedProjectAsync(Guid id, string projectFile, CancellationToken cancellationToken)
+    private void RememberHostedClone(Guid id, string projectFile)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        await OnUIThreadAsync(() =>
-        {
-            _view.UpdateRecentProject(projectFile);
-            return true;
-        }).ConfigureAwait(false);
         lock (_hostedClonesGate)
-        {
             _hostedClones[id] = projectFile;
-        }
-        return projectFile;
     }
 
     public Task IncludeProjectAsync(string projectFile, CancellationToken cancellationToken)

@@ -56,6 +56,7 @@ internal sealed class RemoteProjectOpener
         long closes = ClosesOf(session, parameters.Id);
         RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
         bool kept = Keep(session, parameters.Id, loaded.Lease, closes);
+        if (kept) _catalog.Hold(parameters.Id, file);
         try
         {
             RemoteProject project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
@@ -68,7 +69,10 @@ internal sealed class RemoteProjectOpener
         {
             // A failed or cancelled open leaves nothing held, but keeps the lease of an earlier open of the project.
             if (kept)
+            {
                 Release(session, parameters.Id, loaded.Lease);
+                _catalog.ReleaseHold(parameters.Id);
+            }
             throw;
         }
     }
@@ -102,6 +106,7 @@ internal sealed class RemoteProjectOpener
         string projectId = project.Id;
         long closes = closesBefore.GetValueOrDefault(projectId);
         bool kept = Keep(session, projectId, loaded.Lease, closes);
+        if (kept) _catalog.Hold(projectId, file);
         try
         {
             RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
@@ -112,7 +117,10 @@ internal sealed class RemoteProjectOpener
         catch
         {
             if (kept)
+            {
                 Release(session, projectId, loaded.Lease);
+                _catalog.ReleaseHold(projectId);
+            }
             throw;
         }
     }
@@ -142,7 +150,10 @@ internal sealed class RemoteProjectOpener
                 leases!.Remove(id);
         }
         if (held)
+        {
             lease.Dispose();
+            _catalog.ReleaseHold(id);
+        }
     }
 
     public Task<object?> CloseAsync(RemoteSession session, RemoteProjectCloseParams parameters)
@@ -159,6 +170,8 @@ internal sealed class RemoteProjectOpener
                 counts[parameters.Id] = counts.GetValueOrDefault(parameters.Id) + 1;
             }
         }
+        if (lease is not null)
+            _catalog.ReleaseHold(parameters.Id);
         lease?.Dispose();
         Track(session);
         return Task.FromResult<object?>(null);
@@ -223,5 +236,8 @@ internal sealed class RemoteProjectOpener
         }
         foreach (IDisposable lease in held?.Values ?? Enumerable.Empty<IDisposable>())
             lease.Dispose();
+        if (held is not null)
+            foreach (string id in held.Keys)
+                _catalog.ReleaseHold(id);
     }
 }
