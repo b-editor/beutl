@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using Beutl.Api;
+using System.Net.Http.Headers;
 using Beutl.RemoteControl;
 using Beutl.Utilities;
 
@@ -18,7 +19,8 @@ internal interface IRemoteFileOfferSource
 internal sealed class RemoteFiles : IDisposable
 {
     private const int ChunkSize = 64 * 1024;
-    private const long MaxFileSize = 4L * 1024 * 1024 * 1024;
+    // Keeps direct chunks and relay byte buffers bounded; a phone can still send photos and short videos.
+    private const long MaxFileSize = 64L * 1024 * 1024;
     private readonly BeutlApiApplication _api;
     private readonly string _directory;
     private readonly IRemoteFileOfferSource? _offers;
@@ -293,28 +295,45 @@ internal sealed class RemoteFiles : IDisposable
 
     private async Task<byte[]> GetWebFileAsync(string url, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _api.HttpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                $"The temporary file is not available on Beutl Web ({response.StatusCode}).");
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        var result = await _api.SendAuthenticatedAsync(async (authorization, token) =>
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Authorization = AuthenticationHeaderValue.Parse(authorization);
+            using HttpResponseMessage response = await _api.HttpClient
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    $"The temporary file is not available on Beutl Web ({response.StatusCode}).");
+            return await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+        return result.Value;
     }
 
     private async Task PutWebFileAsync(string url, byte[] bytes, CancellationToken cancellationToken)
     {
-        using var content = new ByteArrayContent(bytes);
-        using HttpResponseMessage response = await _api.HttpClient.PutAsync(url, content, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-            throw new RemoteRpcException(RemoteErrorCodes.InternalError,
-                $"Beutl Web could not store the temporary file ({response.StatusCode}).");
+        await _api.SendAuthenticatedAsync(async (authorization, token) =>
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, url) { Content = new ByteArrayContent(bytes) };
+            request.Headers.Authorization = AuthenticationHeaderValue.Parse(authorization);
+            using HttpResponseMessage response = await _api.HttpClient.SendAsync(request, token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                throw new RemoteRpcException(RemoteErrorCodes.InternalError,
+                    $"Beutl Web could not store the temporary file ({response.StatusCode}).");
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task DeleteWebFileAsync(string url)
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Delete, url);
-            using HttpResponseMessage response = await _api.HttpClient.SendAsync(request).ConfigureAwait(false);
+            await _api.SendAuthenticatedAsync(async (authorization, token) =>
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Delete, url);
+                request.Headers.Authorization = AuthenticationHeaderValue.Parse(authorization);
+                using HttpResponseMessage response = await _api.HttpClient.SendAsync(request, token).ConfigureAwait(false);
+                return true;
+            }, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
