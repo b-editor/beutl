@@ -650,6 +650,33 @@
   <data name="CSharpScriptEffect" xml:space="preserve">
     <value>C# betiği</value>
   </data>
+  <data name="CSharpScriptDrawable" xml:space="preserve">
+    <value>C# betiği ile çizim</value>
+  </data>
+  <data name="ScriptParameters" xml:space="preserve">
+    <value>Parametreler</value>
+  </data>
+  <data name="ScriptParameterValue" xml:space="preserve">
+    <value>Değer</value>
+  </data>
+  <data name="NumberScriptParameter" xml:space="preserve">
+    <value>Sayı</value>
+  </data>
+  <data name="ColorScriptParameter" xml:space="preserve">
+    <value>Renk</value>
+  </data>
+  <data name="PointScriptParameter" xml:space="preserve">
+    <value>Nokta</value>
+  </data>
+  <data name="BooleanScriptParameter" xml:space="preserve">
+    <value>Mantıksal</value>
+  </data>
+  <data name="TextScriptParameter" xml:space="preserve">
+    <value>Metin</value>
+  </data>
+  <data name="ImageScriptParameter" xml:space="preserve">
+    <value>Görüntü</value>
+  </data>
   <data name="Gamma" xml:space="preserve">
     <value>Gama</value>
   </data>
@@ -2857,6 +2884,9 @@
   </data>
   <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Özel bir efekt uygulamak için bir C# betiği çalıştırır (C# betikleme, betikli efekt / C# scripting, scripted effect).</value>
+  </data>
+  <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
+    <value>Bir C# betiği ve düzenlenebilir parametrelerle şekil, metin ve görüntü çizer (prosedürel grafik, tuval / procedural graphics, canvas).</value>
   </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Görüntüyü SkSL ile yazılmış özel bir Skia gölgelendiricisiyle işler (Skia gölgelendirici, özel gölgelendirici / Skia shader, custom shader).</value>

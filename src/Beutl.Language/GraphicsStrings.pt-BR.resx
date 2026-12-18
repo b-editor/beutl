@@ -650,6 +650,33 @@
   <data name="CSharpScriptEffect" xml:space="preserve">
     <value>Script C#</value>
   </data>
+  <data name="CSharpScriptDrawable" xml:space="preserve">
+    <value>Desenho por script C#</value>
+  </data>
+  <data name="ScriptParameters" xml:space="preserve">
+    <value>Parâmetros</value>
+  </data>
+  <data name="ScriptParameterValue" xml:space="preserve">
+    <value>Valor</value>
+  </data>
+  <data name="NumberScriptParameter" xml:space="preserve">
+    <value>Número</value>
+  </data>
+  <data name="ColorScriptParameter" xml:space="preserve">
+    <value>Cor</value>
+  </data>
+  <data name="PointScriptParameter" xml:space="preserve">
+    <value>Ponto</value>
+  </data>
+  <data name="BooleanScriptParameter" xml:space="preserve">
+    <value>Booleano</value>
+  </data>
+  <data name="TextScriptParameter" xml:space="preserve">
+    <value>Texto</value>
+  </data>
+  <data name="ImageScriptParameter" xml:space="preserve">
+    <value>Imagem</value>
+  </data>
   <data name="Gamma" xml:space="preserve">
     <value>Gama</value>
   </data>
@@ -2857,6 +2884,9 @@
   </data>
   <data name="CSharpScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Executa um script C# para aplicar um efeito personalizado (script C#, efeito com script / C# scripting, scripted effect).</value>
+  </data>
+  <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
+    <value>Desenha formas, texto e imagens com um script C# e parâmetros editáveis (gráficos procedurais, tela / procedural graphics, canvas).</value>
   </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Processa a imagem com um shader Skia personalizado escrito em SkSL (shader Skia, shader personalizado / Skia shader, custom shader).</value>

@@ -51,6 +51,39 @@ public sealed partial class SchemaGenerator
             });
     }
 
+    private static DeclarativeExample CreateScriptDrawableExample()
+    {
+        var drawable = new CSharpScriptDrawable
+        {
+            Name = { Value = "Animated line" },
+            Script =
+            {
+                Value = """
+                    Canvas.LineWidth = GetNumber("lineWidth");
+                    Canvas.StrokeStyle = GetColor("lineColor");
+                    Canvas.LineCap = StrokeCap.Round;
+                    float start = Width / 8;
+                    float end = Lerp(start, Width - start, Clamp(Progress, 0f, 1f));
+                    Canvas.BeginPath();
+                    Canvas.MoveTo(start, Height / 2);
+                    Canvas.LineTo(end, Height / 2);
+                    Canvas.Stroke();
+                    """
+            },
+            Parameters =
+            {
+                new NumberScriptParameter { Name = { Value = "lineWidth" }, Value = { Value = 8 } },
+                new ColorScriptParameter { Name = { Value = "lineColor" }, Value = { Value = Colors.CornflowerBlue } }
+            }
+        };
+        Element element = CreateElement("Line draw-on", zIndex: 10, TimeSpan.FromSeconds(2), drawable);
+
+        return new DeclarativeExample(
+            "insert-script-drawable",
+            "Draws a line across the scene as Progress increases. Change lineWidth and lineColor in Parameters to customize the stroke.",
+            new JsonObject { ["Elements"] = new JsonArray(SerializeWithoutIds(element)) });
+    }
+
     private static DeclarativeExample CreateGeometryShapePathExample()
     {
         string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));
