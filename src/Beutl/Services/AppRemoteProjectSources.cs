@@ -49,6 +49,9 @@ internal sealed class AppRemoteProjectSources
     private readonly GlobalConfiguration _configuration;
     private readonly SemaphoreSlim _projectCreation = new(1, 1);
     private readonly SemaphoreSlim _hostedClone = new(1, 1);
+    private readonly object _hostedClonesGate = new();
+    // Repositories cloned for a phone, kept until their projects are listed, so overlapping opens reuse one clone.
+    private readonly Dictionary<Guid, string> _hostedClones = [];
 
     // renderServices: what phones' scenes are rendered with, as the preview renders: the app's fonts and decoders, and
     // its editor and proxy settings.
@@ -185,6 +188,12 @@ internal sealed class AppRemoteProjectSources
         Dictionary<string, Guid> local = await locator.FindProjectRepositoriesAsync(paths, repositories, cancellationToken)
             .ConfigureAwait(false);
         var cloned = local.Values.ToHashSet();
+        lock (_hostedClonesGate)
+        {
+            foreach (Guid stale in _hostedClones.Where(pair => !File.Exists(pair.Value)).Select(pair => pair.Key).ToArray())
+                _hostedClones.Remove(stale);
+            cloned.UnionWith(_hostedClones.Keys);
+        }
         return repositories
             .Where(repository => Guid.TryParseExact(repository.Id, "D", out Guid id)
                 && id != Guid.Empty && !cloned.Contains(id))
@@ -205,11 +214,21 @@ internal sealed class AppRemoteProjectSources
         await _hostedClone.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            IReadOnlyList<GitRepositorySummary> repositories =
-                await service.ListAsync(cancellationToken, user).ConfigureAwait(false);
+            IReadOnlyList<GitRepositorySummary> repositories;
+            try
+            {
+                repositories = await service.ListAsync(cancellationToken, user).ConfigureAwait(false);
+            }
+            catch (HostedGitApiException ex)
+            {
+                throw HostedCloneError(ex);
+            }
             GitRepositorySummary repository = repositories.FirstOrDefault(item =>
                     Guid.TryParseExact(item.Id, "D", out Guid itemId) && itemId == id)
                 ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The hosted repository is not available.");
+
+            if (TryGetHostedClone(id, out string remembered))
+                return remembered;
 
             string[] paths = await OnUIThreadAsync(() => _view.RecentProjects.Distinct(StringComparer.Ordinal).ToArray());
             var installation = new GitInstallationLocator(_configuration.VersionControlConfig);
@@ -237,7 +256,7 @@ internal sealed class AppRemoteProjectSources
             }
             catch (HostedGitApiException ex)
             {
-                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, ex.Message);
+                throw HostedCloneError(ex);
             }
             catch (GitOperationException ex)
             {
@@ -254,8 +273,13 @@ internal sealed class AppRemoteProjectSources
             if (files.Length == 0)
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                     "The hosted repository has no Beutl project.");
-            return files.FirstOrDefault(file => string.Equals(Path.GetFileNameWithoutExtension(file), repository.Name,
+            string projectFile = files.FirstOrDefault(file => string.Equals(Path.GetFileNameWithoutExtension(file), repository.Name,
                 StringComparison.OrdinalIgnoreCase)) ?? files[0];
+            lock (_hostedClonesGate)
+            {
+                _hostedClones[id] = projectFile;
+            }
+            return projectFile;
         }
         finally
         {
@@ -271,8 +295,30 @@ internal sealed class AppRemoteProjectSources
                 && character is not ('<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*')
                 && !invalid.Contains(character))
             .ToArray()).Trim().TrimEnd('.');
-        return sanitized.Length == 0 ? "Repository" : sanitized;
+        if (sanitized.Length == 0)
+            return "Repository";
+        return CloneRepositoryDialogViewModel.IsWindowsDeviceName(sanitized) ? $"_{sanitized}" : sanitized;
     }
+
+    private bool TryGetHostedClone(Guid id, out string projectFile)
+    {
+        lock (_hostedClonesGate)
+        {
+            if (_hostedClones.TryGetValue(id, out projectFile!))
+            {
+                if (File.Exists(projectFile))
+                    return true;
+                _hostedClones.Remove(id);
+            }
+        }
+        projectFile = string.Empty;
+        return false;
+    }
+
+    private static RemoteRpcException HostedCloneError(HostedGitApiException exception)
+        => exception.Error is HostedGitError.Unavailable or HostedGitError.RequestFailed
+            ? new RemoteRpcException(RemoteErrorCodes.InternalError, exception.Message)
+            : new RemoteRpcException(RemoteErrorCodes.InvalidParams, exception.Message);
 
     public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string projectFile, Guid threadId, CancellationToken cancellationToken)
         => _agents.LoadTimelineAsync(projectFile, threadId, cancellationToken);

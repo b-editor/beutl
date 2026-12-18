@@ -235,7 +235,7 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
         }
     }
 
-    private static bool IsWindowsDeviceName(string name)
+    internal static bool IsWindowsDeviceName(string name)
     {
         string stem = name.Split('.', 2)[0].TrimEnd().ToUpperInvariant();
         return stem is "CON" or "PRN" or "AUX" or "NUL"

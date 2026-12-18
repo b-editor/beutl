@@ -79,17 +79,28 @@ internal sealed class RemoteProjectOpener
                 "Opening hosted repositories needs the \"projects.hosted\" capability.");
         string file = await _hostedLoader.CloneHostedRepositoryAsync(parameters.RepositoryId, cancellationToken)
             .ConfigureAwait(false);
-        RemoteProject project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
+        RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
+        RemoteProject project;
+        try
+        {
+            // Read the ID after loading added the clone to the recent list, since the list may assign it a path-based ID
+            // when another listed project already has the project file's own ID.
+            project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            loaded.Lease.Dispose();
+            throw;
+        }
+
         string projectId = project.Id;
         long closes = ClosesOf(session, projectId);
-        RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
         bool kept = Keep(session, projectId, loaded.Lease, closes);
         try
         {
-            RemoteProject updated = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
             RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
                 boundBytes: session.Supports(RemoteThreadMethods.PagingCapability), includeArchived: false).ConfigureAwait(false);
-            return new RemoteProjectOpened(updated, loaded.Joined, loaded.Scenes, page.Threads,
+            return new RemoteProjectOpened(project, loaded.Joined, loaded.Scenes, page.Threads,
                 loaded.PreviewScene, MoreThreads: page.Next is not null);
         }
         catch
