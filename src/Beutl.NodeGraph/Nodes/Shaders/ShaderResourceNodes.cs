@@ -255,7 +255,7 @@ internal static class ShaderPictureWires
         itemValue.RegisterReceiver((source, out value) =>
         {
             object? boxed = source.GetBoxed();
-            value = boxed is RenderNode picture ? new(recording => recording.Picture(picture)) : null;
+            value = boxed is RenderNode picture ? new ShaderPictureValue(picture) : null;
             return boxed is null or RenderNode;
         });
     }

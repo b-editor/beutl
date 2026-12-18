@@ -8,12 +8,14 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Models;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Composition;
 using Beutl.NodeGraph.Nodes;
+using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.ProjectSystem;
@@ -867,6 +869,134 @@ public partial class ShaderNodeRenderingTests
         Assert.That(pass.Error.Value, Is.Null);
         Assert.That((float)BitConverter.UInt16BitsToHalf(pixels[(20 * 48 + 12) * 4 + 3]), Is.EqualTo(1f).Within(1e-3f));
         Assert.That((float)BitConverter.UInt16BitsToHalf(pixels[(20 * 48 + 36) * 4 + 3]), Is.EqualTo(0f).Within(1e-3f));
+    }
+
+    // Each body takes the state in and gives the next one out; the reference runs the same body that many times in a row.
+    [TestCase("Blur")]
+    [TestCase("BlurThenPass")]
+    [TestCase("PassThenBlur")]
+    [TestCase("StateWithItsBlur")]
+    [TestCase("GroupedBlurThenPass")]
+    [TestCase("GroupedPassMergedWithItsBlur")]
+    [TestCase("Pass")]
+    public void ARepeatOfABodyWithFilterEffectNodesMatchesTheSameBodiesInARow(string body)
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        using var files = new SceneHistoryHarness("shader-repeat-pictures", duration: MediaTime.FromSeconds(1));
+        using var referenceFiles = new SceneHistoryHarness("shader-repeat-pictures-reference", duration: MediaTime.FromSeconds(1));
+        GraphModel graph = Rectangle(files, out IOutputPort shape);
+        var repeat = graph.Add(new ShaderRepeatNode());
+        graph.Connect(repeat.Items.OfType<IInputPort>().First(), shape);
+        GraphGroup group = repeat.Group.Value;
+        var loopState = (IOutputPort)group.Input.Value!.Items[0];
+        var loopNext = (IInputPort)group.Output.Value!.Items[0];
+        Connection written = group.Connect(loopNext, Body(group, loopState));
+        graph.Connect(graph.Add(new OutputNode()).InputPort, repeat.Items.OfType<IOutputPort>().First());
+
+        GraphModel reference = Rectangle(referenceFiles, out IOutputPort picture);
+        var referenceOutput = reference.Add(new OutputNode());
+        var chain = new List<IOutputPort> { picture };
+        Connection? shown = null;
+        using var renderer = new SceneRenderer(files.Scene, TestFonts.RenderServices, RenderIntent.Preview, 1);
+        using var referenceRenderer = new SceneRenderer(referenceFiles.Scene, TestFonts.RenderServices, RenderIntent.Preview, 1);
+
+        // Fewer iterations after more must not keep reading the pictures of those left out.
+        foreach (int count in new[] { 1, 2, 3, 1, 2 })
+        {
+            repeat.Count.Property!.SetValue(count);
+            while (chain.Count <= count)
+                chain.Add(Body(reference, chain[^1]));
+            if (shown != null) reference.Disconnect(shown);
+            shown = reference.Connect(referenceOutput.InputPort, chain[count]);
+            ushort[] expected = RenderScene(referenceRenderer, MediaTime.Zero, 1);
+            ushort[] actual = RenderScene(renderer, MediaTime.Zero, 1);
+
+            Assert.That(repeat.Error.Value, Is.Null, $"{count} iterations");
+            Assert.That(expected, Has.Some.Not.EqualTo((ushort)0));
+            for (int index = 0; index < expected.Length; index++)
+                Assert.That(Channel(actual, index), Is.EqualTo(Channel(expected, index)).Within(1f / 256), $"{count} iterations, at {index}");
+        }
+
+        // An edit inside reaches every iteration's own graph: passed straight through, the state stays the rectangle.
+        group.Disconnect(written);
+        group.Connect(loopNext, loopState);
+        reference.Disconnect(shown!);
+        reference.Connect(referenceOutput.InputPort, chain[0]);
+        Assert.That(RenderScene(renderer, MediaTime.Zero, 1), Is.EqualTo(RenderScene(referenceRenderer, MediaTime.Zero, 1)));
+
+        IOutputPort Body(GraphModel target, IOutputPort state)
+        {
+            return body switch
+            {
+                "Blur" => Blur(target, state),
+                "BlurThenPass" => Pass(target, Blur(target, state)),
+                "PassThenBlur" => Blur(target, Pass(target, state)),
+                // The state also goes on without a picture between, so each iteration records the one before it.
+                "StateWithItsBlur" => Merge(target, state, Blur(target, state)),
+                "GroupedBlurThenPass" => Grouped(target, state, static (inner, input) => Pass(inner, Blur(inner, input))),
+                // The way back to the state goes into a group and out through its own input.
+                "GroupedPassMergedWithItsBlur" => Merge(target, Grouped(target, state, Pass), Blur(target, state)),
+                _ => Pass(target, state)
+            };
+        }
+
+        static IOutputPort Blur(GraphModel target, IOutputPort input)
+        {
+            var blur = target.Add(new FilterEffectNode<Blur>());
+            blur.Object.Value.Sigma.Value = new Size(1.5f, 1.5f);
+            target.Connect((IInputPort)blur.Items[1], input);
+            return (IOutputPort)blur.Items[0];
+        }
+
+        static IOutputPort Pass(GraphModel target, IOutputPort input)
+        {
+            var pass = target.Add(new ShaderFullscreenPassNode { Code = { Value = BlurCode } });
+            target.Connect(pass.In("previous"), input);
+            return pass.Out("color");
+        }
+
+        static IOutputPort Merge(GraphModel target, IOutputPort a, IOutputPort b)
+        {
+            var merge = target.Add(new ShaderFullscreenPassNode { Code = { Value = MergeCode } });
+            target.Connect(merge.In("a"), a);
+            target.Connect(merge.In("b"), b);
+            return merge.Out("color");
+        }
+
+        static IOutputPort Grouped(GraphModel target, IOutputPort input, Func<GraphModel, IOutputPort, IOutputPort> content)
+        {
+            var group = target.Add(new GroupNode());
+            GraphGroup inner = group.Group.Value;
+            var boundaryIn = inner.Add(new GroupInput());
+            var boundaryOut = inner.Add(new GroupOutput());
+            var into = new GroupInput.GroupInputPort<ShaderGraphValue<ShaderImage>> { Name = { Value = "In" } };
+            var outOf = new GroupOutput.GroupOutputPort<ShaderGraphValue<ShaderImage>> { Name = { Value = "Out" } };
+            boundaryIn.Items.Add(into);
+            boundaryOut.Items.Add(outOf);
+            inner.Connect(outOf, content(inner, into));
+            Assert.That(group.Items, Has.Count.EqualTo(2), "The group mirrors its boundary.");
+            target.Connect((IInputPort)group.Items[1], input);
+            return (IOutputPort)group.Items[0];
+        }
+
+        static GraphModel Rectangle(SceneHistoryHarness files, out IOutputPort shape)
+        {
+            // A group mirrors its boundary ports once it is in a hierarchy.
+            ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(files.Scene);
+            files.Scene.FrameSize.Value = new PixelSize(48, 40);
+            var drawable = new NodeGraphDrawable();
+            GraphModel graph = drawable.Model.Value!;
+            var geometry = graph.Add(new RectGeometryNode());
+            ((IInputPort)geometry.Items.Single(item => item.Name.Value == "Width")).Property!.SetValue(16f);
+            ((IInputPort)geometry.Items.Single(item => item.Name.Value == "Height")).Property!.SetValue(12f);
+            geometry.Object.Value.Transform.Value = new TranslateTransform(12, 12);
+            var node = graph.Add(new GeometryShapeNode());
+            node.Fill.Property!.SetValue(new SolidColorBrush(Colors.White));
+            graph.Connect(node.Geometry, geometry.OutputPort);
+            files.AddElement(MediaTime.Zero, MediaTime.FromSeconds(1)).AddObject(drawable);
+            shape = node.Output;
+            return graph;
+        }
     }
 
     private const string MergeCode = """
