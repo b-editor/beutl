@@ -12,8 +12,9 @@ internal sealed class LocalRepositoryLocator(GitInstallationLocator installation
     }
 
     public Task<string?> FindProjectAsync(
-        string[] paths, Guid repositoryId, CancellationToken cancellationToken, string? revision = null)
-        => Task.Run(() => FindProjectCoreAsync(paths, repositoryId, cancellationToken, revision), cancellationToken);
+        string[] paths, Guid repositoryId, CancellationToken cancellationToken, string? revision = null,
+        Beutl.Api.Objects.AuthenticatedUser? expectedUser = null)
+        => Task.Run(() => FindProjectCoreAsync(paths, repositoryId, cancellationToken, revision, expectedUser), cancellationToken);
 
     public Task<Dictionary<string, Guid>> FindProjectRepositoriesAsync(
         string[] paths, IReadOnlyList<GitRepositorySummary> repositories, CancellationToken cancellationToken)
@@ -43,7 +44,8 @@ internal sealed class LocalRepositoryLocator(GitInstallationLocator installation
         }, cancellationToken);
 
     private async Task<string?> FindProjectCoreAsync(
-        string[] paths, Guid repositoryId, CancellationToken cancellationToken, string? revision)
+        string[] paths, Guid repositoryId, CancellationToken cancellationToken, string? revision,
+        Beutl.Api.Objects.AuthenticatedUser? expectedUser)
     {
         string id = repositoryId.ToString("D");
         Task<(GitRepositorySummary? Repository, bool RetryOnRefresh)>? advertisement = null;
@@ -55,7 +57,8 @@ internal sealed class LocalRepositoryLocator(GitInstallationLocator installation
                 && HostedGitRemoteUrl.TryGetRepositoryId(origin, out Guid candidate)
                 && candidate == repositoryId)
             {
-                advertisement ??= HostedGitRemoteUrl.GetAdvertisedRepositoryAsync(api, repositoryId, cancellationToken);
+                advertisement ??= HostedGitRemoteUrl.GetAdvertisedRepositoryAsync(api, repositoryId, cancellationToken,
+                    expectedUser);
                 var (repository, _) = await advertisement.ConfigureAwait(false);
                 if (HostedGitRemoteUrl.TryParseAdvertised(origin, repository, out _))
                     return path;

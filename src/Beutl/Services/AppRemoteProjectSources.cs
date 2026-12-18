@@ -259,7 +259,8 @@ internal sealed class AppRemoteProjectSources
             {
                 var rememberedInstallation = new GitInstallationLocator(_configuration.VersionControlConfig);
                 var rememberedLocator = new LocalRepositoryLocator(rememberedInstallation, _api);
-                if (await rememberedLocator.FindProjectAsync([remembered], id, cancellationToken).ConfigureAwait(false)
+                if (await rememberedLocator.FindProjectAsync([remembered], id, cancellationToken,
+                        expectedUser: expectedUser).ConfigureAwait(false)
                     is { } verified)
                 {
                     return verified;
@@ -270,7 +271,8 @@ internal sealed class AppRemoteProjectSources
             string[] paths = await OnUIThreadAsync(() => _view.RecentProjects.Distinct(StringComparer.Ordinal).ToArray());
             var installation = new GitInstallationLocator(_configuration.VersionControlConfig);
             var locator = new LocalRepositoryLocator(installation, _api);
-            if (await locator.FindProjectAsync(paths, id, cancellationToken).ConfigureAwait(false) is { } existing)
+            if (await locator.FindProjectAsync(paths, id, cancellationToken, expectedUser: expectedUser)
+                    .ConfigureAwait(false) is { } existing)
             {
                 return existing;
             }

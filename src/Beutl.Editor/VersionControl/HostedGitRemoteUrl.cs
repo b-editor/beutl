@@ -64,9 +64,13 @@ internal sealed class HostedGitRemoteUrl
     }
 
     internal static async Task<(GitRepositorySummary? Repository, bool RetryOnRefresh)> GetAdvertisedRepositoryAsync(
-        BeutlApiApplication? api, Guid id, CancellationToken cancellationToken)
+        BeutlApiApplication? api, Guid id, CancellationToken cancellationToken,
+        Beutl.Api.Objects.AuthenticatedUser? expectedUser = null)
     {
-        if (api?.AuthenticatedUser.Value is not { } owner)
+        if (api is null)
+            return default;
+        Beutl.Api.Objects.AuthenticatedUser? owner = expectedUser ?? api.AuthenticatedUser.Value;
+        if (owner is null || !ReferenceEquals(api.AuthenticatedUser.Value, owner))
             return default;
 
         try
