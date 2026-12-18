@@ -3,6 +3,7 @@ using Beutl.Composition;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Meshes;
 using Beutl.Media;
 
 namespace Beutl.Graphics3D.Nodes;
@@ -63,6 +64,9 @@ public sealed class GeometryPass : GraphicsNode3D
     /// </summary>
     public ITexture2D? DepthTexture { get; private set; }
 
+    // Test-only count of the opaque parts drawn by the last Execute.
+    internal int DrawnPartCount { get; private set; }
+
     protected override void OnInitialize(int width, int height)
     {
         CreateGBuffer(width, height);
@@ -109,20 +113,24 @@ public sealed class GeometryPass : GraphicsNode3D
         float ambientIntensity,
         float surfaceDensity = 1f)
     {
+        DrawnPartCount = 0;
         if (Framebuffer == null || RenderPass == null)
             return;
 
+        Matrix4x4 viewMatrix = camera.GetViewMatrix();
+        Matrix4x4 projectionMatrix = camera.GetProjectionMatrix(aspectRatio);
         var renderContext3D = new RenderContext3D(
             Context,
             RenderPass,
             ShaderCompiler,
-            camera.GetViewMatrix(),
-            camera.GetProjectionMatrix(aspectRatio),
+            viewMatrix,
+            projectionMatrix,
             camera.Position,
             ambientColor.ToLinearPremultiplied().AsVector3() * ambientIntensity,
             lightDataList,
             compositionContext,
             surfaceDensity);
+        var frustum = new ViewFrustum(viewMatrix * projectionMatrix);
 
         // Clear values; Position's alpha 0 marks the background.
         Span<Color> clearColors =
@@ -140,8 +148,18 @@ public sealed class GeometryPass : GraphicsNode3D
                 // The transparent pass draws the transparent parts.
                 for (int part = 0; part < obj.PartCount; part++)
                 {
-                    if (obj.GetPartMaterial(part)?.IsTransparent != true)
-                        MeshDrawHelper.DrawPart(renderContext3D, obj, part, worldMatrix, _defaultMaterialResource);
+                    if (obj.GetPartMaterial(part)?.IsTransparent == true)
+                        continue;
+
+                    Mesh.Resource? mesh = obj.GetPartMesh(part);
+                    if (mesh is not { VertexCount: > 0 })
+                        continue;
+
+                    if (!frustum.MayContain(mesh.GetBoundingBox(), worldMatrix))
+                        continue;
+
+                    MeshDrawHelper.DrawPart(renderContext3D, obj, part, worldMatrix, _defaultMaterialResource);
+                    DrawnPartCount++;
                 }
             });
         }
