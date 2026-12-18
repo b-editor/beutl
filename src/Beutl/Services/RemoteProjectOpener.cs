@@ -209,6 +209,7 @@ internal sealed class RemoteProjectOpener
         Dictionary<string, long> closesBefore, string? alsoId, out LeaseGroup? keptGroup)
     {
         bool kept = false;
+        bool conflict = false;
         LeaseGroup? openedGroup = null;
         IDisposable? disposeAfter = null;
         lock (_gate)
@@ -232,11 +233,8 @@ internal sealed class RemoteProjectOpener
                     }
                     else
                     {
-                        // The catalog reassigned the ID to another file; replace this session's hold.
-                        disposeAfter = group.PhysicalLease;
-                        openedGroup = new LeaseGroup(file, lease);
-                        held[id] = openedGroup;
-                        kept = true;
+                        // Never replace an earlier open's activity when the catalog reassigns this ID to another file.
+                        conflict = true;
                     }
                 }
                 else
@@ -255,6 +253,9 @@ internal sealed class RemoteProjectOpener
         Track(session);
         if (session.IsClosed)
             throw new RemoteSessionClosedException("The session ended.");
+        if (conflict)
+            throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound,
+                "The project ID now refers to a different file. Refresh the list and close the earlier open.");
         return kept;
     }
 
