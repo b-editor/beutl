@@ -91,12 +91,29 @@ public sealed class TransparentPass : GraphicsNode3D
         float ambientIntensity,
         float aspectRatio,
         float surfaceDensity = 1f)
+        => Execute(compositionContext, camera, transparentObjects, lights, ambientColor, ambientIntensity,
+            aspectRatio, surfaceDensity, environmentPrefiltered: null, environmentIrradiance: null,
+            environmentIntensity: 0f);
+
+    internal void Execute(
+        CompositionContext compositionContext,
+        Camera.Camera3D.Resource camera,
+        IReadOnlyList<TransparentObjectEntry> transparentObjects,
+        IReadOnlyList<LightData> lights,
+        Color ambientColor,
+        float ambientIntensity,
+        float aspectRatio,
+        float surfaceDensity,
+        ITextureCubeArray? environmentPrefiltered,
+        ITextureCube? environmentIrradiance,
+        float environmentIntensity)
     {
         if (Framebuffer == null || RenderPass == null || transparentObjects.Count == 0)
             return;
 
         var viewMatrix = camera.GetViewMatrix();
         var projectionMatrix = camera.GetProjectionMatrix(aspectRatio);
+        bool hasEnvironment = environmentPrefiltered is not null && environmentIrradiance is not null;
 
         var context3D = new RenderContext3D(
             Context,
@@ -108,7 +125,12 @@ public sealed class TransparentPass : GraphicsNode3D
             ambientColor.ToLinearPremultiplied().AsVector3() * ambientIntensity,
             lights,
             compositionContext,
-            surfaceDensity);
+            surfaceDensity)
+        {
+            EnvironmentPrefiltered = hasEnvironment ? environmentPrefiltered : null,
+            EnvironmentIrradiance = hasEnvironment ? environmentIrradiance : null,
+            EnvironmentIntensity = hasEnvironment ? environmentIntensity : 0f,
+        };
 
         Span<Color> clearColors = [Colors.Transparent];
         using (UsePass(clearColors))
