@@ -47,12 +47,14 @@ internal sealed class RemoteMethods
 
     // Sends to every session that negotiated the capability. A session that is between transports gets it when it
     // resumes.
-    public void Notify<T>(string capability, string method, T parameters)
+    public void Notify<T>(string capability, string method, T parameters, Func<RemoteSession, bool>? where = null)
     {
         JsonElement? element = null;
         foreach (RemoteSession session in _sessions.Keys)
         {
             if (session.IsClosed || !session.Supports(capability))
+                continue;
+            if (where is not null && !where(session))
                 continue;
             element ??= RemoteJson.ToElement(parameters);
             session.Notify(method, element);

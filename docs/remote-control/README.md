@@ -431,8 +431,10 @@ Starting an export from the phone and following its progress (#49). The exported
   media type `video/mp4`; `exports/cancel` requests cancellation of a running export, and the final state is reported
   by the runner (`completed`, `failed` or `cancelled`). At most two exports run at once.
 - **Retention:** completed exports are a transient result of the running desktop: offers live in memory, finished
-  files are kept for up to 24 hours (and at most 20 exports), and files left by earlier runs are removed after 24 hours.
-  Download a finished export before restarting the desktop; a lost offer requires a new export.
+  files become eligible for pruning after 24 hours and cleanup runs on subsequent export/status/download requests
+  (at most 20 exports are retained), and files left by earlier runs are removed when cleanup runs. Download a finished
+  export before restarting the desktop; a lost offer requires a new export. A finished video above the relay limit
+  (64 MiB) needs a direct session to download.
 
 ### Threads (`threads`)
 

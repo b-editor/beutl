@@ -436,12 +436,18 @@ internal sealed class AppRemoteProjectSources
     }
 
     public Task<RemoteFileOffer?> FindDownloadAsync(string offerId, CancellationToken cancellationToken)
+        => FindDownloadAsync(offerId, _api.AuthenticatedUser.Value, cancellationToken);
+
+    public Task<RemoteFileOffer?> FindDownloadAsync(string offerId, AuthenticatedUser? expectedUser,
+        CancellationToken cancellationToken)
     {
         lock (_exportsGate)
         {
             PruneExportsLocked();
+            string account = expectedUser?.Profile.Id ?? "";
             if (!_exports.TryGetValue(offerId, out ExportEntry? entry)
                 || entry.State != RemoteExportState.Completed
+                || !string.Equals(entry.OwnerAccount, account, StringComparison.Ordinal)
                 || !File.Exists(entry.OutputPath))
                 return Task.FromResult<RemoteFileOffer?>(null);
             _activeOffers[offerId] = _activeOffers.GetValueOrDefault(offerId) + 1;
@@ -464,7 +470,7 @@ internal sealed class AppRemoteProjectSources
     }
 
     public async Task<RemoteExport> StartExportAsync(string exportId, string projectId, string projectFile,
-        string? scenePath, Action<RemoteExport> changed, CancellationToken cancellationToken)
+        string? scenePath, string ownerAccount, Action<RemoteExport> changed, CancellationToken cancellationToken)
     {
         if (_appServices is null)
             throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Exporting from a phone is not available.");
@@ -478,9 +484,9 @@ internal sealed class AppRemoteProjectSources
         string directory = ExportDirectoryPath;
         Directory.CreateDirectory(directory);
         string stem = SafeFileName(Path.GetFileNameWithoutExtension(projectFile));
-        string fileName = $"{stem}-{exportId[..Math.Min(8, exportId.Length)]}.mp4";
+        string fileName = $"{stem}-{exportId}.mp4";
         string outputPath = Path.Combine(directory, fileName);
-        var entry = new ExportEntry(exportId, projectId, scene, outputPath, fileName)
+        var entry = new ExportEntry(exportId, projectId, ownerAccount, scene, outputPath, fileName)
         {
             TotalFrames = Math.Max(0, (int)scene.Duration.Value.ToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero))
         };
@@ -491,28 +497,33 @@ internal sealed class AppRemoteProjectSources
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                     "Too many exports are running. Wait for one to finish before starting another.");
             _exports[exportId] = entry;
+            PruneExportsLocked();
         }
         changed(entry.Snapshot());
         _ = RunExportAsync(entry, changed);
         return entry.Snapshot();
     }
 
-    public RemoteExport? GetExport(string exportId)
+    public RemoteExport? GetExport(string exportId, string ownerAccount)
     {
         lock (_exportsGate)
         {
             PruneExportsLocked();
-            return _exports.TryGetValue(exportId, out ExportEntry? entry) ? entry.Snapshot() : null;
+            return _exports.TryGetValue(exportId, out ExportEntry? entry)
+                   && string.Equals(entry.OwnerAccount, ownerAccount, StringComparison.Ordinal)
+                ? entry.Snapshot()
+                : null;
         }
     }
 
-    public RemoteExport? CancelExport(string exportId)
+    public RemoteExport? CancelExport(string exportId, string ownerAccount)
     {
         ExportEntry? entry;
         lock (_exportsGate)
         {
             PruneExportsLocked();
-            if (!_exports.TryGetValue(exportId, out entry))
+            if (!_exports.TryGetValue(exportId, out entry)
+                || !string.Equals(entry.OwnerAccount, ownerAccount, StringComparison.Ordinal))
                 return null;
             if (entry.State == RemoteExportState.Running)
             {
@@ -671,12 +682,14 @@ internal sealed class AppRemoteProjectSources
     private sealed class ExportEntry(
         string exportId,
         string projectId,
+        string ownerAccount,
         Scene scene,
         string outputPath,
         string fileName)
     {
         public string ExportId { get; } = exportId;
         public string ProjectId { get; } = projectId;
+        public string OwnerAccount { get; } = ownerAccount;
         public Scene Scene { get; } = scene;
         public string OutputPath { get; } = outputPath;
         public string FileName { get; } = fileName;

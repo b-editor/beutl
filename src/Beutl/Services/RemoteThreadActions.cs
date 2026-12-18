@@ -108,7 +108,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
                     throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                         "An attached file is missing from the project.");
                 materialAttachments.Add(new AgentUserAttachment(path, attachment.Name, attachment.MediaType,
-                    "Project material", MediaFileMatcher.IsImage(attachment.Name)));
+                    "Project material", MediaFileMatcher.IsImage(path)));
             }
         }
         Guid? turnId = await hosts.RunWithAgentHostAsync(file, true, async (host, editor) =>

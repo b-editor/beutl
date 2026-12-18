@@ -156,7 +156,11 @@ internal sealed class RemoteControlService : IAsyncDisposable
             if (projects is IRemoteExportHost exportHost)
             {
                 Exports = new RemoteExports(Projects, exportHost,
-                    change => Methods.Notify(RemoteExportMethods.Capability, RemoteExportMethods.Changed, change));
+                    session => EnsureSessionAccount(session).ProfileId,
+                    (account, change) => Methods.Notify(RemoteExportMethods.Capability, RemoteExportMethods.Changed,
+                        change,
+                        session => _sessionAccounts.TryGetValue(session, out ApprovedSession? approved)
+                                   && approved.ProfileId == account));
                 Exports.Register(Methods);
             }
         }
@@ -185,7 +189,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 session => EnsureSessionAccount(session).User);
             Files.Register(Methods);
             if (Projects is not null)
-                new RemoteMaterials(Projects, Files).Register(Methods);
+                new RemoteMaterials(Projects, Files, session => EnsureSessionAccount(session).ProfileId).Register(Methods);
         }
     }
 

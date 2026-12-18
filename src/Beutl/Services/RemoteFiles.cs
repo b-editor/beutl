@@ -15,6 +15,10 @@ internal interface IRemoteFileOfferSource
 {
     Task<RemoteFileOffer?> FindDownloadAsync(string offerId, CancellationToken cancellationToken);
 
+    Task<RemoteFileOffer?> FindDownloadAsync(string offerId, AuthenticatedUser? expectedUser,
+        CancellationToken cancellationToken)
+        => FindDownloadAsync(offerId, cancellationToken);
+
     void ReleaseDownload(string offerId)
     {
     }
@@ -24,6 +28,9 @@ internal interface IRemoteFileOfferSource
 internal interface IRemoteReceivedFiles
 {
     bool TryGetReceived(string fileId, out RemoteFileReceived file);
+
+    bool TryGetReceived(string fileId, string accountId, out RemoteFileReceived file)
+        => TryGetReceived(fileId, out file);
 }
 
 // Transfers files for phones (#5562): bounded chunks over a direct session transport, or encrypted temporary storage
@@ -39,6 +46,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     private const int MaxReceivedFolders = 256;
     private static readonly TimeSpan StaleUploadAge = TimeSpan.FromHours(24);
     private static readonly TimeSpan IdleTransferTimeout = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan RelayDownloadIdleTimeout = TimeSpan.FromHours(1);
     private const int MaxPendingTransfers = 16;
     private const int MaxPendingTransfersPerSession = 8;
     private const long MaxPendingUploadBytes = 256L * 1024 * 1024;
@@ -50,7 +58,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     private readonly object _deletesGate = new();
     private readonly SemaphoreSlim _finishGate = new(1, 1);
     private readonly Dictionary<string, Transfer> _transfers = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, RemoteFileReceived> _received = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (RemoteFileReceived File, string Account)> _received = new(StringComparer.Ordinal);
     private readonly Queue<string> _receivedOrder = new();
     private readonly Dictionary<string, AuthenticatedUser?> _pendingDeletes = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _cleanupStop = new();
@@ -277,7 +285,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
                 transfer.Size, sha256, path);
             lock (_gate)
             {
-                _received[received.Id] = received;
+                _received[received.Id] = (received, expectedUser?.Profile.Id ?? string.Empty);
                 _receivedOrder.Enqueue(received.Id);
                 while (_receivedOrder.Count > 256)
                 {
@@ -309,7 +317,8 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         PruneIdleTransfers();
         if (_offers is null)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The desktop has no files to download.");
-        RemoteFileOffer offer = await _offers.FindDownloadAsync(parameters.OfferId, cancellationToken).ConfigureAwait(false)
+        RemoteFileOffer offer = await _offers.FindDownloadAsync(parameters.OfferId, expectedUser, cancellationToken)
+            .ConfigureAwait(false)
             ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file is not offered any more.");
         return await StartDownloadAsync(session, parameters, offer, parameters.OfferId, expectedUser, cancellationToken)
             .ConfigureAwait(false);
@@ -614,8 +623,12 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         lock (_gate)
         {
             expired = [.. _transfers.Values.Where(transfer =>
-                ((transfer.IsUpload && transfer.Mode == RemoteFileTransferMode.Direct) || !transfer.IsUpload)
-                && transfer.LastActivity < cutoff)];
+                (transfer.IsUpload && transfer.Mode == RemoteFileTransferMode.Direct
+                    && transfer.LastActivity < cutoff)
+                || (!transfer.IsUpload && transfer.LastActivity
+                    < DateTimeOffset.UtcNow - (transfer.Mode == RemoteFileTransferMode.Direct
+                        ? IdleTransferTimeout
+                        : RelayDownloadIdleTimeout)))];
             foreach (Transfer transfer in expired)
                 _transfers.Remove(transfer.Id);
         }
@@ -877,12 +890,21 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     }
 
     public bool TryGetReceived(string fileId, out RemoteFileReceived file)
+        => TryGetReceived(fileId, null, out file);
+
+    public bool TryGetReceived(string fileId, string? accountId, out RemoteFileReceived file)
     {
         lock (_gate)
         {
-            if (_received.TryGetValue(fileId, out file!) && File.Exists(file.Path))
+            if (_received.TryGetValue(fileId, out var entry)
+                && (accountId is null || string.Equals(entry.Account, accountId, StringComparison.Ordinal))
+                && File.Exists(entry.File.Path))
+            {
+                file = entry.File;
                 return true;
-            _received.Remove(fileId);
+            }
+            if (_received.TryGetValue(fileId, out var stale) && !File.Exists(stale.File.Path))
+                _received.Remove(fileId);
             file = null!;
             return false;
         }

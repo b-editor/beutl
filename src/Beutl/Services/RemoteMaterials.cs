@@ -5,7 +5,10 @@ using Beutl.RemoteControl;
 namespace Beutl.Services;
 
 // Importing a file a phone uploaded into a project's resources as a material (#48).
-internal sealed class RemoteMaterials(RemoteProjectCatalog catalog, IRemoteReceivedFiles received)
+internal sealed class RemoteMaterials(
+    RemoteProjectCatalog catalog,
+    IRemoteReceivedFiles received,
+    Func<RemoteSession, string> accountOf)
 {
     private static readonly object s_importGate = new();
     private readonly Dictionary<string, RemoteMaterial> _imported = new(StringComparer.Ordinal);
@@ -14,23 +17,29 @@ internal sealed class RemoteMaterials(RemoteProjectCatalog catalog, IRemoteRecei
     {
         const string capability = RemoteMaterialMethods.Capability;
         methods.Add<RemoteImportMaterialParams, RemoteMaterial>(capability, RemoteMaterialMethods.Import,
-            (_, parameters, cancellationToken) => ImportAsync(parameters, cancellationToken));
+            (session, parameters, cancellationToken) => ImportAsync(session, parameters, cancellationToken));
     }
 
-    private async Task<RemoteMaterial> ImportAsync(RemoteImportMaterialParams parameters,
+    private async Task<RemoteMaterial> ImportAsync(RemoteSession session, RemoteImportMaterialParams parameters,
         CancellationToken cancellationToken)
     {
-        if (!received.TryGetReceived(parameters.FileId, out RemoteFileReceived file))
+        string accountId = accountOf(session);
+        string projectFile = await catalog.GetFileAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
+        string projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectFile))
+            ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project file has no directory.");
+        string directory = Path.Combine(projectDirectory, "resources", "materials");
+        string key = $"{Path.GetFullPath(projectFile)}\0{parameters.FileId}\0{accountId}";
+        lock (s_importGate)
+        {
+            if (_imported.TryGetValue(key, out RemoteMaterial? existing) && File.Exists(existing.Path))
+                return existing;
+        }
+        if (!received.TryGetReceived(parameters.FileId, accountId, out RemoteFileReceived file))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                 "The uploaded file is not available any more. Send it again.");
         if (!File.Exists(file.Path))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The uploaded file is missing.");
-        string projectFile = await catalog.GetFileAsync(parameters.ProjectId, cancellationToken).ConfigureAwait(false);
-        string projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectFile))
-            ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project file has no directory.");
         string name = SafeFileName(string.IsNullOrWhiteSpace(parameters.Name) ? file.Name : parameters.Name);
-        string directory = Path.Combine(projectDirectory, "resources", "materials");
-        string key = $"{Path.GetFullPath(projectFile)}\0{parameters.FileId}";
         return await Task.Run(() =>
         {
             lock (s_importGate)
