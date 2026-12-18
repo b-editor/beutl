@@ -93,6 +93,11 @@ internal sealed class MaterialPipelineState
         bindings.Descriptors.UpdateTexture(binding, texture, _clampSampler);
     }
 
+    public void UpdateClampTexture(MaterialDrawBindings bindings, int binding, ITexture2D texture)
+    {
+        bindings.Descriptors.UpdateTexture(binding, texture, _clampSampler!);
+    }
+
     public void CreateEnvironmentFallbacks(IGraphicsContext graphicsContext)
     {
         _clampSampler ??= MaterialGpuResources.CreateLinearClampSampler(graphicsContext);

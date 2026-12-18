@@ -1760,6 +1760,12 @@
   <data name="TransparentMaterial_IndexOfRefraction" xml:space="preserve">
     <value>Współczynnik załamania</value>
   </data>
+  <data name="TransparentMaterial_Thickness" xml:space="preserve">
+    <value>Grubość</value>
+  </data>
+  <data name="TransparentMaterial_Thickness_Description" xml:space="preserve">
+    <value>Droga światła wewnątrz materiału. Powyżej 0 scena za nim jest załamywana.</value>
+  </data>
   <data name="TransparentMaterial_Roughness" xml:space="preserve">
     <value>Chropowatość</value>
   </data>

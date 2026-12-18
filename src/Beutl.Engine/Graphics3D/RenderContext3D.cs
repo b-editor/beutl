@@ -117,6 +117,16 @@ public readonly struct RenderContext3D
 
     internal float EnvironmentIntensity { get; init; }
 
+    /// <summary>The color behind the object being drawn.</summary>
+    internal ITexture2D? CapturedBackground { get; init; }
+
+    /// <summary>Smaller copies of it, as <see cref="Nodes.BackgroundCapturePass.Downsample"/> returns them.</summary>
+    internal ITexture2D[]? DownsampledBackground { get; init; }
+
+    internal ITexture2D? OpaquePosition { get; init; }
+
+    internal int OpaquePositionSampleCount { get; init; } = 1;
+
     /// <summary>
     /// Gets the primary directional light direction, or (0, -1, -1) if no directional light is present.
     /// </summary>
