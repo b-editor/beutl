@@ -22,6 +22,7 @@ public partial class EditViewModel
     private bool _autoSaveFailed;
     private long _sceneChangeRevision;
     private long _savedSceneChangeRevision;
+    private readonly PropertyReferenceIndex _propertyReferences;
 
     internal bool HasUnsavedSceneChanges
         => _sceneChangeRevision != _savedSceneChangeRevision || HistoryManager.HasPendingOperations || HasMediaRepairs.Value;
@@ -272,7 +273,7 @@ public partial class EditViewModel
             NotifyMissingMedia();
         }
         // 影響を受けるタイムレンジを取得
-        List<TimeRange> affectedRanges = GetAffectedTimeRanges(list);
+        List<TimeRange> affectedRanges = GetAffectedTimeRanges(list, out List<TimeRange> followerRanges);
 
         if (affectedRanges.Count > 0)
         {
@@ -280,6 +281,10 @@ public partial class EditViewModel
             Rational rate = Player.GetFrameRate();
             FrameCacheManager.Value.DeleteAndUpdateBlocks(affectedRanges
                 .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
+
+            // The edit asks for a render only where the edited element itself shows.
+            if (Player.IsEditAffectingPreview(followerRanges))
+                Player.QueuePreviewRender();
         }
 
         long changeRevision = ++_sceneChangeRevision;
@@ -350,9 +355,16 @@ public partial class EditViewModel
         }
     }
 
-    private List<TimeRange> GetAffectedTimeRanges(IList<ChangeOperation> list)
+    private List<TimeRange> GetAffectedTimeRanges(IList<ChangeOperation> list, out List<TimeRange> followerRanges)
     {
-        List<TimeRange> ranges = [.. list.SelectMany(GetAffectedTimeRangesFromOperation).Where(range => !range.IsEmpty).Distinct()];
+        followerRanges = WithTransitions(
+            _propertyReferences.GetAffectedElements(list).Select(element => element.Range));
+        return [.. WithTransitions(list.SelectMany(GetAffectedTimeRangesFromOperation)).Union(followerRanges)];
+    }
+
+    private List<TimeRange> WithTransitions(IEnumerable<TimeRange> source)
+    {
+        List<TimeRange> ranges = [.. source.Where(range => !range.IsEmpty).Distinct()];
         // A clip boundary transition draws its elements past their own ranges, so the frames it plays over
         // change along with either element.
         ranges.AddRange(ElementTransitions.GetRegionsNear(Scene, ranges));

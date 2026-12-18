@@ -42,17 +42,21 @@ public abstract class GraphicsNode3D : RenderNode3D
     // A vertex-input-free pipeline on RenderPass that samples one texture at binding 0, with its descriptor set.
     private protected (IPipeline3D Pipeline, IDescriptorSet Descriptors) CreateSingleTexturePipeline(
         string vertexShader, string fragmentShader, PipelineOptions options)
+        => CreateTexturePipeline(RenderPass!, vertexShader, fragmentShader, options, textureCount: 1);
+
+    // The same for another render pass and for textures at bindings 0 to textureCount - 1.
+    private protected (IPipeline3D Pipeline, IDescriptorSet Descriptors) CreateTexturePipeline(
+        IRenderPass3D renderPass, string vertexShader, string fragmentShader, PipelineOptions options, uint textureCount)
     {
         var vertexSpirv = ShaderCompiler.CompileToSpirv(vertexShader, ShaderStage.Vertex);
         var fragmentSpirv = ShaderCompiler.CompileToSpirv(fragmentShader, ShaderStage.Fragment);
 
-        var descriptorBindings = new DescriptorBinding[]
-        {
-            new(0, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment)
-        };
+        var descriptorBindings = new DescriptorBinding[textureCount];
+        for (uint i = 0; i < textureCount; i++)
+            descriptorBindings[i] = new(i, DescriptorType.CombinedImageSampler, 1, ShaderStage.Fragment);
 
         IPipeline3D pipeline = Context.CreatePipeline3D(
-            RenderPass!,
+            renderPass,
             vertexSpirv,
             fragmentSpirv,
             descriptorBindings,
@@ -61,7 +65,7 @@ public abstract class GraphicsNode3D : RenderNode3D
 
         var poolSizes = new DescriptorPoolSize[]
         {
-            new(DescriptorType.CombinedImageSampler, 1)
+            new(DescriptorType.CombinedImageSampler, textureCount)
         };
 
         try

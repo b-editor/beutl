@@ -1760,6 +1760,12 @@
   <data name="TransparentMaterial_IndexOfRefraction" xml:space="preserve">
     <value>굴절률</value>
   </data>
+  <data name="TransparentMaterial_Thickness" xml:space="preserve">
+    <value>두께</value>
+  </data>
+  <data name="TransparentMaterial_Thickness_Description" xml:space="preserve">
+    <value>빛이 재질 안에서 이동하는 거리입니다. 0보다 크면 뒤쪽 장면이 굴절되어 보입니다.</value>
+  </data>
   <data name="TransparentMaterial_Roughness" xml:space="preserve">
     <value>거칠기</value>
   </data>

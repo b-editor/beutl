@@ -141,6 +141,8 @@ public sealed record Material3DSummary(
     double? Opacity,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     double? IndexOfRefraction,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    double? Thickness,
     IReadOnlyList<string> TextureMaps,
     IReadOnlyList<string> AnimatedProperties);
 
@@ -1180,6 +1182,7 @@ internal static class Scene3DInspector
         bool? doubleSided = null;
         double? opacity = null;
         double? ior = null;
+        double? thickness = null;
         var maps = new List<string>();
 
         switch (material)
@@ -1210,6 +1213,7 @@ internal static class Scene3DInspector
                 doubleSided = transparent.DoubleSided;
                 opacity = transparent.Opacity;
                 ior = transparent.IndexOfRefraction;
+                thickness = transparent.Thickness;
                 roughness = transparent.Roughness;
                 if (transparent.ColorMap is not null) maps.Add(nameof(TransparentMaterial.ColorMap));
                 break;
@@ -1228,6 +1232,7 @@ internal static class Scene3DInspector
             doubleSided,
             opacity,
             ior,
+            thickness,
             maps,
             GetAnimatedPropertyNames(original));
     }

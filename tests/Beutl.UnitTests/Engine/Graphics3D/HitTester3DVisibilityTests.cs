@@ -183,6 +183,23 @@ public class HitTester3DVisibilityTests
     }
 
     // An opaque unlit mesh is drawn in the transparent pass but writes depth, so the earlier one stays visible.
+    [TestCase(0f, false)]
+    [TestCase(1f, true)]
+    public void CoincidentGlassMeshes_TheEarlierOneTakesTheHitOnlyWhenItRefracts(float thickness, bool earlier)
+    {
+        using var camera = CreateCamera(farPlane: 10000);
+        Cube3D Glass() => new()
+        {
+            Material = { Value = new Beutl.Graphics3D.Materials.TransparentMaterial { Thickness = { Value = thickness } } },
+        };
+        using var first = (Object3D.Resource)Glass().ToResource(CompositionContext.Default);
+        using var second = (Object3D.Resource)Glass().ToResource(CompositionContext.Default);
+
+        Assert.That(
+            HitTester3D.HitTest(s_center, 1920, 1080, camera, [first, second]),
+            Is.SameAs(earlier ? first : second));
+    }
+
     [Test]
     public void CoincidentOpaqueUnlitMeshes_TheEarlierOneTakesTheHit()
     {
