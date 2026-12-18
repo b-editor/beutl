@@ -133,8 +133,6 @@ public sealed class LightingPass : GraphicsNode3D
         _dummySkybox.PrepareForSampling();
         // The descriptor is always bound. The shader only reads the image when ambient occlusion is on.
         _dummyAmbientOcclusion = Context.CreateTexture2D(1, 1, TextureFormat.R8Unorm);
-        ReadOnlySpan<byte> white = [255];
-        _dummyAmbientOcclusion.Upload(white);
         _dummyAmbientOcclusion.PrepareForSampling();
         // The environment descriptors are always bound; the shader skips them unless skyboxFlags has bit 2.
         _dummyEnvironmentPrefiltered = Context.CreateTextureCubeArray(
