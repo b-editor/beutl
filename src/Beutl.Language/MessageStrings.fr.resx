@@ -269,12 +269,6 @@ Vous pourrez continuer à modifier à la fin.</value>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Aucun fichier sélectionné</value>
   </data>
-  <data name="CheckDifferentVersion_Title" xml:space="preserve">
-    <value>L'ouverture d'un fichier ouvert dans une version précédente peut entraîner sa corruption.</value>
-  </data>
-  <data name="CheckDifferentVersion_Content" xml:space="preserve">
-    <value>Vous utilisez une version différente de la dernière fois.</value>
-  </data>
   <data name="ProjectVersionMismatch_Title" xml:space="preserve">
     <value>Version incompatible</value>
   </data>

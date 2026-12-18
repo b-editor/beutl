@@ -269,12 +269,6 @@ Podrás seguir editando cuando termine.</value>
   <data name="FileNotSelected" xml:space="preserve">
     <value>No se seleccionó ningún archivo</value>
   </data>
-  <data name="CheckDifferentVersion_Title" xml:space="preserve">
-    <value>Abrir un archivo que se abrió en una versión anterior puede provocar daños en el archivo.</value>
-  </data>
-  <data name="CheckDifferentVersion_Content" xml:space="preserve">
-    <value>Estás ejecutando una versión diferente a la última vez.</value>
-  </data>
   <data name="ProjectVersionMismatch_Title" xml:space="preserve">
     <value>Desajuste de versión</value>
   </data>

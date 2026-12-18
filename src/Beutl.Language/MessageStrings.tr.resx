@@ -269,12 +269,6 @@ Bu bittiğinde düzenlemeye devam edebilirsiniz.</value>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Dosya seçilmedi</value>
   </data>
-  <data name="CheckDifferentVersion_Title" xml:space="preserve">
-    <value>Önceki bir sürümde açılmış bir dosyayı açmak dosyanın bozulmasına yol açabilir.</value>
-  </data>
-  <data name="CheckDifferentVersion_Content" xml:space="preserve">
-    <value>Son seferden farklı bir sürümde çalışıyorsunuz.</value>
-  </data>
   <data name="ProjectVersionMismatch_Title" xml:space="preserve">
     <value>Sürüm uyuşmazlığı</value>
   </data>
