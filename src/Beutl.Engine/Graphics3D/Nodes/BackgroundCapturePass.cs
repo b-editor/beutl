@@ -1,11 +1,12 @@
-﻿using Beutl.Graphics.Backend;
+﻿using System.Numerics;
+using Beutl.Graphics.Backend;
 using Beutl.Media;
 
 namespace Beutl.Graphics3D.Nodes;
 
 /// <summary>
-/// Captures the current scene color into a single-sample texture for refraction, averaging MSAA samples, with copies
-/// at a quarter and a sixteenth of the size for wide blurs.
+/// Captures the current scene color into a single-sample texture for refraction, averaging MSAA samples, and makes
+/// copies at a quarter and a sixteenth of the size for wide blurs.
 /// </summary>
 internal sealed class BackgroundCapturePass : GraphicsNode3D
 {
@@ -13,8 +14,8 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
     private ISampler? _sampler;
     private ITexture2D? _boundInput;
     private readonly List<DownsampledLevel> _levels = [];
-    private ITexture2D[] _fullSizeOnly = [];
-    private ITexture2D[] _allLevels = [];
+    private IRenderPass3D? _downsamplePass;
+    private ITexture2D? _levelsPosition;
 
     public BackgroundCapturePass(IGraphicsContext context, IShaderCompiler shaderCompiler)
         : base(context, shaderCompiler)
@@ -22,11 +23,6 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
     }
 
     public ITexture2D? OutputTexture { get; private set; }
-
-    /// <summary>
-    /// Gets the captured color at full size, followed by a quarter and a sixteenth of it when the last capture made them.
-    /// </summary>
-    public ITexture2D[] Levels { get; private set; } = [];
 
     protected override void OnInitialize(int width, int height)
     {
@@ -58,23 +54,41 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
             SamplerFilter.Linear,
             SamplerAddressMode.ClampToEdge,
             SamplerAddressMode.ClampToEdge);
+    }
 
-        ITexture2D source = OutputTexture;
+    private void EnsureLevels(ITexture2D positionTexture)
+    {
+        if (ReferenceEquals(_levelsPosition, positionTexture))
+            return;
+
+        DisposeLevels();
+        _downsamplePass = Context.CreateRenderPass3D(
+            [TextureFormat.RGBA16Float, TextureFormat.R32Float], depthFormat: null);
+        ITexture2D color = OutputTexture!;
+        ITexture2D depth = positionTexture;
         for (int i = 0; i < 2; i++)
         {
-            ITexture2D texture = Context.CreateTexture2D(
-                (source.Width + 3) / 4, (source.Height + 3) / 4, TextureFormat.RGBA16Float);
-            var level = new DownsampledLevel(texture);
+            var level = new DownsampledLevel();
             _levels.Add(level);
-            level.Framebuffer = Context.CreateFramebuffer3D(RenderPass, [texture], depthTexture: null);
-            (level.Pipeline, level.Descriptors) = CreateSingleTexturePipeline(
-                CaptureVertexShader, DownsampleFragmentShader, PipelineOptions.Fullscreen);
-            level.Descriptors.UpdateTexture(0, source, _sampler);
-            source = texture;
+            int width = (color.Width + 3) / 4;
+            int height = (color.Height + 3) / 4;
+            level.Color = Context.CreateTexture2D(width, height, TextureFormat.RGBA16Float);
+            level.NearestDepth = Context.CreateTexture2D(width, height, TextureFormat.R32Float);
+            level.Framebuffer = Context.CreateFramebuffer3D(
+                _downsamplePass, [level.Color, level.NearestDepth], depthTexture: null);
+            (level.Pipeline, level.Descriptors) = CreateTexturePipeline(
+                _downsamplePass,
+                CaptureVertexShader,
+                DownsampleFragmentShader(fromPosition: i == 0, positionTexture.SampleCount > 1),
+                PipelineOptions.Fullscreen,
+                textureCount: 2);
+            level.Descriptors.UpdateTexture(0, color, _sampler!);
+            level.Descriptors.UpdateTexture(1, depth, _sampler!);
+            color = level.Color;
+            depth = level.NearestDepth;
         }
 
-        _fullSizeOnly = [OutputTexture];
-        _allLevels = [OutputTexture, .. _levels.Select(level => level.Texture)];
+        _levelsPosition = positionTexture;
     }
 
     private (IPipeline3D Pipeline, IDescriptorSet Descriptors) GetOrCreatePipeline(bool multisampled)
@@ -91,7 +105,7 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
         return (pipeline, descriptors);
     }
 
-    public void Execute(ITexture2D inputTexture, bool downsample)
+    public void Execute(ITexture2D inputTexture)
     {
         if (Framebuffer == null || RenderPass == null || _sampler == null)
             return;
@@ -105,24 +119,38 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
             _boundInput = inputTexture;
         }
 
-        Draw(RenderPass, Framebuffer, pipeline, descriptors);
-        Levels = downsample ? _allLevels : _fullSizeOnly;
-        if (!downsample)
-            return;
+        Draw(RenderPass, Framebuffer, pipeline, descriptors, [default]);
+    }
 
+    /// <summary>
+    /// Makes smaller copies of the last capture. Each also holds how near the nearest opaque surface in a texel is, as
+    /// its color is of no use to glass that lies behind that surface.
+    /// </summary>
+    /// <returns>The colors at a quarter and a sixteenth of the size, then the depths in the same order.</returns>
+    public ITexture2D[] Downsample(ITexture2D positionTexture, in Matrix4x4 viewMatrix)
+    {
+        EnsureLevels(positionTexture);
+        var viewDepth = new Vector4(viewMatrix.M13, viewMatrix.M23, viewMatrix.M33, viewMatrix.M43);
         foreach (DownsampledLevel level in _levels)
-            Draw(RenderPass, level.Framebuffer!, level.Pipeline!, level.Descriptors!);
+        {
+            Draw(_downsamplePass!, level.Framebuffer!, level.Pipeline!, level.Descriptors!, [default, default],
+                viewDepth);
+        }
+
+        return [.. _levels.Select(level => level.Color!), .. _levels.Select(level => level.NearestDepth!)];
     }
 
     private static void Draw(
-        IRenderPass3D renderPass, IFramebuffer3D framebuffer, IPipeline3D pipeline, IDescriptorSet descriptors)
+        IRenderPass3D renderPass, IFramebuffer3D framebuffer, IPipeline3D pipeline, IDescriptorSet descriptors,
+        Span<Color> clearColors, Vector4? pushConstants = null)
     {
-        Span<Color> clearColors = [new Color(0, 0, 0, 0)];
         renderPass.Begin(framebuffer, clearColors);
         try
         {
             renderPass.BindPipeline(pipeline);
             renderPass.BindDescriptorSet(pipeline, descriptors);
+            if (pushConstants is { } constants)
+                renderPass.SetPushConstants(constants);
             renderPass.Draw(3);
         }
         finally
@@ -141,9 +169,10 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
 
     private void DisposeLevels()
     {
-        DisposeResources([.. _levels.SelectMany(level => level.Resources)]);
+        DisposeResources([.. _levels.SelectMany(level => level.Resources), _downsamplePass]);
         _levels.Clear();
-        Levels = [];
+        _downsamplePass = null;
+        _levelsPosition = null;
     }
 
     private void DisposePipeline()
@@ -153,9 +182,11 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
         _boundInput = null;
     }
 
-    private sealed class DownsampledLevel(ITexture2D texture)
+    private sealed class DownsampledLevel
     {
-        public ITexture2D Texture { get; } = texture;
+        public ITexture2D? Color { get; set; }
+
+        public ITexture2D? NearestDepth { get; set; }
 
         public IFramebuffer3D? Framebuffer { get; set; }
 
@@ -163,28 +194,67 @@ internal sealed class BackgroundCapturePass : GraphicsNode3D
 
         public IDescriptorSet? Descriptors { get; set; }
 
-        public IDisposable?[] Resources => [Descriptors, Pipeline, Framebuffer, Texture];
+        public IDisposable?[] Resources => [Descriptors, Pipeline, Framebuffer, Color, NearestDepth];
     }
 
-    private const string DownsampleFragmentShader = """
+    private static string DownsampleFragmentShader(bool fromPosition, bool multisampledPosition) => $$"""
         #version 450
+        #define FROM_POSITION {{(fromPosition ? 1 : 0)}}
+        #define MULTISAMPLED_POSITION {{(multisampledPosition ? 1 : 0)}}
 
         layout(location = 0) in vec2 fragTexCoord;
 
         layout(binding = 0) uniform sampler2D inputTexture;
+        #if FROM_POSITION && MULTISAMPLED_POSITION
+        layout(binding = 1) uniform sampler2DMS opaqueTexture;
+        #else
+        layout(binding = 1) uniform sampler2D opaqueTexture;
+        #endif
+
+        layout(push_constant) uniform PushConstants {
+            vec4 viewDepth;
+        } pc;
 
         layout(location = 0) out vec4 outColor;
+        layout(location = 1) out float outNearestDepth;
+
+        const float NOTHING = 1e30;
+
+        #if FROM_POSITION
+        float positionDepth(vec4 position) {
+            return position.a < 0.5 ? NOTHING : -dot(pc.viewDepth, vec4(position.xyz, 1.0));
+        }
+        #endif
+
+        float nearestDepth(ivec2 pixel) {
+        #if FROM_POSITION && MULTISAMPLED_POSITION
+            float nearest = NOTHING;
+            int count = textureSamples(opaqueTexture);
+            for (int i = 0; i < count; i++) {
+                nearest = min(nearest, positionDepth(texelFetch(opaqueTexture, pixel, i)));
+            }
+            return nearest;
+        #elif FROM_POSITION
+            return positionDepth(texelFetch(opaqueTexture, pixel, 0));
+        #else
+            return texelFetch(opaqueTexture, pixel, 0).r;
+        #endif
+        }
 
         void main() {
             ivec2 last = textureSize(inputTexture, 0) - 1;
             ivec2 origin = ivec2(gl_FragCoord.xy) * 4;
             vec4 sum = vec4(0.0);
+            float nearest = NOTHING;
             for (int y = 0; y < 4; y++) {
                 for (int x = 0; x < 4; x++) {
-                    sum += texelFetch(inputTexture, min(origin + ivec2(x, y), last), 0);
+                    ivec2 pixel = min(origin + ivec2(x, y), last);
+                    sum += texelFetch(inputTexture, pixel, 0);
+                    nearest = min(nearest, nearestDepth(pixel));
                 }
             }
             outColor = sum / 16.0;
+            outNearestDepth = nearest;
         }
         """;
 

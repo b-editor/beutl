@@ -217,6 +217,35 @@ public sealed class TransparentRefractionTests
         });
     }
 
+    [TestCase(24, 0)]
+    [TestCase(-20, 26)]
+    public void Pane_facing_an_orthographic_camera_shifts_nothing_away_from_the_center(int right, int up)
+    {
+        OrthographicCamera camera = CreateOrthographicCamera();
+        var card = CreateCard(CreateRampMap("orthographic-ramp.png"), width: 8f, height: 8f, z: 3f);
+        var material = new TransparentMaterial
+        {
+            Opacity = { Value = 0f },
+            Roughness = { Value = 0f },
+            Thickness = { Value = 2f },
+        };
+        Plane3D pane = CreatePane(material);
+
+        Rendered reference = Render(camera, [card], [], s_background);
+        Rendered actual = Render(camera, [card, pane], [], s_background);
+
+        (Matrix4x4 view, Matrix4x4 projection) = CameraMatrices(camera);
+        int x = Center + right;
+        int y = Center + up;
+        Vector3 position = WorldPointOnRayAtZ(view, projection, FramePixelUv(x, y), 0f);
+        Vector3 normal = Vector3.Normalize(Vector3.TransformNormal(new Vector3(0, -1, 0), PlaneWorld(pane)));
+        Vector4 expected = CompositeSurfaceOnly(
+            material, normal, position, camera.Position.Value, reference.ReadFramePixel(x, y), 0f);
+        Vector4 pixel = actual.ReadFramePixel(x, y);
+        TestContext.Out.WriteLine($"({right}, {up}): pixel {pixel}, expected {expected}");
+        Assert.That(Vector4.Distance(pixel, expected), Is.LessThan(0.005f));
+    }
+
     [Test]
     public void Higher_ior_and_thickness_move_the_sample_farther_and_scale_doubles_thickness()
     {
@@ -534,6 +563,17 @@ public sealed class TransparentRefractionTests
             Assert.That(extrusionRendered.CaptureCount, Is.EqualTo(1), "All parts of one model share one capture.");
         });
 
+        TransparentMaterial roughSides = Glass();
+        roughSides.Roughness.Value = 0.8f;
+        extrusion.SideMaterial.Value = roughSides;
+        Rendered roughSidesRendered = Render(camera, [extrusion], [], s_background);
+        Assert.Multiple(() =>
+        {
+            Assert.That(roughSidesRendered.EntryCount, Is.EqualTo(2));
+            Assert.That(roughSidesRendered.CaptureCount, Is.EqualTo(1),
+                "A rough part after a smooth one blurs the same capture, which does not show the smooth part.");
+        });
+
         var nonRefractingMaterial = new TransparentMaterial
         {
             Color = { Value = Colors.White },
@@ -728,6 +768,66 @@ public sealed class TransparentRefractionTests
         float grain = sum / count;
         TestContext.Out.WriteLine($"Mean step between neighbors: {grain}");
         Assert.That(grain, Is.LessThan(0.004f));
+    }
+
+    [TestCase(0f, 1)]
+    [TestCase(0f, 4)]
+    [TestCase(0.2f, 4)]
+    [TestCase(1f, 1)]
+    [TestCase(1f, 4)]
+    public void Opaque_object_in_front_of_glass_leaves_no_red_around_it(float roughness, int samples)
+    {
+        const int size = 512;
+        var camera = CreateCamera();
+        Plane3D card = CreateCard(
+            CreateMap("plain.png", 4, 4, (_, _) => (40, 120, 200, 255)), width: 12f, height: 12f, z: 3f);
+        Plane3D pane = CreatePane(
+            new TransparentMaterial
+            {
+                Opacity = { Value = 0f },
+                Roughness = { Value = roughness },
+                Thickness = { Value = 4f },
+            },
+            rotation: new Vector3(70, 0, 0));
+        var cube = new Cube3D
+        {
+            Width = { Value = 0.4f },
+            Height = { Value = 0.4f },
+            Depth = { Value = 0.1f },
+            Position = { Value = new Vector3(0, 0, -1.5f) },
+            Material = { Value = new PBRMaterial { Albedo = { Value = Colors.Red } } },
+        };
+
+        Rendered empty = RenderScene([card]);
+        Rendered cubeOnly = RenderScene([card, cube]);
+        Rendered paneOnly = RenderScene([card, pane]);
+        Rendered both = RenderScene([card, cube, pane]);
+
+        float largest = 0f;
+        int covered = 0;
+        for (int y = 1; y < size - 1; y++)
+            for (int x = 1; x < size - 1; x++)
+            {
+                if (IsCube(x - 1, y) || IsCube(x + 1, y) || IsCube(x, y - 1) || IsCube(x, y + 1) || IsCube(x, y))
+                    covered++;
+                else
+                    largest = MathF.Max(largest, Red(both, x, y) - Red(paneOnly, x, y));
+            }
+
+        TestContext.Out.WriteLine($"Roughness {roughness}, {samples} samples: {covered} pixels of the cube, red {largest}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(covered, Is.InRange(1000, size * size / 10));
+            // Filtering lets single samples of a blur read half a pixel into the cube.
+            Assert.That(largest, Is.LessThan(roughness > 0f ? 0.04f : 0.02f));
+        });
+
+        Rendered RenderScene(IReadOnlyList<Object3D> objects) => Render(
+            camera, objects, [], s_background, Colors.White, 1f, sampleCount: samples, width: size, height: size);
+
+        static float Red(Rendered rendered, int x, int y) => ReadFinalPixel(rendered.Pixels, size, x, y).X;
+
+        bool IsCube(int x, int y) => MathF.Abs(Red(cubeOnly, x, y) - Red(empty, x, y)) > 0.001f;
     }
 
     [TestCase(false)]
@@ -1101,7 +1201,9 @@ public sealed class TransparentRefractionTests
         Vector2 uv0)
     {
         Vector3 N = Vector3.Normalize(normal);
-        Vector3 V = Vector3.Normalize(cameraPosition - fragWorldPos);
+        Vector3 V = projection.M44 == 1f
+            ? Vector3.Normalize(new Vector3(view.M13, view.M23, view.M33))
+            : Vector3.Normalize(cameraPosition - fragWorldPos);
         float eta = 1f / ior;
         float nDotI = Vector3.Dot(N, -V);
         float k = 1f - (eta * eta * (1f - (nDotI * nDotI)));

@@ -159,7 +159,8 @@ public sealed class TransparentPass : GraphicsNode3D
         RenderPass.Begin(Framebuffer, clearColors);
         bool passOpen = true;
         Object3D.Resource? capturedObject = null;
-        ITexture2D[]? capturedBackground = null;
+        ITexture2D? capturedBackground = null;
+        ITexture2D[]? downsampledBackground = null;
         bool drawnOtherObjectSinceCapture = false;
         try
         {
@@ -169,20 +170,29 @@ public sealed class TransparentPass : GraphicsNode3D
                 Materials.Material3D.Resource? material = entry.Object.GetPartMaterial(entry.Part);
                 bool refracting = canRefract && material?.RefractsBackground == true;
                 bool blurs = refracting && material!.BlursBackground;
-                if (refracting && (capturedBackground is null
+                bool captures = refracting && (capturedBackground is null
                     || !ReferenceEquals(entry.Object, capturedObject)
-                    || drawnOtherObjectSinceCapture
-                    || (blurs && capturedBackground.Length == 1)))
+                    || drawnOtherObjectSinceCapture);
+                if (captures || (blurs && downsampledBackground is null))
                 {
                     RenderPass.End();
                     passOpen = false;
-                    OutputTexture!.PrepareForSampling();
                     BackgroundCapturePass capture = _ensureBackgroundCapture!();
-                    capture.Execute(OutputTexture, downsample: blurs);
-                    capturedBackground = capture.Levels;
-                    capturedObject = entry.Object;
-                    drawnOtherObjectSinceCapture = false;
-                    CaptureCount++;
+                    if (captures)
+                    {
+                        OutputTexture!.PrepareForSampling();
+                        capture.Execute(OutputTexture);
+                        capturedBackground = capture.OutputTexture;
+                        downsampledBackground = null;
+                        capturedObject = entry.Object;
+                        drawnOtherObjectSinceCapture = false;
+                        CaptureCount++;
+                    }
+
+                    // From the capture, which does not show the parts of this object drawn since.
+                    if (blurs)
+                        downsampledBackground = capture.Downsample(_positionTexture!, viewMatrix);
+
                     RenderPass.Begin(Framebuffer, clearColors);
                     passOpen = true;
                 }
@@ -190,6 +200,7 @@ public sealed class TransparentPass : GraphicsNode3D
                 RenderContext3D drawContext = context3D with
                 {
                     CapturedBackground = capturedBackground,
+                    DownsampledBackground = downsampledBackground,
                 };
                 MeshDrawHelper.DrawPart(drawContext, entry.Object, entry.Part, entry.WorldMatrix, null);
                 if (capturedBackground is not null && !ReferenceEquals(entry.Object, capturedObject))

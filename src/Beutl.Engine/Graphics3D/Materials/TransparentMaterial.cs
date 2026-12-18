@@ -118,6 +118,8 @@ public sealed partial class TransparentMaterial : Material3D
 
         public override bool IsTransparent => true;
 
+        protected internal override bool WritesDepth => RefractsBackground;
+
         protected internal override bool IsDoubleSided => DoubleSided;
 
         // Reflections stay visible at zero opacity, but not once the color is fully transparent.
@@ -153,7 +155,7 @@ public sealed partial class TransparentMaterial : Material3D
                 options.DepthWriteEnabled = true;
             }
 
-            uint textureCount = (variant & RefractingVariantBit) != 0 ? 7u : 3u;
+            uint textureCount = (variant & RefractingVariantBit) != 0 ? 9u : 3u;
             state.Build<TransparentMaterialUBO>(
                 context,
                 VertexShaderSource,
@@ -185,7 +187,7 @@ public sealed partial class TransparentMaterial : Material3D
             bool hasEnvironment = environmentPrefiltered is not null && environmentIrradiance is not null;
             if (hasEnvironment)
                 hasTexture |= EnvironmentFlag;
-            if (context.CapturedBackground is { Length: > 1 })
+            if (context.DownsampledBackground is not null)
                 hasTexture |= DownsampledBackgroundFlag;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
@@ -195,11 +197,11 @@ public sealed partial class TransparentMaterial : Material3D
             state.UpdateEnvironmentTextures(bindings, environmentPrefiltered, environmentIrradiance);
             if ((variant & RefractingVariantBit) != 0)
             {
-                ITexture2D[] background = context.CapturedBackground!;
-                state.UpdateClampTexture(bindings, 4, background[0]);
+                ITexture2D background = context.CapturedBackground!;
+                state.UpdateClampTexture(bindings, 4, background);
                 state.UpdateClampTexture(bindings, 5, context.OpaquePosition!);
-                state.UpdateClampTexture(bindings, 6, background.Length > 1 ? background[1] : background[0]);
-                state.UpdateClampTexture(bindings, 7, background.Length > 1 ? background[2] : background[0]);
+                for (int i = 0; i < 4; i++)
+                    state.UpdateClampTexture(bindings, 6 + i, context.DownsampledBackground?[i] ?? background);
             }
 
             var ubo = new TransparentMaterialUBO
@@ -341,29 +343,52 @@ public sealed partial class TransparentMaterial : Material3D
             #endif
             layout(binding = 6) uniform sampler2D backgroundQuarter;
             layout(binding = 7) uniform sampler2D backgroundSixteenth;
+            layout(binding = 8) uniform sampler2D nearestQuarter;
+            layout(binding = 9) uniform sampler2D nearestSixteenth;
 
-            vec4 readOpaquePosition(vec2 uv) {
+            bool isNearer(vec4 opaque, float depth) {
+                return opaque.a >= 0.5 && -(material.view * vec4(opaque.xyz, 1.0)).z < depth;
+            }
+
+            bool opaqueIsNearer(ivec2 pixel, float depth) {
+                pixel = clamp(pixel, ivec2(0), textureSize(backgroundTexture, 0) - 1);
             #if MULTISAMPLED_POSITION
-                ivec2 size = textureSize(gPosition);
-                ivec2 pixel = clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1);
+                // The background is the average of the samples, so one of them is enough.
                 int count = textureSamples(gPosition);
                 for (int i = 0; i < count; i++) {
-                    vec4 samplePosition = texelFetch(gPosition, pixel, i);
-                    if (samplePosition.a >= 0.5) return samplePosition;
+                    if (isNearer(texelFetch(gPosition, pixel, i), depth)) return true;
                 }
-                return vec4(0.0);
+                return false;
             #else
-                ivec2 size = textureSize(gPosition, 0);
-                ivec2 pixel = clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1);
-                return texelFetch(gPosition, pixel, 0);
+                return isNearer(texelFetch(gPosition, pixel, 0), depth);
             #endif
             }
 
-            bool opaqueIsNearer(vec2 uv, float depth) {
-                vec4 opaque = readOpaquePosition(uv);
-                if (opaque.a < 0.5) return false;
-                vec3 viewOpaque = (material.view * vec4(opaque.rgb, 1.0)).xyz;
-                return -viewOpaque.z < depth;
+            // The same for all pixels that filtering at a position reads.
+            bool opaqueIsNearerAround(vec2 uv, float depth) {
+                ivec2 origin = ivec2(floor(uv * vec2(textureSize(backgroundTexture, 0)) - 0.5));
+                return opaqueIsNearer(origin, depth) || opaqueIsNearer(origin + ivec2(1, 0), depth)
+                    || opaqueIsNearer(origin + ivec2(0, 1), depth) || opaqueIsNearer(origin + ivec2(1, 1), depth);
+            }
+
+            // The depth of the nearest opaque surface in the texels that filtering at a position reads.
+            float nearestOpaque(sampler2D nearest, vec2 position) {
+                ivec2 last = textureSize(nearest, 0) - 1;
+                ivec2 origin = ivec2(floor(position - 0.5));
+                float depth = texelFetch(nearest, clamp(origin, ivec2(0), last), 0).r;
+                depth = min(depth, texelFetch(nearest, clamp(origin + ivec2(1, 0), ivec2(0), last), 0).r);
+                depth = min(depth, texelFetch(nearest, clamp(origin + ivec2(0, 1), ivec2(0), last), 0).r);
+                return min(depth, texelFetch(nearest, clamp(origin + ivec2(1, 1), ivec2(0), last), 0).r);
+            }
+
+            // The coarsest level up to the given one that mixes in nothing nearer than the surface.
+            float usableLevel(vec2 uv, float level, float depth) {
+                vec2 position = uv * vec2(textureSize(backgroundTexture, 0));
+                if (level > 1.0) {
+                    if (nearestOpaque(nearestSixteenth, position / 16.0) >= depth) return level;
+                    level = 1.0;
+                }
+                return level > 0.0 && nearestOpaque(nearestQuarter, position / 4.0) >= depth ? level : 0.0;
             }
 
             // Level 1 and 2 hold the background at a quarter and a sixteenth of the size, rounded up.
@@ -393,9 +418,12 @@ public sealed partial class TransparentMaterial : Material3D
                     float theta = fi * 2.399963229728653;
                     vec2 offset = vec2(cos(theta) / aspect, sin(theta)) * r;
                     vec2 uv = clamp(centerUv + offset, vec2(0.0), vec2(1.0));
-                    if (opaqueIsNearer(uv, depth))
+                    float usable = usableLevel(uv, level, depth);
+                    if (usable == 0.0 && opaqueIsNearer(ivec2(uv * size), depth)) {
                         uv = fallbackUv;
-                    sum += backgroundAtLevel(uv, level);
+                        usable = usableLevel(uv, level, depth);
+                    }
+                    sum += backgroundAtLevel(uv, usable);
                 }
                 return sum / 32.0;
             }
@@ -473,7 +501,11 @@ public sealed partial class TransparentMaterial : Material3D
             #if REFRACTING
                 float scale = pow(abs(determinant(mat3(material.model))), 1.0 / 3.0);
                 float thickness = material.thickness * scale;
-                vec3 refracted = refract(-V, N, 1.0 / material.ior);
+                // The view rays of an orthographic camera are parallel.
+                vec3 toCamera = material.projection[3][3] == 1.0
+                    ? normalize(vec3(material.view[0][2], material.view[1][2], material.view[2][2]))
+                    : V;
+                vec3 refracted = refract(-toCamera, N, 1.0 / material.ior);
                 vec3 exitPoint = fragWorldPos + refracted * thickness;
 
                 vec4 viewFrom = material.view * vec4(fragWorldPos, 1.0);
@@ -489,7 +521,7 @@ public sealed partial class TransparentMaterial : Material3D
                     vec2 screenFrom = clipFrom.xy / clipFrom.w * 0.5 + 0.5;
                     vec2 screenTo = clipTo.xy / clipTo.w * 0.5 + 0.5;
                     uv1 = clamp(uv0 + (screenTo - screenFrom), vec2(0.0), vec2(1.0));
-                    if (opaqueIsNearer(uv1, fragDepth))
+                    if (opaqueIsNearerAround(uv1, fragDepth))
                         uv1 = uv0;
                 }
 
