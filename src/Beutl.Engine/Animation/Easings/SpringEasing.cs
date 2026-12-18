@@ -252,10 +252,15 @@ public sealed class SpringEasing : Easing
 
     // The step response of the oscillator at time t (progress as one nominal second).
     private static bool TryOscillate(SpringState state, double t, out double value)
+        => TryOscillate(state.Mass, state.Stiffness, state.Damping, state.InitialVelocity, t, out value);
+
+    // The same response for any parameters that IsValid accepts, t in seconds. Expressions call it as Spring.
+    internal static bool TryOscillate(
+        double mass, double stiffness, double damping, double initialVelocity, double t, out double value)
     {
-        double omega = Math.Sqrt(state.Stiffness / (double)state.Mass);
-        double zeta = state.Damping / (2d * Math.Sqrt((double)state.Stiffness * state.Mass));
-        double velocity = state.InitialVelocity;
+        double omega = Math.Sqrt(stiffness / mass);
+        double zeta = damping / (2d * Math.Sqrt(stiffness * mass));
+        double velocity = initialVelocity;
         if (!double.IsFinite(omega) || !double.IsFinite(zeta) || !double.IsFinite(velocity))
         {
             value = double.NaN;
