@@ -229,6 +229,11 @@ public sealed class RemoteHost : IAsyncDisposable
         var result = new RemoteInitializeResult(version, capabilities, _options.Info);
         session.Initialized(result, request.Client);
         try { _options.SessionInitialized?.Invoke(session); }
+        catch (RemoteRpcException)
+        {
+            session.ResetInitialization();
+            throw;
+        }
         catch (Exception)
         {
             // Without its handlers the session cannot serve anything; let the client try again.

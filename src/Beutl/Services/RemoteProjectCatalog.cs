@@ -51,6 +51,9 @@ internal sealed class RemoteProjectCatalog : IDisposable
     private readonly CancellationTokenSource _lifetime = new();
     // Which project file holds each project-file ID, so a copy's ID does not move to the other when the order changes.
     private readonly Dictionary<string, string> _owners = new(StringComparer.Ordinal);
+    // Project IDs held by open phone leases, so a copy entering or leaving the recent window cannot move an ID away
+    // from a file a phone is holding.
+    private readonly Dictionary<string, (string File, int Count)> _held = new(StringComparer.Ordinal);
     private IReadOnlyList<RemoteProject>? _published;
     private bool _refreshQueued;
     // Counts the changes, so a list or a count read across one is not taken as current.
@@ -110,6 +113,12 @@ internal sealed class RemoteProjectCatalog : IDisposable
     // a copy of a project finds its own file.
     internal async Task<string> GetFileAsync(string id, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            if (_held.TryGetValue(id, out var held) && File.Exists(held.File))
+                return held.File;
+        }
         await _build.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -132,6 +141,42 @@ internal sealed class RemoteProjectCatalog : IDisposable
     internal static Guid ParseThreadId(string threadId)
         => Guid.TryParse(threadId, out Guid id) ? id
             : throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
+
+    internal bool TryHold(string id, string file)
+    {
+        file = Normalize(file);
+        lock (_gate)
+        {
+            if (_held.TryGetValue(id, out var held) && PathComparer.Equals(held.File, file))
+            {
+                _held[id] = (file, held.Count + 1);
+                return true;
+            }
+            if (_held.ContainsKey(id))
+                return false;
+            _held[id] = (file, 1);
+            return true;
+        }
+    }
+
+    internal void ReleaseHold(string id)
+    {
+        bool removed = false;
+        lock (_gate)
+        {
+            if (!_held.TryGetValue(id, out var held))
+                return;
+            if (held.Count <= 1)
+            {
+                _held.Remove(id);
+                removed = true;
+            }
+            else
+                _held[id] = (held.File, held.Count - 1);
+        }
+        if (removed)
+            OnSourcesChanged(null);
+    }
 
     // The thread of a listed project; throws ThreadNotFound when the project does not have it.
     internal async Task<(string File, AgentThreadMetadata Thread)> FindThreadAsync(string projectId, string threadId,
@@ -252,10 +297,32 @@ internal sealed class RemoteProjectCatalog : IDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
             (string ownId, T entry) = await read(file, cancellationToken).ConfigureAwait(false);
+            string? heldIdForFile = null;
+            lock (_gate)
+            {
+                foreach (var pair in _held)
+                {
+                    if (PathComparer.Equals(pair.Value.File, file))
+                    {
+                        heldIdForFile = pair.Key;
+                        break;
+                    }
+                }
+            }
+            if (heldIdForFile is not null && ids.Add(heldIdForFile))
+            {
+                assigned.Add((file, heldIdForFile, entry));
+                continue;
+            }
             // A copy of a project keeps its ID; the one that did not have it first is told apart by its path. An
             // owner whose file is gone (the project was moved) no longer holds the ID.
             bool taken = _owners.TryGetValue(ownId, out string? owner) && !PathComparer.Equals(owner, file)
                          && listed.Contains(owner) && File.Exists(owner);
+            lock (_gate)
+            {
+                if (_held.TryGetValue(ownId, out var heldForId) && !PathComparer.Equals(heldForId.File, file))
+                    taken = true;
+            }
             string id = !taken && ids.Add(ownId) ? ownId : PathId(file);
             if (id == ownId)
                 _owners[id] = file;
@@ -269,6 +336,24 @@ internal sealed class RemoteProjectCatalog : IDisposable
     internal async Task<RemoteProject> DescribeAsync(string file, CancellationToken cancellationToken)
     {
         string path = Normalize(file);
+        string? heldId = null;
+        lock (_gate)
+        {
+            foreach (var pair in _held)
+            {
+                if (PathComparer.Equals(pair.Value.File, path))
+                {
+                    heldId = pair.Key;
+                    break;
+                }
+            }
+        }
+        if (heldId is not null)
+        {
+            var (heldOpen, heldActivity) = await GetStatesAsync().ConfigureAwait(false);
+            RemoteProject described = await DescribeAsync(path, heldOpen, heldActivity, cancellationToken).ConfigureAwait(false);
+            return described with { Id = heldId };
+        }
         if ((await BuildAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(project => PathComparer.Equals(project.Path, path)) is { } listed)
             return listed;
         var (open, activity) = await GetStatesAsync().ConfigureAwait(false);

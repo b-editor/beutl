@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using Beutl.Api;
 using Beutl.Api.Objects;
 using Beutl.Language;
@@ -21,6 +22,10 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private readonly IDisposable _userSubscription;
     private readonly object _gate = new();
     private readonly Dictionary<RemotePublicKey, CancellationTokenSource> _prompts = [];
+    private readonly ConcurrentDictionary<RemoteSession, ApprovedSession> _sessionAccounts = new();
+    // The account whose relay was started: sessions accepted by it belong to this account, not whichever account the
+    // desktop happens to be switching to while the connection is still closing.
+    private string? _hostAccount;
     private Task _update = Task.CompletedTask;
     // The account the host runs for, or null while it is stopped.
     private string? _runningFor;
@@ -89,12 +94,21 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 {
                     const string hostedCapability = RemoteHostedRepositoryMethods.Capability;
                     Methods.Add(hostedCapability, RemoteHostedRepositoryMethods.List,
-                        async (_, cancellationToken) => new RemoteHostedRepositories(
-                            await hosted.ListHostedRepositoriesAsync(cancellationToken).ConfigureAwait(false)));
+                        async (session, cancellationToken) =>
+                        {
+                            ApprovedSession approved = EnsureSessionAccount(session);
+                            IReadOnlyList<RemoteHostedRepository> repositories = await hosted
+                                .ListHostedRepositoriesAsync(approved.User, cancellationToken).ConfigureAwait(false);
+                            EnsureSessionAccount(session);
+                            return new RemoteHostedRepositories(repositories);
+                        });
                     Methods.Add<RemoteHostedRepositoryOpenParams, RemoteProjectOpened>(
                         hostedCapability, RemoteHostedRepositoryMethods.Open,
                         (session, parameters, cancellationToken) =>
-                            Opener.OpenHostedAsync(session, parameters, cancellationToken));
+                        {
+                            ApprovedSession approved = EnsureSessionAccount(session);
+                            return Opener.OpenHostedAsync(session, parameters, approved.User, cancellationToken);
+                        });
                 }
             }
             if (projects is IRemoteThreadSource threads)
@@ -145,7 +159,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 new RemoteRelayDevice("host", key.Value, DeviceName, Platform, BeutlApplication.Version), cancellationToken),
             Info = new RemotePeerInfo("Beutl", BeutlApplication.Version),
             Capabilities = Methods.Capabilities,
-            SessionInitialized = Methods.Attach,
+            SessionInitialized = AttachSession,
             OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
         });
         Host.ApprovalRequested += OnApprovalRequested;
@@ -173,6 +187,37 @@ internal sealed class RemoteControlService : IAsyncDisposable
     public RemoteDesktopHost Host { get; }
 
     public bool IsSignedIn => _api.AuthenticatedUser.Value is not null;
+
+    private sealed record ApprovedSession(string ProfileId, AuthenticatedUser? User);
+
+    private void AttachSession(RemoteSession session)
+    {
+        AuthenticatedUser? currentUser = _api.AuthenticatedUser.Value;
+        string current = currentUser?.Profile.Id ?? string.Empty;
+        string accepted;
+        lock (_gate)
+            accepted = _hostAccount ?? string.Empty;
+        if (accepted != current)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "The desktop account changed. Reconnect to this desktop.");
+        session.Closed += (_, _) => _sessionAccounts.TryRemove(session, out _);
+        _sessionAccounts[session] = new ApprovedSession(accepted, currentUser);
+        if (session.IsClosed) _sessionAccounts.TryRemove(session, out _);
+        Methods.Attach(session);
+    }
+
+    // The hosted methods read the current account's repositories, so a session approved for an earlier account must not
+    // use them while the account change is stopping the old host.
+    private ApprovedSession EnsureSessionAccount(RemoteSession session)
+    {
+        AuthenticatedUser? currentUser = _api.AuthenticatedUser.Value;
+        string current = currentUser?.Profile.Id ?? string.Empty;
+        if (!_sessionAccounts.TryGetValue(session, out ApprovedSession? approved)
+            || approved.ProfileId != current || !ReferenceEquals(approved.User, currentUser))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "The desktop account changed. Reconnect to this desktop.");
+        return approved;
+    }
 
     // Completes when the host has followed the last change of the setting or the account.
     internal Task UpdateCompletion { get { lock (_gate) return _update; } }
@@ -258,10 +303,17 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 if (restart || account is null)
                 {
                     await Host.StopAsync().ConfigureAwait(false);
+                    lock (_gate)
+                        _hostAccount = null;
                     DismissAllPrompts();
                 }
                 if (account is null) return;
-                if (!wasRunning || restart) Host.Start(allowControl);
+                if (!wasRunning || restart)
+                {
+                    lock (_gate)
+                        _hostAccount = account;
+                    Host.Start(allowControl);
+                }
                 else await Host.SetControlAllowedAsync(allowControl).ConfigureAwait(false);
                 if (!allowControl) DismissAllPrompts();
             }, TaskScheduler.Default).Unwrap();
