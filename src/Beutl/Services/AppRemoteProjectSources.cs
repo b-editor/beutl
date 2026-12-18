@@ -2,20 +2,25 @@
 using Avalonia.Threading;
 using Beutl.AgentHost;
 using Beutl.Agents;
+using Beutl.AgentToolkit.Rendering;
 using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
+using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.PreviewStreaming;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 using Beutl.Utilities;
 using Beutl.ViewModels.Dialogs;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
@@ -44,10 +49,13 @@ internal interface IRemoteHostedRepositorySource
 // current window; and the Agent tab hosts of the windows, which run what phones do to threads.
 internal sealed class AppRemoteProjectSources
     : IRemoteProjectSources, IRemoteProjectLoader, IRemoteProjectCreator, IRemoteHostedRepositorySource,
-        IRemoteHostedRepositoryLoader, IRemoteFileOfferSource, IRemoteThreadSource, IRemoteAgentHosts,
+        IRemoteHostedRepositoryLoader, IRemoteFileOfferSource, IRemoteExportHost, IRemoteThreadSource, IRemoteAgentHosts,
         IRemoteSceneSource, IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AppRemoteProjectSources>();
+    private const int MaxRetainedExports = 20;
+    private const int MaxRunningExports = 2;
+    private static readonly TimeSpan ExportRetention = TimeSpan.FromHours(24);
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
     private readonly AgentRuntimeManager _agents;
@@ -56,17 +64,25 @@ internal sealed class AppRemoteProjectSources
     private readonly EditorConfig _editorConfig;
     private readonly BeutlApiApplication _api;
     private readonly GlobalConfiguration _configuration;
+    private readonly IServiceProvider? _appServices;
     private readonly SemaphoreSlim _projectCreation = new(1, 1);
     private readonly SemaphoreSlim _hostedClone = new(1, 1);
     private readonly object _hostedClonesGate = new();
     // Repositories cloned for a phone, kept until their projects are listed, so overlapping opens reuse one clone.
     private readonly Dictionary<Guid, string> _hostedClones = [];
+    private readonly object _exportsGate = new();
+    private readonly Dictionary<string, ExportEntry> _exports = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _activeOffers = new(StringComparer.Ordinal);
+    private long _exportAuthorityEpoch;
+    private readonly HashSet<string> _pendingExportDeletes = new(OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal);
 
     // renderServices: what phones' scenes are rendered with, as the preview renders: the app's fonts and decoders, and
     // its editor and proxy settings.
     public AppRemoteProjectSources(BeutlApplication app, ViewConfig view, AgentRuntimeManager agents, LoadedProjects ledger,
         SceneRenderServices renderServices, EditorConfig editorConfig, BeutlApiApplication api,
-        GlobalConfiguration configuration)
+        GlobalConfiguration configuration, IServiceProvider? appServices = null)
     {
         _renderServices = renderServices;
         _editorConfig = editorConfig;
@@ -76,6 +92,7 @@ internal sealed class AppRemoteProjectSources
         _agents = agents;
         _api = api;
         _configuration = configuration;
+        _appServices = appServices;
         _view.RecentProjects.CollectionChanged += OnListChanged;
         _app.Projects.CollectionChanged += OnProjectsChanged;
         _agents.ThreadActivityChanged += OnThreadActivityChanged;
@@ -420,7 +437,321 @@ internal sealed class AppRemoteProjectSources
     }
 
     public Task<RemoteFileOffer?> FindDownloadAsync(string offerId, CancellationToken cancellationToken)
-        => Task.FromResult<RemoteFileOffer?>(null);
+        => FindDownloadAsync(offerId, _api.AuthenticatedUser.Value, cancellationToken);
+
+    public Task<RemoteFileOffer?> FindDownloadAsync(string offerId, AuthenticatedUser? expectedUser,
+        CancellationToken cancellationToken)
+    {
+        lock (_exportsGate)
+        {
+            PruneExportsLocked();
+            string account = expectedUser?.Profile.Id ?? "";
+            if (!_exports.TryGetValue(offerId, out ExportEntry? entry)
+                || entry.State != RemoteExportState.Completed
+                || !string.Equals(entry.OwnerAccount, account, StringComparison.Ordinal)
+                || !File.Exists(entry.OutputPath))
+                return Task.FromResult<RemoteFileOffer?>(null);
+            _activeOffers[offerId] = _activeOffers.GetValueOrDefault(offerId) + 1;
+            return Task.FromResult<RemoteFileOffer?>(new RemoteFileOffer(
+                entry.OutputPath, entry.FileName, "video/mp4"));
+        }
+    }
+
+    public void ReleaseDownload(string offerId)
+    {
+        lock (_exportsGate)
+        {
+            if (!_activeOffers.TryGetValue(offerId, out int count))
+                return;
+            if (count <= 1)
+                _activeOffers.Remove(offerId);
+            else
+                _activeOffers[offerId] = count - 1;
+        }
+    }
+
+    public async Task<RemoteExport> StartExportAsync(string exportId, string projectId, string projectFile,
+        string? scenePath, string ownerAccount, Action<RemoteExport> changed, CancellationToken cancellationToken)
+    {
+        if (_appServices is null)
+            throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Exporting from a phone is not available.");
+        long authorityEpoch;
+        lock (_exportsGate)
+            authorityEpoch = _exportAuthorityEpoch;
+        cancellationToken.ThrowIfCancellationRequested();
+        RemotePlaybackScene? found = await FindSceneAsync(projectFile, scenePath, cancellationToken).ConfigureAwait(false);
+        if (found is null)
+            throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen,
+                "The project is not loaded. Open it with projects/open first.");
+        Scene scene = await Dispatcher.UIThread.InvokeAsync(() => SceneSnapshot.Create(found.Scene)).GetTask()
+            .ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        string directory = ExportDirectoryPath;
+        Directory.CreateDirectory(directory);
+        string stem = TruncateUtf8(SafeFileName(Path.GetFileNameWithoutExtension(projectFile)),
+            255 - 1 - 32 - 4);
+        string fileName = $"{stem}-{exportId}.mp4";
+        string outputPath = Path.Combine(directory, fileName);
+        var entry = new ExportEntry(exportId, projectId, ownerAccount, scene, outputPath, fileName)
+        {
+            TotalFrames = Math.Max(0, (int)scene.Duration.Value.ToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero))
+        };
+        lock (_exportsGate)
+        {
+            if (_exportAuthorityEpoch != authorityEpoch)
+                throw new RemoteSessionClosedException("The export authority changed.");
+            PruneExportsLocked();
+            if (_exports.Values.Count(entry => entry.State == RemoteExportState.Running) >= MaxRunningExports)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "Too many exports are running. Wait for one to finish before starting another.");
+            _exports[exportId] = entry;
+            PruneExportsLocked();
+        }
+        changed(entry.Snapshot());
+        _ = RunExportAsync(entry, changed);
+        return entry.Snapshot();
+    }
+
+    public RemoteExport? GetExport(string exportId, string ownerAccount)
+    {
+        lock (_exportsGate)
+        {
+            PruneExportsLocked();
+            return _exports.TryGetValue(exportId, out ExportEntry? entry)
+                   && string.Equals(entry.OwnerAccount, ownerAccount, StringComparison.Ordinal)
+                ? entry.Snapshot()
+                : null;
+        }
+    }
+
+    public RemoteExport? CancelExport(string exportId, string ownerAccount)
+    {
+        ExportEntry? entry;
+        lock (_exportsGate)
+        {
+            PruneExportsLocked();
+            if (!_exports.TryGetValue(exportId, out entry)
+                || !string.Equals(entry.OwnerAccount, ownerAccount, StringComparison.Ordinal))
+                return null;
+            if (entry.State == RemoteExportState.Running)
+            {
+                try { entry.Stop.Cancel(); }
+                catch (ObjectDisposedException) { }
+            }
+            return entry.Snapshot();
+        }
+    }
+
+    public void CancelRunningExports()
+    {
+        lock (_exportsGate)
+        {
+            _exportAuthorityEpoch++;
+            foreach (ExportEntry entry in _exports.Values)
+            {
+                if (entry.State != RemoteExportState.Running)
+                    continue;
+                try { entry.Stop.Cancel(); }
+                catch (ObjectDisposedException) { }
+            }
+        }
+    }
+
+    private async Task RunExportAsync(ExportEntry entry, Action<RemoteExport> changed)
+    {
+        try
+        {
+            IServiceProvider services = _appServices!;
+            DecoderRegistry decoders = _renderServices.Decoders ?? services.GetRequiredService<DecoderRegistry>();
+            FontManager fonts = _renderServices.Fonts ?? services.GetRequiredService<FontManager>();
+            var exporter = new VideoExporter(new EncoderRegistration(services), decoders);
+            Scene scene = entry.Scene;
+            await exporter.ExportAsync(
+                scene, entry.OutputPath, scene.GetFrameRate(), scene.GetSampleRate(), 1f, entry.Stop.Token, fonts,
+                onProgress: (done, total) => ReportExport(entry, done, total, changed)).ConfigureAwait(false);
+            lock (_exportsGate)
+            {
+                entry.State = RemoteExportState.Completed;
+                entry.FinishedAt = DateTimeOffset.UtcNow;
+                entry.CompletedFrames = Math.Max(entry.TotalFrames, 1);
+                entry.TotalFrames = Math.Max(entry.TotalFrames, entry.CompletedFrames);
+                entry.Message = null;
+            }
+            changed(entry.Snapshot());
+        }
+        catch (OperationCanceledException)
+        {
+            lock (_exportsGate)
+            {
+                entry.State = RemoteExportState.Cancelled;
+                entry.FinishedAt ??= DateTimeOffset.UtcNow;
+                entry.Message ??= "Cancelled";
+            }
+            changed(entry.Snapshot());
+        }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            lock (_exportsGate)
+            {
+                entry.State = RemoteExportState.Failed;
+                entry.FinishedAt ??= DateTimeOffset.UtcNow;
+                entry.Message = ex.Message;
+            }
+            changed(entry.Snapshot());
+        }
+    }
+
+    private void ReportExport(ExportEntry entry, long done, long total, Action<RemoteExport> changed)
+    {
+        RemoteExport? snapshot = null;
+        lock (_exportsGate)
+        {
+            if (entry.State != RemoteExportState.Running)
+                return;
+            entry.CompletedFrames = (int)Math.Min(done, int.MaxValue);
+            entry.TotalFrames = (int)Math.Max(0, Math.Min(total, int.MaxValue));
+            long now = Environment.TickCount64;
+            if (done >= total || now - entry.LastReportedAt >= 100)
+            {
+                entry.LastReportedAt = now;
+                snapshot = entry.Snapshot();
+            }
+        }
+        if (snapshot is not null)
+            changed(snapshot);
+    }
+
+    private void PruneExportsLocked()
+    {
+        foreach (string pending in _pendingExportDeletes.ToArray())
+        {
+            try
+            {
+                if (File.Exists(pending)) File.Delete(pending);
+                _pendingExportDeletes.Remove(pending);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A locked file stays in the retry set for the next cleanup.
+            }
+        }
+        try
+        {
+            string directory = ExportDirectoryPath;
+            if (Directory.Exists(directory))
+            {
+                var known = _exports.Values.Select(entry => entry.OutputPath)
+                    .ToHashSet(StringComparer.Ordinal);
+                DateTime cutoffFiles = DateTime.UtcNow - ExportRetention;
+                foreach (string path in Directory.EnumerateFiles(directory, "*.mp4"))
+                {
+                    if (known.Contains(path) || File.GetLastWriteTimeUtc(path) >= cutoffFiles)
+                        continue;
+                    try { File.Delete(path); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        _pendingExportDeletes.Add(path);
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Export directory cleanup is best effort.
+        }
+        DateTimeOffset cutoff = DateTimeOffset.UtcNow - ExportRetention;
+        foreach ((string id, ExportEntry entry) in _exports.ToArray())
+        {
+            if (entry.State != RemoteExportState.Running && (entry.FinishedAt ?? entry.CreatedAt) < cutoff
+                && !_activeOffers.ContainsKey(id))
+                RemoveExportLocked(id, entry);
+        }
+        if (_exports.Count <= MaxRetainedExports)
+            return;
+        foreach ((string id, ExportEntry entry) in _exports
+                     .OrderBy(pair => pair.Value.FinishedAt ?? pair.Value.CreatedAt).ToArray())
+        {
+            if (_exports.Count <= MaxRetainedExports)
+                break;
+            if (entry.State == RemoteExportState.Running || _activeOffers.ContainsKey(id))
+                continue;
+            RemoveExportLocked(id, entry);
+        }
+    }
+
+    private void RemoveExportLocked(string id, ExportEntry entry)
+    {
+        _exports.Remove(id);
+        try
+        {
+            if (File.Exists(entry.OutputPath)) File.Delete(entry.OutputPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The next cleanup attempt removes a file that could not be deleted.
+            _pendingExportDeletes.Add(entry.OutputPath);
+        }
+        try { entry.Stop.Dispose(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private static string SafeFileName(string name)
+    {
+        char[] invalid = Path.GetInvalidFileNameChars();
+        string sanitized = new string(name.Where(character =>
+            !char.IsControl(character) && !invalid.Contains(character)).ToArray()).Trim().TrimEnd('.');
+        return sanitized.Length == 0 ? "export" : sanitized;
+    }
+
+    private static string TruncateUtf8(string value, int maxBytes)
+    {
+        var builder = new System.Text.StringBuilder();
+        int used = 0;
+        foreach (System.Text.Rune rune in value.EnumerateRunes())
+        {
+            int length = rune.Utf8SequenceLength;
+            if (used + length > maxBytes)
+                break;
+            builder.Append(rune.ToString());
+            used += length;
+        }
+        return builder.ToString();
+    }
+
+    private static string ExportDirectoryPath
+        => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control", "exports");
+
+    private sealed class ExportEntry(
+        string exportId,
+        string projectId,
+        string ownerAccount,
+        Scene scene,
+        string outputPath,
+        string fileName)
+    {
+        public string ExportId { get; } = exportId;
+        public string ProjectId { get; } = projectId;
+        public string OwnerAccount { get; } = ownerAccount;
+        public Scene Scene { get; } = scene;
+        public string OutputPath { get; } = outputPath;
+        public string FileName { get; } = fileName;
+        public string ScenePath => Scene.Uri?.LocalPath ?? "";
+        public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
+        public RemoteExportState State { get; set; } = RemoteExportState.Running;
+        public int CompletedFrames { get; set; }
+        public int TotalFrames { get; set; }
+        public string? Message { get; set; }
+        public long LastReportedAt { get; set; }
+        public DateTimeOffset? FinishedAt { get; set; }
+        public CancellationTokenSource Stop { get; } = new();
+
+        public RemoteExport Snapshot()
+            => new(ExportId, ProjectId, ScenePath, State, CompletedFrames, TotalFrames,
+                State == RemoteExportState.Completed ? FileName : null,
+                State == RemoteExportState.Completed ? "video/mp4" : null,
+                State == RemoteExportState.Completed ? ExportId : null,
+                Message);
+    }
 
     private static RemoteRpcException HostedCloneError(HostedGitApiException exception)
         => exception.Error is HostedGitError.Unavailable or HostedGitError.RequestFailed

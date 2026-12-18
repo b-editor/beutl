@@ -150,7 +150,18 @@ internal sealed class RemoteControlService : IAsyncDisposable
                         RemoteThreadWriteMethods.RespondSurface,
                         (_, parameters, cancellationToken) => ThreadActions.RespondSurfaceAsync(parameters, cancellationToken));
                     Methods.AddCapability(RemoteThreadWriteMethods.FrameCapability);
+                    Methods.AddCapability(RemoteThreadWriteMethods.FilesCapability);
                 }
+            }
+            if (projects is IRemoteExportHost exportHost)
+            {
+                Exports = new RemoteExports(Projects, exportHost,
+                    session => EnsureSessionAccount(session).ProfileId,
+                    (account, change) => Methods.Notify(RemoteExportMethods.Capability, RemoteExportMethods.Changed,
+                        change,
+                        session => _sessionAccounts.TryGetValue(session, out ApprovedSession? approved)
+                                   && approved.ProfileId == account));
+                Exports.Register(Methods);
             }
         }
         Store = new RemoteDeviceStore(directory);
@@ -177,6 +188,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
             Files = new RemoteFiles(_api, Path.Combine(directory, "files"), offerSource,
                 session => EnsureSessionAccount(session).User);
             Files.Register(Methods);
+            if (Projects is not null)
+                new RemoteMaterials(Projects, Files, session => EnsureSessionAccount(session).ProfileId).Register(Methods);
         }
     }
 
@@ -198,6 +211,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemoteTimelines? Timelines { get; }
 
     internal RemoteFiles? Files { get; }
+
+    internal RemoteExports? Exports { get; }
 
     public RemoteDesktopHost Host { get; }
 
@@ -312,6 +327,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
             bool wasRunning = _runningFor is not null;
             bool restart = _runningFor is not null && account != _runningFor;
             _runningFor = account;
+            if (restart || !allowControl)
+                Exports?.CancelRunningExports();
             // One change at a time, in order: a stop still in progress must finish before the next start.
             _update = _update.ContinueWith(async _ =>
             {
