@@ -290,7 +290,14 @@ jobs:
         run: |
           # Some ubuntu-26.04 runners start with no Ubuntu apt sources (#5517).
           sudo python3 .github/scripts/repair_apt_sources.py
-          sudo apt-get update
+          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            apt_sources=$(mktemp -d)
+            trap "rm -rf $apt_sources" EXIT
+            ln -s /etc/apt/sources.list.d/ubuntu.sources "$apt_sources/ubuntu.sources"
+            sudo apt-get update -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts="$apt_sources"
+          else
+            sudo apt-get update -o Dir::Etc::sourceparts=-
+          fi
           sudo apt-get install -y --no-install-recommends vulkan-validationlayers
 
       # The "other-ffmpeg" suite holds the FFmpeg worker and IPC tests, which skip themselves
