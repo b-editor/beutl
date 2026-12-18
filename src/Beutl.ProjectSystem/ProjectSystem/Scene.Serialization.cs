@@ -159,6 +159,7 @@ public partial class Scene
     private void DeserializeBody(ICoreSerializationContext context)
     {
         base.Deserialize(context);
+        HasSavedBeatGrid = context.Contains(nameof(Bpm));
         Duration.Value = MediaTimeJsonConverter.LengthRead(context, nameof(Start), nameof(Duration), Start.Value, Duration.Value);
         // Layers keeps its list, as its CoreProperty accessor did.
         KeptListReader.ReadInto<CoreList<TimelineLayer>, TimelineLayer>(context, nameof(Layers), Layers);

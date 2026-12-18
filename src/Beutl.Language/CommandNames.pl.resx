@@ -83,6 +83,9 @@
   <data name="RemoveMarker" xml:space="preserve">
     <value>Usuń znacznik</value>
   </data>
+  <data name="ChangeBpmGrid" xml:space="preserve">
+    <value>Zmień siatkę BPM</value>
+  </data>
   <data name="MoveLayer" xml:space="preserve">
     <value>Przenieś warstwę</value>
   </data>

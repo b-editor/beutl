@@ -83,6 +83,9 @@
   <data name="RemoveMarker" xml:space="preserve">
     <value>移除标记</value>
   </data>
+  <data name="ChangeBpmGrid" xml:space="preserve">
+    <value>更改 BPM 网格</value>
+  </data>
   <data name="MoveLayer" xml:space="preserve">
     <value>移动图层</value>
   </data>

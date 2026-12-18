@@ -377,7 +377,7 @@ public partial class EditViewModel
         {
             if (IsMarkerListChange(collectionOp))
             {
-                if (((Scene)collectionOp.Object).MarkersAffectRender)
+                if (((Scene)collectionOp.Object).TimingAffectsRender)
                 {
                     yield return InputRange();
                 }
@@ -429,12 +429,21 @@ public partial class EditViewModel
         CoreObject obj = updateOp.Object;
         string propertyPath = updateOp.PropertyPath;
 
+        // The beat grid draws nothing either, unless an expression reads it with Beat(n).
+        if (obj is Scene scene)
+        {
+            string sceneProperty = PropertyPathHelper.GetPropertyNameFromPath(propertyPath);
+            return sceneProperty is nameof(Scene.Bpm) or nameof(Scene.BeatOffset) && scene.TimingAffectsRender
+                ? InputRange()
+                : null;
+        }
+
         // Markers draw nothing, unless an expression reads them: then a marker's time or name can move any frame.
         if (obj is SceneMarker marker)
         {
             string markerProperty = PropertyPathHelper.GetPropertyNameFromPath(propertyPath);
             return markerProperty is nameof(Marker.Time) or nameof(CoreObject.Name)
-                   && marker.FindHierarchicalParent<Scene>()?.MarkersAffectRender == true
+                   && marker.FindHierarchicalParent<Scene>()?.TimingAffectsRender == true
                 ? InputRange()
                 : null;
         }

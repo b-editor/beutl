@@ -83,6 +83,9 @@
   <data name="RemoveMarker" xml:space="preserve">
     <value>İşaretçiyi kaldır</value>
   </data>
+  <data name="ChangeBpmGrid" xml:space="preserve">
+    <value>BPM ızgarasını değiştir</value>
+  </data>
   <data name="MoveLayer" xml:space="preserve">
     <value>Katmanı taşı</value>
   </data>

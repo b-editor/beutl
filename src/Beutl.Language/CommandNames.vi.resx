@@ -83,6 +83,9 @@
   <data name="RemoveMarker" xml:space="preserve">
     <value>Xóa điểm đánh dấu</value>
   </data>
+  <data name="ChangeBpmGrid" xml:space="preserve">
+    <value>Thay đổi lưới BPM</value>
+  </data>
   <data name="MoveLayer" xml:space="preserve">
     <value>Di chuyển lớp</value>
   </data>

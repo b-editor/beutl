@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Editor;
+using Beutl.Language;
 using Beutl.JsonConverters;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -86,7 +87,22 @@ public partial class EditViewModel
 
             parsed = true;
             TimelineOptions timelineOptions = ReadTimelineOptions(jsonObject, Player.GetFrameRate());
-            _timelineOptionsProvider.Options.Value = timelineOptions;
+            // Before scenes saved their beat grid, the view state held it: a scene whose file has none takes it from
+            // there, without an undo step. The view state keeps only whether the grid shows.
+            if (!Scene.HasSavedBeatGrid && jsonObject.ContainsKey("bpm-grid"))
+            {
+                using (HistoryManager.SuppressRecording())
+                {
+                    Scene.Bpm.Value = timelineOptions.BpmGrid.Bpm;
+                    Scene.BeatSubdivisions.Value = timelineOptions.BpmGrid.Subdivisions;
+                    Scene.BeatOffset.Value = timelineOptions.BpmGrid.Offset;
+                }
+            }
+
+            _timelineOptionsProvider.Options.Value = timelineOptions with
+            {
+                BpmGrid = _timelineOptionsProvider.WithSceneBeatGrid(timelineOptions.BpmGrid)
+            };
 
             DockHost.ReadFromJson(jsonObject);
 
@@ -166,6 +182,22 @@ public partial class EditViewModel
         }
 
         return timelineOptions;
+    }
+
+    // Writes the grid the timeline options hold into the scene, when it differs, as one undo step.
+    private void WriteBeatGrid(BpmGridOptions grid)
+    {
+        if (Scene.Bpm.Value == grid.Bpm
+            && Scene.BeatSubdivisions.Value == grid.Subdivisions
+            && Scene.BeatOffset.Value == grid.Offset)
+        {
+            return;
+        }
+
+        Scene.Bpm.Value = grid.Bpm;
+        Scene.BeatSubdivisions.Value = grid.Subdivisions;
+        Scene.BeatOffset.Value = grid.Offset;
+        HistoryManager.Commit(CommandNames.ChangeBpmGrid);
     }
 
     private static BpmGridOptions ReadBpmGrid(JsonObject bpmGridObj, Rational frameRate)

@@ -167,11 +167,11 @@ public class ExpressionMotionHelperTests
 
         marker.Time.Value = MediaTime.FromSeconds(2);
         Assert.That(edits, Is.Zero);
-        Assert.That(scene.MarkersAffectRender, Is.False);
+        Assert.That(scene.TimingAffectsRender, Is.False);
 
         Assert.That(((IMarkerSource)scene).TryGetMarkerTime("hit", out MediaTime time), Is.True);
         Assert.That(time, Is.EqualTo(MediaTime.FromSeconds(2)));
-        Assert.That(scene.MarkersAffectRender, Is.True);
+        Assert.That(scene.TimingAffectsRender, Is.True);
 
         marker.Time.Value = MediaTime.FromSeconds(3);
         marker.Name.Value = "beat";
