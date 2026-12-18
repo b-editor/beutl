@@ -432,7 +432,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     // Normally that is just the playhead frame, but while the onion-skin overlay is active the
     // neighboring sample frames are visible too, so an edit confined to one of them must still
     // invalidate the preview. Must run on the UI thread (see OnSceneEdited).
-    private bool IsEditAffectingPreview(IReadOnlyList<TimeRange> affectedRange)
+    internal bool IsEditAffectingPreview(IReadOnlyList<TimeRange> affectedRange)
     {
         EditorConfig editorConfig = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
         Scene? scene = Scene;

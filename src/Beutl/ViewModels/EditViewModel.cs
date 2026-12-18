@@ -208,6 +208,9 @@ public sealed partial class EditViewModel
         _mediaReferences = new MediaReferenceIndex(Scene);
         observer.Operations.Subscribe(_mediaReferences.Invalidate)
             .DisposeWith(_disposables);
+        _propertyReferences = new PropertyReferenceIndex(Scene);
+        observer.Operations.Subscribe(_propertyReferences.Invalidate)
+            .DisposeWith(_disposables);
         _unsavedElements = new EditedElements(Scene);
         observer.Operations.Subscribe(_unsavedElements.Add)
             .DisposeWith(_disposables);
