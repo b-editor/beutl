@@ -88,6 +88,35 @@ public sealed class ElementFollowApplyTests
         Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.25)));
     }
 
+    // A start named with a new anchor is where the Element goes; the offset is measured from the new anchor.
+    [Test]
+    public void ApplyEditPutsAFollowerAtTheStartNamedWithANewAnchor()
+    {
+        var scene = new Scene();
+        scene.Markers.AddRange([new SceneMarker(MediaTime.FromSeconds(1), "hit"), new SceneMarker(MediaTime.FromSeconds(2), "drop")]);
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            FollowMarker = { Value = "hit" },
+        };
+        scene.Children.Add(element);
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        Apply(tools, ElementPatch(element, new JsonObject
+        {
+            [nameof(Element.Start)] = "00:00:03",
+            [nameof(Element.FollowMarker)] = "drop",
+        }));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(element.FollowMarker.Value, Is.EqualTo("drop"));
+            Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+            Assert.That(element.FollowOffset.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        });
+    }
+
     [Test]
     public void ApplyEditMovesAFollowerRelativeToTheMarkerTimeInTheSamePatch()
     {

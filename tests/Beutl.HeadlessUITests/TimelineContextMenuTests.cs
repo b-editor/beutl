@@ -55,7 +55,6 @@ public sealed class TimelineContextMenuTests
             "A clip with no audio has no tempo to estimate.");
         Assert.That(FindItem(menu, Strings.GroupSelectedElements).InputGesture, Is.Null);
         Assert.That(FindItem(menu, Strings.UngroupSelectedElements).InputGesture, Is.Null);
-        Assert.That(menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.Follow).IsEnabled, Is.False);
         var original = host.Scene.Children.Single();
         Assert.That(host.Model.SelectedElements.Single().Model, Is.SameAs(original));
         Assert.That(duplicate.IsEffectivelyEnabled, Is.True);
@@ -65,6 +64,25 @@ public sealed class TimelineContextMenuTests
         Assert.That(host.Scene.Children, Has.Count.EqualTo(2));
         Assert.That(host.Scene.Children, Does.Contain(original));
         Assert.That(menu.IsOpen, Is.False);
+    }
+
+    // A scene without markers still has beats, and an Element whose marker was deleted can still stop following it.
+    [AvaloniaTest]
+    public async Task Follow_menu_works_in_a_scene_without_markers()
+    {
+        using TimelineTestHost host = await CreateHostAsync();
+        host.Scene.Children.Single().FollowMarker.Value = "deleted";
+        var border = host.View.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
+        FAMenuFlyout menu = OpenMenu(border, "element");
+
+        FAMenuFlyoutSubItem follow = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.Follow);
+        FAMenuFlyoutItem[] choices = [.. follow.Items.OfType<FAMenuFlyoutItem>()];
+        Assert.Multiple(() =>
+        {
+            Assert.That(follow.IsEnabled, Is.True);
+            Assert.That(choices.Select(item => item.Text), Is.EqualTo(new[] { Strings.FollowNearestBeat, Strings.StopFollowing }));
+            Assert.That(choices.All(item => item.IsEnabled), Is.True);
+        });
     }
 
     [AvaloniaTest]

@@ -73,7 +73,13 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         {
             item.Edited += OnElementEdited;
             UpdateTransitionElement(item);
-            UpdateElementFollowTarget(item);
+            IndexElementFollower(item);
+            // A copy moved before it was added, such as the second half of a split or a pasted clip, stays where it was
+            // put and follows from there; any other Element goes to its anchor.
+            if (item.TakeMoveOutsideScene())
+                UpdateElementFollowOffset(item);
+            else
+                UpdateElementFollowStart(item);
         };
         Children.Detached += item =>
         {
@@ -313,6 +319,12 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     internal void UpdateElementFollowTarget(Element element)
     {
+        IndexElementFollower(element);
+        UpdateElementFollowStart(element);
+    }
+
+    private void IndexElementFollower(Element element)
+    {
         if (element.FollowMarker.Value is not null)
             _markerFollowers.Add(element);
         else
@@ -322,8 +334,6 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
             _beatFollowers.Add(element);
         else
             _beatFollowers.Remove(element);
-
-        UpdateElementFollowStart(element);
     }
 
     internal void UpdateElementFollowStart(Element element)

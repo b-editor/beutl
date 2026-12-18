@@ -389,7 +389,24 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
         NormalizeRegisteredPropertyValues(element, payload);
 
+        // A start the edit names with a new anchor or offset is where the Element goes. It is set after them, so it is
+        // measured from the new anchor instead of being moved again when the anchor changes.
+        JsonNode? startAfterFollow = null;
+        if (!isNew
+            && (payload.ContainsKey(nameof(Element.FollowMarker))
+                || payload.ContainsKey(nameof(Element.FollowBeat))
+                || payload.ContainsKey(nameof(Element.FollowOffset)))
+            && payload.TryGetPropertyValue(nameof(Element.Start), out startAfterFollow))
+        {
+            payload.Remove(nameof(Element.Start));
+        }
+
         CoreSerializer.PopulateFromJsonObject(element, element.GetType(), payload, CreateOptions(element));
+        if (startAfterFollow is not null)
+        {
+            element.Start.Value = startAfterFollow.Deserialize<MediaTime>(JsonHelper.SerializerOptions);
+        }
+
         if (!isNew)
         {
             ClearAbsentRegisteredObjectProperties(element, desired, payload);

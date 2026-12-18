@@ -4,6 +4,7 @@ using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Transitions;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
@@ -63,6 +64,36 @@ public class ElementStructureServiceTests
             Assert.That(_history.UndoCount, Is.EqualTo(before));
             Assert.That(_history.HasPendingOperations, Is.False);
             Assert.That(Directory.GetFiles(directory, "*.belm", SearchOption.AllDirectories), Is.EquivalentTo(files));
+        });
+    }
+
+    // The second half is added after it is moved to the cut, so the scene must keep it there instead of returning it to
+    // the copied anchor and offset.
+    [Test]
+    public void Split_KeepsTheSecondHalfOfAFollowerAtTheCut()
+    {
+        _scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(2), "hit"));
+        Element first = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(6));
+        first.FollowMarker.Value = "hit";
+        first.FollowOffset.Value = MediaTime.FromSeconds(0.5);
+        _history.Commit("Setup");
+
+        _service.Split(_scene, [first], MediaTime.FromSeconds(5));
+
+        Element second = _scene.Children.Single(element => element != first);
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(2.5))));
+            Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(3.5))));
+            Assert.That(second.FollowMarker.Value, Is.EqualTo("hit"));
+            Assert.That(second.FollowOffset.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+        });
+
+        _scene.Markers[0].Time.Value = MediaTime.FromSeconds(3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.5)));
+            Assert.That(second.Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
         });
     }
 

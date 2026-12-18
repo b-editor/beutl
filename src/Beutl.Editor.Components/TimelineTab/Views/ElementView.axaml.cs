@@ -173,7 +173,8 @@ public sealed partial class ElementView : UserControl
     {
         string[] names = viewModel.Scene.GetMarkerNamesInTimeOrder();
         Element[] targets = viewModel.GetEditableFollowTargets();
-        followMenu.IsEnabled = names.Length > 0 && targets.Length > 0;
+        // Nearest beat needs no marker, and Stop following stays available after the followed marker is deleted.
+        followMenu.IsEnabled = targets.Length > 0;
         followMenu.Items.Clear();
         foreach (string name in names)
         {
