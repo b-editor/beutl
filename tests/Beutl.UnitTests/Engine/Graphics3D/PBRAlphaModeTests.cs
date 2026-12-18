@@ -165,6 +165,25 @@ public sealed class PBRAlphaModeTests
         Assert.That(hit is not null, Is.EqualTo(expected));
     }
 
+    [TestCase(90f, false, true)]
+    [TestCase(-90f, false, false)]
+    [TestCase(-90f, true, true)]
+    [TestCase(90f, true, true)]
+    public void A_transparent_back_face_is_hit_only_when_double_sided(float rotationX, bool doubleSided, bool expected)
+    {
+        using Camera3D.Resource camera = CreateCamera(farPlane: 10000);
+        var plane = new Plane3D
+        {
+            Rotation = { Value = new Vector3(rotationX, 0, 0) },
+            Material = { Value = new TransparentMaterial { DoubleSided = { Value = doubleSided } } },
+        };
+        using var resource = (Object3D.Resource)plane.ToResource(CompositionContext.Default);
+
+        Object3D.Resource? hit = HitTester3D.HitTest(s_center, 1920, 1080, camera, [resource]);
+
+        Assert.That(hit is not null, Is.EqualTo(expected));
+    }
+
     private static Camera3D.Resource CreateCamera(float farPlane)
     {
         var camera = new PerspectiveCamera();
