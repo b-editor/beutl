@@ -77,6 +77,7 @@ internal sealed class RemoteProjectOpener
         if (_hostedLoader is null)
             throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated,
                 "Opening hosted repositories needs the \"projects.hosted\" capability.");
+        Dictionary<string, long> closesBefore = ClosesSnapshot(session);
         string file = await _hostedLoader.CloneHostedRepositoryAsync(parameters.RepositoryId, cancellationToken)
             .ConfigureAwait(false);
         RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
@@ -94,7 +95,7 @@ internal sealed class RemoteProjectOpener
         }
 
         string projectId = project.Id;
-        long closes = ClosesOf(session, projectId);
+        long closes = closesBefore.GetValueOrDefault(projectId);
         bool kept = Keep(session, projectId, loaded.Lease, closes);
         try
         {
@@ -114,6 +115,16 @@ internal sealed class RemoteProjectOpener
     private long ClosesOf(RemoteSession session, string id)
     {
         lock (_gate) return ClosesOfLocked(session, id);
+    }
+
+    private Dictionary<string, long> ClosesSnapshot(RemoteSession session)
+    {
+        lock (_gate)
+        {
+            return _closes.TryGetValue(session, out var counts)
+                ? new Dictionary<string, long>(counts, StringComparer.Ordinal)
+                : new Dictionary<string, long>(StringComparer.Ordinal);
+        }
     }
 
     private void Release(RemoteSession session, string id, IDisposable lease)

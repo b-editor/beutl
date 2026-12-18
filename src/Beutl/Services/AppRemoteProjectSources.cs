@@ -188,11 +188,16 @@ internal sealed class AppRemoteProjectSources
         Dictionary<string, Guid> local = await locator.FindProjectRepositoriesAsync(paths, repositories, cancellationToken)
             .ConfigureAwait(false);
         var cloned = local.Values.ToHashSet();
+        var listedPaths = paths.Select(NormalizePath).ToHashSet(PathComparer);
         lock (_hostedClonesGate)
         {
             foreach (Guid stale in _hostedClones.Where(pair => !File.Exists(pair.Value)).Select(pair => pair.Key).ToArray())
                 _hostedClones.Remove(stale);
-            cloned.UnionWith(_hostedClones.Keys);
+            // Keep cached clones for reuse, but only hide a repository once its project is in the recent list; a
+            // clone whose load failed stays selectable so the phone can retry.
+            cloned.UnionWith(_hostedClones
+                .Where(pair => listedPaths.Contains(NormalizePath(pair.Value)))
+                .Select(pair => pair.Key));
         }
         return repositories
             .Where(repository => Guid.TryParseExact(repository.Id, "D", out Guid id)
@@ -319,6 +324,11 @@ internal sealed class AppRemoteProjectSources
         => exception.Error is HostedGitError.Unavailable or HostedGitError.RequestFailed
             ? new RemoteRpcException(RemoteErrorCodes.InternalError, exception.Message)
             : new RemoteRpcException(RemoteErrorCodes.InvalidParams, exception.Message);
+
+    private static string NormalizePath(string path) => Path.GetFullPath(path);
+
+    private static StringComparer PathComparer
+        => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string projectFile, Guid threadId, CancellationToken cancellationToken)
         => _agents.LoadTimelineAsync(projectFile, threadId, cancellationToken);
