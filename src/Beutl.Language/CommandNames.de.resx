@@ -230,6 +230,15 @@
   <data name="AddMarker" xml:space="preserve">
     <value>Marker hinzufügen</value>
   </data>
+  <data name="FollowMarker" xml:space="preserve">
+    <value>Marker folgen</value>
+  </data>
+  <data name="FollowBeat" xml:space="preserve">
+    <value>Schlag folgen</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>Nicht mehr folgen</value>
+  </data>
   <data name="AddTransition" xml:space="preserve">
     <value>Übergang hinzufügen</value>
   </data>

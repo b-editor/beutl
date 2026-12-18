@@ -23,6 +23,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // Fallback base for objects not attached to the hierarchy yet (newly created identity-list members),
     // whose own ancestry cannot supply the Uri their relative file sources were written against.
     private Uri? _documentBaseUri;
+    private Dictionary<Element, MediaTime>? _originalFollowerStarts;
 
     // Set when the document was read from the scene's files: an element new to the open copy then keeps the file it was
     // read from, as a file beside it would make the scene load the element twice once saved.
@@ -37,7 +38,15 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                    ? MediaTimeJsonConverter.ReadOnFrameGrid(rate)
                    : null)
         {
-            ApplyCoreObject(root, document);
+            _originalFollowerStarts = (root as Scene)?.CaptureFollowerStarts();
+            try
+            {
+                ApplyCoreObject(root, document);
+            }
+            finally
+            {
+                _originalFollowerStarts = null;
+            }
         }
     }
 
@@ -285,6 +294,16 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             scene.Inputs.Clear();
         }
 
+        // Apply the markers before elements so a direct move is relative to the updated anchor.
+        if (markersArray is not null)
+        {
+            ApplyIdentityList(scene.Markers, typeof(SceneMarker), nameof(Scene.Markers), markersArray, scene);
+        }
+        else
+        {
+            scene.Markers.Clear();
+        }
+
         if (desired.TryGetPropertyValue("Elements", out JsonNode? elementsNode))
         {
             ApplyIdentityList(scene.Children, typeof(Element), "Elements", RequireArrayMember(elementsNode, "Elements"), scene);
@@ -316,18 +335,6 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             // A full desired document that omits Groups means "no groups"; clear the existing ones like
             // Elements/Objects do, so the plan's removal is not left stale on later saves/renders.
             scene.Groups.Clear();
-        }
-
-        // Markers is [NotAutoSerialized] but custom-serialized by Scene, so the generic registered-
-        // property pass (which honors ShouldSerialize) never applies it — reconcile it by Id like
-        // Elements/Objects, with the same authoritative-omission semantics.
-        if (markersArray is not null)
-        {
-            ApplyIdentityList(scene.Markers, typeof(SceneMarker), nameof(Scene.Markers), markersArray, scene);
-        }
-        else
-        {
-            scene.Markers.Clear();
         }
     }
 
@@ -361,18 +368,45 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         payload.Remove("Uri");
         if (!isNew)
         {
+            // Changing scene timing may have moved this element already. The old Start in a merge patch's
+            // document represents the position before that move.
+            MediaTime originalStart = _originalFollowerStarts?.GetValueOrDefault(element, element.Start.Value) ?? element.Start.Value;
+            if (IsUnchangedDocumentTime(payload[nameof(Element.Start)], originalStart))
+            {
+                payload.Remove(nameof(Element.Start));
+            }
+
             if (payload.TryGetPropertyValue(nameof(Element.Length), out JsonNode? lengthNode)
-                && IsUnchangedDocumentTime(lengthNode, MediaTimeJsonConverter.LengthToWrite(element.Start.Value, element.Length.Value)))
+                && IsUnchangedDocumentTime(lengthNode, MediaTimeJsonConverter.LengthToWrite(originalStart, element.Length.Value)))
             {
                 payload.Remove(nameof(Element.Length));
             }
 
+            KeepChangedFollowTarget(element.FollowMarker, payload);
+            KeepChangedFollowTarget(element.FollowBeat, payload);
             StripUnchangedMediaTimeProperties(element, payload);
         }
 
         NormalizeRegisteredPropertyValues(element, payload);
 
+        // A start the edit names with a new anchor or offset is where the Element goes. It is set after them, so it is
+        // measured from the new anchor instead of being moved again when the anchor changes.
+        JsonNode? startAfterFollow = null;
+        if (!isNew
+            && (payload.ContainsKey(nameof(Element.FollowMarker))
+                || payload.ContainsKey(nameof(Element.FollowBeat))
+                || payload.ContainsKey(nameof(Element.FollowOffset)))
+            && payload.TryGetPropertyValue(nameof(Element.Start), out startAfterFollow))
+        {
+            payload.Remove(nameof(Element.Start));
+        }
+
         CoreSerializer.PopulateFromJsonObject(element, element.GetType(), payload, CreateOptions(element));
+        if (startAfterFollow is not null)
+        {
+            element.Start.Value = startAfterFollow.Deserialize<MediaTime>(JsonHelper.SerializerOptions);
+        }
+
         if (!isNew)
         {
             ClearAbsentRegisteredObjectProperties(element, desired, payload);
@@ -396,6 +430,17 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         {
             element.Markers.Clear();
         }
+    }
+
+    private static void KeepChangedFollowTarget<T>(IProperty<T> target, JsonObject payload)
+    {
+        // A merge patch keeps the old anchor field when it sets the other kind. Apply only changes so the
+        // previous anchor cannot take over again. The patch also removes the key when it clears an anchor.
+        JsonNode? current = JsonSerializer.SerializeToNode(target.Value, JsonHelper.SerializerOptions);
+        if (JsonNode.DeepEquals(payload[target.Name], current))
+            payload.Remove(target.Name);
+        else
+            payload.TryAdd(target.Name, null);
     }
 
     private void ApplySceneInput(SceneInput input, JsonObject desired, bool isNew)

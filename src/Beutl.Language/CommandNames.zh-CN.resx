@@ -230,6 +230,15 @@
   <data name="AddMarker" xml:space="preserve">
     <value>添加标记</value>
   </data>
+  <data name="FollowMarker" xml:space="preserve">
+    <value>跟随标记</value>
+  </data>
+  <data name="FollowBeat" xml:space="preserve">
+    <value>跟随节拍</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>停止跟随</value>
+  </data>
   <data name="AddTransition" xml:space="preserve">
     <value>添加转场</value>
   </data>

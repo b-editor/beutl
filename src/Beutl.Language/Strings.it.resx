@@ -4338,6 +4338,21 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="AddMarker" xml:space="preserve">
     <value>Aggiungi marcatore</value>
   </data>
+  <data name="Follow" xml:space="preserve">
+    <value>Segui</value>
+  </data>
+  <data name="FollowNearestBeat" xml:space="preserve">
+    <value>Battito più vicino</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>Smetti di seguire</value>
+  </data>
+  <data name="FollowsMarkerTooltip" xml:space="preserve">
+    <value>Segue il marcatore «{0}» ({1} s)</value>
+  </data>
+  <data name="FollowsBeatTooltip" xml:space="preserve">
+    <value>Segue il battito {0} ({1} s)</value>
+  </data>
   <data name="AddMarkerHere" xml:space="preserve">
     <value>Aggiungi marcatore qui</value>
   </data>

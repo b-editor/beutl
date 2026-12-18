@@ -4334,6 +4334,21 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="AddMarker" xml:space="preserve">
     <value>マーカーを追加</value>
   </data>
+  <data name="Follow" xml:space="preserve">
+    <value>追従</value>
+  </data>
+  <data name="FollowNearestBeat" xml:space="preserve">
+    <value>最も近い拍</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>追従を解除</value>
+  </data>
+  <data name="FollowsMarkerTooltip" xml:space="preserve">
+    <value>マーカー "{0}" に追従 ({1} 秒)</value>
+  </data>
+  <data name="FollowsBeatTooltip" xml:space="preserve">
+    <value>拍 {0} に追従 ({1} 秒)</value>
+  </data>
   <data name="AddMarkerHere" xml:space="preserve">
     <value>ここにマーカーを追加</value>
   </data>

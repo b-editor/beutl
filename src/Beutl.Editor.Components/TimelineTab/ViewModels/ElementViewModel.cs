@@ -21,6 +21,7 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.Services.PrimitiveImpls;
 using Beutl.Utilities;
 using FluentAvalonia.UI.Media;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,6 +72,14 @@ public sealed partial class ElementViewModel : IDisposable
         Scene = timeline.Scene;
 
         InitializeElementGroup();
+        FollowMarker.Subscribe(name => TimelineTabExtension.FollowMarker(this, name)).AddTo(_disposables);
+        FollowNearestBeat.Subscribe(() => TimelineTabExtension.FollowNearestBeat(this)).AddTo(_disposables);
+        StopFollowing.Subscribe(() => TimelineTabExtension.StopFollowing(this)).AddTo(_disposables);
+
+        FollowIndicator = element.FollowMarker.GetObservable()
+            .CombineLatest(element.FollowBeat.GetObservable(), element.FollowOffset.GetObservable(), CreateFollowIndicator)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
 
         IsEnabled = element.IsEnabled.GetObservable()
             .ToReadOnlyReactivePropertySlim()
@@ -323,6 +332,8 @@ public sealed partial class ElementViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<string?> ClipToolTip { get; }
 
+    internal ReadOnlyReactivePropertySlim<FollowIndicatorContent?> FollowIndicator { get; }
+
     internal void SetFlowInputWarning(string? warning) => _flowInputWarning.Value = warning;
 
     public ReactiveProperty<string> Name { get; }
@@ -365,6 +376,12 @@ public sealed partial class ElementViewModel : IDisposable
     public ReactiveCommand BringAnimationToTop { get; } = new();
 
     public ReactiveCommand ChangeToOriginalDuration { get; } = new();
+
+    internal ReactiveCommand<string> FollowMarker { get; } = new();
+
+    internal ReactiveCommand FollowNearestBeat { get; } = new();
+
+    internal ReactiveCommand StopFollowing { get; } = new();
 
     public ReactivePropertySlim<ThumbnailsKind> ThumbnailsKind { get; } = new(Engine.ThumbnailsKind.None);
 
@@ -421,6 +438,31 @@ public sealed partial class ElementViewModel : IDisposable
     {
         Element[] models = GetGroupOrSelectedModels();
         return models.Length == 0 ? [Model] : models;
+    }
+
+    internal Element[] GetEditableFollowTargets()
+    {
+        var selection = Timeline.EditorContext.GetRequiredService<IEditorSelection>().SelectedElements;
+        IEnumerable<Element> targets = selection.Contains(Model) ? selection : [Model];
+        return [.. targets.Where(element => ReferenceEquals(element.HierarchicalParent, Scene) && !Scene.IsElementLocked(element))];
+    }
+
+    internal sealed record FollowIndicatorContent(string Label, string Tooltip, bool IsMarker);
+
+    private static FollowIndicatorContent? CreateFollowIndicator(string? marker, double? beat, MediaTime offset)
+    {
+        if (marker is null && beat is null) return null;
+
+        CultureInfo culture = CultureInfo.CurrentCulture;
+        string signedOffset = offset.ToSeconds().ToString("+0.00;-0.00;+0.00", culture);
+        if (marker is not null)
+        {
+            string name = marker.Length == 0 ? Strings.MarkerSearch_Unnamed : marker;
+            return new(name, string.Format(culture, Strings.FollowsMarkerTooltip, name, signedOffset), IsMarker: true);
+        }
+
+        string beatLabel = beat!.Value.ToString("0.########", culture);
+        return new($"♩ {beatLabel}", string.Format(culture, Strings.FollowsBeatTooltip, beatLabel, signedOffset), IsMarker: false);
     }
 
     public bool CanGroupSelectedElements()

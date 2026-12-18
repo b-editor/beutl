@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations;
 using Beutl.Collections;
 using Beutl.Collections.Pooled;
 using Beutl.Composition;
+using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Transitions;
@@ -22,8 +23,28 @@ public partial class Element : Hierarchical, INotifyEdited
     public Element()
     {
         ScanProperties<Element>();
-        Start.ValueChanged += (_, e) => OnRangeChanged(new TimeRange(e.OldValue, Length.Value));
+        Start.ValueChanged += (_, e) =>
+        {
+            if (HierarchicalParent is Scene scene)
+                scene.UpdateElementFollowOffset(this);
+            else if (!HistoryReplay.IsReplaying)
+                _movedOutsideScene = true;
+            OnRangeChanged(new TimeRange(e.OldValue, Length.Value));
+        };
         Length.ValueChanged += (_, e) => OnRangeChanged(new TimeRange(Start.Value, e.OldValue));
+        FollowMarker.ValueChanged += (_, e) =>
+        {
+            if (e.NewValue is not null && !HistoryReplay.IsReplaying)
+                FollowBeat.Value = null;
+            (HierarchicalParent as Scene)?.UpdateElementFollowTarget(this);
+        };
+        FollowBeat.ValueChanged += (_, e) =>
+        {
+            if (e.NewValue is not null && !HistoryReplay.IsReplaying)
+                FollowMarker.Value = null;
+            (HierarchicalParent as Scene)?.UpdateElementFollowTarget(this);
+        };
+        FollowOffset.ValueChanged += (_, _) => (HierarchicalParent as Scene)?.UpdateElementFollowStart(this);
         ZIndex.ValueChanged += (_, _) =>
         {
             (HierarchicalParent as Scene)?.UpdateElementIndex(this);
@@ -50,6 +71,17 @@ public partial class Element : Hierarchical, INotifyEdited
 
     [Display(Name = nameof(Strings.StartTime), ResourceType = typeof(Strings))]
     public IProperty<MediaTime> Start { get; } = Property.CreateValue(MediaTime.Zero);
+
+    // Set when Start is written while the Element is in no scene: a file or document read into it, the second half of a
+    // split, a pasted copy. The scene it joins keeps that start and measures the follow offset from it, so a start saved by
+    // a version that does not know following survives, and so does a copy's place in another scene.
+    private bool _movedOutsideScene;
+
+    public IProperty<string?> FollowMarker { get; } = Property.CreateValue<string?>(null);
+
+    public IProperty<double?> FollowBeat { get; } = Property.CreateValue<double?>(null);
+
+    public IProperty<MediaTime> FollowOffset { get; } = Property.CreateValue(MediaTime.Zero);
 
     [Display(Name = nameof(Strings.DurationTime), ResourceType = typeof(Strings))]
     public IProperty<MediaTime> Length { get; } = Property.CreateValue(MediaTime.Zero);
@@ -189,6 +221,14 @@ public partial class Element : Hierarchical, INotifyEdited
     public void RemoveObject(EngineObject obj)
     {
         Objects.Remove(obj);
+    }
+
+    // Whether Start moved since the Element was last in a scene. Reading it clears it.
+    internal bool TakeMoveOutsideScene()
+    {
+        bool moved = _movedOutsideScene;
+        _movedOutsideScene = false;
+        return moved;
     }
 
     public void NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)

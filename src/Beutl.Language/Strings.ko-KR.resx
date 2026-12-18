@@ -4336,6 +4336,21 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="AddMarker" xml:space="preserve">
     <value>마커 추가</value>
   </data>
+  <data name="Follow" xml:space="preserve">
+    <value>따라가기</value>
+  </data>
+  <data name="FollowNearestBeat" xml:space="preserve">
+    <value>가장 가까운 박자</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>따라가기 해제</value>
+  </data>
+  <data name="FollowsMarkerTooltip" xml:space="preserve">
+    <value>마커 ‘{0}’ 따라가기 ({1}초)</value>
+  </data>
+  <data name="FollowsBeatTooltip" xml:space="preserve">
+    <value>{0}박 따라가기 ({1}초)</value>
+  </data>
   <data name="AddMarkerHere" xml:space="preserve">
     <value>여기에 마커 추가</value>
   </data>
