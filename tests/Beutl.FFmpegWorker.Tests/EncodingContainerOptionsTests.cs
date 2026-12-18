@@ -239,6 +239,20 @@ public sealed class EncodingContainerOptionsTests
         });
     }
 
+    // An encoder option such as color_primaries is applied when the encoder opens, so the report reads the tags after it.
+    [Test]
+    public async Task A_color_tag_set_by_an_encoder_option_is_reported()
+    {
+        string outputPath = Path.Combine(_workDir, "bt2020.mp4");
+        RequireDefaultEncoders(outputPath);
+        var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: false);
+        controller.VideoSettings.Options.Value.Add(new AdditionalOption("color_primaries", "bt2020"));
+
+        await EncodeAsync(controller);
+
+        Assert.That(controller.ColorPrimariesName, Is.EqualTo("bt2020"));
+    }
+
     [Test]
     public async Task Default_mp4_reports_the_resolved_encoder_and_pixel_format()
     {

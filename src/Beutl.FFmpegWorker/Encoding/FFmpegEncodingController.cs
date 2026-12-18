@@ -426,10 +426,6 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             codecContext.ThreadCount = ResolveThreadCount(settings.ThreadCount.Value);
 
             ConfigureVideoColor(codecContext, outFormat);
-            ColorPrimariesName = ffmpeg.av_color_primaries_name(codecContext.ColorPrimaries);
-            ColorTransferName = ffmpeg.av_color_transfer_name(codecContext.ColorTrc);
-            ColorMatrixName = ffmpeg.av_color_space_name(codecContext.Colorspace);
-            ColorRangeName = ffmpeg.av_color_range_name(codecContext.ColorRange);
 
             var hwType = HardwareAcceleration.ToHWDeviceType((int)settings.Acceleration.Value);
             codecContext.InitHWDeviceContext(hwType);
@@ -439,6 +435,11 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 codecContext.Flags |= ffmpeg.AV_CODEC_FLAG_GLOBAL_HEADER;
             }
         }, options);
+        // Read once the encoder is open: an encoder option such as color_primaries is applied then.
+        ColorPrimariesName = ffmpeg.av_color_primaries_name(encoder.ColorPrimaries);
+        ColorTransferName = ffmpeg.av_color_transfer_name(encoder.ColorTrc);
+        ColorMatrixName = ffmpeg.av_color_space_name(encoder.Colorspace);
+        ColorRangeName = ffmpeg.av_color_range_name(encoder.ColorRange);
         // FFmpeg leaves the options the encoder did not take in the dictionary; only the rest were written.
         var leftover = new HashSet<string>(options.Keys, StringComparer.Ordinal);
         WrittenVideoOptions = selectedOptions.Where(option => !leftover.Contains(option.Key))
