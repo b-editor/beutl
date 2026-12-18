@@ -33,6 +33,19 @@ public static class RemoteProjectCreateMethods
     public const string Create = "projects/create";
 }
 
+// Hosted repositories of the signed-in desktop account that are not cloned on the host yet (#5563). These methods
+// extend "projects" and need their own capability so a phone can tell an older desktop apart.
+public static class RemoteHostedRepositoryMethods
+{
+    public const string Capability = "projects.hosted";
+
+    // Request: no parameters; result: RemoteHostedRepositories.
+    public const string List = "projects/hosted";
+    // Request: RemoteHostedRepositoryOpenParams; result: RemoteProjectOpened. Clones the repository on the host
+    // when needed, then opens its project.
+    public const string Open = "projects/hosted/open";
+}
+
 [JsonConverter(typeof(JsonStringEnumConverter<RemoteAgentState>))]
 public enum RemoteAgentState
 {
@@ -149,3 +162,17 @@ public sealed record RemoteProjectCreateParams(
 [Description("The result of projects/create: the new project, as projects/list lists it.")]
 public sealed record RemoteProjectCreated(
     [property: Description("The new project.")] RemoteProject Project);
+
+[Description("A hosted repository of the signed-in account that is not cloned on the host yet.")]
+public sealed record RemoteHostedRepository(
+    [property: Description("The repository's ID, for projects/hosted/open.")] string Id,
+    [property: Description("The repository's name.")] string Name,
+    [property: Description("When the repository was last updated on the host's account.")] DateTimeOffset UpdatedAt);
+
+[Description("The result of projects/hosted: the account's hosted repositories that are not cloned on the host, most recently updated first.")]
+public sealed record RemoteHostedRepositories(
+    [property: Description("The repositories.")] IReadOnlyList<RemoteHostedRepository> Repositories);
+
+[Description("The parameters of projects/hosted/open.")]
+public sealed record RemoteHostedRepositoryOpenParams(
+    [property: Description("The repository's ID from projects/hosted.")] string RepositoryId);

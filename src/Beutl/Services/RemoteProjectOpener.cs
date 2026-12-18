@@ -14,6 +14,12 @@ internal interface IRemoteProjectLoader
     Task<RemoteLoadedProject> LoadAsync(string projectFile, CancellationToken cancellationToken);
 }
 
+// Clones a hosted repository of the signed-in account on the host, when needed, and returns its project file.
+internal interface IRemoteHostedRepositoryLoader
+{
+    Task<string> CloneHostedRepositoryAsync(string repositoryId, CancellationToken cancellationToken);
+}
+
 // projects/open and projects/close (#5526). A project stays loaded while a phone holds it, and its lease ends when the
 // phone closes it or its session ends; the idle unloader then saves and unloads it after its timeout, unless the window
 // shows it or an agent turn runs in it.
@@ -21,6 +27,7 @@ internal sealed class RemoteProjectOpener
 {
     private readonly IRemoteProjectLoader _loader;
     private readonly RemoteProjectCatalog _catalog;
+    private readonly IRemoteHostedRepositoryLoader? _hostedLoader;
     private readonly object _gate = new();
     // The threads an open result lists; a phone with more asks for the list.
     internal const int MaxOpenedThreads = 100;
@@ -30,10 +37,12 @@ internal sealed class RemoteProjectOpener
     private readonly Dictionary<RemoteSession, Dictionary<string, long>> _closes = [];
     private readonly HashSet<RemoteSession> _tracked = [];
 
-    public RemoteProjectOpener(IRemoteProjectLoader loader, RemoteProjectCatalog catalog)
+    public RemoteProjectOpener(IRemoteProjectLoader loader, RemoteProjectCatalog catalog,
+        IRemoteHostedRepositoryLoader? hostedLoader = null)
     {
         _loader = loader;
         _catalog = catalog;
+        _hostedLoader = hostedLoader;
     }
 
     public async Task<RemoteProjectOpened> OpenAsync(RemoteSession session, RemoteProjectOpenParams parameters,
@@ -60,9 +69,62 @@ internal sealed class RemoteProjectOpener
         }
     }
 
+    // projects/hosted/open (#5563): clone the hosted repository when it is not cloned yet, then open its project in
+    // the background as projects/open does.
+    public async Task<RemoteProjectOpened> OpenHostedAsync(RemoteSession session, RemoteHostedRepositoryOpenParams parameters,
+        CancellationToken cancellationToken)
+    {
+        if (_hostedLoader is null)
+            throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated,
+                "Opening hosted repositories needs the \"projects.hosted\" capability.");
+        Dictionary<string, long> closesBefore = ClosesSnapshot(session);
+        string file = await _hostedLoader.CloneHostedRepositoryAsync(parameters.RepositoryId, cancellationToken)
+            .ConfigureAwait(false);
+        RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
+        RemoteProject project;
+        try
+        {
+            // Read the ID after loading added the clone to the recent list, since the list may assign it a path-based ID
+            // when another listed project already has the project file's own ID.
+            project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            loaded.Lease.Dispose();
+            throw;
+        }
+
+        string projectId = project.Id;
+        long closes = closesBefore.GetValueOrDefault(projectId);
+        bool kept = Keep(session, projectId, loaded.Lease, closes);
+        try
+        {
+            RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
+                boundBytes: session.Supports(RemoteThreadMethods.PagingCapability), includeArchived: false).ConfigureAwait(false);
+            return new RemoteProjectOpened(project, loaded.Joined, loaded.Scenes, page.Threads,
+                loaded.PreviewScene, MoreThreads: page.Next is not null);
+        }
+        catch
+        {
+            if (kept)
+                Release(session, projectId, loaded.Lease);
+            throw;
+        }
+    }
+
     private long ClosesOf(RemoteSession session, string id)
     {
         lock (_gate) return ClosesOfLocked(session, id);
+    }
+
+    private Dictionary<string, long> ClosesSnapshot(RemoteSession session)
+    {
+        lock (_gate)
+        {
+            return _closes.TryGetValue(session, out var counts)
+                ? new Dictionary<string, long>(counts, StringComparer.Ordinal)
+                : new Dictionary<string, long>(StringComparer.Ordinal);
+        }
     }
 
     private void Release(RemoteSession session, string id, IDisposable lease)

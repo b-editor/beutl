@@ -95,7 +95,7 @@ internal sealed partial class AppRuntime
             new AppRemoteProjectSources(BeutlApplication.Current, Configuration.ViewConfig, AgentRuntimeManager, LoadedProjects,
                 new SceneRenderServices(appServices.GetRequiredService<Media.FontManager>(), appServices.GetRequiredService<DecoderRegistry>(),
                     Configuration.EditorConfig, Configuration.ProxyStoreConfig),
-                Configuration.EditorConfig));
+                Configuration.EditorConfig, ApiApplication, Configuration));
         AiJobCompletionNotifier = new AiJobCompletionNotifier(
             ApiApplication.GetResource<IAiJobMonitor>().Snapshot,
             ApiApplication.GetResource<IAiJobKindRegistry>(),

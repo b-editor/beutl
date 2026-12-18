@@ -278,7 +278,8 @@ public sealed class RemoteTimelineTests
             var api = RemoteTestPhone.CreateApi();
             harness._owned.Add(api);
             var sources = new AppRemoteProjectSources(BeutlApplication.Current, TestShell.Configuration.ViewConfig, runtime,
-                TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(), TestShell.Configuration.EditorConfig);
+                TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(), TestShell.Configuration.EditorConfig,
+                api, TestShell.Configuration);
             harness.Service = new RemoteControlService(api, TestShell.Notifications, Path.Combine(directory, "remote"), sources);
             harness._owned.Insert(0, harness.Service);
             var phone = RemoteIdentity.Create();
