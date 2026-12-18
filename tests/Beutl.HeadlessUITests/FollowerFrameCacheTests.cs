@@ -1,5 +1,6 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Animation;
+using Beutl.Configuration;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -288,21 +289,15 @@ public sealed class FollowerFrameCacheTests
             editor.HistoryManager.Commit("setup");
             editor.HistoryManager.Clear();
 
-            editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(4.5));
-            editor.Player.QueuePreviewRender();
-            HeadlessTestHelpers.Settle();
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(30));
-            HeadlessTestHelpers.Settle();
+            ShowFrameAt(editor, 4.5);
             FrameCacheManager cache = editor.FrameCacheManager.Value;
             cache.IsEnabled = true;
             AddFrame(cache, FrameAt(editor, 4.5));
 
             using var renders = new RenderCounter(editor);
-            editor.Scene.Children.Remove(followedElement);
-            editor.HistoryManager.Commit("remove followed");
+            RemoveFollowed(editor, followedElement);
             Assert.That(Contains(cache, FrameAt(editor, 4.5)), Is.False);
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () => renders.Count > 0, TimeSpan.FromSeconds(8), "The preview was not rendered again.");
+            await WaitForRenderAsync(renders);
         }
         finally
         {
@@ -312,6 +307,61 @@ public sealed class FollowerFrameCacheTests
         static ClipTransition CreateTransition()
             => new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(2) } };
     }
+
+    [AvaloniaTest]
+    public async Task Removing_the_followed_element_renders_where_the_onion_skin_shows_the_follower()
+    {
+        TestGpu.RequireAnyDevice();
+        EditViewModel editor = await OpenEditorAsync("follower-preview-onion-skin");
+        EditorConfig config = editor.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        (bool enabled, int previous, float opacity) =
+            (config.IsOnionSkinEnabled.Value, config.OnionSkinPrevCount.Value, config.OnionSkinPrevOpacity.Value);
+        try
+        {
+            var followed = new RectShape();
+            Element followedElement = AddElement(editor.Scene, followed, 10, 1);
+            var follower = new RectShape
+            {
+                Width = { Expression = new ReferenceExpression<float>(followed.Id.Value, nameof(RectShape.Width)) }
+            };
+            AddElement(editor.Scene, follower, 0, 4);
+            editor.HistoryManager.Commit("setup");
+            config.OnionSkinPrevCount.Value = 1;
+            config.OnionSkinPrevOpacity.Value = 0.5f;
+            config.IsOnionSkinEnabled.Value = true;
+
+            ShowFrameAt(editor, 4);
+            using var renders = new RenderCounter(editor);
+            RemoveFollowed(editor, followedElement);
+            await WaitForRenderAsync(renders);
+        }
+        finally
+        {
+            config.IsOnionSkinEnabled.Value = enabled;
+            config.OnionSkinPrevCount.Value = previous;
+            config.OnionSkinPrevOpacity.Value = opacity;
+            RestoreCache(editor);
+        }
+    }
+
+    private static void ShowFrameAt(EditViewModel editor, double seconds)
+    {
+        editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(seconds));
+        editor.Player.QueuePreviewRender();
+        HeadlessTestHelpers.Settle();
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(30));
+        HeadlessTestHelpers.Settle();
+    }
+
+    private static void RemoveFollowed(EditViewModel editor, Element element)
+    {
+        editor.Scene.Children.Remove(element);
+        editor.HistoryManager.Commit("remove followed");
+    }
+
+    private static Task WaitForRenderAsync(RenderCounter renders)
+        => HeadlessTestHelpers.WaitUntilAsync(
+            () => renders.Count > 0, TimeSpan.FromSeconds(8), "The preview was not rendered again.");
 
     private static async Task<EditViewModel> OpenEditorAsync(string name)
     {

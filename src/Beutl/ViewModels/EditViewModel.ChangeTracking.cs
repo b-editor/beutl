@@ -283,8 +283,7 @@ public partial class EditViewModel
                 .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
 
             // The edit asks for a render only where the edited element itself shows.
-            MediaTime playhead = Player.CurrentFrame.Value;
-            if (followerRanges.Any(range => range.Start <= playhead && playhead < range.End))
+            if (Player.IsEditAffectingPreview(followerRanges))
                 Player.QueuePreviewRender();
         }
 
