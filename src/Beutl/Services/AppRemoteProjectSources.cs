@@ -296,7 +296,7 @@ internal sealed class AppRemoteProjectSources
 
             try
             {
-                string projectFile = await HostedGitRepositoryConnection.ConfigureAsync(service, user, repository,
+                return await HostedGitRepositoryConnection.ConfigureAsync(service, user, repository,
                     async (remote, token) =>
                     {
                         await cloner.CloneAsync(remote, destination, revision: null, progress: null, token)
@@ -310,11 +310,13 @@ internal sealed class AppRemoteProjectSources
                         if (files.Length == 0)
                             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                                 "The hosted repository has no Beutl project.");
-                        return files.FirstOrDefault(file => string.Equals(
+                        string projectFile = files.FirstOrDefault(file => string.Equals(
                             Path.GetFileNameWithoutExtension(file), repository.Name,
                             StringComparison.OrdinalIgnoreCase)) ?? files[0];
+                        // Include the new checkout inside the token setup so a cancellation or failure here also
+                        // revokes the temporary write token before the checkout is removed.
+                        return await IncludeHostedProjectAsync(id, projectFile, token).ConfigureAwait(false);
                     }, cancellationToken).ConfigureAwait(false);
-                return await IncludeHostedProjectAsync(id, projectFile, cancellationToken).ConfigureAwait(false);
             }
             catch (HostedGitApiException ex)
             {

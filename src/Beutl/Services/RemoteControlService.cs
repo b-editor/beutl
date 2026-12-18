@@ -97,8 +97,10 @@ internal sealed class RemoteControlService : IAsyncDisposable
                         async (session, cancellationToken) =>
                         {
                             EnsureSessionAccount(session);
-                            return new RemoteHostedRepositories(
-                                await hosted.ListHostedRepositoriesAsync(cancellationToken).ConfigureAwait(false));
+                            IReadOnlyList<RemoteHostedRepository> repositories = await hosted
+                                .ListHostedRepositoriesAsync(cancellationToken).ConfigureAwait(false);
+                            EnsureSessionAccount(session);
+                            return new RemoteHostedRepositories(repositories);
                         });
                     Methods.Add<RemoteHostedRepositoryOpenParams, RemoteProjectOpened>(
                         hostedCapability, RemoteHostedRepositoryMethods.Open,
@@ -195,8 +197,9 @@ internal sealed class RemoteControlService : IAsyncDisposable
         if (accepted != current)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                 "The desktop account changed. Reconnect to this desktop.");
-        _sessionAccounts[session] = accepted;
         session.Closed += (_, _) => _sessionAccounts.TryRemove(session, out _);
+        _sessionAccounts[session] = accepted;
+        if (session.IsClosed) _sessionAccounts.TryRemove(session, out _);
         Methods.Attach(session);
     }
 

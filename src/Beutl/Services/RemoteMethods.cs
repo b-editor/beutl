@@ -40,8 +40,9 @@ internal sealed class RemoteMethods
     public void Attach(RemoteSession session)
     {
         session.RequestHandler = HandleAsync;
-        if (_sessions.TryAdd(session, 0))
-            session.Closed += (_, _) => _sessions.TryRemove(session, out _);
+        session.Closed += (_, _) => _sessions.TryRemove(session, out _);
+        _sessions.TryAdd(session, 0);
+        if (session.IsClosed) _sessions.TryRemove(session, out _);
     }
 
     // Sends to every session that negotiated the capability. A session that is between transports gets it when it
