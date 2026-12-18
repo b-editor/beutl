@@ -65,6 +65,7 @@ public sealed partial class TransparentMaterial : Material3D
     public partial class Resource
     {
         private const int DoubleSidedVariantBit = 1;
+        private const int EnvironmentFlag = 8;
 
         private readonly MaterialPipelineState[] _pipelineStates = [new(), new()];
         private IRenderPass3D? _pipelineRenderPass;
@@ -116,9 +117,10 @@ public sealed partial class TransparentMaterial : Material3D
                 context,
                 VertexShaderSource,
                 FragmentShaderSource(variant),
-                textureCount: 1,
+                textureCount: 3,
                 options,
                 [[255, 255, 255, 255]]);
+            state.CreateEnvironmentFallbacks(context.GraphicsContext);
 
             IsPipelineInitialized = true;
         }
@@ -136,14 +138,17 @@ public sealed partial class TransparentMaterial : Material3D
             ITexture2D? colorTex = MaterialGpuResources.ResolveColorMap(context, ColorMap, out bool colorFromPart);
             int hasTexture = (colorTex != null ? 1 : 0) | (colorFromPart ? 2 : 0)
                 | (context.ReadsPartColorMapWhereCovered ? 4 : 0);
+            ITextureCubeArray? environmentPrefiltered = context.EnvironmentPrefiltered;
+            ITextureCube? environmentIrradiance = context.EnvironmentIrradiance;
+            bool hasEnvironment = environmentPrefiltered is not null && environmentIrradiance is not null;
+            if (hasEnvironment)
+                hasTexture |= EnvironmentFlag;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = state.DrawBindings.Acquire();
 
             state.UpdateColorMap(graphicsContext, bindings, 1, colorTex, colorFromPart);
-
-            Vector3 lightDirection = context.LightDirection;
-            Vector3 lightColor = context.LightColor;
+            state.UpdateEnvironmentTextures(bindings, environmentPrefiltered, environmentIrradiance);
 
             var ubo = new TransparentMaterialUBO
             {
@@ -152,13 +157,13 @@ public sealed partial class TransparentMaterial : Material3D
                 Projection = context.ProjectionMatrix,
                 CameraPosition = new Vector4(context.CameraPosition, 1.0f),
                 BaseColor = Color.ToLinearPremultiplied(),
-                LightDirection = new Vector4(LightData.NormalizeDirection(lightDirection), 0.0f),
-                LightColor = new Vector4(lightColor, 1.0f),
                 AmbientColor = new Vector4(context.AmbientColor, 1.0f),
                 Opacity = Opacity,
                 IndexOfRefraction = IndexOfRefraction,
                 Roughness = Roughness,
-                HasTexture = hasTexture
+                HasTexture = hasTexture,
+                EnvironmentIntensity = hasEnvironment ? context.EnvironmentIntensity : 0f,
+                Lights = LightsBufferData.FromLights(context.Lights),
             };
 
             state.DrawBindings.UploadAndBind(bindings, in ubo, renderPass, state.Pipeline);
@@ -183,33 +188,45 @@ public sealed partial class TransparentMaterial : Material3D
             public Matrix4x4 Projection;     // 64 bytes
             public Vector4 CameraPosition;   // 16 bytes
             public Vector4 BaseColor;        // 16 bytes
-            public Vector4 LightDirection;   // 16 bytes
-            public Vector4 LightColor;       // 16 bytes
             public Vector4 AmbientColor;     // 16 bytes
             public float Opacity;            // 4 bytes
             public float IndexOfRefraction;  // 4 bytes
             public float Roughness;          // 4 bytes
             // 4 bytes, bit flags: 1=color map, 2=the map is the part's, whose alpha is coverage, 4=and is always read
-            // where the part covers the pixel
+            // where the part covers the pixel, 8=environment maps
             public int HasTexture;
+            public float EnvironmentIntensity;
+            private int _pad1;
+            private int _pad2;
+            private int _pad3;
+            public LightsBufferData Lights;
         }
 
         // Both stages bind this block at descriptor binding 0, so they must declare the same fields in
         // the same order as TransparentMaterialUBO.
-        private const string MaterialUboSource = """
+        private static string MaterialUboSource => $$"""
+            {{LightingShaderSource.LightTypes}}
+            {{LightingShaderSource.LightStruct}}
             layout(binding = 0) uniform MaterialUBO {
                 mat4 model;
                 mat4 view;
                 mat4 projection;
                 vec4 cameraPosition;
                 vec4 baseColor;
-                vec4 lightDirection;
-                vec4 lightColor;
                 vec4 ambientColor;
                 float opacity;
                 float ior;
                 float roughness;
                 int hasTexture;
+                float environmentIntensity;
+                int _pad1;
+                int _pad2;
+                int _pad3;
+                int lightCount;
+                int _pad4;
+                int _pad5;
+                int _pad6;
+                Light lights[MAX_LIGHTS];
             } material;
             """;
 
@@ -229,8 +246,7 @@ public sealed partial class TransparentMaterial : Material3D
             layout(location = 0) out vec3 fragWorldPos;
             layout(location = 1) out vec3 fragNormal;
             layout(location = 2) out vec2 fragTexCoord;
-            layout(location = 3) out vec3 fragViewDir;
-            layout(location = 4) centroid out vec2 fragCoveredTexCoord;
+            layout(location = 3) centroid out vec2 fragCoveredTexCoord;
 
             void main() {
                 vec4 worldPos = material.model * vec4(inPosition, 1.0);
@@ -240,7 +256,6 @@ public sealed partial class TransparentMaterial : Material3D
                 fragNormal = mat3(transpose(inverse(material.model))) * inNormal;
                 fragTexCoord = inTexCoord;
                 fragCoveredTexCoord = inTexCoord;
-                fragViewDir = normalize(material.cameraPosition.xyz - worldPos.xyz);
             }
             """;
 
@@ -254,14 +269,17 @@ public sealed partial class TransparentMaterial : Material3D
             layout(location = 0) in vec3 fragWorldPos;
             layout(location = 1) in vec3 fragNormal;
             layout(location = 2) in vec2 fragTexCoord;
-            layout(location = 3) in vec3 fragViewDir;
-            layout(location = 4) centroid in vec2 fragCoveredTexCoord;
+            layout(location = 3) centroid in vec2 fragCoveredTexCoord;
 
             {{MaterialUboSource}}
 
             layout(binding = 1) uniform sampler2D colorMap;
+            layout(binding = 2) uniform samplerCubeArray environmentPrefiltered;
+            layout(binding = 3) uniform samplerCube environmentIrradiance;
 
             {{MaterialGpuResources.PartColorMapShaderSource}}
+            {{LightingShaderSource.LightFunctions}}
+            {{LightingShaderSource.EnvironmentFunctions}}
 
             layout(location = 0) out vec4 outColor;
 
@@ -272,8 +290,7 @@ public sealed partial class TransparentMaterial : Material3D
 
             void main() {
                 vec3 N = normalize(fragNormal);
-                vec3 V = normalize(fragViewDir);
-                vec3 L = normalize(-material.lightDirection.xyz);
+                vec3 V = normalize(material.cameraPosition.xyz - fragWorldPos);
 
             #if DOUBLE_SIDED
                 // A mirroring transform reverses the winding but not the normals.
@@ -296,23 +313,40 @@ public sealed partial class TransparentMaterial : Material3D
                 }
                 vec4 baseColor = material.baseColor * texColor;
                 
-                // Simple diffuse lighting
-                float NdotL = max(dot(N, L), 0.0);
-                vec3 diffuse = baseColor.rgb * material.lightColor.rgb * NdotL;
-                
                 // Ambient lighting
                 vec3 ambient = baseColor.rgb * material.ambientColor.rgb;
+                if ((material.hasTexture & 8) != 0) {
+                    vec4 irradiance = sampleEnvironmentIrradiance(environmentIrradiance, N);
+                    ambient = baseColor.rgb * (irradiance.rgb * material.environmentIntensity
+                        + material.ambientColor.rgb * (1.0 - irradiance.a));
+                }
                 
-                // Simple specular (Blinn-Phong)
-                vec3 H = normalize(V + L);
-                float NdotH = max(dot(N, H), 0.0);
+                vec3 diffuse = vec3(0.0);
+                vec3 specular = vec3(0.0);
                 float shininess = max(2.0 / (material.roughness * material.roughness + 0.001) - 2.0, 1.0);
-                float spec = pow(NdotH, shininess);
-                vec3 specular = material.lightColor.rgb * spec * fresnel;
+                for (int i = 0; i < material.lightCount && i < MAX_LIGHTS; i++) {
+                    LightSample lightSample = sampleLight(material.lights[i], fragWorldPos);
+                    float NdotL = dot(N, lightSample.direction);
+                    if (NdotL <= 0.0) continue;
+
+                    diffuse += baseColor.rgb * lightSample.radiance * NdotL;
+                    vec3 H = normalize(V + lightSample.direction);
+                    float NdotH = max(dot(N, H), 0.0);
+                    specular += lightSample.radiance * pow(NdotH, shininess) * fresnel * NdotL;
+                }
                 
+                vec3 reflection = vec3(0.0);
+                if ((material.hasTexture & 8) != 0) {
+                    float roughness = max(material.roughness, 0.04);
+                    vec3 reflected = sampleEnvironmentReflection(
+                        environmentPrefiltered, V, N, roughness);
+                    vec2 brdf = environmentBrdf(roughness, NdotV);
+                    reflection = reflected * (F0 * brdf.x + brdf.y) * material.environmentIntensity;
+                }
+
                 // Premultiplied, as the pass blends: the surface's own color fades with the opacity, a highlight does not.
                 float coverage = mix(material.opacity, 1.0, fresnel * 0.5);
-                outColor = vec4((ambient + diffuse) * coverage + specular * baseColor.a, coverage * baseColor.a);
+                outColor = vec4((ambient + diffuse) * coverage + (specular + reflection) * baseColor.a, coverage * baseColor.a);
             }
             """;
     }

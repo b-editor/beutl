@@ -308,11 +308,7 @@ public sealed class LightingPass : GraphicsNode3D
         };
         _cameraUniformBuffer!.Upload(new ReadOnlySpan<LightingPassUBO>(ref ubo));
 
-        var lightsData = new LightsBufferData { LightCount = lightDataList.Count };
-        for (int i = 0; i < Math.Min(lightDataList.Count, RenderContext3D.MaxLights); i++)
-        {
-            lightsData.SetLight(i, lightDataList[i]);
-        }
+        var lightsData = LightsBufferData.FromLights(lightDataList);
         _lightsBuffer!.Upload(new ReadOnlySpan<LightsBufferData>(ref lightsData));
 
         var shadowUbo = shadowData ?? new ShadowUBO();
@@ -366,39 +362,18 @@ public sealed class LightingPass : GraphicsNode3D
         #define MULTISAMPLED {{(multisampled ? 1 : 0)}}
 
         const float PI = 3.14159265359;
-        const int MAX_LIGHTS = 8;
         const int MAX_SHADOWS = 8;
         // Shadow softness counts in texels of the standard maps.
         const float STANDARD_SHADOW_MAP_SIZE = {{ShadowPass.DefaultShadowMapSize}}.0;
         const float STANDARD_CUBE_FACE_SIZE = {{PointShadowPass.DefaultCubeFaceSize}}.0;
-        const int ROUGHNESS_LEVELS = {{EnvironmentLightingPass.RoughnessLevels}};
 
-        // Light types
-        const int LIGHT_DIRECTIONAL = 0;
-        const int LIGHT_POINT = 1;
-        const int LIGHT_SPOT = 2;
+        {{LightingShaderSource.LightTypes}}
 
         // Shadow types
         const int SHADOW_2D = 1;
         const int SHADOW_CUBE = 2;
 
-        struct Light {
-            vec3 positionOrDirection;
-            int type;
-            vec3 color;
-            float intensity;
-            vec3 direction;
-            float range;
-            float constantAtt;
-            float linearAtt;
-            float quadraticAtt;
-            float innerCutoff;
-            float outerCutoff;
-            int shadowIndex;
-            // Padding to 80 bytes (multiple of 16 for std140 array alignment)
-            int _pad1;
-            int _pad2;
-        };
+        {{LightingShaderSource.LightStruct}}
 
         struct ShadowInfo {
             mat4 lightViewProjection;   // 64 bytes, offset 0
@@ -469,13 +444,7 @@ public sealed class LightingPass : GraphicsNode3D
 
         layout(location = 0) out vec4 outColor;
 
-        vec2 environmentBrdf(float roughness, float NdotV) {
-            const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
-            const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
-            vec4 r = roughness * c0 + c1;
-            float a004 = min(r.x * r.x, exp2(-9.28 * NdotV)) * r.x + r.y;
-            return vec2(-1.04, 1.04) * a004 + r.zw;
-        }
+        {{LightingShaderSource.EnvironmentFunctions}}
 
         // PBR functions
         float DistributionGGX(vec3 N, vec3 H, float roughness) {
@@ -509,9 +478,7 @@ public sealed class LightingPass : GraphicsNode3D
             return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
         }
 
-        float calculateAttenuation(float distance, float constant, float linear, float quadratic) {
-            return 1.0 / (constant + linear * distance + quadratic * distance * distance);
-        }
+        {{LightingShaderSource.LightFunctions}}
 
         vec2 shadowMapUV(ShadowInfo info, vec3 worldPos) {
             vec4 clip = info.lightViewProjection * vec4(worldPos, 1.0);
@@ -629,25 +596,9 @@ public sealed class LightingPass : GraphicsNode3D
         }
 
         vec3 calculateLight(Light light, vec3 worldPos, vec3 N, vec3 V, vec3 F0, vec3 albedo, float metallic, float roughness, bool receiveShadows) {
-            vec3 L;
-            float attenuation = 1.0;
-            float spotEffect = 1.0;
-
-            if (light.type == LIGHT_DIRECTIONAL) {
-                L = normalize(-light.positionOrDirection);
-            } else {
-                vec3 lightToFrag = light.positionOrDirection - worldPos;
-                float distance = length(lightToFrag);
-                if (distance > light.range) return vec3(0.0);
-                L = normalize(lightToFrag);
-                attenuation = calculateAttenuation(distance, light.constantAtt, light.linearAtt, light.quadraticAtt);
-
-                if (light.type == LIGHT_SPOT) {
-                    float theta = dot(L, normalize(-light.direction));
-                    float epsilon = light.innerCutoff - light.outerCutoff;
-                    spotEffect = clamp((theta - light.outerCutoff) / epsilon, 0.0, 1.0);
-                }
-            }
+            LightSample lightSample = sampleLight(light, worldPos);
+            if (lightSample.radiance == vec3(0.0)) return vec3(0.0);
+            vec3 L = lightSample.direction;
 
             // Calculate shadow factor
             float shadowFactor = 1.0;
@@ -662,7 +613,7 @@ public sealed class LightingPass : GraphicsNode3D
             vec3 H = normalize(V + L);
             // Scaled by PI so a white surface facing an intensity-1 light shows its albedo: the Lambert term
             // divides by PI to conserve energy, which would otherwise leave that surface at a third of it.
-            vec3 radiance = light.color * light.intensity * attenuation * spotEffect * PI;
+            vec3 radiance = lightSample.radiance * PI;
 
             float NDF = DistributionGGX(N, H, roughness);
             float G = GeometrySmith(N, V, L, roughness);
@@ -705,13 +656,8 @@ public sealed class LightingPass : GraphicsNode3D
             vec3 ambient = camera.ambientColor * albedo * ao;
             if ((camera.skyboxFlags & 2) != 0) {
                 float NdotV = max(dot(N, V), 0.0);
-                vec3 R = reflect(-V, N);
-                vec4 irradiance = textureLod(environmentIrradiance, N, 0.0);
-                float level = roughness * float(ROUGHNESS_LEVELS - 1);
-                float lower = floor(level);
-                float upper = min(lower + 1.0, float(ROUGHNESS_LEVELS - 1));
-                vec3 reflected = mix(textureLod(environmentPrefiltered, vec4(R, lower), 0.0).rgb,
-                                     textureLod(environmentPrefiltered, vec4(R, upper), 0.0).rgb, level - lower);
+                vec4 irradiance = sampleEnvironmentIrradiance(environmentIrradiance, N);
+                vec3 reflected = sampleEnvironmentReflection(environmentPrefiltered, V, N, roughness);
                 vec3 F = F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - NdotV, 0.0, 1.0), 5.0);
                 vec3 diffuse = (1.0 - F) * (1.0 - metallic) * irradiance.rgb * albedo;
                 vec2 brdf = environmentBrdf(roughness, NdotV);
@@ -819,37 +765,5 @@ public sealed class LightingPass : GraphicsNode3D
         private float _pad1;
         private float _pad2;
         private float _pad3;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct LightsBufferData
-    {
-        public int LightCount;
-        private int _pad1;
-        private int _pad2;
-        private int _pad3;
-        private LightData _light0;
-        private LightData _light1;
-        private LightData _light2;
-        private LightData _light3;
-        private LightData _light4;
-        private LightData _light5;
-        private LightData _light6;
-        private LightData _light7;
-
-        public void SetLight(int index, LightData light)
-        {
-            switch (index)
-            {
-                case 0: _light0 = light; break;
-                case 1: _light1 = light; break;
-                case 2: _light2 = light; break;
-                case 3: _light3 = light; break;
-                case 4: _light4 = light; break;
-                case 5: _light5 = light; break;
-                case 6: _light6 = light; break;
-                case 7: _light7 = light; break;
-            }
-        }
     }
 }

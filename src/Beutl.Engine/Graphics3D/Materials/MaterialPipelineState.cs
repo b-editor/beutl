@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics3D.Meshes;
+using Beutl.Graphics3D.Nodes;
 
 namespace Beutl.Graphics3D.Materials;
 
@@ -13,6 +14,8 @@ internal sealed class MaterialPipelineState
     private IRenderPass3D? _renderPass;
     private ITexture2D?[] _fallbackTextures = [];
     private ISampler? _clampSampler;
+    private ITextureCubeArray? _environmentPrefilteredFallback;
+    private ITextureCube? _environmentIrradianceFallback;
 
     public IPipeline3D? Pipeline { get; private set; }
 
@@ -90,6 +93,23 @@ internal sealed class MaterialPipelineState
         bindings.Descriptors.UpdateTexture(binding, texture, _clampSampler);
     }
 
+    public void CreateEnvironmentFallbacks(IGraphicsContext graphicsContext)
+    {
+        _clampSampler ??= MaterialGpuResources.CreateLinearClampSampler(graphicsContext);
+        _environmentPrefilteredFallback ??= graphicsContext.CreateTextureCubeArray(
+            1, EnvironmentLightingPass.RoughnessLevels, TextureFormat.RGBA16Float);
+        _environmentIrradianceFallback ??= graphicsContext.CreateTextureCube(1, TextureFormat.RGBA16Float);
+    }
+
+    public void UpdateEnvironmentTextures(
+        MaterialDrawBindings bindings, ITextureCubeArray? prefiltered, ITextureCube? irradiance)
+    {
+        bindings.Descriptors.UpdateTextureCubeArray(
+            2, prefiltered ?? _environmentPrefilteredFallback!, _clampSampler!);
+        bindings.Descriptors.UpdateTextureCube(
+            3, irradiance ?? _environmentIrradianceFallback!, _clampSampler!);
+    }
+
     public void Dispose()
     {
         _renderPass = null;
@@ -99,6 +119,10 @@ internal sealed class MaterialPipelineState
         Sampler = null;
         _clampSampler?.Dispose();
         _clampSampler = null;
+        _environmentPrefilteredFallback?.Dispose();
+        _environmentPrefilteredFallback = null;
+        _environmentIrradianceFallback?.Dispose();
+        _environmentIrradianceFallback = null;
 
         foreach (ITexture2D? texture in _fallbackTextures)
         {

@@ -435,7 +435,9 @@ internal sealed class Renderer3D : IRenderer3D
             // Transparent fragments blend per sample over averaged lighting. At an opaque silhouette,
             // a transparent object behind it can tint the opaque share of the pixel.
             viewport.Transparent.Execute(compositionContext, camera, transparentObjects, lightDataList,
-                ambientColor, ambientIntensity, aspectRatio, SurfaceDensity);
+                ambientColor, ambientIntensity, aspectRatio, SurfaceDensity,
+                environment?.Prefiltered, environment?.Irradiance,
+                MathF.Max(skybox?.LightingIntensity ?? 0f, 0f));
         }
 
         if (exportDepth)

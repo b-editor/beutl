@@ -111,9 +111,14 @@ public readonly struct RenderContext3D
     /// </summary>
     internal bool ReadsPartColorMapWhereCovered { get; init; }
 
+    internal ITextureCubeArray? EnvironmentPrefiltered { get; init; }
+
+    internal ITextureCube? EnvironmentIrradiance { get; init; }
+
+    internal float EnvironmentIntensity { get; init; }
+
     /// <summary>
-    /// Gets the primary directional light direction, which <see cref="Materials.TransparentMaterial"/> lights with.
-    /// Returns (0, -1, -1) if no directional light is present.
+    /// Gets the primary directional light direction, or (0, -1, -1) if no directional light is present.
     /// </summary>
     public Vector3 LightDirection
     {
@@ -129,8 +134,7 @@ public readonly struct RenderContext3D
     }
 
     /// <summary>
-    /// Gets the primary directional light color, which <see cref="Materials.TransparentMaterial"/> lights with.
-    /// Returns (1, 1, 1) if no directional light is present.
+    /// Gets the primary directional light color, or (1, 1, 1) if no directional light is present.
     /// </summary>
     public Vector3 LightColor
     {
