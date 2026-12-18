@@ -168,6 +168,29 @@ public class ElementFollowTests
         });
     }
 
+    // A start an Element carries into a scene is kept and the offset is measured from it: a copy pasted into a scene with
+    // another tempo stays where it was put, and so does a start saved by a version that does not know following.
+    [Test]
+    public void AFollowerReadIntoAnotherSceneKeepsItsStart()
+    {
+        var source = new Scene { Bpm = { Value = 120 } };
+        var original = new Element { FollowBeat = { Value = 4 } };
+        source.Children.Add(original);
+        Assert.That(original.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+
+        var copy = (Element)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(original), typeof(Element));
+        var target = new Scene { Bpm = { Value = 60 } };
+        target.Children.Add(copy);
+        Assert.Multiple(() =>
+        {
+            Assert.That(copy.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(copy.FollowOffset.Value, Is.EqualTo(MediaTime.FromSeconds(-2)));
+        });
+
+        target.Bpm.Value = 120;
+        Assert.That(copy.Start.Value, Is.EqualTo(MediaTime.Zero));
+    }
+
     [Test]
     public void SceneRoundTripPreservesFollowerStartsAndOffsets()
     {

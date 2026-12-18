@@ -27,7 +27,7 @@ public partial class Element : Hierarchical, INotifyEdited
         {
             if (HierarchicalParent is Scene scene)
                 scene.UpdateElementFollowOffset(this);
-            else if (!_deserializing && !HistoryReplay.IsReplaying)
+            else if (!HistoryReplay.IsReplaying)
                 _movedOutsideScene = true;
             OnRangeChanged(new TimeRange(e.OldValue, Length.Value));
         };
@@ -72,10 +72,10 @@ public partial class Element : Hierarchical, INotifyEdited
     [Display(Name = nameof(Strings.StartTime), ResourceType = typeof(Strings))]
     public IProperty<MediaTime> Start { get; } = Property.CreateValue(MediaTime.Zero);
 
-    // Set when Start moves while the Element is in no scene, as the second half of a split or a pasted copy does before
-    // it is added: the scene it joins keeps that start and measures the follow offset from it.
+    // Set when Start is written while the Element is in no scene: a file or document read into it, the second half of a
+    // split, a pasted copy. The scene it joins keeps that start and measures the follow offset from it, so a start saved by
+    // a version that does not know following survives, and so does a copy's place in another scene.
     private bool _movedOutsideScene;
-    private bool _deserializing;
 
     public IProperty<string?> FollowMarker { get; } = Property.CreateValue<string?>(null);
 
@@ -263,17 +263,7 @@ public partial class Element : Hierarchical, INotifyEdited
 
     public override void Deserialize(ICoreSerializationContext context)
     {
-        // A start read from a file or a document is not a move: the scene places it from the anchor and offset read with it.
-        _deserializing = true;
-        try
-        {
-            base.Deserialize(context);
-        }
-        finally
-        {
-            _deserializing = false;
-        }
-
+        base.Deserialize(context);
         // Earlier track mattes only had an explicit layer, including null for no source.
         if (!context.Contains(nameof(MatteSourceKind)) && context.Contains(nameof(MatteSourceZIndex)))
             MatteSourceKind.Value = ProjectSystem.MatteSourceKind.Layer;

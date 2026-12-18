@@ -117,6 +117,34 @@ public sealed class ElementFollowApplyTests
         });
     }
 
+    // A new Element whose edit names a start goes there, as an existing one does; its offset is measured from the anchor.
+    [Test]
+    public void ApplyEditPutsANewFollowerAtTheStartItNames()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(3), "drop"));
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        Apply(tools, new JsonObject
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                [nameof(Element.Start)] = "00:00:03.25",
+                [nameof(Element.Length)] = "00:00:01",
+                [nameof(Element.FollowMarker)] = "drop",
+            }),
+        });
+
+        Element element = scene.Children.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.25)));
+            Assert.That(element.FollowOffset.Value, Is.EqualTo(MediaTime.FromSeconds(0.25)));
+        });
+    }
+
     [Test]
     public void ApplyEditMovesAFollowerRelativeToTheMarkerTimeInTheSamePatch()
     {

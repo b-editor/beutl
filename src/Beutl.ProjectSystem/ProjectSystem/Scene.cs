@@ -74,8 +74,9 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
             item.Edited += OnElementEdited;
             UpdateTransitionElement(item);
             IndexElementFollower(item);
-            // A copy moved before it was added, such as the second half of a split or a pasted clip, stays where it was
-            // put and follows from there; any other Element goes to its anchor.
+            // An Element whose start was written before it was added, such as one read from a file, the second half of a
+            // split or a pasted clip, stays there and follows from there; one whose start was never set goes to its anchor.
+            // A scene reads its beat grid and markers before its Elements, so a saved start is measured from them.
             if (item.TakeMoveOutsideScene())
                 UpdateElementFollowOffset(item);
             else
