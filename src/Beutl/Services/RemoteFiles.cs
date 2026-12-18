@@ -25,7 +25,7 @@ internal sealed class RemoteFiles : IDisposable
     private const long MaxFileSize = 64L * 1024 * 1024;
     private const long MaxReceivedBytes = 512L * 1024 * 1024;
     private const int MaxReceivedFolders = 256;
-    private static readonly TimeSpan MinReceivedAge = TimeSpan.FromHours(1);
+    private static readonly TimeSpan StaleUploadAge = TimeSpan.FromHours(24);
     private static readonly TimeSpan IdleTransferTimeout = TimeSpan.FromMinutes(10);
     private const int MaxPendingTransfers = 16;
     private const int MaxPendingTransfersPerSession = 8;
@@ -61,9 +61,14 @@ internal sealed class RemoteFiles : IDisposable
         if (!Directory.Exists(_directory)) return;
         try
         {
+            DateTime cutoff = DateTime.UtcNow - StaleUploadAge;
             foreach (string path in Directory.EnumerateFiles(_directory, ".upload-*"))
             {
-                try { File.Delete(path); }
+                try
+                {
+                    if (File.GetLastWriteTimeUtc(path) >= cutoff) continue;
+                    File.Delete(path);
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     // A stale temporary upload is retried on the next startup.
@@ -663,7 +668,6 @@ internal sealed class RemoteFiles : IDisposable
             {
                 if (folder.Name == keepTransferId) continue;
                 if (total <= MaxReceivedBytes && count <= MaxReceivedFolders) break;
-                if (DateTime.UtcNow - folder.LastWriteTimeUtc < MinReceivedAge) continue;
                 long size = DirectorySize(folder);
                 try
                 {
