@@ -142,29 +142,40 @@ internal sealed class RemoteProjectCatalog : IDisposable
         => Guid.TryParse(threadId, out Guid id) ? id
             : throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
 
-    internal void Hold(string id, string file)
+    internal bool TryHold(string id, string file)
     {
         file = Normalize(file);
         lock (_gate)
         {
             if (_held.TryGetValue(id, out var held) && PathComparer.Equals(held.File, file))
+            {
                 _held[id] = (file, held.Count + 1);
-            else
-                _held[id] = (file, 1);
+                return true;
+            }
+            if (_held.ContainsKey(id))
+                return false;
+            _held[id] = (file, 1);
+            return true;
         }
     }
 
     internal void ReleaseHold(string id)
     {
+        bool removed = false;
         lock (_gate)
         {
             if (!_held.TryGetValue(id, out var held))
                 return;
             if (held.Count <= 1)
+            {
                 _held.Remove(id);
+                removed = true;
+            }
             else
                 _held[id] = (held.File, held.Count - 1);
         }
+        if (removed)
+            OnSourcesChanged(null);
     }
 
     // The thread of a listed project; throws ThreadNotFound when the project does not have it.

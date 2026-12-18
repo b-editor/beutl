@@ -22,7 +22,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private readonly IDisposable _userSubscription;
     private readonly object _gate = new();
     private readonly Dictionary<RemotePublicKey, CancellationTokenSource> _prompts = [];
-    private readonly ConcurrentDictionary<RemoteSession, string> _sessionAccounts = new();
+    private readonly ConcurrentDictionary<RemoteSession, ApprovedSession> _sessionAccounts = new();
     // The account whose relay was started: sessions accepted by it belong to this account, not whichever account the
     // desktop happens to be switching to while the connection is still closing.
     private string? _hostAccount;
@@ -96,9 +96,9 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     Methods.Add(hostedCapability, RemoteHostedRepositoryMethods.List,
                         async (session, cancellationToken) =>
                         {
-                            EnsureSessionAccount(session);
+                            ApprovedSession approved = EnsureSessionAccount(session);
                             IReadOnlyList<RemoteHostedRepository> repositories = await hosted
-                                .ListHostedRepositoriesAsync(cancellationToken).ConfigureAwait(false);
+                                .ListHostedRepositoriesAsync(approved.User, cancellationToken).ConfigureAwait(false);
                             EnsureSessionAccount(session);
                             return new RemoteHostedRepositories(repositories);
                         });
@@ -106,8 +106,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
                         hostedCapability, RemoteHostedRepositoryMethods.Open,
                         (session, parameters, cancellationToken) =>
                         {
-                            EnsureSessionAccount(session);
-                            return Opener.OpenHostedAsync(session, parameters, cancellationToken);
+                            ApprovedSession approved = EnsureSessionAccount(session);
+                            return Opener.OpenHostedAsync(session, parameters, approved.User, cancellationToken);
                         });
                 }
             }
@@ -188,9 +188,12 @@ internal sealed class RemoteControlService : IAsyncDisposable
 
     public bool IsSignedIn => _api.AuthenticatedUser.Value is not null;
 
+    private sealed record ApprovedSession(string ProfileId, AuthenticatedUser? User);
+
     private void AttachSession(RemoteSession session)
     {
-        string current = _api.AuthenticatedUser.Value?.Profile.Id ?? string.Empty;
+        AuthenticatedUser? currentUser = _api.AuthenticatedUser.Value;
+        string current = currentUser?.Profile.Id ?? string.Empty;
         string accepted;
         lock (_gate)
             accepted = _hostAccount ?? string.Empty;
@@ -198,19 +201,22 @@ internal sealed class RemoteControlService : IAsyncDisposable
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                 "The desktop account changed. Reconnect to this desktop.");
         session.Closed += (_, _) => _sessionAccounts.TryRemove(session, out _);
-        _sessionAccounts[session] = accepted;
+        _sessionAccounts[session] = new ApprovedSession(accepted, currentUser);
         if (session.IsClosed) _sessionAccounts.TryRemove(session, out _);
         Methods.Attach(session);
     }
 
     // The hosted methods read the current account's repositories, so a session approved for an earlier account must not
     // use them while the account change is stopping the old host.
-    private void EnsureSessionAccount(RemoteSession session)
+    private ApprovedSession EnsureSessionAccount(RemoteSession session)
     {
-        string current = _api.AuthenticatedUser.Value?.Profile.Id ?? string.Empty;
-        if (!_sessionAccounts.TryGetValue(session, out string? approved) || approved != current)
+        AuthenticatedUser? currentUser = _api.AuthenticatedUser.Value;
+        string current = currentUser?.Profile.Id ?? string.Empty;
+        if (!_sessionAccounts.TryGetValue(session, out ApprovedSession? approved)
+            || approved.ProfileId != current || !ReferenceEquals(approved.User, currentUser))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                 "The desktop account changed. Reconnect to this desktop.");
+        return approved;
     }
 
     // Completes when the host has followed the last change of the setting or the account.

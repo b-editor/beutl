@@ -19,6 +19,10 @@ internal interface IRemoteHostedRepositoryLoader
 {
     Task<string> CloneHostedRepositoryAsync(string repositoryId, CancellationToken cancellationToken);
 
+    Task<string> CloneHostedRepositoryAsync(string repositoryId, Beutl.Api.Objects.AuthenticatedUser? expectedUser,
+        CancellationToken cancellationToken)
+        => CloneHostedRepositoryAsync(repositoryId, cancellationToken);
+
     // Makes a cloned project's file discoverable as a listed project before it is described, so its returned ID can be
     // resolved by later requests.
     Task IncludeProjectAsync(string projectFile, CancellationToken cancellationToken) => Task.CompletedTask;
@@ -79,12 +83,16 @@ internal sealed class RemoteProjectOpener
     // the background as projects/open does.
     public async Task<RemoteProjectOpened> OpenHostedAsync(RemoteSession session, RemoteHostedRepositoryOpenParams parameters,
         CancellationToken cancellationToken)
+        => await OpenHostedAsync(session, parameters, null, cancellationToken).ConfigureAwait(false);
+
+    public async Task<RemoteProjectOpened> OpenHostedAsync(RemoteSession session, RemoteHostedRepositoryOpenParams parameters,
+        Beutl.Api.Objects.AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
     {
         if (_hostedLoader is null)
             throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated,
                 "Opening hosted repositories needs the \"projects.hosted\" capability.");
         Dictionary<string, long> closesBefore = ClosesSnapshot(session);
-        string file = await _hostedLoader.CloneHostedRepositoryAsync(parameters.RepositoryId, cancellationToken)
+        string file = await _hostedLoader.CloneHostedRepositoryAsync(parameters.RepositoryId, expectedUser, cancellationToken)
             .ConfigureAwait(false);
         RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
         RemoteProject project;
@@ -184,6 +192,7 @@ internal sealed class RemoteProjectOpener
     private bool Keep(RemoteSession session, string id, string file, IDisposable lease, long closes)
     {
         bool kept = false;
+        bool conflict = false;
         lock (_gate)
         {
             if (!session.IsClosed && ClosesOfLocked(session, id) == closes)
@@ -191,9 +200,19 @@ internal sealed class RemoteProjectOpener
                 if (!_leases.TryGetValue(session, out var held))
                     _leases[session] = held = [];
                 // A phone that opens the project again keeps the lease it has.
-                kept = held.TryAdd(id, lease);
-                if (kept)
-                    _catalog.Hold(id, file);
+                if (!held.ContainsKey(id))
+                {
+                    if (_catalog.TryHold(id, file))
+                    {
+                        kept = held.TryAdd(id, lease);
+                        if (!kept)
+                            _catalog.ReleaseHold(id);
+                    }
+                    else
+                    {
+                        conflict = true;
+                    }
+                }
             }
         }
         if (!kept)
@@ -202,6 +221,9 @@ internal sealed class RemoteProjectOpener
         Track(session);
         if (session.IsClosed)
             throw new RemoteSessionClosedException("The session ended.");
+        if (conflict)
+            throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound,
+                "The project moved in the list. Open it again from a refreshed list.");
         return kept;
     }
 

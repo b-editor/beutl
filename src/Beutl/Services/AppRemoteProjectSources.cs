@@ -4,6 +4,7 @@ using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Api;
 using Beutl.Api.Clients;
+using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
@@ -32,6 +33,10 @@ internal interface IRemoteProjectCreator
 internal interface IRemoteHostedRepositorySource
 {
     Task<IReadOnlyList<RemoteHostedRepository>> ListHostedRepositoriesAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RemoteHostedRepository>> ListHostedRepositoriesAsync(AuthenticatedUser? expectedUser,
+        CancellationToken cancellationToken)
+        => ListHostedRepositoriesAsync(cancellationToken);
 }
 
 // The app's project list for phones: the recent projects of the start screen, the projects loaded in any window, the
@@ -164,8 +169,15 @@ internal sealed class AppRemoteProjectSources
             template.FrameLabel);
 
     public async Task<IReadOnlyList<RemoteHostedRepository>> ListHostedRepositoriesAsync(CancellationToken cancellationToken)
+        => await ListHostedRepositoriesAsync(_api.AuthenticatedUser.Value, cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<RemoteHostedRepository>> ListHostedRepositoriesAsync(AuthenticatedUser? expectedUser,
+        CancellationToken cancellationToken)
     {
-        if (_api.AuthenticatedUser.Value is not { } user)
+        if (!ReferenceEquals(expectedUser, _api.AuthenticatedUser.Value))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "The desktop account changed. Reconnect to this desktop.");
+        if (expectedUser is not { } user)
             return [];
         HostedGitRepositoryService service = _api.GetResource<HostedGitRepositoryService>();
         IReadOnlyList<GitRepositorySummary> repositories;
@@ -211,12 +223,20 @@ internal sealed class AppRemoteProjectSources
     }
 
     public async Task<string> CloneHostedRepositoryAsync(string repositoryId, CancellationToken cancellationToken)
+        => await CloneHostedRepositoryAsync(repositoryId, _api.AuthenticatedUser.Value, cancellationToken).ConfigureAwait(false);
+
+    public async Task<string> CloneHostedRepositoryAsync(string repositoryId, AuthenticatedUser? expectedUser,
+        CancellationToken cancellationToken)
     {
         if (!Guid.TryParseExact(repositoryId, "D", out Guid id) || id == Guid.Empty)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The hosted repository ID is not valid.");
-        if (_api.AuthenticatedUser.Value is not { } user)
+        if (expectedUser is null)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                 "Sign in to Beutl on the desktop to clone hosted repositories.");
+        if (!ReferenceEquals(expectedUser, _api.AuthenticatedUser.Value))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "The desktop account changed. Reconnect to this desktop.");
+        AuthenticatedUser user = expectedUser;
 
         HostedGitRepositoryService service = _api.GetResource<HostedGitRepositoryService>();
         await _hostedClone.WaitAsync(cancellationToken).ConfigureAwait(false);
