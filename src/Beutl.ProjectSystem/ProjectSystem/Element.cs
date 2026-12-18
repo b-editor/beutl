@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations;
 using Beutl.Collections;
 using Beutl.Collections.Pooled;
 using Beutl.Composition;
+using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Transitions;
@@ -22,8 +23,25 @@ public partial class Element : Hierarchical, INotifyEdited
     public Element()
     {
         ScanProperties<Element>();
-        Start.ValueChanged += (_, e) => OnRangeChanged(new TimeRange(e.OldValue, Length.Value));
+        Start.ValueChanged += (_, e) =>
+        {
+            (HierarchicalParent as Scene)?.UpdateElementFollowOffset(this);
+            OnRangeChanged(new TimeRange(e.OldValue, Length.Value));
+        };
         Length.ValueChanged += (_, e) => OnRangeChanged(new TimeRange(Start.Value, e.OldValue));
+        FollowMarker.ValueChanged += (_, e) =>
+        {
+            if (e.NewValue is not null && !HistoryReplay.IsActive)
+                FollowBeat.Value = null;
+            (HierarchicalParent as Scene)?.UpdateElementFollowTarget(this);
+        };
+        FollowBeat.ValueChanged += (_, e) =>
+        {
+            if (e.NewValue is not null && !HistoryReplay.IsActive)
+                FollowMarker.Value = null;
+            (HierarchicalParent as Scene)?.UpdateElementFollowTarget(this);
+        };
+        FollowOffset.ValueChanged += (_, _) => (HierarchicalParent as Scene)?.UpdateElementFollowStart(this);
         ZIndex.ValueChanged += (_, _) =>
         {
             (HierarchicalParent as Scene)?.UpdateElementIndex(this);
@@ -50,6 +68,12 @@ public partial class Element : Hierarchical, INotifyEdited
 
     [Display(Name = nameof(Strings.StartTime), ResourceType = typeof(Strings))]
     public IProperty<MediaTime> Start { get; } = Property.CreateValue(MediaTime.Zero);
+
+    public IProperty<string?> FollowMarker { get; } = Property.CreateValue<string?>(null);
+
+    public IProperty<double?> FollowBeat { get; } = Property.CreateValue<double?>(null);
+
+    public IProperty<MediaTime> FollowOffset { get; } = Property.CreateValue(MediaTime.Zero);
 
     [Display(Name = nameof(Strings.DurationTime), ResourceType = typeof(Strings))]
     public IProperty<MediaTime> Length { get; } = Property.CreateValue(MediaTime.Zero);

@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
 using Beutl.Collections;
+using Beutl.Editor;
 using Beutl.Language;
 using Beutl.Media;
 
@@ -40,12 +41,15 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     private SceneElementIndex? _elementIndex;
     private readonly object _elementIndexLock = new();
     private readonly HashSet<Element> _transitionElements = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<Element> _markerFollowers = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<Element> _beatFollowers = new(ReferenceEqualityComparer.Instance);
+    private Element? _updatingFollowStart;
     // Element id to its first group, built on the first lookup. Only the document's thread reads the groups,
     // so unlike the element index it needs no lock.
     private Dictionary<Guid, ImmutableHashSet<Guid>>? _groupByElement;
     // The markers' names and times for expressions, which read them while rendering. The document's thread replaces the
-    // whole array after every change to a marker.
-    private (string Name, MediaTime Time)[] _markerTimes = [];
+    // whole lookup after every change to a marker.
+    private Dictionary<string, MediaTime> _markerTimes = new(StringComparer.Ordinal);
     // The beat grid's length of a beat and offset for expressions, replaced whole when Bpm or BeatOffset changes.
     private BeatGridSnapshot _beatGrid = new(60d / DefaultBpm, MediaTime.Zero);
     // Set once an expression has read a marker or the beat grid. From then on a change of either changes what the scene
@@ -69,11 +73,14 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         {
             item.Edited += OnElementEdited;
             UpdateTransitionElement(item);
+            UpdateElementFollowTarget(item);
         };
         Children.Detached += item =>
         {
             item.Edited -= OnElementEdited;
             lock (_elementIndexLock) _transitionElements.Remove(item);
+            _markerFollowers.Remove(item);
+            _beatFollowers.Remove(item);
         };
         Inputs.Attached += input => input.Edited += OnInputEdited;
         Inputs.Detached += input => input.Edited -= OnInputEdited;
@@ -210,19 +217,11 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         // Each side writes one field and then reads the other, so both writes are full fences: either this read sees the
         // new markers or OnMarkersChanged sees the latch and raises Edited.
         Interlocked.Exchange(ref _timingRead, 1);
-        bool found = false;
-        time = default;
-        foreach ((string markerName, MediaTime markerTime) in Volatile.Read(ref _markerTimes))
-        {
-            if (string.Equals(markerName, name, StringComparison.Ordinal) && (!found || markerTime < time))
-            {
-                time = markerTime;
-                found = true;
-            }
-        }
-
-        return found;
+        return TryGetMarkerTime(name, out time);
     }
+
+    internal bool TryGetMarkerTime(string name, out MediaTime time)
+        => Volatile.Read(ref _markerTimes).TryGetValue(name, out time);
 
     private void OnMarkerAttached(SceneMarker marker)
     {
@@ -240,11 +239,19 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     private void OnMarkerNameChanged(object? sender, PropertyValueChangedEventArgs<string> e) => OnMarkersChanged();
 
-    // Edited makes the preview draw again, so it is raised only where an expression reads markers: anywhere else a marker
-    // is a note on the timeline, and an edit would mark the cut and silence detection results out of date for nothing.
+    // A follower moving raises its own Edited. Invalidate other frames only if an expression reads scene timing.
     private void OnMarkersChanged()
     {
-        Interlocked.Exchange(ref _markerTimes, [.. Markers.Select(marker => (marker.Name.Value, marker.Time.Value))]);
+        var markerTimes = new Dictionary<string, MediaTime>(StringComparer.Ordinal);
+        foreach (SceneMarker marker in Markers)
+        {
+            if (marker.Name.Value is { } name && (!markerTimes.TryGetValue(name, out MediaTime time) || marker.Time.Value < time))
+                markerTimes[name] = marker.Time.Value;
+        }
+
+        Interlocked.Exchange(ref _markerTimes, markerTimes);
+        foreach (Element element in _markerFollowers)
+            UpdateElementFollowStart(element);
         if (TimingAffectsRender)
         {
             Edited?.Invoke(this, EventArgs.Empty);
@@ -255,21 +262,32 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     {
         // A full fence on each side, as for the markers.
         Interlocked.Exchange(ref _timingRead, 1);
+        return TryGetBeatTime(beat, out time);
+    }
+
+    internal bool TryGetBeatTime(double beat, out MediaTime time)
+    {
         BeatGridSnapshot grid = Volatile.Read(ref _beatGrid);
         double seconds = grid.Offset.ToSeconds() + beat * grid.SecondsPerBeat;
-        if (!double.IsFinite(seconds))
+        time = default;
+        if (!double.IsFinite(seconds)) return false;
+
+        try
         {
-            time = default;
+            time = MediaTime.FromSeconds(seconds);
+            return true;
+        }
+        catch (OverflowException)
+        {
             return false;
         }
-
-        time = MediaTime.FromSeconds(seconds);
-        return true;
     }
 
     private void OnBeatGridChanged()
     {
         Interlocked.Exchange(ref _beatGrid, new BeatGridSnapshot(60d / Bpm.Value, BeatOffset.Value));
+        foreach (Element element in _beatFollowers)
+            UpdateElementFollowStart(element);
         if (TimingAffectsRender)
         {
             Edited?.Invoke(this, EventArgs.Empty);
@@ -277,6 +295,56 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     }
 
     private sealed record BeatGridSnapshot(double SecondsPerBeat, MediaTime Offset);
+
+    internal void UpdateElementFollowTarget(Element element)
+    {
+        if (element.FollowMarker.Value is not null)
+            _markerFollowers.Add(element);
+        else
+            _markerFollowers.Remove(element);
+
+        if (element.FollowBeat.Value is not null)
+            _beatFollowers.Add(element);
+        else
+            _beatFollowers.Remove(element);
+
+        UpdateElementFollowStart(element);
+    }
+
+    internal void UpdateElementFollowStart(Element element)
+    {
+        // History restores the recorded Start and FollowOffset, even if the anchor is restored later in the transaction.
+        if (HistoryReplay.IsActive || !TryGetFollowTime(element, out MediaTime time)) return;
+
+        var start = new MediaTime((long)Int128.Clamp((Int128)time.Flicks + element.FollowOffset.Value.Flicks, 0, long.MaxValue));
+        Element? previous = _updatingFollowStart;
+        _updatingFollowStart = element;
+        try
+        {
+            element.Start.Value = start;
+        }
+        finally
+        {
+            _updatingFollowStart = previous;
+        }
+    }
+
+    internal void UpdateElementFollowOffset(Element element)
+    {
+        if (!ReferenceEquals(_updatingFollowStart, element) && !HistoryReplay.IsActive && TryGetFollowTime(element, out MediaTime time))
+        {
+            Int128 offset = (Int128)element.Start.Value.Flicks - time.Flicks;
+            element.FollowOffset.Value = new MediaTime((long)Int128.Clamp(offset, long.MinValue, long.MaxValue));
+        }
+    }
+
+    private bool TryGetFollowTime(Element element, out MediaTime time)
+    {
+        if (element.FollowMarker.Value is { } marker) return TryGetMarkerTime(marker, out time);
+        if (element.FollowBeat.Value is { } beat) return TryGetBeatTime(beat, out time);
+        time = default;
+        return false;
+    }
 
     // The values the scene's properties can link to. Serialize writes them only when there are any, so other scenes' files
     // stay as they were.
