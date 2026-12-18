@@ -32,15 +32,8 @@ public sealed class StartupNoticesOfSeveralWindowsTests
         try
         {
             first.Show();
-            FAContentDialog? version = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() => (version = FindVersionNotice(first)) is not null, s_timeout);
-            second.Show();
-            HeadlessTestHelpers.Render(2);
-            Assert.That(FindVersionNotice(second), Is.Null);
-
-            // The release notes wait until the user has read that the version is another one.
-            version!.Hide();
             await HeadlessTestHelpers.WaitUntilAsync(() => Count(releaseNotes) != 0, s_timeout);
+            second.Show();
             // Long enough for what the other window would show.
             await Task.Delay(300);
             HeadlessTestHelpers.Render(2);
@@ -49,7 +42,8 @@ public sealed class StartupNoticesOfSeveralWindowsTests
             {
                 Assert.That(Count(SettingsStrings.Telemetry), Is.EqualTo(1));
                 Assert.That(Count(releaseNotes), Is.EqualTo(1));
-                Assert.That(FindVersionNotice(second), Is.Null);
+                // An update is told by its release notes alone, without a dialog to close first.
+                Assert.That(Dialogs(first).Concat(Dialogs(second)), Is.Empty);
             });
         }
         finally
@@ -71,12 +65,8 @@ public sealed class StartupNoticesOfSeveralWindowsTests
                    .OfType<FAInfoBar>().Count(bar => bar.Title == title);
     }
 
-    private static FAContentDialog? FindVersionNotice(Window window)
-    {
-        HeadlessTestHelpers.Render();
-        return window.GetVisualDescendants().OfType<FAContentDialog>()
-            .FirstOrDefault(dialog => MessageStrings.CheckDifferentVersion_Title.Equals(dialog.Title));
-    }
+    private static IEnumerable<FAContentDialog> Dialogs(Window window)
+        => window.GetVisualDescendants().OfType<FAContentDialog>();
 
     // With a preview as the version used last, and no answer to the question about telemetry.
     private static IDisposable StartAfterAnUpdate(GlobalConfiguration configuration)

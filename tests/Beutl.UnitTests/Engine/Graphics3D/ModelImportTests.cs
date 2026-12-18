@@ -401,6 +401,20 @@ public sealed class ModelImportTests
         Assert.That(((PBRMaterial)material).DoubleSided.Value, Is.EqualTo(twoSided));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Gltf_blend_two_sided_flag_sets_double_sided_on_transparent_materials(bool twoSided)
+    {
+        string materialJson = "{\"alphaMode\":\"BLEND\",\"doubleSided\":"
+            + (twoSided ? "true" : "false")
+            + ",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.2,0.4,0.6,0.4]}}";
+
+        Material3D material = ImportGltfMaterial(materialJson);
+
+        Assert.That(material, Is.TypeOf<TransparentMaterial>());
+        Assert.That(((TransparentMaterial)material).DoubleSided.Value, Is.EqualTo(twoSided));
+    }
+
     [Test]
     public void Obj_with_translucent_opacity_imports_as_transparent_with_roughness_and_color_map()
     {

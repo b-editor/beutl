@@ -84,6 +84,8 @@ internal sealed partial class MobilePreviewServer
 
         internal bool IsClosed => Volatile.Read(ref _closed) != 0;
 
+        public bool IsDirect => true;
+
         internal void Deliver(string frame) => _incoming.Writer.TryWrite(frame);
 
         internal void Complete()

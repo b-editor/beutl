@@ -632,6 +632,40 @@ public sealed class Scene3DToolsTests
     }
 
     [Test]
+    public void ReadScene3D_reports_double_sided_for_a_transparent_material()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-transparent-double-sided");
+        scene.Duration.Value = MediaTime.FromSeconds(4);
+
+        var scene3D = new Scene3D
+        {
+            Objects =
+            {
+                new Cube3D
+                {
+                    Material = { Value = new TransparentMaterial { DoubleSided = { Value = true } } },
+                },
+            },
+        };
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
+        element.AddObject(scene3D);
+        scene.Children.Add(element);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var tools = new Scene3DTools(sessions);
+
+        Scene3DStructureSummary summary = tools.ReadScene3D().Value!.Scenes.Single();
+        Material3DSummary material = summary.Objects.Single().Material!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(material.Type, Is.EqualTo(nameof(TransparentMaterial)));
+            Assert.That(material.DoubleSided, Is.True);
+        });
+    }
+
+    [Test]
     public void MeasureObjectBounds_aligns_effective_time_to_overlap_window_and_reports_it()
     {
         Scene scene = TestWorkspace.CreateScene("scene3d-overlap-time");

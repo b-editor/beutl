@@ -269,12 +269,6 @@
   <data name="FileNotSelected" xml:space="preserve">
     <value>未选择文件</value>
   </data>
-  <data name="CheckDifferentVersion_Title" xml:space="preserve">
-    <value>打开在先前版本中打开过的文件可能会导致文件损坏。</value>
-  </data>
-  <data name="CheckDifferentVersion_Content" xml:space="preserve">
-    <value>您运行的版本与上次不同。</value>
-  </data>
   <data name="ProjectVersionMismatch_Title" xml:space="preserve">
     <value>版本不匹配</value>
   </data>

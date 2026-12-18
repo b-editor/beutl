@@ -7,6 +7,9 @@ namespace Beutl.RemoteControl;
 // object as text. A transport delivers frames in order, or ends; it never reorders or drops a frame silently.
 public interface IRemoteTransport : IAsyncDisposable
 {
+    // True for a direct transport such as a WebRTC DataChannel, false for the Beutl Web relay.
+    bool IsDirect => false;
+
     ValueTask SendAsync(string frame, CancellationToken cancellationToken);
 
     // Returns null once the transport has closed.
@@ -59,6 +62,8 @@ internal sealed class RemoteLink : IAsyncDisposable
     }
 
     internal void Post(RemoteSessionMessage message) => _outgoing.Writer.TryWrite(message);
+
+    internal bool IsDirect => _transport.IsDirect;
 
     // Returns null once the link has ended, whichever side ended it. A frame that fails to open ends the link.
     internal async ValueTask<RemoteSessionMessage?> ReceiveAsync(CancellationToken cancellationToken = default)

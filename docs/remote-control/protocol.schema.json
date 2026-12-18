@@ -2258,6 +2258,236 @@
         "body"
       ]
     },
+    "RemoteFileChunkParams": {
+      "description": "The parameters of files/uploadChunk: one base64 plaintext chunk at Offset.",
+      "type": "object",
+      "properties": {
+        "transferId": {
+          "description": "The transfer's ID.",
+          "type": "string"
+        },
+        "offset": {
+          "description": "The byte offset in the file; chunks are sent in order.",
+          "type": "integer"
+        },
+        "data": {
+          "description": "The chunk bytes in standard base64.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "transferId",
+        "offset",
+        "data"
+      ]
+    },
+    "RemoteFileDownloadChunk": {
+      "description": "The result of files/downloadChunk: one base64 plaintext chunk.",
+      "type": "object",
+      "properties": {
+        "data": {
+          "description": "The chunk bytes in standard base64.",
+          "type": "string"
+        },
+        "done": {
+          "description": "True when no bytes follow after this chunk.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "data",
+        "done"
+      ]
+    },
+    "RemoteFileDownloadChunkParams": {
+      "description": "The parameters of files/downloadChunk.",
+      "type": "object",
+      "properties": {
+        "transferId": {
+          "description": "The transfer's ID.",
+          "type": "string"
+        },
+        "offset": {
+          "description": "The byte offset to read from.",
+          "type": "integer"
+        },
+        "length": {
+          "description": "The number of bytes to read, at most the transfer's ChunkSize.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "transferId",
+        "offset",
+        "length"
+      ]
+    },
+    "RemoteFileDownloadParams": {
+      "description": "The parameters of files/downloadBegin: the file offered by the desktop.",
+      "type": "object",
+      "properties": {
+        "offerId": {
+          "description": "The offer's ID from the desktop's export or share flow.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "offerId"
+      ]
+    },
+    "RemoteFileFinishParams": {
+      "description": "The parameters of files/uploadFinish and files/downloadFinish.",
+      "type": "object",
+      "properties": {
+        "transferId": {
+          "description": "The transfer's ID.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The whole file's SHA-256 in lowercase hex; required for uploadFinish.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "transferId"
+      ]
+    },
+    "RemoteFileReceived": {
+      "description": "The result of files/uploadFinish: the received file, stored on the host.",
+      "type": "object",
+      "properties": {
+        "transferId": {
+          "description": "The transfer's ID.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The stored file's ID; used by desktop methods that import or attach it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The file's name.",
+          "type": "string"
+        },
+        "mediaType": {
+          "description": "The file's media type.",
+          "type": "string"
+        },
+        "size": {
+          "description": "The file's size in bytes.",
+          "type": "integer"
+        },
+        "sha256": {
+          "description": "The file's SHA-256 in lowercase hex.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The file's full path on the host.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "transferId",
+        "id",
+        "name",
+        "mediaType",
+        "size",
+        "sha256",
+        "path"
+      ]
+    },
+    "RemoteFileTransfer": {
+      "description": "Where and how to transfer one file: the result of files/uploadBegin and files/downloadBegin.",
+      "type": "object",
+      "properties": {
+        "transferId": {
+          "description": "Identifies this transfer in its chunk and finish requests.",
+          "type": "string"
+        },
+        "mode": {
+          "description": "direct: chunks over the session; relay: encrypted bytes on Beutl Web at Url.",
+          "$ref": "#/$defs/RemoteFileTransferMode"
+        },
+        "key": {
+          "description": "Base64 of the 32-byte AES-256-GCM key for a relay transfer; absent for direct.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "url": {
+          "description": "The Beutl Web URL for a relay transfer; the receiver deletes the encrypted object with DELETE after receipt.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "chunkSize": {
+          "description": "The largest plaintext chunk, in bytes, in a direct chunk request or response.",
+          "type": "integer",
+          "default": 0
+        },
+        "name": {
+          "description": "The file's name for a download transfer.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "mediaType": {
+          "description": "The file's media type for a download transfer.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "size": {
+          "description": "The file's size in bytes for a download transfer.",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "transferId",
+        "mode"
+      ]
+    },
+    "RemoteFileTransferMode": {
+      "enum": [
+        "direct",
+        "relay"
+      ]
+    },
+    "RemoteFileUploadParams": {
+      "description": "The parameters of files/uploadBegin.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The file's name, without a directory.",
+          "type": "string"
+        },
+        "mediaType": {
+          "description": "The media type, such as \"image/jpeg\".",
+          "type": "string"
+        },
+        "size": {
+          "description": "The file's size in bytes.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "mediaType",
+        "size"
+      ]
+    },
     "RemoteFrame": {
       "description": "A frame on a transport.",
       "oneOf": [

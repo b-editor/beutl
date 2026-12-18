@@ -56,14 +56,25 @@ public sealed partial class TransparentMaterial : Material3D
     [Range(0f, 1f), NumberStep(0.1, 0.01)]
     public IExpressionProperty<float> Roughness { get; } = Property.CreateAnimatable(0.1f);
 
+    /// <summary>
+    /// Gets whether both sides of a surface are drawn.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.PBRMaterial_DoubleSided), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<bool> DoubleSided { get; } = Property.CreateAnimatable(false);
+
     public partial class Resource
     {
-        private readonly MaterialPipelineState _pipelineState = new();
+        private const int DoubleSidedVariantBit = 1;
 
-        protected internal override IPipeline3D? Pipeline => _pipelineState.Pipeline;
+        private readonly MaterialPipelineState[] _pipelineStates = [new(), new()];
+        private IRenderPass3D? _pipelineRenderPass;
+
+        protected internal override IPipeline3D? Pipeline => _pipelineStates[CurrentVariant].Pipeline;
 
         // Test seam: only the draw-binding reuse tests read this.
-        internal MaterialDrawBindingPool? DrawBindings => _pipelineState.DrawBindings;
+        internal MaterialDrawBindingPool? DrawBindings => _pipelineStates[CurrentVariant].DrawBindings;
+
+        private int CurrentVariant => IsDoubleSided ? DoubleSidedVariantBit : 0;
 
         protected internal override IEnumerable<TextureSource.Resource> EnumerateTextureSources()
         {
@@ -73,20 +84,40 @@ public sealed partial class TransparentMaterial : Material3D
 
         public override bool IsTransparent => true;
 
+        protected internal override bool IsDoubleSided => DoubleSided;
+
+        // Reflections stay visible at zero opacity, but not once the color is fully transparent.
+        protected internal override bool IsInvisible => Color.A == 0;
+
         public override void EnsurePipeline(RenderContext3D context)
         {
-            if (IsPipelineInitialized && _pipelineState.IsBuiltFor(context.RenderPass))
+            int variant = CurrentVariant;
+            MaterialPipelineState state = _pipelineStates[variant];
+            if (IsPipelineInitialized && state.IsBuiltFor(context.RenderPass))
                 return;
 
-            PostDispose(true);
-            IsPipelineInitialized = false;
+            if (!ReferenceEquals(_pipelineRenderPass, context.RenderPass))
+            {
+                PostDispose(true);
+                IsPipelineInitialized = false;
+                _pipelineRenderPass = context.RenderPass;
+            }
+            else
+            {
+                // A build that failed halfway leaves resources behind.
+                state.Dispose();
+            }
 
-            _pipelineState.Build<TransparentMaterialUBO>(
+            PipelineOptions options = PipelineOptions.Transparent;
+            if ((variant & DoubleSidedVariantBit) != 0)
+                options.CullMode = CullMode.None;
+
+            state.Build<TransparentMaterialUBO>(
                 context,
                 VertexShaderSource,
-                FragmentShaderSource,
+                FragmentShaderSource(variant),
                 textureCount: 1,
-                PipelineOptions.Transparent,
+                options,
                 [[255, 255, 255, 255]]);
 
             IsPipelineInitialized = true;
@@ -94,7 +125,9 @@ public sealed partial class TransparentMaterial : Material3D
 
         public override void Bind(RenderContext3D context, Object3D.Resource obj, Matrix4x4 worldMatrix)
         {
-            if (!_pipelineState.IsBuilt)
+            int variant = CurrentVariant;
+            MaterialPipelineState state = _pipelineStates[variant];
+            if (!state.IsBuilt)
                 return;
 
             var renderPass = context.RenderPass;
@@ -105,9 +138,9 @@ public sealed partial class TransparentMaterial : Material3D
                 | (context.ReadsPartColorMapWhereCovered ? 4 : 0);
 
             // Recorded draws must retain immutable bindings until the backend completes them.
-            MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
+            MaterialDrawBindings bindings = state.DrawBindings.Acquire();
 
-            _pipelineState.UpdateColorMap(graphicsContext, bindings, 1, colorTex, colorFromPart);
+            state.UpdateColorMap(graphicsContext, bindings, 1, colorTex, colorFromPart);
 
             Vector3 lightDirection = context.LightDirection;
             Vector3 lightColor = context.LightColor;
@@ -128,13 +161,15 @@ public sealed partial class TransparentMaterial : Material3D
                 HasTexture = hasTexture
             };
 
-            _pipelineState.DrawBindings.UploadAndBind(bindings, in ubo, renderPass, _pipelineState.Pipeline);
+            state.DrawBindings.UploadAndBind(bindings, in ubo, renderPass, state.Pipeline);
         }
 
         partial void PostDispose(bool disposing)
         {
             IsPipelineInitialized = false;
-            _pipelineState.Dispose();
+            _pipelineRenderPass = null;
+            foreach (MaterialPipelineState state in _pipelineStates)
+                state.Dispose();
         }
 
         /// <summary>
@@ -212,8 +247,9 @@ public sealed partial class TransparentMaterial : Material3D
         /// <summary>
         /// Fragment shader for transparent forward rendering with fresnel effect.
         /// </summary>
-        private static string FragmentShaderSource => $$"""
+        private static string FragmentShaderSource(int variant) => $$"""
             #version 450
+            #define DOUBLE_SIDED {{((variant & DoubleSidedVariantBit) != 0 ? 1 : 0)}}
 
             layout(location = 0) in vec3 fragWorldPos;
             layout(location = 1) in vec3 fragNormal;
@@ -238,6 +274,13 @@ public sealed partial class TransparentMaterial : Material3D
                 vec3 N = normalize(fragNormal);
                 vec3 V = normalize(fragViewDir);
                 vec3 L = normalize(-material.lightDirection.xyz);
+
+            #if DOUBLE_SIDED
+                // A mirroring transform reverses the winding but not the normals.
+                if (gl_FrontFacing == (determinant(mat3(material.model)) < 0.0)) {
+                    N = -N;
+                }
+            #endif
                 
                 // Calculate Fresnel base reflectance from IOR
                 float F0 = pow((material.ior - 1.0) / (material.ior + 1.0), 2.0);
@@ -267,15 +310,9 @@ public sealed partial class TransparentMaterial : Material3D
                 float spec = pow(NdotH, shininess);
                 vec3 specular = material.lightColor.rgb * spec * fresnel;
                 
-                // Combine lighting
-                vec3 color = ambient + diffuse + specular;
-                
-                // Final opacity combines material opacity with fresnel
-                // More transparent at center, more opaque/reflective at edges
-                float finalOpacity = mix(material.opacity, 1.0, fresnel * 0.5);
-                finalOpacity *= baseColor.a;
-                
-                outColor = vec4(color, finalOpacity);
+                // Premultiplied, as the pass blends: the surface's own color fades with the opacity, a highlight does not.
+                float coverage = mix(material.opacity, 1.0, fresnel * 0.5);
+                outColor = vec4((ambient + diffuse) * coverage + specular * baseColor.a, coverage * baseColor.a);
             }
             """;
     }

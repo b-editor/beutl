@@ -78,7 +78,7 @@ public sealed class UndisplayableDataToolTests
             TestShell.Editor.ActivateTabItem(scenes[0]);
             var main = TestShell.MainViewModel;
             Assert.That(main.ToolTabExtensions.Single(extension => extension == UndisplayableDataTabExtension.Instance).Header,
-                Is.EqualTo(UndisplayableDataStrings.Title));
+                Is.Null, "It opens from its notification, so the tool lists leave it out.");
             var command = main.MenuBar.EnumeratePaletteCommands().Single(item => item.Id == "MenuBar.ShowUndisplayableData");
             await MenuBarViewModel.ExecuteCommandAsync(command.Command);
             var tool = firstEditor.FindToolTab<UndisplayableDataViewModel>()!;
