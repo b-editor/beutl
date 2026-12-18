@@ -44,7 +44,8 @@ internal interface IRemoteHostedRepositorySource
 // current window; and the Agent tab hosts of the windows, which run what phones do to threads.
 internal sealed class AppRemoteProjectSources
     : IRemoteProjectSources, IRemoteProjectLoader, IRemoteProjectCreator, IRemoteHostedRepositorySource,
-        IRemoteHostedRepositoryLoader, IRemoteThreadSource, IRemoteAgentHosts, IRemoteSceneSource, IDisposable
+        IRemoteHostedRepositoryLoader, IRemoteFileOfferSource, IRemoteThreadSource, IRemoteAgentHosts,
+        IRemoteSceneSource, IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AppRemoteProjectSources>();
     private readonly BeutlApplication _app;
@@ -417,6 +418,9 @@ internal sealed class AppRemoteProjectSources
             return true;
         });
     }
+
+    public Task<RemoteFileOffer?> FindDownloadAsync(string offerId, CancellationToken cancellationToken)
+        => Task.FromResult<RemoteFileOffer?>(null);
 
     private static RemoteRpcException HostedCloneError(HostedGitApiException exception)
         => exception.Error is HostedGitError.Unavailable or HostedGitError.RequestFailed

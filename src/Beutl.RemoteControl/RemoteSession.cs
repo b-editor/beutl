@@ -78,6 +78,8 @@ public sealed class RemoteSession
 
     public bool IsClosed { get { lock (_gate) return _closed; } }
 
+    public bool IsDirect { get { lock (_gate) return _link?.IsDirect ?? false; } }
+
     public bool IsInitialized { get; private set; }
 
     public int ProtocolVersion { get; private set; }

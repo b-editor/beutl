@@ -33,20 +33,23 @@ internal static class RemoteTestPhone
             NotificationHandler = notifications,
         });
 
-    public static async Task<RemoteConnection> ConnectAsync(RemoteControlService service, RemoteClient client)
+    public static async Task<RemoteConnection> ConnectAsync(RemoteControlService service, RemoteClient client,
+        bool direct = false)
     {
-        var (phoneEnd, hostEnd) = MemoryTransport.Create();
+        var (phoneEnd, hostEnd) = MemoryTransport.Create(direct);
         _ = service.Host.AcceptAsync(hostEnd);
         return await client.ConnectAsync(phoneEnd).WaitAsync(Timeout);
     }
 
-    private sealed class MemoryTransport(Channel<string> incoming, Channel<string> outgoing) : IRemoteTransport
+    private sealed class MemoryTransport(Channel<string> incoming, Channel<string> outgoing, bool isDirect) : IRemoteTransport
     {
-        public static (MemoryTransport, MemoryTransport) Create()
+        public bool IsDirect => isDirect;
+
+        public static (MemoryTransport, MemoryTransport) Create(bool direct = false)
         {
             var a = Channel.CreateUnbounded<string>();
             var b = Channel.CreateUnbounded<string>();
-            return (new MemoryTransport(a, b), new MemoryTransport(b, a));
+            return (new MemoryTransport(a, b, direct), new MemoryTransport(b, a, direct));
         }
 
         public async ValueTask SendAsync(string frame, CancellationToken cancellationToken)

@@ -355,6 +355,37 @@ yet. These methods extend `projects` and need the `projects.hosted` capability.
   project is refused with `-32602`. The project stays loaded and held by the phone like one opened with
   `projects/open`, so close it with `projects/close` using the returned project ID.
 
+### Files (`files`)
+
+A phone and the desktop transfer files in bounded chunks: directly over the session when its transport is a WebRTC
+DataChannel, or through encrypted temporary storage on Beutl Web when it runs on the relay. These methods need the
+`files` capability.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `files/uploadBegin` | client → host | `RemoteFileUploadParams` | `RemoteFileTransfer` |
+| `files/uploadChunk` | client → host | `RemoteFileChunkParams` | none (direct only) |
+| `files/uploadFinish` | client → host | `RemoteFileFinishParams` | `RemoteFileReceived` |
+| `files/downloadBegin` | client → host | `RemoteFileDownloadParams` | `RemoteFileTransfer` |
+| `files/downloadChunk` | client → host | `RemoteFileDownloadChunkParams` | `RemoteFileDownloadChunk` (direct only) |
+| `files/downloadFinish` | client → host | `RemoteFileFinishParams` | none |
+
+- **Transfer.** `RemoteFileTransfer` names the `TransferId`, the mode (`direct` or `relay`), the plaintext chunk size
+  (`ChunkSize`, 64 KiB) and, for relay transfers, the AES-256-GCM key and the Beutl Web URL. Direct uploads send
+  base64 plaintext chunks in order (`uploadChunk`, at `Offset`), then `uploadFinish` with the whole file's SHA-256;
+  the host verifies size and hash, stores the file and returns `RemoteFileReceived` with its stored ID, host path and
+  metadata. Direct downloads request chunks with `downloadChunk` until `Done`, then `downloadFinish`.
+- **Relay fallback.** When the session runs on the relay, `uploadBegin` returns a `relay` transfer with a key and
+  `/api/v3/remote/files/{id}` URL. The phone encrypts the file with AES-256-GCM (12-byte nonce, ciphertext, 16-byte
+  tag), `PUT`s it to that URL with the account's authorization, then calls `uploadFinish`; the host `GET`s and
+  decrypts it. For a download the host encrypts and `PUT`s it and the phone `GET`s and decrypts it before
+  `downloadFinish`. The receiver sends `DELETE` after receipt; `GET` streams the stored ciphertext so an
+  interrupted download can be retried, and a one-day lifecycle rule on the `remote-transfer/` prefix expires
+  abandoned objects.
+- **Limits and visibility.** Files up to 64 MiB are accepted so direct chunks and relay buffers stay bounded. Transfers belong to the session that began them, are removed when they finish, and their temporary
+  local file or Web object is cleaned up when the session ends. `downloadBegin` only serves files the desktop offers
+  (for example a finished export).
+
 ### Threads (`threads`)
 
 An agent thread as the desktop's Agent tab sees it, whoever started its turns. Events are `AgentTimelineEvent`s in
