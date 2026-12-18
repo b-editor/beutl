@@ -2,6 +2,7 @@
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Serialization;
@@ -32,7 +33,7 @@ public sealed class CSharpScriptDrawableModelTests
     [Test]
     public void SerializationRoundTripKeepsNamesValuesAndKeyframes()
     {
-        var drawable = new CSharpScriptDrawable { Script = { Value = "Canvas.LineWidth = Number(\"weight\");" } };
+        var drawable = new CSharpScriptDrawable { Script = { Value = "Canvas.LineWidth = GetNumber(\"weight\");" } };
         var number = new NumberScriptParameter { Name = { Value = "weight" } };
         number.Value.SetKeyFrameAnimation(TestAnimations.Linear(2f, 6f, MediaTime.FromSeconds(1)));
         drawable.Parameters.Add(number);
@@ -63,5 +64,17 @@ public sealed class CSharpScriptDrawableModelTests
             Assert.That(((TextScriptParameter)restored.Parameters[4]).Value.Value, Is.EqualTo("Station"));
             Assert.That(((ImageScriptParameter)restored.Parameters[5]).Value.Value!.Uri, Is.EqualTo(image.Uri));
         }
+    }
+
+    // The parameter readers are Get*, so the types they return stay usable by their own names.
+    [Test]
+    public void AScriptCanStillUseTheColorPointAndImageTypes()
+    {
+        var drawable = new CSharpScriptDrawable();
+
+        ScriptCompilationResult result = drawable.ValidateScript(
+            "var ink = Color.FromRgb(10, 20, 30); var at = new Point(1, 2); Canvas.FillStyle = ink; Canvas.FillRect(at.X, at.Y, 4, 4);");
+
+        Assert.That(result.Status, Is.EqualTo(ScriptCompilationStatus.Compiled), result.Error);
     }
 }

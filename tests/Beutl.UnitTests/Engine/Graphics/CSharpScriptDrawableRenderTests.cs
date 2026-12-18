@@ -23,7 +23,7 @@ public sealed class CSharpScriptDrawableRenderTests
     public void FillRectUsesTheFrameSizeAndEvaluatesTheColorParameter()
     {
         var drawable = Create("""
-            Canvas.FillStyle = Color("ink");
+            Canvas.FillStyle = GetColor("ink");
             Canvas.FillRect(Width / 4, Height / 4, Width / 2, Height / 2);
             """);
         var ink = new ColorScriptParameter { Name = { Value = "ink" }, Value = { Value = Colors.Red } };
@@ -185,7 +185,7 @@ public sealed class CSharpScriptDrawableRenderTests
     [Test]
     public void AnAnimatedNumberChangesTheDrawingAtDifferentLocalTimes()
     {
-        var drawable = Create("Canvas.FillRect(Number(\"left\"), 10, 10, 10);");
+        var drawable = Create("Canvas.FillRect(GetNumber(\"left\"), 10, 10, 10);");
         var left = new NumberScriptParameter { Name = { Value = "left" } };
         left.Value.SetKeyFrameAnimation(TestAnimations.Linear(4f, 44f, MediaTime.FromSeconds(1)));
         drawable.Parameters.Add(left);
@@ -216,8 +216,8 @@ public sealed class CSharpScriptDrawableRenderTests
             var image = new ImageSource();
             image.ReadFrom(new Uri(path));
             var drawable = Create("""
-                Canvas.DrawImage(Image("map"), 4, 6);
-                Canvas.DrawImage(Image("map"), 20, 10, 12, 16);
+                Canvas.DrawImage(GetImage("map"), 4, 6);
+                Canvas.DrawImage(GetImage("map"), 20, 10, 12, 16);
                 """);
             drawable.Parameters.Add(new ImageScriptParameter { Name = { Value = "map" }, Value = { Value = image } });
 
@@ -240,7 +240,7 @@ public sealed class CSharpScriptDrawableRenderTests
     }
 
     [TestCase("Canvas.UnknownMethod();", "UnknownMethod")]
-    [TestCase("Number(\"missing\");", "No number script parameter named 'missing'")]
+    [TestCase("GetNumber(\"missing\");", "No number script parameter named 'missing'")]
     public void ScriptErrorsDiscardTheWholeFrameAndReportTheCause(string failingCode, string expectedError)
     {
         using var logs = new CapturingLoggerProvider(category => category == typeof(CSharpScriptDrawable).FullName);

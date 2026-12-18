@@ -59,8 +59,8 @@ public sealed partial class SchemaGenerator
             Script =
             {
                 Value = """
-                    Canvas.LineWidth = Number("lineWidth");
-                    Canvas.StrokeStyle = Color("lineColor");
+                    Canvas.LineWidth = GetNumber("lineWidth");
+                    Canvas.StrokeStyle = GetColor("lineColor");
                     Canvas.LineCap = StrokeCap.Round;
                     float start = Width / 8;
                     float end = Lerp(start, Width - start, Clamp(Progress, 0f, 1f));

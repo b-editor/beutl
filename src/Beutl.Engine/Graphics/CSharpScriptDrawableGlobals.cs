@@ -26,17 +26,19 @@ public sealed class CSharpScriptDrawableGlobals : CSharpScriptGlobals
 
     public CSharpScriptCanvas Canvas { get; }
 
-    public float Number(string name) => Find<NumberScriptParameter.Resource>(name, "number").Value;
+    // Get* rather than the bare type names, which would hide Color, Point and Image from the script: Color.FromRgb and
+    // new Point(x, y) must keep working.
+    public float GetNumber(string name) => Find<NumberScriptParameter.Resource>(name, "number").Value;
 
-    public Color Color(string name) => Find<ColorScriptParameter.Resource>(name, "color").Value;
+    public Color GetColor(string name) => Find<ColorScriptParameter.Resource>(name, "color").Value;
 
-    public Point Point(string name) => Find<PointScriptParameter.Resource>(name, "point").Value;
+    public Point GetPoint(string name) => Find<PointScriptParameter.Resource>(name, "point").Value;
 
-    public bool Flag(string name) => Find<BooleanScriptParameter.Resource>(name, "boolean").Value;
+    public bool GetFlag(string name) => Find<BooleanScriptParameter.Resource>(name, "boolean").Value;
 
-    public string Text(string name) => Find<TextScriptParameter.Resource>(name, "text").Value;
+    public string GetText(string name) => Find<TextScriptParameter.Resource>(name, "text").Value;
 
-    public ImageSource.Resource? Image(string name) => Find<ImageScriptParameter.Resource>(name, "image").Value;
+    public ImageSource.Resource? GetImage(string name) => Find<ImageScriptParameter.Resource>(name, "image").Value;
 
     private T Find<T>(string name, string kind) where T : ScriptParameter.Resource
     {
