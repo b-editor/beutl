@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+using Beutl.Composition;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Models;
 using Beutl.Graphics3D.Textures;
@@ -232,6 +233,199 @@ public sealed class ModelImportTests
             Is.EquivalentTo(new[] { 5f, 6f, 5f }));
         Assert.That(child.Position.Value, Is.EqualTo(Vector3.Zero));
         Assert.That(child.Scale.Value, Is.EqualTo(Vector3.One));
+    }
+
+
+    [Test]
+    public void Gltf_mask_with_double_sided_keeps_base_color_alpha_and_file_cutoff()
+    {
+        Material3D material = ImportGltfMaterial("""
+            {"alphaMode":"MASK","alphaCutoff":0.3,"doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[0.2,0.4,0.6,0.4]}}
+            """);
+
+        Assert.That(material, Is.TypeOf<PBRMaterial>());
+        var pbr = (PBRMaterial)material;
+        Assert.Multiple(() =>
+        {
+            Assert.That(pbr.Albedo.Value, Is.EqualTo(Color.FromArgb(102, 51, 102, 153)));
+            Assert.That(pbr.AlphaCutoff.Value, Is.EqualTo(0.3f).Within(0.0001f));
+            Assert.That(pbr.DoubleSided.Value, Is.True);
+        });
+    }
+
+    [TestCase("{\"alphaMode\":\"OPAQUE\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.2,0.4,0.6,0.4]}}")]
+    [TestCase("{\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.2,0.4,0.6,0.4]}}")]
+    public void Gltf_opaque_imports_as_pbr_with_an_opaque_albedo_and_no_cutoff(string materialJson)
+    {
+        Material3D material = ImportGltfMaterial(materialJson);
+
+        Assert.That(material, Is.TypeOf<PBRMaterial>());
+        var pbr = (PBRMaterial)material;
+        Assert.Multiple(() =>
+        {
+            Assert.That(pbr.Albedo.Value, Is.EqualTo(Color.FromArgb(255, 51, 102, 153)));
+            Assert.That(pbr.AlphaCutoff.Value, Is.EqualTo(0f));
+            Assert.That(pbr.DoubleSided.Value, Is.False);
+        });
+    }
+
+    // The color's alpha is stored in 8 bits, which must not push it below the cutoff it just reaches.
+    [TestCase("0.3")]
+    [TestCase("0.5")]
+    public void Gltf_mask_with_a_base_color_alpha_at_the_cutoff_stays_visible(string alpha)
+    {
+        var pbr = (PBRMaterial)ImportGltfMaterial(
+            "{\"alphaMode\":\"MASK\",\"alphaCutoff\":" + alpha
+            + ",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1," + alpha + "]}}");
+        using var resource = (PBRMaterial.Resource)pbr.ToResource(CompositionContext.Default);
+
+        Assert.That(resource.IsInvisible, Is.False);
+    }
+
+    [Test]
+    public void Gltf_mask_without_a_cutoff_defaults_to_half()
+    {
+        Material3D material = ImportGltfMaterial("""
+            {"alphaMode":"MASK","pbrMetallicRoughness":{"baseColorFactor":[1,1,1,0.4]}}
+            """);
+
+        Assert.That(material, Is.TypeOf<PBRMaterial>());
+        var pbr = (PBRMaterial)material;
+        Assert.Multiple(() =>
+        {
+            Assert.That(pbr.Albedo.Value, Is.EqualTo(Color.FromArgb(102, 255, 255, 255)));
+            Assert.That(pbr.AlphaCutoff.Value, Is.EqualTo(0.5f));
+        });
+    }
+
+    [Test]
+    public void Gltf_blend_with_a_translucent_base_color_imports_as_a_transparent_material()
+    {
+        Material3D material = ImportGltfMaterial(
+            """
+            {"alphaMode":"BLEND","pbrMetallicRoughness":{"baseColorFactor":[0.2,0.4,0.6,0.4],"roughnessFactor":0.25,"baseColorTexture":{"index":0}}}
+            """,
+            embeddedTexture: true);
+
+        Assert.That(material, Is.TypeOf<TransparentMaterial>());
+        var transparent = (TransparentMaterial)material;
+        Assert.Multiple(() =>
+        {
+            Assert.That(transparent.Color.Value, Is.EqualTo(Color.FromArgb(255, 51, 102, 153)));
+            Assert.That(transparent.Opacity.Value, Is.EqualTo(0.4f).Within(0.0001f));
+            Assert.That(transparent.Roughness.Value, Is.EqualTo(0.25f).Within(0.0001f));
+            Assert.That(transparent.ColorMap.Value, Is.TypeOf<ImageTextureSource>());
+        });
+    }
+
+    [Test]
+    public void Gltf_blend_with_an_opaque_base_color_imports_as_pbr_with_half_cutoff()
+    {
+        Material3D material = ImportGltfMaterial("""
+            {"alphaMode":"BLEND","pbrMetallicRoughness":{"baseColorFactor":[0.2,0.4,0.6,1.0]}}
+            """);
+
+        Assert.That(material, Is.TypeOf<PBRMaterial>());
+        var pbr = (PBRMaterial)material;
+        Assert.Multiple(() =>
+        {
+            Assert.That(pbr.Albedo.Value, Is.EqualTo(Color.FromArgb(255, 51, 102, 153)));
+            Assert.That(pbr.AlphaCutoff.Value, Is.EqualTo(0.5f));
+        });
+    }
+
+    [TestCase("OPAQUE", true)]
+    [TestCase("OPAQUE", false)]
+    [TestCase("MASK", true)]
+    [TestCase("MASK", false)]
+    [TestCase("BLEND", true)]
+    [TestCase("BLEND", false)]
+    public void Gltf_two_sided_flag_sets_double_sided_on_pbr_materials(string alphaMode, bool twoSided)
+    {
+        string materialJson = "{\"alphaMode\":\"" + alphaMode
+            + "\",\"doubleSided\":" + (twoSided ? "true" : "false")
+            + ",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1]}}";
+
+        Material3D material = ImportGltfMaterial(materialJson);
+
+        Assert.That(material, Is.TypeOf<PBRMaterial>());
+        Assert.That(((PBRMaterial)material).DoubleSided.Value, Is.EqualTo(twoSided));
+    }
+
+    [Test]
+    public void Obj_with_translucent_opacity_imports_as_transparent_with_roughness_and_color_map()
+    {
+        Material3D material = ImportObj("""
+            newmtl Surface
+            Kd 0.2 0.4 0.6
+            d 0.5
+            map_Kd albedo.png
+            """);
+
+        Assert.That(material, Is.TypeOf<TransparentMaterial>());
+        var transparent = (TransparentMaterial)material;
+        Assert.Multiple(() =>
+        {
+            Assert.That(transparent.Color.Value, Is.EqualTo(Color.FromArgb(255, 51, 102, 153)));
+            Assert.That(transparent.Opacity.Value, Is.EqualTo(0.5f).Within(0.0001f));
+            Assert.That(transparent.ColorMap.Value, Is.TypeOf<ImageTextureSource>());
+        });
+    }
+
+    [TestCase(0f)]
+    [TestCase(1f)]
+    public void Obj_with_opaque_opacity_imports_as_pbr_with_an_opaque_albedo(float opacity)
+    {
+        Material3D material = ImportObj($"""
+            newmtl Surface
+            Kd 0.2 0.4 0.6
+            d {opacity.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}
+            """);
+
+        Assert.That(material, Is.TypeOf<PBRMaterial>());
+        var pbr = (PBRMaterial)material;
+        Assert.Multiple(() =>
+        {
+            Assert.That(pbr.Albedo.Value, Is.EqualTo(Color.FromArgb(255, 51, 102, 153)));
+            Assert.That(pbr.AlphaCutoff.Value, Is.EqualTo(0f));
+            Assert.That(pbr.DoubleSided.Value, Is.False);
+        });
+    }
+
+    private Material3D ImportGltfMaterial(string materialJson, bool embeddedTexture = false)
+    {
+        string path = ModelTestFiles.WriteGltf(_root, embeddedTexture: embeddedTexture, materialJson: materialJson);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D();
+        model.Source.Value = source;
+        return model.Children.Single().Material.Value!;
+    }
+
+    private Material3D ImportObj(string mtl)
+    {
+        string directory = Path.Combine(_root, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "surface.mtl"), mtl);
+        string path = Path.Combine(directory, "model.obj");
+        File.WriteAllText(path, """
+            mtllib surface.mtl
+            v 0 0 0
+            v 1 0 0
+            v 0 1 0
+            usemtl Surface
+            f 1 2 3
+            """);
+        using (var bitmap = new Bitmap(2, 2))
+        {
+            bitmap.GetPixelSpan().Fill(255);
+            bitmap.Save(Path.Combine(directory, "albedo.png"));
+        }
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D();
+        model.Source.Value = source;
+        return model.Children.Single().Material.Value!;
     }
 
     private static void AssertVertices(MeshData mesh, Vector3[] expected)

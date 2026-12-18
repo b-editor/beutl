@@ -1310,8 +1310,14 @@
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
     <value>Albedo haritası</value>
   </data>
+  <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
+    <value>Alfa kesme eşiği</value>
+  </data>
   <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
     <value>Ortam tıkanıklığı (ambient occlusion)</value>
+  </data>
+  <data name="PBRMaterial_DoubleSided" xml:space="preserve">
+    <value>Çift taraflı</value>
   </data>
   <data name="PBRMaterial_Emissive" xml:space="preserve">
     <value>Işıma</value>

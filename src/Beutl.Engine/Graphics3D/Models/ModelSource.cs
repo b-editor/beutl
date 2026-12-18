@@ -24,6 +24,7 @@ internal readonly record struct MeshData(
 /// <summary>
 /// Represents material data loaded from a 3D model file.
 /// </summary>
+/// <param name="BlendOpacity">The opacity of a see-through material, or null for one that is not blended.</param>
 internal readonly record struct MaterialData(
     Color Albedo,
     Color Emissive,
@@ -33,7 +34,10 @@ internal readonly record struct MaterialData(
     string? NormalMapPath,
     string? MetallicRoughnessMapPath,
     string? EmissiveMapPath,
-    string? AOMapPath
+    string? AOMapPath,
+    float AlphaCutoff,
+    bool DoubleSided,
+    float? BlendOpacity
 );
 
 /// <summary>
@@ -176,7 +180,10 @@ public class ModelSource : EngineObject, IFileSource
 
             // Process materials first
             _toYUp = GetRotationToYUp(scene, path);
-            ProcessMaterials(assimp, scene);
+            string extension = System.IO.Path.GetExtension(path);
+            bool isGltf = extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".glb", StringComparison.OrdinalIgnoreCase);
+            ProcessMaterials(assimp, scene, isGltf);
 
             ProcessNode(scene->MRootNode, scene);
             _dependencies.UnionWith(fileSystem.Paths);
@@ -225,16 +232,16 @@ public class ModelSource : EngineObject, IFileSource
         };
     }
 
-    private unsafe void ProcessMaterials(Assimp assimp, Scene* scene)
+    private unsafe void ProcessMaterials(Assimp assimp, Scene* scene, bool isGltf)
     {
         for (uint i = 0; i < scene->MNumMaterials; i++)
         {
             var material = scene->MMaterials[i];
-            ProcessMaterial(assimp, scene, material);
+            ProcessMaterial(assimp, scene, material, isGltf);
         }
     }
 
-    private unsafe void ProcessMaterial(Assimp assimp, Scene* scene, Material* material)
+    private unsafe void ProcessMaterial(Assimp assimp, Scene* scene, Material* material, bool isGltf)
     {
         Vector4 diffuseColor = new(1, 1, 1, 1);
         assimp.GetMaterialColor(material, Assimp.MatkeyColorDiffuse, 0, 0, ref diffuseColor);
@@ -273,9 +280,32 @@ public class ModelSource : EngineObject, IFileSource
         string? emissiveMapPath = GetTexturePath(assimp, scene, material, TextureType.Emissive, TextureType.EmissionColor);
         string? aoMapPath = GetTexturePath(assimp, scene, material, TextureType.AmbientOcclusion, TextureType.Lightmap);
 
+        int twoSided = 0;
+        max = 1;
+        assimp.GetMaterialIntegerArray(material, Assimp.MatkeyTwosided, 0, 0, ref twoSided, ref max);
+
+        // Other formats have no mode, and some exporters write opacity 0 for opaque materials.
+        float alpha = isGltf ? diffuseColor.W : opacity;
+        string alphaMode = isGltf ? GetGltfAlphaMode(assimp, material) : opacity is > 0f and < 1f ? "BLEND" : "OPAQUE";
+        bool isTransparent = alphaMode == "BLEND" && alpha < 1f;
+        float alphaCutoff = 0f;
+        if (alphaMode == "MASK")
+        {
+            alphaCutoff = 0.5f;
+            max = 1;
+            assimp.GetMaterialFloatArray(material, "$mat.gltf.alphaCutoff", 0, 0, ref alphaCutoff, ref max);
+        }
+        else if (alphaMode == "BLEND" && !isTransparent)
+        {
+            // The alpha is in the map, if there is any: exporters write BLEND for opaque parts too. A cut-out keeps
+            // the lighting and the depth that blending would lose.
+            alphaCutoff = 0.5f;
+        }
+
         _materialDataList.Add(new MaterialData(
             Color.FromArgb(
-                (byte)(opacity * 255),
+                // Rounded up, so that an alpha that just reaches the cutoff still does in 8 bits.
+                alphaMode == "MASK" ? (byte)MathF.Ceiling(Math.Clamp(alpha, 0f, 1f) * 255) : (byte)255,
                 (byte)(diffuseColor.X * 255),
                 (byte)(diffuseColor.Y * 255),
                 (byte)(diffuseColor.Z * 255)),
@@ -290,7 +320,18 @@ public class ModelSource : EngineObject, IFileSource
             normalMapPath,
             metallicRoughnessMapPath,
             emissiveMapPath,
-            aoMapPath));
+            aoMapPath,
+            alphaCutoff,
+            twoSided != 0,
+            isTransparent ? alpha : null));
+    }
+
+    private static unsafe string GetGltfAlphaMode(Assimp assimp, Material* material)
+    {
+        AssimpString mode = default;
+        return assimp.GetMaterialString(material, "$mat.gltf.alphaMode", 0, 0, ref mode) == Return.Success
+            ? mode.AsString
+            : "OPAQUE";
     }
 
     /// <summary>

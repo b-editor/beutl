@@ -122,13 +122,25 @@ public sealed partial class Model3D : Group3D
         };
     }
 
-    private static PBRMaterial CreateMaterial(MaterialData materialData)
+    private static Material3D CreateMaterial(MaterialData materialData)
     {
+        if (materialData.BlendOpacity is { } opacity)
+        {
+            var transparent = new TransparentMaterial();
+            transparent.Color.Value = materialData.Albedo;
+            transparent.Opacity.Value = opacity;
+            transparent.Roughness.Value = materialData.Roughness;
+            TrySetTextureMap(transparent.ColorMap, materialData.AlbedoMapPath);
+            return transparent;
+        }
+
         var material = new PBRMaterial();
         material.Albedo.Value = materialData.Albedo;
         material.Emissive.Value = materialData.Emissive;
         material.Metallic.Value = materialData.Metallic;
         material.Roughness.Value = materialData.Roughness;
+        material.AlphaCutoff.Value = materialData.AlphaCutoff;
+        material.DoubleSided.Value = materialData.DoubleSided;
 
         TrySetTextureMap(material.AlbedoMap, materialData.AlbedoMapPath);
         TrySetTextureMap(material.NormalMap, materialData.NormalMapPath);

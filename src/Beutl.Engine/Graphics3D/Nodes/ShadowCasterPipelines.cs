@@ -26,6 +26,7 @@ internal sealed class ShadowCasterPipelines : IDisposable
     private readonly IPipeline3D?[] _cutoutPipelines = new IPipeline3D?[2];
     private readonly MaterialDrawBindingPool?[] _cutoutBindings = new MaterialDrawBindingPool?[2];
     private ISampler? _cutoutSampler;
+    private ISampler? _cutoutRepeatSampler;
     private IPipeline3D? _boundPipeline;
 
     public ShadowCasterPipelines(string cutoutVertexShader, string cutoutFragmentShader)
@@ -88,7 +89,7 @@ internal sealed class ShadowCasterPipelines : IDisposable
         IShaderCompiler shaderCompiler)
         where TUbo : struct
     {
-        if (_cutoutSampler != null)
+        if (_cutoutRepeatSampler != null)
             return;
 
         byte[] vertexSpirv = shaderCompiler.CompileToSpirv(_cutoutVertexShader, ShaderStage.Vertex);
@@ -116,13 +117,20 @@ internal sealed class ShadowCasterPipelines : IDisposable
             }
 
             _cutoutSampler = MaterialGpuResources.CreateLinearClampSampler(context);
+            _cutoutRepeatSampler = MaterialGpuResources.CreateLinearRepeatSampler(context);
         }
         catch (Exception failure)
         {
             // The next caster tries again and would write over what was made before the failure.
-            IDisposable?[] made = [_cutoutBindings[0], _cutoutBindings[1], _cutoutPipelines[0], _cutoutPipelines[1]];
+            IDisposable?[] made =
+            [
+                _cutoutBindings[0], _cutoutBindings[1], _cutoutPipelines[0], _cutoutPipelines[1],
+                _cutoutSampler, _cutoutRepeatSampler,
+            ];
             Array.Clear(_cutoutBindings);
             Array.Clear(_cutoutPipelines);
+            _cutoutSampler = null;
+            _cutoutRepeatSampler = null;
             try
             {
                 RenderNode3D.DisposeResources(made);
@@ -142,6 +150,7 @@ internal sealed class ShadowCasterPipelines : IDisposable
         IShaderCompiler shaderCompiler,
         IRenderPass3D renderPass,
         bool doubleSided,
+        bool repeats,
         ITexture2D map,
         in TUbo ubo)
         where TUbo : unmanaged
@@ -152,7 +161,7 @@ internal sealed class ShadowCasterPipelines : IDisposable
         MaterialDrawBindingPool pool = _cutoutBindings[variant]!;
         // Each draw has its own: a draw reads its bindings when the device executes it.
         MaterialDrawBindings bindings = pool.Acquire();
-        bindings.Descriptors.UpdateTexture(1, map, _cutoutSampler!);
+        bindings.Descriptors.UpdateTexture(1, map, repeats ? _cutoutRepeatSampler! : _cutoutSampler!);
         pool.UploadAndBind(bindings, in ubo, renderPass, pipeline);
         _boundPipeline = pipeline;
     }
@@ -162,7 +171,8 @@ internal sealed class ShadowCasterPipelines : IDisposable
         RenderNode3D.DisposeResources(
         [
             OneSided, DoubleSided,
-            _cutoutBindings[0], _cutoutBindings[1], _cutoutPipelines[0], _cutoutPipelines[1], _cutoutSampler,
+            _cutoutBindings[0], _cutoutBindings[1], _cutoutPipelines[0], _cutoutPipelines[1],
+            _cutoutSampler, _cutoutRepeatSampler,
         ]);
     }
 

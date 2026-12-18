@@ -1310,8 +1310,14 @@
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
     <value>알베도 맵</value>
   </data>
+  <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
+    <value>알파 임계값</value>
+  </data>
   <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
     <value>앰비언트 오클루전</value>
+  </data>
+  <data name="PBRMaterial_DoubleSided" xml:space="preserve">
+    <value>양면</value>
   </data>
   <data name="PBRMaterial_Emissive" xml:space="preserve">
     <value>자체 발광</value>

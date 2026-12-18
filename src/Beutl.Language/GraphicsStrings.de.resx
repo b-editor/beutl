@@ -1310,8 +1310,14 @@
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
     <value>Albedo-Map</value>
   </data>
+  <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
+    <value>Alpha-Schwellenwert</value>
+  </data>
   <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
     <value>Ambient Occlusion</value>
+  </data>
+  <data name="PBRMaterial_DoubleSided" xml:space="preserve">
+    <value>Beidseitig</value>
   </data>
   <data name="PBRMaterial_Emissive" xml:space="preserve">
     <value>Emission</value>

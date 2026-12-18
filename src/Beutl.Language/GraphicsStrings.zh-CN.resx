@@ -1310,8 +1310,14 @@
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
     <value>反照率贴图</value>
   </data>
+  <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
+    <value>透明度阈值</value>
+  </data>
   <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
     <value>环境光遮蔽</value>
+  </data>
+  <data name="PBRMaterial_DoubleSided" xml:space="preserve">
+    <value>双面</value>
   </data>
   <data name="PBRMaterial_Emissive" xml:space="preserve">
     <value>自发光</value>

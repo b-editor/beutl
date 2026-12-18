@@ -778,7 +778,7 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics3D.Materials:PBRMaterial
   sealed
-  keys: AOMap, Albedo, AlbedoMap, AmbientOcclusion, Animations, Emissive, EmissiveIntensity, EmissiveMap, Expressions, Id, IsEnabled, Metallic, MetallicRoughnessMap, Name, NormalMap, NormalMapStrength, Roughness
+  keys: AOMap, Albedo, AlbedoMap, AlphaCutoff, AmbientOcclusion, Animations, DoubleSided, Emissive, EmissiveIntensity, EmissiveMap, Expressions, Id, IsEnabled, Metallic, MetallicRoughnessMap, Name, NormalMap, NormalMapStrength, Roughness
 [Beutl.Engine]Beutl.Graphics3D.Materials:TransparentMaterial
   sealed
   keys: Animations, Color, ColorMap, Expressions, Id, IndexOfRefraction, IsEnabled, Name, Opacity, Roughness

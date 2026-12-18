@@ -98,6 +98,19 @@ public sealed partial class PBRMaterial : Material3D
     [Range(0f, 2f), NumberStep(0.1, 0.01)]
     public IExpressionProperty<float> NormalMapStrength { get; } = Property.CreateAnimatable(1f);
 
+    /// <summary>
+    /// Gets the alpha a texel needs to be kept, cutting out where the albedo color and map are below it.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.PBRMaterial_AlphaCutoff), ResourceType = typeof(GraphicsStrings))]
+    [Range(0f, 1f), NumberStep(0.1, 0.01)]
+    public IExpressionProperty<float> AlphaCutoff { get; } = Property.CreateAnimatable(0f);
+
+    /// <summary>
+    /// Gets whether both sides of a surface are drawn.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.PBRMaterial_DoubleSided), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<bool> DoubleSided { get; } = Property.CreateAnimatable(false);
+
     public partial class Resource
     {
         // The order of the fallback textures EnsurePipeline builds.
@@ -105,12 +118,28 @@ public sealed partial class PBRMaterial : Material3D
         private const int FlatNormalFallback = 1;
         private const int BlackFallback = 2;
 
-        private readonly MaterialPipelineState _pipelineState = new();
+        // Each combination has its own pipeline; only a cut-out pays for a shader that discards.
+        private const int DoubleSidedVariantBit = 1;
+        private const int CutoutVariantBit = 2;
 
-        protected internal override IPipeline3D? Pipeline => _pipelineState.Pipeline;
+        private readonly MaterialPipelineState[] _pipelineStates = [new(), new(), new(), new()];
+        private IRenderPass3D? _pipelineRenderPass;
+
+        protected internal override IPipeline3D? Pipeline => _pipelineStates[CurrentVariant].Pipeline;
 
         // Test seam: only the draw-binding reuse tests read this.
-        internal MaterialDrawBindingPool? DrawBindings => _pipelineState.DrawBindings;
+        internal MaterialDrawBindingPool? DrawBindings => _pipelineStates[CurrentVariant].DrawBindings;
+
+        private int CurrentVariant
+            => (IsDoubleSided ? DoubleSidedVariantBit : 0) | (AlphaCutoff > 0f ? CutoutVariantBit : 0);
+
+        protected internal override bool IsDoubleSided => DoubleSided;
+
+        protected internal override bool IsInvisible => AlphaCutoff > 0f && Albedo.A / 255f < AlphaCutoff;
+
+        internal override AlphaCutout? Cutout => AlphaCutoff > 0f && AlbedoMap is { } map
+            ? new AlphaCutout(map, Albedo.A / 255f, AlphaCutoff, Repeats: true)
+            : null;
 
         protected internal override IEnumerable<TextureSource.Resource> EnumerateTextureSources()
         {
@@ -128,19 +157,34 @@ public sealed partial class PBRMaterial : Material3D
 
         public override void EnsurePipeline(RenderContext3D context)
         {
-            if (IsPipelineInitialized && _pipelineState.IsBuiltFor(context.RenderPass))
+            int variant = CurrentVariant;
+            MaterialPipelineState state = _pipelineStates[variant];
+            if (IsPipelineInitialized && state.IsBuiltFor(context.RenderPass))
                 return;
 
-            PostDispose(true);
-            IsPipelineInitialized = false;
+            if (!ReferenceEquals(_pipelineRenderPass, context.RenderPass))
+            {
+                PostDispose(true);
+                IsPipelineInitialized = false;
+                _pipelineRenderPass = context.RenderPass;
+            }
+            else
+            {
+                // A build that failed halfway leaves resources behind.
+                state.Dispose();
+            }
+
+            PipelineOptions options = PipelineOptions.Default;
+            if ((variant & DoubleSidedVariantBit) != 0)
+                options.CullMode = CullMode.None;
 
             // UBO + 5 texture samplers: albedoMap, normalMap, metallicRoughnessMap, emissiveMap, aoMap
-            _pipelineState.Build<PBRMaterialUBO>(
+            state.Build<PBRMaterialUBO>(
                 context,
                 VertexShaderSource,
-                FragmentShaderSource,
+                FragmentShaderSource(variant),
                 textureCount: 5,
-                options: null,
+                options,
                 [
                     [255, 255, 255, 255],
                     // BGRA (255,128,128) is RGB (128,128,255): the flat tangent-space normal pointing up.
@@ -153,16 +197,22 @@ public sealed partial class PBRMaterial : Material3D
 
         public override void Bind(RenderContext3D context, Object3D.Resource obj, Matrix4x4 worldMatrix)
         {
-            if (!_pipelineState.IsBuilt)
+            int variant = CurrentVariant;
+            MaterialPipelineState state = _pipelineStates[variant];
+            if (!state.IsBuilt)
                 return;
 
             var renderPass = context.RenderPass;
             var graphicsContext = context.GraphicsContext;
+            bool cutout = (variant & CutoutVariantBit) != 0;
 
             // Determine which textures are available. Normal, metallic-roughness and AO maps hold raw values, not colors.
             int textureFlags = 0;
-            ITexture2D? albedoTex = MaterialGpuResources.ResolveOpaqueColorMap(
-                context, AlbedoMap, out bool albedoFromPart, out bool straight);
+            bool straight = false;
+            bool albedoFromPart;
+            ITexture2D? albedoTex = cutout
+                ? MaterialGpuResources.ResolveColorMap(context, AlbedoMap, out albedoFromPart)
+                : MaterialGpuResources.ResolveOpaqueColorMap(context, AlbedoMap, out albedoFromPart, out straight);
             ITexture2D? normalTex = NormalMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
             ITexture2D? metallicRoughnessTex = MetallicRoughnessMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
             ITexture2D? emissiveTex = EmissiveMap?.GetTexture(graphicsContext, context.SurfaceDensity);
@@ -178,13 +228,13 @@ public sealed partial class PBRMaterial : Material3D
             if (straight) textureFlags |= 256;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
-            MaterialDrawBindings bindings = _pipelineState.DrawBindings.Acquire();
+            MaterialDrawBindings bindings = state.DrawBindings.Acquire();
 
-            _pipelineState.UpdateColorMap(graphicsContext, bindings, 1, albedoTex, albedoFromPart);
-            _pipelineState.UpdateTexture(bindings, 2, normalTex, FlatNormalFallback);
-            _pipelineState.UpdateTexture(bindings, 3, metallicRoughnessTex, WhiteFallback);
-            _pipelineState.UpdateTexture(bindings, 4, emissiveTex, BlackFallback);
-            _pipelineState.UpdateTexture(bindings, 5, aoTex, WhiteFallback);
+            state.UpdateColorMap(graphicsContext, bindings, 1, albedoTex, albedoFromPart);
+            state.UpdateTexture(bindings, 2, normalTex, FlatNormalFallback);
+            state.UpdateTexture(bindings, 3, metallicRoughnessTex, WhiteFallback);
+            state.UpdateTexture(bindings, 4, emissiveTex, BlackFallback);
+            state.UpdateTexture(bindings, 5, aoTex, WhiteFallback);
 
             var ubo = new PBRMaterialUBO
             {
@@ -197,16 +247,19 @@ public sealed partial class PBRMaterial : Material3D
                 Roughness = Roughness,
                 AmbientOcclusion = AmbientOcclusion,
                 NormalMapStrength = NormalMapStrength,
-                TextureFlags = textureFlags | (obj.ReceiveShadows ? 0 : 32)
+                TextureFlags = textureFlags | (obj.ReceiveShadows ? 0 : 32),
+                Cutout = new Vector4(AlphaCutoff, renderPass.SampleCount, 0f, 0f),
             };
 
-            _pipelineState.DrawBindings.UploadAndBind(bindings, in ubo, renderPass, _pipelineState.Pipeline);
+            state.DrawBindings.UploadAndBind(bindings, in ubo, renderPass, state.Pipeline);
         }
 
         partial void PostDispose(bool disposing)
         {
             IsPipelineInitialized = false;
-            _pipelineState.Dispose();
+            _pipelineRenderPass = null;
+            foreach (MaterialPipelineState state in _pipelineStates)
+                state.Dispose();
         }
 
         /// <summary>
@@ -228,6 +281,8 @@ public sealed partial class PBRMaterial : Material3D
             // 64=the albedo map is the part's, whose alpha is coverage, 128=and is always read where the part covers
             // the pixel
             public int TextureFlags;
+            // x: the alpha a pixel needs to be kept, y: the samples per pixel of the render pass.
+            public Vector4 Cutout;
         }
 
         // Both stages bind this block at descriptor binding 0, so they must declare the same fields in
@@ -244,6 +299,7 @@ public sealed partial class PBRMaterial : Material3D
                 float ambientOcclusion;
                 float normalMapStrength;
                 int textureFlags;
+                vec4 cutout;
             } material;
             """;
 
@@ -292,8 +348,10 @@ public sealed partial class PBRMaterial : Material3D
         /// Fragment shader for G-Buffer output with texture support.
         /// Outputs: Position, Normal+Metallic, Albedo+Roughness, Emission+AO
         /// </summary>
-        private static string FragmentShaderSource => $$"""
+        private static string FragmentShaderSource(int variant) => $$"""
             #version 450
+            #define DOUBLE_SIDED {{((variant & DoubleSidedVariantBit) != 0 ? 1 : 0)}}
+            #define CUTOUT {{((variant & CutoutVariantBit) != 0 ? 1 : 0)}}
 
             layout(location = 0) in vec3 fragWorldPos;
             layout(location = 1) in vec3 fragNormal;
@@ -329,7 +387,11 @@ public sealed partial class PBRMaterial : Material3D
                 if ((material.textureFlags & 1) != 0) {
                     finalAlbedo *= (material.textureFlags & 64) != 0
                         ? partColorMap(albedoMap, fragTexCoord, fragCoveredTexCoord, (material.textureFlags & 128) != 0)
+            #if CUTOUT
+                        : texture(albedoMap, fragTexCoord);
+            #else
                         : opaqueColorMap(albedoMap, fragTexCoord, (material.textureFlags & 256) != 0);
+            #endif
                 }
 
                 float finalMetallic = material.metallic;
@@ -357,6 +419,28 @@ public sealed partial class PBRMaterial : Material3D
                     normalSample.xy *= material.normalMapStrength;
                     N = normalize(fragTBN * normalSample);
                 }
+
+            #if DOUBLE_SIDED
+                // A mirroring transform reverses the winding but not the normals.
+                if (gl_FrontFacing == (determinant(mat3(material.model)) < 0.0)) {
+                    N = -N;
+                }
+            #endif
+
+            #if CUTOUT
+                // After the texture reads: their derivatives are undefined once a neighbor is discarded.
+                // UnlitMaterial cuts out the same way and explains the steps.
+                float cutoff = material.cutout.x;
+                int samples = int(material.cutout.y);
+                float share = clamp((finalAlbedo.a - cutoff) / max(fwidth(finalAlbedo.a), 1e-4) + 1.0, 0.0, 1.0);
+                int kept = samples > 1 ? int(share * float(samples) + 0.5) : (finalAlbedo.a < cutoff ? 0 : 1);
+                if (kept == 0 || (finalAlbedo.a < cutoff && finalAlbedo.a < 1.0 / 255.0)) {
+                    discard;
+                }
+
+                gl_SampleMask[0] = kept >= samples ? -1 : (1 << kept) - 1;
+                finalAlbedo.rgb /= max(finalAlbedo.a, 1.0 / 255.0);
+            #endif
 
                 // Output world position with valid flag
                 outPosition = vec4(fragWorldPos, (material.textureFlags & 32) == 0 ? 1.0 : 2.0);

@@ -134,6 +134,10 @@ public sealed record Material3DSummary(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     double? Roughness,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    double? AlphaCutoff,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    bool? DoubleSided,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     double? Opacity,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     double? IndexOfRefraction,
@@ -1168,6 +1172,8 @@ internal static class Scene3DInspector
         string? baseColor = null;
         double? metallic = null;
         double? roughness = null;
+        double? alphaCutoff = null;
+        bool? doubleSided = null;
         double? opacity = null;
         double? ior = null;
         var maps = new List<string>();
@@ -1178,6 +1184,8 @@ internal static class Scene3DInspector
                 baseColor = pbr.Albedo.ToString();
                 metallic = pbr.Metallic;
                 roughness = pbr.Roughness;
+                alphaCutoff = pbr.AlphaCutoff;
+                doubleSided = pbr.DoubleSided;
                 if (pbr.AlbedoMap is not null) maps.Add(nameof(PBRMaterial.AlbedoMap));
                 if (pbr.NormalMap is not null) maps.Add(nameof(PBRMaterial.NormalMap));
                 if (pbr.MetallicRoughnessMap is not null) maps.Add(nameof(PBRMaterial.MetallicRoughnessMap));
@@ -1211,6 +1219,8 @@ internal static class Scene3DInspector
             baseColor,
             metallic,
             roughness,
+            alphaCutoff,
+            doubleSided,
             opacity,
             ior,
             maps,
