@@ -1145,4 +1145,52 @@ public sealed class Scene3DToolsTests
             Assert.That(measureResult.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
         });
     }
+    [Test]
+    public void ReadScene3D_reports_nested_model_parts_as_model_generated()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-nested-model");
+        string directory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
+        float[] vertices = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+        byte[] buffer = vertices.SelectMany(BitConverter.GetBytes).ToArray();
+        string modelPath = Path.Combine(directory, "nested.gltf");
+        File.WriteAllText(modelPath, """
+            {"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"Parent","translation":[1,0,0],"children":[1]},{"name":"Child","mesh":0,"translation":[0,2,0]}],"meshes":[{"name":"Part","primitives":[{"attributes":{"POSITION":0},"mode":4}]}],"buffers":[{"uri":"data:application/octet-stream;base64,__BUFFER__","byteLength":36}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36,"target":34962}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}]}
+            """.Replace("__BUFFER__", Convert.ToBase64String(buffer)));
+        var modelSource = new ModelSource();
+        modelSource.ReadFrom(new Uri(modelPath));
+        var model = new Model3D
+        {
+            Name = { Value = "Nested model" },
+            Source = { Value = modelSource },
+            Scale = { Value = Vector3.One },
+        };
+        model.SourceChanged();
+        var scene3D = new Scene3D
+        {
+            Objects = { model },
+            Lights = { new DirectionalLight3D() },
+        };
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 5 } };
+        element.AddObject(scene3D);
+        scene.Children.Add(element);
+
+        using var session = new AgentToolkitTestSession(scene);
+        AgentSessionManager sessions = TestSessions.CreateManager(session);
+        var tools = new Scene3DTools(sessions);
+
+        Object3DNodeSummary modelNode = tools.ReadScene3D().Value!.Scenes.Single().Objects.Single();
+        Object3DNodeSummary groupNode = modelNode.Children.Single();
+        Object3DNodeSummary partNode = groupNode.Children.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(groupNode.Type, Is.EqualTo(typeof(Group3D).FullName));
+            Assert.That(groupNode.SourceKind, Is.EqualTo("model-generated"));
+            Assert.That(partNode.Type, Is.EqualTo(typeof(MeshObject3D).FullName));
+            Assert.That(partNode.SourceKind, Is.EqualTo("model-generated"));
+            Assert.That(partNode.ModelMeshIndex, Is.EqualTo(0));
+            Assert.That(partNode.Position.Y, Is.EqualTo(-2));
+            Assert.That(partNode.WorldPosition.Y, Is.EqualTo(-2));
+        });
+    }
+
 }

@@ -943,6 +943,7 @@ internal static class Scene3DInspector
         {
             Object3D? childOriginal = childResource.GetOriginal();
             string childSourceKind = childOriginal is MeshObject3D { Mesh.Value: ModelMesh { SourceMeshIndex: >= 0 } }
+                || (childOriginal is Group3D && (sourceKind == "model-generated" || original is Model3D))
                 ? "model-generated"
                 : "child";
             Element? childElement = FindOwningElement(childOriginal) ?? sourceElement;

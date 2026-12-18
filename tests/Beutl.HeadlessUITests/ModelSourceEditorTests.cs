@@ -7,6 +7,7 @@ using Beutl.Editor;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Observers;
+using Beutl.Graphics3D;
 using Beutl.Graphics3D.Models;
 using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
@@ -49,6 +50,62 @@ public class ModelSourceEditorTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+
+    [AvaloniaTest]
+    public async Task Initial_nested_source_selection_can_be_undone_and_redone_with_same_objects_and_ids()
+    {
+        string directory = Directory.CreateTempSubdirectory("model-editor-nested-").FullName;
+        try
+        {
+            float[] vertices = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+            File.WriteAllBytes(Path.Combine(directory, "buffer.bin"),
+                vertices.SelectMany(BitConverter.GetBytes).ToArray());
+            string path = Path.Combine(directory, "nested.gltf");
+            File.WriteAllText(path, """
+                {"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"Parent","translation":[1,0,0],"children":[1]},{"name":"Child","mesh":0,"translation":[0,2,0]}],"meshes":[{"name":"Part","primitives":[{"attributes":{"POSITION":0},"mode":4}]}],"buffers":[{"uri":"buffer.bin","byteLength":36}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36,"target":34962}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}]}
+                """);
+            var model = new Model3D();
+            var sequence = new OperationSequenceGenerator();
+            using var history = new HistoryManager(sequence);
+            using var observer = new CoreObjectOperationObserver(null, model, sequence);
+            using var subscription = history.Subscribe(observer);
+            using var vm = new ModelSourceEditorViewModel(new EnginePropertyAdapter<ModelSource?>(model.Source, model));
+            vm.Accept(ServiceVisitor.For(history));
+            var view = new ModelSourceEditor { DataContext = vm };
+            var editor = view.FindControl<StorageFileEditor>("FileEditor")!;
+            editor.Value = new FileInfo(path);
+
+            editor.RaiseEvent(new PropertyEditorValueChangedEventArgs<FileInfo?>(editor.Value, null, PropertyEditor.ValueConfirmedEvent));
+            await view.LoadingTask;
+
+            var parent = model.Children.Single();
+            Assert.That(parent, Is.TypeOf<Group3D>());
+            Assert.That(parent.Name.Value, Is.EqualTo("Parent"));
+            var child = ((Group3D)parent).Children.Single();
+            Assert.That(child, Is.TypeOf<MeshObject3D>());
+            Assert.That(child.Name.Value, Is.EqualTo("Child"));
+            var groupId = parent.Id.Value;
+            var childId = child.Id.Value;
+            var meshId = ((ModelMesh)((MeshObject3D)child).Mesh.Value!).Id.Value;
+            Assert.That(history.UndoCount, Is.EqualTo(1));
+
+            Assert.That(history.Undo(), Is.True);
+            Assert.That(model.Source.Value, Is.Null);
+            Assert.That(model.Children, Is.Empty);
+
+            Assert.That(history.Redo(), Is.True);
+            var restoredParent = model.Children.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(restoredParent, Is.SameAs(parent));
+                Assert.That(restoredParent.Id.Value, Is.EqualTo(groupId));
+                Assert.That(((Group3D)restoredParent).Children.Single(), Is.SameAs(child));
+                Assert.That(child.Id.Value, Is.EqualTo(childId));
+                Assert.That(((ModelMesh)((MeshObject3D)child).Mesh.Value!).Id.Value, Is.EqualTo(meshId));
+            });
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
     [AvaloniaTest]
     public async Task Invalid_model_keeps_the_previous_source_and_shows_a_recoverable_error()
     {

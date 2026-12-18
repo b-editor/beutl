@@ -15,6 +15,7 @@ public sealed partial class ModelMesh : Mesh
 {
     internal Guid SourceChildId { get; set; }
     internal int SourceMeshIndex { get; set; } = -1;
+    internal bool IsLocal { get; set; }
 
     public override void Serialize(ICoreSerializationContext context)
     {
@@ -24,6 +25,8 @@ public sealed partial class ModelMesh : Mesh
             context.SetValue(nameof(SourceChildId), SourceChildId);
             context.SetValue(nameof(SourceMeshIndex), SourceMeshIndex);
         }
+        if (IsLocal)
+            context.SetValue(nameof(IsLocal), IsLocal);
     }
 
     public override void Deserialize(ICoreSerializationContext context)
@@ -31,6 +34,7 @@ public sealed partial class ModelMesh : Mesh
         base.Deserialize(context);
         SourceChildId = context.GetValue<Guid>(nameof(SourceChildId));
         SourceMeshIndex = context.GetValue<Optional<int>>(nameof(SourceMeshIndex)).GetValueOrDefault(-1);
+        IsLocal = context.GetValue<Optional<bool>>(nameof(IsLocal)).GetValueOrDefault(false);
     }
 
     public ModelMesh()
