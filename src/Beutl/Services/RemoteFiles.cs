@@ -25,6 +25,7 @@ internal sealed class RemoteFiles : IDisposable
     private const long MaxFileSize = 64L * 1024 * 1024;
     private const long MaxReceivedBytes = 512L * 1024 * 1024;
     private const int MaxReceivedFolders = 256;
+    private static readonly TimeSpan MinReceivedAge = TimeSpan.FromHours(1);
     private const int MaxPendingTransfers = 16;
     private const long MaxPendingUploadBytes = 256L * 1024 * 1024;
     private readonly BeutlApiApplication _api;
@@ -33,6 +34,7 @@ internal sealed class RemoteFiles : IDisposable
     private readonly Func<RemoteSession, AuthenticatedUser?> _approvedUserOf;
     private readonly object _gate = new();
     private readonly object _deletesGate = new();
+    private readonly SemaphoreSlim _finishGate = new(1, 1);
     private readonly Dictionary<string, Transfer> _transfers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AuthenticatedUser?> _pendingDeletes = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _cleanupStop = new();
@@ -48,6 +50,27 @@ internal sealed class RemoteFiles : IDisposable
         _directory = directory;
         _offers = offers;
         _approvedUserOf = approvedUserOf ?? (_ => api.AuthenticatedUser.Value);
+        DeleteStaleUploads();
+    }
+
+    private void DeleteStaleUploads()
+    {
+        if (!Directory.Exists(_directory)) return;
+        try
+        {
+            foreach (string path in Directory.EnumerateFiles(_directory, ".upload-*"))
+            {
+                try { File.Delete(path); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // A stale temporary upload is retried on the next startup.
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Startup cleanup is best effort.
+        }
     }
 
     public void Register(RemoteMethods methods)
@@ -162,6 +185,20 @@ internal sealed class RemoteFiles : IDisposable
     {
         ValidateSha256(parameters.Sha256);
         RequireApproved(expectedUser);
+        await _finishGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await FinishUploadCoreAsync(session, parameters, expectedUser, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _finishGate.Release();
+        }
+    }
+
+    private async Task<RemoteFileReceived> FinishUploadCoreAsync(RemoteSession session, RemoteFileFinishParams parameters,
+        AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
+    {
         Transfer transfer = GetTransfer(session, parameters.TransferId, isUpload: true);
         lock (_gate)
         {
@@ -445,6 +482,11 @@ internal sealed class RemoteFiles : IDisposable
             }, CancellationToken.None, expectedUser).ConfigureAwait(false);
             return result.Value;
         }
+        catch (OperationCanceledException)
+        {
+            // An HTTP timeout is transient; retain the URL in the retry queue.
+            return false;
+        }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
             // Keep failed cleanup for a later retry; an abandoned object also expires by lifecycle rule.
@@ -480,24 +522,7 @@ internal sealed class RemoteFiles : IDisposable
                     }
                     batch = [.. _pendingDeletes];
                 }
-                bool failed = false;
-                foreach ((string url, AuthenticatedUser? expectedUser) in batch)
-                {
-                    bool deleted = await DeleteWebFileAsync(url, expectedUser).ConfigureAwait(false);
-                    if (deleted)
-                    {
-                        lock (_deletesGate)
-                        {
-                            if (_pendingDeletes.TryGetValue(url, out AuthenticatedUser? current)
-                                && ReferenceEquals(current, expectedUser))
-                                _pendingDeletes.Remove(url);
-                        }
-                    }
-                    else
-                    {
-                        failed = true;
-                    }
-                }
+                bool failed = await RunDeleteBatchAsync(batch).ConfigureAwait(false);
                 if (!failed)
                     continue;
                 await Task.Delay(TimeSpan.FromSeconds(30), _cleanupStop.Token).ConfigureAwait(false);
@@ -526,13 +551,52 @@ internal sealed class RemoteFiles : IDisposable
         }
     }
 
+    private async Task<bool> RunDeleteBatchAsync(KeyValuePair<string, AuthenticatedUser?>[] batch)
+    {
+        Task<bool>[] tasks = batch.Select(async item =>
+        {
+            bool deleted = await DeleteWebFileAsync(item.Key, item.Value).ConfigureAwait(false);
+            if (deleted)
+            {
+                lock (_deletesGate)
+                {
+                    if (_pendingDeletes.TryGetValue(item.Key, out AuthenticatedUser? current)
+                        && ReferenceEquals(current, item.Value))
+                        _pendingDeletes.Remove(item.Key);
+                }
+            }
+            return !deleted;
+        }).ToArray();
+        return (await Task.WhenAll(tasks).ConfigureAwait(false)).Any(failed => failed);
+    }
+
+    private Task<bool> AttemptPendingDeletesAsync()
+    {
+        KeyValuePair<string, AuthenticatedUser?>[] batch;
+        lock (_deletesGate)
+            batch = [.. _pendingDeletes];
+        return batch.Length == 0 ? Task.FromResult(false) : RunDeleteBatchAsync(batch);
+    }
+
     private string SaveReceived(Transfer transfer, byte[] bytes)
     {
         string root = Path.Combine(_directory, "received");
         string folder = Path.Combine(root, transfer.Id);
         Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, transfer.Name);
-        File.WriteAllBytes(path, bytes);
+        try
+        {
+            File.WriteAllBytes(path, bytes);
+        }
+        catch
+        {
+            try { Directory.Delete(folder, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The failed upload folder is removed by the next prune.
+            }
+            throw;
+        }
         PruneReceived(root, transfer.Id);
         return path;
     }
@@ -551,6 +615,7 @@ internal sealed class RemoteFiles : IDisposable
             {
                 if (folder.Name == keepTransferId) continue;
                 if (total <= MaxReceivedBytes && count <= MaxReceivedFolders) break;
+                if (DateTime.UtcNow - folder.LastWriteTimeUtc < MinReceivedAge) continue;
                 long size = DirectorySize(folder);
                 try
                 {
@@ -663,7 +728,9 @@ internal sealed class RemoteFiles : IDisposable
         }
         try
         {
-            _deleteTask.Wait(TimeSpan.FromSeconds(5));
+            Task drain = AttemptPendingDeletesAsync();
+            Task.WhenAny(Task.WhenAll(_deleteTask, drain), Task.Delay(TimeSpan.FromSeconds(5)))
+                .GetAwaiter().GetResult();
         }
         catch (AggregateException)
         {
