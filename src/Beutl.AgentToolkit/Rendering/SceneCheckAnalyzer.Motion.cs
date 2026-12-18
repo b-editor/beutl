@@ -62,6 +62,7 @@ public sealed partial class SceneCheckAnalyzer
         typeof(StrokeEffect),
         typeof(TextOnPathEffect),
         typeof(Threshold),
+        typeof(ToneMapping),
         typeof(TransformEffect),
         typeof(Vignette),
         typeof(WaveRefraction)

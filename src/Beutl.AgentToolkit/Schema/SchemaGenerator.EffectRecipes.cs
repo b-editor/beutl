@@ -572,6 +572,10 @@ public sealed partial class SchemaGenerator
                 gamma.Amount.Value = 92;
                 gamma.Strength.Value = 65;
                 break;
+            case ToneMapping toneMapping:
+                toneMapping.Operator.Value = ToneMappingOperator.Aces;
+                toneMapping.Exposure.Value = 1f;
+                break;
             case ColorGrading colorGrading:
                 colorGrading.Temperature.Value = -8;
                 colorGrading.Tint.Value = 5;

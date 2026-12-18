@@ -200,6 +200,7 @@ public sealed partial class SchemaGenerator
             [typeof(OpacityEffect)] = Metadata(["color", "opacity", "fade"], ["Multiplies alpha. To fade parts in or out one after another, put it inside DelayAnimationEffect and keyframe Opacity (for example 0 to 100); a constant Opacity dims every part at once."]),
             [typeof(Sharpen)] = Metadata(["detail", "clarity", "edge"], []),
             [typeof(Gamma)] = Metadata(["color", "grade"], []),
+            [typeof(ToneMapping)] = Metadata(["color", "grade", "hdr"], []),
             [typeof(ColorGrading)] = Metadata(["color", "grade", "cinematic"], []),
             [typeof(Curves)] = Metadata(["color", "grade", "cinematic"], []),
             [typeof(FilmGrain)] = Metadata(["grain", "noise", "film", "texture"], []),

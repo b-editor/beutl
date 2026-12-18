@@ -653,6 +653,12 @@
   <data name="Gamma" xml:space="preserve">
     <value>Gamma</value>
   </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>Ánh xạ tông</value>
+  </data>
+  <data name="ToneMapping_Operator" xml:space="preserve">
+    <value>Toán tử</value>
+  </data>
   <data name="GeometryShape" xml:space="preserve">
     <value>Hình học</value>
   </data>
@@ -2740,6 +2746,9 @@
   </data>
   <data name="Gamma_LibraryDescription" xml:space="preserve">
     <value>Làm sáng hoặc tối vùng trung tính để cân chỉnh tông (gamma correction, midtones).</value>
+  </data>
+  <data name="ToneMapping_LibraryDescription" xml:space="preserve">
+    <value>Nén các vùng sáng vượt quá mức trắng bằng một đường cong điện ảnh để ánh sáng mạnh vẫn giữ được chi tiết (ánh xạ tông, HDR, làm mềm vùng sáng).</value>
   </data>
   <data name="ColorGrading_LibraryDescription" xml:space="preserve">
     <value>Chỉnh màu sắc và tông tổng thể của ảnh (color correction, white balance, grading).</value>

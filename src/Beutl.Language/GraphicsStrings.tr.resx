@@ -653,6 +653,12 @@
   <data name="Gamma" xml:space="preserve">
     <value>Gama</value>
   </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>Ton eşleme</value>
+  </data>
+  <data name="ToneMapping_Operator" xml:space="preserve">
+    <value>Operatör</value>
+  </data>
   <data name="GeometryShape" xml:space="preserve">
     <value>Geometri</value>
   </data>
@@ -2740,6 +2746,9 @@
   </data>
   <data name="Gamma_LibraryDescription" xml:space="preserve">
     <value>Ton dengesini ayarlamak için orta tonları açar veya koyulaştırır (gama düzeltmesi, orta tonlar / gamma correction, midtones).</value>
+  </data>
+  <data name="ToneMapping_LibraryDescription" xml:space="preserve">
+    <value>Beyazın üzerindeki parlak alanları filmik bir eğriyle sıkıştırarak güçlü ışığın ayrıntılarını korur (ton eşleme, HDR, parlak alan yumuşatma).</value>
   </data>
   <data name="ColorGrading_LibraryDescription" xml:space="preserve">
     <value>Görüntünün genel renklerini ve tonlarını ayarlar (renk düzeltme, beyaz dengesi, derecelendirme / color correction, white balance, grading).</value>

@@ -638,6 +638,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics.Effects:Threshold
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Smoothness, Strength, Value
+[Beutl.Engine]Beutl.Graphics.Effects:ToneMapping
+  sealed
+  keys: Animations, Exposure, Expressions, Id, IsEnabled, Name, Operator
 [Beutl.Engine]Beutl.Graphics.Effects:TransformEffect
   sealed
   keys: Animations, ApplyToTarget, BitmapInterpolationMode, Expressions, Id, IsEnabled, Name, Transform, TransformOrigin
@@ -2131,6 +2134,11 @@ Beutl.Utilities
   Characters = 0
   Words = 1
   Lines = 2
+[Beutl.Engine]Beutl.Graphics.Effects:ToneMappingOperator
+  numbers
+  Reinhard = 0
+  Aces = 1
+  Hable = 2
 [Beutl.Engine]Beutl.Graphics.Particles:EmitterShape
   numbers
   Point = 0

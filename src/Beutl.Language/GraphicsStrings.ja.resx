@@ -649,6 +649,12 @@
   <data name="Gamma" xml:space="preserve">
     <value>ガンマ</value>
   </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>トーンマッピング</value>
+  </data>
+  <data name="ToneMapping_Operator" xml:space="preserve">
+    <value>オペレーター</value>
+  </data>
   <data name="GeometryShape" xml:space="preserve">
     <value>ジオメトリー</value>
   </data>
@@ -2736,6 +2742,9 @@
   </data>
   <data name="Gamma_LibraryDescription" xml:space="preserve">
     <value>中間調の明るさを変えて階調を調整します（ガンマ補正、中間調 / gamma correction, midtones）。</value>
+  </data>
+  <data name="ToneMapping_LibraryDescription" xml:space="preserve">
+    <value>白を超えるハイライトをフィルム調のカーブで圧縮し、強い光のディテールを保ちます（トーンマッピング、HDR、ハイライトのロールオフ）。</value>
   </data>
   <data name="ColorGrading_LibraryDescription" xml:space="preserve">
     <value>画像全体の色や階調を調整します（色調補正、ホワイトバランス、カラーグレーディング / color correction, white balance, grading）。</value>

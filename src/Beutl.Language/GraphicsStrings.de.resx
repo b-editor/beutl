@@ -653,6 +653,12 @@
   <data name="Gamma" xml:space="preserve">
     <value>Gamma</value>
   </data>
+  <data name="ToneMapping" xml:space="preserve">
+    <value>Tone Mapping</value>
+  </data>
+  <data name="ToneMapping_Operator" xml:space="preserve">
+    <value>Operator</value>
+  </data>
   <data name="GeometryShape" xml:space="preserve">
     <value>Geometrie</value>
   </data>
@@ -2740,6 +2746,9 @@
   </data>
   <data name="Gamma_LibraryDescription" xml:space="preserve">
     <value>Hellt Mitteltöne auf oder dunkelt sie ab, um die Tonwertbalance anzupassen (Gammakorrektur, Mitteltöne / gamma correction, midtones).</value>
+  </data>
+  <data name="ToneMapping_LibraryDescription" xml:space="preserve">
+    <value>Komprimiert Lichter über Weiß mit einer filmischen Kurve, sodass helles Licht Details behält (Tone Mapping, HDR, Glanzlichtabrollung).</value>
   </data>
   <data name="ColorGrading_LibraryDescription" xml:space="preserve">
     <value>Passt die Gesamtfarben und Töne des Bildes an (Farbkorrektur, Weißabgleich, Grading / color correction, white balance, grading).</value>
