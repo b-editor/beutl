@@ -26,6 +26,14 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
 
     public IReadOnlyList<string> Warnings { get; private set; } = [];
 
+    public string? VideoCodecName { get; private set; }
+
+    public string? PixelFormatName { get; private set; }
+
+    public string? AudioCodecName { get; private set; }
+
+    public int? AudioBitrate { get; private set; }
+
     // Test seam: creates the worker an encode runs in.
     internal Func<FFmpegWorkerProcess> WorkerFactory { get; init; } = FFmpegWorkerProcess.CreateForEncoding;
 
@@ -89,6 +97,10 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         IFrameProvider frameProvider, ISampleProvider? sampleProvider, CancellationToken cancellationToken)
     {
         Warnings = [];
+        VideoCodecName = null;
+        PixelFormatName = null;
+        AudioCodecName = null;
+        AudioBitrate = null;
         // エンコード設定をシリアライズ
         EncodeStartRequest startRequest = CreateStartRequest(frameProvider, sampleProvider);
         // Name the shared buffers here instead of learning the names from the acknowledgement, so that they can be
@@ -451,6 +463,10 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         }
 
         Warnings = complete?.Warnings ?? [];
+        VideoCodecName = complete?.VideoCodecName;
+        PixelFormatName = complete?.PixelFormatName;
+        AudioCodecName = complete?.AudioCodecName;
+        AudioBitrate = complete?.AudioBitrate;
     }
 
     private async ValueTask NotifyWorkerCanceledAsync(IpcConnection connection)

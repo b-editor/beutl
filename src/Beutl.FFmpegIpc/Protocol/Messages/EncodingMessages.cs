@@ -29,12 +29,15 @@ public sealed class EncodeStartRequest
     public int VideoBitrate { get; set; }
     public int KeyframeRate { get; set; }
     public int PixelFormat { get; set; } // AVPixelFormat as int
+    public string? PixelFormatName { get; set; }
     public string VideoCodecName { get; set; } = "Default";
     public FFColorPrimaries ColorPrimaries { get; set; }
     public FFColorTransfer ColorTrc { get; set; }
     public FFColorSpace ColorSpace { get; set; }
     public FFColorRange ColorRange { get; set; }
     public Dictionary<string, string> VideoOptions { get; set; } = [];
+    public Dictionary<string, string> ContainerOptions { get; set; } = [];
+    public bool RejectUnknownOptions { get; set; }
 
     // Audio settings
     public int AudioSampleRate { get; set; }
@@ -124,6 +127,10 @@ public sealed class EncodeCompleteMessage
     public bool Success { get; set; }
     public string? Error { get; set; }
     public IReadOnlyList<string> Warnings { get; set; } = [];
+    public string? VideoCodecName { get; set; }
+    public string? PixelFormatName { get; set; }
+    public string? AudioCodecName { get; set; }
+    public int? AudioBitrate { get; set; }
 
     // FFmpeg AVERROR code, if available.
     public int? FFmpegErrorCode { get; set; }

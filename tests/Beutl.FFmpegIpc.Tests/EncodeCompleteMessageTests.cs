@@ -30,6 +30,41 @@ public class EncodeCompleteMessageTests
         Assert.That(proxy.Warnings, Is.Empty);
     }
 
+    [Test]
+    public async Task EncodeComplete_CarriesTheResolvedEncoderSettingsToTheProxy()
+    {
+        FFmpegEncodingControllerProxy proxy = await CompleteAsync(new EncodeCompleteMessage
+        {
+            Success = true,
+            VideoCodecName = "libx264",
+            PixelFormatName = "yuv420p",
+            AudioCodecName = "aac",
+            AudioBitrate = 192000,
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(proxy.VideoCodecName, Is.EqualTo("libx264"));
+            Assert.That(proxy.PixelFormatName, Is.EqualTo("yuv420p"));
+            Assert.That(proxy.AudioCodecName, Is.EqualTo("aac"));
+            Assert.That(proxy.AudioBitrate, Is.EqualTo(192000));
+        });
+    }
+
+    [Test]
+    public async Task EncodeComplete_WithoutResolvedCodecsLeavesTheProxyWithNone()
+    {
+        FFmpegEncodingControllerProxy proxy = await CompleteAsync(new EncodeCompleteMessage { Success = true });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(proxy.VideoCodecName, Is.Null);
+            Assert.That(proxy.PixelFormatName, Is.Null);
+            Assert.That(proxy.AudioCodecName, Is.Null);
+            Assert.That(proxy.AudioBitrate, Is.Null);
+        });
+    }
+
     private static async Task<FFmpegEncodingControllerProxy> CompleteAsync(EncodeCompleteMessage complete)
     {
         var proxy = new FFmpegEncodingControllerProxy("test.mp4", new FFmpegEncodingSettings());
