@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -54,6 +54,15 @@ public static class RemoteProtocolSchema
         typeof(RemoteHostedRepository),
         typeof(RemoteHostedRepositories),
         typeof(RemoteHostedRepositoryOpenParams),
+        typeof(RemoteFileUploadParams),
+        typeof(RemoteFileTransferMode),
+        typeof(RemoteFileDownloadParams),
+        typeof(RemoteFileTransfer),
+        typeof(RemoteFileChunkParams),
+        typeof(RemoteFileFinishParams),
+        typeof(RemoteFileReceived),
+        typeof(RemoteFileDownloadChunkParams),
+        typeof(RemoteFileDownloadChunk),
         typeof(RemoteTimelineEntry),
         typeof(RemoteThreadListParams),
         typeof(RemoteThreadList),

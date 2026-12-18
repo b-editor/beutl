@@ -33,13 +33,19 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private readonly IRemoteProjectSources? _projectSources;
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects)
-        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"), projects)
+        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"), projects, null)
+    {
+    }
+
+    public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects,
+        IRemoteFileOfferSource? files)
+        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"), projects, files)
     {
     }
 
     // Takes ownership of projects, which serves the project list to phones; without it phones get no methods.
     internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory,
-        IRemoteProjectSources? projects = null)
+        IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null)
     {
         _api = api;
         _notifications = notifications;
@@ -165,6 +171,12 @@ internal sealed class RemoteControlService : IAsyncDisposable
         Host.ApprovalRequested += OnApprovalRequested;
         Store.Changed += (_, _) => Update();
         _userSubscription = _api.AuthenticatedUser.Subscribe(_ => Update());
+        IRemoteFileOfferSource? offerSource = files ?? projects as IRemoteFileOfferSource;
+        if (offerSource is not null)
+        {
+            Files = new RemoteFiles(_api, Path.Combine(directory, "files"), offerSource);
+            Files.Register(Methods);
+        }
     }
 
     public RemoteDeviceStore Store { get; }
@@ -183,6 +195,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemotePlaybacks? Playbacks { get; }
 
     internal RemoteTimelines? Timelines { get; }
+
+    internal RemoteFiles? Files { get; }
 
     public RemoteDesktopHost Host { get; }
 
@@ -385,6 +399,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         await Host.DisposeAsync().ConfigureAwait(false);
         if (Playbacks is not null) await Playbacks.DisposeAsync().ConfigureAwait(false);
         if (Timelines is not null) await Timelines.DisposeAsync().ConfigureAwait(false);
+        Files?.Dispose();
         DismissAllPrompts();
         Projects?.Dispose();
         (_projectSources as IDisposable)?.Dispose();
