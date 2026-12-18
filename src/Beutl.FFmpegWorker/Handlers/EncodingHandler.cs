@@ -80,7 +80,7 @@ internal sealed class EncodingHandler
             }
 
             return IpcMessage.Create(msg.Id, MessageType.EncodeComplete,
-                new EncodeCompleteMessage { Success = true });
+                new EncodeCompleteMessage { Success = true, Warnings = controller.Warnings });
         }
         catch (OperationCanceledException)
         {

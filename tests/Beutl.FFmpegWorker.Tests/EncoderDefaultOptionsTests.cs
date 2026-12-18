@@ -76,6 +76,41 @@ public sealed class EncoderDefaultOptionsTests
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_1080p60_h264_export_writes_level_42(bool hasSavedLevel)
+    {
+        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        var frameRate = new Rational(60);
+        string outputPath = Path.Combine(_workDir, "1080p60.mp4");
+        var controller = new FFmpegEncodingController(outputPath, new FFmpegEncodingSettings()) { VideoOnly = true };
+        controller.VideoSettings.SourceSize.Value = new PixelSize(1920, 1080);
+        controller.VideoSettings.DestinationSize.Value = controller.VideoSettings.SourceSize.Value;
+        controller.VideoSettings.FrameRate.Value = frameRate;
+        controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "H.264");
+        if (hasSavedLevel)
+            controller.VideoSettings.Options.Value.Add(new AdditionalOption("level", "4.0"));
+        using var frames = new GradientFrameProvider(3, frameRate, 1920, 1080);
+        using var samples = new EmptySampleProvider();
+
+        await controller.Encode(frames, samples, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadVideoParameters(outputPath).level, Is.EqualTo(42));
+            if (hasSavedLevel)
+            {
+                Assert.That(controller.Warnings.Single(), Does.Contain("from 4.0 to 4.2"));
+                Assert.That(controller.VideoSettings.Options.Value.Single(o => o.Name.Value == "level").Value.Value,
+                    Is.EqualTo("4.0"), "an export does not edit the saved settings");
+            }
+            else
+            {
+                Assert.That(controller.Warnings, Is.Empty);
+            }
+        });
+    }
+
     // mpeg2video takes no level without a profile, so the default level 4.0 alone kept it from opening (#3466).
     [Test]
     public async Task The_default_video_options_export_an_mpeg2_video()
@@ -96,8 +131,8 @@ public sealed class EncoderDefaultOptionsTests
     }
 
     // h264_amf has no medium preset. Its option table is in every FFmpeg build with AMF, so no AMD GPU is needed.
-    [TestCase("libx264", new[] { "preset", "crf", "profile", "level" })]
-    [TestCase("h264_amf", new[] { "crf", "profile", "level" })]
+    [TestCase("libx264", new[] { "preset", "crf", "profile" })]
+    [TestCase("h264_amf", new[] { "crf", "profile" })]
     [TestCase("libx265", new[] { "crf" })]
     [TestCase("libvpx-vp9", new[] { "crf" })]
     [TestCase("libsvtav1", new[] { "crf" })]
@@ -125,6 +160,15 @@ public sealed class EncoderDefaultOptionsTests
             FFmpegEncodingController.SelectVideoOptions(codec, [new AdditionalOption(name, value)]);
 
         Assert.That(options, Is.EqualTo(new[] { KeyValuePair.Create(name, value) }));
+    }
+
+    [Test]
+    public void A_legacy_default_level_is_still_filtered_out_for_mpeg2video()
+    {
+        MediaCodec? codec = MediaCodec.FindEncoder("mpeg2video");
+        if (codec == null) Assert.Ignore("This FFmpeg build has no mpeg2video encoder.");
+
+        Assert.That(FFmpegEncodingController.SelectVideoOptions(codec, [new AdditionalOption("level", "4.0")]), Is.Empty);
     }
 
     private static void RequireDefaultEncoders(string outputPath)
