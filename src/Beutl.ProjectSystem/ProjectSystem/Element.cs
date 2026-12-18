@@ -31,13 +31,13 @@ public partial class Element : Hierarchical, INotifyEdited
         Length.ValueChanged += (_, e) => OnRangeChanged(new TimeRange(Start.Value, e.OldValue));
         FollowMarker.ValueChanged += (_, e) =>
         {
-            if (e.NewValue is not null && !HistoryReplay.IsActive)
+            if (e.NewValue is not null && !HistoryReplay.IsReplaying)
                 FollowBeat.Value = null;
             (HierarchicalParent as Scene)?.UpdateElementFollowTarget(this);
         };
         FollowBeat.ValueChanged += (_, e) =>
         {
-            if (e.NewValue is not null && !HistoryReplay.IsActive)
+            if (e.NewValue is not null && !HistoryReplay.IsReplaying)
                 FollowMarker.Value = null;
             (HierarchicalParent as Scene)?.UpdateElementFollowTarget(this);
         };

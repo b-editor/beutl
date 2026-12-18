@@ -329,7 +329,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     internal void UpdateElementFollowStart(Element element)
     {
         // History restores the recorded Start and FollowOffset, even if the anchor is restored later in the transaction.
-        if (HistoryReplay.IsActive || !TryGetFollowTime(element, out MediaTime time)) return;
+        if (HistoryReplay.IsReplaying || !TryGetFollowTime(element, out MediaTime time)) return;
 
         var start = new MediaTime((long)Int128.Clamp((Int128)time.Flicks + element.FollowOffset.Value.Flicks, 0, long.MaxValue));
         Element? previous = _updatingFollowStart;
@@ -346,7 +346,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     internal void UpdateElementFollowOffset(Element element)
     {
-        if (!ReferenceEquals(_updatingFollowStart, element) && !HistoryReplay.IsActive && TryGetFollowTime(element, out MediaTime time))
+        if (!ReferenceEquals(_updatingFollowStart, element) && !HistoryReplay.IsReplaying && TryGetFollowTime(element, out MediaTime time))
         {
             Int128 offset = (Int128)element.Start.Value.Flicks - time.Flicks;
             element.FollowOffset.Value = new MediaTime((long)Int128.Clamp(offset, long.MinValue, long.MaxValue));

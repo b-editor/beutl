@@ -1,12 +1,16 @@
 ﻿namespace Beutl.Editor;
 
-// Set while history replays or rolls back changes, and around writes it must not record; handlers that create
-// recorded children skip rebuilding them while it is set, because history restores those children itself.
 internal static class HistoryReplay
 {
-    private static readonly AsyncSuppressionCounter s_counter = new();
+    private static readonly AsyncSuppressionCounter s_unrecordedWrites = new();
+    private static readonly AsyncSuppressionCounter s_replay = new();
 
-    public static bool IsActive => s_counter.IsSuppressed;
+    public static bool IsActive => IsReplaying || s_unrecordedWrites.IsSuppressed;
 
-    public static IDisposable Enter() => s_counter.Enter();
+    // Replay restores dependent properties from the transaction. An unrecorded edit still needs to update them.
+    public static bool IsReplaying => s_replay.IsSuppressed;
+
+    public static IDisposable Enter() => s_unrecordedWrites.Enter();
+
+    public static IDisposable EnterReplay() => s_replay.Enter();
 }

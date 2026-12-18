@@ -536,7 +536,7 @@ public sealed partial class HistoryManager : IDisposable
                 transaction.OperationCount);
             List<Exception>? failures = null;
             bool incompleteRollback = false;
-            using (SuppressRecording())
+            using (HistoryReplay.EnterReplay())
             {
                 for (int i = transaction.Operations.Count - 1; i >= 0; i--)
                 {
@@ -876,7 +876,7 @@ public sealed partial class HistoryManager : IDisposable
     {
         try
         {
-            using (SuppressRecording())
+            using (HistoryReplay.EnterReplay())
             {
                 if (redo)
                     transaction.Apply();

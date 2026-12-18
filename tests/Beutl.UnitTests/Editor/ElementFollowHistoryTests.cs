@@ -70,6 +70,26 @@ public class ElementFollowHistoryTests
     }
 
     [Test]
+    public void LoadingALegacyBeatGridMovesFollowersWithoutRecordingAnEdit()
+    {
+        var scene = new Scene { Bpm = { Value = 120 } };
+        var follower = new Element { FollowBeat = { Value = 2 } };
+        scene.Children.Add(follower);
+        using var harness = new HistoryHarness(scene);
+
+        using (harness.History.SuppressRecording())
+        {
+            scene.Bpm.Value = 60;
+            scene.BeatOffset.Value = MediaTime.FromSeconds(0.25);
+        }
+
+        Assert.That(follower.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.25)));
+        Assert.That(follower.FollowOffset.Value, Is.EqualTo(MediaTime.Zero));
+        harness.History.Commit();
+        Assert.That(harness.History.UndoCount, Is.Zero);
+    }
+
+    [Test]
     public void MovingTheFollowerRecordsOffsetAndRestoresTheUnclampedOffsetOnUndo()
     {
         var scene = new Scene();
