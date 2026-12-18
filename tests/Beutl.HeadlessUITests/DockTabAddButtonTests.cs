@@ -11,7 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Collections;
 using Beutl.Configuration;
-using Beutl.Editor.Components.CurvesTab;
+using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.HistoryTab;
 using Beutl.Editor.Components.NodeGraphTab;
@@ -495,10 +495,10 @@ public class DockTabAddButtonTests
 
             historyPin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Settle();
-            FindPinButton(leftPage, CurvesTabExtension.Instance).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            FindPinButton(leftPage, ColorScopesTabExtension.Instance).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Settle();
 
-            ToolTabExtension[] pinnedOrder = [HistoryTabExtension.Instance, CurvesTabExtension.Instance];
+            ToolTabExtension[] pinnedOrder = [HistoryTabExtension.Instance, ColorScopesTabExtension.Instance];
             Assert.Multiple(() =>
             {
                 Assert.That(left.PinnedItems.Select(item => item.Extension), Is.EqualTo(pinnedOrder));
@@ -511,7 +511,7 @@ public class DockTabAddButtonTests
                     Is.EqualTo(new[]
                     {
                         NewToolTabDockable.GetPinKey(HistoryTabExtension.Instance),
-                        NewToolTabDockable.GetPinKey(CurvesTabExtension.Instance),
+                        NewToolTabDockable.GetPinKey(ColorScopesTabExtension.Instance),
                     }));
                 Assert.That(
                     bottom.PinnedItems.Select(item => item.Extension),
@@ -526,7 +526,7 @@ public class DockTabAddButtonTests
                 .Single(page => ReferenceEquals(page.DataContext, bottom));
             Assert.Multiple(() =>
             {
-                Assert.That(bottom.PinnedItems.Select(item => item.Extension), Is.EqualTo(new[] { CurvesTabExtension.Instance }));
+                Assert.That(bottom.PinnedItems.Select(item => item.Extension), Is.EqualTo(new[] { ColorScopesTabExtension.Instance }));
                 Assert.That(
                     bottom.OpenItems.Single(item => item.Extension == HistoryTabExtension.Instance).IsPinned,
                     Is.True);
@@ -538,13 +538,13 @@ public class DockTabAddButtonTests
             HeadlessTestHelpers.Settle();
             Assert.That(
                 (factory.GetAnchoredDock(DockAnchor.Bottom)!.ActiveDockable as BeutlToolDockable)?.ToolContext.Extension,
-                Is.SameAs(CurvesTabExtension.Instance));
+                Is.SameAs(ColorScopesTabExtension.Instance));
 
             NewToolTabDockable third = factory.OpenNewToolTab(factory.GetAnchoredDock(DockAnchor.Left)!);
             HeadlessTestHelpers.Settle();
             NewToolTabView thirdPage = view.GetVisualDescendants().OfType<NewToolTabView>()
                 .Single(page => ReferenceEquals(page.DataContext, third));
-            FindPinButton(thirdPage, CurvesTabExtension.Instance).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            FindPinButton(thirdPage, ColorScopesTabExtension.Instance).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -553,7 +553,7 @@ public class DockTabAddButtonTests
                 Assert.That(third.PinnedItems, Is.Empty, "History is pinned but open.");
                 Assert.That(
                     third.AvailableItems.Select(item => item.Extension),
-                    Does.Contain(CurvesTabExtension.Instance));
+                    Does.Contain(ColorScopesTabExtension.Instance));
             });
         }
         finally

@@ -20,8 +20,6 @@ public sealed partial class DockLayoutTabExtension : ToolTabExtension
 
     public override string DisplayName => Strings.DockLayout;
 
-    public override string? Header => Strings.DockLayout;
-
     public override bool CanMultiple => false;
 
     public override DockAnchor DefaultAnchor => DockAnchor.Right;
