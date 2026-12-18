@@ -680,6 +680,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>Anahtar kare aralığını belirleyin</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>Kapsayıcı seçenekleri</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>Dosya biçimi (muxer) seçenekleri; örneğin indirme tamamlanmadan oynatılmaya başlanan MP4 dosyaları için movflags=+faststart.</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>Örnekleme hızını belirleyin</value>
   </data>

@@ -28,11 +28,14 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
 
     public string? VideoCodecName { get; private set; }
 
-    public string? PixelFormatName { get; private set; }
+    // Set before an encode to choose the pixel format by name; after an encode it holds the format written.
+    public string? PixelFormatName { get; set; }
 
     public string? AudioCodecName { get; private set; }
 
     public int? AudioBitrate { get; private set; }
+
+    public bool RejectUnknownOptions { get; set; }
 
     // Test seam: creates the worker an encode runs in.
     internal Func<FFmpegWorkerProcess> WorkerFactory { get; init; } = FFmpegWorkerProcess.CreateForEncoding;
@@ -96,13 +99,14 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
     private async ValueTask EncodeCore(
         IFrameProvider frameProvider, ISampleProvider? sampleProvider, CancellationToken cancellationToken)
     {
+        string? pixelFormatName = PixelFormatName;
         Warnings = [];
         VideoCodecName = null;
         PixelFormatName = null;
         AudioCodecName = null;
         AudioBitrate = null;
         // エンコード設定をシリアライズ
-        EncodeStartRequest startRequest = CreateStartRequest(frameProvider, sampleProvider);
+        EncodeStartRequest startRequest = CreateStartRequest(frameProvider, sampleProvider, pixelFormatName);
         // Name the shared buffers here instead of learning the names from the acknowledgement, so that they can be
         // removed even when the encode ends before the worker acknowledges.
         (string video0, string video1, string audio0, string audio1) =
@@ -412,7 +416,8 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         };
     }
 
-    internal EncodeStartRequest CreateStartRequest(IFrameProvider frameProvider, ISampleProvider? sampleProvider)
+    internal EncodeStartRequest CreateStartRequest(
+        IFrameProvider frameProvider, ISampleProvider? sampleProvider, string? pixelFormatName = null)
     {
         var layout = sampleProvider?.ChannelLayout ?? AudioChannelLayout.Stereo;
         return new EncodeStartRequest
@@ -434,14 +439,15 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
             VideoBitrate = VideoSettings.Bitrate.Value,
             KeyframeRate = VideoSettings.KeyframeRate.Value,
             PixelFormat = VideoSettings.Format.Value,
+            PixelFormatName = pixelFormatName ?? PixelFormatName,
             VideoCodecName = VideoSettings.Codec.Value.Name,
             ColorPrimaries = VideoSettings.ColorPrimaries.Value,
             ColorTrc = VideoSettings.ColorTrc.Value,
             ColorSpace = VideoSettings.ColorSpace.Value,
             ColorRange = VideoSettings.ColorRange.Value,
-            VideoOptions = VideoSettings.Options.Value
-                .Where(o => !string.IsNullOrWhiteSpace(o.Name.Value))
-                .ToDictionary(o => o.Name.Value, o => o.Value.Value),
+            VideoOptions = ToOptionDictionary(VideoSettings.Options.Value),
+            ContainerOptions = ToOptionDictionary(VideoSettings.ContainerOptions.Value),
+            RejectUnknownOptions = RejectUnknownOptions,
             AudioSampleRate = AudioSettings.SampleRate.Value,
             AudioChannels = AudioSettings.Channels.Value,
             AudioBitrate = AudioSettings.Bitrate.Value,
@@ -450,6 +456,18 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
             ThreadCount = settings.ThreadCount.Value,
             Acceleration = (int)settings.Acceleration.Value,
         };
+    }
+
+    private static Dictionary<string, string> ToOptionDictionary(IEnumerable<AdditionalOption> options)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (AdditionalOption option in options)
+        {
+            if (string.IsNullOrWhiteSpace(option.Name.Value)) continue;
+            result[option.Name.Value] = option.Value.Value;
+        }
+
+        return result;
     }
 
     internal void HandleEncodeComplete(IpcMessage msg)

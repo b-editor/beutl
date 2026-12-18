@@ -680,6 +680,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>Задайте частоту ключевых кадров</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>Параметры контейнера</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>Параметры формата файла (муксера), например movflags=+faststart для файлов MP4, которые начинают воспроизводиться до завершения загрузки.</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>Задайте частоту дискретизации</value>
   </data>

@@ -626,6 +626,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>키프레임 속도 설정</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>컨테이너 옵션</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>파일 형식(먹서) 옵션입니다. 예: 다운로드가 끝나기 전에 재생을 시작할 수 있게 하는 MP4 파일용 movflags=+faststart.</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>샘플 속도 설정</value>
   </data>

@@ -626,6 +626,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>设置关键帧速率</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>容器选项</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>文件格式（封装器）选项，例如用于让 MP4 文件在下载完成前即可开始播放的 movflags=+faststart。</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>设置采样率</value>
   </data>

@@ -680,6 +680,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>Imposta la frequenza dei fotogrammi chiave</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>Opzioni del contenitore</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>Opzioni per il formato di file (muxer), ad esempio movflags=+faststart per file MP4 che iniziano la riproduzione prima del termine del download.</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>Imposta la frequenza di campionamento</value>
   </data>

@@ -15,6 +15,10 @@ public sealed class FFmpegEncoderSpecializedPropertyExtension : PropertyEditorEx
         => prop is EnginePropertyAdapter<CoreList<AdditionalOption>> { Object: FFmpegVideoEncoderSettings settings } adapter
             && ReferenceEquals(adapter.Property, settings.Options);
 
+    private static bool IsContainerOptionsProperty(IPropertyAdapter prop)
+        => prop is EnginePropertyAdapter<CoreList<AdditionalOption>> { Object: FFmpegVideoEncoderSettings settings } adapter
+            && ReferenceEquals(adapter.Property, settings.ContainerOptions);
+
     private static bool IsSampleRateProperty(IPropertyAdapter prop)
     {
         return prop is EnginePropertyAdapter<int> { Object: FFmpegAudioEncoderSettings settings } adapter
@@ -51,6 +55,11 @@ public sealed class FFmpegEncoderSpecializedPropertyExtension : PropertyEditorEx
             p => new EncoderOptionsEditorViewModel((EnginePropertyAdapter<CoreList<AdditionalOption>>)p, this),
             context => new EncoderOptionsEditor(context),
             new PropertyEditorOptions { Match = IsVideoOptionsProperty });
+        registry.Register<CoreList<AdditionalOption>, EncoderOptionsEditorViewModel>(
+            p => new EncoderOptionsEditorViewModel(
+                (EnginePropertyAdapter<CoreList<AdditionalOption>>)p, this, useEncoderSuggestions: false),
+            context => new EncoderOptionsEditor(context),
+            new PropertyEditorOptions { Match = IsContainerOptionsProperty });
         registry.Register<int, SampleRateEditorViewModel>(
             p => new SampleRateEditorViewModel(p, this),
             context => Accept(context, new AutoCompleteStringEditor()),

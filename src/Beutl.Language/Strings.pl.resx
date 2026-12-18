@@ -680,6 +680,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>Ustaw częstotliwość klatek kluczowych</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>Opcje kontenera</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>Opcje formatu pliku (muxera), na przykład movflags=+faststart dla plików MP4, które zaczynają się odtwarzać przed ukończeniem pobierania.</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>Ustaw częstotliwość próbkowania</value>
   </data>

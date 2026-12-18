@@ -680,6 +680,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>Definir a taxa de quadros-chave</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>Opções do contêiner</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>Opções para o formato de arquivo (muxer), como movflags=+faststart para arquivos MP4 que começam a reproduzir antes de terminar o download.</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>Definir a taxa de amostragem</value>
   </data>

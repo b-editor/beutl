@@ -675,6 +675,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>キーフレームレートを設定</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>コンテナオプション</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>ファイル形式 (マクサー) へのオプションです。例: MP4 をダウンロードの途中から再生できるようにする movflags=+faststart。</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>サンプルレートを設定</value>
   </data>

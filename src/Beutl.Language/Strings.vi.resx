@@ -680,6 +680,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>Đặt tần suất khung hình chính</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>Tùy chọn vùng chứa</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>Tùy chọn cho định dạng tệp (muxer), chẳng hạn movflags=+faststart cho các tệp MP4 có thể bắt đầu phát trước khi tải xuống hoàn tất.</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>Đặt tần số lấy mẫu</value>
   </data>

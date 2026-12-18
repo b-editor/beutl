@@ -21,6 +21,7 @@ internal sealed class EncoderOptionsEditorViewModel : IPropertyEditorContext
     private static readonly ILogger s_logger = Log.CreateLogger<EncoderOptionsEditorViewModel>();
     private readonly IPropertyAdapter<CoreList<AdditionalOption>> _property;
     private readonly FFmpegVideoEncoderSettings _settings;
+    private readonly bool _useEncoderSuggestions;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly LatestRefreshTracker _refresh = new();
     private readonly HashSet<AdditionalOption> _observedOptions = [];
@@ -29,21 +30,27 @@ internal sealed class EncoderOptionsEditorViewModel : IPropertyEditorContext
     private bool _disposed;
 
     public EncoderOptionsEditorViewModel(
-        EnginePropertyAdapter<CoreList<AdditionalOption>> property, PropertyEditorExtension extension)
+        EnginePropertyAdapter<CoreList<AdditionalOption>> property, PropertyEditorExtension extension,
+        bool useEncoderSuggestions = true)
     {
         _property = property;
         _settings = (FFmpegVideoEncoderSettings)property.Object;
+        _useEncoderSuggestions = useEncoderSuggestions;
         Extension = extension;
         _subscriptions.Add(property.GetObservable().Subscribe(ObserveList));
-        _subscriptions.Add(_settings.Codec.GetObservable().Subscribe(_ => RequestUpdate()));
-        _subscriptions.Add(_settings.Format.GetObservable().Subscribe(_ => RequestUpdate()));
-        _subscriptions.Add(_settings.Bitrate.GetObservable().Subscribe(_ =>
+        if (_useEncoderSuggestions)
         {
-            if (!_mutating) ValuesChanged?.Invoke();
-        }));
+            _subscriptions.Add(_settings.Codec.GetObservable().Subscribe(_ => RequestUpdate()));
+            _subscriptions.Add(_settings.Format.GetObservable().Subscribe(_ => RequestUpdate()));
+            _subscriptions.Add(_settings.Bitrate.GetObservable().Subscribe(_ =>
+            {
+                if (!_mutating) ValuesChanged?.Invoke();
+            }));
+        }
     }
 
     public PropertyEditorExtension Extension { get; }
+    public bool UseEncoderSuggestions => _useEncoderSuggestions;
     public IReadOnlyList<AdditionalOption> Options => _list ?? [];
     public EncoderOptionInfo[] Descriptors { get; private set; } = [];
     public string? Status { get; private set; }
@@ -62,7 +69,8 @@ internal sealed class EncoderOptionsEditorViewModel : IPropertyEditorContext
     // x264 and x265 encode at crf's quality and ignore the bitrate while crf is set, which the bitrate field alone
     // does not tell. Exports keep that behaviour, as the built-in presets pair a bitrate with crf on purpose. Other
     // encoders, such as VP9, use the two together, so they get no note.
-    public string? BitrateNote => _settings.Bitrate.Value > 0
+    public string? BitrateNote => _useEncoderSuggestions
+                                  && _settings.Bitrate.Value > 0
                                   && IsCrfEnabled(GetValue("crf"))
                                   && IgnoresBitrateUnderCrf()
         ? Strings.EncoderOptionsBitrateUnusedWithCrf
@@ -223,7 +231,7 @@ internal sealed class EncoderOptionsEditorViewModel : IPropertyEditorContext
 
     private void RequestUpdate()
     {
-        if (_disposed) return;
+        if (_disposed || !_useEncoderSuggestions) return;
         CodecQueryParams query = CodecOptionQuery.Create(_settings.Codec.Value, _settings.OutputFile);
         int pixelFormat = _settings.Format.Value;
         string key = BuildCacheKey(query, pixelFormat);
