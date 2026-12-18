@@ -172,7 +172,9 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     bool IMarkerSource.TryGetMarkerTime(string name, out MediaTime time)
     {
-        Volatile.Write(ref _markersRead, 1);
+        // Each side writes one field and then reads the other, so both writes are full fences: either this read sees the
+        // new markers or OnMarkersChanged sees the latch and raises Edited.
+        Interlocked.Exchange(ref _markersRead, 1);
         bool found = false;
         time = default;
         foreach ((string markerName, MediaTime markerTime) in Volatile.Read(ref _markerTimes))
@@ -207,7 +209,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     // is a note on the timeline, and an edit would mark the cut and silence detection results out of date for nothing.
     private void OnMarkersChanged()
     {
-        Volatile.Write(ref _markerTimes, [.. Markers.Select(marker => (marker.Name.Value, marker.Time.Value))]);
+        Interlocked.Exchange(ref _markerTimes, [.. Markers.Select(marker => (marker.Name.Value, marker.Time.Value))]);
         if (MarkersAffectRender)
         {
             Edited?.Invoke(this, EventArgs.Empty);
