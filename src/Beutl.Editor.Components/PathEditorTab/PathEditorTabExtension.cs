@@ -24,8 +24,6 @@ public sealed class PathEditorTabExtension : ToolTabExtension
 
     public override bool CanMultiple => true;
 
-    public override string? Header => Strings.PathEditor;
-
     public override IEnumerable<ContextCommandDefinition> ContextCommands => PathEditorInteraction.Commands;
 
     public override FAIconSource? GetIcon()

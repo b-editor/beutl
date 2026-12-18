@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
+using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.DockLayoutTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
@@ -118,9 +119,9 @@ public sealed class WindowCommandsTests
         {
             Entry = () => [Strings.View, Strings.ApplyDockLayout, BuiltInDockLayouts.GetDisplayName(BuiltInDockLayout.Agent)]
         },
-        new("a tool tab", Nothing, HasTool<DockLayoutTabExtension>)
+        new("a tool tab", Nothing, HasTool<ColorScopesTabExtension>)
         {
-            Entry = () => [Strings.View, Strings.Tools, DockLayoutTabExtension.Instance.Header!]
+            Entry = () => [Strings.View, Strings.Tools, ColorScopesTabExtension.Instance.Header!]
         },
         new("Toggle Marker", Nothing, editor => editor.Scene.Markers.Count == 1)
         {

@@ -22,8 +22,6 @@ public sealed class CurvesTabExtension : ToolTabExtension
 
     public override DockAnchor DefaultAnchor => DockAnchor.Left;
 
-    public override string Header => Strings.Curves;
-
     public override FAIconSource? GetIcon()
     {
         return new FluentIconSource { Icon = Icon.Edit };

@@ -22,7 +22,6 @@ public sealed class UndisplayableDataTabExtension : ToolTabExtension
 
     public override string Name => "Undisplayable Data";
     public override string DisplayName => UndisplayableDataStrings.Title;
-    public override string Header => DisplayName;
     public override bool CanMultiple => false;
     public override DockAnchor DefaultAnchor => DockAnchor.Right;
     public override FAIconSource? GetIcon() => new FluentIconSource { Icon = Icon.DocumentError };
