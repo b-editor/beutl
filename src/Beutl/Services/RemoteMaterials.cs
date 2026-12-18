@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.Services;
+﻿using Beutl.Editor;
+using Beutl.Editor.Services;
 using Beutl.RemoteControl;
 
 namespace Beutl.Services;
@@ -7,6 +8,7 @@ namespace Beutl.Services;
 internal sealed class RemoteMaterials(RemoteProjectCatalog catalog, IRemoteReceivedFiles received)
 {
     private static readonly object s_importGate = new();
+    private readonly Dictionary<string, RemoteMaterial> _imported = new(StringComparer.Ordinal);
 
     public void Register(RemoteMethods methods)
     {
@@ -28,20 +30,46 @@ internal sealed class RemoteMaterials(RemoteProjectCatalog catalog, IRemoteRecei
             ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project file has no directory.");
         string name = SafeFileName(string.IsNullOrWhiteSpace(parameters.Name) ? file.Name : parameters.Name);
         string directory = Path.Combine(projectDirectory, "resources", "materials");
-        Directory.CreateDirectory(directory);
-        string destination = await Task.Run(() =>
+        string key = $"{Path.GetFullPath(projectFile)}\0{parameters.FileId}";
+        return await Task.Run(() =>
         {
             lock (s_importGate)
             {
+                if (_imported.TryGetValue(key, out RemoteMaterial? existing) && File.Exists(existing.Path))
+                    return existing;
+                EnsureSafeDirectory(projectDirectory, directory);
+                Directory.CreateDirectory(directory);
                 string chosen = UniqueDestination(directory, name);
+                EnsureSafeDirectory(projectDirectory, chosen);
                 File.Copy(file.Path, chosen, overwrite: false);
-                return chosen;
+                string finalName = Path.GetFileName(chosen);
+                var material = new RemoteMaterial(finalName, Path.GetFileNameWithoutExtension(finalName),
+                    file.MediaType, chosen, MediaFileMatcher.IsImage(finalName));
+                _imported[key] = material;
+                return material;
             }
         }, cancellationToken)
             .ConfigureAwait(false);
-        string finalName = Path.GetFileName(destination);
-        return new RemoteMaterial(finalName, Path.GetFileNameWithoutExtension(finalName), file.MediaType,
-            destination, MediaFileMatcher.IsImage(finalName));
+    }
+
+    private static void EnsureSafeDirectory(string projectDirectory, string path)
+    {
+        string root = Path.GetFullPath(projectDirectory);
+        string full = Path.GetFullPath(path);
+        string relative = Path.GetRelativePath(root, full);
+        if (Path.IsPathRooted(relative) || relative == ".."
+            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "The project's materials folder is outside the project.");
+        string current = root;
+        foreach (string component in relative.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, component);
+            if (ProjectAssetPaths.GetAttributes(current) is { } attributes
+                && attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "The project's materials folder cannot pass through a link.");
+        }
     }
 
     private static string SafeFileName(string name)

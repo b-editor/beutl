@@ -54,6 +54,7 @@ internal sealed class AppRemoteProjectSources
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AppRemoteProjectSources>();
     private const int MaxRetainedExports = 20;
+    private const int MaxRunningExports = 2;
     private static readonly TimeSpan ExportRetention = TimeSpan.FromHours(24);
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
@@ -72,6 +73,9 @@ internal sealed class AppRemoteProjectSources
     private readonly object _exportsGate = new();
     private readonly Dictionary<string, ExportEntry> _exports = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _activeOffers = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _pendingExportDeletes = new(OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal);
 
     // renderServices: what phones' scenes are rendered with, as the preview renders: the app's fonts and decoders, and
     // its editor and proxy settings.
@@ -471,7 +475,7 @@ internal sealed class AppRemoteProjectSources
                 "The project is not loaded. Open it with projects/open first.");
         Scene scene = await Dispatcher.UIThread.InvokeAsync(() => SceneSnapshot.Create(found.Scene)).GetTask()
             .ConfigureAwait(false);
-        string directory = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control", "exports");
+        string directory = ExportDirectoryPath;
         Directory.CreateDirectory(directory);
         string stem = SafeFileName(Path.GetFileNameWithoutExtension(projectFile));
         string fileName = $"{stem}-{exportId[..Math.Min(8, exportId.Length)]}.mp4";
@@ -483,6 +487,9 @@ internal sealed class AppRemoteProjectSources
         lock (_exportsGate)
         {
             PruneExportsLocked();
+            if (_exports.Values.Count(entry => entry.State == RemoteExportState.Running) >= MaxRunningExports)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "Too many exports are running. Wait for one to finish before starting another.");
             _exports[exportId] = entry;
         }
         changed(entry.Snapshot());
@@ -509,8 +516,6 @@ internal sealed class AppRemoteProjectSources
                 return null;
             if (entry.State == RemoteExportState.Running)
             {
-                entry.State = RemoteExportState.Cancelled;
-                entry.Message = "Cancelled";
                 try { entry.Stop.Cancel(); }
                 catch (ObjectDisposedException) { }
             }
@@ -581,6 +586,42 @@ internal sealed class AppRemoteProjectSources
 
     private void PruneExportsLocked()
     {
+        foreach (string pending in _pendingExportDeletes.ToArray())
+        {
+            try
+            {
+                if (File.Exists(pending)) File.Delete(pending);
+                _pendingExportDeletes.Remove(pending);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A locked file stays in the retry set for the next cleanup.
+            }
+        }
+        try
+        {
+            string directory = ExportDirectoryPath;
+            if (Directory.Exists(directory))
+            {
+                var known = _exports.Values.Select(entry => entry.OutputPath)
+                    .ToHashSet(StringComparer.Ordinal);
+                DateTime cutoffFiles = DateTime.UtcNow - ExportRetention;
+                foreach (string path in Directory.EnumerateFiles(directory, "*.mp4"))
+                {
+                    if (known.Contains(path) || File.GetLastWriteTimeUtc(path) >= cutoffFiles)
+                        continue;
+                    try { File.Delete(path); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        _pendingExportDeletes.Add(path);
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Export directory cleanup is best effort.
+        }
         DateTimeOffset cutoff = DateTimeOffset.UtcNow - ExportRetention;
         foreach ((string id, ExportEntry entry) in _exports.ToArray())
         {
@@ -603,10 +644,14 @@ internal sealed class AppRemoteProjectSources
     private void RemoveExportLocked(string id, ExportEntry entry)
     {
         _exports.Remove(id);
-        try { File.Delete(entry.OutputPath); }
+        try
+        {
+            if (File.Exists(entry.OutputPath)) File.Delete(entry.OutputPath);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // The next cleanup attempt removes a file that could not be deleted.
+            _pendingExportDeletes.Add(entry.OutputPath);
         }
         try { entry.Stop.Dispose(); }
         catch (ObjectDisposedException) { }
@@ -619,6 +664,9 @@ internal sealed class AppRemoteProjectSources
             !char.IsControl(character) && !invalid.Contains(character)).ToArray()).Trim().TrimEnd('.');
         return sanitized.Length == 0 ? "export" : sanitized;
     }
+
+    private static string ExportDirectoryPath
+        => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control", "exports");
 
     private sealed class ExportEntry(
         string exportId,

@@ -400,6 +400,9 @@ stores each upload under the remote-control files directory and returns `RemoteF
 - **Import:** `materials/import` copies the received file named by `fileId` (the ID from `files/uploadFinish`) into
   the project's `resources/materials` folder, using a unique file name when one exists. It returns the material's ID
   (its file name), display name, media type, full host path and whether it is an image.
+- **Boundary and retries:** the destination must resolve inside the project's own `resources/materials` folder
+  without passing through a link. Repeating an import with the same project and `fileId` returns the earlier material
+  instead of creating another copy.
 - **Attaching to a message:** a material's `path`, `name` and `mediaType` can be passed in
   `RemoteThreadSendParams.files` to `threads/send` (at most four). The file must be inside the project and exist on
   the host. This optional field needs the `threads.files` capability; older desktops reject file attachments while
@@ -425,7 +428,11 @@ Starting an export from the phone and following its progress (#49). The exported
   progresses and when it ends. `File`/frame totals are the export's own frame count; for an audio-only format they are
   elapsed time units as reported by the exporter.
 - **Receiving:** after `completed`, call `files/downloadBegin` with `offerId`. The exported file is offered with
-  media type `video/mp4`; `exports/cancel` requests cancellation of a running export.
+  media type `video/mp4`; `exports/cancel` requests cancellation of a running export, and the final state is reported
+  by the runner (`completed`, `failed` or `cancelled`). At most two exports run at once.
+- **Retention:** completed exports are a transient result of the running desktop: offers live in memory, finished
+  files are kept for up to 24 hours (and at most 20 exports), and files left by earlier runs are removed after 24 hours.
+  Download a finished export before restarting the desktop; a lost offer requires a new export.
 
 ### Threads (`threads`)
 

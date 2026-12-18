@@ -51,6 +51,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     private readonly SemaphoreSlim _finishGate = new(1, 1);
     private readonly Dictionary<string, Transfer> _transfers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, RemoteFileReceived> _received = new(StringComparer.Ordinal);
+    private readonly Queue<string> _receivedOrder = new();
     private readonly Dictionary<string, AuthenticatedUser?> _pendingDeletes = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _cleanupStop = new();
     private readonly SemaphoreSlim _deleteWake = new(0, int.MaxValue);
@@ -277,8 +278,12 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             lock (_gate)
             {
                 _received[received.Id] = received;
-                if (_received.Count > 256)
-                    _received.Remove(_received.Keys.First());
+                _receivedOrder.Enqueue(received.Id);
+                while (_receivedOrder.Count > 256)
+                {
+                    string oldest = _receivedOrder.Dequeue();
+                    _received.Remove(oldest);
+                }
             }
             return received;
         }
@@ -609,7 +614,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         lock (_gate)
         {
             expired = [.. _transfers.Values.Where(transfer =>
-                transfer.IsUpload && transfer.Mode == RemoteFileTransferMode.Direct
+                ((transfer.IsUpload && transfer.Mode == RemoteFileTransferMode.Direct) || !transfer.IsUpload)
                 && transfer.LastActivity < cutoff)];
             foreach (Transfer transfer in expired)
                 _transfers.Remove(transfer.Id);
@@ -874,6 +879,12 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     public bool TryGetReceived(string fileId, out RemoteFileReceived file)
     {
         lock (_gate)
-            return _received.TryGetValue(fileId, out file!);
+        {
+            if (_received.TryGetValue(fileId, out file!) && File.Exists(file.Path))
+                return true;
+            _received.Remove(fileId);
+            file = null!;
+            return false;
+        }
     }
 }
