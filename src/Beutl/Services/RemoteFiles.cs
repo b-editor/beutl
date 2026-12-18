@@ -472,7 +472,12 @@ internal sealed class RemoteFiles : IDisposable
                 KeyValuePair<string, AuthenticatedUser?>[] batch;
                 lock (_deletesGate)
                 {
-                    if (_pendingDeletes.Count == 0) return;
+                    if (_pendingDeletes.Count == 0)
+                    {
+                        // Clear under the same lock as the empty check so a concurrent queue cannot be stranded.
+                        _deletesRunning = false;
+                        return;
+                    }
                     batch = [.. _pendingDeletes];
                 }
                 bool failed = false;
@@ -503,8 +508,21 @@ internal sealed class RemoteFiles : IDisposable
         }
         finally
         {
+            bool restart = false;
             lock (_deletesGate)
-                _deletesRunning = false;
+            {
+                if (_deletesRunning)
+                {
+                    _deletesRunning = false;
+                    if (_pendingDeletes.Count > 0 && !_cleanupStop.IsCancellationRequested)
+                    {
+                        _deletesRunning = true;
+                        restart = true;
+                    }
+                }
+            }
+            if (restart)
+                _deleteTask = RunPendingDeletesAsync();
         }
     }
 
