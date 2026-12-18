@@ -14,4 +14,7 @@ public sealed record ExportVideoResponse(
     public double? AudioIntegratedLufs { get; init; }
 
     public double? AudioTruePeakDbtp { get; init; }
+
+    // The FFmpeg encoder settings the file was written with; null for encoders other than FFmpeg.
+    public ExportedEncoderSettings? EncoderSettings { get; init; }
 }
