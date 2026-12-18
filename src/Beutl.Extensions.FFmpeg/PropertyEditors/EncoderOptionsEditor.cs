@@ -64,16 +64,29 @@ internal sealed class EncoderOptionsEditor : UserControl
             }
         };
         var advancedContent = new StackPanel { Children = { _advancedRows, _optionName } };
-        var advancedBranch = Branch(advancedContent);
-        var advancedToggle = Disclosure(Strings.EncoderOptionsAdvanced, advancedBranch, false, "AdvancedEncoderOptions");
-        var body = new StackPanel
+        StackPanel body;
+        if (model.UseEncoderSuggestions)
         {
-            Children = { _status, _primary, _bitrateNote, _warning, advancedToggle, advancedBranch },
-        };
+            var advancedBranch = Branch(advancedContent);
+            var advancedToggle = Disclosure(Strings.EncoderOptionsAdvanced, advancedBranch, false, "AdvancedEncoderOptions");
+            body = new StackPanel
+            {
+                Children = { _status, _primary, _bitrateNote, _warning, advancedToggle, advancedBranch },
+            };
+        }
+        else
+        {
+            // Container options come without suggestions: every option is one the user typed, so the list shows at once.
+            body = new StackPanel { Children = { _warning, advancedContent } };
+        }
+
         var branch = Branch(body);
+        string header = model.UseEncoderSuggestions
+            ? Strings.EncoderOptionsHeader
+            : Beutl.Language.Strings.ContainerOptions;
         Content = new StackPanel
         {
-            Children = { Disclosure(Strings.EncoderOptionsHeader, branch, true, "EncoderOptionsDisclosure"), branch },
+            Children = { Disclosure(header, branch, true, "EncoderOptionsDisclosure"), branch },
         };
         _model.SchemaChanged += Rebuild;
         _model.ValuesChanged += RefreshValues;

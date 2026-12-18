@@ -80,7 +80,22 @@ internal sealed class EncodingHandler
             }
 
             return IpcMessage.Create(msg.Id, MessageType.EncodeComplete,
-                new EncodeCompleteMessage { Success = true, Warnings = controller.Warnings });
+                new EncodeCompleteMessage
+                {
+                    Success = true,
+                    Warnings = controller.Warnings,
+                    VideoCodecName = controller.VideoCodecName,
+                    PixelFormatName = controller.ResolvedPixelFormatName,
+                    VideoOptions = controller.WrittenVideoOptions is { } written
+                        ? new Dictionary<string, string>(written, StringComparer.Ordinal)
+                        : null,
+                    ColorPrimaries = controller.ColorPrimariesName,
+                    ColorTransfer = controller.ColorTransferName,
+                    ColorMatrix = controller.ColorMatrixName,
+                    ColorRange = controller.ColorRangeName,
+                    AudioCodecName = controller.AudioCodecName,
+                    AudioBitrate = controller.AudioBitrate,
+                });
         }
         catch (OperationCanceledException)
         {
@@ -131,6 +146,10 @@ internal sealed class EncodingHandler
         var controller = new FFmpegEncodingController(request.OutputFile, encodingSettings)
         {
             VideoOnly = request.VideoOnly,
+            RejectUnknownOptions = request.RejectUnknownOptions,
+            ExplicitVideoOptions = request.ExplicitVideoOptions ?? [],
+            PixelFormatName = request.PixelFormatName,
+            ContainerOptions = request.ContainerOptions ?? [],
         };
 
         // Video settings

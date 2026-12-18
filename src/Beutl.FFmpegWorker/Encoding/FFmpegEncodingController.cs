@@ -13,6 +13,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     : EncodingController(outputFile)
 {
     private readonly ILogger _logger = Log.CreateLogger<FFmpegEncodingController>();
+    private readonly List<string> _warnings = [];
 
     private bool _isHdr;
     private BitmapColorSpace? _targetColorSpace;
@@ -31,7 +32,42 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     internal bool VideoOnly { get; init; }
 
-    internal IReadOnlyList<string> Warnings { get; private set; } = [];
+    internal bool RejectUnknownOptions { get; set; }
+
+    internal string? PixelFormatName { get; set; }
+
+    internal Dictionary<string, string> ContainerOptions { get; set; } = [];
+
+    // The video options the caller named itself. With RejectUnknownOptions only these must be known to the encoder;
+    // defaults it did not name, such as crf for an encoder without one, are left out instead.
+    internal IReadOnlyCollection<string> ExplicitVideoOptions { get; set; } = [];
+
+    // What the file was written with, after defaults were filled in and the level raised.
+    internal IReadOnlyDictionary<string, string>? WrittenVideoOptions { get; private set; }
+
+    internal string? ColorPrimariesName { get; private set; }
+
+    internal string? ColorTransferName { get; private set; }
+
+    internal string? ColorMatrixName { get; private set; }
+
+    internal string? ColorRangeName { get; private set; }
+
+    internal IReadOnlyList<string> Warnings => _warnings;
+
+    internal string? VideoCodecName { get; private set; }
+
+    internal string? ResolvedPixelFormatName { get; private set; }
+
+    internal string? AudioCodecName { get; private set; }
+
+    internal int? AudioBitrate { get; private set; }
+
+    private void AddWarning(string warning)
+    {
+        _warnings.Add(warning);
+        _logger.LogWarning("{Warning}", warning);
+    }
 
     private void InitEncodeFilterGraph(MediaEncoder encoder)
     {
@@ -90,6 +126,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         var codec = AudioSettings.Codec.Value.Equals(CodecRecord.Default)
             ? MediaCodec.FindEncoder(outFormat.AudioCodec)
             : MediaCodec.FindEncoder(AudioSettings.Codec.Value.Name);
+        AudioCodecName = codec.Name;
         AVChannelLayout channelLayout = SelectChannelLayout(codec.GetChLayouts().ToArray(), AudioSettings.GetChannelLayout());
         bool retagsSevenPointOne = codec.Name == "aac" && IsSevenPointOne(channelLayout);
         // ADTS and MPEG-TS carry the channel configuration in a 3-bit field per frame, which cannot hold 12.
@@ -154,6 +191,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 codecContext.Flags |= ffmpeg.AV_CODEC_FLAG_GLOBAL_HEADER;
             }
         });
+        AudioBitrate = (int)encoder.BitRate;
         stream = muxer.AddStream(encoder);
         if (retagsSevenPointOne)
         {
@@ -249,12 +287,16 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     // The options the encoder is opened with: the ones the user set as they are, and the H.264 defaults it takes.
     internal static KeyValuePair<string, string>[] SelectVideoOptions(
-        MediaCodec codec, IEnumerable<AdditionalOption> options)
+        MediaCodec codec, IEnumerable<AdditionalOption> options, IReadOnlyCollection<string>? explicitNames = null)
     {
         bool isH264 = codec.Id == AVCodecID.AV_CODEC_ID_H264;
+        var named = new HashSet<string>(explicitNames ?? [], StringComparer.OrdinalIgnoreCase);
+        // An option the caller named is kept, even one that looks like an H.264 default, so a strict check can judge it.
         return options
             .Where(item => !string.IsNullOrWhiteSpace(item.Name.Value))
-            .Where(item => !IsH264Default(item) || (isH264 && ParsesOption(codec, item.Name.Value, item.Value.Value)))
+            .Where(item => named.Contains(item.Name.Value)
+                           || !IsH264Default(item)
+                           || (isH264 && ParsesOption(codec, item.Name.Value, item.Value.Value)))
             .Select(item => new KeyValuePair<string, string>(item.Name.Value, item.Value.Value))
             .ToArray();
     }
@@ -274,6 +316,33 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         }
     }
 
+    private static unsafe (List<string> Unknown, List<(string Name, string Value)> Invalid) CheckVideoOptions(
+        MediaCodec codec, IEnumerable<KeyValuePair<string, string>> options)
+    {
+        var unknown = new List<string>();
+        var invalid = new List<(string Name, string Value)>();
+        AVCodecContext* context = ffmpeg.avcodec_alloc_context3(codec);
+        if (context == null)
+            throw new InvalidOperationException($"Could not allocate a codec context for {codec.Name}.");
+        try
+        {
+            foreach ((string name, string value) in options)
+            {
+                int result = ffmpeg.av_opt_set(context, name, value, ffmpeg.AV_OPT_SEARCH_CHILDREN);
+                if (result == ffmpeg.AVERROR_OPTION_NOT_FOUND)
+                    unknown.Add(name);
+                else if (result < 0)
+                    invalid.Add((name, value));
+            }
+        }
+        finally
+        {
+            ffmpeg.avcodec_free_context(&context);
+        }
+
+        return (unknown, invalid);
+    }
+
     private unsafe void ConfigureVideoStream(
         OutputFormat outFormat, MediaMuxer muxer,
         MediaFrame videoFrame, out MediaEncoder encoder, out MediaStream stream)
@@ -281,16 +350,52 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         var codec = VideoSettings.Codec.Value.Equals(CodecRecord.Default)
             ? MediaCodec.FindEncoder(outFormat.VideoCodec)
             : MediaCodec.FindEncoder(VideoSettings.Codec.Value.Name);
+        VideoCodecName = codec.Name;
         int width = VideoSettings.DestinationSize.Value.Width;
         int height = VideoSettings.DestinationSize.Value.Height;
         var fps = VideoSettings.FrameRate.Value;
         var format = (AVPixelFormat)VideoSettings.Format.Value;
+        if (!string.IsNullOrWhiteSpace(PixelFormatName))
+        {
+            format = ffmpeg.av_get_pix_fmt(PixelFormatName);
+            if (format == AVPixelFormat.AV_PIX_FMT_NONE)
+                throw new InvalidOperationException($"Unknown pixel format '{PixelFormatName}'.");
+        }
         int bitRate = VideoSettings.Bitrate.Value;
-        var selectedOptions = SelectVideoOptions(codec, VideoSettings.Options.Value);
+        var selectedOptions = SelectVideoOptions(codec, VideoSettings.Options.Value, ExplicitVideoOptions);
         if (H264Level.RaiseIfNeeded(codec.Id, selectedOptions, VideoSettings.DestinationSize.Value, fps) is { } warning)
         {
-            Warnings = [warning];
-            _logger.LogWarning("{Warning}", warning);
+            AddWarning(warning);
+        }
+
+        if (RejectUnknownOptions)
+        {
+            (List<string> unknown, List<(string Name, string Value)> invalid) =
+                CheckVideoOptions(codec, selectedOptions);
+            var explicitNames = new HashSet<string>(ExplicitVideoOptions, StringComparer.OrdinalIgnoreCase);
+            var droppedDefaults = new HashSet<string>(
+                unknown.Concat(invalid.Select(option => option.Name)).Where(name => !explicitNames.Contains(name)),
+                StringComparer.Ordinal);
+            if (droppedDefaults.Count > 0)
+            {
+                selectedOptions = [.. selectedOptions.Where(option => !droppedDefaults.Contains(option.Key))];
+                unknown = [.. unknown.Where(explicitNames.Contains)];
+                invalid = [.. invalid.Where(option => explicitNames.Contains(option.Name))];
+            }
+
+            if (unknown.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"The {codec.Name} encoder does not know the option(s): {string.Join(", ", unknown.Distinct(StringComparer.Ordinal))}.");
+            }
+
+            if (invalid.Count > 0)
+            {
+                throw new InvalidOperationException(string.Join(
+                    " ",
+                    invalid.Select(option =>
+                        $"The {codec.Name} encoder cannot use '{option.Value}' for '{option.Name}'.")));
+            }
         }
 
         var options = new MediaDictionary(selectedOptions);
@@ -330,6 +435,26 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 codecContext.Flags |= ffmpeg.AV_CODEC_FLAG_GLOBAL_HEADER;
             }
         }, options);
+        // Read once the encoder is open: an encoder option such as color_primaries is applied then.
+        ColorPrimariesName = ffmpeg.av_color_primaries_name(encoder.ColorPrimaries);
+        ColorTransferName = ffmpeg.av_color_transfer_name(encoder.ColorTrc);
+        ColorMatrixName = ffmpeg.av_color_space_name(encoder.Colorspace);
+        ColorRangeName = ffmpeg.av_color_range_name(encoder.ColorRange);
+        // FFmpeg leaves the options the encoder did not take in the dictionary; only the rest were written.
+        var leftover = new HashSet<string>(options.Keys, StringComparer.Ordinal);
+        WrittenVideoOptions = selectedOptions.Where(option => !leftover.Contains(option.Key))
+            .GroupBy(option => option.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.Ordinal);
+        if (!RejectUnknownOptions)
+        {
+            string[] ignored = [.. leftover.Order(StringComparer.Ordinal)];
+            if (ignored.Length > 0)
+            {
+                AddWarning(
+                    $"The {codec.Name} encoder does not know the option(s): {string.Join(", ", ignored)}.");
+            }
+        }
+        ResolvedPixelFormatName = ffmpeg.av_get_pix_fmt_name(encoder.PixFmt);
         stream = muxer.AddStream(encoder);
 
         // Apple QuickTime requires 'hvc1' sample entry type for HEVC playback
@@ -400,11 +525,13 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     public override async ValueTask Encode(IFrameProvider frameProvider, ISampleProvider sampleProvider,
         CancellationToken cancellationToken)
     {
-        Warnings = [];
+        _warnings.Clear();
         bool encodeVideo = false, encodeAudio = false;
         OutputFormat outputFormat = GuessOutputFormat(OutputFile);
-        using (var fs = File.Create(OutputFile))
-        using (var muxer = MediaMuxer.Create(fs, outputFormat))
+        // A muxer that writes through a stream has no URL, and movflags=+faststart reopens the file by its URL to move the
+        // index to the front. Only an encode with container options opens the file by its path.
+        using FileStream? fs = ContainerOptions.Count == 0 ? File.Create(OutputFile) : null;
+        using (var muxer = fs is null ? MediaMuxer.Create(OutputFile, outputFormat) : MediaMuxer.Create(fs, outputFormat))
         using (var videoFrame = new MediaFrame())
         using (var audioFrame = new MediaFrame())
         {
@@ -436,7 +563,21 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 }
 
                 muxer.DumpFormat();
-                muxer.WriteHeader();
+                var headerOptions = new MediaDictionary(ContainerOptions);
+                muxer.WriteHeader(headerOptions);
+                if (headerOptions.Count > 0)
+                {
+                    string[] unknown = [.. headerOptions.Keys
+                        .Distinct(StringComparer.Ordinal)
+                        .Order(StringComparer.Ordinal)];
+                    string message = $"The {outFormat.Name} muxer "
+                        + (RejectUnknownOptions
+                            ? $"does not know the option(s): {string.Join(", ", unknown)}."
+                            : $"ignored the option(s): {string.Join(", ", unknown)}.");
+                    if (RejectUnknownOptions)
+                        throw new InvalidOperationException(message);
+                    AddWarning(message);
+                }
                 headerWritten = true;
 
                 var videoState = new EncodeState();

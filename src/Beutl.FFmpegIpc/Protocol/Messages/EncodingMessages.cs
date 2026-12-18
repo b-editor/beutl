@@ -29,12 +29,18 @@ public sealed class EncodeStartRequest
     public int VideoBitrate { get; set; }
     public int KeyframeRate { get; set; }
     public int PixelFormat { get; set; } // AVPixelFormat as int
+    public string? PixelFormatName { get; set; }
     public string VideoCodecName { get; set; } = "Default";
     public FFColorPrimaries ColorPrimaries { get; set; }
     public FFColorTransfer ColorTrc { get; set; }
     public FFColorSpace ColorSpace { get; set; }
     public FFColorRange ColorRange { get; set; }
     public Dictionary<string, string> VideoOptions { get; set; } = [];
+    public Dictionary<string, string> ContainerOptions { get; set; } = [];
+    public bool RejectUnknownOptions { get; set; }
+
+    // The video options the caller named itself; with RejectUnknownOptions, only these fail the encode when unknown.
+    public List<string> ExplicitVideoOptions { get; set; } = [];
 
     // Audio settings
     public int AudioSampleRate { get; set; }
@@ -124,6 +130,17 @@ public sealed class EncodeCompleteMessage
     public bool Success { get; set; }
     public string? Error { get; set; }
     public IReadOnlyList<string> Warnings { get; set; } = [];
+    public string? VideoCodecName { get; set; }
+    public string? PixelFormatName { get; set; }
+    public string? AudioCodecName { get; set; }
+    public int? AudioBitrate { get; set; }
+
+    // The video options and the color tags (FFmpeg names) the file was written with.
+    public Dictionary<string, string>? VideoOptions { get; set; }
+    public string? ColorPrimaries { get; set; }
+    public string? ColorTransfer { get; set; }
+    public string? ColorMatrix { get; set; }
+    public string? ColorRange { get; set; }
 
     // FFmpeg AVERROR code, if available.
     public int? FFmpegErrorCode { get; set; }

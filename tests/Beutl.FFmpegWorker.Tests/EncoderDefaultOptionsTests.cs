@@ -162,6 +162,23 @@ public sealed class EncoderDefaultOptionsTests
         Assert.That(options, Is.EqualTo(new[] { KeyValuePair.Create(name, value) }));
     }
 
+    // An option the caller named stays, even one that looks like an H.264 default, so a strict check can judge it.
+    [Test]
+    public void A_named_option_that_looks_like_an_H264_default_is_kept_for_another_encoder()
+    {
+        MediaCodec? codec = MediaCodec.FindEncoder("prores_ks");
+        if (codec == null) Assert.Ignore("This FFmpeg build has no prores_ks encoder.");
+        AdditionalOption[] options = [new AdditionalOption("profile", "high")];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(FFmpegEncodingController.SelectVideoOptions(codec, options), Is.Empty);
+            Assert.That(
+                FFmpegEncodingController.SelectVideoOptions(codec, options, ["profile"]),
+                Is.EqualTo(new[] { KeyValuePair.Create("profile", "high") }));
+        });
+    }
+
     [Test]
     public void A_legacy_default_level_is_still_filtered_out_for_mpeg2video()
     {

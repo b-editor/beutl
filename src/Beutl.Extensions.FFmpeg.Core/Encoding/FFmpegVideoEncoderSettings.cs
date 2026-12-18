@@ -1,5 +1,7 @@
-﻿using Beutl.Collections;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Collections;
 using Beutl.FFmpegIpc;
+using Beutl.Language;
 using Beutl.Media.Encoding;
 using Beutl.Serialization;
 
@@ -46,6 +48,7 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
             new("crf", "22"),
             new("profile", "high")
         ];
+        ContainerOptions.Value = [];
     }
 
     public IProperty<int> Format { get; } = Property.CreateValue(FFPixelFormat.None);
@@ -64,6 +67,9 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
     public IProperty<FFColorRange> ColorRange { get; } = Property.CreateValue(FFColorRange.UNSPECIFIED);
 
     public IProperty<CoreList<AdditionalOption>> Options { get; } = Property.CreateValue<CoreList<AdditionalOption>>(null!);
+
+    [Display(Name = nameof(Strings.ContainerOptions), Description = nameof(Strings.ContainerOptions_Tip), ResourceType = typeof(Strings))]
+    public IProperty<CoreList<AdditionalOption>> ContainerOptions { get; } = Property.CreateValue<CoreList<AdditionalOption>>(null!);
 
     public string? OutputFile { get; set; }
 

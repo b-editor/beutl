@@ -680,6 +680,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>Définir la cadence des images clés</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>Options du conteneur</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>Options pour le format de fichier (muxer), par exemple movflags=+faststart pour des fichiers MP4 qui commencent à se lire avant la fin du téléchargement.</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>Définir la fréquence d'échantillonnage</value>
   </data>

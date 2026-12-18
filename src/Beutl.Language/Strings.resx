@@ -680,6 +680,12 @@
   <data name="KeyframeRate_Tip" xml:space="preserve">
     <value>Set the keyframe rate</value>
   </data>
+  <data name="ContainerOptions" xml:space="preserve">
+    <value>Container options</value>
+  </data>
+  <data name="ContainerOptions_Tip" xml:space="preserve">
+    <value>Options for the file format (muxer), such as movflags=+faststart for MP4 files that start playing before they finish downloading.</value>
+  </data>
   <data name="SampleRate_Tip" xml:space="preserve">
     <value>Set the sample rate</value>
   </data>

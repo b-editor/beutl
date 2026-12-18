@@ -11,6 +11,7 @@ using Beutl.AgentToolkit.Workspace;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg;
+using Beutl.FFmpegIpc;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -242,7 +243,7 @@ public sealed partial class RenderTools(
     }
 
     [McpServerTool(Name = "export_video")]
-    [Description("Exports the current scene through a registered headless encoder to an absolute output path. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew. The result reports the integrated loudness (audioIntegratedLufs) and true peak (audioTruePeakDbtp) of the written file's audio, which lossy encoding can raise above the mix's; measure_audio_loudness gives the mix's before the export and more readings of the file. Pass background:true to run as a job and poll read_render_job(jobId).")]
+    [Description("Exports the current scene through a registered headless encoder to an absolute output path. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. FFmpeg encoder settings can also be passed as videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange, encoderOptions, audioCodec, audioBitrate and containerOptions; unknown names are errors and these settings never fall back to a non-FFmpeg encoder. The result's encoderSettings reports the encoder settings the file was written with. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew. The result reports the integrated loudness (audioIntegratedLufs) and true peak (audioTruePeakDbtp) of the written file's audio, which lossy encoding can raise above the mix's; measure_audio_loudness gives the mix's before the export and more readings of the file. Pass background:true to run as a job and poll read_render_job(jobId).")]
     public ValueTask<ToolResult<ExportVideoResult>> ExportVideo(
         [Description("Absolute output path. Render outputs use outputPath/outputDirectory; project file tools use path. Existing files require confirmOverwrite.")]
         string outputPath,
@@ -258,6 +259,26 @@ public sealed partial class RenderTools(
         int? crf = null,
         [Description("Target average video bitrate in bits per second (e.g. 4000000). Mutually exclusive with crf; forces ABR by dropping the crf option. AVFoundation treats this as a target; the successful result includes a warning when the estimated video bitrate is below 50% of the request. The estimate subtracts configured audio bitrate when known and otherwise identifies its container-wide audio/muxing approximation.")]
         int? bitrate = null,
+        [Description("FFmpeg video encoder name such as libx264, libx265, libsvtav1, or prores_ks. Unknown names are errors.")]
+        string? videoCodec = null,
+        [Description("FFmpeg pixel format name such as yuv420p or yuv422p10le. Unknown names are errors.")]
+        string? pixelFormat = null,
+        [Description("FFmpeg color primaries name such as bt709 or bt2020. Names are matched case-insensitively with underscores and hyphens ignored; unknown names are errors.")]
+        string? colorPrimaries = null,
+        [Description("FFmpeg color transfer characteristic name such as bt709, smpte2084, or arib-std-b67. Names are matched case-insensitively with underscores and hyphens ignored; unknown names are errors.")]
+        string? colorTransfer = null,
+        [Description("FFmpeg color matrix (colorspace) name such as bt709, bt2020nc, or bt2020c. Names are matched case-insensitively with underscores and hyphens ignored; unknown names are errors.")]
+        string? colorMatrix = null,
+        [Description("FFmpeg color range name: tv for limited range (also mpeg) or pc for full range (also jpeg). Unknown names are errors.")]
+        string? colorRange = null,
+        [Description("Extra FFmpeg video encoder options as a name-to-value object, applied on top of the defaults. A value replaces a default option of the same name (case-insensitive), and an empty string removes that option, such as {\"crf\":\"\"}. Cannot give crf here while the crf parameter is also set.")]
+        Dictionary<string, string>? encoderOptions = null,
+        [Description("FFmpeg audio encoder name such as aac, libopus, or flac. Unknown names are errors.")]
+        string? audioCodec = null,
+        [Description("Audio bitrate in bits per second. Must be positive.")]
+        int? audioBitrate = null,
+        [Description("FFmpeg muxer (container) options as a name-to-value object, such as {\"movflags\":\"+faststart\"}. Unknown options are errors.")]
+        Dictionary<string, string>? containerOptions = null,
         [Description(ConfirmOverwriteDescription)]
         bool confirmOverwrite = false,
         [Description("When true, run the export as a background job and return {status:running, jobId} immediately; poll read_render_job(jobId) for completion. Do not issue apply_edit while a background export is running.")]
@@ -270,10 +291,14 @@ public sealed partial class RenderTools(
             Scene scene = RequireSceneSnapshot(out Media.FontManager fonts);
             renderScale = ValidateRenderScale(scene, renderScale, "export_video");
             string resolvedPath = ToolPaths.ResolveForWrite(outputPath, nameof(outputPath));
+            ExportEncoderSettings? encoderSettings = CreateExportEncoderSettings(
+                videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange,
+                encoderOptions, audioCodec, audioBitrate, containerOptions, crf);
 
             // Only preflight-reject when FFmpeg is the sole encoder for this container; a non-FFmpeg
-            // encoder (e.g. AVFoundation for macOS .mp4/.mov) can export without the worker.
-            if (videoExporter.RequiresFFmpegWorker(resolvedPath)
+            // encoder (e.g. AVFoundation for macOS .mp4/.mov) can export without the worker. Explicit
+            // FFmpeg settings need the worker too, because the other encoders would ignore them.
+            if ((videoExporter.RequiresFFmpegWorker(resolvedPath) || encoderSettings is not null)
                 && !FFmpegWorkerProcess.IsWorkerAvailable(AppContext.BaseDirectory))
             {
                 throw new ReconcileException(new ToolError(
@@ -313,6 +338,7 @@ public sealed partial class RenderTools(
                     fonts,
                     crf,
                     bitrate,
+                    encoderSettings,
                     (done, total) =>
                     {
                         Volatile.Write(ref published, done >= total);
@@ -404,6 +430,112 @@ public sealed partial class RenderTools(
                    ErrorCode.StaleHandle,
                    $"No render job with id '{jobId}' exists.",
                    jobId));
+    }
+
+    private static ExportEncoderSettings? CreateExportEncoderSettings(
+        string? videoCodec,
+        string? pixelFormat,
+        string? colorPrimaries,
+        string? colorTransfer,
+        string? colorMatrix,
+        string? colorRange,
+        Dictionary<string, string>? encoderOptions,
+        string? audioCodec,
+        int? audioBitrate,
+        Dictionary<string, string>? containerOptions,
+        int? crf)
+    {
+        if (crf.HasValue
+            && encoderOptions is not null
+            && encoderOptions.Keys.Any(key => string.Equals(key, "crf", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                "Give crf either as the crf parameter or in encoderOptions, not both.",
+                "crf"));
+        }
+
+        if (audioBitrate is int audioBitrateValue && audioBitrateValue <= 0)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                "audioBitrate must be positive.",
+                "audioBitrate"));
+        }
+
+        videoCodec = NormalizeName(videoCodec, "videoCodec");
+        pixelFormat = NormalizeName(pixelFormat, "pixelFormat");
+        audioCodec = NormalizeName(audioCodec, "audioCodec");
+        FFColorPrimaries? primaries = ParseColorName<FFColorPrimaries>(
+            colorPrimaries, "colorPrimaries", ExportColorNames.TryParsePrimaries, ExportColorNames.AcceptedPrimaries);
+        FFColorTransfer? transfer = ParseColorName<FFColorTransfer>(
+            colorTransfer, "colorTransfer", ExportColorNames.TryParseTransfer, ExportColorNames.AcceptedTransfers);
+        FFColorSpace? matrix = ParseColorName<FFColorSpace>(
+            colorMatrix, "colorMatrix", ExportColorNames.TryParseSpace, ExportColorNames.AcceptedSpaces);
+        FFColorRange? range = ParseColorName<FFColorRange>(
+            colorRange, "colorRange", ExportColorNames.TryParseRange, ExportColorNames.AcceptedRanges);
+
+        bool hasAny = videoCodec is not null
+            || pixelFormat is not null
+            || colorPrimaries is not null
+            || colorTransfer is not null
+            || colorMatrix is not null
+            || colorRange is not null
+            || encoderOptions is not null
+            || audioCodec is not null
+            || audioBitrate is not null
+            || containerOptions is not null;
+        if (!hasAny)
+        {
+            return null;
+        }
+
+        return new ExportEncoderSettings
+        {
+            VideoCodec = videoCodec,
+            PixelFormat = pixelFormat,
+            ColorPrimaries = primaries,
+            ColorTransfer = transfer,
+            ColorMatrix = matrix,
+            ColorRange = range,
+            EncoderOptions = encoderOptions,
+            AudioCodec = audioCodec,
+            AudioBitrate = audioBitrate,
+            ContainerOptions = containerOptions,
+        };
+    }
+
+    private static string? NormalizeName(string? value, string parameterName)
+    {
+        if (value is null) return null;
+        string trimmed = value.Trim();
+        if (trimmed.Length == 0)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                $"{parameterName} must not be blank.",
+                parameterName));
+        }
+
+        return trimmed;
+    }
+
+    private delegate bool ColorNameParser<T>(string? name, out T value) where T : struct, Enum;
+
+    private static T? ParseColorName<T>(
+        string? value, string parameterName, ColorNameParser<T> parser, string acceptedNames)
+        where T : struct, Enum
+    {
+        if (value is null) return null;
+        if (!parser(value, out T parsed))
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                $"Unknown {parameterName} '{value}'. Accepted names: {acceptedNames}.",
+                parameterName));
+        }
+
+        return parsed;
     }
 
     private static void ValidateExportOptions(Rational frameRate, int? crf, int? bitrate)

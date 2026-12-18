@@ -46,6 +46,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         FontManager fonts,
         int? crf = null,
         int? bitrate = null,
+        ExportEncoderSettings? settings = null,
         // Called with (done, total) in frames or, for a format without video, in milliseconds of audio. Done reaches total
         // once the file is in place.
         Action<long, long>? onProgress = null)
@@ -58,6 +59,23 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         {
             throw new CodecUnavailableException(
                 $"No encoder is registered for '{Path.GetExtension(outputPath)}'.");
+        }
+
+        bool hasEncoderSettings = settings?.HasAnySettings == true;
+        if (hasEncoderSettings)
+        {
+            // The other encoders cannot apply FFmpeg settings, so a settings request must not fall through to them.
+            candidates = [.. candidates.Where(candidate => candidate is FFmpegHeadlessEncodingExtension)];
+            if (candidates.Count == 0)
+            {
+                throw new CodecUnavailableException(
+                    $"The FFmpeg encoder is not available for '{Path.GetExtension(outputPath)}'.");
+            }
+
+            if (!FFmpegWorkerProcess.IsWorkerAvailable(AppContext.BaseDirectory))
+            {
+                throw new CodecUnavailableException("The FFmpeg worker is not available.");
+            }
         }
 
         string? directory = Path.GetDirectoryName(outputPath);
@@ -74,6 +92,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             List<string> warnings = [];
             int requestedAudioBitrate = 0;
             long totalProgress = 0;
+            ExportedEncoderSettings? exportedSettings = null;
             var graphWarnings = new List<string>();
             var seenGraphWarnings = new HashSet<string>(StringComparer.Ordinal);
             var graphWarningsLock = new object();
@@ -86,7 +105,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 RenderScale = normalizedScale,
                 PrepareAsync = async (controller, token) =>
                 {
-                    warnings = ConfigureController(controller, scene, frameRate, normalizedSampleRate, crf, bitrate);
+                    warnings = ConfigureController(
+                        controller, scene, frameRate, normalizedSampleRate, crf, bitrate, settings);
                     requestedAudioBitrate = controller.AudioSettings.Bitrate.Value;
                     // Like the editor's output panel, write only what the format holds: an audio-only file
                     // (.mp3, .wav) neither renders frames nor needs the video sources.
@@ -159,6 +179,11 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             };
 
             ExportJobResult result = await job.RunAsync(encoder, outputPath, cancellationToken).ConfigureAwait(false);
+            if (result.Controller is FFmpegEncodingControllerProxy ffmpeg)
+            {
+                exportedSettings = CreateExportedEncoderSettings(ffmpeg);
+            }
+
             onProgress?.Invoke(totalProgress, totalProgress);
             AudioLoudnessReadings? audio = result.AudioEnabled && result.SampleCount > 0
                 ? MeasureExportedAudio(outputPath, warnings, cancellationToken)
@@ -174,6 +199,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 AudioChannels = result.Controller.AudioSettings.Channels.Value,
                 AudioIntegratedLufs = audio?.IntegratedLufs,
                 AudioTruePeakDbtp = audio?.TruePeakDbtp,
+                EncoderSettings = exportedSettings,
             };
         }
 
@@ -185,7 +211,10 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         {
             // A missing worker fails during process start (not FFmpegLibrariesNotFoundException), so skip
             // the FFmpeg encoder up front when the worker is absent and another encoder can take over.
-            if (candidates[i] is FFmpegHeadlessEncodingExtension && !workerAvailable && candidates.Count > 1)
+            if (!hasEncoderSettings
+                && candidates[i] is FFmpegHeadlessEncodingExtension
+                && !workerAvailable
+                && candidates.Count > 1)
             {
                 continue;
             }
@@ -209,21 +238,153 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
 
     private static long ToMilliseconds(MediaTime time) => (long)time.ToTimeSpan().TotalMilliseconds;
 
-    private static List<string> ConfigureController(
+    internal static List<string> ConfigureController(
         EncodingController controller,
         Scene scene,
         Rational frameRate,
         int sampleRate,
         int? crf,
-        int? bitrate)
+        int? bitrate,
+        ExportEncoderSettings? settings = null)
     {
         controller.VideoSettings.SourceSize.Value = scene.FrameSize.Value;
         controller.VideoSettings.DestinationSize.Value = scene.FrameSize.Value;
         controller.VideoSettings.FrameRate.Value = frameRate;
         controller.AudioSettings.SampleRate.Value = sampleRate;
         controller.AudioSettings.SetChannels(scene.GetChannelLayout().ChannelCount);
-        return new List<string>(
-            ApplyQualitySettings(controller.VideoSettings, crf, bitrate));
+        if (settings is not null)
+        {
+            ApplyEncoderSettings(controller, settings);
+        }
+
+        var warnings = new List<string>(ApplyQualitySettings(controller.VideoSettings, crf, bitrate));
+        if (settings is not null && crf.HasValue && controller is FFmpegEncodingControllerProxy proxy)
+        {
+            proxy.ExplicitVideoOptions = [.. proxy.ExplicitVideoOptions, "crf"];
+        }
+
+        return warnings;
+    }
+
+    internal static void ApplyEncoderSettings(EncodingController controller, ExportEncoderSettings settings)
+    {
+        if (controller.VideoSettings is FFmpegVideoEncoderSettings video)
+        {
+            if (settings.VideoCodec is { } videoCodec)
+            {
+                video.Codec.Value = new CodecRecord(videoCodec, videoCodec);
+            }
+
+            if (settings.ColorPrimaries is { } primaries)
+            {
+                video.ColorPrimaries.Value = primaries;
+            }
+
+            if (settings.ColorTransfer is { } transfer)
+            {
+                video.ColorTrc.Value = transfer;
+            }
+
+            if (settings.ColorMatrix is { } matrix)
+            {
+                video.ColorSpace.Value = matrix;
+            }
+
+            if (settings.ColorRange is { } range)
+            {
+                video.ColorRange.Value = range;
+            }
+
+            ApplyOptionOverrides(video.Options.Value, settings.EncoderOptions);
+            ApplyOptionOverrides(video.ContainerOptions.Value, settings.ContainerOptions);
+        }
+
+        if (controller.AudioSettings is FFmpegAudioEncoderSettings audio)
+        {
+            if (settings.AudioCodec is { } audioCodec)
+            {
+                audio.Codec.Value = new CodecRecord(audioCodec, audioCodec);
+                // The default sample format suits the default AAC encoder; let the worker pick one the chosen encoder
+                // takes, as libopus takes no planar float.
+                audio.Format.Value = FFmpegAudioEncoderSettings.AudioFormat.Default;
+            }
+
+            if (settings.AudioBitrate is { } audioBitrate)
+            {
+                audio.Bitrate.Value = audioBitrate;
+            }
+        }
+
+        if (controller is FFmpegEncodingControllerProxy proxy)
+        {
+            if (settings.PixelFormat is { } pixelFormat)
+            {
+                proxy.PixelFormatName = pixelFormat;
+            }
+
+            proxy.RejectUnknownOptions = settings.HasAnySettings;
+            proxy.ExplicitVideoOptions = settings.EncoderOptions is { } named
+                ? [.. named.Where(option => !string.IsNullOrEmpty(option.Value)).Select(option => option.Key)]
+                : [];
+        }
+    }
+
+    internal static ExportedEncoderSettings CreateExportedEncoderSettings(FFmpegEncodingControllerProxy proxy)
+    {
+        FFmpegVideoEncoderSettings video = proxy.VideoSettings;
+        // An audio-only file, such as WAV or MP3, has no video stream, so it reports no video settings.
+        bool wroteVideo = proxy.VideoCodecName is not null;
+        // The worker reports what it wrote: options it left out or corrected, and the color tags it filled in.
+        IReadOnlyDictionary<string, string> encoderOptions = !wroteVideo
+            ? new Dictionary<string, string>()
+            : proxy.WrittenVideoOptions ?? ToOptionDictionary(video.Options.Value);
+        int? videoBitrate = wroteVideo
+            && video.Bitrate.Value > 0
+            && !encoderOptions.Keys.Any(name => string.Equals(name, "crf", StringComparison.OrdinalIgnoreCase))
+            ? video.Bitrate.Value
+            : null;
+        return new ExportedEncoderSettings(
+            proxy.VideoCodecName,
+            wroteVideo ? proxy.PixelFormatName : null,
+            wroteVideo ? proxy.WrittenColorPrimaries ?? ExportColorNames.ToFfmpegName(video.ColorPrimaries.Value) : null,
+            wroteVideo ? proxy.WrittenColorTransfer ?? ExportColorNames.ToFfmpegName(video.ColorTrc.Value) : null,
+            wroteVideo ? proxy.WrittenColorMatrix ?? ExportColorNames.ToFfmpegName(video.ColorSpace.Value) : null,
+            wroteVideo ? proxy.WrittenColorRange ?? ExportColorNames.ToFfmpegName(video.ColorRange.Value) : null,
+            encoderOptions,
+            videoBitrate,
+            proxy.AudioCodecName,
+            proxy.AudioBitrate,
+            ToOptionDictionary(video.ContainerOptions.Value));
+    }
+
+    private static void ApplyOptionOverrides(
+        CoreList<AdditionalOption> options, IReadOnlyDictionary<string, string>? overrides)
+    {
+        if (overrides is null) return;
+        foreach ((string name, string value) in overrides)
+        {
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            if (string.IsNullOrEmpty(value))
+            {
+                RemoveOption(options, name);
+            }
+            else
+            {
+                SetOption(options, name, value);
+            }
+        }
+    }
+
+    private static Dictionary<string, string> ToOptionDictionary(IEnumerable<AdditionalOption> options)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (AdditionalOption option in options)
+        {
+            if (string.IsNullOrWhiteSpace(option.Name.Value)) continue;
+            result[option.Name.Value] = option.Value.Value;
+        }
+
+        return result;
     }
 
     // Final export forces original media, so fail fast on missing sources (as StillRenderer does).
