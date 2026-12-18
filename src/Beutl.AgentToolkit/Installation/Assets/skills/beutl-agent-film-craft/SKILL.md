@@ -1,0 +1,39 @@
+---
+name: beutl-agent-film-craft
+description: Plan and direct an original film in Beutl—story, look, motion, sound, and review—using the HyperFrames film-craft references, carried out through the Beutl MCP server.
+---
+
+# Beutl Film Craft
+
+Use this skill when making an original video from a brief, such as a promo, launch film, explainer, or vertical social clip. The creative guidance lives in `references/`, copied unchanged from HyperFrames (HeyGen, Apache-2.0; see `references/SOURCE.md`). Use their creative decisions; carry them out with the Beutl MCP server and `beutl-agent-timeline-from-shotlist`.
+
+## How to read the references
+
+The references were written for HyperFrames, which builds films from HTML, CSS, and GSAP. In Beutl:
+
+- Never run `npx hyperframes` commands, write HTML or GSAP, or install HyperFrames. Use the Beutl equivalent in the table below; when there is none, skip that step.
+- Paths such as `../story.md` or `format.md` point at HyperFrames files. Only the files in `references/` are here; ignore links to the rest.
+- Where a reference expects the person to answer, follow the brief instead: when the brief says to work without stops, take your own recommendation and keep going.
+- Let the subject decide the ground. `spec.md` bans a dark void as an unearned default, not darkness itself: when the subject lives in the dark (a night sky, sleep, a cinema, a nightclub), keep a dark ground through the whole film and give it light, texture, and one accent, rather than switching scenes to bright fields only to avoid it.
+
+Read in this order: `references/story.md`, `references/spec.md`, `references/look.md`, `references/motion.md`, `references/film.md`, `references/sound.md`, `references/review.md`. For a promo or launch film add `references/types/launch.md`; for 9:16 add `references/types/vertical.md`; for a storyboard, `references/storyboard.md`.
+
+## HyperFrames terms in Beutl
+
+| HyperFrames | Beutl |
+| --- | --- |
+| Composition, sub-composition, scene | A `Scene`; one scene's parts as Elements on layers, grouped with `DrawableGroup` |
+| `class="clip"`, `data-start`, `data-duration` | An Element's `Start` and `Length` |
+| A GSAP tween, an ease (`power2.out`, `expo.out`, `sine.inOut`) | A keyframe animation with an `Easing` (`CubicEaseOut`, `ExponentialEaseOut`, `SineEaseInOut`, or a `SplineEasing`) |
+| A spring by damping ratio ζ | `SpringEasing` with `Mass` 1: ζ = `Damping` / (2 × √`Stiffness`); for example `Stiffness` 300 with `Damping` 24 gives ζ ≈ 0.7 |
+| CSS transforms (`x`, `y`, `scale`, `rotation`) | The drawable's `Transform` (translate, scale, rotate), or a `TransformEffect` |
+| A camera push, punch-in, or pan | A `DrawableGroup` camera rig (`get_examples(name: "insert-camera-rig-portal")`), or `Scene3D` with a `PerspectiveCamera` |
+| `data-motion-blur` | The `MotionBlur` filter effect |
+| Text that splits into words or lines | `TextBlock.SplitByCharacters` with `DelayAnimationEffect` (`get_examples(name: "insert-text-word-stagger")`) |
+| `npx hyperframes check` | `check_scene` |
+| `npx hyperframes snapshot` (`--review`, `--range`, `--at`) | `render_storyboard` (with `subdivisionLevel` across cuts) and `render_still` |
+| `npx hyperframes beats` | `analyze_audio_rhythm` |
+| `npx hyperframes audio`, `normalize-audio` | `measure_audio_loudness`, then set volumes (`beutl-agent-sound-design`) |
+| The catalog, registry blocks, `capture`, `figma`, `/media-use` | No equivalent; find assets with `media-asset-sourcing` |
+| Studio, the desktop app, `memory`, `events`, `preview` | No equivalent; skip |
+| `STORYLINES.md`, `STORYBOARD.md`, `REVIEW.md` | Write them in the project folder if they help |
