@@ -71,6 +71,7 @@ internal sealed class AppRemoteProjectSources
     private readonly Dictionary<Guid, string> _hostedClones = [];
     private readonly object _exportsGate = new();
     private readonly Dictionary<string, ExportEntry> _exports = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _activeOffers = new(StringComparer.Ordinal);
 
     // renderServices: what phones' scenes are rendered with, as the preview renders: the app's fonts and decoders, and
     // its editor and proxy settings.
@@ -439,8 +440,22 @@ internal sealed class AppRemoteProjectSources
                 || entry.State != RemoteExportState.Completed
                 || !File.Exists(entry.OutputPath))
                 return Task.FromResult<RemoteFileOffer?>(null);
+            _activeOffers[offerId] = _activeOffers.GetValueOrDefault(offerId) + 1;
             return Task.FromResult<RemoteFileOffer?>(new RemoteFileOffer(
                 entry.OutputPath, entry.FileName, "video/mp4"));
+        }
+    }
+
+    public void ReleaseDownload(string offerId)
+    {
+        lock (_exportsGate)
+        {
+            if (!_activeOffers.TryGetValue(offerId, out int count))
+                return;
+            if (count <= 1)
+                _activeOffers.Remove(offerId);
+            else
+                _activeOffers[offerId] = count - 1;
         }
     }
 
@@ -569,7 +584,8 @@ internal sealed class AppRemoteProjectSources
         DateTimeOffset cutoff = DateTimeOffset.UtcNow - ExportRetention;
         foreach ((string id, ExportEntry entry) in _exports.ToArray())
         {
-            if (entry.State != RemoteExportState.Running && entry.CreatedAt < cutoff)
+            if (entry.State != RemoteExportState.Running && entry.CreatedAt < cutoff
+                && !_activeOffers.ContainsKey(id))
                 RemoveExportLocked(id, entry);
         }
         if (_exports.Count <= MaxRetainedExports)
@@ -578,7 +594,7 @@ internal sealed class AppRemoteProjectSources
         {
             if (_exports.Count <= MaxRetainedExports)
                 break;
-            if (entry.State == RemoteExportState.Running)
+            if (entry.State == RemoteExportState.Running || _activeOffers.ContainsKey(id))
                 continue;
             RemoveExportLocked(id, entry);
         }

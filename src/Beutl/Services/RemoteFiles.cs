@@ -14,6 +14,10 @@ internal sealed record RemoteFileOffer(string Path, string Name, string MediaTyp
 internal interface IRemoteFileOfferSource
 {
     Task<RemoteFileOffer?> FindDownloadAsync(string offerId, CancellationToken cancellationToken);
+
+    void ReleaseDownload(string offerId)
+    {
+    }
 }
 
 // Received files a phone can refer to by the ID from files/uploadFinish (#48).
@@ -302,6 +306,23 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The desktop has no files to download.");
         RemoteFileOffer offer = await _offers.FindDownloadAsync(parameters.OfferId, cancellationToken).ConfigureAwait(false)
             ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file is not offered any more.");
+        string offerId = parameters.OfferId;
+        try
+        {
+            return await StartDownloadAsync(session, parameters, offer, offerId, expectedUser, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            _offers.ReleaseDownload(offerId);
+            throw;
+        }
+    }
+
+    private async Task<RemoteFileTransfer> StartDownloadAsync(RemoteSession session,
+        RemoteFileDownloadParams parameters, RemoteFileOffer offer, string offerId,
+        AuthenticatedUser? expectedUser, CancellationToken cancellationToken)
+    {
         var info = new FileInfo(offer.Path);
         if (!info.Exists)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file is missing.");
@@ -319,6 +340,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             MediaType = offer.MediaType,
             Size = info.Length,
             SourcePath = offer.Path,
+            OfferId = offerId,
             User = expectedUser,
             LastActivity = DateTimeOffset.UtcNow,
         };
@@ -424,14 +446,22 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
 
     private Transfer RemoveTransfer(RemoteSession session, string id, bool isUpload)
     {
+        Transfer transfer;
         lock (_gate)
         {
-            if (!_transfers.TryGetValue(id, out Transfer? transfer) || !ReferenceEquals(transfer.Session, session)
+            if (!_transfers.TryGetValue(id, out transfer!) || !ReferenceEquals(transfer.Session, session)
                 || transfer.IsUpload != isUpload)
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file transfer is not available.");
             _transfers.Remove(id);
-            return transfer;
         }
+        ReleaseOffer(transfer);
+        return transfer;
+    }
+
+    private void ReleaseOffer(Transfer transfer)
+    {
+        if (transfer.OfferId is { } offerId)
+            _offers?.ReleaseDownload(offerId);
     }
 
     private void TrackSession(RemoteSession session)
@@ -457,6 +487,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         {
             DeleteTemp(transfer.TempPath);
             if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
+            ReleaseOffer(transfer);
         }
     }
 
@@ -584,6 +615,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         {
             DeleteTemp(transfer.TempPath);
             if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
+            ReleaseOffer(transfer);
         }
     }
 
@@ -799,6 +831,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         {
             DeleteTemp(transfer.TempPath);
             if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
+            ReleaseOffer(transfer);
         }
         try
         {
@@ -828,6 +861,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         public byte[]? Key { get; set; }
         public string? Url { get; set; }
         public AuthenticatedUser? User { get; init; }
+        public string? OfferId { get; init; }
         public bool Finishing { get; set; }
         public DateTimeOffset LastActivity { get; set; }
         public long Written { get; set; }
