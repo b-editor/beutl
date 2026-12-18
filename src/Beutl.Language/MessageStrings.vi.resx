@@ -269,12 +269,6 @@ Bạn có thể tiếp tục chỉnh sửa khi việc này hoàn tất.</value>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Chưa chọn tệp</value>
   </data>
-  <data name="CheckDifferentVersion_Title" xml:space="preserve">
-    <value>Mở tệp đã được mở bằng phiên bản trước có thể làm hỏng tệp.</value>
-  </data>
-  <data name="CheckDifferentVersion_Content" xml:space="preserve">
-    <value>Bạn đang chạy một phiên bản khác với lần trước.</value>
-  </data>
   <data name="ProjectVersionMismatch_Title" xml:space="preserve">
     <value>Phiên bản không khớp</value>
   </data>

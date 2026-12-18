@@ -269,12 +269,6 @@ You can keep editing when this finishes.</value>
   <data name="FileNotSelected" xml:space="preserve">
     <value>File is not selected</value>
   </data>
-  <data name="CheckDifferentVersion_Title" xml:space="preserve">
-    <value>Opening a file that was opened in a previous version may result in file corruption.</value>
-  </data>
-  <data name="CheckDifferentVersion_Content" xml:space="preserve">
-    <value>You are running on a different version than last time.</value>
-  </data>
   <data name="ProjectVersionMismatch_Title" xml:space="preserve">
     <value>Version Mismatch</value>
   </data>

@@ -269,12 +269,6 @@
   <data name="FileNotSelected" xml:space="preserve">
     <value>Файл не выбран</value>
   </data>
-  <data name="CheckDifferentVersion_Title" xml:space="preserve">
-    <value>Открытие файла, открытого в предыдущей версии, может привести к его повреждению.</value>
-  </data>
-  <data name="CheckDifferentVersion_Content" xml:space="preserve">
-    <value>Вы используете другую версию, чем в прошлый раз.</value>
-  </data>
   <data name="ProjectVersionMismatch_Title" xml:space="preserve">
     <value>Несовпадение версий</value>
   </data>

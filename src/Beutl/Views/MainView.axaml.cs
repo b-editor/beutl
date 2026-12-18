@@ -21,7 +21,6 @@ using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Windowing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using NuGet.Versioning;
 using Reactive.Bindings.Extensions;
 
 namespace Beutl.Views;
@@ -214,7 +213,6 @@ public sealed partial class MainView : UserControl, INotificationHost
         if (configuration != null && viewModel?.TryBeginStartupNotices() != false)
         {
             StartupNotificationService.ShowTelemetryConsent(Notifications, configuration.TelemetryConfig);
-            await CheckDifferentVersion(configuration);
             StartupNotificationService.ShowReleaseNotes(Notifications, configuration.LastStartedVersion, BeutlApplication.Version);
             await CheckAgentToolkitUpdateAsync();
         }
@@ -273,27 +271,6 @@ public sealed partial class MainView : UserControl, INotificationHost
         {
             _logger.LogError(ex, "Agent toolkit reinstall failed.");
             Notifications.ShowError(SettingsStrings.AiAgents, ex.Message);
-        }
-    }
-
-    private async Task CheckDifferentVersion(GlobalConfiguration configuration)
-    {
-        if (NuGetVersion.TryParse(configuration.LastStartedVersion, out var lastStartedVersion) &&
-            NuGetVersion.TryParse(BeutlApplication.Version, out var currentVersion))
-        {
-            if (lastStartedVersion.IsPrerelease || currentVersion.IsPrerelease)
-            {
-                if (lastStartedVersion < currentVersion)
-                {
-                    var dialog = new FAContentDialog
-                    {
-                        Title = MessageStrings.CheckDifferentVersion_Title,
-                        Content = MessageStrings.CheckDifferentVersion_Content,
-                        PrimaryButtonText = Strings.Close
-                    };
-                    await WindowCommandHandlers.ShowDialogAsync(this, dialog);
-                }
-            }
         }
     }
 
