@@ -32,8 +32,8 @@ Read in this order: `references/story.md`, `references/spec.md`, `references/loo
 | A camera push, punch-in, or pan | A `DrawableGroup` camera rig (`get_examples(name: "insert-camera-rig-portal")`), or `Scene3D` with a `PerspectiveCamera` |
 | `data-motion-blur` | The `MotionBlur` filter effect |
 | Text that splits into words or lines | `TextBlock.SplitByCharacters` with `DelayAnimationEffect` (`get_examples(name: "insert-text-word-stagger")`) |
-| `npx hyperframes check` | `check_scene` |
-| `npx hyperframes snapshot` (`--review`, `--range`, `--at`) | `render_storyboard` (with `subdivisionLevel` across cuts) and `render_still` |
+| `npx hyperframes check` | `check_scene`. It reports no text below a size floor and no silent film: check text size on a small `render_storyboard` (`renderScale` about 0.35) and the whole mix with `measure_audio_loudness` |
+| `npx hyperframes snapshot` (`--review`, `--range`, `--at`) | `render_storyboard` and `render_still`. For the strip across a cut, pass `timeSeconds` at the cut −0.2 s, the cut, and +0.2 s; `subdivisionLevel` adds evenly spaced frames between anchors, not that window |
 | `npx hyperframes beats` | `analyze_audio_rhythm` |
 | `npx hyperframes audio`, `normalize-audio` | `measure_audio_loudness`, then set volumes (`beutl-agent-sound-design`) |
 | The catalog, registry blocks, `capture`, `figma`, `/media-use` | No equivalent; find assets with `media-asset-sourcing` |
