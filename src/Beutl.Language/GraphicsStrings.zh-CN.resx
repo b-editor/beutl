@@ -1481,6 +1481,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>环境光强度</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>环境光遮蔽</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>在表面相接处使环境光变暗。设为 0 即关闭。</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>环境光遮蔽半径</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>表面对相邻表面产生遮蔽的距离（场景单位）。</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>背景颜色</value>
   </data>

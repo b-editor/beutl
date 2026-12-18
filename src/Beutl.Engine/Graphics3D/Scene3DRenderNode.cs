@@ -193,6 +193,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             skybox,
             scene.AmbientColor,
             scene.AmbientIntensity,
+            scene.AmbientOcclusion,
+            scene.AmbientOcclusionRadius,
             scene.AntiAliasing,
             scene.ShadowResolution,
             gizmoTarget,
@@ -385,6 +387,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         Skybox3D.Resource? Skybox,
         Color AmbientColor,
         float AmbientIntensity,
+        float AmbientOcclusion,
+        float AmbientOcclusionRadius,
         AntiAliasingMode AntiAliasing,
         ShadowResolution ShadowResolution,
         Object3D.Resource? GizmoTarget,
@@ -482,8 +486,11 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
 
         bool needsResize = renderer.Width != deviceWidth || renderer.Height != deviceHeight || renderer.RequestedSampleCount != requestedSamples;
         bool needsSkyboxTarget = snapshot.Skybox is not null && (needsResize || !renderer.HasSkyboxTarget);
+        bool needsAmbientOcclusionTarget = Renderer3D.IsAmbientOcclusionEnabled(
+            snapshot.AmbientOcclusion, snapshot.AmbientOcclusionRadius)
+            && (needsResize || !renderer.HasAmbientOcclusionTarget);
         bool needsEnvironmentTarget = snapshot.Skybox is { LightsScene: true } && (needsResize || !renderer.HasEnvironmentTarget);
-        if (needsResize || needsSkyboxTarget || needsEnvironmentTarget)
+        if (needsResize || needsSkyboxTarget || needsEnvironmentTarget || needsAmbientOcclusionTarget)
         {
             if (needsResize && deviceWidth > 0 && deviceHeight > 0
                 && Renderer3D.FindExceededExtentLimit(Device3DExtentBudget.FromContext(graphicsContext), deviceWidth, deviceHeight)
@@ -507,6 +514,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
                     renderer.EnsureSkyboxTarget();
                 if (needsEnvironmentTarget)
                     renderer.EnsureEnvironmentTarget();
+                if (needsAmbientOcclusionTarget)
+                    renderer.EnsureAmbientOcclusionTarget();
             }
             catch (Exception ex)
             {
@@ -550,6 +559,8 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
         renderer.EnsureShadowResolution(snapshot.ShadowResolution, snapshot.Lights);
         bool exportDepth = session.RequiresDepth;
         renderer.SurfaceDensity = density;
+        renderer.AmbientOcclusion = snapshot.AmbientOcclusion;
+        renderer.AmbientOcclusionRadius = snapshot.AmbientOcclusionRadius;
         renderer.Render(
             new CompositionContext(snapshot.Time)
             {

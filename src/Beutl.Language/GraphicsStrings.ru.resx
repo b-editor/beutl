@@ -1481,6 +1481,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>Интенсивность окружающего света</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>Окружающая окклюзия</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>Затемняет окружающий свет там, где сходятся поверхности. 0 отключает эффект.</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>Радиус окружающей окклюзии</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>На какое расстояние поверхность затемняет соседние, в единицах сцены.</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>Цвет фона</value>
   </data>

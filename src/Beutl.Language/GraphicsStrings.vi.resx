@@ -1481,6 +1481,18 @@
   <data name="Scene3D_AmbientIntensity" xml:space="preserve">
     <value>Cường độ môi trường</value>
   </data>
+  <data name="Scene3D_AmbientOcclusion" xml:space="preserve">
+    <value>Che khuất môi trường</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusion_Description" xml:space="preserve">
+    <value>Làm tối ánh sáng môi trường nơi các bề mặt gặp nhau. 0 sẽ tắt.</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius" xml:space="preserve">
+    <value>Bán kính che khuất môi trường</value>
+  </data>
+  <data name="Scene3D_AmbientOcclusionRadius_Description" xml:space="preserve">
+    <value>Khoảng cách một bề mặt làm tối các bề mặt lân cận, theo đơn vị của cảnh.</value>
+  </data>
   <data name="Scene3D_BackgroundColor" xml:space="preserve">
     <value>Màu nền</value>
   </data>

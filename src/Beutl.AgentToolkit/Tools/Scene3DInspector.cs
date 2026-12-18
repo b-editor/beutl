@@ -204,6 +204,8 @@ public sealed record Scene3DStructureSummary(
     string BackgroundColor,
     string AmbientColor,
     double AmbientIntensity,
+    double AmbientOcclusion,
+    double AmbientOcclusionRadius,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     int? PortalCount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -857,6 +859,8 @@ internal static class Scene3DInspector
             resource.BackgroundColor.ToString(),
             resource.AmbientColor.ToString(),
             resource.AmbientIntensity,
+            resource.AmbientOcclusion,
+            resource.AmbientOcclusionRadius,
             portalCount,
             portalClear,
             inputLayerSpan,
