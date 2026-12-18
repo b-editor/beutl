@@ -1,31 +1,24 @@
 <!--
 For AI agents only. Human authors can skip this note and fill in the sections below as usual.
 
-Start the description with up to three slides, so that the reviewer takes in the PR on one screen:
-  1. What changes: a one-line headline and a picture of the change, such as before/after captures.
-  2. Why and how: why the change is needed and how it works, in a few points or a small diagram.
-  3. What to check: the trade-offs the reviewer accepts, breaking changes, whether the format floor
-     rises, and the test results, failures included. Write "None" or "No" instead of leaving one out.
-A small PR may put slides 1 and 2 on one slide. Write the slides in English with few words. Lay each
-one out in HTML at 1600x900 with no text under 28 px, render it to a PNG with a headless browser,
-look at the PNG, and attach it with `--attach` under alt text that names it:
-![1. What changes](./slide1.png). Do not draw slides with an image-generation model; it garbles text.
-
-Under the slides, put the "Fixed issues / References" section, so that `Closes #...` stays outside
-any fold. Then fold every other section, in full, into one <details> block; full-size captures stay in
-"Screenshots / Render output". Leave a blank line after </summary> and before </details>, or GitHub
-shows the Markdown inside as plain text:
-
-<details><summary>Full description</summary>
-
-## Description
-...
-
-</details>
-
-Do not hide the text in an HTML comment instead: `--attach` does not rewrite images inside a comment,
-and on the PR page only people who can edit the PR can read it. When the description changes, for
-example after review fixes, update the slides to match.
+Put pictures and evidence in pull request artifacts with the `gh pr-artifact` extension
+(https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/adding-artifacts-to-a-pull-request),
+and keep the template's text in this body:
+  - "Overview": an HTML page that shows the change in the form that makes it obvious fastest, such as
+    before/after captures, tabs or a wipe over renders, a chart of measurements, a diagram of the
+    flow, or a few slides. Skip it when the body says it all (docs, CI, dependency bumps, small fixes).
+    GitHub does not run its scripts or load other hosts' resources: use HTML and CSS alone, and put
+    images in as data: URIs. Do not draw text with an image-generation model; it garbles it.
+  - "Screenshots": the full-size captures and render output, in a Markdown artifact with `--attach`,
+    whenever anything visible changes.
+  - "Verification": the tests and checks that ran, with counts, failures and measurements.
+Start the body with one line that links the artifacts, then an "At a glance" table: what changes,
+trade-offs, breaking changes, whether the format floor rises, and the test results, failures
+included; write "None" or "No" instead of leaving a row out. Then fill in every section below.
+Signed-out readers cannot see artifacts, so the body must make sense without them. Put no images
+in the body. Release notes are written from "Breaking changes", so it stays in the body.
+Do not hide text in an HTML comment: on the PR page only people who can edit the PR can read it.
+After review fixes, publish the artifacts the push changes again under the same names.
 -->
 
 ## Description
@@ -36,16 +29,16 @@ example after review fixes, update the slides to match.
      - UI: a screenshot or short screen recording of the new behavior
      - Rendering / effects / text / 3D / video: the same scene rendered before and after, and the settings used
      - Pixel-level changes: a diff image or the measured difference
-     Put everything below this comment: text inside it stays hidden, and `--attach` does not rewrite it.
-     Drag images or videos in, or pass them to `gh pr create` / `gh pr edit` with `--attach`
-     (gh rewrites Markdown references to the attached files; it leaves <img src> tags alone).
-     Before / after side by side:
+     Put everything below this comment: text inside it stays hidden.
+     Drag images or videos in, or put them in a "Screenshots" pull request artifact
+     (`gh pr-artifact publish <pr> 'screenshots.md#Screenshots' --attach ./before.png --attach ./after.png`)
+     and link it here with a line on what it shows. Before / after side by side:
 
      | Before | After |
      | --- | --- |
      | ![Before](./before.png) | ![After](./after.png) |
 
-     Fold long galleries into <details><summary>More</summary> ... </details>. -->
+     Fold long galleries in the body into <details><summary>More</summary> ... </details>. -->
 
 ## Affected areas
 <!-- Check the modules this PR touches. These map to the `area-*` labels. -->
@@ -73,7 +66,8 @@ example after review fixes, update the slides to match.
 
 ## Test plan
 <!-- - Unit/integration tests added or updated (path + brief intent)
-     - Manual repro steps for behavior changes -->
+     - Manual repro steps for behavior changes
+     - Results: counts and failures; full logs and measurements can go in a "Verification" pull request artifact -->
 
 ## Fixed issues / References
 <!-- - Closes #1234
