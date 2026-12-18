@@ -32,7 +32,7 @@ public enum ElementOverlapHandling
     Allow = 1 << 3
 }
 
-public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMarkerSource
+public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMarkerSource, IBeatGridSource
 {
     private readonly List<string> _includeElements = ["**/*.belm"];
     private readonly ElementPatternSet _excludeElements = new();
@@ -46,8 +46,11 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     // The markers' names and times for expressions, which read them while rendering. The document's thread replaces the
     // whole array after every change to a marker.
     private (string Name, MediaTime Time)[] _markerTimes = [];
-    // Set once an expression has read a marker. From then on a marker's change changes what the scene draws.
-    private int _markersRead;
+    // The beat grid's length of a beat and offset for expressions, replaced whole when Bpm or BeatOffset changes.
+    private BeatGridSnapshot _beatGrid = new(60d / DefaultBpm, MediaTime.Zero);
+    // Set once an expression has read a marker or the beat grid. From then on a change of either changes what the scene
+    // draws.
+    private int _timingRead;
 
     public Scene()
         : this(1920, 1080, string.Empty)
@@ -81,6 +84,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         Markers.Attached += OnMarkerAttached;
         Markers.Detached += OnMarkerDetached;
         Markers.CollectionChanged += (_, _) => OnMarkersChanged();
+        Bpm.ValueChanged += (_, _) => OnBeatGridChanged();
+        BeatOffset.ValueChanged += (_, _) => OnBeatGridChanged();
         Groups.Attached += OnGroupAttached;
         Groups.CollectionChanged += (_, e) =>
         {
@@ -161,20 +166,50 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     [Display(Name = nameof(Strings.AudioChannels), ResourceType = typeof(Strings))]
     public IProperty<SpeakerLayout> ChannelLayout { get; } = Property.CreateValue(SpeakerLayout.Stereo);
 
+    // The beat grid's tempo in beats per minute. The timeline draws the grid from it, drags snap to it, and expressions
+    // read it with Beat(n).
+    [Display(Name = nameof(Strings.BpmValue), ResourceType = typeof(Strings))]
+    public IProperty<double> Bpm { get; } = new ValueOnlyProperty<double>(DefaultBpm)
+    {
+        Coerce = static (_, value) => double.IsFinite(value) ? Math.Clamp(value, MinBpm, MaxBpm) : DefaultBpm
+    };
+
+    // How many parts the grid divides each beat into.
+    [Display(Name = nameof(Strings.BeatSubdivisions), ResourceType = typeof(Strings))]
+    public IProperty<int> BeatSubdivisions { get; } = new ValueOnlyProperty<int>(DefaultBeatSubdivisions)
+    {
+        Coerce = static (_, value) => Math.Clamp(value, 1, MaxBeatSubdivisions)
+    };
+
+    // Where beat 0 of the grid lies on the timeline.
+    [Display(Name = nameof(Strings.BpmOffset), ResourceType = typeof(Strings))]
+    public IProperty<MediaTime> BeatOffset { get; } = new ValueOnlyProperty<MediaTime>(MediaTime.Zero) { Coerce = static (_, value) => NotNegative(value) };
+
+    internal const double DefaultBpm = 120;
+    internal const int DefaultBeatSubdivisions = 4;
+    internal const double MinBpm = 1;
+    internal const double MaxBpm = 999;
+    internal const int MaxBeatSubdivisions = 8;
+
+    // Whether the scene's file had a beat grid other than the defaults. Before scenes saved one, the editor kept it in its
+    // view state.
+    internal bool HasSavedBeatGrid { get; private set; }
+
     // The rate GetFrameRate gives: the scene's when it is positive, or 30.
     internal static Rational ReadFrameRate(Scene? scene)
         => scene is not null ? IFrameRateSource.Normalize(scene.FrameRate.Value) : IFrameRateSource.DefaultFrameRate;
 
     Rational IFrameRateSource.GetFrameRate() => ReadFrameRate(this);
 
-    // Whether an expression has read one of the markers, so that moving, renaming, adding or removing one changes frames.
-    internal bool MarkersAffectRender => Volatile.Read(ref _markersRead) != 0;
+    // Whether an expression has read a marker or the beat grid, so that moving, renaming, adding or removing a marker, or a
+    // new tempo or offset, changes frames.
+    internal bool TimingAffectsRender => Volatile.Read(ref _timingRead) != 0;
 
     bool IMarkerSource.TryGetMarkerTime(string name, out MediaTime time)
     {
         // Each side writes one field and then reads the other, so both writes are full fences: either this read sees the
         // new markers or OnMarkersChanged sees the latch and raises Edited.
-        Interlocked.Exchange(ref _markersRead, 1);
+        Interlocked.Exchange(ref _timingRead, 1);
         bool found = false;
         time = default;
         foreach ((string markerName, MediaTime markerTime) in Volatile.Read(ref _markerTimes))
@@ -210,11 +245,38 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     private void OnMarkersChanged()
     {
         Interlocked.Exchange(ref _markerTimes, [.. Markers.Select(marker => (marker.Name.Value, marker.Time.Value))]);
-        if (MarkersAffectRender)
+        if (TimingAffectsRender)
         {
             Edited?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    bool IBeatGridSource.TryGetBeatTime(double beat, out MediaTime time)
+    {
+        // A full fence on each side, as for the markers.
+        Interlocked.Exchange(ref _timingRead, 1);
+        BeatGridSnapshot grid = Volatile.Read(ref _beatGrid);
+        double seconds = grid.Offset.ToSeconds() + beat * grid.SecondsPerBeat;
+        if (!double.IsFinite(seconds))
+        {
+            time = default;
+            return false;
+        }
+
+        time = MediaTime.FromSeconds(seconds);
+        return true;
+    }
+
+    private void OnBeatGridChanged()
+    {
+        Interlocked.Exchange(ref _beatGrid, new BeatGridSnapshot(60d / Bpm.Value, BeatOffset.Value));
+        if (TimingAffectsRender)
+        {
+            Edited?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private sealed record BeatGridSnapshot(double SecondsPerBeat, MediaTime Offset);
 
     // The values the scene's properties can link to. Serialize writes them only when there are any, so other scenes' files
     // stay as they were.

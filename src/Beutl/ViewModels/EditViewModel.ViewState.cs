@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Editor;
 using Beutl.JsonConverters;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +13,9 @@ namespace Beutl.ViewModels;
 
 public partial class EditViewModel
 {
+    // Whether this session moved the grid in from a view state an older version wrote.
+    private bool _beatGridMigrated;
+
     private string ViewStateDirectory()
     {
         return EditorConstants.GetViewStateDirectory(Scene.Uri!);
@@ -51,6 +55,13 @@ public partial class EditViewModel
                 ["is-enabled"] = _timelineOptionsProvider.Options.Value.BpmGrid.IsEnabled,
             }
         };
+        // The scene holds the grid now; the values above are a copy for older versions, never read back in. A grid moved
+        // in from an older view state this session may not have reached the scene's file yet, so that view state stays
+        // as it was until the scene is opened again with the grid saved.
+        if (!_beatGridMigrated)
+        {
+            ((JsonObject)json["bpm-grid"]!)["in-scene"] = true;
+        }
 
         DockHost.WriteToJson(json);
 
@@ -86,7 +97,26 @@ public partial class EditViewModel
 
             parsed = true;
             TimelineOptions timelineOptions = ReadTimelineOptions(jsonObject, Player.GetFrameRate());
-            _timelineOptionsProvider.Options.Value = timelineOptions;
+            // Before scenes saved their beat grid, the view state held it: a scene whose file has no grid of its own takes
+            // it from a view state an older version wrote, one without "in-scene", without an undo step. Later view states
+            // keep a copy for older versions only.
+            if (!Scene.HasSavedBeatGrid
+                && jsonObject["bpm-grid"] is JsonObject oldGrid
+                && !oldGrid.ContainsKey("in-scene"))
+            {
+                _beatGridMigrated = true;
+                using (HistoryManager.SuppressRecording())
+                {
+                    Scene.Bpm.Value = timelineOptions.BpmGrid.Bpm;
+                    Scene.BeatSubdivisions.Value = timelineOptions.BpmGrid.Subdivisions;
+                    Scene.BeatOffset.Value = timelineOptions.BpmGrid.Offset;
+                }
+            }
+
+            _timelineOptionsProvider.Options.Value = timelineOptions with
+            {
+                BpmGrid = _timelineOptionsProvider.WithSceneBeatGrid(timelineOptions.BpmGrid)
+            };
 
             DockHost.ReadFromJson(jsonObject);
 
@@ -166,6 +196,32 @@ public partial class EditViewModel
         }
 
         return timelineOptions;
+    }
+
+    // Writes the grid the timeline options hold into the scene, when it differs, as one undo step.
+    private void WriteBeatGrid(BpmGridOptions grid)
+    {
+        if (Scene.Bpm.Value == grid.Bpm
+            && Scene.BeatSubdivisions.Value == grid.Subdivisions
+            && Scene.BeatOffset.Value == grid.Offset)
+        {
+            return;
+        }
+
+        Scene.Bpm.Value = grid.Bpm;
+        Scene.BeatSubdivisions.Value = grid.Subdivisions;
+        Scene.BeatOffset.Value = grid.Offset;
+        // The BPM flyout's edit session makes its own undo step when it closes. Until then no commit drops the frames that
+        // read the grid, so each change drops them here.
+        if (!HistoryManager.IsEditing)
+        {
+            HistoryManager.Commit(CommandNames.ChangeBpmGrid);
+        }
+        else if (Scene.TimingAffectsRender && FrameCacheManager.Value is { IsDisposed: false } cache)
+        {
+            cache.DeleteAndUpdateBlocks([FrameCacheRanges.ToFrameRange(InputRange(), Player.GetFrameRate())]);
+            Player.QueuePreviewRender();
+        }
     }
 
     private static BpmGridOptions ReadBpmGrid(JsonObject bpmGridObj, Rational frameRate)

@@ -83,6 +83,9 @@
   <data name="RemoveMarker" xml:space="preserve">
     <value>마커 제거</value>
   </data>
+  <data name="ChangeBpmGrid" xml:space="preserve">
+    <value>BPM 그리드 변경</value>
+  </data>
   <data name="MoveLayer" xml:space="preserve">
     <value>레이어 이동</value>
   </data>

@@ -139,6 +139,6 @@ public sealed partial class TimelineTabView
     {
         if (ViewModel == null) return;
 
-        TimelineHelper.ShowBpmGridFlyout(ViewModel.Options, TimelinePanel);
+        TimelineHelper.ShowBpmGridFlyout(ViewModel.Options, TimelinePanel, ViewModel.EditorContext);
     }
 }

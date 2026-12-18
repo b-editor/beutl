@@ -83,6 +83,9 @@
   <data name="RemoveMarker" xml:space="preserve">
     <value>Supprimer un marqueur</value>
   </data>
+  <data name="ChangeBpmGrid" xml:space="preserve">
+    <value>Modifier la grille BPM</value>
+  </data>
   <data name="MoveLayer" xml:space="preserve">
     <value>Déplacer un calque</value>
   </data>

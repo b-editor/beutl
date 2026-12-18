@@ -172,7 +172,7 @@ public static class TimelineHelper
             && float.TryParse(str, NumberStyles.Float, CultureInfo.InvariantCulture, out zoom);
     }
 
-    internal static void ShowBpmGridFlyout(IReactiveProperty<TimelineOptions> options, Control target)
+    internal static void ShowBpmGridFlyout(IReactiveProperty<TimelineOptions> options, Control target, IServiceProvider? editor)
     {
         var bpmGrid = options.Value.BpmGrid;
         var flyout = new BpmGridFlyout
@@ -182,12 +182,52 @@ public static class TimelineHelper
             Subdivisions = bpmGrid.Subdivisions,
             OffsetSeconds = (decimal)bpmGrid.Offset.ToSeconds(),
         };
-        flyout.OptionsChanged += (_, bpmGridOptions) =>
-        {
-            options.Value = options.Value with { BpmGrid = bpmGridOptions };
-        };
+        var edit = new BpmGridEdit(options, editor);
+        flyout.OptionsChanged += (_, bpmGridOptions) => edit.Apply(bpmGridOptions);
+        flyout.Closed += (_, _) => edit.Close();
 
         flyout.ShowAt(target, true);
+    }
+
+    // The BPM flyout applies every change at once, and its cancel button puts the first values back. One edit session
+    // makes the scene's grid changes one undo step when the flyout closes, or none when the grid ends where it began.
+    internal sealed class BpmGridEdit
+    {
+        private readonly IReactiveProperty<TimelineOptions> _options;
+        private readonly BpmGridOptions _initial;
+        private readonly EditSession? _session;
+
+        public BpmGridEdit(IReactiveProperty<TimelineOptions> options, IServiceProvider? editor)
+        {
+            _options = options;
+            _initial = options.Value.BpmGrid;
+            if (editor?.GetService<HistoryManager>() is { } history)
+            {
+                history.FlushPendingMutations();
+                if (!history.IsEditing)
+                    _session = history.BeginEdit(CommandNames.ChangeBpmGrid);
+            }
+        }
+
+        public void Apply(BpmGridOptions grid)
+        {
+            using (_session?.Enter())
+            {
+                _options.Value = _options.Value with { BpmGrid = grid };
+            }
+        }
+
+        public void Close()
+        {
+            if (_session is not { IsOpen: true } session)
+                return;
+
+            BpmGridOptions grid = _options.Value.BpmGrid;
+            if (grid.Bpm == _initial.Bpm && grid.Subdivisions == _initial.Subdivisions && grid.Offset == _initial.Offset)
+                session.Cancel();
+            else
+                session.Complete();
+        }
     }
 
     public static double? CalculateAutoScrollOffset(

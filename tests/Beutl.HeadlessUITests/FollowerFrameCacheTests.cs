@@ -1,6 +1,7 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Animation;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -340,6 +341,43 @@ public sealed class FollowerFrameCacheTests
             config.IsOnionSkinEnabled.Value = enabled;
             config.OnionSkinPrevCount.Value = previous;
             config.OnionSkinPrevOpacity.Value = opacity;
+            RestoreCache(editor);
+        }
+    }
+
+    // The BPM flyout keeps its changes in an edit session until it closes, so no commit drops the frames that read the
+    // grid: each change drops them, and so does the change that puts the first tempo back before a cancel.
+    [AvaloniaTest]
+    public async Task The_bpm_flyout_drops_the_frames_that_read_the_grid_as_it_changes()
+    {
+        TestGpu.RequireAnyDevice();
+        EditViewModel editor = await OpenEditorAsync("bpm-flyout-cache");
+        try
+        {
+            var rect = new RectShape();
+            rect.Width.Expression = new StringExpression<float>("(float)(Beat(1) * 100)");
+            AddElement(editor.Scene, rect, 0, 4);
+            editor.HistoryManager.Commit("setup");
+            // Drawing the frame evaluates the expression, which reads the grid.
+            ShowFrameAt(editor, 1);
+
+            FrameCacheManager cache = editor.FrameCacheManager.Value;
+            cache.IsEnabled = true;
+            var options = ((ITimelineOptionsProvider)editor.GetService(typeof(ITimelineOptionsProvider))!).Options;
+            BpmGridOptions initial = options.Value.BpmGrid;
+            var edit = new TimelineHelper.BpmGridEdit(options, editor);
+
+            AddFrame(cache, FrameAt(editor, 2));
+            edit.Apply(initial with { Bpm = 140 });
+            Assert.That(Contains(cache, FrameAt(editor, 2)), Is.False, "A live change must drop the frames.");
+
+            AddFrame(cache, FrameAt(editor, 2));
+            edit.Apply(initial);
+            edit.Close();
+            Assert.That(Contains(cache, FrameAt(editor, 2)), Is.False, "Putting the first tempo back must drop the frames.");
+        }
+        finally
+        {
             RestoreCache(editor);
         }
     }

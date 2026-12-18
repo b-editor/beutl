@@ -1750,7 +1750,7 @@ Beutl.Utilities
   keys: Animations, Clear, Count, Expressions, Id, IsEnabled, Name
 [Beutl.ProjectSystem]:Scene
   unsealed
-  keys: ChannelLayout, Duration, Elements, FrameRate, FrameSize, Groups, Height, Id, Layers, Markers, MasterVolume, Name, SampleRate, Start, Width
+  keys: BeatOffset, BeatSubdivisions, Bpm, ChannelLayout, Duration, Elements, FrameRate, FrameSize, Groups, Height, Id, Layers, Markers, MasterVolume, Name, SampleRate, Start, Width
 [Beutl.ProjectSystem]:SceneDrawable
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin

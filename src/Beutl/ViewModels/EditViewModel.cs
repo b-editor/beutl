@@ -217,6 +217,11 @@ public sealed partial class EditViewModel
         HistoryManager = new HistoryManager(sequenceGenerator);
         HistoryManager.Subscribe(observer)
             .DisposeWith(_disposables);
+        // The BPM grid's flyouts edit the timeline options; the tempo, subdivisions and offset they set belong to the
+        // scene, as one undo step.
+        _timelineOptionsProvider.Options
+            .Subscribe(options => WriteBeatGrid(options.BpmGrid))
+            .DisposeWith(_disposables);
         HistoryManager.StateChanged.Subscribe(_ =>
         {
             if (Dispatcher.UIThread.CheckAccess())

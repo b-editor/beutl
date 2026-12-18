@@ -225,6 +225,24 @@ public class ExpressionGlobals
         return time.ToSeconds() - Start;
     }
 
+    /// <summary>Returns the time of beat <paramref name="n"/> on the scene's beat grid, on the same clock as <see cref="Time"/>.</summary>
+    /// <remarks>Beat 0 lies at the scene's BeatOffset and each beat lasts 60 / Bpm seconds. <paramref name="n"/> may be
+    /// fractional, so <c>Beat(2.5)</c> lies halfway between beats 2 and 3, and <c>Time - Beat(8)</c> counts the seconds
+    /// since beat 8. A motion written with it follows a new tempo or offset.</remarks>
+    /// <exception cref="ExpressionException">The property is not in a scene.</exception>
+    public double Beat(double n)
+    {
+        IBeatGridSource? source = (Context.CurrentProperty.GetOwnerObject() as IHierarchical)
+            ?.FindHierarchicalParent<IBeatGridSource>(includeSelf: true);
+        if (source is null)
+            throw new ExpressionException("Beat reads the beat grid of a scene, and this property is not in a scene.");
+
+        if (double.IsNaN(n) || !source.TryGetBeatTime(n, out MediaTime time))
+            return double.NaN;
+
+        return time.ToSeconds() - Start;
+    }
+
     private static FrozenDictionary<string, Easing> CreateEasings()
     {
         // The same names the agent toolkit takes for keyframes: every concrete easing type, by its name.
