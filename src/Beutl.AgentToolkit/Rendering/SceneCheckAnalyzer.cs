@@ -44,6 +44,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         SceneCheckCategories.BlankFrames,
         SceneCheckCategories.FlatFrames,
         SceneCheckCategories.ContentDips,
+        SceneCheckCategories.Flashes,
         SceneCheckCategories.StaticStretches,
         SceneCheckCategories.OpeningMotion
     ];
@@ -133,6 +134,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         bool wantsFlatFrames = enabledChecks.Contains(SceneCheckCategories.FlatFrames);
         bool wantsContentDips = enabledChecks.Contains(SceneCheckCategories.ContentDips);
         bool wantsTransitions = wantsFlatFrames || wantsContentDips;
+        bool wantsFlashes = enabledChecks.Contains(SceneCheckCategories.Flashes) && windowEnd > windowStart;
         double transitionMaxSeconds = double.IsFinite(options.TransitionMaxSeconds) && options.TransitionMaxSeconds > 0
             ? options.TransitionMaxSeconds
             : 1.0;
@@ -174,7 +176,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         var coverage = new List<FrameCoverage>();
         var changedRatios = new List<double>();
 
-        if (needsMainSweep || needsOpeningSweep)
+        if (needsMainSweep || needsOpeningSweep || wantsFlashes)
         {
             bool gpuOnlyContent = StillRenderer.ContainsGpuOnlyContent(scene, null);
             if (gpuOnlyContent && !await StillRenderer.Has3DGraphicsContextAsync(cancellationToken).ConfigureAwait(false))
@@ -294,6 +296,13 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                             options);
                     findings.AddRange(openingFindings);
                     openingMotion = openingSummary;
+                }
+
+                if (wantsFlashes)
+                {
+                    await AddFlashFindingsAsync(
+                        scene, windowStart, windowEnd, options, fonts, ignoreIds, findings, warnings,
+                        cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -559,12 +568,14 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         bool collectCoverage,
         bool compareFrames,
         bool measureDetail,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<Bitmap>? inspectFrame = null)
     {
         float renderScale = float.IsFinite(options.RenderScale) && options.RenderScale > 0
             ? options.RenderScale
             : 1f;
         int foregroundLumaThreshold = Math.Clamp(options.ForegroundLumaThreshold, 0, byte.MaxValue);
+        bool needsSnapshot = collectCoverage || compareFrames || measureDetail || inspectFrame is not null;
 
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
@@ -594,9 +605,10 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                         if (seenFailures.Add(failure)) result.Warnings.Add(failure);
                     }
 
-                    if (collectCoverage || compareFrames || measureDetail)
+                    if (needsSnapshot)
                     {
                         currentBitmap = renderer.Snapshot();
+                        inspectFrame?.Invoke(currentBitmap);
                     }
 
                     if (collectText)
