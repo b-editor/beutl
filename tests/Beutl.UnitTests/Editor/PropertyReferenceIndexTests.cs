@@ -281,6 +281,43 @@ public class PropertyReferenceIndexTests
     }
 
     [Test]
+    public void A_scene_input_that_reads_a_property_passes_its_change_to_the_follower()
+    {
+        var scene = new Scene();
+        var target = new RectShape { Width = { Value = 10 } };
+        AddElement(scene, target);
+        var holder = new RectShape();
+        var input = new SceneInput { Holder = { Value = holder } };
+        input.PropertyNames.Add(nameof(RectShape.Width));
+        scene.Inputs.Add(input);
+        var follower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width)) }
+        };
+        Element followerElement = AddElement(scene, follower);
+        using var session = new IndexSession(scene);
+        target.Width.Value = 20;
+        session.Commit("edit target before linking the input");
+        Assert.That(session.Query(), Is.Empty);
+
+        holder.Width.Expression = new StringExpression<float>(
+            $"GetProperty<float>(\"{target.Id.Value}.{nameof(RectShape.Width)}\")");
+        session.Commit("link input");
+        Assert.That(session.Query(), Is.EquivalentTo(new[] { followerElement }));
+        target.Width.Value = 30;
+        session.Commit("edit target");
+        Assert.That(session.Query(), Is.EquivalentTo(new[] { followerElement }));
+        Assert.That(session.Index.ScannedElements, Is.EqualTo(3));
+
+        holder.Width.Expression = null;
+        session.Commit("unlink input");
+        session.Query();
+        target.Width.Value = 40;
+        session.Commit("edit target after unlinking the input");
+        Assert.That(session.Query(), Is.Empty);
+    }
+
+    [Test]
     public void A_cycle_ends_and_marks_its_members()
     {
         var scene = new Scene();

@@ -4,6 +4,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transitions;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Models;
@@ -264,6 +265,52 @@ public sealed class FollowerFrameCacheTests
         {
             RestoreCache(editor);
         }
+    }
+
+    // The transition holds the last frame of the follower past the follower's own end.
+    [AvaloniaTest]
+    public async Task Removing_the_followed_element_renders_in_the_exit_transition_of_the_follower()
+    {
+        TestGpu.RequireAnyDevice();
+        EditViewModel editor = await OpenEditorAsync("follower-preview-transition");
+        try
+        {
+            var followed = new RectShape();
+            Element followedElement = AddElement(editor.Scene, followed, 10, 1);
+            var follower = new RectShape
+            {
+                Width = { Expression = new ReferenceExpression<float>(followed.Id.Value, nameof(RectShape.Width)) }
+            };
+            Element followerElement = AddElement(editor.Scene, follower, 0, 4);
+            Element next = AddElement(editor.Scene, new RectShape(), 4, 4);
+            followerElement.ExitTransition.Value = CreateTransition();
+            next.EnterTransition.Value = CreateTransition();
+            editor.HistoryManager.Commit("setup");
+            editor.HistoryManager.Clear();
+
+            editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(4.5));
+            editor.Player.QueuePreviewRender();
+            HeadlessTestHelpers.Settle();
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(30));
+            HeadlessTestHelpers.Settle();
+            FrameCacheManager cache = editor.FrameCacheManager.Value;
+            cache.IsEnabled = true;
+            AddFrame(cache, FrameAt(editor, 4.5));
+
+            using var renders = new RenderCounter(editor);
+            editor.Scene.Children.Remove(followedElement);
+            editor.HistoryManager.Commit("remove followed");
+            Assert.That(Contains(cache, FrameAt(editor, 4.5)), Is.False);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => renders.Count > 0, TimeSpan.FromSeconds(8), "The preview was not rendered again.");
+        }
+        finally
+        {
+            RestoreCache(editor);
+        }
+
+        static ClipTransition CreateTransition()
+            => new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(2) } };
     }
 
     private static async Task<EditViewModel> OpenEditorAsync(string name)

@@ -273,7 +273,7 @@ public partial class EditViewModel
             NotifyMissingMedia();
         }
         // 影響を受けるタイムレンジを取得
-        List<TimeRange> affectedRanges = GetAffectedTimeRanges(list, out IReadOnlySet<Element> followers);
+        List<TimeRange> affectedRanges = GetAffectedTimeRanges(list, out List<TimeRange> followerRanges);
 
         if (affectedRanges.Count > 0)
         {
@@ -284,7 +284,7 @@ public partial class EditViewModel
 
             // The edit asks for a render only where the edited element itself shows.
             MediaTime playhead = Player.CurrentFrame.Value;
-            if (followers.Any(element => element.Range.Start <= playhead && playhead < element.Range.End))
+            if (followerRanges.Any(range => range.Start <= playhead && playhead < range.End))
                 Player.QueuePreviewRender();
         }
 
@@ -356,11 +356,16 @@ public partial class EditViewModel
         }
     }
 
-    private List<TimeRange> GetAffectedTimeRanges(IList<ChangeOperation> list, out IReadOnlySet<Element> followers)
+    private List<TimeRange> GetAffectedTimeRanges(IList<ChangeOperation> list, out List<TimeRange> followerRanges)
     {
-        followers = _propertyReferences.GetAffectedElements(list);
-        List<TimeRange> ranges = [.. list.SelectMany(GetAffectedTimeRangesFromOperation)
-            .Concat(followers.Select(element => element.Range)).Where(range => !range.IsEmpty).Distinct()];
+        followerRanges = WithTransitions(
+            _propertyReferences.GetAffectedElements(list).Select(element => element.Range));
+        return [.. WithTransitions(list.SelectMany(GetAffectedTimeRangesFromOperation)).Union(followerRanges)];
+    }
+
+    private List<TimeRange> WithTransitions(IEnumerable<TimeRange> source)
+    {
+        List<TimeRange> ranges = [.. source.Where(range => !range.IsEmpty).Distinct()];
         // A clip boundary transition draws its elements past their own ranges, so the frames it plays over
         // change along with either element.
         ranges.AddRange(ElementTransitions.GetRegionsNear(Scene, ranges));

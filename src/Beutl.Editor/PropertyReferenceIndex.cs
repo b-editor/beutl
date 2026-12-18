@@ -13,6 +13,7 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
 {
     private readonly Dictionary<Element, ExpressionRead[]> _elements = new(ReferenceEqualityComparer.Instance);
     private readonly EditedElements _stale = new(scene);
+    private ExpressionRead[] _inputs = [];
     private ILookup<Guid, ExpressionRead> _readers = Array.Empty<ExpressionRead>().ToLookup(read => read.Id);
 
     // Element walks so far, for tests.
@@ -36,7 +37,7 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
             if (target is null)
             {
                 // It can have changed anything.
-                foreach (ExpressionRead read in _readers.SelectMany(reads => reads)) affected.Add(read.Element);
+                foreach (ExpressionRead read in _readers.SelectMany(reads => reads)) AddReader(read);
                 return affected;
             }
 
@@ -62,12 +63,17 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
         {
             foreach (ExpressionRead read in _readers[id])
             {
-                affected.Add(read.Element);
+                AddReader(read);
                 AddWithParents(read.Holder);
             }
         }
 
         return affected;
+
+        void AddReader(ExpressionRead read)
+        {
+            if (read.Element is { } element) affected.Add(element);
+        }
 
         void Add(object? obj)
         {
@@ -98,7 +104,8 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
         {
             if (_elements.TryGetValue(element, out ExpressionRead[]? old) && !_stale.Contains(element)) continue;
 
-            ExpressionRead[] reads = Scan(element);
+            ScannedElements++;
+            ExpressionRead[] reads = [.. Scan(element, element)];
             _elements[element] = reads;
             changed |= reads.Length > 0 || old is { Length: > 0 };
         }
@@ -114,25 +121,32 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
             changed = true;
         }
 
-        if (changed) _readers = _elements.Values.SelectMany(reads => reads).ToLookup(read => read.Id);
+        // A scene has few inputs, and each holds little.
+        ExpressionRead[] inputs = [.. scene.Inputs.SelectMany(input => Scan(input, null))];
+        if (!inputs.SequenceEqual(_inputs))
+        {
+            _inputs = inputs;
+            changed = true;
+        }
+
+        if (changed) _readers = _elements.Values.SelectMany(reads => reads).Concat(_inputs).ToLookup(read => read.Id);
     }
 
-    private ExpressionRead[] Scan(Element element)
+    private static HashSet<ExpressionRead> Scan(CoreObject root, Element? element)
     {
-        ScannedElements++;
         var reads = new HashSet<ExpressionRead>();
-        foreach (object obj in ChildObjects.Walk(element, static obj => obj is ProjectItem))
+        foreach (object obj in ChildObjects.Walk(root, static obj => obj is ProjectItem))
         {
             if (obj is not IExpressionProperty property) continue;
 
             for (IExpression? expression = property.Expression; expression != null; expression = expression.Replaced)
             {
                 foreach (Guid id in GetNamedObjects(expression))
-                    reads.Add(new ExpressionRead(element, property.GetOwnerObject() ?? element, id));
+                    reads.Add(new ExpressionRead(element, property.GetOwnerObject() ?? root, id));
             }
         }
 
-        return [.. reads];
+        return reads;
     }
 
     private static IEnumerable<Guid> GetNamedObjects(IExpression expression)
@@ -149,6 +163,7 @@ internal sealed partial class PropertyReferenceIndex(Scene scene)
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex IdPattern();
 
-    // An object in the element, the holder, has an expression that names the object with the Id.
-    private readonly record struct ExpressionRead(Element Element, CoreObject Holder, Guid Id);
+    // An object in the element, or in a scene input when there is none, has an expression that names the object with the
+    // Id. That object is the holder.
+    private readonly record struct ExpressionRead(Element? Element, CoreObject Holder, Guid Id);
 }
