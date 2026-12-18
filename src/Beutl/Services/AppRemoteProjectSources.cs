@@ -10,6 +10,7 @@ using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.PreviewStreaming;
@@ -52,6 +53,8 @@ internal sealed class AppRemoteProjectSources
         IRemoteSceneSource, IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AppRemoteProjectSources>();
+    private const int MaxRetainedExports = 20;
+    private static readonly TimeSpan ExportRetention = TimeSpan.FromHours(24);
     private readonly BeutlApplication _app;
     private readonly ViewConfig _view;
     private readonly AgentRuntimeManager _agents;
@@ -431,6 +434,7 @@ internal sealed class AppRemoteProjectSources
     {
         lock (_exportsGate)
         {
+            PruneExportsLocked();
             if (!_exports.TryGetValue(offerId, out ExportEntry? entry)
                 || entry.State != RemoteExportState.Completed
                 || !File.Exists(entry.OutputPath))
@@ -450,7 +454,8 @@ internal sealed class AppRemoteProjectSources
         if (found is null)
             throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen,
                 "The project is not loaded. Open it with projects/open first.");
-        Scene scene = found.Scene;
+        Scene scene = await Dispatcher.UIThread.InvokeAsync(() => SceneSnapshot.Create(found.Scene)).GetTask()
+            .ConfigureAwait(false);
         string directory = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control", "exports");
         Directory.CreateDirectory(directory);
         string stem = SafeFileName(Path.GetFileNameWithoutExtension(projectFile));
@@ -461,7 +466,10 @@ internal sealed class AppRemoteProjectSources
             TotalFrames = Math.Max(0, (int)scene.Duration.Value.ToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero))
         };
         lock (_exportsGate)
+        {
+            PruneExportsLocked();
             _exports[exportId] = entry;
+        }
         changed(entry.Snapshot());
         _ = RunExportAsync(entry, changed);
         return entry.Snapshot();
@@ -470,7 +478,10 @@ internal sealed class AppRemoteProjectSources
     public RemoteExport? GetExport(string exportId)
     {
         lock (_exportsGate)
+        {
+            PruneExportsLocked();
             return _exports.TryGetValue(exportId, out ExportEntry? entry) ? entry.Snapshot() : null;
+        }
     }
 
     public RemoteExport? CancelExport(string exportId)
@@ -478,6 +489,7 @@ internal sealed class AppRemoteProjectSources
         ExportEntry? entry;
         lock (_exportsGate)
         {
+            PruneExportsLocked();
             if (!_exports.TryGetValue(exportId, out entry))
                 return null;
             if (entry.State == RemoteExportState.Running)
@@ -552,6 +564,38 @@ internal sealed class AppRemoteProjectSources
             changed(snapshot);
     }
 
+    private void PruneExportsLocked()
+    {
+        DateTimeOffset cutoff = DateTimeOffset.UtcNow - ExportRetention;
+        foreach ((string id, ExportEntry entry) in _exports.ToArray())
+        {
+            if (entry.State != RemoteExportState.Running && entry.CreatedAt < cutoff)
+                RemoveExportLocked(id, entry);
+        }
+        if (_exports.Count <= MaxRetainedExports)
+            return;
+        foreach ((string id, ExportEntry entry) in _exports.OrderBy(pair => pair.Value.CreatedAt).ToArray())
+        {
+            if (_exports.Count <= MaxRetainedExports)
+                break;
+            if (entry.State == RemoteExportState.Running)
+                continue;
+            RemoveExportLocked(id, entry);
+        }
+    }
+
+    private void RemoveExportLocked(string id, ExportEntry entry)
+    {
+        _exports.Remove(id);
+        try { File.Delete(entry.OutputPath); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The next cleanup attempt removes a file that could not be deleted.
+        }
+        try { entry.Stop.Dispose(); }
+        catch (ObjectDisposedException) { }
+    }
+
     private static string SafeFileName(string name)
     {
         char[] invalid = Path.GetInvalidFileNameChars();
@@ -573,6 +617,7 @@ internal sealed class AppRemoteProjectSources
         public string OutputPath { get; } = outputPath;
         public string FileName { get; } = fileName;
         public string ScenePath => Scene.Uri?.LocalPath ?? "";
+        public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
         public RemoteExportState State { get; set; } = RemoteExportState.Running;
         public int CompletedFrames { get; set; }
         public int TotalFrames { get; set; }

@@ -6,6 +6,8 @@ namespace Beutl.Services;
 // Importing a file a phone uploaded into a project's resources as a material (#48).
 internal sealed class RemoteMaterials(RemoteProjectCatalog catalog, IRemoteReceivedFiles received)
 {
+    private static readonly object s_importGate = new();
+
     public void Register(RemoteMethods methods)
     {
         const string capability = RemoteMaterialMethods.Capability;
@@ -27,8 +29,15 @@ internal sealed class RemoteMaterials(RemoteProjectCatalog catalog, IRemoteRecei
         string name = SafeFileName(string.IsNullOrWhiteSpace(parameters.Name) ? file.Name : parameters.Name);
         string directory = Path.Combine(projectDirectory, "resources", "materials");
         Directory.CreateDirectory(directory);
-        string destination = UniqueDestination(directory, name);
-        await Task.Run(() => File.Copy(file.Path, destination, overwrite: false), cancellationToken)
+        string destination = await Task.Run(() =>
+        {
+            lock (s_importGate)
+            {
+                string chosen = UniqueDestination(directory, name);
+                File.Copy(file.Path, chosen, overwrite: false);
+                return chosen;
+            }
+        }, cancellationToken)
             .ConfigureAwait(false);
         string finalName = Path.GetFileName(destination);
         return new RemoteMaterial(finalName, Path.GetFileNameWithoutExtension(finalName), file.MediaType,

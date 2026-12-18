@@ -29,6 +29,8 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     private const int ChunkSize = 64 * 1024;
     // Keeps direct chunks and relay byte buffers bounded; a phone can still send photos and short videos.
     private const long MaxFileSize = 64L * 1024 * 1024;
+    // Direct downloads stream over the session, so a finished video larger than the relay cap can still be sent.
+    private const long MaxDirectDownloadFileSize = 4L * 1024 * 1024 * 1024;
     private const long MaxReceivedBytes = 512L * 1024 * 1024;
     private const int MaxReceivedFolders = 256;
     private static readonly TimeSpan StaleUploadAge = TimeSpan.FromHours(24);
@@ -304,8 +306,8 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         if (!info.Exists)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file is missing.");
         string name = SafeFileName(string.IsNullOrWhiteSpace(offer.Name) ? info.Name : offer.Name);
-        ValidateFile(name, offer.MediaType, info.Length);
         bool direct = session.IsDirect;
+        ValidateFile(name, offer.MediaType, info.Length, direct ? MaxDirectDownloadFileSize : MaxFileSize);
         string id = NewTransferId();
         var transfer = new Transfer
         {
@@ -719,13 +721,13 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         }
     }
 
-    private static void ValidateFile(string name, string mediaType, long size)
+    private static void ValidateFile(string name, string mediaType, long size, long maxSize = MaxFileSize)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 255 || name.Any(char.IsControl))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file name is not valid.");
         if (string.IsNullOrWhiteSpace(mediaType) || mediaType.Length > 255 || mediaType.Any(char.IsControl))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The media type is not valid.");
-        if (size < 0 || size > MaxFileSize)
+        if (size < 0 || size > maxSize)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file size is not valid.");
     }
 
