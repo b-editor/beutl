@@ -11,6 +11,8 @@ internal sealed class EditedElements(Scene scene)
 
     public bool All { get; private set; } = true;
 
+    internal IReadOnlyCollection<Element> Elements => _elements;
+
     public bool Contains(Element element) => All || _elements.Contains(element);
 
     public void Add(ChangeOperation operation)
