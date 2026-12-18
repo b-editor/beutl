@@ -130,6 +130,7 @@ public sealed partial class Model3D : Group3D
             transparent.Color.Value = materialData.Albedo;
             transparent.Opacity.Value = opacity;
             transparent.Roughness.Value = materialData.Roughness;
+            transparent.DoubleSided.Value = materialData.DoubleSided;
             TrySetTextureMap(transparent.ColorMap, materialData.AlbedoMapPath);
             return transparent;
         }

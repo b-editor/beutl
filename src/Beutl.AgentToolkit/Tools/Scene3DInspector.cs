@@ -1207,6 +1207,7 @@ internal static class Scene3DInspector
                 break;
             case TransparentMaterial.Resource transparent:
                 baseColor = transparent.Color.ToString();
+                doubleSided = transparent.DoubleSided;
                 opacity = transparent.Opacity;
                 ior = transparent.IndexOfRefraction;
                 roughness = transparent.Roughness;
