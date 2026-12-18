@@ -270,12 +270,13 @@ public sealed class ModelImportTests
     }
 
     // The color's alpha is stored in 8 bits, which must not push it below the cutoff it just reaches.
-    [Test]
-    public void Gltf_mask_with_a_base_color_alpha_at_the_cutoff_stays_visible()
+    [TestCase("0.3")]
+    [TestCase("0.5")]
+    public void Gltf_mask_with_a_base_color_alpha_at_the_cutoff_stays_visible(string alpha)
     {
-        var pbr = (PBRMaterial)ImportGltfMaterial("""
-            {"alphaMode":"MASK","pbrMetallicRoughness":{"baseColorFactor":[1,1,1,0.5]}}
-            """);
+        var pbr = (PBRMaterial)ImportGltfMaterial(
+            "{\"alphaMode\":\"MASK\",\"alphaCutoff\":" + alpha
+            + ",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1," + alpha + "]}}");
         using var resource = (PBRMaterial.Resource)pbr.ToResource(CompositionContext.Default);
 
         Assert.That(resource.IsInvisible, Is.False);

@@ -304,7 +304,8 @@ public class ModelSource : EngineObject, IFileSource
 
         _materialDataList.Add(new MaterialData(
             Color.FromArgb(
-                alphaMode == "MASK" ? (byte)MathF.Round(Math.Clamp(alpha, 0f, 1f) * 255) : (byte)255,
+                // Rounded up, so that an alpha that just reaches the cutoff still does in 8 bits.
+                alphaMode == "MASK" ? (byte)MathF.Ceiling(Math.Clamp(alpha, 0f, 1f) * 255) : (byte)255,
                 (byte)(diffuseColor.X * 255),
                 (byte)(diffuseColor.Y * 255),
                 (byte)(diffuseColor.Z * 255)),
