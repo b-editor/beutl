@@ -375,6 +375,16 @@ public partial class EditViewModel
 
         if (operation is ICollectionChangeOperation collectionOp)
         {
+            if (IsMarkerListChange(collectionOp))
+            {
+                if (((Scene)collectionOp.Object).MarkersAffectRender)
+                {
+                    yield return InputRange();
+                }
+
+                yield break;
+            }
+
             if (IsInputListChange(collectionOp)
                 || FindSceneInputFromObject(collectionOp.Object) is not null
                 || collectionOp.Items.Any(item => item is CoreObject coreObj && FindSceneInputFromObject(coreObj) is not null))
@@ -398,10 +408,14 @@ public partial class EditViewModel
         }
     }
 
-    // An input can change every element, also one past the end of the scene.
+    // An input, or a marker that an expression reads, can change every element, also one past the end of the scene.
     private TimeRange InputRange()
         => Scene.Children.Aggregate(
             new TimeRange(Scene.Start.Value, Scene.Duration.Value), (range, element) => range.Union(element.Range));
+
+    private static bool IsMarkerListChange(ICollectionChangeOperation operation)
+        => operation.Object is Scene
+           && PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath) == nameof(Scene.Markers);
 
     private static bool IsInputListChange(ICollectionChangeOperation operation)
         => operation.Object is Scene
@@ -414,6 +428,16 @@ public partial class EditViewModel
     {
         CoreObject obj = updateOp.Object;
         string propertyPath = updateOp.PropertyPath;
+
+        // Markers draw nothing, unless an expression reads them: then a marker's time or name can move any frame.
+        if (obj is SceneMarker marker)
+        {
+            string markerProperty = PropertyPathHelper.GetPropertyNameFromPath(propertyPath);
+            return markerProperty is nameof(Marker.Time) or nameof(CoreObject.Name)
+                   && marker.FindHierarchicalParent<Scene>()?.MarkersAffectRender == true
+                ? InputRange()
+                : null;
+        }
 
         if (obj is SceneInput input)
         {

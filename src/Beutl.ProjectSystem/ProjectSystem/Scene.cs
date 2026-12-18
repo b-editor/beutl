@@ -32,7 +32,7 @@ public enum ElementOverlapHandling
     Allow = 1 << 3
 }
 
-public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
+public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMarkerSource
 {
     private readonly List<string> _includeElements = ["**/*.belm"];
     private readonly ElementPatternSet _excludeElements = new();
@@ -43,6 +43,11 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
     // Element id to its first group, built on the first lookup. Only the document's thread reads the groups,
     // so unlike the element index it needs no lock.
     private Dictionary<Guid, ImmutableHashSet<Guid>>? _groupByElement;
+    // The markers' names and times for expressions, which read them while rendering. The document's thread replaces the
+    // whole array after every change to a marker.
+    private (string Name, MediaTime Time)[] _markerTimes = [];
+    // Set once an expression has read a marker. From then on a marker's change changes what the scene draws.
+    private int _markersRead;
 
     public Scene()
         : this(1920, 1080, string.Empty)
@@ -73,6 +78,9 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
         Edited += (_, _) => { lock (_elementIndexLock) _elementIndex?.InvalidateTransitions(); };
         // An added group is applied to the lookup as it arrives, so the groups a split adds after every cut do
         // not rebuild it. Any other change drops it until the next lookup.
+        Markers.Attached += OnMarkerAttached;
+        Markers.Detached += OnMarkerDetached;
+        Markers.CollectionChanged += (_, _) => OnMarkersChanged();
         Groups.Attached += OnGroupAttached;
         Groups.CollectionChanged += (_, e) =>
         {
@@ -158,6 +166,53 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource
         => scene is not null ? IFrameRateSource.Normalize(scene.FrameRate.Value) : IFrameRateSource.DefaultFrameRate;
 
     Rational IFrameRateSource.GetFrameRate() => ReadFrameRate(this);
+
+    // Whether an expression has read one of the markers, so that moving, renaming, adding or removing one changes frames.
+    internal bool MarkersAffectRender => Volatile.Read(ref _markersRead) != 0;
+
+    bool IMarkerSource.TryGetMarkerTime(string name, out MediaTime time)
+    {
+        Volatile.Write(ref _markersRead, 1);
+        bool found = false;
+        time = default;
+        foreach ((string markerName, MediaTime markerTime) in Volatile.Read(ref _markerTimes))
+        {
+            if (string.Equals(markerName, name, StringComparison.Ordinal) && (!found || markerTime < time))
+            {
+                time = markerTime;
+                found = true;
+            }
+        }
+
+        return found;
+    }
+
+    private void OnMarkerAttached(SceneMarker marker)
+    {
+        marker.Time.ValueChanged += OnMarkerTimeChanged;
+        marker.Name.ValueChanged += OnMarkerNameChanged;
+    }
+
+    private void OnMarkerDetached(SceneMarker marker)
+    {
+        marker.Time.ValueChanged -= OnMarkerTimeChanged;
+        marker.Name.ValueChanged -= OnMarkerNameChanged;
+    }
+
+    private void OnMarkerTimeChanged(object? sender, PropertyValueChangedEventArgs<MediaTime> e) => OnMarkersChanged();
+
+    private void OnMarkerNameChanged(object? sender, PropertyValueChangedEventArgs<string> e) => OnMarkersChanged();
+
+    // Edited makes the preview draw again, so it is raised only where an expression reads markers: anywhere else a marker
+    // is a note on the timeline, and an edit would mark the cut and silence detection results out of date for nothing.
+    private void OnMarkersChanged()
+    {
+        Volatile.Write(ref _markerTimes, [.. Markers.Select(marker => (marker.Name.Value, marker.Time.Value))]);
+        if (MarkersAffectRender)
+        {
+            Edited?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     // The values the scene's properties can link to. Serialize writes them only when there are any, so other scenes' files
     // stay as they were.
