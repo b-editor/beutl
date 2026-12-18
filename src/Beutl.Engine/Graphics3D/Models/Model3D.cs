@@ -67,19 +67,17 @@ public sealed partial class Model3D : Group3D
         var groups = new List<Group3D>();
         var meshEntries = new List<(MeshObject3D Child, Group3D Owner)>();
         CollectDescendants(this, groups, meshEntries);
-        MeshObject3D[] previous = meshEntries.Select(entry => entry.Child).ToArray();
-        MeshObject3D[] directPrevious = Children.OfType<MeshObject3D>().ToArray();
-        static int Origin(MeshObject3D child) => child.Mesh.Value is ModelMesh mesh && mesh.SourceChildId == child.Id.Value
-            ? mesh.SourceMeshIndex : -1;
-        bool hasOrigins = previous.Any(child => Origin(child) >= 0);
-        // Legacy scenes have no provenance. Position matching is best-effort;
-        // keep unmarked surplus children rather than deleting possible user edits.
-        for (int i = 0; i < source.MeshCount; i++)
+        (MeshObject3D Child, Group3D Owner)[] imported = [.. meshEntries.Where(entry => Origin(entry.Child) >= 0)];
+        MeshObject3D?[] matches = MatchMeshes(source, [.. imported.Select(entry => entry.Child)]);
+        foreach (var (child, owner) in imported)
         {
-            MeshObject3D? child = previous.FirstOrDefault(child => Origin(child) == i);
-            if (child == null && !hasOrigins && i < directPrevious.Length) child = directPrevious[i];
-            bool created = child == null;
-            child ??= new MeshObject3D();
+            if (!matches.Contains(child))
+                owner.Children.Remove(child);
+        }
+
+        for (int i = 0; i < matches.Length; i++)
+        {
+            MeshObject3D child = matches[i] ?? new MeshObject3D();
             if (child.Mesh.Value is not ModelMesh mesh)
             {
                 mesh = new ModelMesh();
@@ -90,23 +88,58 @@ public sealed partial class Model3D : Group3D
             mesh.Indices.Value = data.Indices;
             mesh.SourceChildId = child.Id.Value;
             mesh.SourceMeshIndex = i;
+            mesh.SourceNode = source.GetMeshNode(i);
             // A new child is filled in before it is added, so history records only the addition.
-            if (created)
+            if (matches[i] == null)
             {
-                string? name = ModelSource.CleanMeshName(
-                    data.Name, source.HasUri ? source.Uri.LocalPath : null);
-                if (!string.IsNullOrWhiteSpace(name))
-                    child.Name.Value = name;
+                ApplyName(child, MeshName(source, i));
                 if (data.MaterialIndex >= 0 && data.MaterialIndex < source.MaterialCount)
                     child.Material.Value = CreateMaterial(source.GetMaterialData(data.MaterialIndex));
                 Children.Add(child);
             }
         }
-        foreach (var (child, owner) in meshEntries)
+    }
+
+    // The index of the file's mesh that the child shows, or -1 when it was not imported.
+    private static int Origin(MeshObject3D child)
+        => child.Mesh.Value is ModelMesh mesh && mesh.SourceChildId == child.Id.Value ? mesh.SourceMeshIndex : -1;
+
+    // The child for each mesh of the file, or null where there is none.
+    private MeshObject3D?[] MatchMeshes(ModelSource source, MeshObject3D[] imported)
+    {
+        var matches = new MeshObject3D?[source.MeshCount];
+        if (imported.Length == 0)
         {
-            if (Origin(child) >= source.MeshCount)
-                owner.Children.Remove(child);
+            // Legacy scenes have no provenance. Position matching is best-effort;
+            // keep unmarked surplus children rather than deleting possible user edits.
+            MeshObject3D[] direct = [.. Children.OfType<MeshObject3D>()];
+            for (int i = 0; i < Math.Min(direct.Length, matches.Length); i++)
+                matches[i] = direct[i];
+            return matches;
         }
+
+        var indices = Enumerable.Range(0, source.MeshCount).ToDictionary(source.GetMeshNode);
+        var unmatched = new List<MeshObject3D>();
+        foreach (MeshObject3D child in imported)
+        {
+            if (SourceNode(child) is { } node && indices.TryGetValue(node, out int index) && matches[index] == null)
+                matches[index] = child;
+            else
+                unmatched.Add(child);
+        }
+
+        // Without a single node in common, only the order is left to go by, as for children saved without their node.
+        bool byOrder = unmatched.Count == imported.Length;
+        foreach (MeshObject3D child in unmatched)
+        {
+            int index = Origin(child);
+            if (index < matches.Length && (byOrder || SourceNode(child) == null))
+                matches[index] ??= child;
+        }
+
+        return matches;
+
+        static string? SourceNode(MeshObject3D child) => ((ModelMesh)child.Mesh.Value!).SourceNode;
     }
 
     internal Action CaptureGeometryRollback()
@@ -121,6 +154,7 @@ public sealed partial class Model3D : Group3D
                 Indices: (child.Mesh.Value as ModelMesh)?.Indices.Value,
                 Origin: (child.Mesh.Value as ModelMesh)?.SourceChildId,
                 Index: (child.Mesh.Value as ModelMesh)?.SourceMeshIndex,
+                Node: (child.Mesh.Value as ModelMesh)?.SourceNode,
                 Local: (child.Mesh.Value as ModelMesh)?.IsLocal ?? false)).ToArray();
         return () =>
         {
@@ -138,6 +172,7 @@ public sealed partial class Model3D : Group3D
                     mesh.Indices.Value = state.Indices!.Value;
                     mesh.SourceChildId = state.Origin!.Value;
                     mesh.SourceMeshIndex = state.Index!.Value;
+                    mesh.SourceNode = state.Node;
                     mesh.IsLocal = state.Local;
                 }
             }
@@ -164,7 +199,7 @@ public sealed partial class Model3D : Group3D
 
         // The model itself already groups what the file has at its top.
         Object3D[] top = [result];
-        while (top is [Group3D group] && IsIdentity(group))
+        while (top is [Group3D group] && IsIdentity(group) && string.IsNullOrEmpty(group.Name.Value))
         {
             top = [.. group.Children];
             group.Children.Clear();
@@ -228,6 +263,7 @@ public sealed partial class Model3D : Group3D
             Indices = { Value = data.Indices },
             IsLocal = true,
             SourceMeshIndex = meshIndex,
+            SourceNode = source.GetMeshNode(meshIndex),
         };
         var child = new MeshObject3D { Mesh = { Value = mesh } };
         mesh.SourceChildId = child.Id.Value;

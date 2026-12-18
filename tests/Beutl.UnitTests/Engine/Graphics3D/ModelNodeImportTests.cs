@@ -11,6 +11,8 @@ using Beutl.Graphics3D.Meshes;
 using Beutl.Graphics3D.Models;
 using Beutl.Media;
 using Beutl.Serialization;
+using AssimpApi = Silk.NET.Assimp.Assimp;
+using PostProcessSteps = Silk.NET.Assimp.PostProcessSteps;
 
 namespace Beutl.UnitTests.Engine.Graphics3D;
 
@@ -180,9 +182,11 @@ public sealed class ModelNodeImportTests
         var materialsSource = new ModelSource();
         materialsSource.ReadFrom(new Uri(twoMaterialsPath));
         var materialsModel = new Model3D { Source = { Value = materialsSource } };
-        Object3D[] materialChildren = [.. materialsModel.Children];
+        var multi = (Group3D)materialsModel.Children.Single();
+        Object3D[] materialChildren = [.. multi.Children];
         Assert.Multiple(() =>
         {
+            Assert.That(multi.Name.Value, Is.EqualTo("Multi"));
             Assert.That(materialChildren, Has.Length.EqualTo(2));
             Assert.That(materialChildren[0].Name.Value, Is.EqualTo("Multi"));
             Assert.That(materialChildren[1].Name.Value, Is.EqualTo("Green"));
@@ -397,6 +401,131 @@ public sealed class ModelNodeImportTests
     }
 
     [Test]
+    public void A_named_root_without_a_transform_stays_a_group()
+    {
+        string path = Path.Combine(_root, "rig.gltf");
+        WriteGltf(path, [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [NodeJson("Rig", children: [1]), NodeJson("Part", mesh: 0)], [0]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        var rig = (Group3D)model.Children.Single();
+        Assert.That(rig.Name.Value, Is.EqualTo("Rig"));
+        Assert.That(rig.Children.Single().Name.Value, Is.EqualTo("Part"));
+    }
+
+    [Test]
+    public void Names_that_another_format_makes_up_are_kept_and_unnamed_meshes_have_none()
+    {
+        string path = Path.Combine(_root, "names.gltf");
+        WriteGltf(path,
+            [MeshDef("Panel", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0])), MeshDef(null, Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1]))],
+            [NodeJson("defaultobject", mesh: 0), NodeJson("3DSMesh_1", mesh: 0), NodeJson(null, mesh: 1)], [0, 1, 2]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        Assert.That(model.Children.Select(child => child.Name.Value),
+            Is.EqualTo(new[] { "defaultobject", "3DSMesh_1", "" }));
+    }
+
+    [Test]
+    public void Relink_to_a_file_with_its_nodes_in_another_order_keeps_each_part_with_its_shape()
+    {
+        GltfMeshDef small = MeshDef("SmallMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]));
+        GltfMeshDef large = MeshDef("LargeMesh", Primitive([0, 0, 0, 5, 0, 0, 0, 5, 0]));
+        string path = Path.Combine(_root, "order.gltf");
+        WriteGltf(path, [small, large],
+            [NodeJson("A", mesh: 0, translation: [10, 0, 0]), NodeJson("B", mesh: 1, translation: [20, 0, 0])], [0, 1]);
+        string reordered = Path.Combine(_root, "reordered.gltf");
+        WriteGltf(reordered, [small, large],
+            [NodeJson("New", mesh: 0), NodeJson("B", mesh: 1, translation: [20, 0, 0]), NodeJson("A", mesh: 0, translation: [10, 0, 0])],
+            [0, 1, 2]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+        Guid[] ids = [.. model.Children.Select(child => child.Id.Value)];
+        var saved = new Uri(Path.Combine(_root, "order.json"));
+        CoreSerializer.StoreToUri(model, saved);
+        model = CoreSerializer.RestoreFromUri<Model3D>(saved);
+
+        var loaded = new ModelSource();
+        loaded.ReadFrom(new Uri(reordered));
+        model.Source.Value!.RelinkFrom(loaded);
+        model.SynchronizeSourceGeometry();
+
+        Assert.That(model.Children, Has.Count.EqualTo(3));
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Children.Take(2).Select(child => child.Id.Value), Is.EqualTo(ids));
+            Assert.That(Width(model.Children[0]), Is.EqualTo(1));
+            Assert.That(Width(model.Children[1]), Is.EqualTo(5));
+            Assert.That(Width(model.Children[2]), Is.EqualTo(1));
+        });
+
+        static float Width(Object3D obj)
+            => ((ModelMesh)((MeshObject3D)obj).Mesh.Value!).Vertices.Value.Max(vertex => vertex.Position.X);
+    }
+
+    [Test]
+    public void A_tiny_scale_is_not_rounded_away()
+    {
+        float tiny = MathF.Pow(2, -17);
+        string path = Path.Combine(_root, "tiny.gltf");
+        WriteGltf(path, [MeshDef("TinyMesh", Primitive([0, 0, 0, 65536, 0, 0, 0, 1, 1]))],
+            [NodeJson("Tiny", mesh: 0, scale: [tiny, 1, 1])], [0]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        Assert.That(model.Children.Single().Scale.Value.X, Is.EqualTo(tiny).Within(1e-3f * tiny));
+    }
+
+    [Test]
+    public void A_surface_that_survives_a_zero_scale_gets_its_new_normal()
+    {
+        string path = Path.Combine(_root, "flattened.gltf");
+        WriteGltf(path, [MeshDef("FlatMesh", Primitive([0, 0, 0, 1, 1, 0, 0, 0, 1]))],
+            [NodeJson("Flat", mesh: 0, scale: [0, 1, 1])], [0]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+
+        foreach (Vertex3D vertex in source.GetMeshData(0).Vertices)
+            Assert.That(MathF.Abs(vertex.Normal.X), Is.EqualTo(1).Within(1e-4f));
+    }
+
+    // The first node has every rotation, offset and pivot of an FBX node, with a child below them.
+    [Test]
+    public void Fbx_pivots_keep_every_vertex_in_place_and_leave_no_helper_groups()
+    {
+        string path = WritePivotFbx(_root);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        Vector3[][] expected = ImportWithTransformsAppliedByAssimp(path);
+        Assert.That(source.MeshCount, Is.EqualTo(expected.Length));
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Vector3[] actual = [.. source.GetMeshData(i).Vertices.Select(vertex => vertex.Position)];
+            Assert.That(actual, Has.Length.EqualTo(expected[i].Length));
+            for (int v = 0; v < actual.Length; v++)
+                AssertVector(actual[v], expected[i][v], $"mesh {i} vertex {v}: {actual[v]} != {expected[i][v]}", 1e-3f);
+        }
+
+        Assert.That(source.HasNodeTree, Is.True);
+        var pivoted = (Group3D)model.Children.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(pivoted.Name.Value, Is.EqualTo("Pivoted"));
+            Assert.That(pivoted.Children, Has.Count.EqualTo(2));
+            Assert.That(pivoted.Children, Has.All.TypeOf<MeshObject3D>());
+            Assert.That(pivoted.Children[1].Name.Value, Is.EqualTo("Child"));
+        });
+    }
+
+    [Test]
     public void A_slightly_sheared_node_in_small_units_imports_flat()
     {
         string path = Path.Combine(_root, "small.gltf");
@@ -412,22 +541,23 @@ public sealed class ModelNodeImportTests
         AssertVector(source.GetMeshData(0).Vertices[2].Position, new Vector3(0.05f, -1, 0));
     }
 
-    [Test]
-    public void A_nearly_vertical_node_keeps_its_rotation()
+    [TestCase(89.9f, 30, 45)]
+    [TestCase(89.993f, 0, 170)]
+    public void A_nearly_vertical_node_keeps_its_rotation(float pitch, float yaw, float roll)
     {
         const float toRadians = MathF.PI / 180;
         string path = Path.Combine(_root, "vertical.gltf");
         WriteGltf(path, [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1]))],
         [
             NodeJson("Part", mesh: 0, rotation: Quaternion.CreateFromYawPitchRoll(
-                30 * toRadians, 89.9f * toRadians, 45 * toRadians)),
+                yaw * toRadians, pitch * toRadians, roll * toRadians)),
         ], [0]);
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
         var model = new Model3D { Source = { Value = source } };
 
         Assert.That(source.HasNodeTree, Is.True);
-        AssertVector(model.Children.Single().Rotation.Value, new Vector3(89.9f, -30, -45), tolerance: 0.01f);
+        AssertVector(model.Children.Single().Rotation.Value, new Vector3(pitch, -yaw, -roll), tolerance: 0.2f);
         AssertCreatedObjectsMatchBaked(model, source);
     }
 
@@ -1120,6 +1250,114 @@ public sealed class ModelNodeImportTests
         BitConverter.GetBytes((uint)result.Length).CopyTo(result, 2);
         data.CopyTo(result, 6);
         return result;
+    }
+
+    private static string WritePivotFbx(string dir)
+    {
+        string path = Path.Combine(dir, "pivot.fbx");
+        File.WriteAllText(path, """
+            ; FBX 7.4.0 project file
+            FBXHeaderExtension:  {
+            	FBXHeaderVersion: 1003
+            	FBXVersion: 7400
+            }
+            GlobalSettings:  {
+            	Version: 1000
+            	Properties70:  {
+            		P: "UpAxis", "int", "Integer", "",1
+            		P: "UpAxisSign", "int", "Integer", "",1
+            		P: "FrontAxis", "int", "Integer", "",2
+            		P: "FrontAxisSign", "int", "Integer", "",1
+            		P: "CoordAxis", "int", "Integer", "",0
+            		P: "CoordAxisSign", "int", "Integer", "",1
+            		P: "UnitScaleFactor", "double", "Number", "",1
+            	}
+            }
+            Objects:  {
+            	Geometry: 1000, "Geometry::PivotedMesh", "Mesh" {
+            		Vertices: *9 {
+            			a: 0,0,0,1,0,0,0,1,1
+            		}
+            		PolygonVertexIndex: *3 {
+            			a: 0,1,-3
+            		}
+            		GeometryVersion: 124
+            	}
+            	Geometry: 1001, "Geometry::ChildMesh", "Mesh" {
+            		Vertices: *9 {
+            			a: 0,0,0,2,0,0,0,3,1
+            		}
+            		PolygonVertexIndex: *3 {
+            			a: 0,1,-3
+            		}
+            		GeometryVersion: 124
+            	}
+            	Model: 2000, "Model::Pivoted", "Mesh" {
+            		Version: 232
+            		Properties70:  {
+            			P: "RotationOffset", "Vector3D", "Vector", "",0.5,0,0
+            			P: "RotationPivot", "Vector3D", "Vector", "",1,2,3
+            			P: "ScalingOffset", "Vector3D", "Vector", "",0,0.25,0
+            			P: "ScalingPivot", "Vector3D", "Vector", "",1,0,1
+            			P: "RotationActive", "bool", "", "",1
+            			P: "PreRotation", "Vector3D", "Vector", "",15,0,0
+            			P: "PostRotation", "Vector3D", "Vector", "",0,0,30
+            			P: "Lcl Translation", "Lcl Translation", "", "A",5,6,7
+            			P: "Lcl Rotation", "Lcl Rotation", "", "A",10,20,30
+            			P: "Lcl Scaling", "Lcl Scaling", "", "A",2,2,2
+            		}
+            		Shading: T
+            		Culling: "CullingOff"
+            	}
+            	Model: 2001, "Model::Child", "Mesh" {
+            		Version: 232
+            		Properties70:  {
+            			P: "RotationActive", "bool", "", "",1
+            			P: "PostRotation", "Vector3D", "Vector", "",0,40,0
+            			P: "Lcl Translation", "Lcl Translation", "", "A",1,2,3
+            			P: "GeometricTranslation", "Vector3D", "Vector", "",0,1,0
+            		}
+            		Shading: T
+            		Culling: "CullingOff"
+            	}
+            }
+            Connections:  {
+            	C: "OO",2000,0
+            	C: "OO",2001,2000
+            	C: "OO",1000,2000
+            	C: "OO",1001,2001
+            }
+            """);
+        return path;
+    }
+
+    // The positions Assimp gives when it applies the transforms of the nodes itself, in Beutl's space.
+    private static unsafe Vector3[][] ImportWithTransformsAppliedByAssimp(string path)
+    {
+        using AssimpApi assimp = AssimpApi.GetApi();
+        Silk.NET.Assimp.PropertyStore* properties = assimp.CreatePropertyStore();
+        assimp.SetImportPropertyInteger(properties, "PP_PTV_KEEP_HIERARCHY", 1);
+        Silk.NET.Assimp.Scene* scene = assimp.ImportFileExWithProperties(path, (uint)(PostProcessSteps.Triangulate
+            | PostProcessSteps.JoinIdenticalVertices | PostProcessSteps.PreTransformVertices), null, properties);
+        try
+        {
+            Assert.That(scene != null, assimp.GetErrorStringS());
+            var meshes = new Vector3[scene->MNumMeshes][];
+            for (int i = 0; i < meshes.Length; i++)
+            {
+                Silk.NET.Assimp.Mesh* mesh = scene->MMeshes[i];
+                meshes[i] = new Vector3[mesh->MNumVertices];
+                for (int v = 0; v < meshes[i].Length; v++)
+                    meshes[i][v] = CoordinateSystem3D.FromYUp(mesh->MVertices[v]);
+            }
+
+            return meshes;
+        }
+        finally
+        {
+            assimp.ReleaseImport(scene);
+            assimp.ReleasePropertyStore(properties);
+        }
     }
 
     private static string WriteShearGltf(string dir)

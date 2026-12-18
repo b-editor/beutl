@@ -1,6 +1,7 @@
 ﻿using System.Collections.Immutable;
 using System.Numerics;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Beutl.Engine;
 using Beutl.Graphics3D.Gizmo;
 using Beutl.Graphics3D.Meshes;
@@ -61,15 +62,16 @@ internal sealed record ModelNode(
 /// </summary>
 [JsonConverter(typeof(ModelSourceJsonConverter))]
 [SuppressResourceClassGeneration]
-public class ModelSource : EngineObject, IFileSource
+public partial class ModelSource : EngineObject, IFileSource
 {
+    private const string FbxPivotName = "_$AssimpFbx$";
     private static readonly ILogger s_logger = Log.CreateLogger<ModelSource>();
     private Uri? _uri;
     private string? _basePath;
     private static readonly Matrix4x4 s_fromYUp = Matrix4x4.CreateScale(1, -1, -1);
     private static readonly Matrix4x4 s_mirror = Matrix4x4.CreateScale(-1, 1, 1);
     // The vertices in the space of their node, with the matrix that takes them to the model's space.
-    private readonly List<(MeshData Local, Matrix4x4 Matrix)> _meshes = [];
+    private readonly List<(MeshData Local, Matrix4x4 Matrix, string Node)> _meshes = [];
     private readonly List<MaterialData> _materialDataList = [];
     private Matrix4x4 _toYUp = Matrix4x4.Identity;
     private readonly HashSet<string> _dependencies = new(StringComparer.Ordinal);
@@ -116,6 +118,11 @@ public class ModelSource : EngineObject, IFileSource
     /// Gets the mesh data at the specified index in the space of its node.
     /// </summary>
     internal MeshData GetLocalMeshData(int index) => _meshes[index].Local;
+
+    /// <summary>
+    /// Gets the names of the nodes that lead to the mesh at the specified index, different for every mesh.
+    /// </summary>
+    internal string GetMeshNode(int index) => _meshes[index].Node;
 
     internal static string? CleanMeshName(string? name, string? path)
         => IsGeneratedName(name, path, isRoot: false) ? null : name;
@@ -185,8 +192,6 @@ public class ModelSource : EngineObject, IFileSource
         Scene* scene = null;
         try
         {
-            // Otherwise an FBX node with a pivot becomes a chain of helper nodes.
-            assimp.SetImportPropertyInteger(properties, "IMPORT_FBX_PRESERVE_PIVOTS", 0);
             scene = assimp.ImportFileExWithProperties(
                 path,
                 (uint)(PostProcessSteps.Triangulate |
@@ -217,9 +222,10 @@ public class ModelSource : EngineObject, IFileSource
             ProcessMaterials(assimp, scene, isGltf);
 
             bool expressible = true;
-            ModelNode root = ReadNode(scene->MRootNode, scene, path, isRoot: true, parentMirrored: false,
+            ModelNode root = ReadNode(scene->MRootNode, scene, path, parentPath: null, parentMirrored: false,
                 Matrix4x4.Identity, Matrix4x4.Identity, ref expressible);
             RootNode = expressible ? root : null;
+            NumberMeshNodes();
             _dependencies.UnionWith(fileSystem.Paths);
         }
         finally
@@ -460,15 +466,45 @@ public class ModelSource : EngineObject, IFileSource
         return null;
     }
 
+    // Several meshes can have the same node, and several nodes the same name or none.
+    private void NumberMeshNodes()
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < _meshes.Count; i++)
+        {
+            string node = _meshes[i].Node;
+            int count = counts[node] = counts.GetValueOrDefault(node) + 1;
+            _meshes[i] = _meshes[i] with { Node = $"{node}#{count}" };
+        }
+    }
+
+    // Assimp puts the pivots of an FBX node into a chain of nodes above it. Its option to merge them turns the
+    // post-rotation the wrong way.
+    private static unsafe bool IsFbxPivot(Node* node)
+        => node->MNumMeshes == 0 && node->MNumChildren == 1
+            && node->MName.AsString.Contains(FbxPivotName, StringComparison.Ordinal);
+
+    /// <param name="parentPath">The names of the nodes above, or null for the root.</param>
     /// <param name="parentMatrix">The exact matrix from the parent's space to the model's.</param>
     /// <param name="parentComposed">The matrix the objects made from the parents will have.</param>
     /// <param name="expressible">Cleared when an object could not put a mesh where the file has it.</param>
     private unsafe ModelNode ReadNode(
-        Node* node, Scene* scene, string path, bool isRoot, bool parentMirrored,
+        Node* node, Scene* scene, string path, string? parentPath, bool parentMirrored,
         Matrix4x4 parentMatrix, Matrix4x4 parentComposed, ref bool expressible)
     {
-        Matrix4x4 local = s_fromYUp * Matrix4x4.Transpose(node->MTransformation)
-            * (isRoot ? _toYUp : Matrix4x4.Identity) * s_fromYUp;
+        bool isRoot = parentPath == null;
+        Matrix4x4 file = Matrix4x4.Transpose(node->MTransformation);
+        while (IsFbxPivot(node))
+        {
+            node = node->MChildren[0];
+            file = Matrix4x4.Transpose(node->MTransformation) * file;
+        }
+
+        string? name = node->MName.AsString;
+        if (IsGeneratedName(name, path, isRoot)) name = null;
+        string nodePath = $"{parentPath}/{name}";
+
+        Matrix4x4 local = s_fromYUp * file * (isRoot ? _toYUp : Matrix4x4.Identity) * s_fromYUp;
         // One-sided materials show the wrong side of a mirrored object, so the vertices are mirrored instead. That
         // also mirrors the space of the children.
         bool mirrored = parentMirrored ^ (local.GetDeterminant() < 0);
@@ -480,9 +516,10 @@ public class ModelSource : EngineObject, IFileSource
         Matrix4x4 composed = default;
         if (local.GetDeterminant() > 0 && Matrix4x4.Decompose(local, out scale, out Quaternion orientation, out position))
         {
-            position = RoundNearInteger(position);
-            rotation = RoundNearInteger(Viewport3DTransformMath.QuaternionToEulerDegrees(orientation, Vector3.Zero));
-            scale = RoundNearInteger(scale);
+            position = RoundNearInteger(position, toZero: true);
+            rotation = RoundNearInteger(
+                Viewport3DTransformMath.QuaternionToEulerDegrees(orientation, Vector3.Zero), toZero: true);
+            scale = RoundNearInteger(scale, toZero: false);
             composed = ComposeLocal(position, rotation, scale) * parentComposed;
         }
 
@@ -492,21 +529,18 @@ public class ModelSource : EngineObject, IFileSource
         {
             expressible &= IsClose(composed, matrix);
             meshIndices.Add(_meshes.Count);
-            _meshes.Add((ReadMesh(scene->MMeshes[node->MMeshes[i]], mirrored), matrix));
+            _meshes.Add((ReadMesh(scene->MMeshes[node->MMeshes[i]], mirrored), matrix, nodePath));
         }
 
         var children = ImmutableArray.CreateBuilder<ModelNode>((int)node->MNumChildren);
         for (uint i = 0; i < node->MNumChildren; i++)
         {
             children.Add(ReadNode(
-                node->MChildren[i], scene, path, isRoot: false, mirrored, matrix, composed, ref expressible));
+                node->MChildren[i], scene, path, nodePath, mirrored, matrix, composed, ref expressible));
         }
 
-        string name = node->MName.AsString;
         return new ModelNode(
-            IsGeneratedName(name, path, isRoot) ? null : name,
-            position, rotation, scale,
-            meshIndices.MoveToImmutable(), children.MoveToImmutable());
+            name, position, rotation, scale, meshIndices.MoveToImmutable(), children.MoveToImmutable());
     }
 
     private static Matrix4x4 ComposeLocal(Vector3 position, Vector3 rotationDegrees, Vector3 scale)
@@ -520,15 +554,16 @@ public class ModelSource : EngineObject, IFileSource
         return scaleMatrix * rotationMatrix * translationMatrix;
     }
 
-    private static Vector3 RoundNearInteger(Vector3 value)
-        => new(RoundNearInteger(value.X), RoundNearInteger(value.Y), RoundNearInteger(value.Z));
-
-    private static float RoundNearInteger(float value)
+    private static Vector3 RoundNearInteger(Vector3 value, bool toZero)
     {
-        float rounded = MathF.Round(value);
-        if (MathF.Abs(value - rounded) < 1e-5f)
-            return rounded == 0f ? 0f : rounded;
-        return value;
+        return new Vector3(Round(value.X), Round(value.Y), Round(value.Z));
+
+        float Round(float component)
+        {
+            float rounded = MathF.Round(component);
+            if (MathF.Abs(component - rounded) >= 1e-5f) return component;
+            return rounded != 0 ? rounded : toZero ? 0 : component;
+        }
     }
 
     // Relative to the size of the matrix, so that small units are held to the same standard.
@@ -556,18 +591,22 @@ public class ModelSource : EngineObject, IFileSource
 
     private static MeshData BakeMesh(MeshData local, Matrix4x4 matrix)
     {
-        // Nothing of a surface that is scaled to nothing shows, so its normals do not matter.
-        Matrix4x4 normalMatrix = Matrix4x4.Invert(matrix, out Matrix4x4 inverse)
-            ? Matrix4x4.Transpose(inverse)
-            : Matrix4x4.Identity;
+        // The inverse transpose up to its length, which also exists when an axis is scaled to nothing.
+        var x = new Vector3(matrix.M11, matrix.M12, matrix.M13);
+        var y = new Vector3(matrix.M21, matrix.M22, matrix.M23);
+        var z = new Vector3(matrix.M31, matrix.M32, matrix.M33);
+        Vector3 normalX = Vector3.Cross(y, z);
+        Vector3 normalY = Vector3.Cross(z, x);
+        Vector3 normalZ = Vector3.Cross(x, y);
         var vertices = ImmutableArray.CreateBuilder<Vertex3D>(local.Vertices.Length);
         foreach (Vertex3D vertex in local.Vertices)
         {
             Vector3 tangent = NormalizeOrKeep(Vector3.TransformNormal(
                 new Vector3(vertex.Tangent.X, vertex.Tangent.Y, vertex.Tangent.Z), matrix));
+            Vector3 normal = (vertex.Normal.X * normalX) + (vertex.Normal.Y * normalY) + (vertex.Normal.Z * normalZ);
             vertices.Add(new Vertex3D(
                 Vector3.Transform(vertex.Position, matrix),
-                NormalizeOrKeep(Vector3.TransformNormal(vertex.Normal, normalMatrix)),
+                NormalizeOrKeep(normal),
                 vertex.TexCoord,
                 new Vector4(tangent, vertex.Tangent.W)));
         }
@@ -578,7 +617,7 @@ public class ModelSource : EngineObject, IFileSource
     private static Vector3 NormalizeOrKeep(Vector3 value)
     {
         float length = value.Length();
-        return length > 1e-5f ? value / length : value;
+        return length > 0 ? value / length : value;
     }
 
     private static unsafe MeshData ReadMesh(Silk.NET.Assimp.Mesh* mesh, bool mirrored)
@@ -659,12 +698,19 @@ public class ModelSource : EngineObject, IFileSource
     {
         if (string.IsNullOrWhiteSpace(name))
             return true;
-        if (isRoot && (name is "ROOT" or "<3DSDummyRoot>" || name == Path.GetFileName(path)))
-            return true;
 
-        return name == "defaultobject"
-            || name.StartsWith("3DSMesh_", StringComparison.Ordinal)
-            || (name.StartsWith("nodes[", StringComparison.Ordinal) && name.EndsWith(']')
-                && uint.TryParse(name.AsSpan(6, name.Length - 7), out _));
+        return Path.GetExtension(path)?.ToLowerInvariant() switch
+        {
+            ".gltf" or ".glb" => (isRoot && name == "ROOT") || GltfIdPattern().IsMatch(name),
+            ".obj" => name == "defaultobject" || (isRoot && name == Path.GetFileName(path)),
+            ".3ds" => name == "<3DSDummyRoot>" || name.StartsWith("3DSMesh_", StringComparison.Ordinal),
+            ".fbx" => (isRoot && name == "RootNode") || name.Contains(FbxPivotName, StringComparison.Ordinal),
+            // The root is the scene of the file, not one of its nodes.
+            ".dae" => isRoot,
+            _ => false,
+        };
     }
+
+    [GeneratedRegex(@"^(nodes|meshes)\[\d+\](-\d+)?$")]
+    private static partial Regex GltfIdPattern();
 }

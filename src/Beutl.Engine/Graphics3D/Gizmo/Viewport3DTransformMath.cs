@@ -194,7 +194,7 @@ public static class Viewport3DTransformMath
 
         double yawRad;
         double rollRad;
-        if (Math.Abs(m32) < 1 - 1e-8)
+        if (Math.Abs(m32) < 1 - 1e-10)
         {
             yawRad = Math.Atan2(m31, m33);
             rollRad = Math.Atan2(m12, m22);
