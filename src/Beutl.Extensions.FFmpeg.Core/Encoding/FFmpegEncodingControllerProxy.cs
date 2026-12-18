@@ -37,6 +37,20 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
 
     public bool RejectUnknownOptions { get; set; }
 
+    // The video options the caller named itself; with RejectUnknownOptions only these fail the encode when unknown.
+    public IReadOnlyCollection<string> ExplicitVideoOptions { get; set; } = [];
+
+    // The video options and the color tags (FFmpeg names) the last encode wrote.
+    public IReadOnlyDictionary<string, string>? WrittenVideoOptions { get; private set; }
+
+    public string? WrittenColorPrimaries { get; private set; }
+
+    public string? WrittenColorTransfer { get; private set; }
+
+    public string? WrittenColorMatrix { get; private set; }
+
+    public string? WrittenColorRange { get; private set; }
+
     // Test seam: creates the worker an encode runs in.
     internal Func<FFmpegWorkerProcess> WorkerFactory { get; init; } = FFmpegWorkerProcess.CreateForEncoding;
 
@@ -105,6 +119,11 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         PixelFormatName = null;
         AudioCodecName = null;
         AudioBitrate = null;
+        WrittenVideoOptions = null;
+        WrittenColorPrimaries = null;
+        WrittenColorTransfer = null;
+        WrittenColorMatrix = null;
+        WrittenColorRange = null;
         // エンコード設定をシリアライズ
         EncodeStartRequest startRequest = CreateStartRequest(frameProvider, sampleProvider, pixelFormatName);
         // Name the shared buffers here instead of learning the names from the acknowledgement, so that they can be
@@ -448,6 +467,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
             VideoOptions = ToOptionDictionary(VideoSettings.Options.Value),
             ContainerOptions = ToOptionDictionary(VideoSettings.ContainerOptions.Value),
             RejectUnknownOptions = RejectUnknownOptions,
+            ExplicitVideoOptions = [.. ExplicitVideoOptions],
             AudioSampleRate = AudioSettings.SampleRate.Value,
             AudioChannels = AudioSettings.Channels.Value,
             AudioBitrate = AudioSettings.Bitrate.Value,
@@ -485,6 +505,11 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         PixelFormatName = complete?.PixelFormatName;
         AudioCodecName = complete?.AudioCodecName;
         AudioBitrate = complete?.AudioBitrate;
+        WrittenVideoOptions = complete?.VideoOptions;
+        WrittenColorPrimaries = complete?.ColorPrimaries;
+        WrittenColorTransfer = complete?.ColorTransfer;
+        WrittenColorMatrix = complete?.ColorMatrix;
+        WrittenColorRange = complete?.ColorRange;
     }
 
     private async ValueTask NotifyWorkerCanceledAsync(IpcConnection connection)

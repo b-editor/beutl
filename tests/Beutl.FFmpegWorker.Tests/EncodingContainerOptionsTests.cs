@@ -116,6 +116,7 @@ public sealed class EncodingContainerOptionsTests
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
         controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "H.264");
         controller.VideoSettings.Options.Value.Add(new AdditionalOption("no_such_option", "1"));
+        controller.ExplicitVideoOptions = ["no_such_option"];
 
         InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
 
@@ -152,12 +153,86 @@ public sealed class EncodingContainerOptionsTests
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
         controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "H.264");
         controller.VideoSettings.Options.Value.Add(new AdditionalOption("g", "abc"));
+        controller.ExplicitVideoOptions = ["g"];
 
         InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
 
         Assert.That(
             exception!.Message,
             Is.EqualTo("The libx264 encoder cannot use 'abc' for 'g'."));
+    }
+
+    // The defaults suit libx264; an encoder without crf, such as prores_ks, leaves the default out instead of failing.
+    [Test]
+    public async Task Strict_check_leaves_out_defaults_the_chosen_encoder_lacks()
+    {
+        if (MediaCodec.FindEncoder("prores_ks") == null) Assert.Ignore("This FFmpeg build has no prores_ks encoder.");
+        string outputPath = Path.Combine(_workDir, "prores.mov");
+        RequireDefaultEncoders(outputPath);
+        var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
+        controller.VideoSettings.Codec.Value = new CodecRecord("prores_ks", "ProRes");
+
+        await EncodeAsync(controller);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(outputPath), Is.True);
+            Assert.That(controller.VideoCodecName, Is.EqualTo("prores_ks"));
+            Assert.That(controller.WrittenVideoOptions!.Keys, Does.Not.Contain("crf"));
+        });
+    }
+
+    [Test]
+    public async Task Strict_check_fails_on_an_option_the_caller_named_that_the_encoder_lacks()
+    {
+        if (MediaCodec.FindEncoder("prores_ks") == null) Assert.Ignore("This FFmpeg build has no prores_ks encoder.");
+        string outputPath = Path.Combine(_workDir, "prores-crf.mov");
+        RequireDefaultEncoders(outputPath);
+        var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
+        controller.VideoSettings.Codec.Value = new CodecRecord("prores_ks", "ProRes");
+        controller.ExplicitVideoOptions = ["crf"];
+
+        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
+
+        Assert.That(exception!.Message, Is.EqualTo("The prores_ks encoder does not know the option(s): crf."));
+    }
+
+    // libopus takes 16-bit or packed float samples, not the planar float the settings default to.
+    [Test]
+    public async Task An_audio_encoder_picks_its_own_sample_format_when_none_is_set()
+    {
+        if (MediaCodec.FindEncoder("libopus") == null) Assert.Ignore("This FFmpeg build has no libopus encoder.");
+        string outputPath = Path.Combine(_workDir, "opus.mkv");
+        RequireDefaultEncoders(outputPath);
+        var controller = FFmpegTestHelpers.CreateController(
+            outputPath, new PixelSize(64, 64), new Rational(30, 1), sampleRate: 48000, channels: 2);
+        controller.AudioSettings.Codec.Value = new CodecRecord("libopus", "Opus");
+        controller.AudioSettings.Format.Value = FFmpegAudioEncoderSettings.AudioFormat.Default;
+
+        using var frames = new GradientFrameProvider(3, new Rational(30, 1), 64, 64);
+        using var samples = new SineSampleProvider(4800, 48000);
+        await controller.Encode(frames, samples, CancellationToken.None);
+
+        Assert.That(controller.AudioCodecName, Is.EqualTo("libopus"));
+    }
+
+    [Test]
+    public async Task The_written_options_and_color_tags_are_reported()
+    {
+        string outputPath = Path.Combine(_workDir, "tags.mp4");
+        RequireDefaultEncoders(outputPath);
+        var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: false);
+
+        await EncodeAsync(controller);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(controller.ColorPrimariesName, Is.EqualTo("bt709"));
+            Assert.That(controller.ColorTransferName, Is.EqualTo("bt709"));
+            Assert.That(controller.ColorMatrixName, Is.EqualTo("bt709"));
+            Assert.That(controller.ColorRangeName, Is.EqualTo("tv"));
+            Assert.That(controller.WrittenVideoOptions, Is.Not.Null);
+        });
     }
 
     [Test]

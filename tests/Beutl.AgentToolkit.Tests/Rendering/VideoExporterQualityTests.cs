@@ -238,6 +238,40 @@ public sealed class VideoExporterQualityTests
         });
     }
 
+    // The defaults the agent did not name, such as crf for an encoder without it, must not fail a strict encode; the
+    // options it named and the crf parameter must.
+    [Test]
+    public void Only_the_options_the_agent_named_are_checked_strictly()
+    {
+        var controller = new FFmpegEncodingControllerProxy("out.mov", new FFmpegEncodingSettings());
+        var scene = new Scene(320, 180, "settings");
+        var settings = new ExportEncoderSettings
+        {
+            VideoCodec = "prores_ks",
+            EncoderOptions = new Dictionary<string, string> { ["profile"] = "3", ["preset"] = "" },
+        };
+
+        VideoExporter.ConfigureController(controller, scene, new Rational(30), 48000, 20, null, settings);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(controller.RejectUnknownOptions, Is.True);
+            Assert.That(controller.ExplicitVideoOptions, Is.EquivalentTo(new[] { "profile", "crf" }));
+        });
+    }
+
+    [Test]
+    public void An_explicit_audio_codec_lets_the_worker_pick_the_sample_format()
+    {
+        var controller = new FFmpegEncodingControllerProxy("out.mkv", new FFmpegEncodingSettings());
+        var scene = new Scene(320, 180, "settings");
+
+        VideoExporter.ConfigureController(
+            controller, scene, new Rational(30), 48000, null, null, new ExportEncoderSettings { AudioCodec = "libopus" });
+
+        Assert.That(controller.AudioSettings.Format.Value, Is.EqualTo(FFmpegAudioEncoderSettings.AudioFormat.Default));
+    }
+
     [Test]
     public void Encoder_settings_reach_the_settings_and_proxy()
     {

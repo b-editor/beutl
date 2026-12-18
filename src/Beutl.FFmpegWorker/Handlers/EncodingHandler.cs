@@ -86,6 +86,13 @@ internal sealed class EncodingHandler
                     Warnings = controller.Warnings,
                     VideoCodecName = controller.VideoCodecName,
                     PixelFormatName = controller.ResolvedPixelFormatName,
+                    VideoOptions = controller.WrittenVideoOptions is { } written
+                        ? new Dictionary<string, string>(written, StringComparer.Ordinal)
+                        : null,
+                    ColorPrimaries = controller.ColorPrimariesName,
+                    ColorTransfer = controller.ColorTransferName,
+                    ColorMatrix = controller.ColorMatrixName,
+                    ColorRange = controller.ColorRangeName,
                     AudioCodecName = controller.AudioCodecName,
                     AudioBitrate = controller.AudioBitrate,
                 });
@@ -140,6 +147,7 @@ internal sealed class EncodingHandler
         {
             VideoOnly = request.VideoOnly,
             RejectUnknownOptions = request.RejectUnknownOptions,
+            ExplicitVideoOptions = request.ExplicitVideoOptions ?? [],
             PixelFormatName = request.PixelFormatName,
             ContainerOptions = request.ContainerOptions ?? [],
         };

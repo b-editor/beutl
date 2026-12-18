@@ -38,6 +38,21 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     internal Dictionary<string, string> ContainerOptions { get; set; } = [];
 
+    // The video options the caller named itself. With RejectUnknownOptions only these must be known to the encoder;
+    // defaults it did not name, such as crf for an encoder without one, are left out instead.
+    internal IReadOnlyCollection<string> ExplicitVideoOptions { get; set; } = [];
+
+    // What the file was written with, after defaults were filled in and the level raised.
+    internal IReadOnlyDictionary<string, string>? WrittenVideoOptions { get; private set; }
+
+    internal string? ColorPrimariesName { get; private set; }
+
+    internal string? ColorTransferName { get; private set; }
+
+    internal string? ColorMatrixName { get; private set; }
+
+    internal string? ColorRangeName { get; private set; }
+
     internal IReadOnlyList<string> Warnings => _warnings;
 
     internal string? VideoCodecName { get; private set; }
@@ -353,6 +368,17 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         {
             (List<string> unknown, List<(string Name, string Value)> invalid) =
                 CheckVideoOptions(codec, selectedOptions);
+            var explicitNames = new HashSet<string>(ExplicitVideoOptions, StringComparer.OrdinalIgnoreCase);
+            var droppedDefaults = new HashSet<string>(
+                unknown.Concat(invalid.Select(option => option.Name)).Where(name => !explicitNames.Contains(name)),
+                StringComparer.Ordinal);
+            if (droppedDefaults.Count > 0)
+            {
+                selectedOptions = [.. selectedOptions.Where(option => !droppedDefaults.Contains(option.Key))];
+                unknown = [.. unknown.Where(explicitNames.Contains)];
+                invalid = [.. invalid.Where(option => explicitNames.Contains(option.Name))];
+            }
+
             if (unknown.Count > 0)
             {
                 throw new InvalidOperationException(
@@ -368,6 +394,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             }
         }
 
+        WrittenVideoOptions = selectedOptions.GroupBy(option => option.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.Ordinal);
         var options = new MediaDictionary(selectedOptions);
 
         encoder = MediaEncoder.Create(codec, codecContext =>
@@ -396,6 +424,10 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             codecContext.ThreadCount = ResolveThreadCount(settings.ThreadCount.Value);
 
             ConfigureVideoColor(codecContext, outFormat);
+            ColorPrimariesName = ffmpeg.av_color_primaries_name(codecContext.ColorPrimaries);
+            ColorTransferName = ffmpeg.av_color_transfer_name(codecContext.ColorTrc);
+            ColorMatrixName = ffmpeg.av_color_space_name(codecContext.Colorspace);
+            ColorRangeName = ffmpeg.av_color_range_name(codecContext.ColorRange);
 
             var hwType = HardwareAcceleration.ToHWDeviceType((int)settings.Acceleration.Value);
             codecContext.InitHWDeviceContext(hwType);

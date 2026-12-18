@@ -257,8 +257,13 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             ApplyEncoderSettings(controller, settings);
         }
 
-        return new List<string>(
-            ApplyQualitySettings(controller.VideoSettings, crf, bitrate));
+        var warnings = new List<string>(ApplyQualitySettings(controller.VideoSettings, crf, bitrate));
+        if (settings is not null && crf.HasValue && controller is FFmpegEncodingControllerProxy proxy)
+        {
+            proxy.ExplicitVideoOptions = [.. proxy.ExplicitVideoOptions, "crf"];
+        }
+
+        return warnings;
     }
 
     internal static void ApplyEncoderSettings(EncodingController controller, ExportEncoderSettings settings)
@@ -299,6 +304,9 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             if (settings.AudioCodec is { } audioCodec)
             {
                 audio.Codec.Value = new CodecRecord(audioCodec, audioCodec);
+                // The default sample format suits the default AAC encoder; let the worker pick one the chosen encoder
+                // takes, as libopus takes no planar float.
+                audio.Format.Value = FFmpegAudioEncoderSettings.AudioFormat.Default;
             }
 
             if (settings.AudioBitrate is { } audioBitrate)
@@ -315,13 +323,18 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             }
 
             proxy.RejectUnknownOptions = settings.HasAnySettings;
+            proxy.ExplicitVideoOptions = settings.EncoderOptions is { } named
+                ? [.. named.Where(option => !string.IsNullOrEmpty(option.Value)).Select(option => option.Key)]
+                : [];
         }
     }
 
     private static ExportedEncoderSettings CreateExportedEncoderSettings(FFmpegEncodingControllerProxy proxy)
     {
         FFmpegVideoEncoderSettings video = proxy.VideoSettings;
-        Dictionary<string, string> encoderOptions = ToOptionDictionary(video.Options.Value);
+        // The worker reports what it wrote: options it left out or corrected, and the color tags it filled in.
+        IReadOnlyDictionary<string, string> encoderOptions =
+            proxy.WrittenVideoOptions ?? ToOptionDictionary(video.Options.Value);
         int? videoBitrate = video.Bitrate.Value > 0
             && !encoderOptions.Keys.Any(name => string.Equals(name, "crf", StringComparison.OrdinalIgnoreCase))
             ? video.Bitrate.Value
@@ -329,10 +342,10 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         return new ExportedEncoderSettings(
             proxy.VideoCodecName,
             proxy.PixelFormatName,
-            ExportColorNames.ToFfmpegName(video.ColorPrimaries.Value),
-            ExportColorNames.ToFfmpegName(video.ColorTrc.Value),
-            ExportColorNames.ToFfmpegName(video.ColorSpace.Value),
-            ExportColorNames.ToFfmpegName(video.ColorRange.Value),
+            proxy.WrittenColorPrimaries ?? ExportColorNames.ToFfmpegName(video.ColorPrimaries.Value),
+            proxy.WrittenColorTransfer ?? ExportColorNames.ToFfmpegName(video.ColorTrc.Value),
+            proxy.WrittenColorMatrix ?? ExportColorNames.ToFfmpegName(video.ColorSpace.Value),
+            proxy.WrittenColorRange ?? ExportColorNames.ToFfmpegName(video.ColorRange.Value),
             encoderOptions,
             videoBitrate,
             proxy.AudioCodecName,
