@@ -147,6 +147,8 @@ public sealed class Viewport3DEditingTests
             new(-40f, 120f, -65f),
             new(0f, 355f, 0f),
             new(25f, -175f, 10f),
+            new(89.9f, 30f, 45f),
+            new(-89.95f, -60f, 20f),
         ];
 
         foreach (Vector3 euler in samples)

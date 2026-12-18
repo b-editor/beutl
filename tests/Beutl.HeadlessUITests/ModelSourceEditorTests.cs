@@ -50,7 +50,6 @@ public class ModelSourceEditorTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
-
     [AvaloniaTest]
     public async Task Initial_nested_source_selection_can_be_undone_and_redone_with_same_objects_and_ids()
     {
@@ -106,6 +105,7 @@ public class ModelSourceEditorTests
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
+
     [AvaloniaTest]
     public async Task Invalid_model_keeps_the_previous_source_and_shows_a_recoverable_error()
     {

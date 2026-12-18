@@ -15,6 +15,8 @@ public sealed partial class ModelMesh : Mesh
 {
     internal Guid SourceChildId { get; set; }
     internal int SourceMeshIndex { get; set; } = -1;
+    // The vertices are in the space of the object. Otherwise the transforms of the file are baked into them, as in
+    // projects saved before the nodes were imported.
     internal bool IsLocal { get; set; }
 
     public override void Serialize(ICoreSerializationContext context)

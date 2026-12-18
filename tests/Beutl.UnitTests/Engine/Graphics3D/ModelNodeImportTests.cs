@@ -11,7 +11,6 @@ using Beutl.Graphics3D.Meshes;
 using Beutl.Graphics3D.Models;
 using Beutl.Media;
 using Beutl.Serialization;
-using AssimpApi = Silk.NET.Assimp.Assimp;
 
 namespace Beutl.UnitTests.Engine.Graphics3D;
 
@@ -283,18 +282,91 @@ public sealed class ModelNodeImportTests
         }
         else
         {
-            Assert.Multiple(() =>
-            {
-                Assert.That(baked.Vertices, Has.Length.EqualTo(2));
-                Assert.That(baked.Indices, Is.EqualTo(new uint[] { 1, 0, 0 }));
-                Assert.That(baked.Vertices[0].Position.X, Is.EqualTo(1).Within(1e-4f));
-                Assert.That(baked.Vertices[0].Position.Y, Is.EqualTo(-2).Within(1e-4f));
-                Assert.That(baked.Vertices[0].Position.Z, Is.EqualTo(-3).Within(1e-4f));
-                Assert.That(baked.Vertices[1].Position.X, Is.EqualTo(1).Within(1e-4f));
-                Assert.That(baked.Vertices[1].Position.Y, Is.EqualTo(-3).Within(1e-4f));
-                Assert.That(baked.Vertices[1].Position.Z, Is.EqualTo(-3).Within(1e-4f));
-            });
+            Assert.That(baked.Vertices.Select(vertex => vertex.Position),
+                Is.EqualTo(new Vector3[] { new(1, -2, -3), new(1, -2, -3), new(1, -3, -3) }));
         }
+    }
+
+    [Test]
+    public void Relink_to_a_file_without_usable_nodes_keeps_local_vertices_below_the_moved_parts()
+    {
+        string path = WriteNestedTransformGltf(_root);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+        var part = (MeshObject3D)((Group3D)((Group3D)model.Children.Single()).Children.Single()).Children.Single();
+
+        var loaded = new ModelSource();
+        loaded.ReadFrom(new Uri(WriteShearGltf(_root)));
+        source.RelinkFrom(loaded);
+        model.SynchronizeSourceGeometry();
+
+        var mesh = (ModelMesh)part.Mesh.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(source.HasNodeTree, Is.False);
+            Assert.That(mesh.IsLocal, Is.True);
+            Assert.That(mesh.Vertices.Value.Select(vertex => vertex.Position),
+                Is.EqualTo(new Vector3[] { new(0, 0, 0), new(1, 0, 0), new(0, -1, 0) }));
+        });
+    }
+
+    [Test]
+    public void A_sheared_node_without_a_mesh_below_it_does_not_flatten_the_file()
+    {
+        string path = Path.Combine(_root, "helper.gltf");
+        WriteGltf(path, [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+        [
+            NodeJson("Helper", children: [1], matrix: [1, 0, 0, 0, 0.5f, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1]),
+            NodeJson("HelperTip", scale: [0, 1, 1]),
+            NodeJson("Part", mesh: 0, translation: [1, 2, 3]),
+        ], [0, 2]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        Object3D part = model.Children.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(part.Name.Value, Is.EqualTo("Part"));
+            Assert.That(part.Position.Value, Is.EqualTo(new Vector3(1, -2, -3)));
+        });
+        AssertCreatedObjectsMatchBaked(model, source);
+    }
+
+    [Test]
+    public void A_slightly_sheared_node_in_small_units_imports_flat()
+    {
+        string path = Path.Combine(_root, "small.gltf");
+        WriteGltf(path, [MeshDef("SmallMesh", Primitive([0, 0, 0, 1000, 0, 0, 0, 1000, 0]))],
+        [
+            NodeJson("Small", mesh: 0,
+                matrix: [0.001f, 0, 0, 0, 0.00005f, 0.001f, 0, 0, 0, 0, 0.001f, 0, 0, 0, 0, 1]),
+        ], [0]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+
+        Assert.That(source.HasNodeTree, Is.False);
+        AssertVector(source.GetMeshData(0).Vertices[2].Position, new Vector3(0.05f, -1, 0));
+    }
+
+    [Test]
+    public void A_nearly_vertical_node_keeps_its_rotation()
+    {
+        const float toRadians = MathF.PI / 180;
+        string path = Path.Combine(_root, "vertical.gltf");
+        WriteGltf(path, [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 1]))],
+        [
+            NodeJson("Part", mesh: 0, rotation: Quaternion.CreateFromYawPitchRoll(
+                30 * toRadians, 89.9f * toRadians, 45 * toRadians)),
+        ], [0]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        Assert.That(source.HasNodeTree, Is.True);
+        AssertVector(model.Children.Single().Rotation.Value, new Vector3(89.9f, -30, -45), tolerance: 0.01f);
+        AssertCreatedObjectsMatchBaked(model, source);
     }
 
     [Test]
@@ -775,8 +847,9 @@ public sealed class ModelNodeImportTests
         => new JsonArray([.. model.Children.Select(child => CoreSerializer.SerializeToJsonObject(child))])
             .ToJsonString();
 
-    private static void AssertVector(Vector3 actual, Vector3 expected, string? message = null)
-        => Assert.That(Vector3.Distance(actual, expected), Is.LessThan(1e-4f), message ?? $"{actual} != {expected}");
+    private static void AssertVector(
+        Vector3 actual, Vector3 expected, string? message = null, float tolerance = 1e-4f)
+        => Assert.That(Vector3.Distance(actual, expected), Is.LessThan(tolerance), message ?? $"{actual} != {expected}");
 
     private static string WriteNestedTransformGltf(
         string dir, float[]? positions = null, string fileName = "nested.gltf")

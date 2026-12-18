@@ -1145,6 +1145,7 @@ public sealed class Scene3DToolsTests
             Assert.That(measureResult.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
         });
     }
+
     [Test]
     public void ReadScene3D_reports_nested_model_parts_as_model_generated()
     {
@@ -1192,5 +1193,4 @@ public sealed class Scene3DToolsTests
             Assert.That(partNode.WorldPosition.Y, Is.EqualTo(-2));
         });
     }
-
 }

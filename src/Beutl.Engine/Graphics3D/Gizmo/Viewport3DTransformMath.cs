@@ -171,6 +171,7 @@ public static class Viewport3DTransformMath
         if (q.LengthSquared() < 1e-12f)
             return referenceDegrees;
 
+        // In single precision, a pitch of 90 degrees comes out up to 0.02 degrees off.
         double length = Math.Sqrt((double)q.X * q.X + (double)q.Y * q.Y + (double)q.Z * q.Z + (double)q.W * q.W);
         double x = q.X / length;
         double y = q.Y / length;
@@ -193,7 +194,7 @@ public static class Viewport3DTransformMath
 
         double yawRad;
         double rollRad;
-        if (Math.Abs(m32) < 0.99999)
+        if (Math.Abs(m32) < 1 - 1e-8)
         {
             yawRad = Math.Atan2(m31, m33);
             rollRad = Math.Atan2(m12, m22);

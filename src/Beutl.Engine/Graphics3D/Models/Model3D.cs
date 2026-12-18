@@ -55,8 +55,8 @@ public sealed partial class Model3D : Group3D
         Children.Clear();
         if (Source.Value is not { HasUri: true } source)
             return;
-        if (source.HasNodeTree)
-            BuildNodeObjects(source);
+        if (source.RootNode is { } root)
+            AddNodeObjects(source, root);
         else
             SynchronizeSourceGeometry();
     }
@@ -72,6 +72,8 @@ public sealed partial class Model3D : Group3D
         static int Origin(MeshObject3D child) => child.Mesh.Value is ModelMesh mesh && mesh.SourceChildId == child.Id.Value
             ? mesh.SourceMeshIndex : -1;
         bool hasOrigins = previous.Any(child => Origin(child) >= 0);
+        // Legacy scenes have no provenance. Position matching is best-effort;
+        // keep unmarked surplus children rather than deleting possible user edits.
         for (int i = 0; i < source.MeshCount; i++)
         {
             MeshObject3D? child = previous.FirstOrDefault(child => Origin(child) == i);
@@ -83,12 +85,9 @@ public sealed partial class Model3D : Group3D
                 mesh = new ModelMesh();
                 child.Mesh.Value = mesh;
             }
-            bool useLocal = mesh.IsLocal && source.HasNodeTree;
-            MeshData data = useLocal ? source.GetLocalMeshData(i) : source.GetMeshData(i);
+            MeshData data = mesh.IsLocal ? source.GetLocalMeshData(i) : source.GetMeshData(i);
             mesh.Vertices.Value = data.Vertices;
             mesh.Indices.Value = data.Indices;
-            if (!useLocal)
-                mesh.IsLocal = false;
             mesh.SourceChildId = child.Id.Value;
             mesh.SourceMeshIndex = i;
             // A new child is filled in before it is added, so history records only the addition.
@@ -158,30 +157,31 @@ public sealed partial class Model3D : Group3D
         }
     }
 
-    private void BuildNodeObjects(ModelSource source)
+    private void AddNodeObjects(ModelSource source, ModelNode root)
     {
-        if (source.RootNode is not { } root)
-            return;
-        if (BuildNodeObject(source, root) is not { } result)
+        if (CreateNodeObject(source, root) is not { } result)
             return;
 
-        var top = new List<Object3D> { result };
-        while (top.Count == 1 && top[0] is Group3D group && IsIdentity(group))
+        // The model itself already groups what the file has at its top.
+        Object3D[] top = [result];
+        while (top is [Group3D group] && IsIdentity(group))
         {
-            Object3D[] children = [.. group.Children];
+            top = [.. group.Children];
             group.Children.Clear();
-            top = [.. children];
         }
+
+        // Each is complete before it is added, so history records only the additions.
         foreach (Object3D child in top)
             Children.Add(child);
     }
 
-    private static Object3D? BuildNodeObject(ModelSource source, ModelNode node)
+    // The object of a node with everything below it, or null when there is no mesh.
+    private static Object3D? CreateNodeObject(ModelSource source, ModelNode node)
     {
         var childObjects = new List<Object3D>();
         foreach (ModelNode childNode in node.Children)
         {
-            if (BuildNodeObject(source, childNode) is { } childObject)
+            if (CreateNodeObject(source, childNode) is { } childObject)
                 childObjects.Add(childObject);
         }
         if (node.MeshIndices.Length == 0 && childObjects.Count == 0)
