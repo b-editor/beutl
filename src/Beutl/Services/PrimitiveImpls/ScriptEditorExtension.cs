@@ -1,6 +1,7 @@
 ﻿using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Engine;
+using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 
 namespace Beutl.Services.PrimitiveImpls;
@@ -24,6 +25,7 @@ public sealed class ScriptEditorExtension : PropertyEditorExtension
         return p.PropertyType == typeof(string)
             && ((p.ImplementedType == typeof(GLSLScriptEffect) && engineProperty?.Name == nameof(GLSLScriptEffect.FragmentShader))
             || (p.ImplementedType == typeof(SKSLScriptEffect) && engineProperty?.Name == nameof(SKSLScriptEffect.Script))
-            || (p.ImplementedType == typeof(CSharpScriptEffect) && engineProperty?.Name == nameof(CSharpScriptEffect.Script)));
+            || (p.ImplementedType == typeof(CSharpScriptEffect) && engineProperty?.Name == nameof(CSharpScriptEffect.Script))
+            || (p.ImplementedType == typeof(CSharpScriptDrawable) && engineProperty?.Name == nameof(CSharpScriptDrawable.Script)));
     }
 }

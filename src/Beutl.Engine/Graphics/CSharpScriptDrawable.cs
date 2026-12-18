@@ -14,6 +14,7 @@ using SkiaSharp;
 
 namespace Beutl.Graphics;
 
+[Display(Name = nameof(GraphicsStrings.CSharpScriptDrawable), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class CSharpScriptDrawable : Drawable
 {
     private static ILogger? s_logger;
@@ -48,6 +49,7 @@ public sealed partial class CSharpScriptDrawable : Drawable
     [Range(0, float.MaxValue)]
     public IExpressionProperty<float> Height { get; } = Property.CreateAnimatable<float>();
 
+    [Display(Name = nameof(GraphicsStrings.ScriptParameters), ResourceType = typeof(GraphicsStrings))]
     public IListProperty<ScriptParameter> Parameters { get; } = Property.CreateList<ScriptParameter>();
 
     public ScriptCompilationResult ValidateScript(string script) => CompileScript(script, out _);
