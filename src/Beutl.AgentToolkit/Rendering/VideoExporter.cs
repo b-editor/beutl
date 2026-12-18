@@ -133,6 +133,9 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 },
                 AfterEncode = (controller, stagedPath) =>
                 {
+                    if (controller is FFmpegEncodingControllerProxy ffmpeg)
+                        warnings.AddRange(ffmpeg.Warnings);
+
                     if (controller.AudioSettings.Bitrate.Value > requestedAudioBitrate && requestedAudioBitrate > 0)
                         warnings.Add($"The audio encoder raised the bitrate from {requestedAudioBitrate} to {controller.AudioSettings.Bitrate.Value} bit/s for {controller.AudioSettings.Channels.Value} channels.");
                     if (encoder is AVFEncodingExtension

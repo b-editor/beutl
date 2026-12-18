@@ -31,6 +31,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     internal bool VideoOnly { get; init; }
 
+    internal IReadOnlyList<string> Warnings { get; private set; } = [];
+
     private void InitEncodeFilterGraph(MediaEncoder encoder)
     {
         _filterGraph = new MediaFilterGraph();
@@ -241,12 +243,12 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         }
         : new AVChannelLayout { order = AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC, nb_channels = layout.ChannelCount };
 
-    // New settings start with these H.264 options. Only an H.264 encoder gets them, and only the ones it parses (#3434).
+    // Legacy settings also contain level=4.0. Keep filtering these defaults to the H.264 encoders that parse them (#3434).
     private static bool IsH264Default(AdditionalOption option) =>
         (option.Name.Value, option.Value.Value) is ("profile", "high") or ("preset", "medium") or ("level", "4.0");
 
     // The options the encoder is opened with: the ones the user set as they are, and the H.264 defaults it takes.
-    internal static IEnumerable<KeyValuePair<string, string>> SelectVideoOptions(
+    internal static KeyValuePair<string, string>[] SelectVideoOptions(
         MediaCodec codec, IEnumerable<AdditionalOption> options)
     {
         bool isH264 = codec.Id == AVCodecID.AV_CODEC_ID_H264;
@@ -284,7 +286,14 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         var fps = VideoSettings.FrameRate.Value;
         var format = (AVPixelFormat)VideoSettings.Format.Value;
         int bitRate = VideoSettings.Bitrate.Value;
-        var options = new MediaDictionary(SelectVideoOptions(codec, VideoSettings.Options.Value));
+        var selectedOptions = SelectVideoOptions(codec, VideoSettings.Options.Value);
+        if (H264Level.RaiseIfNeeded(codec.Id, selectedOptions, VideoSettings.DestinationSize.Value, fps) is { } warning)
+        {
+            Warnings = [warning];
+            _logger.LogWarning("{Warning}", warning);
+        }
+
+        var options = new MediaDictionary(selectedOptions);
 
         encoder = MediaEncoder.Create(codec, codecContext =>
         {
@@ -391,6 +400,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     public override async ValueTask Encode(IFrameProvider frameProvider, ISampleProvider sampleProvider,
         CancellationToken cancellationToken)
     {
+        Warnings = [];
         bool encodeVideo = false, encodeAudio = false;
         OutputFormat outputFormat = GuessOutputFormat(OutputFile);
         using (var fs = File.Create(OutputFile))

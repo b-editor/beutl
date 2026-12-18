@@ -4,6 +4,7 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
+using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Media;
 using Beutl.Media.Encoding;
 using Beutl.Services;
@@ -20,6 +21,48 @@ namespace Beutl.HeadlessUITests;
 public sealed class OutputPresetTests
 {
     private static readonly PixelSize s_sceneSize = new(1920, 1080);
+
+    [Test]
+    public void Default_ffmpeg_video_settings_and_quality_presets_leave_level_unset()
+    {
+        string file = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"output-presets-{Guid.NewGuid():N}.json");
+        try
+        {
+            var service = new OutputPresetService(file, new TestPreferences());
+            var settings = new FFmpegVideoEncoderSettings();
+            Assert.That(settings.Options.Value.Select(option => option.Name.Value), Does.Not.Contain("level"));
+            foreach (string name in new[] { "High Quality", "Medium Quality", "Low Quality" })
+            {
+                var preset = service.Items.Single(item => item.Name.Value == name);
+                EncoderSettingsJson.Populate(settings, preset.Json["VideoSettings"]!.AsObject());
+                Assert.That(settings.Options.Value.Select(option => option.Name.Value), Does.Not.Contain("level"), name);
+            }
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
+    public void The_new_youtube_4k60_preset_sets_level_52()
+    {
+        string file = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"output-presets-{Guid.NewGuid():N}.json");
+        try
+        {
+            var service = new OutputPresetService(file, new TestPreferences());
+            var preset = service.Items.SingleOrDefault(item => item.PresetKey == "Platform.YouTube_4K60");
+            if (preset == null) Assert.Ignore("The FFmpeg worker did not report the libx264 and AAC encoders.");
+
+            var settings = new FFmpegVideoEncoderSettings();
+            EncoderSettingsJson.Populate(settings, preset.Json["VideoSettings"]!.AsObject());
+            Assert.That(settings.Options.Value.Single(option => option.Name.Value == "level").Value.Value, Is.EqualTo("5.2"));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 
     [AvaloniaTest]
     public async Task A_platform_preset_applies_the_frame_size_and_rates_it_is_named_after()

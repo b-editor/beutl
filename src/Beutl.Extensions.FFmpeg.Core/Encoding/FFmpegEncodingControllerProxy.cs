@@ -24,6 +24,8 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
 
     public override FFmpegAudioEncoderSettings AudioSettings { get; } = new() { OutputFile = outputFile };
 
+    public IReadOnlyList<string> Warnings { get; private set; } = [];
+
     // Test seam: creates the worker an encode runs in.
     internal Func<FFmpegWorkerProcess> WorkerFactory { get; init; } = FFmpegWorkerProcess.CreateForEncoding;
 
@@ -86,6 +88,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
     private async ValueTask EncodeCore(
         IFrameProvider frameProvider, ISampleProvider? sampleProvider, CancellationToken cancellationToken)
     {
+        Warnings = [];
         // エンコード設定をシリアライズ
         EncodeStartRequest startRequest = CreateStartRequest(frameProvider, sampleProvider);
         // Name the shared buffers here instead of learning the names from the acknowledgement, so that they can be
@@ -321,7 +324,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
 
                     case MessageType.EncodeComplete:
                         await StopPumpsAsync(videoRequests, audioRequests, loopCts, videoPump, audioPump);
-                        ThrowIfEncodeFailed(msg);
+                        HandleEncodeComplete(msg);
                         return;
 
                     case MessageType.Error:
@@ -437,7 +440,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         };
     }
 
-    private static void ThrowIfEncodeFailed(IpcMessage msg)
+    private void HandleEncodeComplete(IpcMessage msg)
     {
         var complete = msg.GetPayload<EncodeCompleteMessage>();
         if (complete != null && !complete.Success)
@@ -446,6 +449,8 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
                 complete.Error ?? "Encoding failed",
                 ffmpegErrorCode: complete.FFmpegErrorCode);
         }
+
+        Warnings = complete?.Warnings ?? [];
     }
 
     private async ValueTask NotifyWorkerCanceledAsync(IpcConnection connection)

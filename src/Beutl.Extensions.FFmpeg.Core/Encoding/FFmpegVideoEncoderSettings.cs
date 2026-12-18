@@ -44,8 +44,7 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
         [
             new("preset", "medium"),
             new("crf", "22"),
-            new("profile", "high"),
-            new("level", "4.0")
+            new("profile", "high")
         ];
     }
 
