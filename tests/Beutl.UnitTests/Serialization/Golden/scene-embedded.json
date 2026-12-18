@@ -60,6 +60,9 @@
   "Elements": [
     {
       "Start": 705600000,
+      "FollowMarker": null,
+      "FollowBeat": null,
+      "FollowOffset": 0,
       "Length": 2822400000,
       "ZIndex": 2,
       "AccentColor": "Red",
@@ -226,6 +229,9 @@
     },
     {
       "Start": 0,
+      "FollowMarker": null,
+      "FollowBeat": null,
+      "FollowOffset": 0,
       "Length": 705600000,
       "ZIndex": 0,
       "AccentColor": "Teal",
