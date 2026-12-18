@@ -105,6 +105,8 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                 if (!sources.TryGetValue(port, out List<IOutputPort>? outputs)) continue;
                 foreach (IOutputPort output in outputs)
                 {
+                    // A picture's producer is a picture too, whatever its other inputs read.
+                    if (output.AssociatedType is { } produced && typeof(RenderNode).IsAssignableFrom(produced)) continue;
                     GraphNode? node = output.FindHierarchicalParent<GraphNode>();
                     if (node is ShaderLoopInput || node is ShaderLoopNode)
                     {
