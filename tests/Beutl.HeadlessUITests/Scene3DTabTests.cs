@@ -417,6 +417,8 @@ public sealed class Scene3DTabTests
             leafName.BringIntoView();
             HeadlessTestHelpers.Render(2);
             HeadlessTestHelpers.Click(leafName);
+            Assert.That(editor.GetRequiredService<IEditorSelection>().SelectedObject.Value, Is.SameAs(groupElement),
+                "A child belongs to the element that holds its group.");
             window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
             window.KeyRelease(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
             HeadlessTestHelpers.Render(2);
@@ -664,6 +666,17 @@ public sealed class Scene3DTabTests
                 Assert.That(searchList.IsVisible, Is.False);
                 Assert.That(modelRow.IsExpanded.Value, Is.False);
             });
+
+            HeadlessTestHelpers.Click(searchButton);
+            searchBox.Text = "heel";
+            HeadlessTestHelpers.Render(2);
+            HeadlessTestHelpers.Click(RowControl<TextBlock>(searchList, wheelRow, "NameText"));
+            window.KeyPress(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
+            window.KeyRelease(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
+            HeadlessTestHelpers.Render(2);
+            Popup popup = window.OpenedPopups.Single(item => item.IsOpen && item.Child is FAPickerFlyoutPresenter);
+            Assert.That(popup.PlacementTarget?.FindAncestorOfType<ListBox>(), Is.SameAs(searchList),
+                "The rename box opens at the search result.");
         }
         finally
         {

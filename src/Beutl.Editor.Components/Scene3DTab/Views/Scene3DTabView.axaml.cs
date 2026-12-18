@@ -142,7 +142,7 @@ public sealed partial class Scene3DTabView : UserControl
         foreach (Control root in new Control[] { Tree, SearchList })
         {
             if (root.GetVisualDescendants().OfType<Grid>()
-                .FirstOrDefault(grid => grid.Name == "RowRoot" && ReferenceEquals(grid.DataContext, row)) is { } grid)
+                .FirstOrDefault(grid => grid.Name == "RowRoot" && grid.IsEffectivelyVisible && ReferenceEquals(grid.DataContext, row)) is { } grid)
             {
                 return grid;
             }

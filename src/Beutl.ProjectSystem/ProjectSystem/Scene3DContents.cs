@@ -17,8 +17,8 @@ internal sealed class Scene3DContent
         Element element,
         Scene3D scene,
         bool isHidden,
-        IReadOnlyList<Scene3DContentItem> lights,
-        IReadOnlyList<Scene3DContentItem> objects)
+        List<Scene3DContentItem> lights,
+        List<Scene3DContentItem> objects)
     {
         Element = element;
         Scene = scene;
@@ -30,8 +30,8 @@ internal sealed class Scene3DContent
     public Element Element { get; }
     public Scene3D Scene { get; }
     public bool IsHidden { get; }
-    public IReadOnlyList<Scene3DContentItem> Lights { get; }
-    public IReadOnlyList<Scene3DContentItem> Objects { get; }
+    public List<Scene3DContentItem> Lights { get; }
+    public List<Scene3DContentItem> Objects { get; }
 }
 
 // Resolves the contents of the 3D scenes at a scene time from the timeline elements, following the flow the
@@ -67,7 +67,21 @@ internal static class Scene3DContents
             ProcessElement(element, context, remaining, flow, results);
         }
 
+        DropItemsTakenByEnabledScenes(results);
         return results;
+    }
+
+    // A disabled scene takes nothing from the flow, so an item it lists may also reach an enabled scene.
+    private static void DropItemsTakenByEnabledScenes(List<Scene3DContent> contents)
+    {
+        if (!contents.Exists(content => content.IsHidden)) return;
+
+        var listed = new HashSet<EngineObject>(ReferenceEqualityComparer.Instance);
+        foreach (Scene3DContent content in contents.OrderBy(content => content.IsHidden))
+        {
+            content.Lights.RemoveAll(item => !listed.Add(item.Object));
+            content.Objects.RemoveAll(item => !listed.Add(item.Object));
+        }
     }
 
     private static bool IsSortedByLayer(IReadOnlyList<Element> elements, SceneElementIndex index)
@@ -149,24 +163,16 @@ internal static class Scene3DContents
     {
         var lights = new List<Scene3DContentItem>();
         var objects = new List<Scene3DContentItem>();
-        for (int i = 0; i < flow.Count;)
+        foreach (FlowItem item in flow)
         {
-            FlowItem item = flow[i];
             if (item.Kind == FlowInputKind.Light3D)
-            {
-                lights.Add(new Scene3DContentItem(item.Element, item.Object, item.Hidden || !item.Object.IsEnabled.Value));
-                flow.RemoveAt(i);
-            }
+                lights.Add(new Scene3DContentItem(item.Element, item.Object, item.Hidden));
             else if (item.Kind == FlowInputKind.Object3D)
-            {
-                objects.Add(new Scene3DContentItem(item.Element, item.Object, item.Hidden || !item.Object.IsEnabled.Value));
-                flow.RemoveAt(i);
-            }
-            else
-            {
-                i++;
-            }
+                objects.Add(new Scene3DContentItem(item.Element, item.Object, item.Hidden));
         }
+
+        if (!isHidden)
+            flow.RemoveAll(item => item.Kind is FlowInputKind.Light3D or FlowInputKind.Object3D);
 
         foreach (Light3D light in scene3D.Lights)
             lights.Add(new Scene3DContentItem(null, light, !light.IsEnabled.Value));

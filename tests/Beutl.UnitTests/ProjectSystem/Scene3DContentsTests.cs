@@ -246,6 +246,48 @@ public class Scene3DContentsTests
         Assert.That(resource.Lights.Where(item => item.IsEnabled), Is.Empty);
     }
 
+    [Test]
+    public void DisabledSceneLeavesItsInputsToAnEnabledOne()
+    {
+        var scene = new Scene();
+        var disabled = new Scene3D { IsEnabled = { Value = false } };
+        var nested = new Sphere3D();
+        disabled.Objects.Add(nested);
+        var enabled = new Scene3D();
+        AddElement(scene, layer: 0, new PortalObject { Count = { Value = 1 } }, disabled, enabled);
+        var cube = new Cube3D();
+        AddElement(scene, layer: 1, cube);
+
+        using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);
+        Scene3D.Resource resource = compositor.EvaluateGraphics(MediaTime.Zero).Objects.OfType<Scene3D.Resource>().Single();
+        IReadOnlyList<Scene3DContent> contents = Scene3DContents.Resolve(scene, MediaTime.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(resource.GetOriginal(), Is.SameAs(enabled));
+            Assert.That(Originals(resource.Objects), Is.EqualTo(new EngineObject[] { cube }));
+            Assert.That(contents.Select(content => content.Scene), Is.EqualTo(new[] { disabled, enabled }));
+            Assert.That(contents[0].Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[] { nested }));
+            Assert.That(contents[1].Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[] { cube }));
+        });
+    }
+
+    [Test]
+    public void DisabledSceneAloneKeepsItsInputs()
+    {
+        var scene = new Scene();
+        var scene3D = new Scene3D { IsEnabled = { Value = false } };
+        AddReceiver(scene, layer: 0, scene3D, portalCount: 1);
+        var cube = new Cube3D();
+        AddElement(scene, layer: 1, cube);
+
+        Scene3DContent content = Scene3DContents.Resolve(scene, MediaTime.Zero).Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(content.IsHidden, Is.True);
+            Assert.That(content.Objects.Select(item => item.Object), Is.EqualTo(new EngineObject[] { cube }));
+        });
+    }
+
     private static Scene3DContent AssertMatchesComposer(Scene scene, MediaTime time)
     {
         using var compositor = new SceneCompositor(scene, SceneRenderServices.Empty);

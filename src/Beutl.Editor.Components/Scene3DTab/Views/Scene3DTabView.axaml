@@ -165,7 +165,8 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:Scene3DItemViewModel">
-                    <Grid Height="{DynamicResource LayerHeight}"
+                    <Grid x:Name="RowRoot"
+                          Height="{DynamicResource LayerHeight}"
                           ColumnDefinitions="Auto,*,Auto,Auto"
                           ColumnSpacing="0"
                           Classes="scene3d-row"

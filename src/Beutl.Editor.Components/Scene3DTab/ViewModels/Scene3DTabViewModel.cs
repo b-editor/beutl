@@ -224,7 +224,7 @@ internal sealed class Scene3DTabViewModel : IToolContext
                         item.Element ?? item.Object.FindHierarchicalParent<Element>() ?? content.Element,
                         parentListOwner, false, item.IsHidden || !item.Object.IsEnabled.Value, root, content.Scene);
                     children.Add(row);
-                    UpdateObjectChildren(row, item.Object, content.Element, content.Scene, isModelPart: false);
+                    UpdateObjectChildren(row, item.Object, item.Element ?? content.Element, content.Scene, isModelPart: false);
                 }
 
                 Synchronize(root.Children, children);
@@ -257,7 +257,7 @@ internal sealed class Scene3DTabViewModel : IToolContext
     private void UpdateObjectChildren(
         Scene3DItemViewModel parent,
         EngineObject obj,
-        Element rootElement,
+        Element ownerElement,
         Scene3D scene3D,
         bool isModelPart)
     {
@@ -277,11 +277,11 @@ internal sealed class Scene3DTabViewModel : IToolContext
         {
             Scene3DItemViewModel row = GetRow(child);
             bool childIsModelPart = isModelPart || group is Model3D;
-            UpdateRow(row, child, Scene3DItemKind.Object, null, rootElement,
-                child.FindHierarchicalParent<Element>() ?? rootElement, group.Children, childIsModelPart,
+            UpdateRow(row, child, Scene3DItemKind.Object, null, ownerElement,
+                child.FindHierarchicalParent<Element>() ?? ownerElement, group.Children, childIsModelPart,
                 !child.IsEnabled.Value, parent, scene3D);
             children.Add(row);
-            UpdateObjectChildren(row, child, rootElement, scene3D, childIsModelPart);
+            UpdateObjectChildren(row, child, ownerElement, scene3D, childIsModelPart);
         }
 
         Synchronize(parent.Children, children);
