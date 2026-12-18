@@ -232,6 +232,8 @@ internal sealed class RemoteFiles : IDisposable
             string sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
             if (!string.Equals(sha256, parameters.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file's SHA-256 does not match.");
+            cancellationToken.ThrowIfCancellationRequested();
+            RequireApproved(expectedUser);
             string? path = SaveReceived(transfer, bytes);
             return new RemoteFileReceived(transfer.Id, transfer.Id, transfer.Name, transfer.MediaType, transfer.Size,
                 sha256, path);
