@@ -65,6 +65,7 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         InstallSubagents = new ReactivePropertySlim<bool>(_config.InstallSubagents.Value).DisposeWith(_disposables);
         InstallMcp = new ReactivePropertySlim<bool>(_config.InstallMcp.Value).DisposeWith(_disposables);
         FollowLiveMcpEdits = new ReactivePropertySlim<bool>(_config.FollowLiveMcpEdits.Value).DisposeWith(_disposables);
+        EnableFilmCraftSkill = new ReactivePropertySlim<bool>(_config.EnableFilmCraftSkill.Value).DisposeWith(_disposables);
         IsScopeSelectable = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         IsProjectFolderVisible = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         CanInstallSubagents = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
@@ -123,6 +124,9 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
     public ReactivePropertySlim<bool> InstallMcp { get; }
 
     public ReactivePropertySlim<bool> FollowLiveMcpEdits { get; }
+
+    // Offers the film-craft skill in the Agent tab, and has an install write it and name it to the MCP server.
+    public ReactivePropertySlim<bool> EnableFilmCraftSkill { get; }
 
     public ReactivePropertySlim<bool> IsScopeSelectable { get; }
 
@@ -245,11 +249,25 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
             AgentToolkitMcpServerCommand.ParseArguments(McpArguments.Value),
             McpServerEnvironment());
 
+    // The optional skills the settings turn on (AgentToolkitOptionalGroups): an install writes them with the other
+    // skills and names them to the MCP server.
+    private IReadOnlySet<string> OptionalSkillGroups() => AgentToolkitOptionalGroups.FromConfig(_config);
+
     // The server discovers the editors of this profile through BEUTL_HOME and authenticates to
     // them itself, so the agent config never holds a process-specific URL or the bearer token.
     // Absolute, because the agent host starts the server from a working directory of its own.
-    private static Dictionary<string, string> McpServerEnvironment()
-        => new() { [BeutlEnvironment.HomeVariable] = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath()) };
+    // The server reads no settings, so the entry also names the optional skills it is to serve.
+    private Dictionary<string, string> McpServerEnvironment()
+    {
+        var environment = new Dictionary<string, string>
+        {
+            [BeutlEnvironment.HomeVariable] = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath())
+        };
+        IReadOnlySet<string> optionalSkills = OptionalSkillGroups();
+        if (optionalSkills.Count > 0)
+            environment[AgentToolkitOptionalGroups.EnvironmentVariable] = AgentToolkitOptionalGroups.Format(optionalSkills);
+        return environment;
+    }
 
     private void SubscribeRecompute()
     {
@@ -316,6 +334,12 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         InstallSubagents.Skip(1).Subscribe(v => _config.InstallSubagents.Value = v).DisposeWith(_disposables);
         InstallMcp.Skip(1).Subscribe(v => _config.InstallMcp.Value = v).DisposeWith(_disposables);
         FollowLiveMcpEdits.Skip(1).Subscribe(v => _config.FollowLiveMcpEdits.Value = v).DisposeWith(_disposables);
+        // Written through before the targets are recomputed: the MCP command the page shows names the optional skills.
+        EnableFilmCraftSkill.Skip(1).Subscribe(v =>
+        {
+            _config.EnableFilmCraftSkill.Value = v;
+            RecomputeTargets();
+        }).DisposeWith(_disposables);
         McpCommand.Skip(1).Subscribe(v => _config.StdioCommand.Value = v).DisposeWith(_disposables);
         McpArguments.Skip(1).Subscribe(v => _config.StdioArguments.Value = v).DisposeWith(_disposables);
     }
@@ -351,11 +375,16 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
             bool installMcp = InstallMcp.Value && canWriteMcp && commandAvailable;
 
             IReadOnlyList<AgentToolkitAsset> assets = BundledAgentToolkitAssets.Load();
+            IReadOnlySet<string> optionalGroups = OptionalSkillGroups();
             // The recorded hashes tell an untouched earlier install from a file the user edited.
             AgentToolkitInstallManifest? previous =
                 AgentToolkitInstallManifestStore.Load(AgentToolkitInstallManifestStore.GetDefaultPath());
             AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(
-                BuildInstallOptions(targets, installSubagents, installMcp) with { PreviousFiles = previous?.Files ?? [] },
+                BuildInstallOptions(targets, installSubagents, installMcp) with
+                {
+                    PreviousFiles = previous?.Files ?? [],
+                    OptionalGroups = optionalGroups,
+                },
                 assets);
 
             foreach (string file in result.InstalledFiles)
@@ -382,7 +411,7 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
                     ? new InstalledMcpTarget(cliTarget, IsConfigFile: false, AgentToolkitInstallManifest.CurrentMcpLayout)
                     : null;
             (IReadOnlyList<string> removed, AgentToolkitInstallManifest manifest) =
-                UpdateInstallManifest(targets, result, assets, installSubagents, mcpTarget);
+                UpdateInstallManifest(targets, result, assets, optionalGroups, installSubagents, mcpTarget);
             foreach (string file in removed)
             {
                 InstalledFiles.Add("removed: " + file);
@@ -490,6 +519,7 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         ResolvedTargets targets,
         AgentToolkitInstallResult result,
         IReadOnlyList<AgentToolkitAsset> assets,
+        IReadOnlySet<string> optionalGroups,
         bool installedSubagents,
         InstalledMcpTarget? installedMcp)
     {
@@ -539,11 +569,13 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         int mcpLayout = mcpSettled && mcpTargets.All(target => target.Layout >= AgentToolkitInstallManifest.CurrentMcpLayout)
             ? AgentToolkitInstallManifest.CurrentMcpLayout
             : previous?.McpLayout ?? 0;
+        // The hash covers the optional groups this install took, so that a change to one it left out asks for no reinstall.
         var manifest = new AgentToolkitInstallManifest(
-            AgentToolkitInstallManifestStore.ComputeAssetsHash(assets),
+            AgentToolkitInstallManifestStore.ComputeAssetsHash(assets.Offered(optionalGroups)),
             [.. result.AssetFileRecords, .. carriedOver],
             mcpLayout,
-            mcpTargets);
+            mcpTargets,
+            [.. optionalGroups.Order(StringComparer.Ordinal)]);
         AgentToolkitInstallManifestStore.Save(manifestPath, manifest);
         return (removed, manifest);
     }

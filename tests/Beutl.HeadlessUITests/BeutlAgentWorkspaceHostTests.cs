@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.Agents;
+using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Configuration;
@@ -116,6 +117,71 @@ public sealed class BeutlAgentWorkspaceHostTests
         await HeadlessTestHelpers.WaitUntilAsync(() => left.Providers.All(p => p.Descriptor.Id != "local-acp")
             && right.SelectedProvider is { IsAvailable: false, Descriptor.Id: "local-acp" });
         Assert.That(right.SelectedThread!.ProviderId, Is.EqualTo("local-acp"));
+    }
+
+    // Off by default. While the setting is on, the tab offers and resolves the film-craft skill and tells the MCP server it
+    // starts to serve the skill's references; a change applies to the next suggestion and the next turn.
+    [AvaloniaTest]
+    public async Task OffersAndServesTheFilmCraftSkillOnlyWhileItsSettingIsOn()
+    {
+        var (project, _, editor) = await TestShell.OpenNewSceneAsync("Film Craft", 720, 480, 24,
+            duration: MediaTime.FromSeconds(6));
+        string home = BeutlHomeIsolation.CurrentHome!;
+        var config = new AiAgentConfig
+        {
+            StdioCommand = { Value = "custom-mcp" },
+            CodexExecutablePath = { Value = Environment.ProcessPath! },
+        };
+        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
+            UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "film-craft-token",
+            registryDirectory: Path.Combine(home, "film-craft-endpoint"));
+        var bridge = new AgentTabTestBridge();
+        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
+        var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
+        AgentProviderDescriptor provider = workspace.GetProviders().Single(provider => provider.Id == "codex");
+        string projectPath = project.Uri!.LocalPath;
+        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Film craft", workspace.DefaultPermissionMode);
+        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        AgentTurnRequest? sent = null;
+        bridge.Script = (request, _) =>
+        {
+            sent = request;
+            return Task.CompletedTask;
+        };
+
+        async Task<(IReadOnlyList<AgentSkillInstruction> Skills, IReadOnlyDictionary<string, string> Environment)> SendAsync()
+        {
+            await workspace.RunTurnAsync(editor, projectPath, provider,
+                new AgentTurnRequest(thread.Id, Guid.NewGuid(),
+                    "$beutl-agent-film-craft $beutl-agent-timeline-from-shotlist Make a launch film"),
+                callbacks, CancellationToken.None);
+            var server = (StdioMcpServerSpec)bridge.OpenedSession!.McpServers.Single();
+            return (sent!.BundledSkills!, server.Env!);
+        }
+
+        string[] offeredByDefault = [.. workspace.BundledSkills.Select(skill => skill.Name)];
+        var byDefault = await SendAsync();
+        config.EnableFilmCraftSkill.Value = true;
+        AgentComposerSuggestion? offered = workspace.BundledSkills.SingleOrDefault(skill => skill.Name == "beutl-agent-film-craft");
+        var turnedOn = await SendAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(offeredByDefault, Does.Contain("beutl-agent-timeline-from-shotlist").And.Not.Contain("beutl-agent-film-craft"));
+            Assert.That(byDefault.Skills.Select(skill => skill.Name), Is.EqualTo(new[] { "beutl-agent-timeline-from-shotlist" }));
+            Assert.That(byDefault.Environment.ContainsKey(AgentToolkitOptionalGroups.EnvironmentVariable), Is.False);
+
+            Assert.That(offered?.Kind, Is.EqualTo(AgentComposerSuggestionKind.Skill));
+            Assert.That(offered?.Description, Does.Contain("HyperFrames"));
+            Assert.That(turnedOn.Skills.Select(skill => skill.Name),
+                Is.EquivalentTo(new[] { "beutl-agent-film-craft", "beutl-agent-timeline-from-shotlist" }));
+            // The instructions name the references, which the server the tab starts serves as skill:// resources.
+            Assert.That(turnedOn.Skills.Single(skill => skill.Name == "beutl-agent-film-craft").Instructions,
+                Does.Contain("references/story.md").And.Contain("skill://beutl/beutl-agent-film-craft/"));
+            Assert.That(turnedOn.Environment[AgentToolkitOptionalGroups.EnvironmentVariable],
+                Is.EqualTo(AgentToolkitOptionalGroups.FilmCraft));
+        });
     }
 
     [AvaloniaTest]

@@ -54,8 +54,30 @@ public sealed class McpSkillTests
     public async Task Stdio_server_lists_and_serves_the_bundled_skills()
     {
         await using var server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
-        var client = server.Client;
-        var bundled = BundledAgentToolkitAssets.Load()
+
+        // By default an optional skill is neither served nor recommended.
+        string[] served = await AssertServesAsync(
+            server.Client, BundledAgentToolkitAssets.Load().Offered(AgentToolkitOptionalGroups.None));
+        Assert.That(served, Does.Not.Contain("beutl-agent-film-craft"));
+    }
+
+    [Test]
+    public async Task Stdio_server_serves_and_recommends_an_optional_skill_its_launcher_turns_on()
+    {
+        await using var server = await InProcessAgentToolkitServer.StartAsync(
+            TestWorkspace.CreateDirectory(),
+            optionalSkillGroups: AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft));
+
+        // Its references too, with the text the skill names them by; LICENSE has no extension and is served as text.
+        string[] served = await AssertServesAsync(server.Client, BundledAgentToolkitAssets.Load());
+        Assert.That(served, Does.Contain("beutl-agent-film-craft"));
+    }
+
+    // Asserts that the server lists and serves exactly the skills of the expected assets, every file of each, and that
+    // get_started recommends the same skills. Returns the names of the skills served.
+    private static async Task<string[]> AssertServesAsync(McpClient client, IEnumerable<AgentToolkitAsset> expected)
+    {
+        var bundled = expected
             .Where(asset => asset.Kind == AgentToolkitAssetKind.Skill)
             .ToLookup(asset => asset.RelativePath.Split('/', 2)[0], StringComparer.Ordinal);
 
@@ -66,10 +88,11 @@ public sealed class McpSkillTests
         var skills = await client.ListSkillsAsync();
         var resources = await client.ListResourcesAsync();
         Assert.That(skills.Select(skill => skill.Name), Is.EquivalentTo(bundled.Select(group => group.Key)));
-        Assert.That(resources.Select(resource => resource.Uri),
-            Is.SupersetOf(bundled.SelectMany(group => group).Select(asset => $"skill://beutl/{asset.RelativePath}")));
+        Assert.That(resources.Select(resource => resource.Uri).Where(uri => uri.StartsWith("skill://", StringComparison.Ordinal)),
+            Is.EquivalentTo(bundled.SelectMany(group => group).Select(asset => $"skill://beutl/{asset.RelativePath}")));
 
         var guide = ToolResultReader.Read<GettingStartedResponse>(await client.CallToolAsync("get_started")).Value!;
+        Assert.That(guide.RecommendedSkills.Select(skill => skill.Name), Is.EquivalentTo(skills.Select(skill => skill.Name)));
         foreach (var listed in skills)
         {
             string name = listed.Name!;
@@ -90,5 +113,7 @@ public sealed class McpSkillTests
             }
         }
 #pragma warning restore MCPEXP005
+
+        return [.. skills.Select(skill => skill.Name!)];
     }
 }

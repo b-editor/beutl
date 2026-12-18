@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Installation;
 
 namespace Beutl.AgentToolkit.Tests.Installation;
@@ -25,6 +26,18 @@ public sealed class AgentToolkitInstallerTests
         }
     }
 
+    // The film-craft skill: a Beutl SKILL.md and HyperFrames' references, copied unchanged.
+    private static readonly string[] s_filmCraftFiles =
+    [
+        "beutl-agent-film-craft/SKILL.md",
+        "beutl-agent-film-craft/references/LICENSE", "beutl-agent-film-craft/references/SOURCE.md",
+        "beutl-agent-film-craft/references/story.md", "beutl-agent-film-craft/references/spec.md",
+        "beutl-agent-film-craft/references/look.md", "beutl-agent-film-craft/references/motion.md",
+        "beutl-agent-film-craft/references/film.md", "beutl-agent-film-craft/references/sound.md",
+        "beutl-agent-film-craft/references/review.md", "beutl-agent-film-craft/references/storyboard.md",
+        "beutl-agent-film-craft/references/types/launch.md", "beutl-agent-film-craft/references/types/vertical.md",
+    ];
+
     [Test]
     public void BundledAssets_LoadsEditingSkillsAndSubagents()
     {
@@ -39,11 +52,58 @@ public sealed class AgentToolkitInstallerTests
                     "beutl-agent-sound-design/SKILL.md",
                     "beutl-agent-source-grounding/SKILL.md", "beutl-agent-source-grounding/agents/openai.yaml",
                     "media-asset-sourcing/SKILL.md", "media-asset-sourcing/references/sources.md"
-                }));
+                }.Concat(s_filmCraftFiles)));
             Assert.That(assets.Where(asset => asset.Kind == AgentToolkitAssetKind.Subagent).Select(asset => asset.RelativePath),
                 Is.EquivalentTo(new[] { "beutl-agent-timeline-builder.md", "beutl-agent-look-applier.md" }));
             Assert.That(assets.All(asset => !string.IsNullOrWhiteSpace(asset.Content)), Is.True);
         });
+    }
+
+    // Only the film-craft skill is optional; every other asset is offered whatever the settings.
+    [Test]
+    public void BundledAssets_MarkTheFilmCraftSkillAsItsOwnOptionalGroup()
+    {
+        IReadOnlyList<AgentToolkitAsset> assets = BundledAgentToolkitAssets.Load();
+        Assert.Multiple(() =>
+        {
+            Assert.That(assets.Where(asset => asset.OptionalGroup is not null).Select(asset => asset.RelativePath),
+                Is.EquivalentTo(s_filmCraftFiles));
+            Assert.That(assets.Where(asset => asset.OptionalGroup is not null).Select(asset => asset.OptionalGroup).Distinct(),
+                Is.EqualTo(new[] { AgentToolkitOptionalGroups.FilmCraft }));
+            Assert.That(assets.Offered(AgentToolkitOptionalGroups.None).Select(asset => asset.RelativePath),
+                Is.EquivalentTo(assets.Select(asset => asset.RelativePath).Except(s_filmCraftFiles)));
+            Assert.That(assets.Offered(AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft)), Is.EqualTo(assets));
+        });
+    }
+
+    // Every file under Installation/Assets is bundled with its text as it is on disk, so a file a sync adds to the
+    // film-craft references cannot be left out of the csproj or of BundledAgentToolkitAssets.
+    [Test]
+    public void BundledAssets_AreEveryFileOfTheAssetsFolderAsItIsOnDisk()
+    {
+        string assetsDirectory = Path.Combine(
+            FindRepositoryRoot(), "src", "Beutl.AgentToolkit", "Installation", "Assets");
+        Dictionary<string, string> onDisk = Directory
+            .EnumerateFiles(assetsDirectory, "*", SearchOption.AllDirectories)
+            .ToDictionary(
+                path => Path.GetRelativePath(assetsDirectory, path).Replace(Path.DirectorySeparatorChar, '/'),
+                path => File.ReadAllText(path));
+        Dictionary<string, string> bundled = BundledAgentToolkitAssets.Load().ToDictionary(
+            asset => (asset.Kind == AgentToolkitAssetKind.Skill ? "skills/" : "agents/") + asset.RelativePath,
+            asset => asset.Content);
+
+        Assert.That(bundled, Is.EquivalentTo(onDisk));
+    }
+
+    private static string FindRepositoryRoot([CallerFilePath] string source = "")
+    {
+        for (DirectoryInfo? directory = new FileInfo(source).Directory; directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Beutl.slnx")))
+                return directory.FullName;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate the Beutl repository root.");
     }
 
     [Test]
@@ -77,6 +137,81 @@ public sealed class AgentToolkitInstallerTests
             Assert.That(File.ReadAllText(metadataPath), Does.Contain("Beutl Agent Source Grounding"));
             Assert.That(File.Exists(sourcesReferencePath), Is.True);
             Assert.That(File.ReadAllText(sourcesReferencePath), Does.Contain("yt-dlp"));
+        });
+    }
+
+    [Test]
+    public async Task InstallAsync_LeavesOptionalSkillsOutByDefault()
+    {
+        AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(
+            new AgentToolkitInstallOptions
+            {
+                AgentRoot = _tempRoot,
+                InstallSubagents = false,
+                InstallMcp = false,
+            },
+            BundledAgentToolkitAssets.Load());
+
+        string skills = Path.Combine(_tempRoot, "skills");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Directory.Exists(Path.Combine(skills, "beutl-agent-film-craft")), Is.False);
+            Assert.That(File.Exists(Path.Combine(skills, "beutl-agent-timeline-from-shotlist", "SKILL.md")), Is.True);
+            Assert.That(result.InstalledFiles, Has.None.Contains("beutl-agent-film-craft"));
+            Assert.That(result.AssetFileRecords.Select(record => record.Path), Has.None.Contains("beutl-agent-film-craft"));
+        });
+    }
+
+    [Test]
+    public async Task InstallAsync_WritesAnOptionalSkillWhileItsGroupIsOn()
+    {
+        IReadOnlyList<AgentToolkitAsset> assets = BundledAgentToolkitAssets.Load();
+        AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(
+            new AgentToolkitInstallOptions
+            {
+                AgentRoot = _tempRoot,
+                InstallSubagents = false,
+                InstallMcp = false,
+                OptionalGroups = AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft),
+            },
+            assets);
+
+        string skills = Path.Combine(_tempRoot, "skills");
+        Assert.Multiple(() =>
+        {
+            foreach (string relativePath in s_filmCraftFiles)
+            {
+                string path = Path.Combine(skills, relativePath.Replace('/', Path.DirectorySeparatorChar));
+                // The references are written as they are bundled, so they stay HyperFrames' text.
+                Assert.That(File.ReadAllBytes(path),
+                    Is.EqualTo(System.Text.Encoding.UTF8.GetBytes(assets.Single(asset => asset.RelativePath == relativePath).Content)),
+                    relativePath);
+                Assert.That(result.AssetFileRecords.Select(record => record.Path), Does.Contain(path));
+            }
+
+            Assert.That(File.Exists(Path.Combine(skills, "beutl-agent-timeline-from-shotlist", "SKILL.md")), Is.True);
+        });
+    }
+
+    // Skills off writes no skill, an optional one included.
+    [Test]
+    public async Task InstallAsync_WritesNoOptionalSkillWhenSkillsAreOff()
+    {
+        AgentToolkitInstallResult result = await AgentToolkitInstaller.InstallAsync(
+            new AgentToolkitInstallOptions
+            {
+                AgentRoot = _tempRoot,
+                InstallSkills = false,
+                InstallSubagents = false,
+                InstallMcp = false,
+                OptionalGroups = AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft),
+            },
+            BundledAgentToolkitAssets.Load());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.AssetFileRecords, Is.Empty);
+            Assert.That(Directory.Exists(Path.Combine(_tempRoot, "skills")), Is.False);
         });
     }
 

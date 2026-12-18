@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Sessions;
@@ -52,15 +53,23 @@ public sealed record ObjectTransformMatrix(
 [McpServerToolType]
 public sealed partial class QueryTools(
     AgentSessionManager sessions, SchemaGenerator schemaGenerator, FontManager fonts, DecoderRegistry? decoders = null,
-    IOpenProjectFonts? openProject = null, DestructiveGuard? destructiveGuard = null) : ToolBase
+    IOpenProjectFonts? openProject = null, DestructiveGuard? destructiveGuard = null,
+    AgentToolkitServedSkills? servedSkills = null) : ToolBase
 {
     private const string RawHttpNote = "Raw HTTP MCP responses are Server-Sent Events. Read the JSON from the data: line, then decode result.content[0].text as the tool JSON payload. When returnImageContent=true, subsequent content blocks may include image/png data for visual review. notifications/initialized may return no body.";
 
     private readonly SchemaGenerator _schemaGenerator = schemaGenerator;
     private readonly CompositionTemplateCatalog _compositionCatalog = new();
     private readonly DestructiveGuard _destructiveGuard = destructiveGuard ?? new DestructiveGuard();
+    private readonly IReadOnlySet<string> _optionalSkillGroups = servedSkills?.OptionalGroups ?? AgentToolkitOptionalGroups.None;
 
-    private static IReadOnlyList<RecommendedSkill> CreateRecommendedSkills()
+    // The optional skills (AgentToolkitOptionalGroups), each recommended only while the server serves its group.
+    private static readonly (string Group, RecommendedSkill Skill)[] s_optionalSkills =
+    [
+        (AgentToolkitOptionalGroups.FilmCraft, RecommendSkill("beutl-agent-film-craft", "Planning and directing an original video from a brief—story, look, motion, sound, and review—with HyperFrames' film-craft references carried out in Beutl.", "Read before planning an original film; read each file it names under references/ at the same URI with that path in place of SKILL.md."))
+    ];
+
+    private IReadOnlyList<RecommendedSkill> CreateRecommendedSkills()
         =>
         [
             RecommendSkill("beutl-agent-timeline-from-shotlist", "Making a video from a brief, even a one-line request such as a teaser, trailer, promo, or title sequence, or editing timeline structure, timing, transforms, groups, and keyframes.", "Read before the first edit for the editing API contract."),
@@ -68,7 +77,8 @@ public sealed partial class QueryTools(
             RecommendSkill("beutl-agent-reanimate", "Rebuilding or closely following a reference video in Beutl—\"make it like this video\", remaking a clip as an editable project, or matching a reference's cuts, layout, or motion.", "Read when rebuilding a reference video or matching its shots, layout, and motion."),
             RecommendSkill("beutl-agent-sound-design", "Layering and mixing voice, effects, and music—sidechain ducking, placing hits and whooshes, fades, EQ, and measuring the mix.", "Read when mixing sound or placing effects on the picture."),
             RecommendSkill("beutl-agent-source-grounding", "Checking coordinates, units, bounds, and runtime behavior.", "Source inspection is optional."),
-            RecommendSkill("media-asset-sourcing", "Finding, checking, downloading, and crediting sound effects, music, images, video, icons, fonts, and 3D assets from free sources, YouTube, and other sites.", "Read before searching for material the user has not supplied.")
+            RecommendSkill("media-asset-sourcing", "Finding, checking, downloading, and crediting sound effects, music, images, video, icons, fonts, and 3D assets from free sources, YouTube, and other sites.", "Read before searching for material the user has not supplied."),
+            .. s_optionalSkills.Where(optional => _optionalSkillGroups.Contains(optional.Group)).Select(optional => optional.Skill)
         ];
 
     private static RecommendedSkill RecommendSkill(string name, string whenToUse, string guidance)

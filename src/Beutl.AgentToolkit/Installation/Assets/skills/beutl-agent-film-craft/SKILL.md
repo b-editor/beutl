@@ -13,6 +13,7 @@ The references were written for HyperFrames, which builds films from HTML, CSS, 
 
 - Never run `npx hyperframes` commands, write HTML or GSAP, or install HyperFrames. Use the Beutl equivalent in the table below; when there is none, skip that step.
 - Paths such as `../story.md` or `format.md` point at HyperFrames files. Only the files in `references/` are here; ignore links to the rest.
+- When this skill came from the Beutl MCP server or the Agent tab rather than a skills folder, read each reference with `resources/read` at `skill://beutl/beutl-agent-film-craft/` followed by its path, such as `skill://beutl/beutl-agent-film-craft/references/story.md`.
 - Where a reference expects the person to answer, follow the brief instead: when the brief says to work without stops, take your own recommendation and keep going.
 - Let the subject decide the ground. `spec.md` bans a dark void as an unearned default, not darkness itself: when the subject lives in the dark (a night sky, sleep, a cinema, a nightclub), keep a dark ground through the whole film and give it light, texture, and one accent, rather than switching scenes to bright fields only to avoid it.
 

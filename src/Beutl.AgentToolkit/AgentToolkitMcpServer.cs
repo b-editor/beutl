@@ -70,7 +70,9 @@ public static class AgentToolkitMcpServer
         return services;
     }
 
-    public static IMcpServerBuilder WithAgentToolkitTools(this IMcpServerBuilder builder)
+    // optionalSkillGroups are the optional skills to serve too (AgentToolkitOptionalGroups); none when null.
+    public static IMcpServerBuilder WithAgentToolkitTools(
+        this IMcpServerBuilder builder, IReadOnlySet<string>? optionalSkillGroups = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
         return builder
@@ -82,16 +84,22 @@ public static class AgentToolkitMcpServer
             })
             .WithTools<LiveInstanceTools>(ToolResultExtensions.ToolSerializerOptions)
             .WithSharedAgentToolkitTools()
-            .WithAgentToolkitSkills();
+            .WithAgentToolkitSkills(optionalSkillGroups);
     }
 
-    public static IMcpServerBuilder WithAgentToolkitSkills(this IMcpServerBuilder builder)
+    // Serves the bundled skills as skill:// resources: those outside an optional group, and those of optionalGroups
+    // (AgentToolkitOptionalGroups); none of the optional ones when null. get_started recommends the same skills.
+    public static IMcpServerBuilder WithAgentToolkitSkills(
+        this IMcpServerBuilder builder, IReadOnlySet<string>? optionalGroups = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        optionalGroups ??= AgentToolkitOptionalGroups.None;
+        builder.Services.AddSingleton(new AgentToolkitServedSkills(optionalGroups));
 
 #pragma warning disable MCPEXP005 // The SDK marks its Skills extension experimental.
         var packages = BundledAgentToolkitAssets.Load()
             .Where(asset => asset.Kind == AgentToolkitAssetKind.Skill)
+            .Offered(optionalGroups)
             .GroupBy(asset => asset.RelativePath.Split('/', 2)[0], StringComparer.Ordinal)
             .Select(skill => McpServerSkillPackage.Create(
                 skill.Select(asset => McpServerSkillFile.FromText(
@@ -144,3 +152,7 @@ public static class AgentToolkitMcpServer
             .WithTools<RenderTools>(serializerOptions);
     }
 }
+
+// The optional skill groups a server serves (AgentToolkitMcpServer.WithAgentToolkitSkills), which get_started
+// recommends too.
+public sealed record AgentToolkitServedSkills(IReadOnlySet<string> OptionalGroups);

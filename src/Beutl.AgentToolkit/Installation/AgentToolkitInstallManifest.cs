@@ -20,12 +20,17 @@ public sealed record InstalledMcpTarget(string Location, bool IsConfigFile, int 
 /// bundle no longer ships. <paramref name="McpLayout"/> advances only once every
 /// target in <paramref name="McpTargets"/> is current; manifests from before targets
 /// were recorded have none, so their layout can only be tracked as a whole.
+/// <paramref name="OptionalGroups"/> are the optional groups the install took
+/// (<see cref="AgentToolkitOptionalGroups"/>), none in manifests from before them:
+/// <paramref name="AssetsHash"/> covers the assets outside a group and those of these,
+/// so a change to a group left out asks for no reinstall.
 /// </summary>
 public sealed record AgentToolkitInstallManifest(
     string AssetsHash,
     IReadOnlyList<InstalledFileRecord> Files,
     int McpLayout = 0,
-    IReadOnlyList<InstalledMcpTarget>? McpTargets = null)
+    IReadOnlyList<InstalledMcpTarget>? McpTargets = null,
+    IReadOnlyList<string>? OptionalGroups = null)
 {
     /// <summary>
     /// The MCP entries the current installer writes. Manifests from earlier versions carry no
@@ -77,7 +82,11 @@ public static class AgentToolkitInstallManifestStore
         IEnumerable<AgentToolkitAsset> bundledAssets)
     {
         return manifest is not null
-               && (!string.Equals(manifest.AssetsHash, ComputeAssetsHash(bundledAssets), StringComparison.Ordinal)
+               && (!string.Equals(
+                       manifest.AssetsHash,
+                       ComputeAssetsHash(bundledAssets.Offered(
+                           manifest.OptionalGroups?.ToHashSet(StringComparer.Ordinal) ?? AgentToolkitOptionalGroups.None)),
+                       StringComparison.Ordinal)
                    || IsMcpLayoutOutdated(manifest));
     }
 
@@ -155,7 +164,9 @@ public static class AgentToolkitInstallManifestStore
         IReadOnlySet<string> currentPaths)
     {
         var deleted = new List<string>();
-        foreach (InstalledFileRecord record in previousFiles)
+        // The deepest files go first, so that a folder loses its subfolders before its own files and is empty, and
+        // removed, when its last file goes: a skill's references/types/, then references/, then the skill's folder.
+        foreach (InstalledFileRecord record in previousFiles.OrderByDescending(record => Depth(record.Path)))
         {
             if (currentPaths.Contains(record.Path) || !File.Exists(record.Path))
             {
@@ -190,6 +201,9 @@ public static class AgentToolkitInstallManifestStore
 
         return deleted;
     }
+
+    private static int Depth(string path)
+        => path.Count(c => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar);
 
     public static StringComparer PathComparer
         => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;

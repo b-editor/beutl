@@ -107,6 +107,11 @@ public sealed partial class AiAgentConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> FollowLiveMcpEdits { get; } = Property.CreateValue(false);
 
+    // Offers beutl-agent-film-craft, film-direction guidance from HyperFrames (Apache-2.0), in the Agent tab and in the
+    // skills an install writes. Off by default, so agents get only the skills about using Beutl.
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IProperty<bool> EnableFilmCraftSkill { get; } = Property.CreateValue(false);
+
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);

@@ -21,7 +21,12 @@ public enum McpConfigFormat
 public sealed record AgentToolkitAsset(
     AgentToolkitAssetKind Kind,
     string RelativePath,
-    string Content);
+    string Content)
+{
+    // The optional group the asset belongs to (AgentToolkitOptionalGroups), or null for an asset that is always
+    // offered. A group's assets are bundled, but installed, served and listed only while a setting turns it on.
+    public string? OptionalGroup { get; init; }
+}
 
 public sealed record AgentToolkitInstallOptions
 {
@@ -34,6 +39,10 @@ public sealed record AgentToolkitInstallOptions
     public SubagentFileFormat SubagentFormat { get; init; } = SubagentFileFormat.Markdown;
 
     public bool InstallSkills { get; init; } = true;
+
+    // The optional groups whose assets are installed too (AgentToolkitOptionalGroups); none by default. Nothing of a
+    // group left out is written, so the settings page removes an earlier install's copy as a stale file.
+    public IReadOnlySet<string> OptionalGroups { get; init; } = AgentToolkitOptionalGroups.None;
 
     public bool InstallSubagents { get; init; } = true;
 

@@ -774,6 +774,12 @@
   <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
     <value>Al reinstalar solo se actualiza el agente seleccionado en Configuración &gt; Agentes de IA. Estos destinos aún conservan una entrada anterior; selecciona cada uno allí y reinstala: {0}</value>
   </data>
+  <data name="AiAgents_FilmCraftSkill" xml:space="preserve">
+    <value>Film direction skill</value>
+  </data>
+  <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
+    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install</value>
+  </data>
   <data name="AiAgents_Reinstall" xml:space="preserve">
     <value>Reinstalar</value>
     <comment />
