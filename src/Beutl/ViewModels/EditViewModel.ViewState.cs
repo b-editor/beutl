@@ -50,6 +50,8 @@ public partial class EditViewModel
                 ["subdivisions"] = _timelineOptionsProvider.Options.Value.BpmGrid.Subdivisions,
                 ["offset"] = _timelineOptionsProvider.Options.Value.BpmGrid.Offset.ToTimeSpan().ToString("c"),
                 ["is-enabled"] = _timelineOptionsProvider.Options.Value.BpmGrid.IsEnabled,
+                // The scene holds the grid now; the values above are a copy for older versions, never read back in.
+                ["in-scene"] = true,
             }
         };
 
@@ -87,9 +89,12 @@ public partial class EditViewModel
 
             parsed = true;
             TimelineOptions timelineOptions = ReadTimelineOptions(jsonObject, Player.GetFrameRate());
-            // Before scenes saved their beat grid, the view state held it: a scene whose file has none takes it from
-            // there, without an undo step. The view state keeps only whether the grid shows.
-            if (!Scene.HasSavedBeatGrid && jsonObject.ContainsKey("bpm-grid"))
+            // Before scenes saved their beat grid, the view state held it: a scene whose file has no grid of its own takes
+            // it from a view state an older version wrote, one without "in-scene", without an undo step. Later view states
+            // keep a copy for older versions only.
+            if (!Scene.HasSavedBeatGrid
+                && jsonObject["bpm-grid"] is JsonObject oldGrid
+                && !oldGrid.ContainsKey("in-scene"))
             {
                 using (HistoryManager.SuppressRecording())
                 {
@@ -197,9 +202,17 @@ public partial class EditViewModel
         Scene.Bpm.Value = grid.Bpm;
         Scene.BeatSubdivisions.Value = grid.Subdivisions;
         Scene.BeatOffset.Value = grid.Offset;
-        // The BPM flyout's edit session makes its own undo step when it closes.
+        // The BPM flyout's edit session makes its own undo step when it closes. Until then no commit drops the frames that
+        // read the grid, so each change drops them here.
         if (!HistoryManager.IsEditing)
+        {
             HistoryManager.Commit(CommandNames.ChangeBpmGrid);
+        }
+        else if (Scene.TimingAffectsRender && FrameCacheManager.Value is { IsDisposed: false } cache)
+        {
+            cache.DeleteAndUpdateBlocks([FrameCacheRanges.ToFrameRange(InputRange(), Player.GetFrameRate())]);
+            Player.QueuePreviewRender();
+        }
     }
 
     private static BpmGridOptions ReadBpmGrid(JsonObject bpmGridObj, Rational frameRate)

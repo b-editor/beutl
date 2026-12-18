@@ -138,6 +138,42 @@ public class EditViewStateRestoreTests
         }
     }
 
+    // A view state written since scenes hold the grid keeps a copy for older versions only. A scene saved back to the
+    // default grid, as an agent's file session can do, keeps it.
+    [AvaloniaTest]
+    public async Task A_view_state_written_since_scenes_hold_the_grid_is_not_read_back_in()
+    {
+        string workspace = TestShell.NewWorkspace("view-state-bpm-copy-" + Guid.NewGuid().ToString("N"));
+        var scene = (Scene)Beutl.Serialization.CoreSerializer.DeserializeFromJsonObject(
+            Beutl.Serialization.CoreSerializer.SerializeToJsonObject(new Scene(320, 180, "view-state"), new Beutl.Serialization.CoreSerializerOptions
+            {
+                Mode = Beutl.Serialization.CoreSerializationMode.EmbedReferencedObjects
+            }),
+            typeof(Scene));
+        scene.Uri = new Uri(Path.Combine(workspace, "main.scene"));
+        string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
+        File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true,"in-scene":true}}""");
+        var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
+        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices));
+        try
+        {
+            var options = (ITimelineOptionsProvider)editor.GetService(typeof(ITimelineOptionsProvider))!;
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(scene.Bpm.Value, Is.EqualTo(120));
+                Assert.That(scene.BeatSubdivisions.Value, Is.EqualTo(4));
+                Assert.That(scene.BeatOffset.Value, Is.EqualTo(MediaTime.Zero));
+                Assert.That(options.Options.Value.BpmGrid, Is.EqualTo(new BpmGridOptions(120, 4, MediaTime.Zero, true)));
+            });
+        }
+        finally
+        {
+            await editor.DisposeAsync();
+        }
+    }
+
     // The flyouts edit the timeline options; the grid they set belongs to the scene, as one undo step, and an edit of the
     // scene, such as an agent's, shows on the timeline.
     [AvaloniaTest]
