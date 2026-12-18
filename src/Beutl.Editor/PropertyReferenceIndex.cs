@@ -1,361 +1,154 @@
-﻿using System.Collections;
-using System.Text.RegularExpressions;
-using Beutl.Animation;
+﻿using System.Text.RegularExpressions;
 using Beutl.Editor.Operations;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
-using Beutl.Extensibility;
-using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor;
 
-// The objects a scene's expressions name, kept by element so an edit re-reads only the elements it touched rather
-// than the whole scene. It learns of edits from the scene's change operations, so it must see every one of them.
-// Use it on the thread that edits the scene.
+// Which objects the expressions of a scene read, kept by element so that a query after an edit walks only the elements
+// the edit changed rather than the whole scene. It learns of edits from the scene's change operations, so it must see
+// every one of them. Use it on the thread that edits the scene.
 internal sealed partial class PropertyReferenceIndex(Scene scene)
 {
-    [GeneratedRegex(
-        """(?<![0-9a-f])\{?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})\}?(?![0-9a-f])""",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex GuidPattern();
-
     private readonly Dictionary<Element, ExpressionRead[]> _elements = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<Guid, List<Reader>> _readers = [];
     private readonly EditedElements _stale = new(scene);
-    private readonly Dictionary<CoreObject, HashSet<Guid>> _reads = new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<object> _visited = new(ReferenceEqualityComparer.Instance);
+    private ILookup<Guid, ExpressionRead> _readers = Array.Empty<ExpressionRead>().ToLookup(read => read.Id);
 
     // Element walks so far, for tests.
     internal int ScannedElements { get; private set; }
 
     public void Invalidate(ChangeOperation operation) => _stale.Add(operation);
 
-    public IReadOnlySet<Element> GetAffectedElements(ICollection<ChangeOperation> operations)
+    // The elements that show something else after the operations because an expression in them reads what changed,
+    // directly or through the expressions of other objects.
+    public IReadOnlySet<Element> GetAffectedElements(IEnumerable<ChangeOperation> operations)
     {
         Refresh();
         var affected = new HashSet<Element>(ReferenceEqualityComparer.Instance);
-        if (_readers.Count == 0 || operations.Count == 0)
-            return affected;
+        if (_readers.Count == 0) return affected;
 
         var changed = new HashSet<Guid>();
         var pending = new Queue<Guid>();
-        bool unknown = false;
-
-        void AddChanged(Guid id)
-        {
-            if (changed.Add(id))
-                pending.Enqueue(id);
-        }
-
-        void AddChain(object? target)
-        {
-            if (target is ICoreObject coreObject)
-                AddChanged(coreObject.Id.Value);
-
-            if (target is not IHierarchical hierarchical || ReferenceEquals(hierarchical, scene))
-                return;
-
-            for (IHierarchical? current = hierarchical.HierarchicalParent;
-                 current != null && !ReferenceEquals(current, scene);
-                 current = current.HierarchicalParent)
-            {
-                if (current is ICoreObject parent)
-                    AddChanged(parent.Id.Value);
-            }
-        }
-
         foreach (ChangeOperation operation in operations)
         {
             (object? target, IEnumerable<object?> items) = ChangeOperationTargets.Find(operation);
             if (target is null)
             {
-                unknown = true;
+                // It can have changed anything.
+                foreach (ExpressionRead read in _readers.SelectMany(reads => reads)) affected.Add(read.Element);
+                return affected;
             }
-            else
+
+            AddWithParents(target);
+            // Key frames count from the start of their element.
+            if (target is Element) AddContents(target);
+            // An object that is replaced can be the one an expression names.
+            if (operation is IUpdatePropertyValueOperation update)
             {
-                AddChain(target);
+                AddContents(update.OldValue);
+                AddContents(update.NewValue);
             }
-
-            if (operation is not ICollectionChangeOperation)
-                continue;
-
-            foreach (object? item in items)
+            else if (operation is UpdateNodeMemberOperation member)
             {
-                if (item is null)
-                    continue;
-
-                if (item is ICoreObject itemObject)
-                    AddChanged(itemObject.Id.Value);
-
-                foreach (object obj in ChildObjects.Walk(item, static child => child is ProjectItem or Element))
-                {
-                    if (obj is ICoreObject contained)
-                        AddChanged(contained.Id.Value);
-                }
+                AddContents(member.OldValue);
+                AddContents(member.NewValue);
             }
+
+            foreach (object? item in items) AddContents(item);
         }
-
-        if (unknown)
-            return new HashSet<Element>(scene.Children, ReferenceEqualityComparer.Instance);
 
         while (pending.TryDequeue(out Guid id))
         {
-            if (!_readers.TryGetValue(id, out List<Reader>? readers))
-                continue;
-
-            foreach (Reader reader in readers)
+            foreach (ExpressionRead read in _readers[id])
             {
-                affected.Add(reader.Element);
-                AddChain(reader.Holder);
+                affected.Add(read.Element);
+                AddWithParents(read.Holder);
             }
         }
 
         return affected;
+
+        void Add(object? obj)
+        {
+            if (obj is ICoreObject { Id.Value: var id } && changed.Add(id)) pending.Enqueue(id);
+        }
+
+        // An expression can name an object for what it holds, such as a brush for its gradient stops.
+        void AddWithParents(object? obj)
+        {
+            for (object? current = obj; current != null && !ReferenceEquals(current, scene);
+                 current = (current as IHierarchical)?.HierarchicalParent)
+            {
+                Add(current);
+            }
+        }
+
+        void AddContents(object? root)
+        {
+            if (ChildObjects.Unwrap(root) is not { } value) return;
+            foreach (object obj in ChildObjects.Walk(value, static obj => obj is ProjectItem)) Add(obj);
+        }
     }
 
     private void Refresh()
     {
-        if (_stale.All)
+        bool changed = false;
+        foreach (Element element in scene.Children)
         {
-            foreach (Element element in scene.Children)
-                Rescan(element);
-        }
-        else
-        {
-            foreach (Element element in _stale.Elements)
-            {
-                if (ReferenceEquals(element.HierarchicalParent, scene))
-                    Rescan(element);
-            }
+            if (_elements.TryGetValue(element, out ExpressionRead[]? old) && !_stale.Contains(element)) continue;
 
-            if (_elements.Count < scene.Children.Count)
-            {
-                foreach (Element element in scene.Children)
-                {
-                    if (!_elements.ContainsKey(element))
-                        Rescan(element);
-                }
-            }
+            ExpressionRead[] reads = Scan(element);
+            _elements[element] = reads;
+            changed |= reads.Length > 0 || old is { Length: > 0 };
         }
 
         _stale.Clear();
 
+        // Every element of the scene has an entry now, so any extra one is an element that left it.
         if (_elements.Count > scene.Children.Count)
         {
             var children = new HashSet<Element>(scene.Children, ReferenceEqualityComparer.Instance);
             foreach (Element element in _elements.Keys.Where(element => !children.Contains(element)).ToArray())
-            {
-                RemoveReaders(element, _elements[element]);
                 _elements.Remove(element);
-            }
+            changed = true;
         }
+
+        if (changed) _readers = _elements.Values.SelectMany(reads => reads).ToLookup(read => read.Id);
     }
 
-    private void Rescan(Element element)
+    private ExpressionRead[] Scan(Element element)
     {
         ScannedElements++;
-        _visited.Clear();
-        _reads.Clear();
-        Walk(element, element, _reads, _visited);
-
-        var entries = new ExpressionRead[_reads.Count];
-        int index = 0;
-        foreach ((CoreObject holder, HashSet<Guid> ids) in _reads)
+        var reads = new HashSet<ExpressionRead>();
+        foreach (object obj in ChildObjects.Walk(element, static obj => obj is ProjectItem))
         {
-            entries[index++] = new ExpressionRead(holder, [.. ids]);
-        }
+            if (obj is not IExpressionProperty property) continue;
 
-        if (_elements.TryGetValue(element, out ExpressionRead[]? previous))
-            RemoveReaders(element, previous);
-
-        _elements[element] = entries;
-        foreach (ExpressionRead read in entries)
-        {
-            foreach (Guid id in read.Ids)
+            for (IExpression? expression = property.Expression; expression != null; expression = expression.Replaced)
             {
-                if (!_readers.TryGetValue(id, out List<Reader>? list))
-                    _readers[id] = list = [];
-                list.Add(new Reader(element, read.Holder));
+                foreach (Guid id in GetNamedObjects(expression))
+                    reads.Add(new ExpressionRead(element, property.GetOwnerObject() ?? element, id));
             }
         }
+
+        return [.. reads];
     }
 
-    private void RemoveReaders(Element element, IReadOnlyList<ExpressionRead> reads)
+    private static IEnumerable<Guid> GetNamedObjects(IExpression expression)
     {
-        foreach (ExpressionRead read in reads)
-        {
-            foreach (Guid id in read.Ids)
-            {
-                if (!_readers.TryGetValue(id, out List<Reader>? list))
-                    continue;
+        if (expression is IReferenceExpression reference) return [reference.ObjectId];
 
-                list.RemoveAll(reader => ReferenceEquals(reader.Element, element));
-                if (list.Count == 0)
-                    _readers.Remove(id);
-            }
-        }
+        // The whole text of a component expression is only made when something shows it.
+        string text = expression is IComponentExpression component ? component.Source : expression.ExpressionString;
+        return IdPattern().Matches(text).Select(match => Guid.Parse(match.Value));
     }
 
-    private void Walk(object? value, Element root, Dictionary<CoreObject, HashSet<Guid>> reads, HashSet<object> visited)
-    {
-        if (value is null or string)
-            return;
+    [GeneratedRegex(
+        "(?<![0-9a-f])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})(?![0-9a-f])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex IdPattern();
 
-        if (value is IOptional optional)
-        {
-            if (optional.HasValue)
-                Walk(optional.ToObject().GetValueOrDefault(), root, reads, visited);
-            return;
-        }
-
-        if (value.GetType().IsValueType || !visited.Add(value))
-            return;
-
-        switch (value)
-        {
-            case IProperty property:
-                WalkProperty(property, root, reads, visited);
-                break;
-            case CoreObject core:
-                WalkCoreObject(core, root, reads, visited);
-                break;
-            case INodeMember member:
-                WalkNodeMember(member, root, reads, visited);
-                break;
-            case IExpressionPropertyAdapter adapter:
-                ScanExpression(adapter.Expression, adapter.GetEngineProperty()?.GetOwnerObject() as CoreObject ?? root, reads);
-                if (adapter is IChildObjectSource adapterSource)
-                {
-                    foreach (object? child in adapterSource.GetChildObjects())
-                        Walk(child, root, reads, visited);
-                }
-                else
-                {
-                    Walk(adapter.GetValue(), root, reads, visited);
-                    if (adapter is IAnimatablePropertyAdapter animatable)
-                        Walk(animatable.Animation, root, reads, visited);
-                }
-
-                break;
-            case IChildObjectSource source:
-                foreach (object? child in source.GetChildObjects())
-                    Walk(child, root, reads, visited);
-                break;
-            case IDictionary dictionary:
-                foreach (object? item in dictionary.Values)
-                    Walk(item, root, reads, visited);
-                break;
-            case IEnumerable items:
-                foreach (object? item in items)
-                    Walk(item, root, reads, visited);
-                break;
-        }
-    }
-
-    private void WalkCoreObject(CoreObject core, Element root, Dictionary<CoreObject, HashSet<Guid>> reads, HashSet<object> visited)
-    {
-        if (!ReferenceEquals(core, root) && core is ProjectItem or Element)
-            return;
-
-        foreach (IProperty property in core.Properties)
-            WalkProperty(property, root, reads, visited);
-
-        if (core is INodeMember member)
-            WalkNodeMember(member, root, reads, visited);
-    }
-
-    private void WalkProperty(IProperty property, Element root, Dictionary<CoreObject, HashSet<Guid>> reads, HashSet<object> visited)
-    {
-        if (property is IExpressionProperty expressionProperty)
-        {
-            if (expressionProperty.Expression is { } expression)
-            {
-                ScanExpression(expression, expressionProperty.GetOwnerObject() as CoreObject ?? root, reads);
-                if (expressionProperty.GetPropertyAnimation() is { } animation)
-                    Walk(animation, root, reads, visited);
-            }
-
-            if (!expressionProperty.IsReference)
-                WalkValue(property.Value, root, reads, visited);
-        }
-        else
-        {
-            WalkValue(property.Value, root, reads, visited);
-        }
-    }
-
-    private void WalkValue(object? value, Element root, Dictionary<CoreObject, HashSet<Guid>> reads, HashSet<object> visited)
-    {
-        if (value is null or string)
-            return;
-        if (value is IOptional optional)
-        {
-            if (optional.HasValue)
-                WalkValue(optional.ToObject().GetValueOrDefault(), root, reads, visited);
-            return;
-        }
-
-        if (!value.GetType().IsValueType)
-            Walk(value, root, reads, visited);
-    }
-
-    private void WalkNodeMember(INodeMember member, Element root, Dictionary<CoreObject, HashSet<Guid>> reads, HashSet<object> visited)
-    {
-        if (member.Property is not { } adapter)
-            return;
-
-        if (adapter is IExpressionPropertyAdapter expressionAdapter)
-        {
-            ScanExpression(expressionAdapter.Expression,
-                expressionAdapter.GetEngineProperty()?.GetOwnerObject() as CoreObject ?? member as CoreObject ?? root, reads);
-        }
-
-        if (adapter is IChildObjectSource source)
-        {
-            foreach (object? child in source.GetChildObjects())
-                Walk(child, root, reads, visited);
-        }
-        else
-        {
-            Walk(adapter.GetValue(), root, reads, visited);
-            if (adapter is IAnimatablePropertyAdapter animatable)
-                Walk(animatable.Animation, root, reads, visited);
-        }
-    }
-
-    private static void ScanExpression(IExpression? expression, CoreObject holder,
-        Dictionary<CoreObject, HashSet<Guid>> reads)
-    {
-        if (expression is null)
-            return;
-
-        var seen = new HashSet<IExpression>(ReferenceEqualityComparer.Instance);
-        for (IExpression? current = expression; current != null && seen.Add(current); current = current.Replaced)
-        {
-            if (current is IReferenceExpression reference)
-            {
-                AddId(reference.ObjectId);
-            }
-            else
-            {
-                foreach (Match match in GuidPattern().Matches(current.ExpressionString))
-                {
-                    if (Guid.TryParse(match.Value.Trim('{', '}'), out Guid id))
-                        AddId(id);
-                }
-            }
-
-            void AddId(Guid id)
-            {
-                if (!reads.TryGetValue(holder, out HashSet<Guid>? ids))
-                    reads[holder] = ids = [];
-                ids.Add(id);
-            }
-        }
-    }
-
-    private readonly record struct ExpressionRead(CoreObject Holder, Guid[] Ids);
-
-    private readonly record struct Reader(Element Element, CoreObject Holder);
+    // An object in the element, the holder, has an expression that names the object with the Id.
+    private readonly record struct ExpressionRead(Element Element, CoreObject Holder, Guid Id);
 }

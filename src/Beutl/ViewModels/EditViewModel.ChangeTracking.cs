@@ -282,15 +282,10 @@ public partial class EditViewModel
             FrameCacheManager.Value.DeleteAndUpdateBlocks(affectedRanges
                 .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
 
+            // The edit asks for a render only where the edited element itself shows.
             MediaTime playhead = Player.CurrentFrame.Value;
-            foreach (Element element in followers)
-            {
-                if (element.Range.Start <= playhead && playhead < element.Range.End)
-                {
-                    Player.QueuePreviewRender();
-                    break;
-                }
-            }
+            if (followers.Any(element => element.Range.Start <= playhead && playhead < element.Range.End))
+                Player.QueuePreviewRender();
         }
 
         long changeRevision = ++_sceneChangeRevision;
@@ -363,15 +358,9 @@ public partial class EditViewModel
 
     private List<TimeRange> GetAffectedTimeRanges(IList<ChangeOperation> list, out IReadOnlySet<Element> followers)
     {
-        List<TimeRange> ranges = [.. list.SelectMany(GetAffectedTimeRangesFromOperation).Where(range => !range.IsEmpty).Distinct()];
         followers = _propertyReferences.GetAffectedElements(list);
-        foreach (Element element in followers)
-        {
-            if (!element.Range.IsEmpty)
-                ranges.Add(element.Range);
-        }
-
-        ranges = [.. ranges.Distinct()];
+        List<TimeRange> ranges = [.. list.SelectMany(GetAffectedTimeRangesFromOperation)
+            .Concat(followers.Select(element => element.Range)).Where(range => !range.IsEmpty).Distinct()];
         // A clip boundary transition draws its elements past their own ranges, so the frames it plays over
         // change along with either element.
         ranges.AddRange(ElementTransitions.GetRegionsNear(Scene, ranges));

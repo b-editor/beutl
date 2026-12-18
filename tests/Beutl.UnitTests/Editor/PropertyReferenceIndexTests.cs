@@ -210,6 +210,51 @@ public class PropertyReferenceIndexTests
         Assert.That(session.Query(), Is.EquivalentTo(new[] { followerElement }));
     }
 
+    // The key frames count from the start of the element, so the value the follower reads changes with it.
+    [Test]
+    public void Moving_the_element_of_the_read_property_marks_the_follower()
+    {
+        var scene = new Scene();
+        var target = new RectShape();
+        target.Width.SetKeyFrameAnimation(new KeyFrameAnimation<float>());
+        Element targetElement = AddElement(scene, target);
+        var follower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(target.Id.Value, nameof(RectShape.Width)) }
+        };
+        Element followerElement = AddElement(scene, follower);
+        using var session = new IndexSession(scene);
+        Assert.That(session.Query(), Is.Empty);
+
+        targetElement.Start.Value = MediaTime.FromSeconds(1);
+        session.Commit("move target");
+
+        Assert.That(session.Query(), Is.EquivalentTo(new[] { followerElement }));
+    }
+
+    [Test]
+    public void Replacing_the_named_object_and_undoing_marks_the_follower()
+    {
+        var scene = new Scene();
+        var brush = new SolidColorBrush(Colors.Red);
+        var target = new RectShape { Fill = { Value = brush } };
+        AddElement(scene, target);
+        var follower = new SolidColorBrush
+        {
+            Color = { Expression = new ReferenceExpression<Color>(brush.Id.Value, nameof(SolidColorBrush.Color)) }
+        };
+        Element followerElement = AddElement(scene, new RectShape { Fill = { Value = follower } });
+        using var session = new IndexSession(scene);
+        Assert.That(session.Query(), Is.Empty);
+
+        target.Fill.Value = new SolidColorBrush(Colors.Blue);
+        session.Commit("replace brush");
+        Assert.That(session.Query(), Is.EquivalentTo(new[] { followerElement }));
+
+        session.History.Undo();
+        Assert.That(session.Query(), Is.EquivalentTo(new[] { followerElement }));
+    }
+
     [Test]
     public void A_chain_marks_every_follower_from_the_changed_object()
     {
