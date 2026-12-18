@@ -62,7 +62,7 @@ public sealed partial class RenderTools(
     private readonly SceneCheckAnalyzer _sceneCheckAnalyzer = new(decoders);
 
     [McpServerTool(Name = "render_still")]
-    [Description("Renders a still PNG from the current scene to an absolute output path and returns image dimensions, active elements, and pixel measurements. Its warnings also name each node graph node that failed while the frame drew, such as a GPU pass the device refused. Pass returnImageContent:true to append a downscaled image/png content block for multimodal review.")]
+    [Description("Renders a still PNG from the current scene to an absolute output path and returns image dimensions, active elements, and pixel measurements. Its warnings also name each node graph node that failed while the frame drew, such as a GPU pass the device refused. Pass returnImageContent:true to append a downscaled image/png content block for multimodal review. Each call with it adds an image to the conversation, and some model providers reject every later request once one message holds many images, as when one script renders many stills with it. To look at several moments, call render_storyboard with returnImageContent:true for one tiled contact sheet, or return at most one or two stills at a time.")]
     public ValueTask<CallToolResult> RenderStill(
         [Description("Absolute output path. Existing files require confirmOverwrite.")]
         string outputPath,
