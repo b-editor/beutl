@@ -48,6 +48,16 @@ public class SceneBeatGridTests
         });
     }
 
+    // An agent's file session saves scenes without reading an older view state's grid, so a file that holds only the
+    // defaults leaves that grid to move into the scene when the editor opens it.
+    [Test]
+    public void ASceneFileWithOnlyTheDefaultGrid_SaysItHadNone()
+    {
+        var loaded = (Scene)CoreSerializer.DeserializeFromJsonObject(Serialize(new Scene()), typeof(Scene));
+
+        Assert.That(loaded.HasSavedBeatGrid, Is.False);
+    }
+
     [TestCase(0.0, 1.0)]
     [TestCase(5000.0, 999.0)]
     [TestCase(double.NaN, 120.0)]

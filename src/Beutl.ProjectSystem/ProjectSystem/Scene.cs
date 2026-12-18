@@ -176,7 +176,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     // How many parts the grid divides each beat into.
     [Display(Name = nameof(Strings.BeatSubdivisions), ResourceType = typeof(Strings))]
-    public IProperty<int> BeatSubdivisions { get; } = new ValueOnlyProperty<int>(4)
+    public IProperty<int> BeatSubdivisions { get; } = new ValueOnlyProperty<int>(DefaultBeatSubdivisions)
     {
         Coerce = static (_, value) => Math.Clamp(value, 1, MaxBeatSubdivisions)
     };
@@ -186,11 +186,13 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     public IProperty<MediaTime> BeatOffset { get; } = new ValueOnlyProperty<MediaTime>(MediaTime.Zero) { Coerce = static (_, value) => NotNegative(value) };
 
     internal const double DefaultBpm = 120;
+    internal const int DefaultBeatSubdivisions = 4;
     internal const double MinBpm = 1;
     internal const double MaxBpm = 999;
     internal const int MaxBeatSubdivisions = 8;
 
-    // Whether the scene's file had a beat grid. Before scenes saved one, the editor kept it in its view state.
+    // Whether the scene's file had a beat grid other than the defaults. Before scenes saved one, the editor kept it in its
+    // view state.
     internal bool HasSavedBeatGrid { get; private set; }
 
     // The rate GetFrameRate gives: the scene's when it is positive, or 30.

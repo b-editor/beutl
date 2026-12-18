@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Api.Services;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Services;
@@ -167,6 +168,48 @@ public class EditViewStateRestoreTests
         scene.Bpm.Value = 90;
         HeadlessTestHelpers.Settle();
         Assert.That(options.Value.BpmGrid.Bpm, Is.EqualTo(90));
+    }
+
+    // The flyout applies each change at once, and its cancel button puts the first values back: its changes are one undo
+    // step when it closes, and a cancel leaves none and keeps the redo history.
+    [AvaloniaTest]
+    public async Task The_bpm_flyouts_live_changes_make_one_undo_step_and_a_cancel_none()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("beat-grid-flyout");
+        var options = ((ITimelineOptionsProvider)editor.GetService(typeof(ITimelineOptionsProvider))!).Options;
+        BpmGridOptions initial = options.Value.BpmGrid;
+        int undoCount = editor.HistoryManager.UndoCount;
+
+        var edit = new TimelineHelper.BpmGridEdit(options, editor);
+        edit.Apply(initial with { Bpm = 130 });
+        edit.Apply(initial with { Bpm = 135 });
+        edit.Apply(initial with { Bpm = 140, Subdivisions = 2 });
+        edit.Close();
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(scene.Bpm.Value, Is.EqualTo(140));
+            Assert.That(scene.BeatSubdivisions.Value, Is.EqualTo(2));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
+        });
+
+        Assert.That(editor.HistoryManager.Undo(), Is.True);
+        HeadlessTestHelpers.Settle();
+        int redoCount = editor.HistoryManager.RedoCount;
+        Assert.That(scene.Bpm.Value, Is.EqualTo(120));
+
+        var cancelled = new TimelineHelper.BpmGridEdit(options, editor);
+        cancelled.Apply(initial with { Bpm = 150 });
+        Assert.That(scene.Bpm.Value, Is.EqualTo(150));
+        cancelled.Apply(initial);
+        cancelled.Close();
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(scene.Bpm.Value, Is.EqualTo(120));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
+            Assert.That(editor.HistoryManager.RedoCount, Is.EqualTo(redoCount));
+        });
     }
 
     // The scroll viewer reports its first offset on its first layout, which must not replace the saved one.

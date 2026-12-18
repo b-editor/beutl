@@ -2,8 +2,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Editor;
-using Beutl.Language;
 using Beutl.JsonConverters;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -197,7 +197,9 @@ public partial class EditViewModel
         Scene.Bpm.Value = grid.Bpm;
         Scene.BeatSubdivisions.Value = grid.Subdivisions;
         Scene.BeatOffset.Value = grid.Offset;
-        HistoryManager.Commit(CommandNames.ChangeBpmGrid);
+        // The BPM flyout's edit session makes its own undo step when it closes.
+        if (!HistoryManager.IsEditing)
+            HistoryManager.Commit(CommandNames.ChangeBpmGrid);
     }
 
     private static BpmGridOptions ReadBpmGrid(JsonObject bpmGridObj, Rational frameRate)

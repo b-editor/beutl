@@ -300,6 +300,6 @@ public partial class GraphEditorView : UserControl
     {
         if (DataContext is not GraphEditorViewModel viewModel) return;
 
-        TimelineHelper.ShowBpmGridFlyout(viewModel.Options, graphPanel);
+        TimelineHelper.ShowBpmGridFlyout(viewModel.Options, graphPanel, viewModel.EditorContext);
     }
 }

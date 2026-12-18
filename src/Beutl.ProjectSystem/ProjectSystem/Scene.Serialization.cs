@@ -159,7 +159,12 @@ public partial class Scene
     private void DeserializeBody(ICoreSerializationContext context)
     {
         base.Deserialize(context);
-        HasSavedBeatGrid = context.Contains(nameof(Bpm));
+        // Every save writes the grid, also one that never left the defaults, such as an agent's file session that never
+        // read an older view state's grid. Only a grid that differs from the defaults is the scene's own.
+        HasSavedBeatGrid = context.Contains(nameof(Bpm))
+                           && (Bpm.Value != DefaultBpm
+                               || BeatSubdivisions.Value != DefaultBeatSubdivisions
+                               || BeatOffset.Value != MediaTime.Zero);
         Duration.Value = MediaTimeJsonConverter.LengthRead(context, nameof(Start), nameof(Duration), Start.Value, Duration.Value);
         // Layers keeps its list, as its CoreProperty accessor did.
         KeptListReader.ReadInto<CoreList<TimelineLayer>, TimelineLayer>(context, nameof(Layers), Layers);
