@@ -51,6 +51,7 @@ public sealed partial class SceneCheckAnalyzer
         IReadOnlySet<Guid> ignoreIds,
         bool wantsFlatFrames,
         bool wantsContentDips,
+        bool wantsBlankFrames,
         double transitionMaxSeconds,
         List<SceneCheckFinding> findings,
         List<string> warnings,
@@ -85,7 +86,10 @@ public sealed partial class SceneCheckAnalyzer
         }
 
         double frameSeconds = MediaTime.FromFrames(1, scene.GetFrameRate()).ToSeconds();
-        if (wantsFlatFrames) AddFlatFrameFindings(findings, samples, frameSeconds, transitionMaxSeconds);
+        if (wantsFlatFrames)
+        {
+            AddFlatFrameFindings(findings, samples, frameSeconds, transitionMaxSeconds, wantsBlankFrames);
+        }
         if (wantsContentDips) AddContentDipFindings(findings, samples, frameSeconds, transitionMaxSeconds);
     }
 
@@ -353,7 +357,8 @@ public sealed partial class SceneCheckAnalyzer
         List<SceneCheckFinding> findings,
         IReadOnlyList<DetailSample> samples,
         double frameSeconds,
-        double maxSeconds)
+        double maxSeconds,
+        bool blankFramesReported)
     {
         int count = samples.Count;
         for (int index = 0; index < count;)
@@ -370,11 +375,11 @@ public sealed partial class SceneCheckAnalyzer
             index++;
 
             // Only a flat run between detailed frames is transitional: at the window's edge it may open or close the
-            // video. A run of blank samples is blank_span's when it holds a sample of the regular grid; blank_frames
-            // sees only those, so a blank run that only probes found between two samples is reported here.
+            // video. A run of blank samples is blank_span's when blank_frames runs and the run holds a sample of the
+            // regular grid, the only samples blank_frames sees; any other blank run is reported here.
             if (start == 0 || end == count - 1) continue;
-            if (Enumerable.Range(start, end - start + 1)
-                .All(sample => samples[sample].Blank)
+            if (blankFramesReported
+                && Enumerable.Range(start, end - start + 1).All(sample => samples[sample].Blank)
                 && Enumerable.Range(start, end - start + 1).Any(sample => !samples[sample].Probe))
             {
                 continue;

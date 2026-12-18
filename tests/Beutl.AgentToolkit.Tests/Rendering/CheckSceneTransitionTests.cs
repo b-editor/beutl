@@ -146,7 +146,7 @@ public sealed class CheckSceneTransitionTests
         // From 1.4 s an Element covers three frames but draws nothing visible, as a fully transparent wipe does, so
         // the timeline has no gap to sample. The 0.25 s grid samples 1.25 s and 1.5 s, so only the probes between
         // them see the blank frames, which blank_frames, reading the grid, cannot report. On a grid of one frame
-        // the samples see them, and they stay blank_span's alone.
+        // the samples see them, and they stay blank_span's alone unless blank_frames is not asked for.
         Scene scene = CreateScene(3);
         AddStripes(scene, 0, 1.4, offset: 0);
         CheckSceneTestHelpers.AddElement(scene, 1.4, 3 * Frame)
@@ -157,6 +157,9 @@ public sealed class CheckSceneTransitionTests
         CheckSceneResponse fine = await AnalyzeAsync(
             scene,
             new SceneCheckOptions { RenderScale = 1, SampleIntervalSeconds = Frame });
+        CheckSceneResponse fineFlatOnly = await AnalyzeAsync(
+            scene,
+            Options(SceneCheckCategories.FlatFrames) with { SampleIntervalSeconds = Frame });
 
         Assert.Multiple(() =>
         {
@@ -166,6 +169,9 @@ public sealed class CheckSceneTransitionTests
             Assert.That(coarse.Findings.Any(item => item.Code == SceneCheckCodes.BlankSpan), Is.False);
             Assert.That(fine.Findings.Any(item => item.Code == SceneCheckCodes.BlankSpan), Is.True);
             Assert.That(fine.Findings.Any(item => item.Code == SceneCheckCodes.FlatFrame), Is.False);
+            Assert.That(
+                fineFlatOnly.Findings.Single(item => item.Code == SceneCheckCodes.FlatFrame).TimeRange,
+                Is.EqualTo(new SceneCheckTimeRange(1.4, 1.467)));
         });
     }
 

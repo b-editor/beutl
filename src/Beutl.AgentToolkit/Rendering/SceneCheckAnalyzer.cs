@@ -247,6 +247,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                             ignoreIds,
                             wantsFlatFrames,
                             wantsContentDips,
+                            wantsBlankFrames,
                             transitionMaxSeconds,
                             findings,
                             warnings,
