@@ -43,6 +43,9 @@ public abstract partial class Material3D : EngineObject
         /// <summary>Whether the material bends the scene behind it.</summary>
         internal virtual bool RefractsBackground => false;
 
+        /// <summary>Whether the material blurs the scene behind it widely enough to need smaller copies of it.</summary>
+        internal virtual bool BlursBackground => false;
+
         /// <summary>What cuts holes in the material's surfaces, which let light and the pointer through as well.</summary>
         internal virtual AlphaCutout? Cutout => null;
 

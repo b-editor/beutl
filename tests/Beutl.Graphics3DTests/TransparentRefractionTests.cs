@@ -698,6 +698,78 @@ public sealed class TransparentRefractionTests
     }
 
     [Test]
+    public void Rough_glass_blurs_a_fine_pattern_without_grain()
+    {
+        const int size = 256;
+        var camera = CreateCamera();
+        ImageTextureSource checker = CreateMap(
+            "fine-checker.png", 128, 128,
+            (x, y) => ((x / 4) + (y / 4)) % 2 == 0
+                ? ((byte)255, (byte)255, (byte)255, (byte)255)
+                : ((byte)0, (byte)0, (byte)0, (byte)255));
+        var card = CreateCard(checker, width: 8f, height: 8f, z: 3f);
+        Plane3D pane = CreatePane(new TransparentMaterial
+        {
+            Opacity = { Value = 0f },
+            Roughness = { Value = 1f },
+            Thickness = { Value = 4f },
+        });
+
+        Rendered rendered = Render(camera, [card, pane], [], s_background, width: size, height: size);
+        float sum = 0f;
+        int count = 0;
+        for (int y = (size / 2) - 24; y < (size / 2) + 24; y++)
+            for (int x = (size / 2) - 24; x < (size / 2) + 24; x++)
+            {
+                sum += MathF.Abs(ReadFinalPixel(rendered.Pixels, size, x, y).X - ReadFinalPixel(rendered.Pixels, size, x + 1, y).X);
+                count++;
+            }
+
+        float grain = sum / count;
+        TestContext.Out.WriteLine($"Mean step between neighbors: {grain}");
+        Assert.That(grain, Is.LessThan(0.004f));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Rough_glass_looks_the_same_next_to_smooth_glass(bool smoothFirst)
+    {
+        var camera = CreateCamera();
+        ImageTextureSource checker = CreateMap(
+            "shared-checker.png", 128, 128,
+            (x, y) => ((x / 8) + (y / 8)) % 2 == 0
+                ? ((byte)255, (byte)255, (byte)255, (byte)255)
+                : ((byte)0, (byte)0, (byte)0, (byte)255));
+        var card = CreateCard(checker, width: 8f, height: 8f, z: 3f);
+        TransparentMaterial Glass(float roughness) => new()
+        {
+            Opacity = { Value = 0f },
+            Roughness = { Value = roughness },
+            Thickness = { Value = 1f },
+        };
+        Plane3D Rough() => CreatePane(Glass(0.9f), scale: new Vector3(0.4f), position: new Vector3(-0.5f, 0, 0));
+        Plane3D smooth = CreatePane(
+            Glass(0.05f), scale: new Vector3(0.4f), position: new Vector3(0.5f, 0, smoothFirst ? 0.3f : -0.3f));
+
+        Rendered alone = Render(camera, [card, Rough()], [], s_background);
+        Rendered together = Render(camera, [card, Rough(), smooth], [], s_background);
+        Assert.Multiple(() =>
+        {
+            Assert.That(together.CaptureCount, Is.EqualTo(2));
+            Assert.That(
+                Vector4.Distance(
+                    alone.ReadFramePixel(RoughX(alone), Center), together.ReadFramePixel(RoughX(together), Center)),
+                Is.LessThan(0.001f));
+        });
+
+        static int RoughX(Rendered rendered)
+        {
+            Vector2 uv = ScreenUv(new Vector3(-0.5f, 0, 0), rendered.View, rendered.Projection);
+            return (int)(uv.X * rendered.Width);
+        }
+    }
+
+    [Test]
     public void Blurred_edge_width_is_the_same_relative_to_the_image_at_two_render_sizes()
     {
         float Measure(int size)
@@ -798,6 +870,52 @@ public sealed class TransparentRefractionTests
                 Assert.That(actual.CaptureCount, Is.EqualTo(1));
                 Assert.That(Vector4.Distance(pixel, expected), Is.LessThan(samples == 4 ? 0.03f : 0.02f));
             });
+        }
+    }
+
+    [TestCase(1)]
+    [TestCase(4)]
+    public void Double_sided_sphere_shows_its_front_like_a_one_sided_one(int samples)
+    {
+        var camera = CreateCamera();
+        ImageTextureSource picture = CreateMap(
+            "double-sided-picture.png", 128, 1,
+            (x, _) => x / 8 % 2 == 0 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255));
+        var card = CreateCard(picture, width: 8f, height: 8f, z: 3f);
+
+        byte[] oneSided = RenderSphere(false).Pixels;
+        byte[] doubleSided = RenderSphere(true).Pixels;
+        int different = 0;
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                if (Vector4.Distance(ReadFinalPixel(oneSided, Size, x, y), ReadFinalPixel(doubleSided, Size, x, y)) > 0.02f)
+                    different++;
+            }
+
+        TestContext.Out.WriteLine($"Different pixels: {different} of {Size * Size}");
+        // Where the front ends, samples on the silhouette can belong to either side.
+        Assert.That(different, Is.LessThan(Size * Size / 100));
+
+        Rendered RenderSphere(bool isDoubleSided)
+        {
+            var sphere = new Sphere3D
+            {
+                Radius = { Value = 1f },
+                Segments = { Value = 48 },
+                Rings = { Value = 24 },
+                Material =
+                {
+                    Value = new TransparentMaterial
+                    {
+                        Opacity = { Value = 0.2f },
+                        Roughness = { Value = 0.1f },
+                        Thickness = { Value = 4f },
+                        DoubleSided = { Value = isDoubleSided },
+                    },
+                },
+            };
+            return Render(camera, [card, sphere], [], s_background, ambientIntensity: 0.5f, sampleCount: samples);
         }
     }
 

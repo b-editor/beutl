@@ -117,7 +117,8 @@ public readonly struct RenderContext3D
 
     internal float EnvironmentIntensity { get; init; }
 
-    internal ITexture2D? CapturedBackground { get; init; }
+    /// <summary>The color behind the object being drawn, as <see cref="Nodes.BackgroundCapturePass.Levels"/>.</summary>
+    internal ITexture2D[]? CapturedBackground { get; init; }
 
     internal ITexture2D? OpaquePosition { get; init; }
 

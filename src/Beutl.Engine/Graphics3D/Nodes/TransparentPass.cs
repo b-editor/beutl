@@ -159,26 +159,27 @@ public sealed class TransparentPass : GraphicsNode3D
         RenderPass.Begin(Framebuffer, clearColors);
         bool passOpen = true;
         Object3D.Resource? capturedObject = null;
-        ITexture2D? capturedBackground = null;
+        ITexture2D[]? capturedBackground = null;
         bool drawnOtherObjectSinceCapture = false;
         try
         {
             // Already sorted far to near.
             foreach (var entry in transparentObjects)
             {
-                bool refracting = canRefract
-                    && entry.Object.GetPartMaterial(entry.Part)?.RefractsBackground == true;
+                Materials.Material3D.Resource? material = entry.Object.GetPartMaterial(entry.Part);
+                bool refracting = canRefract && material?.RefractsBackground == true;
+                bool blurs = refracting && material!.BlursBackground;
                 if (refracting && (capturedBackground is null
                     || !ReferenceEquals(entry.Object, capturedObject)
-                    || drawnOtherObjectSinceCapture))
+                    || drawnOtherObjectSinceCapture
+                    || (blurs && capturedBackground.Length == 1)))
                 {
                     RenderPass.End();
                     passOpen = false;
                     OutputTexture!.PrepareForSampling();
                     BackgroundCapturePass capture = _ensureBackgroundCapture!();
-                    capture.Execute(OutputTexture);
-                    capture.PrepareForSampling();
-                    capturedBackground = capture.OutputTexture;
+                    capture.Execute(OutputTexture, downsample: blurs);
+                    capturedBackground = capture.Levels;
                     capturedObject = entry.Object;
                     drawnOtherObjectSinceCapture = false;
                     CaptureCount++;

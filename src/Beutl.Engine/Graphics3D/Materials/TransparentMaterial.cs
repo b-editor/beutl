@@ -78,6 +78,10 @@ public sealed partial class TransparentMaterial : Material3D
         private const int RefractingVariantBit = 2;
         private const int MultisampledPositionVariantBit = 4;
         private const int EnvironmentFlag = 8;
+        private const int DownsampledBackgroundFlag = 16;
+
+        // Below this the blur is so narrow that its samples lie next to each other.
+        private const float NarrowBlurRoughness = 0.2f;
 
         private readonly MaterialPipelineState[] _pipelineStates =
             [new(), new(), new(), new(), new(), new(), new(), new()];
@@ -90,6 +94,8 @@ public sealed partial class TransparentMaterial : Material3D
         internal MaterialDrawBindingPool? DrawBindings => _pipelineStates[_currentVariant].DrawBindings;
 
         internal override bool RefractsBackground => Thickness > 0f && IndexOfRefraction > 1f;
+
+        internal override bool BlursBackground => RefractsBackground && Roughness > NarrowBlurRoughness;
 
         private int SelectVariant(RenderContext3D context)
         {
@@ -141,9 +147,13 @@ public sealed partial class TransparentMaterial : Material3D
             if ((variant & DoubleSidedVariantBit) != 0)
                 options.CullMode = CullMode.None;
             if ((variant & RefractingVariantBit) != 0)
+            {
+                // The surface replaces what is behind it, so the nearest one of a mesh has to win.
                 options.BlendEnabled = false;
+                options.DepthWriteEnabled = true;
+            }
 
-            uint textureCount = (variant & RefractingVariantBit) != 0 ? 5u : 3u;
+            uint textureCount = (variant & RefractingVariantBit) != 0 ? 7u : 3u;
             state.Build<TransparentMaterialUBO>(
                 context,
                 VertexShaderSource,
@@ -175,6 +185,8 @@ public sealed partial class TransparentMaterial : Material3D
             bool hasEnvironment = environmentPrefiltered is not null && environmentIrradiance is not null;
             if (hasEnvironment)
                 hasTexture |= EnvironmentFlag;
+            if (context.CapturedBackground is { Length: > 1 })
+                hasTexture |= DownsampledBackgroundFlag;
 
             // Recorded draws must retain immutable bindings until the backend completes them.
             MaterialDrawBindings bindings = state.DrawBindings.Acquire();
@@ -183,8 +195,11 @@ public sealed partial class TransparentMaterial : Material3D
             state.UpdateEnvironmentTextures(bindings, environmentPrefiltered, environmentIrradiance);
             if ((variant & RefractingVariantBit) != 0)
             {
-                state.UpdateClampTexture(bindings, 4, context.CapturedBackground!);
+                ITexture2D[] background = context.CapturedBackground!;
+                state.UpdateClampTexture(bindings, 4, background[0]);
                 state.UpdateClampTexture(bindings, 5, context.OpaquePosition!);
+                state.UpdateClampTexture(bindings, 6, background.Length > 1 ? background[1] : background[0]);
+                state.UpdateClampTexture(bindings, 7, background.Length > 1 ? background[2] : background[0]);
             }
 
             var ubo = new TransparentMaterialUBO
@@ -231,7 +246,7 @@ public sealed partial class TransparentMaterial : Material3D
             public float IndexOfRefraction;  // 4 bytes
             public float Roughness;          // 4 bytes
             // 4 bytes, bit flags: 1=color map, 2=the map is the part's, whose alpha is coverage, 4=and is always read
-            // where the part covers the pixel, 8=environment maps
+            // where the part covers the pixel, 8=environment maps, 16=smaller copies of the background
             public int HasTexture;
             public float EnvironmentIntensity;
             public float Thickness;
@@ -324,6 +339,8 @@ public sealed partial class TransparentMaterial : Material3D
             #else
             layout(binding = 5) uniform sampler2D gPosition;
             #endif
+            layout(binding = 6) uniform sampler2D backgroundQuarter;
+            layout(binding = 7) uniform sampler2D backgroundSixteenth;
 
             vec4 readOpaquePosition(vec2 uv) {
             #if MULTISAMPLED_POSITION
@@ -349,11 +366,26 @@ public sealed partial class TransparentMaterial : Material3D
                 return -viewOpaque.z < depth;
             }
 
+            // Level 1 and 2 hold the background at a quarter and a sixteenth of the size, rounded up.
+            vec4 backgroundAtLevel(vec2 uv, float level) {
+                vec2 size = vec2(textureSize(backgroundTexture, 0));
+                vec4 quarter = texture(backgroundQuarter, uv * size / (vec2(textureSize(backgroundQuarter, 0)) * 4.0));
+                if (level <= 1.0)
+                    return mix(texture(backgroundTexture, uv), quarter, level);
+                return mix(quarter,
+                    texture(backgroundSixteenth, uv * size / (vec2(textureSize(backgroundSixteenth, 0)) * 16.0)), level - 1.0);
+            }
+
             vec4 blurredBackground(vec2 centerUv, vec2 fallbackUv, float radiusHeight, float depth) {
                 vec2 size = vec2(textureSize(backgroundTexture, 0));
                 if (radiusHeight * size.y < 1.0)
                     return texture(backgroundTexture, centerUv);
                 float aspect = size.x / size.y;
+                // Read a level as coarse as the distance between the samples, or a fine pattern shows through as grain.
+                float spacing = radiusHeight * size.y * 0.35;
+                float level = (material.hasTexture & 16) != 0
+                    ? clamp(0.5 * log2(max(spacing, 1.0)), 0.0, 2.0)
+                    : 0.0;
                 vec4 sum = vec4(0.0);
                 for (int i = 0; i < 32; i++) {
                     float fi = float(i) + 0.5;
@@ -363,7 +395,7 @@ public sealed partial class TransparentMaterial : Material3D
                     vec2 uv = clamp(centerUv + offset, vec2(0.0), vec2(1.0));
                     if (opaqueIsNearer(uv, depth))
                         uv = fallbackUv;
-                    sum += texture(backgroundTexture, uv);
+                    sum += backgroundAtLevel(uv, level);
                 }
                 return sum / 32.0;
             }
@@ -474,6 +506,10 @@ public sealed partial class TransparentMaterial : Material3D
                 vec3 surface = (ambient + diffuse) * coverage + (specular + reflection) * baseColor.a;
                 float alpha = coverage * baseColor.a;
                 outColor = vec4(surface + behind.rgb * (1.0 - alpha), alpha + behind.a * (1.0 - alpha));
+                // A hole shows what is behind it, also the far side of the same mesh.
+                if (baseColor.a <= 0.0) {
+                    discard;
+                }
             #else
                 outColor = vec4((ambient + diffuse) * coverage + (specular + reflection) * baseColor.a, coverage * baseColor.a);
             #endif
