@@ -221,7 +221,9 @@ public sealed partial class SceneCheckAnalyzer
     {
         private double _luminanceExtreme = luminance;
         private FlashDirection _lastLuminanceDirection;
-        private FlashRedState _lastRed = red;
+        // The state at the last red transition, so that a slow change counts once it has gone far enough.
+        private FlashRedState _redAnchor = red;
+        private FlashDirection _lastRedDirection;
 
         public FlashDirection TrackLuminance(double current)
         {
@@ -241,32 +243,46 @@ public sealed partial class SceneCheckAnalyzer
             return direction;
         }
 
+        // WCAG 2.2: a red transition goes to or from a saturated red, and the two states lie more than 0.2 apart in the
+        // CIE 1976 u'v' chromaticity diagram. Rising means to red, falling from red.
         public FlashDirection TrackRed(FlashRedState current)
         {
-            FlashRedState previous = _lastRed;
-            _lastRed = current;
-            if (previous.Saturated != current.Saturated)
-                return current.Saturated ? FlashDirection.Rising : FlashDirection.Falling;
+            if (!(_redAnchor.Saturated || current.Saturated) || FlashRedState.Distance(_redAnchor, current) <= 0.2)
+                return FlashDirection.None;
 
-            double deltaU = current.U - previous.U;
-            double deltaV = current.V - previous.V;
-            return current.Saturated && (deltaU * deltaU) + (deltaV * deltaV) > (0.2 * 0.2)
-                ? FlashDirection.Rising
-                : FlashDirection.None;
+            FlashDirection direction = current.Saturated == _redAnchor.Saturated
+                // Between two saturated reds far apart, which is rare, alternate so that a pair still counts once.
+                ? _lastRedDirection == FlashDirection.Rising ? FlashDirection.Falling : FlashDirection.Rising
+                : current.Saturated ? FlashDirection.Rising : FlashDirection.Falling;
+            _redAnchor = current;
+            _lastRedDirection = direction;
+            return direction;
         }
     }
 
     private readonly record struct FlashRedState(bool Saturated, double U, double V)
     {
+        // The D65 white point's u'v', which every gray shares. Black takes it as well, having no chromaticity of its own.
+        private const double WhiteU = 0.19784;
+        private const double WhiteV = 0.46832;
+
         public static FlashRedState FromLinearRgb(double r, double g, double b)
         {
-            if (r <= 0 || r < 0.8 * (r + g + b)) return default;
-
+            bool saturated = r > 0 && r >= 0.8 * (r + g + b);
             double x = (0.4124564 * r) + (0.3575761 * g) + (0.1804375 * b);
             double y = (0.2126729 * r) + (0.7151522 * g) + (0.0721750 * b);
             double z = (0.0193339 * r) + (0.1191920 * g) + (0.9503041 * b);
             double sum = x + (15 * y) + (3 * z);
-            return new FlashRedState(true, 4 * x / sum, 9 * y / sum);
+            return sum > 1e-9
+                ? new FlashRedState(saturated, 4 * x / sum, 9 * y / sum)
+                : new FlashRedState(saturated, WhiteU, WhiteV);
+        }
+
+        public static double Distance(FlashRedState a, FlashRedState b)
+        {
+            double du = a.U - b.U;
+            double dv = a.V - b.V;
+            return Math.Sqrt((du * du) + (dv * dv));
         }
     }
 }

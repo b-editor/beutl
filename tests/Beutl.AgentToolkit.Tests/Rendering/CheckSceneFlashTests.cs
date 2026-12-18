@@ -87,7 +87,8 @@ public sealed class CheckSceneFlashTests
             Assert.That(defaults.Findings, Is.Empty);
             Assert.That(finding.Code, Is.EqualTo(SceneCheckCodes.FlashRate));
             Assert.That(finding.Measured, Is.EqualTo("5 general flashes per second"));
-            Assert.That(finding.Detail, Is.EqualTo("Peak flashing share was 10.00 % of the frame."));
+            // The rectangle's edge is drawn at the reduced size, so its share lands near, not exactly on, a tenth.
+            Assert.That(finding.Detail, Does.Match(@"^Peak flashing share was (9\.[5-9]\d|10\.[0-4]\d) % of the frame\.$"));
         });
     }
 
@@ -104,6 +105,29 @@ public sealed class CheckSceneFlashTests
             Assert.That(finding.Measured, Is.EqualTo("5 red flashes per second"));
             Assert.That(finding.TimeRange, Is.EqualTo(new SceneCheckTimeRange(0, 2)));
         });
+    }
+
+    // sRGB 200, 90, 90 has about the luminance of pure red and is not a saturated red (R / (R + G + B) is 0.74), and the
+    // two lie 0.137 apart in u'v', under WCAG's 0.2: neither a general nor a red flash.
+    [Test]
+    public async Task A_red_that_alternates_with_a_paler_red_of_its_luminance_is_no_red_flash()
+    {
+        Scene scene = CreateScene(2);
+        AddFlashingRectangle(scene, 0, 2, first: Colors.Red, second: Color.FromRgb(200, 90, 90));
+
+        Assert.That((await AnalyzeAsync(scene)).Findings, Is.Empty);
+    }
+
+    // Black has no chromaticity of its own and takes the white point's, 0.26 from red in u'v'.
+    [Test]
+    public async Task Red_alternating_with_black_is_a_red_flash_as_well_as_a_general_one()
+    {
+        Scene scene = CreateScene(2);
+        AddFlashingRectangle(scene, 0, 2, first: Colors.Red, second: Colors.Black);
+
+        Assert.That(
+            (await AnalyzeAsync(scene)).Findings.Select(item => item.Measured),
+            Is.EquivalentTo(new[] { "5 general flashes per second", "5 red flashes per second" }));
     }
 
     [TestCase(2, false)]
