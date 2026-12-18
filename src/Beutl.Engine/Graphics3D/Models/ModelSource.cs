@@ -18,7 +18,8 @@ namespace Beutl.Graphics3D.Models;
 internal readonly record struct MeshData(
     ImmutableArray<Vertex3D> Vertices,
     ImmutableArray<uint> Indices,
-    int MaterialIndex
+    int MaterialIndex,
+    string? Name
 );
 
 /// <summary>
@@ -460,10 +461,12 @@ public class ModelSource : EngineObject, IFileSource
             }
         }
 
+        AssimpString name = mesh->MName;
         _meshDataList.Add(new MeshData(
             [.. vertices],
             [.. indices],
-            (int)mesh->MMaterialIndex));
+            (int)mesh->MMaterialIndex,
+            name.Length > 0 ? name.AsString : null));
     }
 
     /// <summary>Reads vertex <paramref name="index"/> of <paramref name="mesh"/> into Beutl's Y-down space.</summary>

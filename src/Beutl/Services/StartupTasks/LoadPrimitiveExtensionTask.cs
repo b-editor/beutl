@@ -23,6 +23,7 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Components.PathEditorTab;
 using Beutl.Editor.Components.PreviewSettingsTab;
 using Beutl.Editor.Components.ProxiesTab;
+using Beutl.Editor.Components.Scene3DTab;
 using Beutl.Editor.Components.SceneSettingsTab;
 using Beutl.Editor.Components.SilenceSplitTab;
 using Beutl.Editor.Components.SoundPannerProperties;
@@ -78,6 +79,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         SoundPannerPropertiesExtension.Instance,
         ScriptEditorExtension.Instance,
         FileBrowserTabExtension.Instance,
+        Scene3DTabExtension.Instance,
         AiWorkspaceTabExtension.Instance,
         AgentTabExtension.Instance,
         HistoryTabExtension.Instance,

@@ -5131,6 +5131,18 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3D 변환</value>
   </data>
+  <data name="Scene3DTabEmptyTitle" xml:space="preserve">
+    <value>재생 헤드 위치에 3D 장면이 없습니다</value>
+  </data>
+  <data name="Scene3DTabEmptyDescription" xml:space="preserve">
+    <value>재생 헤드를 3D 장면으로 옮기거나 라이브러리에서 추가하세요.</value>
+  </data>
+  <data name="Scene3DTabLayerTooltip" xml:space="preserve">
+    <value>타임라인의 레이어 {0}</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>타임라인에서 보기</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>강조 색상</value>
   </data>

@@ -1,0 +1,230 @@
+﻿<UserControl x:Class="Beutl.Editor.Components.Scene3DTab.Views.Scene3DTabView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:Beutl.Editor.Components.Scene3DTab.ViewModels"
+             d:DesignHeight="450"
+             d:DesignWidth="300"
+             x:CompileBindings="True"
+             x:DataType="vm:Scene3DTabViewModel"
+             KeyDown="ViewKeyDown"
+             mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="Grid.scene3d-row">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Grid.scene3d-row icons|FluentIcon#TypeIcon">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="Grid.scene3d-row.hidden TextBlock#NameText">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Grid.scene3d-row.hidden icons|FluentIcon#TypeIcon">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Grid.scene3d-row.hidden ToggleButton#VisibilityButton">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+        <controls:ToolTabBar>
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{x:Static lang:GraphicsStrings.Scene3D}"
+                           Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
+                <Button x:Name="SearchButton"
+                        Grid.Column="1"
+                        AutomationProperties.Name="{x:Static lang:Strings.Search}"
+                        Click="SearchClick"
+                        Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                        ToolTip.Tip="{x:Static lang:Strings.Search}">
+                    <icons:FluentIcon FontSize="16" Icon="Search" />
+                </Button>
+            </Grid>
+        </controls:ToolTabBar>
+
+        <TextBox x:Name="SearchBox"
+                 Grid.Row="1"
+                 Margin="8,4"
+                 IsVisible="{Binding IsSearchOpen.Value}"
+                 PlaceholderText="{x:Static lang:Strings.Search}"
+                 Text="{Binding SearchText.Value, Mode=TwoWay}"
+                 KeyDown="SearchKeyDown" />
+
+        <TreeView x:Name="Tree"
+                  Grid.Row="2"
+                  Classes="graph-properties"
+                  ItemsSource="{Binding Roots}"
+                  SelectedItem="{Binding SelectedRow.Value, Mode=OneWay}"
+                  IsVisible="{Binding ShowTree.Value}"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  SelectionChanged="TreeSelectionChanged">
+            <TreeView.Styles>
+                <Style Selector="TreeViewItem" x:DataType="vm:Scene3DItemViewModel">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded.Value, Mode=TwoWay}" />
+                    <Setter Property="MinHeight" Value="{DynamicResource LayerHeight}" />
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                </Style>
+                <Style Selector="TreeView.graph-properties TreeViewItem /template/ Border#PART_LayoutRoot">
+                    <Setter Property="Height" Value="{DynamicResource LayerHeight}" />
+                    <Setter Property="Margin" Value="0" />
+                </Style>
+                <Style Selector="TreeView.graph-properties TreeViewItem /template/ ToggleButton#PART_ExpandCollapseChevron">
+                    <Setter Property="Height" Value="{DynamicResource LayerHeight}" />
+                    <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="Width" Value="20" />
+                    <Setter Property="MinWidth" Value="0" />
+                </Style>
+                <Style Selector="TreeView.graph-properties TreeViewItem /template/ Panel#PART_ExpandCollapseChevronContainer">
+                    <Setter Property="Margin" Value="4,0,4,0" />
+                </Style>
+                <Style Selector="TreeView.graph-properties TreeViewItem:empty /template/ Panel#PART_ExpandCollapseChevronContainer">
+                    <Setter Property="Width" Value="20" />
+                </Style>
+            </TreeView.Styles>
+            <TreeView.ItemTemplate>
+                <TreeDataTemplate x:DataType="vm:Scene3DItemViewModel" ItemsSource="{Binding Children}">
+                    <Grid x:Name="RowRoot"
+                          Height="{DynamicResource LayerHeight}"
+                          ColumnDefinitions="Auto,*,Auto,Auto"
+                          ColumnSpacing="0"
+                          Classes="scene3d-row"
+                          Classes.hidden="{Binding IsHidden.Value}">
+                        <icons:FluentIcon x:Name="TypeIcon"
+                                          Grid.Column="0"
+                                          Width="16"
+                                          Height="16"
+                                          Margin="2,0,4,0"
+                                          FontSize="16"
+                                          VerticalAlignment="Center"
+                                          Icon="{Binding Icon}" />
+                        <TextBlock x:Name="NameText"
+                                   Grid.Column="1"
+                                   Margin="0,0,4,0"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding Name.Value}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Name.Value}" />
+                        <TextBlock x:Name="LayerText"
+                                   Grid.Column="2"
+                                   Margin="4,0,4,0"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   FontSize="12"
+                                   Text="{Binding LayerNumber.Value}"
+                                   ToolTip.Tip="{Binding LayerTooltip.Value}"
+                                   IsVisible="{Binding HasLayer.Value}" />
+                        <ToggleButton x:Name="VisibilityButton"
+                                      Grid.Column="3"
+                                      Width="25"
+                                      Height="25"
+                                      MinWidth="0"
+                                      MinHeight="0"
+                                      Padding="0"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      IsVisible="{Binding HasEye.Value}"
+                                      IsEnabled="{Binding CanEdit.Value}"
+                                      IsChecked="{Binding !IsHidden.Value, Mode=OneWay}"
+                                      Click="VisibilityClick"
+                                      Theme="{StaticResource ToolTabVisibilityToggleButtonTheme}" />
+                    </Grid>
+                </TreeDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+
+        <ListBox x:Name="SearchList"
+                 Grid.Row="2"
+                 ItemsSource="{Binding SearchResults}"
+                 SelectedItem="{Binding SelectedRow.Value, Mode=OneWay}"
+                 IsVisible="{Binding ShowSearchResults.Value}"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 SelectionChanged="SearchListSelectionChanged">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="MinHeight" Value="{DynamicResource LayerHeight}" />
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                </Style>
+                <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Height" Value="{DynamicResource LayerHeight}" />
+                </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:Scene3DItemViewModel">
+                    <Grid x:Name="RowRoot"
+                          Height="{DynamicResource LayerHeight}"
+                          ColumnDefinitions="Auto,*,Auto,Auto"
+                          ColumnSpacing="0"
+                          Classes="scene3d-row"
+                          Classes.hidden="{Binding IsHidden.Value}">
+                        <icons:FluentIcon x:Name="TypeIcon"
+                                          Grid.Column="0"
+                                          Width="16"
+                                          Height="16"
+                                          Margin="8,0,4,0"
+                                          FontSize="16"
+                                          VerticalAlignment="Center"
+                                          Icon="{Binding Icon}" />
+                        <TextBlock x:Name="NameText"
+                                   Grid.Column="1"
+                                   Margin="0,0,4,0"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding Name.Value}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Name.Value}" />
+                        <TextBlock x:Name="LayerText"
+                                   Grid.Column="2"
+                                   Margin="4,0,4,0"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   FontSize="12"
+                                   Text="{Binding LayerNumber.Value}"
+                                   ToolTip.Tip="{Binding LayerTooltip.Value}"
+                                   IsVisible="{Binding HasLayer.Value}" />
+                        <ToggleButton x:Name="VisibilityButton"
+                                      Grid.Column="3"
+                                      Width="25"
+                                      Height="25"
+                                      MinWidth="0"
+                                      MinHeight="0"
+                                      Padding="0"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      IsVisible="{Binding HasEye.Value}"
+                                      IsEnabled="{Binding CanEdit.Value}"
+                                      IsChecked="{Binding !IsHidden.Value, Mode=OneWay}"
+                                      Click="VisibilityClick"
+                                      Theme="{StaticResource ToolTabVisibilityToggleButtonTheme}" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <ScrollViewer Grid.Row="2"
+                      HorizontalScrollBarVisibility="Disabled"
+                      IsVisible="{Binding IsEmpty.Value}">
+            <controls:EmptyState x:Name="EmptyState"
+                                 Title="{x:Static lang:Strings.Scene3DTabEmptyTitle}"
+                                 Description="{x:Static lang:Strings.Scene3DTabEmptyDescription}">
+                <controls:EmptyState.Icon>
+                    <icons:FluentIcon Icon="CubeTree" />
+                </controls:EmptyState.Icon>
+            </controls:EmptyState>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

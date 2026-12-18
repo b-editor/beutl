@@ -5131,6 +5131,18 @@ cuando el registro del historial está activado.</value>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>Transformación 3D</value>
   </data>
+  <data name="Scene3DTabEmptyTitle" xml:space="preserve">
+    <value>No hay ninguna escena 3D en el cabezal de reproducción</value>
+  </data>
+  <data name="Scene3DTabEmptyDescription" xml:space="preserve">
+    <value>Mueve el cabezal de reproducción a una escena 3D o agrega una desde la biblioteca.</value>
+  </data>
+  <data name="Scene3DTabLayerTooltip" xml:space="preserve">
+    <value>Capa {0} de la línea de tiempo</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>Mostrar en la línea de tiempo</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Color de acento</value>
   </data>

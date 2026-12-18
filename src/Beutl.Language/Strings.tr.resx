@@ -5130,6 +5130,18 @@ indirilen medya burada görünür.</value>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3B dönüşüm</value>
   </data>
+  <data name="Scene3DTabEmptyTitle" xml:space="preserve">
+    <value>Oynatma kafasında 3B sahne yok</value>
+  </data>
+  <data name="Scene3DTabEmptyDescription" xml:space="preserve">
+    <value>Oynatma kafasını bir 3B sahneye taşıyın veya kitaplıktan bir sahne ekleyin.</value>
+  </data>
+  <data name="Scene3DTabLayerTooltip" xml:space="preserve">
+    <value>Zaman çizelgesinde katman {0}</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>Zaman çizelgesinde göster</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Vurgu rengi</value>
   </data>

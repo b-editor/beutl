@@ -5130,6 +5130,18 @@ khi bật ghi lịch sử.</value>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>Biến đổi 3D</value>
   </data>
+  <data name="Scene3DTabEmptyTitle" xml:space="preserve">
+    <value>Không có cảnh 3D tại đầu phát</value>
+  </data>
+  <data name="Scene3DTabEmptyDescription" xml:space="preserve">
+    <value>Di chuyển đầu phát đến một cảnh 3D hoặc thêm cảnh từ thư viện.</value>
+  </data>
+  <data name="Scene3DTabLayerTooltip" xml:space="preserve">
+    <value>Lớp {0} trên timeline</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>Hiển thị trên timeline</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Màu nhấn</value>
   </data>

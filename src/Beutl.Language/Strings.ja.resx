@@ -5126,6 +5126,18 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3D トランスフォーム</value>
   </data>
+  <data name="Scene3DTabEmptyTitle" xml:space="preserve">
+    <value>再生ヘッドの位置に3Dシーンがありません</value>
+  </data>
+  <data name="Scene3DTabEmptyDescription" xml:space="preserve">
+    <value>再生ヘッドを3Dシーンの位置に動かすか、ライブラリから追加してください。</value>
+  </data>
+  <data name="Scene3DTabLayerTooltip" xml:space="preserve">
+    <value>タイムラインのレイヤー {0}</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>タイムラインで表示</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>アクセントカラー</value>
   </data>

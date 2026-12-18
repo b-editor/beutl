@@ -5130,6 +5130,18 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3D-Transformation</value>
   </data>
+  <data name="Scene3DTabEmptyTitle" xml:space="preserve">
+    <value>Keine 3D-Szene an der Abspielposition</value>
+  </data>
+  <data name="Scene3DTabEmptyDescription" xml:space="preserve">
+    <value>Bewegen Sie die Abspielposition zu einer 3D-Szene oder fügen Sie eine aus der Bibliothek hinzu.</value>
+  </data>
+  <data name="Scene3DTabLayerTooltip" xml:space="preserve">
+    <value>Ebene {0} in der Zeitleiste</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>In der Zeitleiste anzeigen</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Akzentfarbe</value>
   </data>

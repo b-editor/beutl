@@ -5130,6 +5130,18 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>Transformation 3D</value>
   </data>
+  <data name="Scene3DTabEmptyTitle" xml:space="preserve">
+    <value>Aucune scène 3D à la tête de lecture</value>
+  </data>
+  <data name="Scene3DTabEmptyDescription" xml:space="preserve">
+    <value>Placez la tête de lecture sur une scène 3D ou ajoutez-en une depuis la bibliothèque.</value>
+  </data>
+  <data name="Scene3DTabLayerTooltip" xml:space="preserve">
+    <value>Calque {0} de la timeline</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>Afficher dans la timeline</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Couleur d'accentuation</value>
   </data>
