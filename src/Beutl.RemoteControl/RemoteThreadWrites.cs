@@ -13,6 +13,9 @@ public static class RemoteThreadWriteMethods
     public const string SurfaceCapability = "threads.surface";
     // Frame attachments extend threads.send and need their own capability so a phone can tell an older desktop apart.
     public const string FrameCapability = "threads.frame";
+    // Material file attachments extend threads.send and need their own capability so a phone can tell an older desktop
+    // apart.
+    public const string FilesCapability = "threads.files";
     // The largest decoded JPEG a frame attachment may carry, leaving room for base64 and the message text in one 128 KiB message.
     public const int MaxFrameJpegBytes = 64 * 1024;
 
@@ -92,7 +95,14 @@ public sealed record RemoteThreadSendParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
     [property: Description("The thread's ID.")] string ThreadId,
     [property: Description("The user's message.")] string Text,
-    [property: Description("A preview frame and optional marked rectangle attached to the message.")] RemoteFrameAttachment? Frame = null);
+    [property: Description("A preview frame and optional marked rectangle attached to the message.")] RemoteFrameAttachment? Frame = null,
+    [property: Description("Project material files attached to the message; at most four.")] IReadOnlyList<RemoteThreadFileAttachment>? Files = null);
+
+[Description("A project material file attached to a phone's message.")]
+public sealed record RemoteThreadFileAttachment(
+    [property: Description("The material file's full path on the host, from materials/import.")] string Path,
+    [property: Description("The file's display name.")] string Name,
+    [property: Description("The file's media type, such as \"image/jpeg\".")] string MediaType);
 
 [Description("A rectangle marked on a preview frame, in scene pixels from the frame's top-left corner.")]
 public sealed record RemoteFrameRectangle(

@@ -16,9 +16,15 @@ internal interface IRemoteFileOfferSource
     Task<RemoteFileOffer?> FindDownloadAsync(string offerId, CancellationToken cancellationToken);
 }
 
+// Received files a phone can refer to by the ID from files/uploadFinish (#48).
+internal interface IRemoteReceivedFiles
+{
+    bool TryGetReceived(string fileId, out RemoteFileReceived file);
+}
+
 // Transfers files for phones (#5562): bounded chunks over a direct session transport, or encrypted temporary storage
 // on Beutl Web when the session runs on the relay.
-internal sealed class RemoteFiles : IDisposable
+internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
 {
     private const int ChunkSize = 64 * 1024;
     // Keeps direct chunks and relay byte buffers bounded; a phone can still send photos and short videos.
@@ -38,6 +44,7 @@ internal sealed class RemoteFiles : IDisposable
     private readonly object _deletesGate = new();
     private readonly SemaphoreSlim _finishGate = new(1, 1);
     private readonly Dictionary<string, Transfer> _transfers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RemoteFileReceived> _received = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AuthenticatedUser?> _pendingDeletes = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _cleanupStop = new();
     private readonly SemaphoreSlim _deleteWake = new(0, int.MaxValue);
@@ -259,8 +266,15 @@ internal sealed class RemoteFiles : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             RequireApproved(expectedUser);
             string? path = SaveReceived(transfer, bytes);
-            return new RemoteFileReceived(transfer.Id, transfer.Id, transfer.Name, transfer.MediaType, transfer.Size,
-                sha256, path);
+            var received = new RemoteFileReceived(transfer.Id, transfer.Id, transfer.Name, transfer.MediaType,
+                transfer.Size, sha256, path);
+            lock (_gate)
+            {
+                _received[received.Id] = received;
+                if (_received.Count > 256)
+                    _received.Remove(_received.Keys.First());
+            }
+            return received;
         }
         catch
         {
@@ -815,5 +829,11 @@ internal sealed class RemoteFiles : IDisposable
         public bool Finishing { get; set; }
         public DateTimeOffset LastActivity { get; set; }
         public long Written { get; set; }
+    }
+
+    public bool TryGetReceived(string fileId, out RemoteFileReceived file)
+    {
+        lock (_gate)
+            return _received.TryGetValue(fileId, out file!);
     }
 }

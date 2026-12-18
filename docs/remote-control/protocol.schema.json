@@ -2258,6 +2258,118 @@
         "body"
       ]
     },
+    "RemoteExport": {
+      "description": "An export of a project scene, as the host reports its progress.",
+      "type": "object",
+      "properties": {
+        "exportId": {
+          "description": "The export's ID.",
+          "type": "string"
+        },
+        "projectId": {
+          "description": "The project's ID.",
+          "type": "string"
+        },
+        "scene": {
+          "description": "The scene file path that was exported.",
+          "type": "string"
+        },
+        "state": {
+          "description": "What the export is doing.",
+          "$ref": "#/$defs/RemoteExportState"
+        },
+        "completedFrames": {
+          "description": "Frames written so far.",
+          "type": "integer"
+        },
+        "totalFrames": {
+          "description": "Frames in the exported scene.",
+          "type": "integer"
+        },
+        "fileName": {
+          "description": "The finished file's name, once completed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "mediaType": {
+          "description": "The finished file's media type, once completed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "offerId": {
+          "description": "The offer ID for files/downloadBegin, once completed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "message": {
+          "description": "Why the export failed or was cancelled; absent otherwise.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "exportId",
+        "projectId",
+        "scene",
+        "state",
+        "completedFrames",
+        "totalFrames"
+      ]
+    },
+    "RemoteExportParams": {
+      "description": "The parameters of exports/status and exports/cancel.",
+      "type": "object",
+      "properties": {
+        "exportId": {
+          "description": "The export's ID from exports/start.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "exportId"
+      ]
+    },
+    "RemoteExportStartParams": {
+      "description": "The parameters of exports/start: export a scene of a loaded project on the host.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "scene": {
+          "description": "The scene file path from projects/open; the project's opening scene when absent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId"
+      ]
+    },
+    "RemoteExportState": {
+      "enum": [
+        "running",
+        "completed",
+        "failed",
+        "cancelled"
+      ]
+    },
     "RemoteFileChunkParams": {
       "description": "The parameters of files/uploadChunk: one base64 plaintext chunk at Offset.",
       "type": "object",
@@ -2698,6 +2810,32 @@
         "urls"
       ]
     },
+    "RemoteImportMaterialParams": {
+      "description": "The parameters of materials/import: copy a received file into a project's resources/materials folder.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "fileId": {
+          "description": "The received file's ID from files/uploadFinish.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The material's file name; the received file's name when absent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "fileId"
+      ]
+    },
     "RemoteInitializeParams": {
       "description": "The params of initialize, the first request a client sends on a new session.",
       "type": "object",
@@ -2753,6 +2891,39 @@
         "protocolVersion",
         "capabilities",
         "host"
+      ]
+    },
+    "RemoteMaterial": {
+      "description": "A file imported into a project's resources as a material.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The material's ID (its file name in the project's materials folder).",
+          "type": "string"
+        },
+        "name": {
+          "description": "The material's display name.",
+          "type": "string"
+        },
+        "mediaType": {
+          "description": "The material's media type, such as \"image/jpeg\".",
+          "type": "string"
+        },
+        "path": {
+          "description": "The material file's full path on the host.",
+          "type": "string"
+        },
+        "isImage": {
+          "description": "True for an image, false for a video or other material.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mediaType",
+        "path",
+        "isImage"
       ]
     },
     "RemoteOpenMessage": {
@@ -4193,6 +4364,29 @@
         "events"
       ]
     },
+    "RemoteThreadFileAttachment": {
+      "description": "A project material file attached to a phone's message.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The material file's full path on the host, from materials/import.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The file's display name.",
+          "type": "string"
+        },
+        "mediaType": {
+          "description": "The file's media type, such as \"image/jpeg\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "mediaType"
+      ]
+    },
     "RemoteThreadHistory": {
       "description": "The result of threads/history: a page of stored events, oldest first.",
       "type": "object",
@@ -4440,6 +4634,36 @@
         "frame": {
           "description": "A preview frame and optional marked rectangle attached to the message.",
           "$ref": "#/$defs/RemoteFrameAttachment"
+        },
+        "files": {
+          "description": "Project material files attached to the message; at most four.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "The material file's full path on the host, from materials/import.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The file's display name.",
+                "type": "string"
+              },
+              "mediaType": {
+                "description": "The file's media type, such as \"image/jpeg\".",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "name",
+              "mediaType"
+            ]
+          },
+          "default": null
         }
       },
       "required": [

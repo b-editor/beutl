@@ -150,7 +150,14 @@ internal sealed class RemoteControlService : IAsyncDisposable
                         RemoteThreadWriteMethods.RespondSurface,
                         (_, parameters, cancellationToken) => ThreadActions.RespondSurfaceAsync(parameters, cancellationToken));
                     Methods.AddCapability(RemoteThreadWriteMethods.FrameCapability);
+                    Methods.AddCapability(RemoteThreadWriteMethods.FilesCapability);
                 }
+            }
+            if (projects is IRemoteExportHost exportHost)
+            {
+                Exports = new RemoteExports(Projects, exportHost,
+                    change => Methods.Notify(RemoteExportMethods.Capability, RemoteExportMethods.Changed, change));
+                Exports.Register(Methods);
             }
         }
         Store = new RemoteDeviceStore(directory);
@@ -177,6 +184,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
             Files = new RemoteFiles(_api, Path.Combine(directory, "files"), offerSource,
                 session => EnsureSessionAccount(session).User);
             Files.Register(Methods);
+            if (Projects is not null)
+                new RemoteMaterials(Projects, Files).Register(Methods);
         }
     }
 
@@ -198,6 +207,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemoteTimelines? Timelines { get; }
 
     internal RemoteFiles? Files { get; }
+
+    internal RemoteExports? Exports { get; }
 
     public RemoteDesktopHost Host { get; }
 

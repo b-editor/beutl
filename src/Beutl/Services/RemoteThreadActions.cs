@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Beutl.Agents;
+using Beutl.Editor.Services;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Services.AI;
 using Beutl.RemoteControl;
@@ -52,6 +53,11 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
         if (parameters.Frame is not null && !session.Supports(RemoteThreadWriteMethods.FrameCapability))
             throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated,
                 "threads/send needs the \"threads.frame\" capability for a frame attachment.");
+        if (parameters.Files is { Count: > 0 } && !session.Supports(RemoteThreadWriteMethods.FilesCapability))
+            throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated,
+                "threads/send needs the \"threads.files\" capability for file attachments.");
+        if (parameters.Files is { Count: > 4 })
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "At most four files can be attached.");
         if (string.IsNullOrWhiteSpace(parameters.Text))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "text is empty.");
         byte[]? frameImage = null;
@@ -83,6 +89,29 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
                     "frame.rectangle must be a positive rectangle in scene coordinates.");
         }
         var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        string projectRoot = Path.GetDirectoryName(Path.GetFullPath(file))
+            ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project file has no directory.");
+        List<AgentUserAttachment> materialAttachments = [];
+        if (parameters.Files is { Count: > 0 } files)
+        {
+            foreach (RemoteThreadFileAttachment attachment in files)
+            {
+                if (string.IsNullOrWhiteSpace(attachment.Path) || string.IsNullOrWhiteSpace(attachment.Name)
+                    || string.IsNullOrWhiteSpace(attachment.MediaType))
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "A file attachment is not valid.");
+                string path = Path.GetFullPath(attachment.Path);
+                string relative = Path.GetRelativePath(projectRoot, path);
+                if (Path.IsPathRooted(relative) || relative == ".."
+                    || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                        "A file attachment must be inside the project.");
+                if (!File.Exists(path))
+                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                        "An attached file is missing from the project.");
+                materialAttachments.Add(new AgentUserAttachment(path, attachment.Name, attachment.MediaType,
+                    "Project material", MediaFileMatcher.IsImage(attachment.Name)));
+            }
+        }
         Guid? turnId = await hosts.RunWithAgentHostAsync(file, true, async (host, editor) =>
         {
             AgentAttachedFile? saved = null;
@@ -100,6 +129,8 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
                         : "Full frame";
                     attachments = [new AgentUserAttachment(saved.Path, label, saved.MediaType, detail, IsImage: true)];
                 }
+                if (materialAttachments.Count > 0)
+                    attachments = [.. attachments, .. materialAttachments];
                 Guid? result = await AgentThreadRemoteControl.SendAsync(host, file, thread, FindProvider(host, thread.ProviderId),
                     parameters.Text, editor, cancellationToken, attachments);
                 submitted = true;

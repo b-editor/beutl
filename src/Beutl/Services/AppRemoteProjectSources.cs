@@ -2,6 +2,7 @@
 using Avalonia.Threading;
 using Beutl.AgentHost;
 using Beutl.Agents;
+using Beutl.AgentToolkit.Rendering;
 using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
@@ -12,10 +13,13 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.PreviewStreaming;
+using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 using Beutl.Utilities;
 using Beutl.ViewModels.Dialogs;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
@@ -44,7 +48,7 @@ internal interface IRemoteHostedRepositorySource
 // current window; and the Agent tab hosts of the windows, which run what phones do to threads.
 internal sealed class AppRemoteProjectSources
     : IRemoteProjectSources, IRemoteProjectLoader, IRemoteProjectCreator, IRemoteHostedRepositorySource,
-        IRemoteHostedRepositoryLoader, IRemoteFileOfferSource, IRemoteThreadSource, IRemoteAgentHosts,
+        IRemoteHostedRepositoryLoader, IRemoteFileOfferSource, IRemoteExportHost, IRemoteThreadSource, IRemoteAgentHosts,
         IRemoteSceneSource, IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AppRemoteProjectSources>();
@@ -56,17 +60,20 @@ internal sealed class AppRemoteProjectSources
     private readonly EditorConfig _editorConfig;
     private readonly BeutlApiApplication _api;
     private readonly GlobalConfiguration _configuration;
+    private readonly IServiceProvider? _appServices;
     private readonly SemaphoreSlim _projectCreation = new(1, 1);
     private readonly SemaphoreSlim _hostedClone = new(1, 1);
     private readonly object _hostedClonesGate = new();
     // Repositories cloned for a phone, kept until their projects are listed, so overlapping opens reuse one clone.
     private readonly Dictionary<Guid, string> _hostedClones = [];
+    private readonly object _exportsGate = new();
+    private readonly Dictionary<string, ExportEntry> _exports = new(StringComparer.Ordinal);
 
     // renderServices: what phones' scenes are rendered with, as the preview renders: the app's fonts and decoders, and
     // its editor and proxy settings.
     public AppRemoteProjectSources(BeutlApplication app, ViewConfig view, AgentRuntimeManager agents, LoadedProjects ledger,
         SceneRenderServices renderServices, EditorConfig editorConfig, BeutlApiApplication api,
-        GlobalConfiguration configuration)
+        GlobalConfiguration configuration, IServiceProvider? appServices = null)
     {
         _renderServices = renderServices;
         _editorConfig = editorConfig;
@@ -76,6 +83,7 @@ internal sealed class AppRemoteProjectSources
         _agents = agents;
         _api = api;
         _configuration = configuration;
+        _appServices = appServices;
         _view.RecentProjects.CollectionChanged += OnListChanged;
         _app.Projects.CollectionChanged += OnProjectsChanged;
         _agents.ThreadActivityChanged += OnThreadActivityChanged;
@@ -420,7 +428,165 @@ internal sealed class AppRemoteProjectSources
     }
 
     public Task<RemoteFileOffer?> FindDownloadAsync(string offerId, CancellationToken cancellationToken)
-        => Task.FromResult<RemoteFileOffer?>(null);
+    {
+        lock (_exportsGate)
+        {
+            if (!_exports.TryGetValue(offerId, out ExportEntry? entry)
+                || entry.State != RemoteExportState.Completed
+                || !File.Exists(entry.OutputPath))
+                return Task.FromResult<RemoteFileOffer?>(null);
+            return Task.FromResult<RemoteFileOffer?>(new RemoteFileOffer(
+                entry.OutputPath, entry.FileName, "video/mp4"));
+        }
+    }
+
+    public async Task<RemoteExport> StartExportAsync(string exportId, string projectId, string projectFile,
+        string? scenePath, Action<RemoteExport> changed, CancellationToken cancellationToken)
+    {
+        if (_appServices is null)
+            throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Exporting from a phone is not available.");
+        cancellationToken.ThrowIfCancellationRequested();
+        RemotePlaybackScene? found = await FindSceneAsync(projectFile, scenePath, cancellationToken).ConfigureAwait(false);
+        if (found is null)
+            throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen,
+                "The project is not loaded. Open it with projects/open first.");
+        Scene scene = found.Scene;
+        string directory = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control", "exports");
+        Directory.CreateDirectory(directory);
+        string stem = SafeFileName(Path.GetFileNameWithoutExtension(projectFile));
+        string fileName = $"{stem}-{exportId[..Math.Min(8, exportId.Length)]}.mp4";
+        string outputPath = Path.Combine(directory, fileName);
+        var entry = new ExportEntry(exportId, projectId, scene, outputPath, fileName)
+        {
+            TotalFrames = Math.Max(0, (int)scene.Duration.Value.ToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero))
+        };
+        lock (_exportsGate)
+            _exports[exportId] = entry;
+        changed(entry.Snapshot());
+        _ = RunExportAsync(entry, changed);
+        return entry.Snapshot();
+    }
+
+    public RemoteExport? GetExport(string exportId)
+    {
+        lock (_exportsGate)
+            return _exports.TryGetValue(exportId, out ExportEntry? entry) ? entry.Snapshot() : null;
+    }
+
+    public RemoteExport? CancelExport(string exportId)
+    {
+        ExportEntry? entry;
+        lock (_exportsGate)
+        {
+            if (!_exports.TryGetValue(exportId, out entry))
+                return null;
+            if (entry.State == RemoteExportState.Running)
+            {
+                entry.State = RemoteExportState.Cancelled;
+                entry.Message = "Cancelled";
+                try { entry.Stop.Cancel(); }
+                catch (ObjectDisposedException) { }
+            }
+            return entry.Snapshot();
+        }
+    }
+
+    private async Task RunExportAsync(ExportEntry entry, Action<RemoteExport> changed)
+    {
+        try
+        {
+            IServiceProvider services = _appServices!;
+            DecoderRegistry decoders = _renderServices.Decoders ?? services.GetRequiredService<DecoderRegistry>();
+            FontManager fonts = _renderServices.Fonts ?? services.GetRequiredService<FontManager>();
+            var exporter = new VideoExporter(new EncoderRegistration(services), decoders);
+            Scene scene = entry.Scene;
+            await exporter.ExportAsync(
+                scene, entry.OutputPath, scene.GetFrameRate(), scene.GetSampleRate(), 1f, entry.Stop.Token, fonts,
+                onProgress: (done, total) => ReportExport(entry, done, total, changed)).ConfigureAwait(false);
+            lock (_exportsGate)
+            {
+                entry.State = RemoteExportState.Completed;
+                entry.CompletedFrames = Math.Max(entry.TotalFrames, 1);
+                entry.TotalFrames = Math.Max(entry.TotalFrames, entry.CompletedFrames);
+                entry.Message = null;
+            }
+            changed(entry.Snapshot());
+        }
+        catch (OperationCanceledException)
+        {
+            lock (_exportsGate)
+            {
+                entry.State = RemoteExportState.Cancelled;
+                entry.Message ??= "Cancelled";
+            }
+            changed(entry.Snapshot());
+        }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            lock (_exportsGate)
+            {
+                entry.State = RemoteExportState.Failed;
+                entry.Message = ex.Message;
+            }
+            changed(entry.Snapshot());
+        }
+    }
+
+    private void ReportExport(ExportEntry entry, long done, long total, Action<RemoteExport> changed)
+    {
+        RemoteExport? snapshot = null;
+        lock (_exportsGate)
+        {
+            if (entry.State != RemoteExportState.Running)
+                return;
+            entry.CompletedFrames = (int)Math.Min(done, int.MaxValue);
+            entry.TotalFrames = (int)Math.Max(0, Math.Min(total, int.MaxValue));
+            long now = Environment.TickCount64;
+            if (done >= total || now - entry.LastReportedAt >= 100)
+            {
+                entry.LastReportedAt = now;
+                snapshot = entry.Snapshot();
+            }
+        }
+        if (snapshot is not null)
+            changed(snapshot);
+    }
+
+    private static string SafeFileName(string name)
+    {
+        char[] invalid = Path.GetInvalidFileNameChars();
+        string sanitized = new string(name.Where(character =>
+            !char.IsControl(character) && !invalid.Contains(character)).ToArray()).Trim().TrimEnd('.');
+        return sanitized.Length == 0 ? "export" : sanitized;
+    }
+
+    private sealed class ExportEntry(
+        string exportId,
+        string projectId,
+        Scene scene,
+        string outputPath,
+        string fileName)
+    {
+        public string ExportId { get; } = exportId;
+        public string ProjectId { get; } = projectId;
+        public Scene Scene { get; } = scene;
+        public string OutputPath { get; } = outputPath;
+        public string FileName { get; } = fileName;
+        public string ScenePath => Scene.Uri?.LocalPath ?? "";
+        public RemoteExportState State { get; set; } = RemoteExportState.Running;
+        public int CompletedFrames { get; set; }
+        public int TotalFrames { get; set; }
+        public string? Message { get; set; }
+        public long LastReportedAt { get; set; }
+        public CancellationTokenSource Stop { get; } = new();
+
+        public RemoteExport Snapshot()
+            => new(ExportId, ProjectId, ScenePath, State, CompletedFrames, TotalFrames,
+                State == RemoteExportState.Completed ? FileName : null,
+                State == RemoteExportState.Completed ? "video/mp4" : null,
+                State == RemoteExportState.Completed ? ExportId : null,
+                Message);
+    }
 
     private static RemoteRpcException HostedCloneError(HostedGitApiException exception)
         => exception.Error is HostedGitError.Unavailable or HostedGitError.RequestFailed
