@@ -40,7 +40,7 @@ internal sealed class RemoteProjectOpener
     // The threads an open result lists; a phone with more asks for the list.
     internal const int MaxOpenedThreads = 100;
 
-    private readonly Dictionary<RemoteSession, Dictionary<string, IDisposable>> _leases = [];
+    private readonly Dictionary<RemoteSession, Dictionary<string, LeaseGroup>> _leases = [];
     // Counts each session's closes of a project, so an open that was still loading when the phone left keeps nothing.
     private readonly Dictionary<RemoteSession, Dictionary<string, long>> _closes = [];
     private readonly HashSet<RemoteSession> _tracked = [];
@@ -56,13 +56,24 @@ internal sealed class RemoteProjectOpener
     public async Task<RemoteProjectOpened> OpenAsync(RemoteSession session, RemoteProjectOpenParams parameters,
         CancellationToken cancellationToken)
     {
+        Dictionary<string, long> closesBefore = ClosesSnapshot(session);
         string file = await _catalog.GetFileAsync(parameters.Id, cancellationToken).ConfigureAwait(false);
-        long closes = ClosesOf(session, parameters.Id);
         RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
-        bool kept = Keep(session, parameters.Id, file, loaded.Lease, closes);
+        RemoteProject project;
         try
         {
-            RemoteProject project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
+            project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            loaded.Lease.Dispose();
+            throw;
+        }
+
+        string projectId = project.Id;
+        bool kept = Keep(session, projectId, file, loaded.Lease, closesBefore, parameters.Id, out LeaseGroup? keptGroup);
+        try
+        {
             RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
                 boundBytes: session.Supports(RemoteThreadMethods.PagingCapability), includeArchived: false).ConfigureAwait(false);
             return new RemoteProjectOpened(project, loaded.Joined, loaded.Scenes, page.Threads,
@@ -73,7 +84,7 @@ internal sealed class RemoteProjectOpener
             // A failed or cancelled open leaves nothing held, but keeps the lease of an earlier open of the project.
             if (kept)
             {
-                Release(session, parameters.Id, loaded.Lease);
+                Release(session, projectId, keptGroup);
             }
             throw;
         }
@@ -110,8 +121,7 @@ internal sealed class RemoteProjectOpener
         }
 
         string projectId = project.Id;
-        long closes = closesBefore.GetValueOrDefault(projectId);
-        bool kept = Keep(session, projectId, file, loaded.Lease, closes);
+        bool kept = Keep(session, projectId, file, loaded.Lease, closesBefore, null, out LeaseGroup? keptGroup);
         try
         {
             RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
@@ -123,7 +133,7 @@ internal sealed class RemoteProjectOpener
         {
             if (kept)
             {
-                Release(session, projectId, loaded.Lease);
+                Release(session, projectId, keptGroup);
             }
             throw;
         }
@@ -144,20 +154,25 @@ internal sealed class RemoteProjectOpener
         }
     }
 
-    private void Release(RemoteSession session, string id, IDisposable lease)
+    private void Release(RemoteSession session, string id, LeaseGroup? group)
     {
-        bool held;
+        if (group is null)
+            return;
+        IDisposable? toDispose = null;
         lock (_gate)
         {
-            held = _leases.TryGetValue(session, out var leases) && leases.TryGetValue(id, out var current) && current == lease;
-            if (held)
-                leases!.Remove(id);
+            if (group.OpenCount > 0)
+                group.OpenCount--;
+            if (group.OpenCount == 0
+                && _leases.TryGetValue(session, out var leases)
+                && leases.TryGetValue(id, out LeaseGroup? current)
+                && ReferenceEquals(current, group))
+            {
+                leases.Remove(id);
+                toDispose = group.PhysicalLease;
+            }
         }
-        if (held)
-        {
-            lease.Dispose();
-            _catalog.ReleaseHold(id);
-        }
+        toDispose?.Dispose();
     }
 
     public Task<object?> CloseAsync(RemoteSession session, RemoteProjectCloseParams parameters)
@@ -166,7 +181,10 @@ internal sealed class RemoteProjectOpener
         lock (_gate)
         {
             if (_leases.TryGetValue(session, out var held))
-                held.Remove(parameters.Id, out lease);
+            {
+                if (held.Remove(parameters.Id, out LeaseGroup? group))
+                    lease = group.PhysicalLease;
+            }
             if (!session.IsClosed)
             {
                 if (!_closes.TryGetValue(session, out var counts))
@@ -174,8 +192,6 @@ internal sealed class RemoteProjectOpener
                 counts[parameters.Id] = counts.GetValueOrDefault(parameters.Id) + 1;
             }
         }
-        if (lease is not null)
-            _catalog.ReleaseHold(parameters.Id);
         lease?.Dispose();
         Track(session);
         return Task.FromResult<object?>(null);
@@ -189,32 +205,48 @@ internal sealed class RemoteProjectOpener
 
     // True when this lease is now the one held; false when the session already held the project, or the phone closed
     // it after the open began (closes is the count of closes then).
-    private bool Keep(RemoteSession session, string id, string file, IDisposable lease, long closes)
+    private bool Keep(RemoteSession session, string id, string file, IDisposable lease,
+        Dictionary<string, long> closesBefore, string? alsoId, out LeaseGroup? keptGroup)
     {
         bool kept = false;
         bool conflict = false;
+        LeaseGroup? openedGroup = null;
+        IDisposable? disposeAfter = null;
         lock (_gate)
         {
-            if (!session.IsClosed && ClosesOfLocked(session, id) == closes)
+            bool closed = ClosesOfLocked(session, id) != closesBefore.GetValueOrDefault(id)
+                || (alsoId is not null && alsoId != id
+                    && ClosesOfLocked(session, alsoId) != closesBefore.GetValueOrDefault(alsoId));
+            if (!session.IsClosed && !closed)
             {
                 if (!_leases.TryGetValue(session, out var held))
                     _leases[session] = held = [];
-                // A phone that opens the project again keeps the lease it has.
-                if (!held.ContainsKey(id))
+                if (held.TryGetValue(id, out LeaseGroup? group))
                 {
-                    if (_catalog.TryHold(id, file))
+                    if (string.Equals(group.File, file, StringComparison.Ordinal))
                     {
-                        kept = held.TryAdd(id, lease);
-                        if (!kept)
-                            _catalog.ReleaseHold(id);
+                        // Overlapping opens share the held activity, so one failed open must not release another's.
+                        group.OpenCount++;
+                        disposeAfter = lease;
+                        openedGroup = group;
+                        kept = true;
                     }
                     else
                     {
+                        // Never replace an earlier open's activity when the catalog reassigns this ID to another file.
                         conflict = true;
                     }
                 }
+                else
+                {
+                    openedGroup = new LeaseGroup(file, lease);
+                    held[id] = openedGroup;
+                    kept = true;
+                }
             }
         }
+        disposeAfter?.Dispose();
+        keptGroup = kept ? openedGroup : null;
         if (!kept)
             lease.Dispose();
         // Track before throwing so a session that closed after the lease was recorded still releases it.
@@ -223,7 +255,7 @@ internal sealed class RemoteProjectOpener
             throw new RemoteSessionClosedException("The session ended.");
         if (conflict)
             throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound,
-                "The project moved in the list. Open it again from a refreshed list.");
+                "The project ID now refers to a different file. Refresh the list and close the earlier open.");
         return kept;
     }
 
@@ -247,17 +279,21 @@ internal sealed class RemoteProjectOpener
     // A phone whose session ended (its resume window passed, or it was revoked) has left its projects.
     private void ReleaseAll(RemoteSession session)
     {
-        Dictionary<string, IDisposable>? held;
+        Dictionary<string, LeaseGroup>? held;
         lock (_gate)
         {
             _leases.Remove(session, out held);
             _closes.Remove(session);
             _tracked.Remove(session);
         }
-        foreach (IDisposable lease in held?.Values ?? Enumerable.Empty<IDisposable>())
-            lease.Dispose();
-        if (held is not null)
-            foreach (string id in held.Keys)
-                _catalog.ReleaseHold(id);
+        foreach (LeaseGroup group in held?.Values ?? Enumerable.Empty<LeaseGroup>())
+            group.PhysicalLease.Dispose();
+    }
+
+    private sealed class LeaseGroup(string file, IDisposable physicalLease)
+    {
+        public string File { get; } = file;
+        public IDisposable PhysicalLease { get; } = physicalLease;
+        public int OpenCount { get; set; } = 1;
     }
 }
