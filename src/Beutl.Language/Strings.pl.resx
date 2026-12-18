@@ -5131,13 +5131,16 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Transformacja 3D</value>
   </data>
   <data name="Scene3DTabEmptyTitle" xml:space="preserve">
-    <value>No 3D scene at the playhead</value>
+    <value>Brak sceny 3D w położeniu głowicy odtwarzania</value>
   </data>
   <data name="Scene3DTabEmptyDescription" xml:space="preserve">
-    <value>Move the playhead to a 3D scene, or add one from the library.</value>
+    <value>Przesuń głowicę odtwarzania na scenę 3D lub dodaj ją z biblioteki.</value>
   </data>
   <data name="Scene3DTabLayerTooltip" xml:space="preserve">
-    <value>Layer {0} on the timeline</value>
+    <value>Warstwa {0} na osi czasu</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>Pokaż na osi czasu</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Kolor akcentu</value>

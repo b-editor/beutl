@@ -5131,13 +5131,16 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Trasformazione 3D</value>
   </data>
   <data name="Scene3DTabEmptyTitle" xml:space="preserve">
-    <value>No 3D scene at the playhead</value>
+    <value>Nessuna scena 3D all'indicatore di riproduzione</value>
   </data>
   <data name="Scene3DTabEmptyDescription" xml:space="preserve">
-    <value>Move the playhead to a 3D scene, or add one from the library.</value>
+    <value>Sposta l'indicatore di riproduzione su una scena 3D o aggiungine una dalla libreria.</value>
   </data>
   <data name="Scene3DTabLayerTooltip" xml:space="preserve">
-    <value>Layer {0} on the timeline</value>
+    <value>Livello {0} della timeline</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>Mostra nella timeline</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Colore di accento</value>

@@ -5131,13 +5131,16 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>3D-трансформация</value>
   </data>
   <data name="Scene3DTabEmptyTitle" xml:space="preserve">
-    <value>No 3D scene at the playhead</value>
+    <value>В позиции воспроизведения нет 3D-сцены</value>
   </data>
   <data name="Scene3DTabEmptyDescription" xml:space="preserve">
-    <value>Move the playhead to a 3D scene, or add one from the library.</value>
+    <value>Переместите маркер воспроизведения на 3D-сцену или добавьте её из библиотеки.</value>
   </data>
   <data name="Scene3DTabLayerTooltip" xml:space="preserve">
-    <value>Layer {0} on the timeline</value>
+    <value>Слой {0} на таймлайне</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>Показать на таймлайне</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Акцентный цвет</value>

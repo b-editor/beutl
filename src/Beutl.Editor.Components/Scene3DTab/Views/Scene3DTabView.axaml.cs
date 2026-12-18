@@ -165,7 +165,7 @@ public sealed partial class Scene3DTabView : UserControl
 
         var showOnTimeline = new FAMenuFlyoutItem
         {
-            Text = UndisplayableDataStrings.Locate,
+            Text = Strings.Scene3DTabShowOnTimeline,
             IconSource = new FluentIconSource { Icon = Icon.Location },
         };
         showOnTimeline.Click += (_, _) =>

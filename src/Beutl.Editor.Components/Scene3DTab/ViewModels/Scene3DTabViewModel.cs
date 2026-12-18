@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Text.Json.Nodes;
@@ -344,15 +345,14 @@ internal sealed class Scene3DTabViewModel : IToolContext
         if (!string.IsNullOrWhiteSpace(obj.Name.Value)) return obj.Name.Value;
         if (kind == Scene3DItemKind.Camera) return GraphicsStrings.Scene3D_Camera;
         if (kind == Scene3DItemKind.Skybox) return GraphicsStrings.Scene3D_Skybox;
-        if (element is not null
-            && !string.IsNullOrWhiteSpace(element.Name.Value)
-            && IsOnly3DItem(element, obj))
-        {
+        if (TakesNameFromElement(obj, element) && !string.IsNullOrWhiteSpace(element.Name.Value))
             return element.Name.Value;
-        }
 
         return TypeDisplayHelpers.GetLocalizedName(obj.GetType());
     }
+
+    private static bool TakesNameFromElement(EngineObject obj, [NotNullWhen(true)] Element? element)
+        => element is not null && string.IsNullOrWhiteSpace(obj.Name.Value) && IsOnly3DItem(element, obj);
 
     private static bool IsOnly3DItem(Element element, EngineObject obj)
     {
@@ -424,6 +424,7 @@ internal sealed class Scene3DTabViewModel : IToolContext
     {
         if (_disposed || _updatingTree || _syncingSelection) return;
         if (ReferenceEquals(SelectedRow.Value, row)) return;
+        ExpandAncestors(row);
         SetSelectedRow(row);
         _host.Select(row.RootScene, row.Object, row.SelectionElement);
     }
@@ -454,6 +455,7 @@ internal sealed class Scene3DTabViewModel : IToolContext
             return;
         }
 
+        if (ReferenceEquals(SelectedRow.Value, target)) return;
         ExpandAncestors(target);
         SetSelectedRow(target);
     }
@@ -567,19 +569,15 @@ internal sealed class Scene3DTabViewModel : IToolContext
     internal bool CanRenameRow(Scene3DItemViewModel row) => row.CanEdit.Value && !_disposed;
 
     internal string? RenameTextOf(Scene3DItemViewModel row)
-        => row.Element is { } element && string.IsNullOrWhiteSpace(row.Object.Name.Value)
-            ? element.Name.Value
-            : row.Object.Name.Value;
+        => TakesNameFromElement(row.Object, row.Element) ? row.Element.Name.Value : row.Object.Name.Value;
 
     internal void RenameRow(Scene3DItemViewModel row, string? text)
     {
         if (!CanRenameRow(row)) return;
         string name = text?.Trim() ?? string.Empty;
-        if (row.Element is { } element
-            && string.IsNullOrWhiteSpace(row.Object.Name.Value))
+        if (TakesNameFromElement(row.Object, row.Element))
         {
-            if (element.Name.Value == name) return;
-            _attributeService?.SetName(element, name);
+            if (row.Element.Name.Value != name) _attributeService?.SetName(row.Element, name);
             return;
         }
 
@@ -600,13 +598,6 @@ internal sealed class Scene3DTabViewModel : IToolContext
     internal void DeleteRow(Scene3DItemViewModel row)
     {
         if (!CanDeleteRow(row)) return;
-        if (row.Kind == Scene3DItemKind.Scene)
-        {
-            if (row.Element is { } sceneElement)
-                _structureService?.Delete(_scene, [sceneElement]);
-            return;
-        }
-
         if (row.Element is { } element)
         {
             int nonPortalCount = 0;

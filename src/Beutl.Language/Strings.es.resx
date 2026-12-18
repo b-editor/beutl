@@ -5132,13 +5132,16 @@ cuando el registro del historial está activado.</value>
     <value>Transformación 3D</value>
   </data>
   <data name="Scene3DTabEmptyTitle" xml:space="preserve">
-    <value>No 3D scene at the playhead</value>
+    <value>No hay ninguna escena 3D en el cabezal de reproducción</value>
   </data>
   <data name="Scene3DTabEmptyDescription" xml:space="preserve">
-    <value>Move the playhead to a 3D scene, or add one from the library.</value>
+    <value>Mueve el cabezal de reproducción a una escena 3D o agrega una desde la biblioteca.</value>
   </data>
   <data name="Scene3DTabLayerTooltip" xml:space="preserve">
-    <value>Layer {0} on the timeline</value>
+    <value>Capa {0} de la línea de tiempo</value>
+  </data>
+  <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
+    <value>Mostrar en la línea de tiempo</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Color de acento</value>
