@@ -107,7 +107,16 @@ internal sealed class RemoteMaterials(
             !char.IsControl(character) && !invalid.Contains(character)).ToArray()).Trim().TrimEnd('.');
         if (sanitized.Length == 0)
             return "material";
-        return TruncateUtf8(sanitized, 255);
+        string extension = Path.GetExtension(sanitized);
+        if (string.IsNullOrEmpty(extension))
+            return TruncateUtf8(sanitized, 255);
+        int extensionBytes = Encoding.UTF8.GetByteCount(extension);
+        if (extensionBytes >= 255)
+            return TruncateUtf8(sanitized, 255);
+        string stem = Path.GetFileNameWithoutExtension(sanitized);
+        if (stem.Length == 0)
+            stem = "material";
+        return TruncateUtf8(stem, 255 - extensionBytes) + extension;
     }
 
     private static string UniqueDestination(string directory, string name)
