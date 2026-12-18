@@ -134,10 +134,10 @@ public sealed class PBRAlphaModeTests
         // Texture coordinates run from 0 to 3, so x = 0.75 is u = 2.25 (a hole) and x = 1.25 is u = 2.75 (kept).
         bool hitHole = HitTester3D.RayIntersectsMesh(
             new Ray3D(new Vector3(0.75f, 0, -2), new Vector3(0, 0, 1)),
-            mesh, material.IsDoubleSided, mirrored: false, material.Cutout, out _);
+            mesh, cullBackFaces: !material.IsDoubleSided, mirrored: false, material.Cutout, out _);
         bool hitKept = HitTester3D.RayIntersectsMesh(
             new Ray3D(new Vector3(1.25f, 0, -2), new Vector3(0, 0, 1)),
-            mesh, material.IsDoubleSided, mirrored: false, material.Cutout, out _);
+            mesh, cullBackFaces: !material.IsDoubleSided, mirrored: false, material.Cutout, out _);
 
         Assert.Multiple(() =>
         {

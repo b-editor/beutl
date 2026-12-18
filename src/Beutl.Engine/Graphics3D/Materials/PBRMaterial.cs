@@ -117,6 +117,8 @@ public sealed partial class PBRMaterial : Material3D
         private const int WhiteFallback = 0;
         private const int FlatNormalFallback = 1;
         private const int BlackFallback = 2;
+
+        // Each combination has its own pipeline; only a cut-out pays for a shader that discards.
         private const int DoubleSidedVariantBit = 1;
         private const int CutoutVariantBit = 2;
 
@@ -129,7 +131,7 @@ public sealed partial class PBRMaterial : Material3D
         internal MaterialDrawBindingPool? DrawBindings => _pipelineStates[CurrentVariant].DrawBindings;
 
         private int CurrentVariant
-            => (IsDoubleSided ? DoubleSidedVariantBit : 0) | (Cutout != null ? CutoutVariantBit : 0);
+            => (IsDoubleSided ? DoubleSidedVariantBit : 0) | (AlphaCutoff > 0f ? CutoutVariantBit : 0);
 
         protected internal override bool IsDoubleSided => DoubleSided;
 
@@ -166,6 +168,11 @@ public sealed partial class PBRMaterial : Material3D
                 IsPipelineInitialized = false;
                 _pipelineRenderPass = context.RenderPass;
             }
+            else
+            {
+                // A build that failed halfway leaves resources behind.
+                state.Dispose();
+            }
 
             PipelineOptions options = PipelineOptions.Default;
             if ((variant & DoubleSidedVariantBit) != 0)
@@ -175,11 +182,9 @@ public sealed partial class PBRMaterial : Material3D
             state.Build<PBRMaterialUBO>(
                 context,
                 VertexShaderSource,
-                BuildFragmentShaderSource(
-                    doubleSided: (variant & DoubleSidedVariantBit) != 0,
-                    cutout: (variant & CutoutVariantBit) != 0),
+                FragmentShaderSource(variant),
                 textureCount: 5,
-                options: options,
+                options,
                 [
                     [255, 255, 255, 255],
                     // BGRA (255,128,128) is RGB (128,128,255): the flat tangent-space normal pointing up.
@@ -207,8 +212,7 @@ public sealed partial class PBRMaterial : Material3D
             bool albedoFromPart;
             ITexture2D? albedoTex = cutout
                 ? MaterialGpuResources.ResolveColorMap(context, AlbedoMap, out albedoFromPart)
-                : MaterialGpuResources.ResolveOpaqueColorMap(
-                    context, AlbedoMap, out albedoFromPart, out straight);
+                : MaterialGpuResources.ResolveOpaqueColorMap(context, AlbedoMap, out albedoFromPart, out straight);
             ITexture2D? normalTex = NormalMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
             ITexture2D? metallicRoughnessTex = MetallicRoughnessMap?.GetTexture(graphicsContext, context.SurfaceDensity, TextureContentKind.Data);
             ITexture2D? emissiveTex = EmissiveMap?.GetTexture(graphicsContext, context.SurfaceDensity);
@@ -344,44 +348,34 @@ public sealed partial class PBRMaterial : Material3D
         /// Fragment shader for G-Buffer output with texture support.
         /// Outputs: Position, Normal+Metallic, Albedo+Roughness, Emission+AO
         /// </summary>
-        private static string BuildFragmentShaderSource(bool doubleSided, bool cutout)
-        {
-            string flip = doubleSided
-                ? "\n                if (!gl_FrontFacing) {\n                    N = -N;\n                }"
-                : "";
-            string mainBody = cutout ? CutoutMainBody(flip) : OpaqueMainBody(flip);
+        private static string FragmentShaderSource(int variant) => $$"""
+            #version 450
+            #define DOUBLE_SIDED {{((variant & DoubleSidedVariantBit) != 0 ? 1 : 0)}}
+            #define CUTOUT {{((variant & CutoutVariantBit) != 0 ? 1 : 0)}}
 
-            return $$"""
-                #version 450
+            layout(location = 0) in vec3 fragWorldPos;
+            layout(location = 1) in vec3 fragNormal;
+            layout(location = 2) in vec2 fragTexCoord;
+            layout(location = 3) in mat3 fragTBN;
+            layout(location = 6) centroid in vec2 fragCoveredTexCoord;
 
-                layout(location = 0) in vec3 fragWorldPos;
-                layout(location = 1) in vec3 fragNormal;
-                layout(location = 2) in vec2 fragTexCoord;
-                layout(location = 3) in mat3 fragTBN;
-                layout(location = 6) centroid in vec2 fragCoveredTexCoord;
+            {{MaterialUboSource}}
 
-                {{MaterialUboSource}}
+            layout(binding = 1) uniform sampler2D albedoMap;
+            layout(binding = 2) uniform sampler2D normalMap;
+            layout(binding = 3) uniform sampler2D metallicRoughnessMap;
+            layout(binding = 4) uniform sampler2D emissiveMap;
+            layout(binding = 5) uniform sampler2D aoMap;
 
-                layout(binding = 1) uniform sampler2D albedoMap;
-                layout(binding = 2) uniform sampler2D normalMap;
-                layout(binding = 3) uniform sampler2D metallicRoughnessMap;
-                layout(binding = 4) uniform sampler2D emissiveMap;
-                layout(binding = 5) uniform sampler2D aoMap;
+            {{MaterialGpuResources.PartColorMapShaderSource}}
+            {{MaterialGpuResources.OpaqueColorMapShaderSource}}
 
-                {{MaterialGpuResources.PartColorMapShaderSource}}
-                {{MaterialGpuResources.OpaqueColorMapShaderSource}}
+            // G-Buffer outputs
+            layout(location = 0) out vec4 outPosition;       // World position (RGB) + Valid flag (A)
+            layout(location = 1) out vec4 outNormalMetallic; // Normal (RGB encoded) + Metallic (A)
+            layout(location = 2) out vec4 outAlbedoRoughness; // Albedo (RGB) + Roughness (A)
+            layout(location = 3) out vec4 outEmissionAO;     // Emission (RGB) + AO (A)
 
-                // G-Buffer outputs
-                layout(location = 0) out vec4 outPosition;       // World position (RGB) + Valid flag (A)
-                layout(location = 1) out vec4 outNormalMetallic; // Normal (RGB encoded) + Metallic (A)
-                layout(location = 2) out vec4 outAlbedoRoughness; // Albedo (RGB) + Roughness (A)
-                layout(location = 3) out vec4 outEmissionAO;     // Emission (RGB) + AO (A)
-
-                {{mainBody}}
-                """;
-        }
-
-        private static string OpaqueMainBody(string flip) => $$"""
             void main() {
                 // Sample textures
                 vec4 metallicRoughnessSample = texture(metallicRoughnessMap, fragTexCoord);
@@ -393,7 +387,11 @@ public sealed partial class PBRMaterial : Material3D
                 if ((material.textureFlags & 1) != 0) {
                     finalAlbedo *= (material.textureFlags & 64) != 0
                         ? partColorMap(albedoMap, fragTexCoord, fragCoveredTexCoord, (material.textureFlags & 128) != 0)
+            #if CUTOUT
+                        : texture(albedoMap, fragTexCoord);
+            #else
                         : opaqueColorMap(albedoMap, fragTexCoord, (material.textureFlags & 256) != 0);
+            #endif
                 }
 
                 float finalMetallic = material.metallic;
@@ -421,7 +419,28 @@ public sealed partial class PBRMaterial : Material3D
                     normalSample.xy *= material.normalMapStrength;
                     N = normalize(fragTBN * normalSample);
                 }
-                {{flip}}
+
+            #if DOUBLE_SIDED
+                // A mirroring transform reverses the winding but not the normals.
+                if (gl_FrontFacing == (determinant(mat3(material.model)) < 0.0)) {
+                    N = -N;
+                }
+            #endif
+
+            #if CUTOUT
+                // After the texture reads: their derivatives are undefined once a neighbor is discarded.
+                // UnlitMaterial cuts out the same way and explains the steps.
+                float cutoff = material.cutout.x;
+                int samples = int(material.cutout.y);
+                float share = clamp((finalAlbedo.a - cutoff) / max(fwidth(finalAlbedo.a), 1e-4) + 1.0, 0.0, 1.0);
+                int kept = samples > 1 ? int(share * float(samples) + 0.5) : (finalAlbedo.a < cutoff ? 0 : 1);
+                if (kept == 0 || (finalAlbedo.a < cutoff && finalAlbedo.a < 1.0 / 255.0)) {
+                    discard;
+                }
+
+                gl_SampleMask[0] = kept >= samples ? -1 : (1 << kept) - 1;
+                finalAlbedo.rgb /= max(finalAlbedo.a, 1.0 / 255.0);
+            #endif
 
                 // Output world position with valid flag
                 outPosition = vec4(fragWorldPos, (material.textureFlags & 32) == 0 ? 1.0 : 2.0);
@@ -431,77 +450,6 @@ public sealed partial class PBRMaterial : Material3D
 
                 // Output albedo with roughness
                 outAlbedoRoughness = vec4(finalAlbedo.rgb, finalRoughness);
-
-                // Output emission with ambient occlusion
-                outEmissionAO = vec4(finalEmissive, finalAO);
-            }
-            """;
-
-        private static string CutoutMainBody(string flip) => $$"""
-            void main() {
-                // A shader that writes the sample mask has to write it on every path.
-                gl_SampleMask[0] = -1;
-
-                // Read every texture before any discard.
-                vec4 metallicRoughnessSample = texture(metallicRoughnessMap, fragTexCoord);
-                vec4 emissiveSample = texture(emissiveMap, fragTexCoord);
-                float aoSample = texture(aoMap, fragTexCoord).r;
-                vec3 normalSample = texture(normalMap, fragTexCoord).rgb * 2.0 - 1.0;
-
-                vec4 finalAlbedo = material.albedo;
-                if ((material.textureFlags & 1) != 0) {
-                    finalAlbedo *= (material.textureFlags & 64) != 0
-                        ? partColorMap(albedoMap, fragTexCoord, fragCoveredTexCoord, (material.textureFlags & 128) != 0)
-                        : texture(albedoMap, fragTexCoord);
-                }
-
-                // A part's map has coverage, not opacity, in its alpha; nothing is cut out then.
-                float alpha = (material.textureFlags & 64) != 0 ? 1.0 : finalAlbedo.a;
-                float share = clamp((alpha - material.cutout.x) / max(fwidth(alpha), 1e-4) + 1.0, 0.0, 1.0);
-                int samples = int(material.cutout.y);
-                if (samples > 1) {
-                    int kept = int(share * float(samples) + 0.5);
-                    if (kept == 0 || (alpha < material.cutout.x && alpha < 1.0 / 255.0)) {
-                        discard;
-                    }
-                    gl_SampleMask[0] = kept >= samples ? -1 : (1 << kept) - 1;
-                } else if (alpha < material.cutout.x) {
-                    discard;
-                }
-
-                float finalMetallic = material.metallic;
-                float finalRoughness = material.roughness;
-                if ((material.textureFlags & 4) != 0) {
-                    finalMetallic *= metallicRoughnessSample.b;
-                    finalRoughness *= metallicRoughnessSample.g;
-                }
-
-                vec3 finalEmissive = material.emissive;
-                if ((material.textureFlags & 8) != 0) {
-                    finalEmissive *= emissiveSample.rgb;
-                }
-
-                float finalAO = material.ambientOcclusion;
-                if ((material.textureFlags & 16) != 0) {
-                    finalAO *= aoSample;
-                }
-
-                // Normal mapping
-                vec3 N = normalize(fragNormal);
-                if ((material.textureFlags & 2) != 0) {
-                    normalSample.xy *= material.normalMapStrength;
-                    N = normalize(fragTBN * normalSample);
-                }
-                {{flip}}
-
-                // Output world position with valid flag
-                outPosition = vec4(fragWorldPos, (material.textureFlags & 32) == 0 ? 1.0 : 2.0);
-
-                // Output normal (encoded to [0,1] range) with metallic
-                outNormalMetallic = vec4(N * 0.5 + 0.5, finalMetallic);
-
-                // Output albedo with roughness
-                outAlbedoRoughness = vec4(finalAlbedo.rgb / max(finalAlbedo.a, 1.0 / 255.0), finalRoughness);
 
                 // Output emission with ambient occlusion
                 outEmissionAO = vec4(finalEmissive, finalAO);

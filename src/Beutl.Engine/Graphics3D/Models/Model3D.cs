@@ -124,11 +124,11 @@ public sealed partial class Model3D : Group3D
 
     private static Material3D CreateMaterial(MaterialData materialData)
     {
-        if (materialData.IsTransparent)
+        if (materialData.BlendOpacity is { } opacity)
         {
             var transparent = new TransparentMaterial();
             transparent.Color.Value = materialData.Albedo;
-            transparent.Opacity.Value = materialData.Opacity;
+            transparent.Opacity.Value = opacity;
             transparent.Roughness.Value = materialData.Roughness;
             TrySetTextureMap(transparent.ColorMap, materialData.AlbedoMapPath);
             return transparent;

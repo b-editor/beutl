@@ -117,6 +117,26 @@ public sealed class PBRAlphaCutoutTests
         });
     }
 
+    // Without a map the color's own alpha decides for the whole surface. A kept surface shows its full color.
+    [TestCase(100, 0f)]
+    [TestCase(200, 1f)]
+    public void Without_a_map_the_alpha_of_the_color_keeps_or_drops_the_surface(int alpha, float green)
+    {
+        var material = new PBRMaterial
+        {
+            Albedo = { Value = new Color((byte)alpha, 255, 255, 255) },
+            AlphaCutoff = { Value = 0.5f },
+        };
+        (byte[] pixels, _) = RenderInFrontOfRed(material, sampleCount: 4);
+
+        Vector4 center = ReadPixel(pixels, Size, 64, 64);
+        Assert.Multiple(() =>
+        {
+            Assert.That(center.X, Is.EqualTo(1f).Within(0.02f));
+            Assert.That(center.Y, Is.EqualTo(green).Within(0.02f));
+        });
+    }
+
     [Test]
     public void Repeating_map_cuts_every_repetition()
     {
@@ -212,6 +232,21 @@ public sealed class PBRAlphaCutoutTests
             Assert.That(offCenter.Z, Is.GreaterThan(0.9f), "A one-sided plane is culled from behind.");
             Assert.That(offCenter.X, Is.LessThan(0.1f));
             Assert.That(offCenter.Y, Is.LessThan(0.1f));
+        });
+    }
+
+    // A mirroring scale reverses the winding, so what the rasterizer calls a front face is the back of the surface.
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Double_sided_lights_a_mirrored_plane_as_the_plain_one(bool front)
+    {
+        Vector4 plain = ReadPixel(RenderLitPlane(doubleSided: true, front), Size, 64, 64);
+        Vector4 mirrored = ReadPixel(RenderLitPlane(doubleSided: true, front, mirrored: true), Size, 64, 64);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plain.Y, Is.GreaterThan(0.9f));
+            Assert.That(mirrored.Y, Is.EqualTo(plain.Y).Within(0.02f));
         });
     }
 
@@ -320,13 +355,17 @@ public sealed class PBRAlphaCutoutTests
     }
 
     private (byte[] Pixels, int Samples) RenderHolesScene(ImageTextureSource map, float cutoff, int sampleCount)
+        => RenderInFrontOfRed(
+            new PBRMaterial { AlbedoMap = { Value = map }, AlphaCutoff = { Value = cutoff } }, sampleCount);
+
+    private (byte[] Pixels, int Samples) RenderInFrontOfRed(PBRMaterial material, int sampleCount)
     {
         var near = new Plane3D
         {
             Width = { Value = 2f },
             Height = { Value = 2f },
             Rotation = { Value = new Vector3(90, 0, 0) },
-            Material = { Value = new PBRMaterial { AlbedoMap = { Value = map }, AlphaCutoff = { Value = cutoff } } },
+            Material = { Value = material },
         };
         var far = new Plane3D
         {
@@ -391,12 +430,13 @@ public sealed class PBRAlphaCutoutTests
             Colors.Black, Colors.White, 1f, sampleCount: 1);
     }
 
-    private byte[] RenderLitPlane(bool doubleSided, bool front)
+    private byte[] RenderLitPlane(bool doubleSided, bool front, bool mirrored = false)
     {
         var plane = new Plane3D
         {
             Width = { Value = 2f },
             Height = { Value = 2f },
+            Scale = { Value = new Vector3(mirrored ? -1 : 1, 1, 1) },
             Rotation = { Value = new Vector3(90, 0, 0) },
             Material =
             {

@@ -34,7 +34,7 @@ public sealed class ShadowCasterPipelinesTests
         for (int attempt = 0; attempt < 2; attempt++)
         {
             Assert.Throws<InvalidOperationException>(() => pipelines.BindCutout(
-                context.Object, compiler.Object, Mock.Of<IRenderPass3D>(), false, Mock.Of<ITexture2D>(), Matrix4x4.Identity));
+                context.Object, compiler.Object, Mock.Of<IRenderPass3D>(), false, repeats: false, Mock.Of<ITexture2D>(), Matrix4x4.Identity));
         }
 
         pipelines.Dispose();

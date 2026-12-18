@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+using Beutl.Composition;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Models;
 using Beutl.Graphics3D.Textures;
@@ -266,6 +267,18 @@ public sealed class ModelImportTests
             Assert.That(pbr.AlphaCutoff.Value, Is.EqualTo(0f));
             Assert.That(pbr.DoubleSided.Value, Is.False);
         });
+    }
+
+    // The color's alpha is stored in 8 bits, which must not push it below the cutoff it just reaches.
+    [Test]
+    public void Gltf_mask_with_a_base_color_alpha_at_the_cutoff_stays_visible()
+    {
+        var pbr = (PBRMaterial)ImportGltfMaterial("""
+            {"alphaMode":"MASK","pbrMetallicRoughness":{"baseColorFactor":[1,1,1,0.5]}}
+            """);
+        using var resource = (PBRMaterial.Resource)pbr.ToResource(CompositionContext.Default);
+
+        Assert.That(resource.IsInvisible, Is.False);
     }
 
     [Test]

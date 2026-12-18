@@ -89,7 +89,7 @@ internal sealed class ShadowCasterPipelines : IDisposable
         IShaderCompiler shaderCompiler)
         where TUbo : struct
     {
-        if (_cutoutSampler != null && _cutoutRepeatSampler != null)
+        if (_cutoutRepeatSampler != null)
             return;
 
         byte[] vertexSpirv = shaderCompiler.CompileToSpirv(_cutoutVertexShader, ShaderStage.Vertex);
@@ -143,17 +143,6 @@ internal sealed class ShadowCasterPipelines : IDisposable
             throw;
         }
     }
-
-    /// <summary>Binds the pipeline and the bindings for a caster with holes in it.</summary>
-    public void BindCutout<TUbo>(
-        IGraphicsContext context,
-        IShaderCompiler shaderCompiler,
-        IRenderPass3D renderPass,
-        bool doubleSided,
-        ITexture2D map,
-        in TUbo ubo)
-        where TUbo : unmanaged
-        => BindCutout(context, shaderCompiler, renderPass, doubleSided, repeats: false, map, in ubo);
 
     /// <summary>Binds the pipeline and the bindings for a caster with holes in it.</summary>
     public void BindCutout<TUbo>(
