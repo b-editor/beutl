@@ -223,6 +223,9 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     internal bool TryGetMarkerTime(string name, out MediaTime time)
         => Volatile.Read(ref _markerTimes).TryGetValue(name, out time);
 
+    internal string[] GetMarkerNamesInTimeOrder()
+        => [.. Volatile.Read(ref _markerTimes).OrderBy(pair => pair.Value).Select(pair => pair.Key)];
+
     private void OnMarkerAttached(SceneMarker marker)
     {
         marker.Time.ValueChanged += OnMarkerTimeChanged;
@@ -295,6 +298,14 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     }
 
     private sealed record BeatGridSnapshot(double SecondsPerBeat, MediaTime Offset);
+
+    internal double GetNearestBeat(MediaTime time)
+    {
+        BeatGridSnapshot grid = Volatile.Read(ref _beatGrid);
+        int subdivisions = BeatSubdivisions.Value;
+        double beat = (time.ToSeconds() - grid.Offset.ToSeconds()) / grid.SecondsPerBeat;
+        return Math.Round(beat * subdivisions, MidpointRounding.AwayFromZero) / subdivisions;
+    }
 
     internal void UpdateElementFollowTarget(Element element)
     {

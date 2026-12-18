@@ -4332,6 +4332,21 @@ quando o registro do histórico está ativado.</value>
   <data name="AddMarker" xml:space="preserve">
     <value>Adicionar marcador</value>
   </data>
+  <data name="Follow" xml:space="preserve">
+    <value>Seguir</value>
+  </data>
+  <data name="FollowNearestBeat" xml:space="preserve">
+    <value>Batida mais próxima</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>Parar de seguir</value>
+  </data>
+  <data name="FollowsMarkerTooltip" xml:space="preserve">
+    <value>Segue o marcador “{0}” ({1} s)</value>
+  </data>
+  <data name="FollowsBeatTooltip" xml:space="preserve">
+    <value>Segue a batida {0} ({1} s)</value>
+  </data>
   <data name="AddMarkerHere" xml:space="preserve">
     <value>Adicionar marcador aqui</value>
   </data>

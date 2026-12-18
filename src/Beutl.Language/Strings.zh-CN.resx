@@ -4330,6 +4330,21 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="AddMarker" xml:space="preserve">
     <value>添加标记</value>
   </data>
+  <data name="Follow" xml:space="preserve">
+    <value>跟随</value>
+  </data>
+  <data name="FollowNearestBeat" xml:space="preserve">
+    <value>最近的节拍</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>停止跟随</value>
+  </data>
+  <data name="FollowsMarkerTooltip" xml:space="preserve">
+    <value>跟随标记“{0}” ({1} 秒)</value>
+  </data>
+  <data name="FollowsBeatTooltip" xml:space="preserve">
+    <value>跟随节拍 {0} ({1} 秒)</value>
+  </data>
   <data name="AddMarkerHere" xml:space="preserve">
     <value>在此处添加标记</value>
   </data>

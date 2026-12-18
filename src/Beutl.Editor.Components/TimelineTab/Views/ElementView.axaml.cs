@@ -163,9 +163,38 @@ public sealed partial class ElementView : UserControl
         // protects cannot be locked either (ElementAttributeService.SetLocked refuses it).
         lockElement.IsEnabled = viewModel.CanToggleLock.Value
                                 && viewModel.LayerHeader.Value?.IsLocked.Value != true;
+        PopulateFollowMenu(viewModel);
         PopulateTrackMatteMenu(viewModel);
         PopulateTransitionMenu(viewModel, editable);
         PopulateAnimationMenu(viewModel, editable);
+    }
+
+    private void PopulateFollowMenu(ElementViewModel viewModel)
+    {
+        string[] names = viewModel.Scene.GetMarkerNamesInTimeOrder();
+        Element[] targets = viewModel.GetEditableFollowTargets();
+        followMenu.IsEnabled = names.Length > 0 && targets.Length > 0;
+        followMenu.Items.Clear();
+        foreach (string name in names)
+        {
+            followMenu.Items.Add(new FAMenuFlyoutItem
+            {
+                Text = name.Length == 0 ? Strings.MarkerSearch_Unnamed : name,
+                Command = viewModel.FollowMarker,
+                CommandParameter = name,
+            });
+        }
+
+        if (names.Length > 0)
+            followMenu.Items.Add(new FAMenuFlyoutSeparator());
+
+        followMenu.Items.Add(new FAMenuFlyoutItem { Text = Strings.FollowNearestBeat, Command = viewModel.FollowNearestBeat });
+        followMenu.Items.Add(new FAMenuFlyoutItem
+        {
+            Text = Strings.StopFollowing,
+            Command = viewModel.StopFollowing,
+            IsEnabled = targets.Any(element => element.FollowMarker.Value is not null || element.FollowBeat.Value is not null),
+        });
     }
 
     private async void SendToAgent_Click(object? sender, RoutedEventArgs e)

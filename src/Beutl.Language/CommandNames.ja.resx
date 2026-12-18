@@ -226,6 +226,15 @@
   <data name="AddMarker" xml:space="preserve">
     <value>マーカーを追加</value>
   </data>
+  <data name="FollowMarker" xml:space="preserve">
+    <value>マーカーに追従</value>
+  </data>
+  <data name="FollowBeat" xml:space="preserve">
+    <value>拍に追従</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>追従を解除</value>
+  </data>
   <data name="AddTransition" xml:space="preserve">
     <value>トランジションを追加</value>
   </data>

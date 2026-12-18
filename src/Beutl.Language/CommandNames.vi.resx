@@ -230,6 +230,15 @@
   <data name="AddMarker" xml:space="preserve">
     <value>Thêm điểm đánh dấu</value>
   </data>
+  <data name="FollowMarker" xml:space="preserve">
+    <value>Bám theo điểm đánh dấu</value>
+  </data>
+  <data name="FollowBeat" xml:space="preserve">
+    <value>Bám theo phách</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>Ngừng bám theo</value>
+  </data>
   <data name="AddTransition" xml:space="preserve">
     <value>Thêm chuyển cảnh</value>
   </data>

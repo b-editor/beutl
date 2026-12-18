@@ -4332,6 +4332,21 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="AddMarker" xml:space="preserve">
     <value>Marker hinzufügen</value>
   </data>
+  <data name="Follow" xml:space="preserve">
+    <value>Folgen</value>
+  </data>
+  <data name="FollowNearestBeat" xml:space="preserve">
+    <value>Nächstgelegener Schlag</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>Nicht mehr folgen</value>
+  </data>
+  <data name="FollowsMarkerTooltip" xml:space="preserve">
+    <value>Folgt dem Marker „{0}“ ({1} s)</value>
+  </data>
+  <data name="FollowsBeatTooltip" xml:space="preserve">
+    <value>Folgt Schlag {0} ({1} s)</value>
+  </data>
   <data name="AddMarkerHere" xml:space="preserve">
     <value>Marker hier hinzufügen</value>
   </data>

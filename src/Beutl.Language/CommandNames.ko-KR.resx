@@ -230,6 +230,15 @@
   <data name="AddMarker" xml:space="preserve">
     <value>마커 추가</value>
   </data>
+  <data name="FollowMarker" xml:space="preserve">
+    <value>마커 따라가기</value>
+  </data>
+  <data name="FollowBeat" xml:space="preserve">
+    <value>박자 따라가기</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>따라가기 해제</value>
+  </data>
   <data name="AddTransition" xml:space="preserve">
     <value>전환 추가</value>
   </data>

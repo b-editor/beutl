@@ -2,6 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reactive;
 using System.Runtime.InteropServices;
+using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
@@ -226,6 +227,57 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         }
 
         return first?.CanGroupSelectedElements() == true ? (first.GroupSelectedElements, false) : null;
+    }
+
+    internal static void FollowMarker(ElementViewModel viewModel, string name)
+    {
+        if (viewModel.Scene.TryGetMarkerTime(name, out MediaTime time))
+        {
+            EditFollowing(viewModel, CommandNames.FollowMarker,
+                element => SetFollowTarget(element, name, null, element.Start.Value - time));
+        }
+    }
+
+    internal static void FollowNearestBeat(ElementViewModel viewModel)
+    {
+        Scene scene = viewModel.Scene;
+        EditFollowing(viewModel, CommandNames.FollowBeat, element =>
+        {
+            double beat = scene.GetNearestBeat(element.Start.Value);
+            if (scene.TryGetBeatTime(beat, out MediaTime time))
+                SetFollowTarget(element, null, beat, element.Start.Value - time);
+        });
+    }
+
+    internal static void StopFollowing(ElementViewModel viewModel)
+        => EditFollowing(viewModel, CommandNames.StopFollowing,
+            element => SetFollowTarget(element, null, null, MediaTime.Zero));
+
+    private static void EditFollowing(ElementViewModel viewModel, string name, Action<Element> edit)
+    {
+        Element[] targets = viewModel.GetEditableFollowTargets();
+        if (targets.Length == 0) return;
+
+        HistoryManager history = viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>();
+        history.ExecuteInTransaction(() =>
+        {
+            foreach (Element element in targets)
+                edit(element);
+        }, name);
+    }
+
+    private static void SetFollowTarget(Element element, string? marker, double? beat, MediaTime offset)
+    {
+        // Clear the previous anchor before it can use the new anchor's offset.
+        if (element.FollowMarker.Value != marker || element.FollowBeat.Value != beat)
+        {
+            element.FollowMarker.Value = null;
+            element.FollowBeat.Value = null;
+        }
+
+        element.FollowOffset.Value = offset;
+        element.FollowMarker.Value = marker;
+        element.FollowBeat.Value = beat;
     }
 
     private static Task OnSelectedElement(

@@ -4332,6 +4332,21 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="AddMarker" xml:space="preserve">
     <value>Добавить маркер</value>
   </data>
+  <data name="Follow" xml:space="preserve">
+    <value>Следовать</value>
+  </data>
+  <data name="FollowNearestBeat" xml:space="preserve">
+    <value>Ближайшая доля</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>Прекратить следование</value>
+  </data>
+  <data name="FollowsMarkerTooltip" xml:space="preserve">
+    <value>Следует за маркером «{0}» ({1} с)</value>
+  </data>
+  <data name="FollowsBeatTooltip" xml:space="preserve">
+    <value>Следует за долей {0} ({1} с)</value>
+  </data>
   <data name="AddMarkerHere" xml:space="preserve">
     <value>Добавить маркер здесь</value>
   </data>

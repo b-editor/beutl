@@ -4332,6 +4332,21 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="AddMarker" xml:space="preserve">
     <value>Ajouter un marqueur</value>
   </data>
+  <data name="Follow" xml:space="preserve">
+    <value>Suivre</value>
+  </data>
+  <data name="FollowNearestBeat" xml:space="preserve">
+    <value>Temps le plus proche</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>Arrêter le suivi</value>
+  </data>
+  <data name="FollowsMarkerTooltip" xml:space="preserve">
+    <value>Suit le marqueur « {0} » ({1} s)</value>
+  </data>
+  <data name="FollowsBeatTooltip" xml:space="preserve">
+    <value>Suit le temps {0} ({1} s)</value>
+  </data>
   <data name="AddMarkerHere" xml:space="preserve">
     <value>Ajouter un marqueur ici</value>
   </data>

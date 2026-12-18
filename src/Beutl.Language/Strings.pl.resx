@@ -4332,6 +4332,21 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="AddMarker" xml:space="preserve">
     <value>Dodaj znacznik</value>
   </data>
+  <data name="Follow" xml:space="preserve">
+    <value>Podążaj za</value>
+  </data>
+  <data name="FollowNearestBeat" xml:space="preserve">
+    <value>Najbliższe uderzenie</value>
+  </data>
+  <data name="StopFollowing" xml:space="preserve">
+    <value>Przestań podążać</value>
+  </data>
+  <data name="FollowsMarkerTooltip" xml:space="preserve">
+    <value>Podąża za znacznikiem „{0}” ({1} s)</value>
+  </data>
+  <data name="FollowsBeatTooltip" xml:space="preserve">
+    <value>Podąża za uderzeniem {0} ({1} s)</value>
+  </data>
   <data name="AddMarkerHere" xml:space="preserve">
     <value>Dodaj znacznik tutaj</value>
   </data>

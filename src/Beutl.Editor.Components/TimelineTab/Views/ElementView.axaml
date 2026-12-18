@@ -199,6 +199,7 @@
                         <icons:FluentIconSource Icon="Flag" />
                     </ui:FAMenuFlyoutItem.IconSource>
                 </ui:FAMenuFlyoutItem>
+                <ui:FAMenuFlyoutSubItem x:Name="followMenu" Text="{x:Static lang:Strings.Follow}" />
                 <ui:FAMenuFlyoutSeparator />
                 <ui:FAMenuFlyoutSubItem x:Name="bulkSelectionMenu" Text="{x:Static lang:Strings.BulkSelection}" />
                 <ui:FAMenuFlyoutItem x:Name="groupSelectedElements"
@@ -333,9 +334,31 @@
                                     Stroke="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}"
                                     Times="{Binding KeyFrameMarkTimes.Value}" />
             <!-- The status glyphs own columns and leave pointer input to the clip. -->
-            <Grid Height="21" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*" VerticalAlignment="Center">
+            <Grid Height="21" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*" VerticalAlignment="Center">
+                <StackPanel x:Name="followIndicator"
+                            Grid.Column="0"
+                            Margin="6,0,0,0"
+                            VerticalAlignment="Center"
+                            Background="Transparent"
+                            IsVisible="{Binding FollowIndicator.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Orientation="Horizontal"
+                            Spacing="3"
+                            ToolTip.Tip="{Binding FollowIndicator.Value.Tooltip}">
+                    <icons:FluentIcon VerticalAlignment="Center"
+                                      FontSize="12"
+                                      Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                      IsVisible="{Binding FollowIndicator.Value.IsMarker, FallbackValue=False}"
+                                      Icon="Flag" />
+                    <TextBlock x:Name="followIndicatorLabel"
+                               MaxWidth="88"
+                               VerticalAlignment="Center"
+                               FontSize="11"
+                               Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                               Text="{Binding FollowIndicator.Value.Label}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
                 <icons:FluentIcon x:Name="lockIcon"
-                                  Grid.Column="0"
+                                  Grid.Column="1"
                                   Margin="6,0,0,0"
                                   VerticalAlignment="Center"
                                   FontSize="12"
@@ -344,7 +367,7 @@
                                   IsVisible="{Binding IsLockedByUser.Value}"
                                   Icon="LockClosed" />
                 <icons:FluentIcon x:Name="recoveryIcon"
-                                  Grid.Column="1"
+                                  Grid.Column="2"
                                   Margin="6,0,0,0"
                                   VerticalAlignment="Center"
                                   FontSize="12"
@@ -353,7 +376,7 @@
                                   IsVisible="{Binding IsRecoveryProtected.Value}"
                                   Icon="Warning" />
                 <icons:FluentIcon x:Name="undisplayableDataIcon"
-                                  Grid.Column="2"
+                                  Grid.Column="3"
                                   Margin="6,0,0,0"
                                   VerticalAlignment="Center"
                                   FontSize="13"
@@ -362,7 +385,7 @@
                                   IsVisible="{Binding UndisplayableDataToolTip.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                   Icon="DocumentError" />
                 <icons:FluentIcon x:Name="flowInputWarningIcon"
-                                  Grid.Column="3"
+                                  Grid.Column="4"
                                   Margin="6,0,0,0"
                                   VerticalAlignment="Center"
                                   FontSize="14"
@@ -372,7 +395,7 @@
                                   Icon="Warning"
                                   IconVariant="Filled" />
                 <TextBlock x:Name="matteIndicator"
-                           Grid.Column="4"
+                           Grid.Column="5"
                            Margin="6,0,0,1"
                            VerticalAlignment="Center"
                            Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
@@ -380,7 +403,7 @@
                            Text="{Binding MatteIndicator.Value}"
                            IsVisible="{Binding MatteIndicator.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <TextBlock x:Name="textBlock"
-                           Grid.Column="5"
+                           Grid.Column="6"
                            Margin="6,0,0,1"
                            VerticalAlignment="Center"
                            ClipToBounds="True"
@@ -388,7 +411,7 @@
                            IsHitTestVisible="False"
                            Text="{Binding Name.Value}" />
                 <TextBox x:Name="textBox"
-                         Grid.Column="5"
+                         Grid.Column="6"
                          Height="21"
                          MinHeight="0"
                          HorizontalAlignment="Stretch"
