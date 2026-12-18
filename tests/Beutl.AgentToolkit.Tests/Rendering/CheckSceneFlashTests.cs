@@ -130,6 +130,42 @@ public sealed class CheckSceneFlashTests
             Is.EquivalentTo(new[] { "5 general flashes per second", "5 red flashes per second" }));
     }
 
+    // sRGB grays 177, 190 and 202 have relative luminances of about 0.44, 0.515 and 0.59: each level lies within 0.1 of
+    // the first frame's, but 0.15 from the other level.
+    [Test]
+    public async Task Flashes_between_levels_on_either_side_of_the_first_frame_are_measured()
+    {
+        Scene scene = CreateScene(2);
+        AddLeadIn(scene, 0.1, Color.FromRgb(190, 190, 190));
+        AddFlashingRectangle(scene, 0.1, 2, first: Color.FromRgb(177, 177, 177), second: Color.FromRgb(202, 202, 202));
+
+        Assert.That(
+            (await AnalyzeAsync(scene)).Findings.Select(item => item.Measured),
+            Is.EqualTo(new[] { "5 general flashes per second" }));
+    }
+
+    // The paler red lies under 0.2 from red in u'v', so red flashes are measured from the gray or black that follows it.
+    [Test]
+    public async Task Red_flashes_after_a_paler_red_lead_in_are_measured()
+    {
+        Scene withGray = CreateScene(2);
+        AddLeadIn(withGray, 0.1, Color.FromRgb(200, 90, 90));
+        AddFlashingRectangle(withGray, 0.1, 2, first: Colors.Red, second: Color.FromRgb(128, 128, 128));
+        Scene withBlack = CreateScene(2);
+        AddLeadIn(withBlack, 0.1, Color.FromRgb(200, 90, 90));
+        AddFlashingRectangle(withBlack, 0.1, 2, first: Colors.Black, second: Colors.Red);
+
+        CheckSceneResponse gray = await AnalyzeAsync(withGray);
+        CheckSceneResponse black = await AnalyzeAsync(withBlack);
+        Assert.Multiple(() =>
+        {
+            Assert.That(gray.Findings.Select(item => item.Measured), Is.EqualTo(new[] { "5 red flashes per second" }));
+            Assert.That(
+                black.Findings.Select(item => item.Measured),
+                Is.EquivalentTo(new[] { "5 general flashes per second", "5 red flashes per second" }));
+        });
+    }
+
     [TestCase(2, false)]
     [TestCase(120, true)]
     public async Task Inverting_checkerboards_are_measured_when_the_squares_cover_whole_blocks(
@@ -260,6 +296,13 @@ public sealed class CheckSceneFlashTests
 
     private ValueTask<CheckSceneResponse> AnalyzeAsync(Scene scene, SceneCheckOptions? options = null)
         => CheckSceneTestHelpers.AnalyzeAsync(_decoders, scene, options ?? s_flashOnly);
+
+    private static void AddLeadIn(Scene scene, double duration, Color color)
+    {
+        PixelSize size = scene.FrameSize.Value;
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(duration));
+        element.AddObject(CheckSceneTestHelpers.CreateFullFrameRect(size.Width, size.Height, color));
+    }
 
     private static void AddFlashingRectangle(
         Scene scene, double start, double end, double halfPeriod = 0.1, int? rectangleHeight = null,
