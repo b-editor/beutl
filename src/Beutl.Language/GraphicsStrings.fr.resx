@@ -1760,6 +1760,12 @@
   <data name="TransparentMaterial_IndexOfRefraction" xml:space="preserve">
     <value>Indice de réfraction</value>
   </data>
+  <data name="TransparentMaterial_Thickness" xml:space="preserve">
+    <value>Épaisseur</value>
+  </data>
+  <data name="TransparentMaterial_Thickness_Description" xml:space="preserve">
+    <value>Distance parcourue par la lumière dans le matériau. Au-dessus de 0, la scène située derrière est réfractée.</value>
+  </data>
   <data name="TransparentMaterial_Roughness" xml:space="preserve">
     <value>Rugosité</value>
   </data>

@@ -58,6 +58,7 @@ internal sealed class Renderer3D : IRenderer3D
     internal bool HasAmbientOcclusionTarget => _viewport?.HasAmbientOcclusionTarget == true;
     internal bool HasEnvironmentTarget => _viewport?.HasEnvironmentTarget == true;
     internal int EnvironmentCaptureCount => _viewport?.EnvironmentCaptureCount ?? 0;
+    internal int BackgroundCaptureCount => _viewport?.Transparent.CaptureCount ?? 0;
     internal int DrawnPartCount => _viewport?.Geometry.DrawnPartCount ?? 0;
     internal int TransparentEntryCount { get; private set; }
 
@@ -1150,6 +1151,7 @@ internal sealed class Renderer3D : IRenderer3D
         private SkyboxPass? _skybox;
         private EnvironmentLightingPass? _environment;
         private AmbientOcclusionPass? _ambientOcclusion;
+        private BackgroundCapturePass? _backgroundCapture;
 
         public GeometryPass Geometry { get; private set; } = null!;
         public LightingPass Lighting { get; private set; } = null!;
@@ -1171,7 +1173,8 @@ internal sealed class Renderer3D : IRenderer3D
             Lighting.Initialize(width, height);
             ITexture2D litColor = Lighting.OutputTexture!;
 
-            Transparent = new TransparentPass(context, compiler, depth);
+            Transparent = new TransparentPass(
+                context, compiler, depth, Geometry.PositionTexture!, EnsureBackgroundCaptureTarget);
             Transparent.SetColorTexture(litColor);
             Transparent.Initialize(width, height);
 
@@ -1277,6 +1280,26 @@ internal sealed class Renderer3D : IRenderer3D
             _ambientOcclusion = pass;
         }
 
+        public BackgroundCapturePass EnsureBackgroundCaptureTarget()
+        {
+            if (_backgroundCapture != null)
+                return _backgroundCapture;
+
+            var pass = new BackgroundCapturePass(context, compiler);
+            try
+            {
+                pass.Initialize(Output.Width, Output.Height);
+            }
+            catch
+            {
+                pass.Dispose();
+                throw;
+            }
+
+            _backgroundCapture = pass;
+            return pass;
+        }
+
         public void EnsureSkyboxTarget()
         {
             if (_skybox != null)
@@ -1335,7 +1358,7 @@ internal sealed class Renderer3D : IRenderer3D
         public void Dispose()
         {
             RenderNode3D.DisposeResources([Flip, DepthResolve, DepthExport, Gizmo, Transparent, Lighting,
-                _environment, _skybox, _ambientOcclusion, Geometry, GizmoOutput, Output]);
+                _environment, _skybox, _ambientOcclusion, _backgroundCapture, Geometry, GizmoOutput, Output]);
         }
     }
 }

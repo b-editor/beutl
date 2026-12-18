@@ -1760,6 +1760,12 @@
   <data name="TransparentMaterial_IndexOfRefraction" xml:space="preserve">
     <value>Kırılma indisi</value>
   </data>
+  <data name="TransparentMaterial_Thickness" xml:space="preserve">
+    <value>Kalınlık</value>
+  </data>
+  <data name="TransparentMaterial_Thickness_Description" xml:space="preserve">
+    <value>Işığın malzeme içinde aldığı yol. 0'ın üzerinde, arkadaki sahne kırılarak görünür.</value>
+  </data>
   <data name="TransparentMaterial_Roughness" xml:space="preserve">
     <value>Pürüzlülük</value>
   </data>

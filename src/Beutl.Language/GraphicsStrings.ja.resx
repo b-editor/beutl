@@ -1756,6 +1756,12 @@
   <data name="TransparentMaterial_IndexOfRefraction" xml:space="preserve">
     <value>屈折率</value>
   </data>
+  <data name="TransparentMaterial_Thickness" xml:space="preserve">
+    <value>厚み</value>
+  </data>
+  <data name="TransparentMaterial_Thickness_Description" xml:space="preserve">
+    <value>光が素材の中を進む距離です。0より大きくすると、奥の景色が屈折して見えます。</value>
+  </data>
   <data name="TransparentMaterial_Roughness" xml:space="preserve">
     <value>粗さ</value>
   </data>

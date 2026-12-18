@@ -117,6 +117,12 @@ public readonly struct RenderContext3D
 
     internal float EnvironmentIntensity { get; init; }
 
+    internal ITexture2D? CapturedBackground { get; init; }
+
+    internal ITexture2D? OpaquePosition { get; init; }
+
+    internal int OpaquePositionSampleCount { get; init; } = 1;
+
     /// <summary>
     /// Gets the primary directional light direction, or (0, -1, -1) if no directional light is present.
     /// </summary>
