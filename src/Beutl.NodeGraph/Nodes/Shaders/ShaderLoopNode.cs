@@ -152,6 +152,7 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
 
         // The graphs of the iterations after the first, which uses the group's own, when the body holds pictures.
         private readonly List<GraphSnapshot> _stepSnapshots = [];
+        private bool _stepTopologyChanged;
 
         public override void Initialize(GraphCompositionContext context)
         {
@@ -166,15 +167,19 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
             base.Uninitialize();
         }
 
-        private void OnStepTopologyChanged(object? sender, EventArgs e)
-        {
-            foreach (GraphSnapshot snapshot in _stepSnapshots)
-                snapshot.MarkDirty();
-        }
+        // An edit raises this on the document thread while a render may be growing or trimming the list, so only the
+        // render thread, which owns the list, marks the snapshots.
+        private void OnStepTopologyChanged(object? sender, EventArgs e) => Volatile.Write(ref _stepTopologyChanged, true);
 
         private GraphSnapshot StepSnapshot(GraphSnapshot first, int index, GraphGroup group, GraphCompositionContext context)
         {
             if (index == 0) return first;
+            if (Interlocked.Exchange(ref _stepTopologyChanged, false))
+            {
+                foreach (GraphSnapshot built in _stepSnapshots)
+                    built.MarkDirty();
+            }
+
             while (_stepSnapshots.Count < index)
                 _stepSnapshots.Add(new GraphSnapshot());
             GraphSnapshot snapshot = _stepSnapshots[index - 1];
