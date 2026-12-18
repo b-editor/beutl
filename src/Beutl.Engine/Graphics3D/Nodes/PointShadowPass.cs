@@ -404,7 +404,7 @@ void main() {
                 FarPlane = _farPlane,
                 Cutout = cutout.ShaderParameters,
             };
-            _pipelines.BindCutout(Context, ShaderCompiler, RenderPass!, doubleSided, map, in ubo);
+            _pipelines.BindCutout(Context, ShaderCompiler, RenderPass!, doubleSided, cutout.Repeats, map, in ubo);
         }
         else if (_pipelines.Bind(RenderPass!, doubleSided, out IPipeline3D pipeline))
         {

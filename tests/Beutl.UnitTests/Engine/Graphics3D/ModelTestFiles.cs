@@ -17,7 +17,8 @@ internal static class ModelTestFiles
         object[]? nodes = null,
         int[]? roots = null,
         bool normals = false,
-        string? textureUri = null)
+        string? textureUri = null,
+        string? materialJson = null)
     {
         Directory.CreateDirectory(directory);
         // The triangle faces Normalize(0, -1, 1), the normal written when normals is set.
@@ -58,7 +59,8 @@ internal static class ModelTestFiles
             Assert.That(bitmap.Save(stream, EncodedImageFormat.Png), Is.True);
             byte[] png = stream.ToArray();
             json["meshes"]![0]!["primitives"]![0]!["material"] = 0;
-            json["materials"] = JsonNode.Parse("[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}]");
+            if (materialJson == null)
+                json["materials"] = JsonNode.Parse("[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}}}]");
             json["textures"] = JsonNode.Parse("[{\"source\":0}]");
             if (textureUri != null)
                 json["images"] = JsonSerializer.SerializeToNode(new[] { new { uri = textureUri } });
@@ -70,6 +72,11 @@ internal static class ModelTestFiles
             }
             else
                 json["images"] = JsonSerializer.SerializeToNode(new[] { new { uri = "data:image/png;base64," + Convert.ToBase64String(png) } });
+        }
+        if (materialJson != null)
+        {
+            json["meshes"]![0]!["primitives"]![0]!["material"] = 0;
+            json["materials"] = JsonNode.Parse("[" + materialJson + "]");
         }
         if (!binary)
         {

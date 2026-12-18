@@ -33,7 +33,11 @@ internal readonly record struct MaterialData(
     string? NormalMapPath,
     string? MetallicRoughnessMapPath,
     string? EmissiveMapPath,
-    string? AOMapPath
+    string? AOMapPath,
+    float AlphaCutoff = 0f,
+    bool DoubleSided = false,
+    bool IsTransparent = false,
+    float Opacity = 1f
 );
 
 /// <summary>
@@ -176,7 +180,10 @@ public class ModelSource : EngineObject, IFileSource
 
             // Process materials first
             _toYUp = GetRotationToYUp(scene, path);
-            ProcessMaterials(assimp, scene);
+            string extension = System.IO.Path.GetExtension(path);
+            bool isGltf = extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".glb", StringComparison.OrdinalIgnoreCase);
+            ProcessMaterials(assimp, scene, isGltf);
 
             ProcessNode(scene->MRootNode, scene);
             _dependencies.UnionWith(fileSystem.Paths);
@@ -225,16 +232,16 @@ public class ModelSource : EngineObject, IFileSource
         };
     }
 
-    private unsafe void ProcessMaterials(Assimp assimp, Scene* scene)
+    private unsafe void ProcessMaterials(Assimp assimp, Scene* scene, bool isGltf)
     {
         for (uint i = 0; i < scene->MNumMaterials; i++)
         {
             var material = scene->MMaterials[i];
-            ProcessMaterial(assimp, scene, material);
+            ProcessMaterial(assimp, scene, material, isGltf);
         }
     }
 
-    private unsafe void ProcessMaterial(Assimp assimp, Scene* scene, Material* material)
+    private unsafe void ProcessMaterial(Assimp assimp, Scene* scene, Material* material, bool isGltf)
     {
         Vector4 diffuseColor = new(1, 1, 1, 1);
         assimp.GetMaterialColor(material, Assimp.MatkeyColorDiffuse, 0, 0, ref diffuseColor);
@@ -273,24 +280,71 @@ public class ModelSource : EngineObject, IFileSource
         string? emissiveMapPath = GetTexturePath(assimp, scene, material, TextureType.Emissive, TextureType.EmissionColor);
         string? aoMapPath = GetTexturePath(assimp, scene, material, TextureType.AmbientOcclusion, TextureType.Lightmap);
 
-        _materialDataList.Add(new MaterialData(
-            Color.FromArgb(
-                (byte)(opacity * 255),
-                (byte)(diffuseColor.X * 255),
-                (byte)(diffuseColor.Y * 255),
-                (byte)(diffuseColor.Z * 255)),
-            Color.FromArgb(
-                255,
-                (byte)(emissiveColor.X * 255),
-                (byte)(emissiveColor.Y * 255),
-                (byte)(emissiveColor.Z * 255)),
-            metallic,
-            roughness,
-            albedoMapPath,
-            normalMapPath,
-            metallicRoughnessMapPath,
-            emissiveMapPath,
-            aoMapPath));
+        int twoSided = 0;
+        max = 1;
+        assimp.GetMaterialIntegerArray(material, Assimp.MatkeyTwosided, 0, 0, ref twoSided, ref max);
+        bool doubleSided = twoSided != 0;
+        Color albedoColor = Color.FromArgb(
+            255,
+            (byte)(diffuseColor.X * 255),
+            (byte)(diffuseColor.Y * 255),
+            (byte)(diffuseColor.Z * 255));
+
+        if (isGltf)
+        {
+            AssimpString alphaMode = default;
+            bool hasAlphaMode = assimp.GetMaterialString(material, "$mat.gltf.alphaMode", 0, 0, ref alphaMode) == Return.Success
+                && alphaMode.Length > 0;
+            string mode = hasAlphaMode ? alphaMode.AsString : "OPAQUE";
+            float cutoff = 0.5f;
+            max = 1;
+            if (assimp.GetMaterialFloatArray(material, "$mat.gltf.alphaCutoff", 0, 0, ref cutoff, ref max) != Return.Success)
+                cutoff = 0.5f;
+
+            float baseAlpha = diffuseColor.W;
+            if (mode == "MASK")
+            {
+                AddMaterial(albedoColor, (byte)(baseAlpha * 255), cutoff, doubleSided, isTransparent: false, opacity);
+            }
+            else if (mode == "BLEND" && baseAlpha < 1f)
+            {
+                AddMaterial(albedoColor, 255, 0f, doubleSided, isTransparent: true, baseAlpha);
+            }
+            else
+            {
+                AddMaterial(albedoColor, 255, mode == "BLEND" ? 0.5f : 0f, doubleSided, isTransparent: false, opacity);
+            }
+        }
+        else if (opacity > 0f && opacity < 1f)
+        {
+            AddMaterial(albedoColor, 255, 0f, doubleSided, isTransparent: true, opacity);
+        }
+        else
+        {
+            AddMaterial(albedoColor, 255, 0f, doubleSided, isTransparent: false, opacity);
+        }
+
+        void AddMaterial(Color color, byte alpha, float cutoff, bool sides, bool isTransparent, float transparentOpacity)
+        {
+            _materialDataList.Add(new MaterialData(
+                new Color(alpha, color.R, color.G, color.B),
+                Color.FromArgb(
+                    255,
+                    (byte)(emissiveColor.X * 255),
+                    (byte)(emissiveColor.Y * 255),
+                    (byte)(emissiveColor.Z * 255)),
+                metallic,
+                roughness,
+                albedoMapPath,
+                normalMapPath,
+                metallicRoughnessMapPath,
+                emissiveMapPath,
+                aoMapPath,
+                cutoff,
+                sides,
+                isTransparent,
+                transparentOpacity));
+        }
     }
 
     /// <summary>

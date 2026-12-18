@@ -1310,8 +1310,14 @@
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
     <value>Mappa albedo</value>
   </data>
+  <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
+    <value>Soglia alfa</value>
+  </data>
   <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
     <value>Occlusione ambientale</value>
+  </data>
+  <data name="PBRMaterial_DoubleSided" xml:space="preserve">
+    <value>Doppia faccia</value>
   </data>
   <data name="PBRMaterial_Emissive" xml:space="preserve">
     <value>Emissivo</value>

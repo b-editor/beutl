@@ -1310,8 +1310,14 @@
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
     <value>Bản đồ albedo</value>
   </data>
+  <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
+    <value>Ngưỡng cắt alpha</value>
+  </data>
   <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
     <value>Che khuất môi trường</value>
+  </data>
+  <data name="PBRMaterial_DoubleSided" xml:space="preserve">
+    <value>Hai mặt</value>
   </data>
   <data name="PBRMaterial_Emissive" xml:space="preserve">
     <value>Phát sáng</value>

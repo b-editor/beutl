@@ -1306,8 +1306,14 @@
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
     <value>アルベドマップ</value>
   </data>
+  <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
+    <value>切り抜きのしきい値</value>
+  </data>
   <data name="PBRMaterial_AmbientOcclusion" xml:space="preserve">
     <value>環境遮蔽</value>
+  </data>
+  <data name="PBRMaterial_DoubleSided" xml:space="preserve">
+    <value>両面</value>
   </data>
   <data name="PBRMaterial_Emissive" xml:space="preserve">
     <value>発光色</value>
