@@ -61,6 +61,10 @@ public class ShaderGraphValue<T> : IShaderGraphValue, IPictureWire
     }
 }
 
+/// <summary>A picture taken in as an image wire. Recording it reads the picture and nothing before it.</summary>
+internal sealed class ShaderPictureValue(RenderNode picture)
+    : ShaderGraphValue<ShaderImage>(recording => recording.Picture(picture));
+
 /// <summary>An image wire that also says how the pass reading it samples it.</summary>
 public sealed class ShaderSampledImageValue : ShaderGraphValue<ShaderImage>
 {

@@ -2,6 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Beutl.Editor;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
 using Beutl.Language;
 using Beutl.NodeGraph.Composition;
@@ -63,10 +64,108 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
         base.Deserialize(context);
     }
 
+    /// <summary>Whether a node inside holds pictures, which stay the same render node from one evaluation to the next.</summary>
+    /// <remarks>One set of such nodes would be every iteration's picture at once, and the next iteration would take
+    /// the last one's picture as its own input, so these iterations each need their own.</remarks>
+    private static bool HoldsPictures(GraphGroup group)
+        => group.EnumerateGraphs()
+            .SelectMany(graph => graph.Nodes)
+            .SelectMany(node => node.EnumerateMembers())
+            .Any(member => member.AssociatedType is { } type && typeof(RenderNode).IsAssignableFrom(type));
+
+    /// <summary>The states whose next value can lead back to the last one without passing a picture.</summary>
+    /// <remarks>Recording such a state records the one before it, and so on back through every iteration, unless the
+    /// loop records them in order first. A way back through a picture stops there: the picture records its own
+    /// graph. A group inside could hide either, so one counts as a way back.</remarks>
+    private static bool[] ChainedStates(GraphGroup group, int count)
+    {
+        var sources = new Dictionary<IInputPort, List<IOutputPort>>(ReferenceEqualityComparer.Instance);
+        foreach (Connection connection in group.AllConnections)
+        {
+            if (connection.Input.Value.Value is not IInputPort input || connection.Output.Value.Value is not IOutputPort output)
+                continue;
+            if (!sources.TryGetValue(input, out List<IOutputPort>? list))
+                sources.Add(input, list = []);
+            list.Add(output);
+        }
+
+        var chained = new bool[count];
+        if (group.Output.Value is not { } loopOutput) return chained;
+        for (int i = 0; i < count && i < loopOutput.Items.Count; i++)
+        {
+            if (loopOutput.Items[i] is not IInputPort start) continue;
+            var visited = new HashSet<GraphNode>(ReferenceEqualityComparer.Instance);
+            var pending = new Stack<IInputPort>();
+            pending.Push(start);
+            while (!chained[i] && pending.TryPop(out IInputPort? port))
+            {
+                if (port.AssociatedType is { } type && typeof(RenderNode).IsAssignableFrom(type)) continue;
+                if (!sources.TryGetValue(port, out List<IOutputPort>? outputs)) continue;
+                foreach (IOutputPort output in outputs)
+                {
+                    GraphNode? node = output.FindHierarchicalParent<GraphNode>();
+                    if (node is ShaderLoopInput or GroupNode)
+                    {
+                        chained[i] = true;
+                        break;
+                    }
+
+                    if (node == null || !visited.Add(node)) continue;
+                    foreach (IInputPort next in node.EnumerateMembers().OfType<IInputPort>())
+                        pending.Push(next);
+                }
+            }
+        }
+
+        return chained;
+    }
+
     public partial class Resource
     {
         // Far past what a frame can render; the check exists so a mistyped time reports instead of hanging.
         private const int MaximumSteps = 100_000;
+
+        // The graphs of the iterations after the first, which uses the group's own, when the body holds pictures.
+        private readonly List<GraphSnapshot> _stepSnapshots = [];
+
+        public override void Initialize(GraphCompositionContext context)
+        {
+            base.Initialize(context);
+            RequireOriginal().Group.Value.TopologyChanged += OnStepTopologyChanged;
+        }
+
+        public override void Uninitialize()
+        {
+            RequireOriginal().Group.Value.TopologyChanged -= OnStepTopologyChanged;
+            TrimStepSnapshots(0);
+            base.Uninitialize();
+        }
+
+        private void OnStepTopologyChanged(object? sender, EventArgs e)
+        {
+            foreach (GraphSnapshot snapshot in _stepSnapshots)
+                snapshot.MarkDirty();
+        }
+
+        private GraphSnapshot StepSnapshot(GraphSnapshot first, int index, GraphGroup group, GraphCompositionContext context)
+        {
+            if (index == 0) return first;
+            while (_stepSnapshots.Count < index)
+                _stepSnapshots.Add(new GraphSnapshot());
+            GraphSnapshot snapshot = _stepSnapshots[index - 1];
+            snapshot.Build(group, context);
+            return snapshot;
+        }
+
+        private void TrimStepSnapshots(int count)
+        {
+            for (int i = _stepSnapshots.Count - 1; i >= count; i--)
+            {
+                GraphSnapshot snapshot = _stepSnapshots[i];
+                _stepSnapshots.RemoveAt(i);
+                snapshot.Dispose();
+            }
+        }
 
         /// <summary>The iterations to evaluate, or null with a message for a request that cannot run.</summary>
         private protected virtual ShaderLoopStep[]? GetSteps(GraphCompositionContext context, out string? error)
@@ -102,43 +201,58 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
 
             ShaderLoopStep[]? steps = GetSteps(context, out string? error);
             node.Errors.ReportOwn(error);
+            bool ownGraphs = HoldsPictures(group);
+            // Sharing one graph, a state's next value is recorded only through the wires, so all are recorded in order.
+            bool[] chained = ownGraphs ? ChainedStates(group, Math.Min(inputCount, outputCount)) : [];
+            TrimStepSnapshots(ownGraphs && steps != null ? Math.Max(steps.Length - 1, 0) : 0);
             try
             {
                 var ordered = new List<IShaderGraphValue>();
                 if (steps is { Length: > 0 })
                 {
-                    int inputSlot = snapshot.FindSlotIndex(inputNode);
-                    int outputSlot = snapshot.FindSlotIndex(outputNode);
-                    var inputResource = snapshot.GetResource(inputSlot) as GroupInput.Resource;
-                    inputResource?.OuterInputValues = states;
                     var stepContext = new GraphCompositionContext(context.Time)
                     {
                         DisableResourceShare = context.DisableResourceShare,
                         Conditions = context.Conditions
                     };
-                    foreach (ShaderLoopStep step in steps)
+                    GraphSnapshot current = snapshot;
+                    int outputSlot = -1;
+                    for (int index = 0; index < steps.Length; index++)
                     {
+                        ShaderLoopStep step = steps[index];
+                        if (index == 0 || ownGraphs)
+                        {
+                            current = ownGraphs ? StepSnapshot(snapshot, index, group, context) : snapshot;
+                            outputSlot = current.FindSlotIndex(outputNode);
+                            var inputResource = current.GetResource(current.FindSlotIndex(inputNode)) as GroupInput.Resource;
+                            inputResource?.OuterInputValues = states;
+                        }
+
                         stepContext.Time = StepTime(node, context, step);
                         stepContext.LoopStep = step;
-                        snapshot.Evaluate(stepContext);
+                        current.Evaluate(stepContext);
                         for (int i = 0; i < Math.Min(inputCount, outputCount); i++)
                         {
                             // A state nothing writes keeps its value.
-                            if (snapshot.HasInputConnection(outputSlot, i)
-                                && snapshot.GetItemValue(outputSlot, i) is { } next)
+                            if (current.HasInputConnection(outputSlot, i)
+                                && current.GetItemValue(outputSlot, i) is { } next)
                                 states[i].PropagateFrom(next);
                         }
 
-                        foreach (IItemValue state in states)
+                        for (int i = 0; i < states.Length; i++)
                         {
-                            if (state.GetBoxed() is IShaderGraphValue value)
+                            // A state that reads the last one only through a picture records nothing of the iterations
+                            // before it. Recording it early would draw its pictures once more and let the first one,
+                            // not the last, decide what the result covers.
+                            if (ownGraphs && (i >= chained.Length || !chained[i])) continue;
+                            if (states[i].GetBoxed() is IShaderGraphValue value and not ShaderPictureValue)
                                 ordered.Add(value);
                         }
                     }
 
                     for (int i = Math.Min(inputCount, outputCount); i < outputCount; i++)
                     {
-                        if (snapshot.GetItemValue(outputSlot, i) is { } last)
+                        if (current.GetItemValue(outputSlot, i) is { } last)
                             ItemValues[i].PropagateFrom(last);
                     }
                 }

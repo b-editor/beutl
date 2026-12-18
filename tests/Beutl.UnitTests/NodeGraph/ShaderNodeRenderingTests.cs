@@ -8,6 +8,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Models;
@@ -867,6 +868,102 @@ public partial class ShaderNodeRenderingTests
         Assert.That(pass.Error.Value, Is.Null);
         Assert.That((float)BitConverter.UInt16BitsToHalf(pixels[(20 * 48 + 12) * 4 + 3]), Is.EqualTo(1f).Within(1e-3f));
         Assert.That((float)BitConverter.UInt16BitsToHalf(pixels[(20 * 48 + 36) * 4 + 3]), Is.EqualTo(0f).Within(1e-3f));
+    }
+
+    // Each body takes the state in and gives the next one out; the reference runs the same body that many times in a row.
+    [TestCase("Blur")]
+    [TestCase("BlurThenPass")]
+    [TestCase("PassThenBlur")]
+    [TestCase("StateWithItsBlur")]
+    [TestCase("Pass")]
+    public void ARepeatOfABodyWithFilterEffectNodesMatchesTheSameBodiesInARow(string body)
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        using var files = new SceneHistoryHarness("shader-repeat-pictures", duration: MediaTime.FromSeconds(1));
+        using var referenceFiles = new SceneHistoryHarness("shader-repeat-pictures-reference", duration: MediaTime.FromSeconds(1));
+        GraphModel graph = Rectangle(files, out IOutputPort shape);
+        var repeat = graph.Add(new ShaderRepeatNode());
+        graph.Connect(repeat.Items.OfType<IInputPort>().First(), shape);
+        GraphGroup group = repeat.Group.Value;
+        group.Connect((IInputPort)group.Output.Value!.Items[0], Body(group, (IOutputPort)group.Input.Value!.Items[0]));
+        graph.Connect(graph.Add(new OutputNode()).InputPort, repeat.Items.OfType<IOutputPort>().First());
+
+        GraphModel reference = Rectangle(referenceFiles, out IOutputPort picture);
+        var referenceOutput = reference.Add(new OutputNode());
+        var chain = new List<IOutputPort> { picture };
+        Connection? shown = null;
+        using var renderer = new SceneRenderer(files.Scene, TestFonts.RenderServices, RenderIntent.Preview, 1);
+        using var referenceRenderer = new SceneRenderer(referenceFiles.Scene, TestFonts.RenderServices, RenderIntent.Preview, 1);
+
+        // Fewer iterations after more must not keep reading the pictures of those left out.
+        foreach (int count in new[] { 1, 2, 3, 1, 2 })
+        {
+            repeat.Count.Property!.SetValue(count);
+            while (chain.Count <= count)
+                chain.Add(Body(reference, chain[^1]));
+            if (shown != null) reference.Disconnect(shown);
+            shown = reference.Connect(referenceOutput.InputPort, chain[count]);
+            ushort[] expected = RenderScene(referenceRenderer, MediaTime.Zero, 1);
+            ushort[] actual = RenderScene(renderer, MediaTime.Zero, 1);
+
+            Assert.That(repeat.Error.Value, Is.Null, $"{count} iterations");
+            Assert.That(expected, Has.Some.Not.EqualTo((ushort)0));
+            for (int index = 0; index < expected.Length; index++)
+                Assert.That(Channel(actual, index), Is.EqualTo(Channel(expected, index)).Within(1f / 256), $"{count} iterations, at {index}");
+        }
+
+        IOutputPort Body(GraphModel target, IOutputPort state)
+        {
+            IOutputPort Blur(IOutputPort input)
+            {
+                var blur = target.Add(new FilterEffectNode<Blur>());
+                blur.Object.Value.Sigma.Value = new Size(1.5f, 1.5f);
+                target.Connect((IInputPort)blur.Items[1], input);
+                return (IOutputPort)blur.Items[0];
+            }
+
+            IOutputPort Pass(IOutputPort input)
+            {
+                var pass = target.Add(new ShaderFullscreenPassNode { Code = { Value = BlurCode } });
+                target.Connect(pass.In("previous"), input);
+                return pass.Out("color");
+            }
+
+            IOutputPort Merge(IOutputPort a, IOutputPort b)
+            {
+                var merge = target.Add(new ShaderFullscreenPassNode { Code = { Value = MergeCode } });
+                target.Connect(merge.In("a"), a);
+                target.Connect(merge.In("b"), b);
+                return merge.Out("color");
+            }
+
+            return body switch
+            {
+                "Blur" => Blur(state),
+                "BlurThenPass" => Pass(Blur(state)),
+                "PassThenBlur" => Blur(Pass(state)),
+                // The state also goes on without a picture between, so each iteration records the one before it.
+                "StateWithItsBlur" => Merge(state, Blur(state)),
+                _ => Pass(state)
+            };
+        }
+
+        static GraphModel Rectangle(SceneHistoryHarness files, out IOutputPort shape)
+        {
+            files.Scene.FrameSize.Value = new PixelSize(48, 40);
+            var drawable = new NodeGraphDrawable();
+            GraphModel graph = drawable.Model.Value!;
+            var geometry = graph.Add(new RectGeometryNode());
+            ((IInputPort)geometry.Items.Single(item => item.Name.Value == "Width")).Property!.SetValue(16f);
+            ((IInputPort)geometry.Items.Single(item => item.Name.Value == "Height")).Property!.SetValue(12f);
+            geometry.Object.Value.Transform.Value = new TranslateTransform(12, 12);
+            var node = graph.Add(new GeometryShapeNode());
+            node.Fill.Property!.SetValue(new SolidColorBrush(Colors.White));
+            graph.Connect(node.Geometry, geometry.OutputPort);
+            files.AddElement(MediaTime.Zero, MediaTime.FromSeconds(1)).AddObject(drawable);
+            shape = node.Output;
+            return graph;
+        }
     }
 
     private const string MergeCode = """
