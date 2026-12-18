@@ -97,7 +97,7 @@ public sealed partial class ToneMapping : FilterEffect
         Property.CreateExpression(ToneMappingOperator.Reinhard);
 
     [Display(Name = nameof(GraphicsStrings.ColorGrading_Exposure), ResourceType = typeof(GraphicsStrings))]
-    [Range(-10f, 10f)]
+    [Range(-10f, 10f), NumberStep(0.1, 0.01)]
     public IExpressionProperty<float> Exposure { get; } = Property.CreateAnimatable(0f);
 
     public new partial class Resource
