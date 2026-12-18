@@ -22,13 +22,8 @@
         "Name": "profile"
       },
       {
-        "Value": "4.0",
-        "Id": "00000000-0000-0000-0000-000000000004",
-        "Name": "level"
-      },
-      {
         "Value": "film",
-        "Id": "00000000-0000-0000-0000-000000000005",
+        "Id": "00000000-0000-0000-0000-000000000004",
         "Name": "tune"
       }
     ],
@@ -39,7 +34,7 @@
     "Bitrate": 8000000,
     "KeyframeRate": 48,
     "CodecOptions": null,
-    "Id": "00000000-0000-0000-0000-000000000006",
+    "Id": "00000000-0000-0000-0000-000000000005",
     "Name": "",
     "Codec": "Default",
     "$type": "[Beutl.Extensions.FFmpeg.Core]Beutl.Extensions.FFmpeg.Encoding:FFmpegVideoEncoderSettings"
@@ -50,7 +45,7 @@
     "Channels": 1,
     "Bitrate": 192000,
     "CodecOptions": null,
-    "Id": "00000000-0000-0000-0000-000000000007",
+    "Id": "00000000-0000-0000-0000-000000000006",
     "Name": "",
     "Codec": "Default",
     "$type": "[Beutl.Extensions.FFmpeg.Core]Beutl.Extensions.FFmpeg.Encoding:FFmpegAudioEncoderSettings"
