@@ -46,7 +46,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     private const int MaxReceivedFolders = 256;
     private static readonly TimeSpan StaleUploadAge = TimeSpan.FromHours(24);
     private static readonly TimeSpan IdleTransferTimeout = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan RelayDownloadIdleTimeout = TimeSpan.FromHours(1);
+    private static readonly TimeSpan DownloadIdleTimeout = TimeSpan.FromHours(1);
     private const int MaxPendingTransfers = 16;
     private const int MaxPendingTransfersPerSession = 8;
     private const long MaxPendingUploadBytes = 256L * 1024 * 1024;
@@ -625,10 +625,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             expired = [.. _transfers.Values.Where(transfer =>
                 (transfer.IsUpload && transfer.Mode == RemoteFileTransferMode.Direct
                     && transfer.LastActivity < cutoff)
-                || (!transfer.IsUpload && transfer.LastActivity
-                    < DateTimeOffset.UtcNow - (transfer.Mode == RemoteFileTransferMode.Direct
-                        ? IdleTransferTimeout
-                        : RelayDownloadIdleTimeout)))];
+                || (!transfer.IsUpload && transfer.LastActivity < DateTimeOffset.UtcNow - DownloadIdleTimeout))];
             foreach (Transfer transfer in expired)
                 _transfers.Remove(transfer.Id);
         }

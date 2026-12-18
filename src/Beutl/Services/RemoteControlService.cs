@@ -327,6 +327,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
             bool wasRunning = _runningFor is not null;
             bool restart = _runningFor is not null && account != _runningFor;
             _runningFor = account;
+            if (restart || !allowControl)
+                Exports?.CancelRunningExports();
             // One change at a time, in order: a stop still in progress must finish before the next start.
             _update = _update.ContinueWith(async _ =>
             {

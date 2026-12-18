@@ -1,4 +1,5 @@
-﻿using Beutl.Editor;
+﻿using System.Text;
+using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.RemoteControl;
 
@@ -104,7 +105,9 @@ internal sealed class RemoteMaterials(
         char[] invalid = Path.GetInvalidFileNameChars();
         string sanitized = new string(fileName.Where(character =>
             !char.IsControl(character) && !invalid.Contains(character)).ToArray()).Trim().TrimEnd('.');
-        return sanitized.Length == 0 ? "material" : sanitized;
+        if (sanitized.Length == 0)
+            return "material";
+        return TruncateUtf8(sanitized, 255);
     }
 
     private static string UniqueDestination(string directory, string name)
@@ -112,13 +115,30 @@ internal sealed class RemoteMaterials(
         string candidate = Path.Combine(directory, name);
         if (!File.Exists(candidate) && !Directory.Exists(candidate))
             return candidate;
-        string stem = Path.GetFileNameWithoutExtension(name);
         string extension = Path.GetExtension(name);
+        int extensionBytes = Encoding.UTF8.GetByteCount(extension);
+        int maxStemBytes = Math.Max(1, 255 - extensionBytes - 8);
+        string stem = TruncateUtf8(Path.GetFileNameWithoutExtension(name), maxStemBytes);
         for (int number = 2; ; number++)
         {
             candidate = Path.Combine(directory, $"{stem}-{number}{extension}");
             if (!File.Exists(candidate) && !Directory.Exists(candidate))
                 return candidate;
         }
+    }
+
+    private static string TruncateUtf8(string value, int maxBytes)
+    {
+        var builder = new StringBuilder();
+        int used = 0;
+        foreach (Rune rune in value.EnumerateRunes())
+        {
+            int length = rune.Utf8SequenceLength;
+            if (used + length > maxBytes)
+                break;
+            builder.Append(rune.ToString());
+            used += length;
+        }
+        return builder.ToString();
     }
 }

@@ -481,12 +481,11 @@ internal sealed class AppRemoteProjectSources
                 "The project is not loaded. Open it with projects/open first.");
         Scene scene = await Dispatcher.UIThread.InvokeAsync(() => SceneSnapshot.Create(found.Scene)).GetTask()
             .ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         string directory = ExportDirectoryPath;
         Directory.CreateDirectory(directory);
-        string stem = SafeFileName(Path.GetFileNameWithoutExtension(projectFile));
-        const int maxStemLength = 255 - 1 - 32 - 4;
-        if (stem.Length > maxStemLength)
-            stem = stem[..maxStemLength];
+        string stem = TruncateUtf8(SafeFileName(Path.GetFileNameWithoutExtension(projectFile)),
+            255 - 1 - 32 - 4);
         string fileName = $"{stem}-{exportId}.mp4";
         string outputPath = Path.Combine(directory, fileName);
         var entry = new ExportEntry(exportId, projectId, ownerAccount, scene, outputPath, fileName)
@@ -537,6 +536,20 @@ internal sealed class AppRemoteProjectSources
         }
     }
 
+    public void CancelRunningExports()
+    {
+        lock (_exportsGate)
+        {
+            foreach (ExportEntry entry in _exports.Values)
+            {
+                if (entry.State != RemoteExportState.Running)
+                    continue;
+                try { entry.Stop.Cancel(); }
+                catch (ObjectDisposedException) { }
+            }
+        }
+    }
+
     private async Task RunExportAsync(ExportEntry entry, Action<RemoteExport> changed)
     {
         try
@@ -552,6 +565,7 @@ internal sealed class AppRemoteProjectSources
             lock (_exportsGate)
             {
                 entry.State = RemoteExportState.Completed;
+                entry.FinishedAt = DateTimeOffset.UtcNow;
                 entry.CompletedFrames = Math.Max(entry.TotalFrames, 1);
                 entry.TotalFrames = Math.Max(entry.TotalFrames, entry.CompletedFrames);
                 entry.Message = null;
@@ -563,6 +577,7 @@ internal sealed class AppRemoteProjectSources
             lock (_exportsGate)
             {
                 entry.State = RemoteExportState.Cancelled;
+                entry.FinishedAt ??= DateTimeOffset.UtcNow;
                 entry.Message ??= "Cancelled";
             }
             changed(entry.Snapshot());
@@ -572,6 +587,7 @@ internal sealed class AppRemoteProjectSources
             lock (_exportsGate)
             {
                 entry.State = RemoteExportState.Failed;
+                entry.FinishedAt ??= DateTimeOffset.UtcNow;
                 entry.Message = ex.Message;
             }
             changed(entry.Snapshot());
@@ -639,13 +655,14 @@ internal sealed class AppRemoteProjectSources
         DateTimeOffset cutoff = DateTimeOffset.UtcNow - ExportRetention;
         foreach ((string id, ExportEntry entry) in _exports.ToArray())
         {
-            if (entry.State != RemoteExportState.Running && entry.CreatedAt < cutoff
+            if (entry.State != RemoteExportState.Running && (entry.FinishedAt ?? entry.CreatedAt) < cutoff
                 && !_activeOffers.ContainsKey(id))
                 RemoveExportLocked(id, entry);
         }
         if (_exports.Count <= MaxRetainedExports)
             return;
-        foreach ((string id, ExportEntry entry) in _exports.OrderBy(pair => pair.Value.CreatedAt).ToArray())
+        foreach ((string id, ExportEntry entry) in _exports
+                     .OrderBy(pair => pair.Value.FinishedAt ?? pair.Value.CreatedAt).ToArray())
         {
             if (_exports.Count <= MaxRetainedExports)
                 break;
@@ -679,6 +696,21 @@ internal sealed class AppRemoteProjectSources
         return sanitized.Length == 0 ? "export" : sanitized;
     }
 
+    private static string TruncateUtf8(string value, int maxBytes)
+    {
+        var builder = new System.Text.StringBuilder();
+        int used = 0;
+        foreach (System.Text.Rune rune in value.EnumerateRunes())
+        {
+            int length = rune.Utf8SequenceLength;
+            if (used + length > maxBytes)
+                break;
+            builder.Append(rune.ToString());
+            used += length;
+        }
+        return builder.ToString();
+    }
+
     private static string ExportDirectoryPath
         => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control", "exports");
 
@@ -703,6 +735,7 @@ internal sealed class AppRemoteProjectSources
         public int TotalFrames { get; set; }
         public string? Message { get; set; }
         public long LastReportedAt { get; set; }
+        public DateTimeOffset? FinishedAt { get; set; }
         public CancellationTokenSource Stop { get; } = new();
 
         public RemoteExport Snapshot()

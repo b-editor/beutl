@@ -11,6 +11,10 @@ internal interface IRemoteExportHost
     RemoteExport? GetExport(string exportId, string ownerAccount);
 
     RemoteExport? CancelExport(string exportId, string ownerAccount);
+
+    void CancelRunningExports()
+    {
+    }
 }
 
 internal sealed class RemoteExports(
@@ -19,6 +23,8 @@ internal sealed class RemoteExports(
     Func<RemoteSession, string> accountOf,
     Action<string, RemoteExport> changed)
 {
+    public void CancelRunningExports() => host.CancelRunningExports();
+
     public void Register(RemoteMethods methods)
     {
         const string capability = RemoteExportMethods.Capability;
