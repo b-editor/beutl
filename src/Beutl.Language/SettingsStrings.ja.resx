@@ -602,6 +602,14 @@
     <value>エージェントが必要に応じて読み込む Beutl 編集ノウハウ</value>
     <comment/>
   </data>
+  <data name="AiAgents_FilmCraftSkill" xml:space="preserve">
+    <value>映像演出スキル</value>
+    <comment/>
+  </data>
+  <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
+    <value>HyperFrames（Apache-2.0）に基づく映像演出のガイドを、エージェントタブとインストールするスキルに追加します</value>
+    <comment/>
+  </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>サブエージェント</value>
     <comment/>

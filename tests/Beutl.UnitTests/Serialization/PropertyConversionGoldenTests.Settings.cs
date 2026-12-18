@@ -73,6 +73,7 @@ public partial class PropertyConversionGoldenTests
                 EnableNotifications = { Value = false },
                 EnableNotificationSound = { Value = false },
                 FollowLiveMcpEdits = { Value = true },
+                EnableFilmCraftSkill = { Value = true },
             }),
             ["ProxyStore"] = CoreSerializer.SerializeToJsonObject(new ProxyStoreConfig
             {

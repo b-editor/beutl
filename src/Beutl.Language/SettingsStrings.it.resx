@@ -500,6 +500,12 @@
   <data name="AiAgents_Skills_Description" xml:space="preserve">
     <value>Conoscenze di editing di Beutl che l'agente carica su richiesta</value>
   </data>
+  <data name="AiAgents_FilmCraftSkill" xml:space="preserve">
+    <value>Film direction skill</value>
+  </data>
+  <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
+    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install</value>
+  </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Subagenti</value>
   </data>

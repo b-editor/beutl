@@ -401,6 +401,46 @@ public sealed class RenderStillTests
     }
 
     [Test]
+    public async Task Rendered_text_bounds_leave_out_text_an_effect_measures_as_the_whole_frame()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var scene = new Scene(160, 90, "text-effect")
+        {
+            Duration = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "Scene.scene"))
+        };
+        var plain = new TextBlock
+        {
+            Text = { Value = "AB" },
+            Size = { Value = 12 },
+            Fill = { Value = new SolidColorBrush(Colors.White) }
+        };
+        // A TransformEffect applied to its targets has no bounds before it draws, so the text measures as large as
+        // the whole frame and, as the largest text, would take the storyboard's eye-trace focal point.
+        var targeted = new TextBlock
+        {
+            Text = { Value = "CD" },
+            Size = { Value = 12 },
+            Fill = { Value = new SolidColorBrush(Colors.White) },
+            FilterEffect = { Value = new TransformEffect { Transform = { Value = new TranslateTransform(4, 0) } } }
+        };
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "texts.belm"))
+        };
+        element.AddObject(plain);
+        element.AddObject(targeted);
+        scene.Children.Add(element);
+
+        var renderer = new StillRenderer(new DecoderRegistry(new()));
+        using RenderedFrameAnalysis frame = await renderer.RenderFrameAnalysisAsync(
+            scene, MediaTime.Zero, 1f, CancellationToken.None, TestFonts.Manager);
+
+        Assert.That(frame.TextBounds.Select(item => item.TextBlock), Is.EqualTo(new[] { plain }));
+    }
+
+    [Test]
     public void Contains_gpu_only_content_ignores_a_disabled_scene3d_object()
     {
         string dir = TestWorkspace.CreateDirectory();

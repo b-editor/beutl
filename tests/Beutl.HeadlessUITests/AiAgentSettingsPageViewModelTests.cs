@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
@@ -286,7 +287,13 @@ public sealed class AiAgentSettingsPageViewModelTests
         viewModel.InstallMcp.Value = false;
         Assert.That(viewModel.ResolvedMcpConfigPath.Value, Does.Not.Contain("mcp add"));
         viewModel.InstallMcp.Value = true;
-        Assert.That(viewModel.ResolvedMcpConfigPath.Value, Does.Contain("mcp add"));
+        Assert.That(viewModel.ResolvedMcpConfigPath.Value, Does.Contain("mcp add")
+            .And.Not.Contain(AgentToolkitOptionalGroups.EnvironmentVariable));
+
+        // The server reads no settings, so the registration names the optional skills it is to serve.
+        viewModel.EnableFilmCraftSkill.Value = true;
+        Assert.That(viewModel.ResolvedMcpConfigPath.Value,
+            Does.Contain($"{AgentToolkitOptionalGroups.EnvironmentVariable}={AgentToolkitOptionalGroups.FilmCraft}"));
     }
 
     [AvaloniaTest]
@@ -484,6 +491,67 @@ public sealed class AiAgentSettingsPageViewModelTests
             Assert.That(File.Exists(editedPath), Is.True);
             Assert.That(viewModel.InstalledFiles, Does.Contain("removed: " + stalePath));
             Assert.That(updated!.Files.Select(f => f.Path), Does.Not.Contain(stalePath));
+        });
+    }
+
+    // Off by default. While the setting is on, an install writes the film-craft skill and has the MCP entry name it; once
+    // it is off again, the next install removes the unedited copy, as it removes any file the bundle no longer ships.
+    [AvaloniaTest]
+    public async Task Install_writes_the_film_craft_skill_only_while_its_setting_is_on()
+    {
+        string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, "agent-film-craft-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var config = new AiAgentConfig();
+        using var viewModel = new AiAgentSettingsPageViewModel(config);
+        viewModel.SelectedAgent.Value = Choice(viewModel, AiAgentSettingsPageViewModel.CustomAgentId);
+        viewModel.ProjectRoot.Value = root;
+        viewModel.McpCommand.Value = "beutl-mcp";
+        viewModel.InstallSubagents.Value = false;
+        string skill = Path.Combine(root, "skills", "beutl-agent-film-craft");
+        string mcpConfig = Path.Combine(root, ".mcp.json");
+
+        JsonObject McpEnvironment() => JsonNode.Parse(File.ReadAllText(mcpConfig))!
+            ["mcpServers"]!["beutl-agent"]!["env"]!.AsObject();
+
+        // The startup check finds the bundle of what was installed current, the film-craft skill in it or not.
+        bool UpdateAvailable() => AgentToolkitInstallManifestStore.IsUpdateAvailable(
+            AgentToolkitInstallManifestStore.Load(AgentToolkitInstallManifestStore.GetDefaultPath()),
+            BundledAgentToolkitAssets.Load());
+
+        await viewModel.InstallAsync();
+        bool installedByDefault = Directory.Exists(skill);
+        bool namedByDefault = McpEnvironment().ContainsKey(AgentToolkitOptionalGroups.EnvironmentVariable);
+        bool updateByDefault = UpdateAvailable();
+
+        viewModel.EnableFilmCraftSkill.Value = true;
+        await viewModel.InstallAsync();
+        bool installedWhileOn = File.Exists(Path.Combine(skill, "SKILL.md"))
+                                && File.Exists(Path.Combine(skill, "references", "types", "launch.md"));
+        string? namedWhileOn = McpEnvironment()[AgentToolkitOptionalGroups.EnvironmentVariable]?.GetValue<string>();
+        IReadOnlyList<string>? recordedWhileOn =
+            AgentToolkitInstallManifestStore.Load(AgentToolkitInstallManifestStore.GetDefaultPath())!.OptionalGroups;
+        bool updateWhileOn = UpdateAvailable();
+
+        viewModel.EnableFilmCraftSkill.Value = false;
+        await viewModel.InstallAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(installedByDefault, Is.False);
+            Assert.That(namedByDefault, Is.False);
+            Assert.That(updateByDefault, Is.False);
+            Assert.That(installedWhileOn, Is.True, viewModel.Status.Value);
+            Assert.That(namedWhileOn, Is.EqualTo(AgentToolkitOptionalGroups.FilmCraft));
+            Assert.That(recordedWhileOn, Is.EqualTo(new[] { AgentToolkitOptionalGroups.FilmCraft }));
+            Assert.That(updateWhileOn, Is.False);
+            Assert.That(UpdateAvailable(), Is.False);
+            Assert.That(config.EnableFilmCraftSkill.Value, Is.False);
+            Assert.That(Directory.Exists(skill), Is.False);
+            // The installer records the canonical path, which on macOS starts /private/var where the root starts /var.
+            Assert.That(viewModel.InstalledFiles.Where(file => file.StartsWith("removed: ", StringComparison.Ordinal)),
+                Has.Some.EndsWith(Path.Combine("skills", "beutl-agent-film-craft", "SKILL.md")));
+            Assert.That(McpEnvironment().ContainsKey(AgentToolkitOptionalGroups.EnvironmentVariable), Is.False);
+            Assert.That(File.Exists(Path.Combine(root, "skills", "beutl-agent-timeline-from-shotlist", "SKILL.md")), Is.True);
         });
     }
 
@@ -731,6 +799,7 @@ public sealed class AiAgentSettingsPageViewModelTests
             viewModel.InstallMcp.Value = false;
             viewModel.McpConfigFileName.Value = "custom-mcp.json";
             viewModel.FollowLiveMcpEdits.Value = true;
+            viewModel.EnableFilmCraftSkill.Value = true;
         }
 
         Assert.Multiple(() =>
@@ -741,6 +810,7 @@ public sealed class AiAgentSettingsPageViewModelTests
             Assert.That(config.InstallMcp.Value, Is.False);
             Assert.That(config.McpConfigFileName.Value, Is.EqualTo("custom-mcp.json"));
             Assert.That(config.FollowLiveMcpEdits.Value, Is.True);
+            Assert.That(config.EnableFilmCraftSkill.Value, Is.True);
         });
 
         using var restored = new AiAgentSettingsPageViewModel(config);
@@ -751,6 +821,7 @@ public sealed class AiAgentSettingsPageViewModelTests
             Assert.That(restored.ProjectRoot.Value, Is.EqualTo("/repo"));
             Assert.That(restored.InstallMcp.Value, Is.False);
             Assert.That(restored.FollowLiveMcpEdits.Value, Is.True);
+            Assert.That(restored.EnableFilmCraftSkill.Value, Is.True);
             Assert.That(
                 restored.ResolvedMcpConfigPath.Value,
                 Is.EqualTo(Path.Combine("/repo", "custom-mcp.json")));

@@ -26,6 +26,7 @@ public class AiAgentConfigTests
             Assert.That(config.McpServersPropertyName.Value, Is.Empty);
             Assert.That(config.LiveMcpToken.Value, Is.Empty);
             Assert.That(config.FollowLiveMcpEdits.Value, Is.False);
+            Assert.That(config.EnableFilmCraftSkill.Value, Is.False);
             Assert.That(config.DefaultRuntimeProviderId.Value, Is.Empty);
             Assert.That(config.DefaultPermissionMode.Value, Is.EqualTo("Auto"));
             Assert.That(config.DefaultModel.Value, Is.Empty);
@@ -56,6 +57,7 @@ public class AiAgentConfigTests
             McpConfigFileName = { Value = "mcp.json" },
             McpServersPropertyName = { Value = "mcpServers" },
             FollowLiveMcpEdits = { Value = true },
+            EnableFilmCraftSkill = { Value = true },
             DefaultRuntimeProviderId = { Value = "custom-acp" },
             DefaultPermissionMode = { Value = "Supervised" },
             DefaultModel = { Value = "example-model" },
@@ -86,6 +88,7 @@ public class AiAgentConfigTests
             Assert.That(restored.McpConfigFileName.Value, Is.EqualTo(source.McpConfigFileName.Value));
             Assert.That(restored.McpServersPropertyName.Value, Is.EqualTo(source.McpServersPropertyName.Value));
             Assert.That(restored.FollowLiveMcpEdits.Value, Is.True);
+            Assert.That(restored.EnableFilmCraftSkill.Value, Is.True);
             Assert.That(restored.DefaultRuntimeProviderId.Value, Is.EqualTo(source.DefaultRuntimeProviderId.Value));
             Assert.That(restored.DefaultPermissionMode.Value, Is.EqualTo(source.DefaultPermissionMode.Value));
             Assert.That(restored.DefaultModel.Value, Is.EqualTo(source.DefaultModel.Value));

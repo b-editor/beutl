@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Sessions;
@@ -52,32 +53,42 @@ public sealed record ObjectTransformMatrix(
 [McpServerToolType]
 public sealed partial class QueryTools(
     AgentSessionManager sessions, SchemaGenerator schemaGenerator, FontManager fonts, DecoderRegistry? decoders = null,
-    IOpenProjectFonts? openProject = null, DestructiveGuard? destructiveGuard = null) : ToolBase
+    IOpenProjectFonts? openProject = null, DestructiveGuard? destructiveGuard = null,
+    AgentToolkitServedSkills? servedSkills = null) : ToolBase
 {
+    internal const string GetStartedToolName = "get_started";
     private const string RawHttpNote = "Raw HTTP MCP responses are Server-Sent Events. Read the JSON from the data: line, then decode result.content[0].text as the tool JSON payload. When returnImageContent=true, subsequent content blocks may include image/png data for visual review. notifications/initialized may return no body.";
 
     private readonly SchemaGenerator _schemaGenerator = schemaGenerator;
     private readonly CompositionTemplateCatalog _compositionCatalog = new();
     private readonly DestructiveGuard _destructiveGuard = destructiveGuard ?? new DestructiveGuard();
+    private readonly IReadOnlySet<string> _optionalSkillGroups = servedSkills?.OptionalGroups ?? AgentToolkitOptionalGroups.None;
 
-    private static IReadOnlyList<RecommendedSkill> CreateRecommendedSkills()
+    // The optional skills (AgentToolkitOptionalGroups), each recommended only while the server serves its group.
+    private static readonly (string Group, RecommendedSkill Skill)[] s_optionalSkills =
+    [
+        (AgentToolkitOptionalGroups.FilmCraft, RecommendSkill("beutl-agent-film-craft", "Planning and directing an original video from a brief—story, look, motion, sound, and review—with HyperFrames' film-craft references carried out in Beutl.", "Read before planning an original film; read each file it names under references/ at the same URI with that path in place of SKILL.md."))
+    ];
+
+    // What get_started recommends on a server that serves the optional skills of optionalGroups. LiveMcpBroker puts
+    // it in the answers editors give the stdio server too, as agents read skills from the stdio server.
+    internal static IReadOnlyList<RecommendedSkill> CreateRecommendedSkills(IReadOnlySet<string> optionalGroups)
         =>
         [
             RecommendSkill("beutl-agent-timeline-from-shotlist", "Making a video from a brief, even a one-line request such as a teaser, trailer, promo, or title sequence, or editing timeline structure, timing, transforms, groups, and keyframes.", "Read before the first edit for the editing API contract."),
             RecommendSkill("beutl-agent-look-effect-chain", "Adding or editing effect chains, masks, shader properties, and node graphs of GPU passes.", "Read before adding effects for effect and shader mechanics."),
-            RecommendSkill("beutl-agent-motion-direction", "Directing motion graphics—anti-slop craft rules, timing, easing and SpringEasing curves, camera grammar, choreography, 3D depth staging, typography hierarchy, and honest visual reviews.", "Read when authoring original motion design or upgrading slideshow-like pacing."),
             RecommendSkill("beutl-agent-reanimate", "Rebuilding or closely following a reference video in Beutl—\"make it like this video\", remaking a clip as an editable project, or matching a reference's cuts, layout, or motion.", "Read when rebuilding a reference video or matching its shots, layout, and motion."),
-            RecommendSkill("beutl-agent-shortform-director", "Planning, pacing, captioning, and verifying vertical short-form social videos (9:16 Reels, Shorts, TikTok) with strong opening hooks and tight beat structure.", "Read when structuring or editing short-form social cuts."),
             RecommendSkill("beutl-agent-sound-design", "Layering and mixing voice, effects, and music—sidechain ducking, placing hits and whooshes, fades, EQ, and measuring the mix.", "Read when mixing sound or placing effects on the picture."),
             RecommendSkill("beutl-agent-source-grounding", "Checking coordinates, units, bounds, and runtime behavior.", "Source inspection is optional."),
-            RecommendSkill("media-asset-sourcing", "Finding, checking, downloading, and crediting sound effects, music, images, video, icons, fonts, and 3D assets from free sources, YouTube, and other sites.", "Read before searching for material the user has not supplied.")
+            RecommendSkill("media-asset-sourcing", "Finding, checking, downloading, and crediting sound effects, music, images, video, icons, fonts, and 3D assets from free sources, YouTube, and other sites.", "Read before searching for material the user has not supplied."),
+            .. s_optionalSkills.Where(optional => optionalGroups.Contains(optional.Group)).Select(optional => optional.Skill)
         ];
 
     private static RecommendedSkill RecommendSkill(string name, string whenToUse, string guidance)
         => new(name, whenToUse,
             $"Read {AgentToolkitMcpServer.GetSkillUri(name)} with resources/read or open the installed SKILL.md. {guidance}");
 
-    [McpServerTool(Name = "get_started")]
+    [McpServerTool(Name = GetStartedToolName)]
     [Description("Returns the editing API workflow: discover/open, inspect schema and document data, apply edits, render, save, and export. Describes operation semantics only; it does not choose a creative direction or judge whether a video is finished.")]
     public ToolResult<GettingStartedResponse> GetStarted()
         => Execute(() => new GettingStartedResponse(
@@ -97,13 +108,13 @@ public sealed partial class QueryTools(
                 "Call validate_shader to check compilation. A successful compilation does not verify rendered output; render_still and render_storyboard return rendered evidence.",
                 "For GPU passes in GLSL without C#, with several passes, inputs and intermediate images, add a NodeGraphFilterEffect (or a NodeGraphDrawable) with apply_edit, read get_node_graph_guide, and build its graph with edit_node_graph; read_node_graph shows the graph's ports and diagnostics. Built-in effects need no graph.",
                 "For 3D scenes (Scene3D), Beutl uses +X right, +Y down, +Z away from the viewer (1 unit = 1 px at z = 0 for a 1080 px render height with the default PerspectiveCamera at (0,0,-935.3074) and Up=(0,-1,0); other render heights scale proportionally). Use read_scene3d to inspect evaluated 3D hierarchies, cameras, lights, materials, world orientation quaternions, and projected 2D bounds without requiring a GPU. Use list_examples(category: '3d') to discover 3D recipes, then get_examples(name: ...) to fetch one recipe patch.",
-                "measure_frame_differences reports numerical changes between frames; check_scene sweeps a scene or time window for text bounds, overlap, reading time, blank frames, static stretches, audio, motion easings, opening change, and rhythm alignment (which needs rhythmElementId or rhythmAudioPath) findings with the time range (and Element/object IDs for scoped findings); analyze_audio_rhythm reports estimated beats and onsets; detect_cuts reports shot changes in a video file or timeline clip; extract_media_storyboard extracts frames from a video file with a contact sheet; compare_scene_with_media compares rendered scene frames with a reference video's frames and reports structural similarity, pixel deltas, and foreground bounds; measure_audio_loudness reports loudness, peaks, clipping, and silence of the scene's mix or a file. Measurements and findings are data, not quality or completion verdicts; treat check_scene findings as questions to judge, not rules.",
+                "measure_frame_differences reports numerical changes between frames; check_scene sweeps a scene or time window for text bounds, overlap, reading time, blank frames, flat frames and content dips (frames that look half built for a moment at a transition), static stretches, audio, motion easings, opening change, and rhythm alignment (which needs rhythmElementId or rhythmAudioPath) findings with the time range (and Element/object IDs for scoped findings); analyze_audio_rhythm reports estimated beats and onsets; detect_cuts reports shot changes in a video file or timeline clip; extract_media_storyboard extracts frames from a video file with a contact sheet; compare_scene_with_media compares rendered scene frames with a reference video's frames and reports structural similarity, pixel deltas, and foreground bounds; measure_audio_loudness reports loudness, peaks, clipping, and silence of the scene's mix or a file. Measurements and findings are data, not quality or completion verdicts; treat check_scene findings as questions to judge, not rules.",
                 "For file-backed sessions, save_project persists edits. In LiveEditor sessions, use the editor's normal save behavior as reported by read_operation_status.",
                 "To add an effect, drawable or tool that Beutl lacks, write it as an extension, build it, and load it into the live editor with reload_extension after each build; that tool's description gives the project setup.",
                 "Call send_feedback on your own judgment when a built-in tool misbehaves or a documented capability is missing; name the tool and error code, leave out project content, paths and prompts, and continue the task if the report cannot be sent.",
                 "export_video writes to the requested path. Exported pixels follow the file's declared transfer, BT.709 by default, so a tool that decodes without converting reads mid grays darker (#80 as #75); that is correct and needs no grading afterwards. Successful validation, rendering, saving, or exporting confirms that operation only; the agent evaluates the result against the user's request."
             ],
-            CreateRecommendedSkills(),
+            CreateRecommendedSkills(_optionalSkillGroups),
             SchemaGenerator.CreateListedCategoryAliases(),
             RawHttpNote));
 

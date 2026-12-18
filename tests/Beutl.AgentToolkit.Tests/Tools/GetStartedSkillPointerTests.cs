@@ -40,6 +40,7 @@ public sealed class GetStartedSkillPointerTests
         Assert.That(essentials, Does.Contain("CubicEaseOut").And.Contain("HoldEasing").And.Contain("LinearEasing"));
     }
 
+    // By default the server serves no optional skill, so get_started recommends none.
     [Test]
     public void Get_started_skill_names_match_the_bundled_skill_set()
     {
@@ -47,15 +48,39 @@ public sealed class GetStartedSkillPointerTests
         string[] recommended = queryTools.GetStarted().Value!
             .RecommendedSkills.Select(s => s.Name).ToArray();
 
-        string[] bundled = BundledAgentToolkitAssets.Load()
+        Assert.That(
+            recommended,
+            Is.EquivalentTo(BundledSkillNames(AgentToolkitOptionalGroups.None)),
+            "get_started's recommendedSkills must stay in sync with the bundled skill set; update GetStarted() when a skill is added, removed, or renamed in BundledAgentToolkitAssets");
+    }
+
+    // Every optional group the bundle has, turned on, adds its skills with a description of their own.
+    [Test]
+    public void Get_started_recommends_the_optional_skills_the_server_serves()
+    {
+        IReadOnlySet<string> everyGroup = BundledAgentToolkitAssets.Load()
+            .Select(a => a.OptionalGroup).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var queryTools = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), TestFonts.Manager,
+            servedSkills: new AgentToolkitServedSkills(everyGroup));
+
+        IReadOnlyList<RecommendedSkill> recommended = queryTools.GetStarted().Value!.RecommendedSkills;
+        RecommendedSkill filmCraft = recommended.Single(s => s.Name == "beutl-agent-film-craft");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(everyGroup, Does.Contain(AgentToolkitOptionalGroups.FilmCraft));
+            Assert.That(recommended.Select(s => s.Name), Is.EquivalentTo(BundledSkillNames(everyGroup)),
+                "get_started needs an entry for each optional skill too");
+            Assert.That(filmCraft.WhenToUse, Does.Contain("HyperFrames"));
+            Assert.That(filmCraft.HowToLoad, Does.Contain("skill://beutl/beutl-agent-film-craft/SKILL.md").And.Contain("references/"));
+        });
+    }
+
+    private static string[] BundledSkillNames(IReadOnlySet<string> optionalGroups)
+        => BundledAgentToolkitAssets.Load()
             .Where(a => a.Kind == AgentToolkitAssetKind.Skill)
+            .Offered(optionalGroups)
             .Select(a => a.RelativePath.Split('/')[0])
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-
-        Assert.That(
-            recommended,
-            Is.EquivalentTo(bundled),
-            "get_started's recommendedSkills must stay in sync with the bundled skill set; update GetStarted() when a skill is added, removed, or renamed in BundledAgentToolkitAssets");
-    }
 }

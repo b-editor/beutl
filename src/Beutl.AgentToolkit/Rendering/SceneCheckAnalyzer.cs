@@ -34,12 +34,16 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         "The text bounds could not be measured at any rendered sample.";
     private const string SceneDrawableReason =
         "Text inside a referenced SceneDrawable is not inspected for bounds or reading time.";
+    private const string FrameSizedReason =
+        "An effect on the text, such as TransformEffect with ApplyToTarget or DelayAnimationEffect, has no bounds until it draws, so the text measures as large as the whole frame; text_bounds and text_overlap skip the samples where it does.";
 
     private static readonly string[] s_renderChecks =
     [
         SceneCheckCategories.TextBounds,
         SceneCheckCategories.TextOverlap,
         SceneCheckCategories.BlankFrames,
+        SceneCheckCategories.FlatFrames,
+        SceneCheckCategories.ContentDips,
         SceneCheckCategories.StaticStretches,
         SceneCheckCategories.OpeningMotion
     ];
@@ -126,6 +130,12 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         bool wantsTextOverlap = enabledChecks.Contains(SceneCheckCategories.TextOverlap);
         bool wantsBlankFrames = enabledChecks.Contains(SceneCheckCategories.BlankFrames);
         bool wantsStaticStretches = enabledChecks.Contains(SceneCheckCategories.StaticStretches);
+        bool wantsFlatFrames = enabledChecks.Contains(SceneCheckCategories.FlatFrames);
+        bool wantsContentDips = enabledChecks.Contains(SceneCheckCategories.ContentDips);
+        bool wantsTransitions = wantsFlatFrames || wantsContentDips;
+        double transitionMaxSeconds = double.IsFinite(options.TransitionMaxSeconds) && options.TransitionMaxSeconds > 0
+            ? options.TransitionMaxSeconds
+            : 1.0;
         bool wantsOpening = enabledChecks.Contains(SceneCheckCategories.OpeningMotion);
         if (wantsOpening && windowStart != 0)
         {
@@ -153,7 +163,8 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                 $"opening_motion needs at least two frame samples in the opening; {openingTimes.Count} sample(s) were available.");
         }
 
-        bool needsMainSweep = (wantsTextBounds || wantsTextOverlap || wantsBlankFrames || wantsStaticStretches)
+        bool needsMainSweep = (wantsTextBounds || wantsTextOverlap || wantsBlankFrames || wantsStaticStretches
+                               || wantsTransitions)
                               && samplePlan.Times.Count > 0;
         bool needsOpeningSweep = wantsOpening && openingTimes.Count >= 2;
         int renderedSampleCount = 0;
@@ -195,8 +206,9 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                         fonts,
                         ignoreIds,
                         wantsTextBounds || wantsTextOverlap,
-                        wantsBlankFrames || wantsStaticStretches,
-                        wantsStaticStretches,
+                        wantsBlankFrames || wantsStaticStretches || wantsTransitions,
+                        wantsStaticStretches || wantsTransitions,
+                        wantsTransitions,
                         cancellationToken).ConfigureAwait(false);
 
                     measurements = sweep.Measurements;
@@ -222,6 +234,24 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                     if (wantsTextOverlap)
                     {
                         AddTextOverlapFindings(findings, warnings, measurements, samplePlan.Times, frameSize);
+                    }
+
+                    if (wantsTransitions)
+                    {
+                        await AddTransitionFindingsAsync(
+                            scene,
+                            samplePlan.Times,
+                            sweep,
+                            options,
+                            fonts,
+                            ignoreIds,
+                            wantsFlatFrames,
+                            wantsContentDips,
+                            wantsBlankFrames,
+                            transitionMaxSeconds,
+                            findings,
+                            warnings,
+                            cancellationToken).ConfigureAwait(false);
                     }
 
                     if (wantsTextBounds || wantsTextOverlap)
@@ -252,6 +282,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                         false,
                         false,
                         true,
+                        false,
                         cancellationToken).ConfigureAwait(false);
                     warnings.AddRange(openingSweep.Warnings);
                     (IReadOnlyList<SceneCheckFinding> openingFindings, SceneCheckOpeningMotion openingSummary) =
@@ -527,6 +558,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         bool collectText,
         bool collectCoverage,
         bool compareFrames,
+        bool measureDetail,
         CancellationToken cancellationToken)
     {
         float renderScale = float.IsFinite(options.RenderScale) && options.RenderScale > 0
@@ -562,7 +594,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                         if (seenFailures.Add(failure)) result.Warnings.Add(failure);
                     }
 
-                    if (collectCoverage || compareFrames)
+                    if (collectCoverage || compareFrames || measureDetail)
                     {
                         currentBitmap = renderer.Snapshot();
                     }
@@ -589,11 +621,21 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                                          element, context, ignoreIds, result.Unmeasured))
                             {
                                 result.VisibleTexts.Add(key);
-                                if (renderer.GetBoundary(textBlock) is { } bounds
-                                    && HasArea(bounds))
+                                if (renderer.GetBoundary(textBlock) is not { } bounds || !HasArea(bounds))
                                 {
-                                    sampleMeasurements.Add(new MeasuredText(key, textBlock.Name.Value, bounds));
+                                    continue;
                                 }
+
+                                // Bounds as large as the frame would read as text leaving the title-safe area and
+                                // overlapping every other text.
+                                if (renderer.IsBoundarySizedByFrame(textBlock))
+                                {
+                                    result.Unmeasured.Add(new SceneCheckUnmeasuredObject(
+                                        key.ElementId, key.ObjectId, nameof(TextBlock), FrameSizedReason));
+                                    continue;
+                                }
+
+                                sampleMeasurements.Add(new MeasuredText(key, textBlock.Name.Value, bounds));
                             }
                         }
 
@@ -606,6 +648,11 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                             currentBitmap,
                             (r, g, b) => Math.Max(r, Math.Max(g, b)) > foregroundLumaThreshold);
                         result.Coverage.Add(new FrameCoverage(measured.ForegroundPixels));
+                    }
+
+                    if (measureDetail && currentBitmap is not null)
+                    {
+                        result.DetailRatios.Add(MeasureDetailRatio(currentBitmap));
                     }
 
                     if (compareFrames && previousBitmap is not null && currentBitmap is not null)
@@ -1567,6 +1614,8 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         public List<FrameCoverage> Coverage { get; } = [];
 
         public List<double> ChangedRatios { get; } = [];
+
+        public List<double> DetailRatios { get; } = [];
 
         public HashSet<TextKey> VisibleTexts { get; } = [];
 

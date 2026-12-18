@@ -22,7 +22,8 @@ public static class AgentToolkitInstaller
             cancellationToken.ThrowIfCancellationRequested();
 
             if ((asset.Kind == AgentToolkitAssetKind.Skill && !options.InstallSkills)
-                || (asset.Kind == AgentToolkitAssetKind.Subagent && !options.InstallSubagents))
+                || (asset.Kind == AgentToolkitAssetKind.Subagent && !options.InstallSubagents)
+                || !asset.IsOffered(options.OptionalGroups))
             {
                 continue;
             }

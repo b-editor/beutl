@@ -16,20 +16,8 @@ public static class BundledAgentToolkitAssets
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-look-effect-chain.SKILL.md"),
         new(
             AgentToolkitAssetKind.Skill,
-            "beutl-agent-motion-direction/SKILL.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-motion-direction.SKILL.md"),
-        new(
-            AgentToolkitAssetKind.Skill,
-            "beutl-agent-motion-direction/references/anti-slop.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-motion-direction.references.anti-slop.md"),
-        new(
-            AgentToolkitAssetKind.Skill,
             "beutl-agent-reanimate/SKILL.md",
             "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-reanimate.SKILL.md"),
-        new(
-            AgentToolkitAssetKind.Skill,
-            "beutl-agent-shortform-director/SKILL.md",
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-shortform-director.SKILL.md"),
         new(
             AgentToolkitAssetKind.Skill,
             "beutl-agent-sound-design/SKILL.md",
@@ -50,6 +38,19 @@ public static class BundledAgentToolkitAssets
             AgentToolkitAssetKind.Skill,
             "media-asset-sourcing/references/sources.md",
             "Beutl.AgentToolkit.Installation.Assets.skills.media-asset-sourcing.references.sources.md"),
+        FilmCraft("SKILL.md"),
+        FilmCraft("references/LICENSE"),
+        FilmCraft("references/SOURCE.md"),
+        FilmCraft("references/story.md"),
+        FilmCraft("references/spec.md"),
+        FilmCraft("references/look.md"),
+        FilmCraft("references/motion.md"),
+        FilmCraft("references/film.md"),
+        FilmCraft("references/sound.md"),
+        FilmCraft("references/review.md"),
+        FilmCraft("references/storyboard.md"),
+        FilmCraft("references/types/launch.md"),
+        FilmCraft("references/types/vertical.md"),
         new(
             AgentToolkitAssetKind.Subagent,
             "beutl-agent-timeline-builder.md",
@@ -78,14 +79,26 @@ public static class BundledAgentToolkitAssets
             assets.Add(new AgentToolkitAsset(
                 descriptor.Kind,
                 descriptor.RelativePath,
-                reader.ReadToEnd()));
+                reader.ReadToEnd())
+            {
+                OptionalGroup = descriptor.OptionalGroup,
+            });
         }
 
         return assets;
     }
 
+    // A file of beutl-agent-film-craft, an optional skill.
+    private static AssetDescriptor FilmCraft(string path)
+        => new(
+            AgentToolkitAssetKind.Skill,
+            "beutl-agent-film-craft/" + path,
+            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-film-craft." + path.Replace('/', '.'),
+            AgentToolkitOptionalGroups.FilmCraft);
+
     private sealed record AssetDescriptor(
         AgentToolkitAssetKind Kind,
         string RelativePath,
-        string ResourceName);
+        string ResourceName,
+        string? OptionalGroup = null);
 }

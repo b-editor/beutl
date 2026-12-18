@@ -1,6 +1,5 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
-using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Schema;
@@ -537,39 +536,6 @@ public sealed class DeclarativeAnimationTests
             Assert.That(result.Error.Message, Does.Contain("Mass"));
             Assert.That(first.Value.Value, Is.EqualTo(0f), "the value written beside the bad easing must not land");
             Assert.That(first.Easing.Value, Is.SameAs(originalEasing));
-        });
-    }
-
-    [Test]
-    public void Motion_direction_skill_spring_example_creates_a_keyframe_within_the_payoff_budget()
-    {
-        string reference = BundledAgentToolkitAssets.Load()
-            .Single(asset => asset.RelativePath == "beutl-agent-motion-direction/references/anti-slop.md").Content;
-        const string Fence = "```json";
-        int start = reference.IndexOf(Fence, StringComparison.Ordinal) + Fence.Length;
-        int end = reference.IndexOf("```", start, StringComparison.Ordinal);
-        JsonObject example = JsonNode.Parse(reference[start..end])!.AsObject();
-
-        Scene scene = CreateSceneWithText(out Element element, out TextBlock text);
-        using var session = new AgentToolkitTestSession(scene);
-        JsonObject opacity = CreateLinearFloatAnimationDocument(0, 100);
-        opacity["KeyFrames"]!.AsArray()[1] = example;
-
-        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
-            patch: PatchTextObject(
-                element, text, new JsonObject { ["Animations"] = new JsonObject { ["Opacity"] = opacity } }),
-            schemaVersion: SchemaVersion.Current);
-
-        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        var animation = (KeyFrameAnimation<float>)text.Opacity.GetKeyFrameAnimation()!;
-        var spring = animation.KeyFrames[1].Easing.Value as SpringEasing;
-        Assert.That(spring, Is.Not.Null, "the example's spring must not fall back to another easing");
-        float peak = Enumerable.Range(0, 1001).Max(i => spring!.Ease(i / 1000f));
-        Assert.Multiple(() =>
-        {
-            Assert.That(spring!.Stiffness, Is.EqualTo(300f));
-            Assert.That(spring.Damping, Is.EqualTo(24f));
-            Assert.That(peak, Is.InRange(1.04f, 1.08f));
         });
     }
 

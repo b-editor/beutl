@@ -132,6 +132,7 @@
     "CodexExecutablePath": "",
     "CustomRuntimeProvidersJson": "",
     "FollowLiveMcpEdits": true,
+    "EnableFilmCraftSkill": true,
     "$type": "[Beutl.Configuration]:AiAgentConfig"
   },
   "ProxyStore": {

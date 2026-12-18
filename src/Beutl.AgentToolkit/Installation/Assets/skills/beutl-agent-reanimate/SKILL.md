@@ -5,7 +5,7 @@ description: Rebuild or closely follow a reference video in Beutl—"make it lik
 
 # Rebuilding a Reference Video in Beutl
 
-Use this skill when the user gives a video or GIF to follow. The result is an editable Beutl project, not a copy of the pixels. Read `beutl-agent-timeline-from-shotlist` for the editing contract and `beutl-agent-motion-direction` for easing and choreography. Beutl measures and renders; you look at the pictures and judge them.
+Use this skill when the user gives a video or GIF to follow. The result is an editable Beutl project, not a copy of the pixels. Read `beutl-agent-timeline-from-shotlist` for the editing contract. Beutl measures and renders; you look at the pictures and judge them.
 
 ## 1. Agree on what stays and what changes
 

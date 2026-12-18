@@ -97,6 +97,32 @@ public sealed class AgentToolkitInstallManifestTests
         });
     }
 
+    // The hash covers the optional groups the install took: a change to one it left out asks for no reinstall, a change to
+    // one it took does, and manifests from before optional groups took none.
+    [Test]
+    public void Update_detection_covers_only_the_optional_groups_the_install_took()
+    {
+        AgentToolkitAsset core = new(AgentToolkitAssetKind.Skill, "a/SKILL.md", "alpha");
+        AgentToolkitAsset optional = new(AgentToolkitAssetKind.Skill, "b/SKILL.md", "beta") { OptionalGroup = "group" };
+        AgentToolkitAsset[] changed = [core, optional with { Content = "beta, synced" }];
+        var leftOut = new AgentToolkitInstallManifest(
+            AgentToolkitInstallManifestStore.ComputeAssetsHash([core]), [], AgentToolkitInstallManifest.CurrentMcpLayout);
+        var taken = new AgentToolkitInstallManifest(
+            AgentToolkitInstallManifestStore.ComputeAssetsHash([core, optional]), [],
+            AgentToolkitInstallManifest.CurrentMcpLayout, OptionalGroups: ["group"]);
+        string path = Path.Combine(_tempRoot, "manifest.json");
+        AgentToolkitInstallManifestStore.Save(path, taken);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(leftOut, [core, optional]), Is.False);
+            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(leftOut, changed), Is.False);
+            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(taken, [core, optional]), Is.False);
+            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(taken, changed), Is.True);
+            Assert.That(AgentToolkitInstallManifestStore.Load(path)!.OptionalGroups, Is.EqualTo(new[] { "group" }));
+        });
+    }
+
     [Test]
     public void Manifests_written_before_the_unified_mcp_server_request_a_reinstall()
     {
@@ -231,6 +257,42 @@ public sealed class AgentToolkitInstallManifestTests
             Assert.That(Directory.Exists(staleDir), Is.False);
             Assert.That(File.Exists(editedPath), Is.True);
             Assert.That(File.Exists(currentPath), Is.True);
+        });
+    }
+
+    // A skill folder an install no longer writes, such as an optional skill turned off, goes with its subfolders when no
+    // file in it was edited. The manifest lists SKILL.md before the references, as the installer writes them.
+    [Test]
+    public void Stale_files_of_a_nested_skill_folder_take_the_folders_with_them()
+    {
+        string skills = Path.Combine(_tempRoot, "skills");
+        string skill = Path.Combine(skills, "nested-skill");
+        string[] files =
+        [
+            Path.Combine(skill, "SKILL.md"),
+            Path.Combine(skill, "references", "story.md"),
+            Path.Combine(skill, "references", "types", "launch.md"),
+        ];
+        foreach (string file in files)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, Path.GetFileName(file));
+        }
+
+        string other = Path.Combine(skills, "other-skill", "SKILL.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllText(other, "current");
+
+        IReadOnlyList<string> deleted = AgentToolkitInstallManifestStore.RemoveStaleFiles(
+            files.Select(file => new InstalledFileRecord(
+                file, AgentToolkitInstallManifestStore.ComputeContentHash(Path.GetFileName(file)))),
+            new HashSet<string>([other], AgentToolkitInstallManifestStore.PathComparer));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted, Is.EquivalentTo(files));
+            Assert.That(Directory.Exists(skill), Is.False);
+            Assert.That(File.Exists(other), Is.True);
         });
     }
 }

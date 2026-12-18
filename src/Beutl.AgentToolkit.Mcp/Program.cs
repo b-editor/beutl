@@ -1,5 +1,6 @@
 ﻿using Beutl;
 using Beutl.AgentToolkit;
+using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
 using Beutl.Logging;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,10 +18,14 @@ Guid? agentThreadId = Guid.TryParse(Environment.GetEnvironmentVariable(AgentHost
     out Guid threadId) ? threadId : null;
 builder.Services.AddAgentToolkitServer(BeutlEnvironment.GetHomeDirectoryPath(), agentThreadId);
 builder.Services.AddHostedService<LiveInstanceWatcher>();
+// The optional skills to serve, which the launcher names from Beutl's settings: the Agent tab for each server it starts,
+// an install in the agent's MCP entry.
+IReadOnlySet<string> optionalSkills = AgentToolkitOptionalGroups.Parse(
+    Environment.GetEnvironmentVariable(AgentToolkitOptionalGroups.EnvironmentVariable));
 builder.Services
     .AddMcpServer()
     .WithStdioServerTransport()
-    .WithAgentToolkitTools();
+    .WithAgentToolkitTools(optionalSkills);
 
 var host = builder.Build();
 Log.LoggerFactory = host.Services.GetRequiredService<ILoggerFactory>();

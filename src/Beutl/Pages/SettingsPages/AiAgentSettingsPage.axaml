@@ -451,6 +451,17 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
+                        <!--  Not for installs only: the Agent tab offers the skill while this is on.  -->
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AiAgents_FilmCraftSkill_Description}" Header="{x:Static lang:SettingsStrings.AiAgents_FilmCraftSkill}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ToggleSwitch x:Name="EnableFilmCraftSkill"
+                                              Classes="left"
+                                              AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_FilmCraftSkill}"
+                                              IsChecked="{Binding EnableFilmCraftSkill.Value}"
+                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AiAgents_Subagents_Description}"
                                                   Header="{x:Static lang:SettingsStrings.AiAgents_Subagents}"
                                                   IsEnabled="{Binding CanInstallSubagents.Value}">

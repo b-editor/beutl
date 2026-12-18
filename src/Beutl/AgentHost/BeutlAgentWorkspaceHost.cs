@@ -47,6 +47,9 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     public bool EnableNotificationSound => config.EnableNotificationSound.Value;
     public IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => endpoint.RunningOutputs;
 
+    // The optional skills the settings turn on now (AgentToolkitOptionalGroups), which the tab offers and its MCP server serves.
+    private IReadOnlySet<string> OptionalSkillGroups => AgentToolkitOptionalGroups.FromConfig(config);
+
     // The settings an Agent tab reads while it runs; a change to any other setting needs no tab to react.
     private static readonly HashSet<string> s_runtimeSettings =
     [
@@ -184,7 +187,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         return request with
         {
             Context = context,
-            BundledSkills = ResolveBundledSkills(request.Text)
+            BundledSkills = ResolveBundledSkills(request.Text, OptionalSkillGroups)
         };
     }
 
@@ -296,6 +299,14 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         if (endpoint.FeedbackTraceId is { } feedbackTraceId && !string.IsNullOrWhiteSpace(feedbackTraceId))
         {
             environment[FeedbackClient.SessionIdEnvironmentVariable] = feedbackTraceId;
+        }
+
+        // The server reads no settings, so it is told the optional skills this tab offers, and serves their files (the
+        // references a skill's instructions name) as skill:// resources.
+        IReadOnlySet<string> optionalSkills = OptionalSkillGroups;
+        if (optionalSkills.Count > 0)
+        {
+            environment[AgentToolkitOptionalGroups.EnvironmentVariable] = AgentToolkitOptionalGroups.Format(optionalSkills);
         }
 
         return [new StdioMcpServerSpec("beutl", server.Command, arguments, environment)];

@@ -606,6 +606,14 @@
     <value>Beutl editing know-how the agent loads on demand</value>
     <comment/>
   </data>
+  <data name="AiAgents_FilmCraftSkill" xml:space="preserve">
+    <value>Film direction skill</value>
+    <comment/>
+  </data>
+  <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
+    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install</value>
+    <comment/>
+  </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Subagents</value>
     <comment/>

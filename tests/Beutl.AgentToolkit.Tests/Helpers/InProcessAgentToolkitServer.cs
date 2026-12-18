@@ -24,9 +24,11 @@ internal sealed class InProcessAgentToolkitServer : IAsyncDisposable
 
     public IServiceProvider Services => _host.Services;
 
+    // optionalSkillGroups stand for the groups the launcher names (AgentToolkitOptionalGroups.EnvironmentVariable).
     public static async Task<InProcessAgentToolkitServer> StartAsync(
         string profileDirectory,
-        Action<IServiceCollection>? configure = null)
+        Action<IServiceCollection>? configure = null,
+        IReadOnlySet<string>? optionalSkillGroups = null)
     {
         var clientToServer = new Pipe();
         var serverToClient = new Pipe();
@@ -42,7 +44,7 @@ internal sealed class InProcessAgentToolkitServer : IAsyncDisposable
         builder.Services
             .AddMcpServer()
             .WithStreamServerTransport(serverInput, serverOutput)
-            .WithAgentToolkitTools();
+            .WithAgentToolkitTools(optionalSkillGroups);
 
         IHost host = builder.Build();
         await host.StartAsync().ConfigureAwait(false);

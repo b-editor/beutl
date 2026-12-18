@@ -849,6 +849,41 @@ public class Renderer : IRenderer
     }
 
     /// <summary>
+    /// Gets whether the current-frame bounds <see cref="GetBoundary"/> gives a drawable come from the frame rather than
+    /// from what the drawable draws.
+    /// </summary>
+    /// <remarks>
+    /// An effect that cannot tell its output bounds before it draws, such as a <c>TransformEffect</c> applied to its
+    /// targets, is measured as the whole frame, so the drawable's bounds are as large as the frame however little it
+    /// draws. Content sized by the frame answers any frame with that frame: measured against a frame moved off its
+    /// own, it gives other bounds.
+    /// </remarks>
+    /// <returns><see langword="false"/> also when the drawable is not in the current frame.</returns>
+    /// <exception cref="InvalidOperationException">The caller does not have render-thread access.</exception>
+    internal bool IsBoundarySizedByFrame(Drawable drawable)
+    {
+        _dispatcher.VerifyAccess();
+        // The node GetBoundary measures, found in the same order.
+        DrawableRenderNode? node = FindTransitionedNode(drawable)?.Node;
+        if (node is null && _nodeCache.TryGetValue(drawable, out Entry? entry) && _allCurrentEntries.Contains(entry))
+        {
+            node = entry.Node;
+        }
+
+        node ??= FindMeasuredNestedNode(drawable)?.Node;
+        if (node is null) return false;
+
+        Rect frame = new(default, FrameSize.ToSize(1));
+        using RenderNodeRenderer renderer = CreateEntryRenderer(node);
+        Rect bounds = renderer.Measure().QueryBounds;
+        Rect shifted = renderer.Measure(renderer.DefaultRequest with
+        {
+            TargetDomain = frame.Translate(new Vector(frame.Width, frame.Height)),
+        }).QueryBounds;
+        return shifted != bounds;
+    }
+
+    /// <summary>
     /// Gets the current-frame bounds of a drawable in its own space, inside the transform it is drawn under, with
     /// the matrix that places that space in the frame.
     /// </summary>
