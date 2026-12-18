@@ -226,6 +226,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:Single>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[System.Private.CoreLib]System:String>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<T>
   unsealed
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Graphics.Effects:DelayAnimationMode>
@@ -325,6 +328,9 @@ Beutl.Utilities
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[System.Private.CoreLib]System:Single>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[System.Private.CoreLib]System:String>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Audio.Effects.Equalizer:EqualizerBand
@@ -874,6 +880,15 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics3D:Scene3D
   unsealed
   keys: AlignmentX, AlignmentY, AmbientColor, AmbientIntensity, AmbientOcclusion, AmbientOcclusionRadius, Animations, AntiAliasing, BackgroundColor, BlendMode, Camera, Expressions, FilterEffect, Id, IsEnabled, Lights, Name, Objects, Opacity, RenderHeight, RenderWidth, ShadowResolution, Skybox, Transform, TransformOrigin
+[Beutl.Engine]Beutl.Graphics:BooleanScriptParameter
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
+[Beutl.Engine]Beutl.Graphics:CSharpScriptDrawable
+  sealed
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Height, Id, IsEnabled, Name, Opacity, Parameters, Script, Transform, TransformOrigin, Width
+[Beutl.Engine]Beutl.Graphics:ColorScriptParameter
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
 [Beutl.Engine]Beutl.Graphics:Drawable
   abstract
 [Beutl.Engine]Beutl.Graphics:DrawableDecorator
@@ -891,6 +906,17 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics:FallbackDrawable
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
+[Beutl.Engine]Beutl.Graphics:ImageScriptParameter
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
+[Beutl.Engine]Beutl.Graphics:NumberScriptParameter
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
+[Beutl.Engine]Beutl.Graphics:PointScriptParameter
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
+[Beutl.Engine]Beutl.Graphics:ScriptParameter
+  abstract
 [Beutl.Engine]Beutl.Graphics:SourceBackdrop
   unsealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Clear, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
@@ -900,6 +926,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics:SourceVideo
   unsealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
+[Beutl.Engine]Beutl.Graphics:TextScriptParameter
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
 [Beutl.Engine]Beutl.Graphics:TrackMattePresenter
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
