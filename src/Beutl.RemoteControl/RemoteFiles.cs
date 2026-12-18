@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Text.Json.Serialization;
 
 namespace Beutl.RemoteControl;
@@ -48,7 +48,7 @@ public sealed record RemoteFileTransfer(
     [property: Description("Identifies this transfer in its chunk and finish requests.")] string TransferId,
     [property: Description("direct: chunks over the session; relay: encrypted bytes on Beutl Web at Url.")] RemoteFileTransferMode Mode,
     [property: Description("Base64 of the 32-byte AES-256-GCM key for a relay transfer; absent for direct.")] string? Key = null,
-    [property: Description("The Beutl Web URL for a relay transfer; GET deletes the encrypted object once read.")] string? Url = null,
+    [property: Description("The Beutl Web URL for a relay transfer; the receiver deletes the encrypted object with DELETE after receipt.")] string? Url = null,
     [property: Description("The largest plaintext chunk, in bytes, in a direct chunk request or response.")] int ChunkSize = 0,
     [property: Description("The file's name for a download transfer.")] string? Name = null,
     [property: Description("The file's media type for a download transfer.")] string? MediaType = null,

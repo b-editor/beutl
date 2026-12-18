@@ -2420,7 +2420,7 @@
           "default": null
         },
         "url": {
-          "description": "The Beutl Web URL for a relay transfer; GET deletes the encrypted object once read.",
+          "description": "The Beutl Web URL for a relay transfer; the receiver deletes the encrypted object with DELETE after receipt.",
           "type": [
             "string",
             "null"

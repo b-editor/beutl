@@ -379,7 +379,9 @@ DataChannel, or through encrypted temporary storage on Beutl Web when it runs on
   `/api/v3/remote/files/{id}` URL. The phone encrypts the file with AES-256-GCM (12-byte nonce, ciphertext, 16-byte
   tag), `PUT`s it to that URL with the account's authorization, then calls `uploadFinish`; the host `GET`s and
   decrypts it. For a download the host encrypts and `PUT`s it and the phone `GET`s and decrypts it before
-  `downloadFinish`. A Web `GET` consumes the object, deleting it once received; `DELETE` also removes it.
+  `downloadFinish`. The receiver sends `DELETE` after receipt; `GET` streams the stored ciphertext so an
+  interrupted download can be retried, and a one-day lifecycle rule on the `remote-transfer/` prefix expires
+  abandoned objects.
 - **Limits and visibility.** Files up to 64 MiB are accepted so direct chunks and relay buffers stay bounded. Transfers belong to the session that began them, are removed when they finish, and their temporary
   local file or Web object is cleaned up when the session ends. `downloadBegin` only serves files the desktop offers
   (for example a finished export).

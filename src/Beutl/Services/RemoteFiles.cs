@@ -132,6 +132,8 @@ internal sealed class RemoteFiles : IDisposable
             else
             {
                 byte[] encrypted = await GetWebFileAsync(transfer.Url!, cancellationToken).ConfigureAwait(false);
+                // The receiver owns the object once it has the bytes; DELETE it even if validation below fails.
+                await DeleteWebFileAsync(transfer.Url!).ConfigureAwait(false);
                 bytes = Decrypt(encrypted, transfer.Key!);
             }
             if (bytes.LongLength != transfer.Size)
