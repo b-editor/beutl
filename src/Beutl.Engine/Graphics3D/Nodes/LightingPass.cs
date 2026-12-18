@@ -766,5 +766,4 @@ public sealed class LightingPass : GraphicsNode3D
         private float _pad2;
         private float _pad3;
     }
-
 }

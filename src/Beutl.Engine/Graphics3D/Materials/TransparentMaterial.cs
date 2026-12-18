@@ -329,7 +329,9 @@ public sealed partial class TransparentMaterial : Material3D
                 float shininess = max(2.0 / (material.roughness * material.roughness + 0.001) - 2.0, 1.0);
                 for (int i = 0; i < material.lightCount && i < MAX_LIGHTS; i++) {
                     LightSample lightSample = sampleLight(material.lights[i], fragWorldPos);
-                    float NdotL = max(dot(N, lightSample.direction), 0.0);
+                    float NdotL = dot(N, lightSample.direction);
+                    if (NdotL <= 0.0) continue;
+
                     diffuse += baseColor.rgb * lightSample.radiance * NdotL;
                     vec3 H = normalize(V + lightSample.direction);
                     float NdotH = max(dot(N, H), 0.0);
