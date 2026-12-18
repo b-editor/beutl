@@ -440,7 +440,7 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         };
     }
 
-    private void HandleEncodeComplete(IpcMessage msg)
+    internal void HandleEncodeComplete(IpcMessage msg)
     {
         var complete = msg.GetPayload<EncodeCompleteMessage>();
         if (complete != null && !complete.Success)
