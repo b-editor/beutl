@@ -12,6 +12,7 @@ public static class SceneCheckCategories
     public const string BlankFrames = "blank_frames";
     public const string FlatFrames = "flat_frames";
     public const string ContentDips = "content_dips";
+    public const string Flashes = "flashes";
     public const string StaticStretches = "static_stretches";
     public const string Audio = "audio";
     public const string MotionEasings = "motion_easings";
@@ -26,6 +27,7 @@ public static class SceneCheckCategories
         BlankFrames,
         FlatFrames,
         ContentDips,
+        Flashes,
         StaticStretches,
         Audio,
         MotionEasings,
@@ -44,6 +46,7 @@ public static class SceneCheckCodes
     public const string BlankSpan = "blank_span";
     public const string FlatFrame = "flat_frame";
     public const string ContentDip = "content_dip";
+    public const string FlashRate = "flash_rate";
     public const string StaticStretch = "static_stretch";
     public const string AudioMissingOrUnreadable = "audio_missing_or_unreadable";
     public const string AudioClipSilent = "audio_clip_silent";
@@ -143,6 +146,10 @@ public sealed record CheckSceneResponse(
 
 public sealed record SceneCheckOptions
 {
+    // ITU-R BT.1702-3, Annex 1, Guideline 1 uses 25% of the displayed screen area.
+    // https://www.itu.int/rec/R-REC-BT.1702-3-202311-I/en
+    internal const double DefaultFlashAreaShare = 0.25;
+
     public double StartSeconds { get; init; }
 
     public double? DurationSeconds { get; init; }
@@ -168,6 +175,10 @@ public sealed record SceneCheckOptions
     public double StaticChangedPixelRatioThreshold { get; init; } = 0.002;
 
     public double TransitionMaxSeconds { get; init; } = 1.0;
+
+    public double FlashAreaShare { get; init; } = DefaultFlashAreaShare;
+
+    internal int MaxFlashFrames { get; init; } = 7200;
 
     public double SilenceThresholdDb { get; init; } = AudioLoudnessOptions.DefaultSilenceThresholdDb;
 

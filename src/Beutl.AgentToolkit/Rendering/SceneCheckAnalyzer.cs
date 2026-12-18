@@ -44,6 +44,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         SceneCheckCategories.BlankFrames,
         SceneCheckCategories.FlatFrames,
         SceneCheckCategories.ContentDips,
+        SceneCheckCategories.Flashes,
         SceneCheckCategories.StaticStretches,
         SceneCheckCategories.OpeningMotion
     ];
@@ -133,6 +134,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         bool wantsFlatFrames = enabledChecks.Contains(SceneCheckCategories.FlatFrames);
         bool wantsContentDips = enabledChecks.Contains(SceneCheckCategories.ContentDips);
         bool wantsTransitions = wantsFlatFrames || wantsContentDips;
+        bool wantsFlashes = enabledChecks.Contains(SceneCheckCategories.Flashes) && windowEnd > windowStart;
         double transitionMaxSeconds = double.IsFinite(options.TransitionMaxSeconds) && options.TransitionMaxSeconds > 0
             ? options.TransitionMaxSeconds
             : 1.0;
@@ -174,7 +176,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         var coverage = new List<FrameCoverage>();
         var changedRatios = new List<double>();
 
-        if (needsMainSweep || needsOpeningSweep)
+        if (needsMainSweep || needsOpeningSweep || wantsFlashes)
         {
             bool gpuOnlyContent = StillRenderer.ContainsGpuOnlyContent(scene, null);
             if (gpuOnlyContent && !await StillRenderer.Has3DGraphicsContextAsync(cancellationToken).ConfigureAwait(false))
@@ -294,6 +296,13 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                             options);
                     findings.AddRange(openingFindings);
                     openingMotion = openingSummary;
+                }
+
+                if (wantsFlashes)
+                {
+                    await AddFlashFindingsAsync(
+                        scene, windowStart, windowEnd, options, fonts, ignoreIds, findings, warnings,
+                        cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -549,6 +558,8 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
     private static bool HasVisualObject(Element element)
         => element.Objects.Any(static obj => obj.IsEnabled.Value && obj is Drawable or Object3D or PortalObject);
 
+    private static readonly TimeSpan s_sweepSlice = TimeSpan.FromMilliseconds(30);
+
     private async ValueTask<SweepResult> SweepAsync(
         Scene scene,
         IReadOnlyList<MediaTime> sampleTimes,
@@ -559,136 +570,161 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         bool collectCoverage,
         bool compareFrames,
         bool measureDetail,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<Bitmap>? inspectFrame = null)
     {
         float renderScale = float.IsFinite(options.RenderScale) && options.RenderScale > 0
             ? options.RenderScale
             : 1f;
         int foregroundLumaThreshold = Math.Clamp(options.ForegroundLumaThreshold, 0, byte.MaxValue);
+        bool needsSnapshot = collectCoverage || compareFrames || measureDetail || inspectFrame is not null;
 
-        return await RenderThread.Dispatcher.InvokeAsync(() =>
+        var result = new SweepResult();
+        SceneRenderer? renderer = null;
+        Bitmap? previousBitmap = null;
+        Bitmap? currentBitmap = null;
+        MediaTime previousTime = default;
+        // The snapshot is not edited while it is swept, so it is walked for its graphs once.
+        IReadOnlyList<(EngineObject Owner, Beutl.NodeGraph.GraphModel Root)>? graphRoots = null;
+        var seenFailures = new HashSet<string>(StringComparer.Ordinal);
+        int index = 0;
+
+        try
         {
-            var result = new SweepResult();
-            using var renderer = ExportRendererFactory.Create(scene, fonts, decoders, renderScale);
-            Bitmap? previousBitmap = null;
-            Bitmap? currentBitmap = null;
-            MediaTime previousTime = default;
-            // The snapshot is not edited while it is swept, so it is walked for its graphs once.
-            IReadOnlyList<(EngineObject Owner, Beutl.NodeGraph.GraphModel Root)>? graphRoots = null;
-            var seenFailures = new HashSet<string>(StringComparer.Ordinal);
-
-            try
+            // One slice of samples per operation on the render thread, so that preview renders queued meanwhile run
+            // between the slices instead of waiting for the whole sweep.
+            while (index < sampleTimes.Count)
             {
-                for (int index = 0; index < sampleTimes.Count; index++)
+                await RenderThread.Dispatcher.InvokeAsync(() =>
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    MediaTime time = sampleTimes[index];
-                    MediaTime absoluteTime = scene.Start.Value + time;
-
-                    CompositionFrame frame = renderer.Compositor.EvaluateGraphics(absoluteTime);
-                    renderer.Render(frame);
-
-                    graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(scene);
-                    foreach (string failure in NodeGraphDiagnostics.CollectRenderFailures(graphRoots))
+                    renderer ??= ExportRendererFactory.Create(scene, fonts, decoders, renderScale);
+                    long sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                    do
                     {
-                        if (seenFailures.Add(failure)) result.Warnings.Add(failure);
+                        RenderSample(renderer, sampleTimes[index]);
+                        index++;
+                    } while (index < sampleTimes.Count
+                             && System.Diagnostics.Stopwatch.GetElapsedTime(sliceStart) < s_sweepSlice);
+                }, ct: cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (renderer is not null || previousBitmap is not null || currentBitmap is not null)
+            {
+                // The renderer belongs to the render thread.
+                await RenderThread.Dispatcher.InvokeAsync(() =>
+                {
+                    currentBitmap?.Dispose();
+                    previousBitmap?.Dispose();
+                    renderer?.Dispose();
+                }).ConfigureAwait(false);
+            }
+        }
+
+        return result;
+
+        void RenderSample(SceneRenderer renderer, MediaTime time)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            MediaTime absoluteTime = scene.Start.Value + time;
+
+            CompositionFrame frame = renderer.Compositor.EvaluateGraphics(absoluteTime);
+            renderer.Render(frame);
+
+            graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(scene);
+            foreach (string failure in NodeGraphDiagnostics.CollectRenderFailures(graphRoots))
+            {
+                if (seenFailures.Add(failure)) result.Warnings.Add(failure);
+            }
+
+            if (needsSnapshot)
+            {
+                currentBitmap = renderer.Snapshot();
+                inspectFrame?.Invoke(currentBitmap);
+            }
+
+            if (collectText)
+            {
+                var context = new CompositionContext(absoluteTime)
+                {
+                    Fonts = fonts,
+                    Decoders = decoders
+                };
+                var sampleMeasurements = new List<MeasuredText>();
+                foreach (Element element in scene.Children)
+                {
+                    if (!element.IsEnabled.Value
+                        || !element.IsVisibleInOutput.Value
+                        || !element.Range.Contains(absoluteTime)
+                        || ignoreIds.Contains(element.Id.Value))
+                    {
+                        continue;
                     }
 
-                    if (collectCoverage || compareFrames || measureDetail)
+                    foreach ((TextBlock textBlock, TextKey key) in EnumerateVisibleTexts(
+                                 element, context, ignoreIds, result.Unmeasured))
                     {
-                        currentBitmap = renderer.Snapshot();
-                    }
-
-                    if (collectText)
-                    {
-                        var context = new CompositionContext(absoluteTime)
+                        result.VisibleTexts.Add(key);
+                        if (renderer.GetBoundary(textBlock) is not { } bounds || !HasArea(bounds))
                         {
-                            Fonts = fonts,
-                            Decoders = decoders
-                        };
-                        var sampleMeasurements = new List<MeasuredText>();
-                        foreach (Element element in scene.Children)
-                        {
-                            if (!element.IsEnabled.Value
-                                || !element.IsVisibleInOutput.Value
-                                || !element.Range.Contains(absoluteTime)
-                                || ignoreIds.Contains(element.Id.Value))
-                            {
-                                continue;
-                            }
-
-                            foreach ((TextBlock textBlock, TextKey key) in EnumerateVisibleTexts(
-                                         element, context, ignoreIds, result.Unmeasured))
-                            {
-                                result.VisibleTexts.Add(key);
-                                if (renderer.GetBoundary(textBlock) is not { } bounds || !HasArea(bounds))
-                                {
-                                    continue;
-                                }
-
-                                // Bounds as large as the frame would read as text leaving the title-safe area and
-                                // overlapping every other text.
-                                if (renderer.IsBoundarySizedByFrame(textBlock))
-                                {
-                                    result.Unmeasured.Add(new SceneCheckUnmeasuredObject(
-                                        key.ElementId, key.ObjectId, nameof(TextBlock), FrameSizedReason));
-                                    continue;
-                                }
-
-                                sampleMeasurements.Add(new MeasuredText(key, textBlock.Name.Value, bounds));
-                            }
+                            continue;
                         }
 
-                        result.Measurements.Add(sampleMeasurements);
-                    }
+                        // Bounds as large as the frame would read as text leaving the title-safe area and
+                        // overlapping every other text.
+                        if (renderer.IsBoundarySizedByFrame(textBlock))
+                        {
+                            result.Unmeasured.Add(new SceneCheckUnmeasuredObject(
+                                key.ElementId, key.ObjectId, nameof(TextBlock), FrameSizedReason));
+                            continue;
+                        }
 
-                    if (collectCoverage && currentBitmap is not null)
-                    {
-                        StillRenderer.ForegroundCoverage measured = StillRenderer.MeasureForeground(
-                            currentBitmap,
-                            (r, g, b) => Math.Max(r, Math.Max(g, b)) > foregroundLumaThreshold);
-                        result.Coverage.Add(new FrameCoverage(measured.ForegroundPixels));
+                        sampleMeasurements.Add(new MeasuredText(key, textBlock.Name.Value, bounds));
                     }
-
-                    if (measureDetail && currentBitmap is not null)
-                    {
-                        result.DetailRatios.Add(MeasureDetailRatio(currentBitmap));
-                    }
-
-                    if (compareFrames && previousBitmap is not null && currentBitmap is not null)
-                    {
-                        MotionVariationPair pair = FrameDifferenceAnalyzer.CompareBitmaps(
-                            previousTime,
-                            previousBitmap,
-                            absoluteTime,
-                            currentBitmap,
-                            options.PixelDeltaThreshold);
-                        result.ChangedRatios.Add(pair.ChangedPixelRatio);
-                    }
-
-                    previousBitmap?.Dispose();
-                    if (compareFrames)
-                    {
-                        previousBitmap = currentBitmap;
-                        previousTime = absoluteTime;
-                    }
-                    else
-                    {
-                        currentBitmap?.Dispose();
-                        previousBitmap = null;
-                    }
-
-                    currentBitmap = null;
                 }
+
+                result.Measurements.Add(sampleMeasurements);
             }
-            finally
+
+            if (collectCoverage && currentBitmap is not null)
+            {
+                StillRenderer.ForegroundCoverage measured = StillRenderer.MeasureForeground(
+                    currentBitmap,
+                    (r, g, b) => Math.Max(r, Math.Max(g, b)) > foregroundLumaThreshold);
+                result.Coverage.Add(new FrameCoverage(measured.ForegroundPixels));
+            }
+
+            if (measureDetail && currentBitmap is not null)
+            {
+                result.DetailRatios.Add(MeasureDetailRatio(currentBitmap));
+            }
+
+            if (compareFrames && previousBitmap is not null && currentBitmap is not null)
+            {
+                MotionVariationPair pair = FrameDifferenceAnalyzer.CompareBitmaps(
+                    previousTime,
+                    previousBitmap,
+                    absoluteTime,
+                    currentBitmap,
+                    options.PixelDeltaThreshold);
+                result.ChangedRatios.Add(pair.ChangedPixelRatio);
+            }
+
+            previousBitmap?.Dispose();
+            if (compareFrames)
+            {
+                previousBitmap = currentBitmap;
+                previousTime = absoluteTime;
+            }
+            else
             {
                 currentBitmap?.Dispose();
-                previousBitmap?.Dispose();
+                previousBitmap = null;
             }
 
-            return result;
-        }, ct: cancellationToken).ConfigureAwait(false);
+            currentBitmap = null;
+        }
     }
 
     private static IEnumerable<TextBlock> EnumerateTextBlocks(
