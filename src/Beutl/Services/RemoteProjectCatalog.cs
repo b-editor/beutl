@@ -286,6 +286,23 @@ internal sealed class RemoteProjectCatalog : IDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
             (string ownId, T entry) = await read(file, cancellationToken).ConfigureAwait(false);
+            string? heldIdForFile = null;
+            lock (_gate)
+            {
+                foreach (var pair in _held)
+                {
+                    if (PathComparer.Equals(pair.Value.File, file))
+                    {
+                        heldIdForFile = pair.Key;
+                        break;
+                    }
+                }
+            }
+            if (heldIdForFile is not null && ids.Add(heldIdForFile))
+            {
+                assigned.Add((file, heldIdForFile, entry));
+                continue;
+            }
             // A copy of a project keeps its ID; the one that did not have it first is told apart by its path. An
             // owner whose file is gone (the project was moved) no longer holds the ID.
             bool taken = _owners.TryGetValue(ownId, out string? owner) && !PathComparer.Equals(owner, file)

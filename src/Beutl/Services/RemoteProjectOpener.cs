@@ -55,8 +55,7 @@ internal sealed class RemoteProjectOpener
         string file = await _catalog.GetFileAsync(parameters.Id, cancellationToken).ConfigureAwait(false);
         long closes = ClosesOf(session, parameters.Id);
         RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
-        bool kept = Keep(session, parameters.Id, loaded.Lease, closes);
-        if (kept) _catalog.Hold(parameters.Id, file);
+        bool kept = Keep(session, parameters.Id, file, loaded.Lease, closes);
         try
         {
             RemoteProject project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
@@ -71,7 +70,6 @@ internal sealed class RemoteProjectOpener
             if (kept)
             {
                 Release(session, parameters.Id, loaded.Lease);
-                _catalog.ReleaseHold(parameters.Id);
             }
             throw;
         }
@@ -105,8 +103,7 @@ internal sealed class RemoteProjectOpener
 
         string projectId = project.Id;
         long closes = closesBefore.GetValueOrDefault(projectId);
-        bool kept = Keep(session, projectId, loaded.Lease, closes);
-        if (kept) _catalog.Hold(projectId, file);
+        bool kept = Keep(session, projectId, file, loaded.Lease, closes);
         try
         {
             RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
@@ -119,7 +116,6 @@ internal sealed class RemoteProjectOpener
             if (kept)
             {
                 Release(session, projectId, loaded.Lease);
-                _catalog.ReleaseHold(projectId);
             }
             throw;
         }
@@ -185,7 +181,7 @@ internal sealed class RemoteProjectOpener
 
     // True when this lease is now the one held; false when the session already held the project, or the phone closed
     // it after the open began (closes is the count of closes then).
-    private bool Keep(RemoteSession session, string id, IDisposable lease, long closes)
+    private bool Keep(RemoteSession session, string id, string file, IDisposable lease, long closes)
     {
         bool kept = false;
         lock (_gate)
@@ -196,6 +192,8 @@ internal sealed class RemoteProjectOpener
                     _leases[session] = held = [];
                 // A phone that opens the project again keeps the lease it has.
                 kept = held.TryAdd(id, lease);
+                if (kept)
+                    _catalog.Hold(id, file);
             }
         }
         if (!kept)
