@@ -484,6 +484,9 @@ internal sealed class AppRemoteProjectSources
         string directory = ExportDirectoryPath;
         Directory.CreateDirectory(directory);
         string stem = SafeFileName(Path.GetFileNameWithoutExtension(projectFile));
+        const int maxStemLength = 255 - 1 - 32 - 4;
+        if (stem.Length > maxStemLength)
+            stem = stem[..maxStemLength];
         string fileName = $"{stem}-{exportId}.mp4";
         string outputPath = Path.Combine(directory, fileName);
         var entry = new ExportEntry(exportId, projectId, ownerAccount, scene, outputPath, fileName)

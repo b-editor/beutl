@@ -32,7 +32,10 @@ internal sealed class RemoteMaterials(
         lock (s_importGate)
         {
             if (_imported.TryGetValue(key, out RemoteMaterial? existing) && File.Exists(existing.Path))
+            {
+                EnsureCachedMaterial(projectDirectory, directory, existing.Path);
                 return existing;
+            }
         }
         if (!received.TryGetReceived(parameters.FileId, accountId, out RemoteFileReceived file))
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
@@ -45,7 +48,10 @@ internal sealed class RemoteMaterials(
             lock (s_importGate)
             {
                 if (_imported.TryGetValue(key, out RemoteMaterial? existing) && File.Exists(existing.Path))
+                {
+                    EnsureCachedMaterial(projectDirectory, directory, existing.Path);
                     return existing;
+                }
                 EnsureSafeDirectory(projectDirectory, directory);
                 Directory.CreateDirectory(directory);
                 string chosen = UniqueDestination(directory, name);
@@ -81,6 +87,17 @@ internal sealed class RemoteMaterials(
         }
     }
 
+    private static void EnsureCachedMaterial(string projectDirectory, string directory, string path)
+    {
+        EnsureSafeDirectory(projectDirectory, directory);
+        EnsureSafeDirectory(projectDirectory, path);
+        string relative = Path.GetRelativePath(directory, Path.GetFullPath(path));
+        if (Path.IsPathRooted(relative) || relative == ".."
+            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                "The cached material is outside the project's materials folder.");
+    }
+
     private static string SafeFileName(string name)
     {
         string fileName = Path.GetFileName(name);
@@ -93,14 +110,14 @@ internal sealed class RemoteMaterials(
     private static string UniqueDestination(string directory, string name)
     {
         string candidate = Path.Combine(directory, name);
-        if (!File.Exists(candidate))
+        if (!File.Exists(candidate) && !Directory.Exists(candidate))
             return candidate;
         string stem = Path.GetFileNameWithoutExtension(name);
         string extension = Path.GetExtension(name);
         for (int number = 2; ; number++)
         {
             candidate = Path.Combine(directory, $"{stem}-{number}{extension}");
-            if (!File.Exists(candidate))
+            if (!File.Exists(candidate) && !Directory.Exists(candidate))
                 return candidate;
         }
     }
