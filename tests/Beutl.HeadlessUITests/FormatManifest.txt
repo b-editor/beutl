@@ -2691,6 +2691,8 @@ Beutl.Utilities
   id: Beutl.Editor.Components.PreviewSettingsTab.PreviewSettingsTabExtension
 [Beutl.Editor.Components].ProxiesTab:ProxiesTabExtension
   id: Beutl.Editor.Components.ProxiesTab.ProxiesTabExtension
+[Beutl.Editor.Components].Scene3DTab:Scene3DTabExtension
+  id: Beutl.Editor.Components.Scene3DTab.Scene3DTabExtension
 [Beutl.Editor.Components].SceneSettingsTab:SceneSettingsTabExtension
   id: Beutl.Editor.Components.SceneSettingsTab.SceneSettingsTabExtension
 [Beutl.Editor.Components].SilenceSplitTab:SilenceSplitTabExtension

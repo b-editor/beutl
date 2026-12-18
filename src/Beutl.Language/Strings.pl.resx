@@ -5130,6 +5130,15 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>Transformacja 3D</value>
   </data>
+  <data name="Scene3DTabEmptyTitle" xml:space="preserve">
+    <value>No 3D scene at the playhead</value>
+  </data>
+  <data name="Scene3DTabEmptyDescription" xml:space="preserve">
+    <value>Move the playhead to a 3D scene, or add one from the library.</value>
+  </data>
+  <data name="Scene3DTabLayerTooltip" xml:space="preserve">
+    <value>Layer {0} on the timeline</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Kolor akcentu</value>
   </data>

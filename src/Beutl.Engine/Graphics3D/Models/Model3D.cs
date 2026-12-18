@@ -84,6 +84,8 @@ public sealed partial class Model3D : Group3D
             // A new child is filled in before it is added, so history records only the addition.
             if (created)
             {
+                if (!string.IsNullOrWhiteSpace(data.Name))
+                    child.Name.Value = data.Name;
                 if (data.MaterialIndex >= 0 && data.MaterialIndex < source.MaterialCount)
                     child.Material.Value = CreateMaterial(source.GetMaterialData(data.MaterialIndex));
                 Children.Add(child);

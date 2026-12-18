@@ -1,4 +1,6 @@
 ﻿using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Composition;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Models;
@@ -213,6 +215,53 @@ public sealed class ModelImportTests
         // Beutl asks Assimp for clockwise winding, opposite the supplied normals.
         Assert.That(Vector3.Dot(Vector3.Normalize(Vector3.Cross(b - a, c - a)), mesh.Vertices[0].Normal),
             Is.EqualTo(-1f).Within(0.0001f));
+    }
+
+    [Test]
+    public void Model3D_NewChildrenTakeTheirNamesFromTheFileMeshNames()
+    {
+        string path = WriteTwoNamedMeshGltf(_root, "Body", "Wheel");
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D();
+        model.Source.Value = source;
+
+        string[] names = model.Children.Select(child => child.Name.Value).ToArray();
+        Assert.That(source.MeshCount, Is.EqualTo(2));
+        Assert.That(names, Is.EqualTo(new[] { "Body", "Wheel" }));
+
+        model.Children[0].Name.Value = "Custom";
+        model.SynchronizeSourceGeometry();
+        Assert.That(model.Children[0].Name.Value, Is.EqualTo("Custom"), "Existing children must keep their name.");
+        model.Children.RemoveAt(1);
+        model.SynchronizeSourceGeometry();
+        Assert.That(model.Children, Has.Count.EqualTo(2));
+        Assert.That(model.Children[0].Name.Value, Is.EqualTo("Custom"));
+        Assert.That(model.Children[1].Name.Value, Is.EqualTo("Wheel"));
+    }
+
+    private static string WriteTwoNamedMeshGltf(string directory, string first, string second)
+    {
+        float[] vertices = [0, 0, 0, 1, 0, 0, 0, 1, 1];
+        byte[] buffer = vertices.SelectMany(BitConverter.GetBytes).ToArray();
+        var json = JsonSerializer.SerializeToNode(new
+        {
+            asset = new { version = "2.0" },
+            scene = 0,
+            scenes = new[] { new { nodes = new[] { 0, 1 } } },
+            nodes = new[] { new { mesh = 0 }, new { mesh = 1 } },
+            meshes = new[]
+            {
+                new { name = first, primitives = new[] { new { attributes = new { POSITION = 0 }, mode = 4 } } },
+                new { name = second, primitives = new[] { new { attributes = new { POSITION = 0 }, mode = 4 } } },
+            },
+            buffers = new[] { new { uri = "data:application/octet-stream;base64," + Convert.ToBase64String(buffer), byteLength = buffer.Length } },
+            bufferViews = new[] { new { buffer = 0, byteOffset = 0, byteLength = 36, target = 34962 } },
+            accessors = new[] { new { bufferView = 0, componentType = 5126, count = 3, type = "VEC3", min = new[] { 0, 0, 0 }, max = new[] { 1, 1, 1 } } },
+        })!;
+        string path = Path.Combine(directory, "named.gltf");
+        File.WriteAllText(path, json.ToJsonString());
+        return path;
     }
 
     [Test]

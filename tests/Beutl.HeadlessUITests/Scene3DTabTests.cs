@@ -1,0 +1,968 @@
+﻿using System.Runtime.CompilerServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
+using Beutl.Editor.Components.Scene3DTab;
+using Beutl.Editor.Components.Scene3DTab.ViewModels;
+using Beutl.Editor.Components.Scene3DTab.Views;
+using Beutl.Editor.Components.UndisplayableDataTab;
+using Beutl.Editor.Components.UndisplayableDataTab.ViewModels;
+using Beutl.Editor.Services;
+using Beutl.Engine;
+using Beutl.Extensibility;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Models;
+using Beutl.Graphics3D.Primitives;
+using Beutl.Graphics3D.Skyboxes;
+using Beutl.Language;
+using Beutl.Media;
+using Beutl.ProjectSystem;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Beutl.Views;
+using Dock.Model.Controls;
+using Dock.Model.Core;
+using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Beutl.HeadlessUITests;
+
+[TestFixture]
+public sealed class Scene3DTabTests
+{
+    [AvaloniaTest]
+    public async Task RowsShowNamesLayersAndClickingSelectsInTheViewportAndKeepsTheFrontTab()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-rows");
+        var scene3D = new Scene3D();
+        var skybox = new ProceduralSkybox();
+        scene3D.Skybox.Value = skybox;
+        var directional = new DirectionalLight3D();
+        var point = new PointLight3D { IsEnabled = { Value = false } };
+        scene3D.Lights.Add(directional);
+        scene3D.Lights.Add(point);
+        var nestedCube = new Cube3D();
+        scene3D.Objects.Add(nestedCube);
+        Element sceneElement = AddElement(scene, 3, 0, 10, paired: false, new PortalObject { Count = { Value = 1 } }, scene3D);
+        sceneElement.Name.Value = "3D Scene";
+        var flowCube = new Cube3D();
+        Element cubeElement = AddElement(scene, 4, 0, 10, flowCube);
+        // Keep the two input objects in the portal's span: 3D Scene at layer 3, cube at layer 4.
+        var scenePortal = (PortalObject)sceneElement.Objects[0];
+        scenePortal.Count.Value = 1;
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DTabView view = window.GetVisualDescendants().OfType<Scene3DTabView>().Single();
+            Assert.That(tab.IsSelected.Value, Is.True);
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(root.Name.Value, Is.EqualTo("3D Scene"));
+                Assert.That(root.LayerNumber.Value, Is.EqualTo(3));
+                Assert.That(root.HasEye.Value, Is.True);
+                Assert.That(root.IsHidden.Value, Is.False);
+            });
+            string[] names = root.Children.Select(row => row.Name.Value).ToArray();
+            Assert.That(names, Is.EqualTo(new[]
+            {
+                GraphicsStrings.Scene3D_Camera,
+                GraphicsStrings.Scene3D_Skybox,
+                TypeDisplayHelpers.GetLocalizedName(typeof(DirectionalLight3D)),
+                TypeDisplayHelpers.GetLocalizedName(typeof(PointLight3D)),
+                TypeDisplayHelpers.GetLocalizedName(typeof(Cube3D)),
+                TypeDisplayHelpers.GetLocalizedName(typeof(Cube3D)),
+            }));
+            Scene3DItemViewModel cameraRow = root.Children[0];
+            Scene3DItemViewModel skyboxRow = root.Children[1];
+            Scene3DItemViewModel lightRow = root.Children[2];
+            Scene3DItemViewModel hiddenLightRow = root.Children[3];
+            Scene3DItemViewModel flowCubeRow = root.Children[4];
+            Assert.Multiple(() =>
+            {
+                Assert.That(cameraRow.HasEye.Value, Is.False);
+                Assert.That(skyboxRow.HasEye.Value, Is.True);
+                Assert.That(lightRow.LayerNumber.Value, Is.Null);
+                Assert.That(lightRow.Element, Is.Null);
+                Assert.That(flowCubeRow.Element, Is.SameAs(cubeElement));
+                Assert.That(flowCubeRow.LayerNumber.Value, Is.EqualTo(4));
+                Assert.That(hiddenLightRow.IsHidden.Value, Is.True);
+                Assert.That(hiddenLightRow.LayerNumber.Value, Is.Null);
+            });
+
+            var right = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)!;
+            var objectTab = new ObjectPropertyTabViewModel(editor);
+            editor.OpenToolTab(objectTab);
+            editor.DockHost.OpenToolTabFromExtension(UndisplayableDataTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(2);
+            var front = right.ActiveDockable;
+
+            TextBlock nameText = RowControl<TextBlock>(view, flowCubeRow, "NameText");
+            nameText.BringIntoView();
+            HeadlessTestHelpers.Render(2);
+            HeadlessTestHelpers.Click(nameText);
+
+            IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.Player.Active3DScene, Is.SameAs(scene3D));
+                Assert.That(editor.Player.Selected3DObjects, Is.EqualTo(new Object3D[] { flowCube }));
+                Assert.That(selection.SelectedObject.Value, Is.SameAs(cubeElement));
+                Assert.That(right.ActiveDockable, Is.SameAs(front));
+                Assert.That((right.ActiveDockable as Beutl.ViewModels.Dock.BeutlToolDockable)?.ToolContext,
+                    Is.InstanceOf<UndisplayableDataViewModel>());
+                Assert.That(objectTab.ChildContext.Value?.Target, Is.SameAs(flowCube));
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ViewportSelectionSelectsTheRowExpandsAncestorsAndClearsWithoutSelection()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-viewport-selection");
+        var scene3D = new Scene3D();
+        var group = new Group3D { Name = { Value = "Group" } };
+        var leaf = new Cube3D { Name = { Value = "Leaf" } };
+        var other = new Sphere3D { Name = { Value = "Other" } };
+        group.Children.Add(leaf);
+        group.Children.Add(other);
+        scene3D.Objects.Add(group);
+        Element sceneElement = AddElement(scene, 0, 0, 10, new PortalObject(), scene3D);
+        sceneElement.Name.Value = "3D Scene";
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DTabView view = window.GetVisualDescendants().OfType<Scene3DTabView>().Single();
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Scene3DItemViewModel groupRow = root.Children.Single(child => ReferenceEquals(child.Object, group));
+            Scene3DItemViewModel leafRow = groupRow.Children[0];
+            Scene3DItemViewModel otherRow = groupRow.Children[1];
+            groupRow.IsExpanded.Value = false;
+            HeadlessTestHelpers.Render();
+            Assert.That(groupRow.IsExpanded.Value, Is.False);
+
+            editor.Player.Set3DSelection(scene3D, [leaf], primary: leaf);
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(groupRow.IsExpanded.Value, Is.True, "The ancestors of the selected row must expand.");
+                Assert.That(tab.SelectedItem, Is.SameAs(leafRow));
+            });
+
+            editor.Player.Set3DSelection(scene3D, [leaf, other], primary: other);
+            HeadlessTestHelpers.Render();
+            Assert.That(tab.SelectedItem, Is.SameAs(otherRow));
+
+            editor.Player.Set3DSelection(scene3D, []);
+            HeadlessTestHelpers.Render();
+            Assert.That(tab.SelectedItem, Is.Null);
+
+            TextBlock rootName = RowControl<TextBlock>(view, root, "NameText");
+            rootName.BringIntoView();
+            HeadlessTestHelpers.Render(2);
+            HeadlessTestHelpers.Click(rootName);
+            Assert.That(tab.SelectedItem, Is.SameAs(root));
+            editor.Player.Set3DSelection(scene3D, []);
+            HeadlessTestHelpers.Render();
+            Assert.That(tab.SelectedItem, Is.SameAs(root), "The scene row stays selected for the active scene.");
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task EyeTogglesVisibilityWithUndoAndRedoAndKeepsTheRow()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-eye");
+        var scene3D = new Scene3D();
+        var cube = new Cube3D { Name = { Value = "Cube" } };
+        AddElement(scene, 0, 0, 10, new PortalObject { Count = { Value = 1 } }, scene3D);
+        Element cubeElement = AddElement(scene, 1, 0, 10, cube);
+        cubeElement.Name.Value = "Cube Element";
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DTabView view = window.GetVisualDescendants().OfType<Scene3DTabView>().Single();
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Scene3DItemViewModel row = root.Children.Single(item => ReferenceEquals(item.Object, cube));
+            ToggleButton eye = RowControl<ToggleButton>(view, row, "VisibilityButton");
+            eye.BringIntoView();
+            HeadlessTestHelpers.Render(2);
+            int undoBaseline = editor.HistoryManager.UndoCount;
+
+            HeadlessTestHelpers.Click(eye);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cube.IsEnabled.Value, Is.False);
+                Assert.That(row.IsHidden.Value, Is.True);
+                Assert.That(tab.Roots.Single().Children, Does.Contain(row), "The row must stay where it is.");
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBaseline + 1));
+                Assert.That(eye.IsChecked, Is.False);
+            });
+
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cube.IsEnabled.Value, Is.True);
+                Assert.That(row.IsHidden.Value, Is.False);
+                Assert.That(tab.Roots.Single().Children, Does.Contain(row));
+                Assert.That(eye.IsChecked, Is.True);
+            });
+
+            editor.HistoryManager.Redo();
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cube.IsEnabled.Value, Is.False);
+                Assert.That(row.IsHidden.Value, Is.True);
+                Assert.That(tab.Roots.Single().Children, Does.Contain(row));
+                Assert.That(eye.IsChecked, Is.False);
+            });
+
+            // The same behavior applies to an item nested in the scene.
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(2);
+            var nested = new Cube3D { Name = { Value = "Nested" } };
+            scene3D.Objects.Add(nested);
+            editor.HistoryManager.Commit();
+            HeadlessTestHelpers.Render(2);
+            row = tab.Roots.Single().Children.Single(item => ReferenceEquals(item.Object, nested));
+            eye = RowControl<ToggleButton>(view, row, "VisibilityButton");
+            eye.BringIntoView();
+            HeadlessTestHelpers.Render(2);
+            HeadlessTestHelpers.Click(eye);
+            Assert.Multiple(() =>
+            {
+                Assert.That(nested.IsEnabled.Value, Is.False);
+                Assert.That(row.IsHidden.Value, Is.True);
+                Assert.That(tab.Roots.Single().Children, Does.Contain(row));
+            });
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(nested.IsEnabled.Value, Is.True);
+                Assert.That(row.IsHidden.Value, Is.False);
+                Assert.That(tab.Roots.Single().Children, Does.Contain(row));
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task LockedLayerOrElementDisablesEdits()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-locked");
+        var scene3D = new Scene3D();
+        var cube = new Cube3D { Name = { Value = "Cube" } };
+        AddElement(scene, 0, 0, 10, new PortalObject { Count = { Value = 1 } }, scene3D);
+        Element cubeElement = AddElement(scene, 1, 0, 10, cube);
+        cubeElement.Name.Value = "Cube Element";
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DTabView view = window.GetVisualDescendants().OfType<Scene3DTabView>().Single();
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Scene3DItemViewModel row = root.Children.Single(item => ReferenceEquals(item.Object, cube));
+            ToggleButton eye = RowControl<ToggleButton>(view, row, "VisibilityButton");
+            eye.BringIntoView();
+            HeadlessTestHelpers.Render(2);
+
+            editor.GetRequiredService<ILayerAttributeService>().SetLocked(scene, 1, true);
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(row.CanEdit.Value, Is.False);
+                Assert.That(eye.IsEnabled, Is.False);
+                Assert.That(tab.CanRenameRow(row), Is.False);
+                Assert.That(tab.CanDeleteRow(row), Is.False);
+            });
+            tab.RenameRow(row, "Blocked");
+            tab.DeleteRow(row);
+            tab.ToggleVisibility(row);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cube.Name.Value, Is.EqualTo("Cube"));
+                Assert.That(scene.Children, Does.Contain(cubeElement));
+                Assert.That(cube.IsEnabled.Value, Is.True);
+            });
+
+            editor.GetRequiredService<ILayerAttributeService>().SetLocked(scene, 1, false);
+            editor.GetRequiredService<IElementAttributeService>().SetLocked(cubeElement, true);
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(row.CanEdit.Value, Is.False);
+                Assert.That(eye.IsEnabled, Is.False);
+                Assert.That(tab.CanRenameRow(row), Is.False);
+                Assert.That(tab.CanDeleteRow(row), Is.False);
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task DeleteTimelineItemAndNestedItemWithUndo()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-delete");
+        var scene3D = new Scene3D();
+        AddElement(scene, 0, 0, 10, new PortalObject { Count = { Value = 2 } }, scene3D);
+        var cube = new Cube3D { Name = { Value = "Cube" } };
+        Element cubeElement = AddElement(scene, 1, 0, 10, paired: false, new PortalObject(), cube);
+        cubeElement.Name.Value = "Cube Element";
+        var group = new Group3D { Name = { Value = "Group" } };
+        var leaf = new Cube3D { Name = { Value = "Leaf" } };
+        var pot = new Cylinder3D { Name = { Value = "Pot" } };
+        group.Children.Add(leaf);
+        group.Children.Add(pot);
+        Element groupElement = AddElement(scene, 2, 0, 10, group);
+        groupElement.Name.Value = "Plant";
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DTabView view = window.GetVisualDescendants().OfType<Scene3DTabView>().Single();
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Scene3DItemViewModel cubeRow = root.Children.Single(item => ReferenceEquals(item.Object, cube));
+            Scene3DItemViewModel groupRow = root.Children.Single(item => ReferenceEquals(item.Object, group));
+            Scene3DItemViewModel leafRow = groupRow.Children.Single(item => ReferenceEquals(item.Object, leaf));
+            Scene3DItemViewModel potRow = groupRow.Children.Single(item => ReferenceEquals(item.Object, pot));
+
+            TextBlock cubeName = RowControl<TextBlock>(view, cubeRow, "NameText");
+            cubeName.BringIntoView();
+            HeadlessTestHelpers.Render(2);
+            int undoBaseline = editor.HistoryManager.UndoCount;
+            HeadlessTestHelpers.Click(cubeName);
+            window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+            window.KeyRelease(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(scene.Children, Does.Not.Contain(cubeElement));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBaseline + 1));
+                Assert.That(tab.Roots.Single().Children.Any(item => ReferenceEquals(item.Object, cube)), Is.False);
+            });
+
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(scene.Children, Does.Contain(cubeElement));
+                Assert.That(tab.Roots.Single().Children.Any(item => ReferenceEquals(item.Object, cube)), Is.True);
+            });
+
+            editor.HistoryManager.Redo();
+            HeadlessTestHelpers.Render(2);
+            Assert.That(scene.Children, Does.Not.Contain(cubeElement));
+            undoBaseline = editor.HistoryManager.UndoCount;
+
+            groupRow = tab.Roots.Single().Children.Single(item => ReferenceEquals(item.Object, group));
+            leafRow = groupRow.Children.Single(item => ReferenceEquals(item.Object, leaf));
+            TextBlock leafName = RowControl<TextBlock>(view, leafRow, "NameText");
+            leafName.BringIntoView();
+            HeadlessTestHelpers.Render(2);
+            HeadlessTestHelpers.Click(leafName);
+            window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+            window.KeyRelease(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(group.Children, Does.Not.Contain(leaf));
+                Assert.That(group.Children, Does.Contain(pot));
+                Assert.That(scene.Children, Does.Contain(groupElement));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBaseline + 1));
+                Assert.That(groupRow.Children.Any(item => ReferenceEquals(item.Object, leaf)), Is.False);
+            });
+
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(group.Children, Does.Contain(leaf));
+                Assert.That(groupRow.Children.Any(item => ReferenceEquals(item.Object, leaf)), Is.True);
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task DeletingSceneRowDeletesOnlyItsOwnElementAndUnavailableRowsDoNothing()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-delete-scene");
+        var scene3D = new Scene3D();
+        scene3D.Skybox.Value = new ProceduralSkybox();
+        var model = new Model3D { Name = { Value = "Model" } };
+        var part = new Beutl.Graphics3D.Models.MeshObject3D { Name = { Value = "Part" } };
+        model.Children.Add(part);
+        scene3D.Objects.Add(model);
+        Element sceneElement = AddElement(scene, 0, 0, 10, new PortalObject { Count = { Value = 1 } }, scene3D);
+        sceneElement.Name.Value = "3D Scene";
+        var cube = new Cube3D { Name = { Value = "Cube" } };
+        Element cubeElement = AddElement(scene, 1, 0, 10, cube);
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Scene3DItemViewModel cameraRow = root.Children.Single(item => item.Kind == Scene3DItemKind.Camera);
+            Scene3DItemViewModel skyboxRow = root.Children.Single(item => item.Kind == Scene3DItemKind.Skybox);
+            Scene3DItemViewModel modelRow = root.Children.Single(item => ReferenceEquals(item.Object, model));
+            Scene3DItemViewModel partRow = modelRow.Children.Single(item => ReferenceEquals(item.Object, part));
+            Assert.Multiple(() =>
+            {
+                Assert.That(modelRow.IsExpanded.Value, Is.False);
+                Assert.That(tab.CanDeleteRow(cameraRow), Is.False);
+                Assert.That(tab.CanDeleteRow(skyboxRow), Is.False);
+                Assert.That(tab.CanDeleteRow(partRow), Is.False);
+                Assert.That(tab.CanDeleteRow(modelRow), Is.True);
+            });
+            tab.DeleteRow(cameraRow);
+            tab.DeleteRow(skyboxRow);
+            tab.DeleteRow(partRow);
+            Assert.That(scene3D.Objects, Does.Contain(model));
+            Assert.That(model.Children, Does.Contain(part));
+
+            int undoBaseline = editor.HistoryManager.UndoCount;
+            tab.DeleteRow(root);
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(scene.Children, Does.Not.Contain(sceneElement));
+                Assert.That(scene.Children, Does.Contain(cubeElement));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBaseline + 1));
+                Assert.That(tab.Roots, Is.Empty);
+            });
+
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(scene.Children, Does.Contain(sceneElement));
+                Assert.That(tab.Roots, Has.Count.EqualTo(1));
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task RenameByF2WritesTheShownSourceForTimelineAndNestedItemsWithUndo()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-rename");
+        var scene3D = new Scene3D();
+        var nested = new Cube3D();
+        scene3D.Objects.Add(nested);
+        Element sceneElement = AddElement(scene, 0, 0, 10, new PortalObject { Count = { Value = 2 } }, scene3D);
+        sceneElement.Name.Value = "3D Scene";
+        var cube = new Cube3D();
+        Element cubeElement = AddElement(scene, 1, 0, 10, cube);
+        cubeElement.Name.Value = "Cube Element";
+        var sphere = new Sphere3D { Name = { Value = "Named Sphere" } };
+        Element sphereElement = AddElement(scene, 2, 0, 10, sphere);
+        sphereElement.Name.Value = "Sphere Element";
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DTabView view = window.GetVisualDescendants().OfType<Scene3DTabView>().Single();
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Scene3DItemViewModel cubeRow = root.Children.Single(item => ReferenceEquals(item.Object, cube));
+            Scene3DItemViewModel sphereRow = root.Children.Single(item => ReferenceEquals(item.Object, sphere));
+            Scene3DItemViewModel nestedRow = root.Children.Single(item => ReferenceEquals(item.Object, nested));
+            Assert.Multiple(() =>
+            {
+                Assert.That(cubeRow.Name.Value, Is.EqualTo("Cube Element"));
+                Assert.That(sphereRow.Name.Value, Is.EqualTo("Named Sphere"));
+                Assert.That(nestedRow.Name.Value, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(Cube3D))));
+            });
+
+            int undoBaseline = editor.HistoryManager.UndoCount;
+            RenameWithF2(window, tab, view, cubeRow, "Renamed Element");
+            Assert.Multiple(() =>
+            {
+                Assert.That(cubeElement.Name.Value, Is.EqualTo("Renamed Element"));
+                Assert.That(cube.Name.Value, Is.EqualTo(string.Empty));
+                Assert.That(cubeRow.Name.Value, Is.EqualTo("Renamed Element"));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBaseline + 1));
+            });
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cubeElement.Name.Value, Is.EqualTo("Cube Element"));
+                Assert.That(cubeRow.Name.Value, Is.EqualTo("Cube Element"));
+                Assert.That(tab.Roots.Single().Children.Single(item => ReferenceEquals(item.Object, cube)), Is.SameAs(cubeRow));
+            });
+
+            RenameWithF2(window, tab, view, sphereRow, "Renamed Sphere");
+            Assert.Multiple(() =>
+            {
+                Assert.That(sphere.Name.Value, Is.EqualTo("Renamed Sphere"));
+                Assert.That(sphereElement.Name.Value, Is.EqualTo("Sphere Element"));
+                Assert.That(sphereRow.Name.Value, Is.EqualTo("Renamed Sphere"));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBaseline + 1));
+            });
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(2);
+            Assert.That(sphere.Name.Value, Is.EqualTo("Named Sphere"));
+
+            RenameWithF2(window, tab, view, nestedRow, "Renamed Nested");
+            Assert.Multiple(() =>
+            {
+                Assert.That(nested.Name.Value, Is.EqualTo("Renamed Nested"));
+                Assert.That(nestedRow.Name.Value, Is.EqualTo("Renamed Nested"));
+                Assert.That(nestedRow.LayerNumber.Value, Is.Null);
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBaseline + 1));
+            });
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(nested.Name.Value, Is.EqualTo(string.Empty));
+                Assert.That(nestedRow.Name.Value, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(Cube3D))));
+                Assert.That(tab.Roots.Single().Children.Single(item => ReferenceEquals(item.Object, nested)), Is.SameAs(nestedRow));
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task SearchFindsAnItemInACollapsedModelAndEscapeClosesIt()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-search");
+        var scene3D = new Scene3D();
+        var model = new Model3D { Name = { Value = "Car" } };
+        var wheel = new MeshObject3D { Name = { Value = "Wheel" } };
+        var seat = new MeshObject3D { Name = { Value = "Seat" } };
+        model.Children.Add(wheel);
+        model.Children.Add(seat);
+        scene3D.Objects.Add(model);
+        AddElement(scene, 0, 0, 10, scene3D);
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DTabView view = window.GetVisualDescendants().OfType<Scene3DTabView>().Single();
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Scene3DItemViewModel modelRow = root.Children.Single(item => ReferenceEquals(item.Object, model));
+            Scene3DItemViewModel wheelRow = modelRow.Children.Single(item => ReferenceEquals(item.Object, wheel));
+            Assert.That(modelRow.IsExpanded.Value, Is.False);
+
+            Button searchButton = view.FindControl<Button>("SearchButton")!;
+            TextBox searchBox = view.FindControl<TextBox>("SearchBox")!;
+            ListBox searchList = view.FindControl<ListBox>("SearchList")!;
+            Assert.That(searchBox.IsVisible, Is.False);
+            HeadlessTestHelpers.Click(searchButton);
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.IsSearchOpen.Value, Is.True);
+                Assert.That(searchBox.IsVisible, Is.True);
+                Assert.That(searchBox.IsFocused, Is.True);
+            });
+
+            searchBox.Text = "heel";
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.IsSearching.Value, Is.True);
+                Assert.That(searchList.IsVisible, Is.True);
+                Assert.That(tab.SearchResults, Is.EqualTo(new[] { wheelRow }));
+                Assert.That(tab.SelectedItem, Is.Null);
+            });
+
+            searchBox.Focus();
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.IsSearchOpen.Value, Is.False);
+                Assert.That(searchBox.Text, Is.Empty);
+                Assert.That(tab.SearchText.Value, Is.Empty);
+                Assert.That(searchList.IsVisible, Is.False);
+                Assert.That(modelRow.IsExpanded.Value, Is.False);
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task EmptyStateFollowsThePlayheadAndEditsKeepTheSameRowObjects()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-empty");
+        var scene3D = new Scene3D();
+        var group = new Group3D { Name = { Value = "Group" } };
+        var leaf = new Cube3D { Name = { Value = "Leaf" } };
+        group.Children.Add(leaf);
+        scene3D.Objects.Add(group);
+        Element sceneElement = AddElement(scene, 0, 2, 3, new PortalObject(), scene3D);
+        sceneElement.Name.Value = "3D Scene";
+        var shape = new Beutl.Graphics.Shapes.RectShape();
+        Element otherElement = AddElement(scene, 1, 0, 10, shape);
+        otherElement.Name.Value = "Other";
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DTabView view = window.GetVisualDescendants().OfType<Scene3DTabView>().Single();
+            Beutl.Controls.EmptyState emptyState = view.FindControl<Beutl.Controls.EmptyState>("EmptyState")!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.IsEmpty.Value, Is.True);
+                Assert.That(tab.Roots, Is.Empty);
+                Assert.That(emptyState.IsEffectivelyVisible, Is.True);
+                Assert.That(emptyState.Title, Is.EqualTo(Strings.Scene3DTabEmptyTitle));
+                Assert.That(emptyState.Description, Is.EqualTo(Strings.Scene3DTabEmptyDescription));
+            });
+
+            IEditorClock clock = editor.GetRequiredService<IEditorClock>();
+            clock.Seek(MediaTime.FromSeconds(3));
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.IsEmpty.Value, Is.False);
+                Assert.That(emptyState.IsEffectivelyVisible, Is.False);
+                Assert.That(tab.Roots, Has.Count.EqualTo(1));
+            });
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Scene3DItemViewModel groupRow = root.Children.Single(item => ReferenceEquals(item.Object, group));
+            Scene3DItemViewModel leafRow = groupRow.Children.Single(item => ReferenceEquals(item.Object, leaf));
+            groupRow.IsExpanded.Value = false;
+            HeadlessTestHelpers.Render();
+
+            editor.GetRequiredService<IElementAttributeService>().SetName(otherElement, "Edited Elsewhere");
+            HeadlessTestHelpers.Render(2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.Roots.Single(), Is.SameAs(root));
+                Assert.That(tab.Roots.Single().Children.Single(item => ReferenceEquals(item.Object, group)), Is.SameAs(groupRow));
+                Assert.That(groupRow.Children.Single(item => ReferenceEquals(item.Object, leaf)), Is.SameAs(leafRow));
+                Assert.That(groupRow.IsExpanded.Value, Is.False);
+            });
+
+            clock.Seek(MediaTime.Zero);
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.IsEmpty.Value, Is.True);
+                Assert.That(tab.Roots, Is.Empty);
+                Assert.That(emptyState.IsEffectivelyVisible, Is.True);
+            });
+
+            clock.Seek(MediaTime.FromSeconds(3));
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.IsEmpty.Value, Is.False);
+                Assert.That(tab.Roots.Single().Name.Value, Is.EqualTo("3D Scene"));
+                Assert.That(tab.Roots.Single().Children.Select(item => item.Name.Value),
+                    Is.EqualTo(new[] { GraphicsStrings.Scene3D_Camera, "Group" }));
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ClosingTheTabReleasesTheContextAndView()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-close");
+        var scene3D = new Scene3D();
+        scene3D.Objects.Add(new Cube3D { Name = { Value = "Cube" } });
+        AddElement(scene, 0, 0, 10, scene3D);
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+        Window window = ShowEditor(editor, "scene3d-tab");
+        try
+        {
+            WeakReference contextRef = OpenScene3DTab(editor);
+            HeadlessTestHelpers.Render(3);
+            WeakReference viewRef = new(window.GetVisualDescendants().OfType<Scene3DTabView>().Single());
+            editor.DockHost.CloseToolTab(editor.FindToolTab<Scene3DTabViewModel>()!);
+            HeadlessTestHelpers.Render(3);
+            bool contextCollected = await IsCollectedAsync(contextRef);
+            bool viewCollected = await IsCollectedAsync(viewRef);
+            Assert.Multiple(() =>
+            {
+                Assert.That(contextCollected, Is.True);
+                Assert.That(viewCollected, Is.True);
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ContextMenuSelectsTheRowAndRunsFrameAndShowOnTimeline()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene3d-tab-menu");
+        var scene3D = new Scene3D();
+        var cube = new Cube3D { Name = { Value = "Cube" } };
+        AddElement(scene, 0, 0, 10, new PortalObject { Count = { Value = 1 } }, scene3D);
+        Element cubeElement = AddElement(scene, 1, 0, 10, cube);
+        cubeElement.Name.Value = "Cube Element";
+        editor.HistoryManager.Commit();
+        editor.HistoryManager.Clear();
+
+        Window window = ShowEditor(editor, "scene3d-tab-menu");
+        try
+        {
+            editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+            HeadlessTestHelpers.Render(3);
+            Scene3DTabViewModel tab = editor.FindToolTab<Scene3DTabViewModel>()!;
+            Scene3DTabView view = window.GetVisualDescendants().OfType<Scene3DTabView>().Single();
+            Scene3DItemViewModel root = tab.Roots.Single();
+            Scene3DItemViewModel cubeRow = root.Children.Single(item => ReferenceEquals(item.Object, cube));
+            TreeView tree = view.GetVisualDescendants().OfType<TreeView>().Single();
+            var menu = (FAMenuFlyout)tree.ContextFlyout!;
+            FAMenuFlyoutItem frameItem = menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Strings.Viewport3D_FrameSelected);
+            FAMenuFlyoutItem showItem = menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == UndisplayableDataStrings.Locate);
+            FAMenuFlyoutItem renameItem = menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Strings.Rename);
+            FAMenuFlyoutItem deleteItem = menu.Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Strings.Delete);
+            TextBlock cubeText = RowControl<TextBlock>(view, cubeRow, "NameText");
+            cubeText.BringIntoView();
+            HeadlessTestHelpers.Render(2);
+
+            HeadlessTestHelpers.Click(cubeText, button: MouseButton.Right);
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.SelectedItem, Is.SameAs(cubeRow));
+                Assert.That(frameItem.IsEnabled, Is.False);
+                Assert.That(showItem.IsEnabled, Is.True);
+                Assert.That(renameItem.IsEnabled, Is.True);
+                Assert.That(deleteItem.IsEnabled, Is.True);
+            });
+            menu.Hide();
+            HeadlessTestHelpers.Render(2);
+
+            editor.Player.SelectPreviewTool(PreviewTool.Camera3D);
+            var camera = (Beutl.Graphics3D.Camera.PerspectiveCamera)scene3D.Camera.Value!;
+            System.Numerics.Vector3 before = camera.Position.Value;
+            int undoBaseline = editor.HistoryManager.UndoCount;
+            HeadlessTestHelpers.Click(cubeText, button: MouseButton.Right);
+            HeadlessTestHelpers.Render(3);
+            Assert.That(frameItem.IsEnabled, Is.True);
+            frameItem.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(camera.Position.Value, Is.Not.EqualTo(before));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBaseline + 1));
+            });
+            menu.Hide();
+            HeadlessTestHelpers.Render(2);
+
+            HeadlessTestHelpers.Click(cubeText, button: MouseButton.Right);
+            HeadlessTestHelpers.Render(3);
+            showItem.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            HeadlessTestHelpers.Render(3);
+            Assert.That(editor.GetRequiredService<IEditorSelection>().SelectedObject.Value, Is.SameAs(cubeElement));
+            menu.Hide();
+            HeadlessTestHelpers.Render(2);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static Window ShowEditor(EditViewModel editor, string name, ThemeVariant? theme = null, double width = 1280, double height = 900)
+    {
+        var window = new Window
+        {
+            Content = new EditView { DataContext = editor },
+            Width = width,
+            Height = height,
+            RequestedThemeVariant = theme ?? ThemeVariant.Light,
+        };
+        window.Show();
+        HeadlessTestHelpers.Render(5);
+        return window;
+    }
+
+    private static Element AddElement(
+        Scene scene,
+        int layer,
+        double start,
+        double duration,
+        params EngineObject[] objects)
+        => AddElement(scene, layer, start, duration, paired: true, objects);
+
+    private static Element AddElement(
+        Scene scene,
+        int layer,
+        double start,
+        double duration,
+        bool paired,
+        params EngineObject[] objects)
+    {
+        var element = new Element
+        {
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm")),
+            ZIndex = { Value = layer },
+            Start = { Value = MediaTime.FromSeconds(start) },
+            Length = { Value = MediaTime.FromSeconds(duration) }
+        };
+        foreach (EngineObject obj in objects)
+        {
+            if (paired && obj is IFlowOperator)
+                element.AddObject(obj);
+            else
+                element.Objects.Add(obj);
+        }
+
+        scene.Children.Add(element);
+        return element;
+    }
+
+    private static void RenameWithF2(Window window, Scene3DTabViewModel tab, Scene3DTabView view, Scene3DItemViewModel row, string name)
+    {
+        TextBlock nameText = RowControl<TextBlock>(view, row, "NameText");
+        nameText.BringIntoView();
+        HeadlessTestHelpers.Render(2);
+        HeadlessTestHelpers.Click(nameText);
+        TreeView tree = view.GetVisualDescendants().OfType<TreeView>().Single();
+        tree.Focus();
+        window.KeyPress(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
+        window.KeyRelease(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
+        HeadlessTestHelpers.Render(2);
+        FAPickerFlyoutPresenter presenter = window.OpenedPopups
+            .Where(popup => popup.IsOpen)
+            .Select(popup => popup.Child)
+            .OfType<FAPickerFlyoutPresenter>()
+            .Single();
+        TextBox textBox = presenter.GetVisualDescendants().OfType<TextBox>().Single();
+        textBox.Text = name;
+        textBox.Focus();
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        HeadlessTestHelpers.Render(3);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference OpenScene3DTab(EditViewModel editor)
+    {
+        editor.DockHost.OpenToolTabFromExtension(Scene3DTabExtension.Instance, target: null);
+        return new WeakReference(editor.FindToolTab<Scene3DTabViewModel>()!);
+    }
+
+    private static async Task<bool> IsCollectedAsync(WeakReference reference)
+    {
+        for (int i = 0; reference.IsAlive && i < 10; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            await Task.Delay(50);
+            HeadlessTestHelpers.Settle();
+        }
+
+        return !reference.IsAlive;
+    }
+
+    private static T RowControl<T>(Control view, Scene3DItemViewModel row, string name) where T : Control
+        => view.GetVisualDescendants().OfType<T>().SingleOrDefault(item => item.Name == name && item.DataContext == row)
+           ?? throw new InvalidOperationException($"The row's {name} control was not realized.");
+}

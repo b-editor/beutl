@@ -347,6 +347,7 @@ public partial class PlayerViewModel
         }
 
         RefreshGizmoHud();
+        _editViewModel.On3DSelectionChanged(this);
     }
 
     private void UpdateProjectionState(Scene3D? scene)

@@ -5131,6 +5131,15 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Viewport3D_TransformHud" xml:space="preserve">
     <value>3D 변환</value>
   </data>
+  <data name="Scene3DTabEmptyTitle" xml:space="preserve">
+    <value>No 3D scene at the playhead</value>
+  </data>
+  <data name="Scene3DTabEmptyDescription" xml:space="preserve">
+    <value>Move the playhead to a 3D scene, or add one from the library.</value>
+  </data>
+  <data name="Scene3DTabLayerTooltip" xml:space="preserve">
+    <value>Layer {0} on the timeline</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>강조 색상</value>
   </data>
