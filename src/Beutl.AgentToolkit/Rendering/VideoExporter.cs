@@ -329,23 +329,27 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         }
     }
 
-    private static ExportedEncoderSettings CreateExportedEncoderSettings(FFmpegEncodingControllerProxy proxy)
+    internal static ExportedEncoderSettings CreateExportedEncoderSettings(FFmpegEncodingControllerProxy proxy)
     {
         FFmpegVideoEncoderSettings video = proxy.VideoSettings;
+        // An audio-only file, such as WAV or MP3, has no video stream, so it reports no video settings.
+        bool wroteVideo = proxy.VideoCodecName is not null;
         // The worker reports what it wrote: options it left out or corrected, and the color tags it filled in.
-        IReadOnlyDictionary<string, string> encoderOptions =
-            proxy.WrittenVideoOptions ?? ToOptionDictionary(video.Options.Value);
-        int? videoBitrate = video.Bitrate.Value > 0
+        IReadOnlyDictionary<string, string> encoderOptions = !wroteVideo
+            ? new Dictionary<string, string>()
+            : proxy.WrittenVideoOptions ?? ToOptionDictionary(video.Options.Value);
+        int? videoBitrate = wroteVideo
+            && video.Bitrate.Value > 0
             && !encoderOptions.Keys.Any(name => string.Equals(name, "crf", StringComparison.OrdinalIgnoreCase))
             ? video.Bitrate.Value
             : null;
         return new ExportedEncoderSettings(
             proxy.VideoCodecName,
-            proxy.PixelFormatName,
-            proxy.WrittenColorPrimaries ?? ExportColorNames.ToFfmpegName(video.ColorPrimaries.Value),
-            proxy.WrittenColorTransfer ?? ExportColorNames.ToFfmpegName(video.ColorTrc.Value),
-            proxy.WrittenColorMatrix ?? ExportColorNames.ToFfmpegName(video.ColorSpace.Value),
-            proxy.WrittenColorRange ?? ExportColorNames.ToFfmpegName(video.ColorRange.Value),
+            wroteVideo ? proxy.PixelFormatName : null,
+            wroteVideo ? proxy.WrittenColorPrimaries ?? ExportColorNames.ToFfmpegName(video.ColorPrimaries.Value) : null,
+            wroteVideo ? proxy.WrittenColorTransfer ?? ExportColorNames.ToFfmpegName(video.ColorTrc.Value) : null,
+            wroteVideo ? proxy.WrittenColorMatrix ?? ExportColorNames.ToFfmpegName(video.ColorSpace.Value) : null,
+            wroteVideo ? proxy.WrittenColorRange ?? ExportColorNames.ToFfmpegName(video.ColorRange.Value) : null,
             encoderOptions,
             videoBitrate,
             proxy.AudioCodecName,

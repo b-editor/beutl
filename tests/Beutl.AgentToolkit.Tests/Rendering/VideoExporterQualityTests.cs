@@ -260,6 +260,27 @@ public sealed class VideoExporterQualityTests
         });
     }
 
+    // An audio-only file, such as WAV or MP3, has no video stream: the worker names no video encoder, and the result
+    // reports no video settings instead of the defaults it never wrote.
+    [Test]
+    public void An_export_without_video_reports_no_video_settings()
+    {
+        var controller = new FFmpegEncodingControllerProxy("out.wav", new FFmpegEncodingSettings());
+
+        ExportedEncoderSettings settings = VideoExporter.CreateExportedEncoderSettings(controller);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.VideoCodec, Is.Null);
+            Assert.That(settings.PixelFormat, Is.Null);
+            Assert.That(
+                (settings.ColorPrimaries, settings.ColorTransfer, settings.ColorMatrix, settings.ColorRange),
+                Is.EqualTo(((string?)null, (string?)null, (string?)null, (string?)null)));
+            Assert.That(settings.EncoderOptions, Is.Empty);
+            Assert.That(settings.VideoBitrate, Is.Null);
+        });
+    }
+
     [Test]
     public void An_explicit_audio_codec_lets_the_worker_pick_the_sample_format()
     {

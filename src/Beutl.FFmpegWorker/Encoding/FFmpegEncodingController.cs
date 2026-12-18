@@ -287,12 +287,16 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     // The options the encoder is opened with: the ones the user set as they are, and the H.264 defaults it takes.
     internal static KeyValuePair<string, string>[] SelectVideoOptions(
-        MediaCodec codec, IEnumerable<AdditionalOption> options)
+        MediaCodec codec, IEnumerable<AdditionalOption> options, IReadOnlyCollection<string>? explicitNames = null)
     {
         bool isH264 = codec.Id == AVCodecID.AV_CODEC_ID_H264;
+        var named = new HashSet<string>(explicitNames ?? [], StringComparer.OrdinalIgnoreCase);
+        // An option the caller named is kept, even one that looks like an H.264 default, so a strict check can judge it.
         return options
             .Where(item => !string.IsNullOrWhiteSpace(item.Name.Value))
-            .Where(item => !IsH264Default(item) || (isH264 && ParsesOption(codec, item.Name.Value, item.Value.Value)))
+            .Where(item => named.Contains(item.Name.Value)
+                           || !IsH264Default(item)
+                           || (isH264 && ParsesOption(codec, item.Name.Value, item.Value.Value)))
             .Select(item => new KeyValuePair<string, string>(item.Name.Value, item.Value.Value))
             .ToArray();
     }
@@ -358,7 +362,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 throw new InvalidOperationException($"Unknown pixel format '{PixelFormatName}'.");
         }
         int bitRate = VideoSettings.Bitrate.Value;
-        var selectedOptions = SelectVideoOptions(codec, VideoSettings.Options.Value);
+        var selectedOptions = SelectVideoOptions(codec, VideoSettings.Options.Value, ExplicitVideoOptions);
         if (H264Level.RaiseIfNeeded(codec.Id, selectedOptions, VideoSettings.DestinationSize.Value, fps) is { } warning)
         {
             AddWarning(warning);
