@@ -566,47 +566,36 @@ internal sealed class RemoteFiles : IDisposable
 
     private async Task RunPendingDeletesAsync()
     {
-        try
+        while (true)
         {
-            while (!_cleanupStop.IsCancellationRequested)
+            KeyValuePair<string, AuthenticatedUser?>[] batch;
+            lock (_deletesGate)
             {
-                KeyValuePair<string, AuthenticatedUser?>[] batch;
-                lock (_deletesGate)
+                if (_pendingDeletes.Count == 0)
                 {
-                    if (_pendingDeletes.Count == 0)
-                    {
-                        // Clear under the same lock as the empty check so a concurrent queue cannot be stranded.
-                        _deletesRunning = false;
-                        return;
-                    }
-                    batch = [.. _pendingDeletes];
+                    // Clear under the same lock as the empty check so a concurrent queue cannot be stranded.
+                    _deletesRunning = false;
+                    return;
                 }
+                batch = [.. _pendingDeletes];
+            }
+            try
+            {
                 bool failed = await RunDeleteBatchAsync(batch).ConfigureAwait(false);
                 if (!failed)
                     continue;
                 await _deleteWake.WaitAsync(TimeSpan.FromSeconds(30), _cleanupStop.Token).ConfigureAwait(false);
             }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        finally
-        {
-            bool restart = false;
-            lock (_deletesGate)
+            catch (OperationCanceledException)
             {
-                if (_deletesRunning)
-                {
-                    _deletesRunning = false;
-                    if (_pendingDeletes.Count > 0 && !_cleanupStop.IsCancellationRequested)
-                    {
-                        _deletesRunning = true;
-                        restart = true;
-                    }
-                }
+                lock (_deletesGate) _deletesRunning = false;
+                return;
             }
-            if (restart)
-                _deleteTask = RunPendingDeletesAsync();
+            catch
+            {
+                lock (_deletesGate) _deletesRunning = false;
+                throw;
+            }
         }
     }
 
