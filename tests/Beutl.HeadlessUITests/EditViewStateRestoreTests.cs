@@ -138,6 +138,37 @@ public class EditViewStateRestoreTests
         }
     }
 
+    // A grid moved in from an older view state reaches the scene's file only when the scene saves, so the view state
+    // written meanwhile stays one the next open reads again; a scene that moved nothing in marks its view state.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task The_view_state_is_marked_once_the_scene_can_hold_the_grid(bool migrates)
+    {
+        string workspace = TestShell.NewWorkspace("view-state-bpm-mark-" + Guid.NewGuid().ToString("N"));
+        var scene = new Scene(320, 180, "view-state") { Uri = new Uri(Path.Combine(workspace, "main.scene")) };
+        string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
+        if (migrates)
+            File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true}}""");
+        var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
+        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices));
+        try
+        {
+            HeadlessTestHelpers.Settle();
+            editor.SaveViewState();
+            var grid = JsonNode.Parse(File.ReadAllText(stateFile))!["bpm-grid"]!.AsObject();
+            Assert.Multiple(() =>
+            {
+                Assert.That(grid["bpm"]!.GetValue<double>(), Is.EqualTo(migrates ? 140 : 120));
+                Assert.That(grid.ContainsKey("in-scene"), Is.EqualTo(!migrates));
+            });
+        }
+        finally
+        {
+            await editor.DisposeAsync();
+        }
+    }
+
     // A view state written since scenes hold the grid keeps a copy for older versions only. A scene saved back to the
     // default grid, as an agent's file session can do, keeps it.
     [AvaloniaTest]
