@@ -76,11 +76,12 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
     /// <summary>The states whose next value can lead back to the last one without passing a picture.</summary>
     /// <remarks>Recording such a state records the one before it, and so on back through every iteration, unless the
     /// loop records them in order first. A way back through a picture stops there: the picture records its own
-    /// graph. A group inside could hide either, so one counts as a way back.</remarks>
+    /// graph. The search follows wires into and out of groups inside; a loop inside could hide either, so reaching
+    /// one counts as a way back.</remarks>
     private static bool[] ChainedStates(GraphGroup group, int count)
     {
         var sources = new Dictionary<IInputPort, List<IOutputPort>>(ReferenceEqualityComparer.Instance);
-        foreach (Connection connection in group.AllConnections)
+        foreach (Connection connection in group.EnumerateGraphs().SelectMany(graph => graph.AllConnections))
         {
             if (connection.Input.Value.Value is not IInputPort input || connection.Output.Value.Value is not IOutputPort output)
                 continue;
@@ -94,23 +95,47 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
         for (int i = 0; i < count && i < loopOutput.Items.Count; i++)
         {
             if (loopOutput.Items[i] is not IInputPort start) continue;
-            var visited = new HashSet<GraphNode>(ReferenceEqualityComparer.Instance);
+            var visited = new HashSet<IInputPort>(ReferenceEqualityComparer.Instance);
             var pending = new Stack<IInputPort>();
             pending.Push(start);
             while (!chained[i] && pending.TryPop(out IInputPort? port))
             {
+                if (!visited.Add(port)) continue;
                 if (port.AssociatedType is { } type && typeof(RenderNode).IsAssignableFrom(type)) continue;
                 if (!sources.TryGetValue(port, out List<IOutputPort>? outputs)) continue;
                 foreach (IOutputPort output in outputs)
                 {
                     GraphNode? node = output.FindHierarchicalParent<GraphNode>();
-                    if (node is ShaderLoopInput or GroupNode)
+                    if (node is ShaderLoopInput || node is ShaderLoopNode)
                     {
                         chained[i] = true;
                         break;
                     }
 
-                    if (node == null || !visited.Add(node)) continue;
+                    if (node is GroupNode inner)
+                    {
+                        // Out of a group: on from what reaches its way out inside.
+                        int index = inner.Items.IndexOf(output);
+                        if (inner.Group.Value.Output.Value is { } boundary && index >= 0 && index < boundary.Items.Count
+                            && boundary.Items[index] is IInputPort inside)
+                            pending.Push(inside);
+                        continue;
+                    }
+
+                    if (node is GroupInput groupInput)
+                    {
+                        // Into a group: on from what reaches the group's own input outside.
+                        if (groupInput.FindHierarchicalParent<GraphGroup>()?.HierarchicalParent is GroupNode owner)
+                        {
+                            int index = groupInput.Items.IndexOf(output) + (owner.Group.Value.Output.Value?.Items.Count ?? 0);
+                            if (index >= 0 && index < owner.Items.Count && owner.Items[index] is IInputPort outside)
+                                pending.Push(outside);
+                        }
+
+                        continue;
+                    }
+
+                    if (node == null) continue;
                     foreach (IInputPort next in node.EnumerateMembers().OfType<IInputPort>())
                         pending.Push(next);
                 }
