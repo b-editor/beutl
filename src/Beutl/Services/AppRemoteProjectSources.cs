@@ -73,6 +73,7 @@ internal sealed class AppRemoteProjectSources
     private readonly object _exportsGate = new();
     private readonly Dictionary<string, ExportEntry> _exports = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _activeOffers = new(StringComparer.Ordinal);
+    private long _exportAuthorityEpoch;
     private readonly HashSet<string> _pendingExportDeletes = new(OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase
         : StringComparer.Ordinal);
@@ -474,6 +475,9 @@ internal sealed class AppRemoteProjectSources
     {
         if (_appServices is null)
             throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Exporting from a phone is not available.");
+        long authorityEpoch;
+        lock (_exportsGate)
+            authorityEpoch = _exportAuthorityEpoch;
         cancellationToken.ThrowIfCancellationRequested();
         RemotePlaybackScene? found = await FindSceneAsync(projectFile, scenePath, cancellationToken).ConfigureAwait(false);
         if (found is null)
@@ -494,6 +498,8 @@ internal sealed class AppRemoteProjectSources
         };
         lock (_exportsGate)
         {
+            if (_exportAuthorityEpoch != authorityEpoch)
+                throw new RemoteSessionClosedException("The export authority changed.");
             PruneExportsLocked();
             if (_exports.Values.Count(entry => entry.State == RemoteExportState.Running) >= MaxRunningExports)
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
@@ -540,6 +546,7 @@ internal sealed class AppRemoteProjectSources
     {
         lock (_exportsGate)
         {
+            _exportAuthorityEpoch++;
             foreach (ExportEntry entry in _exports.Values)
             {
                 if (entry.State != RemoteExportState.Running)

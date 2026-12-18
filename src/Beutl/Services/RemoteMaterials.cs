@@ -55,9 +55,15 @@ internal sealed class RemoteMaterials(
                 }
                 EnsureSafeDirectory(projectDirectory, directory);
                 Directory.CreateDirectory(directory);
+                cancellationToken.ThrowIfCancellationRequested();
                 string chosen = UniqueDestination(directory, name);
                 EnsureSafeDirectory(projectDirectory, chosen);
                 File.Copy(file.Path, chosen, overwrite: false);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    File.Delete(chosen);
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
                 string finalName = Path.GetFileName(chosen);
                 var material = new RemoteMaterial(finalName, Path.GetFileNameWithoutExtension(finalName),
                     file.MediaType, chosen, MediaFileMatcher.IsImage(finalName));
@@ -108,32 +114,43 @@ internal sealed class RemoteMaterials(
         if (sanitized.Length == 0)
             return "material";
         string extension = Path.GetExtension(sanitized);
-        if (string.IsNullOrEmpty(extension))
-            return TruncateUtf8(sanitized, 255);
-        int extensionBytes = Encoding.UTF8.GetByteCount(extension);
-        if (extensionBytes >= 255)
-            return TruncateUtf8(sanitized, 255);
-        string stem = Path.GetFileNameWithoutExtension(sanitized);
+        string stem = extension.Length == 0 ? sanitized : Path.GetFileNameWithoutExtension(sanitized);
         if (stem.Length == 0)
             stem = "material";
-        return TruncateUtf8(stem, 255 - extensionBytes) + extension;
+        return ComposeFileName(stem, extension, string.Empty);
     }
 
     private static string UniqueDestination(string directory, string name)
     {
-        string candidate = Path.Combine(directory, name);
+        string extension = Path.GetExtension(name);
+        string stem = extension.Length == 0 ? name : Path.GetFileNameWithoutExtension(name);
+        string candidate = Path.Combine(directory, ComposeFileName(stem, extension, string.Empty));
         if (!File.Exists(candidate) && !Directory.Exists(candidate))
             return candidate;
-        string extension = Path.GetExtension(name);
-        int extensionBytes = Encoding.UTF8.GetByteCount(extension);
-        int maxStemBytes = Math.Max(1, 255 - extensionBytes - 8);
-        string stem = TruncateUtf8(Path.GetFileNameWithoutExtension(name), maxStemBytes);
         for (int number = 2; ; number++)
         {
-            candidate = Path.Combine(directory, $"{stem}-{number}{extension}");
+            candidate = Path.Combine(directory, ComposeFileName(stem, extension, $"-{number}"));
             if (!File.Exists(candidate) && !Directory.Exists(candidate))
                 return candidate;
         }
+    }
+
+    private static string ComposeFileName(string stem, string extension, string suffix)
+    {
+        const int maxBytes = 255;
+        int suffixBytes = Encoding.UTF8.GetByteCount(suffix);
+        int extensionBytes = Encoding.UTF8.GetByteCount(extension);
+        int maxExtensionBytes = Math.Max(0, maxBytes - suffixBytes - 1);
+        if (extensionBytes > maxExtensionBytes)
+        {
+            extension = TruncateUtf8(extension, maxExtensionBytes);
+            extensionBytes = Encoding.UTF8.GetByteCount(extension);
+        }
+        int stemBytes = Math.Max(1, maxBytes - suffixBytes - extensionBytes);
+        string boundedStem = TruncateUtf8(stem, stemBytes);
+        if (boundedStem.Length == 0)
+            boundedStem = TruncateUtf8("material", stemBytes);
+        return boundedStem + suffix + extension;
     }
 
     private static string TruncateUtf8(string value, int maxBytes)
