@@ -87,18 +87,6 @@ internal sealed class RemoteFiles : IDisposable
         bool direct = session.IsDirect;
         if (!direct)
             EnsureSignedIn(expectedUser);
-        lock (_gate)
-            ObjectDisposedException.ThrowIf(_disposed, this);
-        lock (_gate)
-        {
-            long pendingUploadBytes = _transfers.Values
-                .Where(transfer => transfer.IsUpload)
-                .Sum(transfer => transfer.Written);
-            if (_transfers.Count >= MaxPendingTransfers
-                || pendingUploadBytes + parameters.Size > MaxPendingUploadBytes)
-                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                    "Too many file transfers are open. Finish or cancel one before starting another.");
-        }
         string id = NewTransferId();
         var transfer = new Transfer
         {
@@ -111,6 +99,18 @@ internal sealed class RemoteFiles : IDisposable
             Size = parameters.Size,
             User = expectedUser,
         };
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            long pendingUploadBytes = _transfers.Values
+                .Where(item => item.IsUpload)
+                .Sum(item => item.Size);
+            if (_transfers.Count >= MaxPendingTransfers
+                || pendingUploadBytes + parameters.Size > MaxPendingUploadBytes)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "Too many file transfers are open. Finish or cancel one before starting another.");
+            _transfers.Add(id, transfer);
+        }
         try
         {
             if (direct)
@@ -124,14 +124,10 @@ internal sealed class RemoteFiles : IDisposable
                 transfer.Key = RandomNumberGenerator.GetBytes(32);
                 transfer.Url = FileUrl(id);
             }
-            lock (_gate)
-            {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-                _transfers.Add(id, transfer);
-            }
         }
         catch
         {
+            lock (_gate) _transfers.Remove(id);
             DeleteTemp(transfer.TempPath);
             if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
             throw;
@@ -167,6 +163,13 @@ internal sealed class RemoteFiles : IDisposable
         ValidateSha256(parameters.Sha256);
         RequireApproved(expectedUser);
         Transfer transfer = GetTransfer(session, parameters.TransferId, isUpload: true);
+        lock (_gate)
+        {
+            if (transfer.Finishing)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "The file transfer is already finishing.");
+            transfer.Finishing = true;
+        }
         try
         {
             byte[] bytes;
@@ -201,6 +204,15 @@ internal sealed class RemoteFiles : IDisposable
             DeleteTemp(transfer.TempPath);
             throw;
         }
+        finally
+        {
+            lock (_gate)
+            {
+                if (_transfers.TryGetValue(parameters.TransferId, out Transfer? current)
+                    && ReferenceEquals(current, transfer))
+                    transfer.Finishing = false;
+            }
+        }
     }
 
     private async Task<RemoteFileTransfer> BeginDownloadAsync(RemoteSession session, RemoteFileDownloadParams parameters,
@@ -216,14 +228,6 @@ internal sealed class RemoteFiles : IDisposable
         string name = SafeFileName(string.IsNullOrWhiteSpace(offer.Name) ? info.Name : offer.Name);
         ValidateFile(name, offer.MediaType, info.Length);
         bool direct = session.IsDirect;
-        lock (_gate)
-            ObjectDisposedException.ThrowIf(_disposed, this);
-        lock (_gate)
-        {
-            if (_transfers.Count >= MaxPendingTransfers)
-                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                    "Too many file transfers are open. Finish or cancel one before starting another.");
-        }
         string id = NewTransferId();
         var transfer = new Transfer
         {
@@ -237,6 +241,14 @@ internal sealed class RemoteFiles : IDisposable
             SourcePath = offer.Path,
             User = expectedUser,
         };
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_transfers.Count >= MaxPendingTransfers)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "Too many file transfers are open. Finish or cancel one before starting another.");
+            _transfers.Add(id, transfer);
+        }
         try
         {
             if (!direct)
@@ -248,14 +260,10 @@ internal sealed class RemoteFiles : IDisposable
                 await PutWebFileAsync(transfer.Url, transfer.User, Encrypt(bytes, transfer.Key), cancellationToken)
                     .ConfigureAwait(false);
             }
-            lock (_gate)
-            {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-                _transfers.Add(id, transfer);
-            }
         }
         catch
         {
+            lock (_gate) _transfers.Remove(id);
             if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
             throw;
         }
@@ -660,6 +668,7 @@ internal sealed class RemoteFiles : IDisposable
         public byte[]? Key { get; set; }
         public string? Url { get; set; }
         public AuthenticatedUser? User { get; init; }
+        public bool Finishing { get; set; }
         public long Written { get; set; }
     }
 }
