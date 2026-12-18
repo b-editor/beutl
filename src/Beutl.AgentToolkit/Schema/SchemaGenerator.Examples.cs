@@ -158,6 +158,11 @@ public sealed partial class SchemaGenerator
                 ExampleTypes(typeof(GeometryShape), typeof(PathGeometry), typeof(PathFigure), typeof(LineSegment), typeof(SolidColorBrush)),
                 ["targeted", "geometry", "path", "vector", "shape"]),
             new ExampleSpec(
+                CreateScriptDrawableExample(),
+                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
+                ExampleTypes(typeof(CSharpScriptDrawable), typeof(NumberScriptParameter), typeof(ColorScriptParameter)),
+                ["targeted", "script", "canvas", "procedural", "path", "animation"]),
+            new ExampleSpec(
                 CreateScene3DCubeAndLightsExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
                 ExampleTypes(

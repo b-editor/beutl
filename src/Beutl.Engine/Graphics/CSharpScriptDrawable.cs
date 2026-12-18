@@ -15,7 +15,7 @@ using SkiaSharp;
 namespace Beutl.Graphics;
 
 [Display(Name = nameof(GraphicsStrings.CSharpScriptDrawable), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class CSharpScriptDrawable : Drawable
+public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
 {
     private static ILogger? s_logger;
     private static ILogger Logger => Log.GetLoggerOnceConfigured(ref s_logger, typeof(CSharpScriptDrawable));

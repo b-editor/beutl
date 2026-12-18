@@ -387,6 +387,24 @@ public sealed partial class SchemaGenerator
         {
             hints.Add("SourceLayers are the Ids (Guid strings) of TimelineLayer entries in Scene.Layers, not ZIndex values or Element Ids. read_document returns them in Layers. A row without an entry gets one from the patch {\"Layers\":[{\"ZIndex\": n}]}; read its Id with read_document afterwards, as createdIds omits it. Reuse an existing entry, since only the first one per ZIndex counts. An Id of a layer that does not exist is ignored and ducks nothing. The detector reads each source layer's output after its gain and effects; Threshold is the source peak level in dBFS (default -24).");
         }
+        else if (ownerType == typeof(CSharpScriptDrawable) && propertyName == nameof(CSharpScriptDrawable.Script))
+        {
+            hints.Add("""
+                Synchronous C# evaluated per frame. Time and Duration are in seconds relative to the owning Element, and Progress is Time / Duration. Width and Height are the logical drawing size. Number(name), Color(name), Point(name), Flag(name), Text(name), and Image(name) read evaluated entries from Parameters by their exact names. Math helpers include PI, Sin, Cos, Lerp, Clamp, Smoothstep, Random(seed), and FrameRandom().
+                Canvas uses logical pixels, +X right and +Y down. Use Save() / Restore(), Translate(x, y), Rotate(radians), Scale(x, y), or Transform(a, b, c, d, e, f). Set GlobalAlpha (0–1), FillStyle and StrokeStyle (Beutl colors such as Colors.White), LineWidth, LineCap (StrokeCap.Flat, Round, Square), LineJoin (StrokeJoin.Miter, Round, Bevel), and SetLineDash(params float[] lengths).
+                Paths use BeginPath(), MoveTo(x, y), LineTo(x, y), QuadraticCurveTo(cx, cy, x, y), BezierCurveTo(c1x, c1y, c2x, c2y, x, y), Arc(x, y, r, start, end, counterclockwise = false), Ellipse(x, y, rx, ry, rotation, start, end, counterclockwise = false), Rect(x, y, w, h), RoundRect(x, y, w, h, r), ClosePath(), Fill(), and Stroke(). FillRect, StrokeRect, and ClearRect take (x, y, w, h).
+                For text use SetFont(family, size, weight = FontWeight.Regular, style = FontStyle.Normal), TextAlign (CanvasTextAlign), TextBaseline (CanvasTextBaseline), and FillText(text, x, y) or StrokeText(text, x, y). MeasureText(text) returns Width and InkBounds. DrawImage(Image(name), x, y) uses the source size, with an optional final w, h pair. Call validate_shader for compilation and get_examples(name: 'insert-script-drawable') for a working patch.
+                """);
+        }
+        else if (ownerType == typeof(CSharpScriptDrawable) && propertyName == nameof(CSharpScriptDrawable.Parameters))
+        {
+            hints.Add("Insert typed parameter objects with a Name and a Value. Use distinct, case-sensitive names that match the script's readers. For an image, set the ImageScriptParameter.Value to a media file path. Editable values can use keyframes where animatable, expressions, or scene input links.");
+        }
+        else if (ownerType == typeof(CSharpScriptDrawable)
+                 && propertyName is nameof(CSharpScriptDrawable.Width) or nameof(CSharpScriptDrawable.Height))
+        {
+            hints.Add("Set the canvas extent in logical pixels. Zero uses the scene's extent on that axis.");
+        }
         else if (typeof(Drawable).IsAssignableFrom(ownerType)
                  && propertyName is nameof(Drawable.AlignmentX) or nameof(Drawable.AlignmentY))
         {
