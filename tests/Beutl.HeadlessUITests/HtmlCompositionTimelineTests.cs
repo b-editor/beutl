@@ -56,7 +56,12 @@ public sealed class HtmlCompositionTimelineTests
     }
 
     [TearDown]
-    public void TearDown() => Directory.Delete(_folder, recursive: true);
+    public async Task TearDown()
+    {
+        // The editors go first: what an open editor saves into a folder would be written while the folder is deleted.
+        await TestReset.ResetShellAsync();
+        Directory.Delete(_folder, recursive: true);
+    }
 
     [AvaloniaTest]
     public async Task A_dropped_composition_puts_its_clips_on_the_timeline_as_elements_and_one_undo_takes_them_back()
@@ -112,7 +117,7 @@ public sealed class HtmlCompositionTimelineTests
         editor.Scene.Duration.Value = MediaTime.FromSeconds(10);
         var existing = new Element { Name = { Value = "mine" }, Start = { Value = MediaTime.FromSeconds(1) }, Length = { Value = MediaTime.FromSeconds(2) }, ZIndex = { Value = 2 } };
         existing.AddObject(new Beutl.Graphics.Shapes.RectShape());
-        existing.Uri = new Uri(Path.Combine(_folder, "mine.belm"));
+        existing.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "mine.belm"));
         editor.Scene.AddChild(existing, ElementOverlapHandling.Allow, autoAdjustDuration: false);
 
         var importer = editor.GetRequiredService<SceneFileImporter>();
@@ -177,7 +182,7 @@ public sealed class HtmlCompositionTimelineTests
             ZIndex = { Value = 0 },
         };
         existing.AddObject(new Beutl.Graphics.Shapes.RectShape());
-        existing.Uri = new Uri(Path.Combine(_folder, "caption.belm"));
+        existing.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "caption.belm"));
         editor.Scene.AddChild(existing, ElementOverlapHandling.Allow, autoAdjustDuration: false);
         await editor.GetRequiredService<SceneFileImporter>().AddAsync(editor.Scene, [composition], MediaTime.Zero, 0);
         HeadlessTestHelpers.Settle();

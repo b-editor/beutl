@@ -177,12 +177,14 @@ internal sealed class SceneFileImporter(
         }
 
         return new ElementDescription(
-                start,
-                s_defaultLength,
-                layer,
-                new ElementSource.EngineObject(() => CreatePageClip(file)),
-                Name: Path.GetFileNameWithoutExtension(file))
-            with { FollowsPrevious = true };
+            start,
+            s_defaultLength,
+            layer,
+            new ElementSource.EngineObject(() => CreatePageClip(file)),
+            Name: Path.GetFileNameWithoutExtension(file))
+        {
+            FollowsPrevious = true,
+        };
     }
 
     private static bool HasClips(string file)
