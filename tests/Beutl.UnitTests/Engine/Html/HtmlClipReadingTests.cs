@@ -347,6 +347,60 @@ public sealed class HtmlClipReadingTests
     }
 
     [Test]
+    public void A_clip_that_beutl_changes_reads_what_the_run_before_it_drew_where_nothing_else_is_behind_that_run()
+    {
+        // The page and a are one render, with nothing of Beutl's under them. b is drawn apart, since Beutl gives it an opacity, and it
+        // multiplies with what is behind it, which is that render: green over red is black, and half of it is half of the red.
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 10,
+            SupportsClipSets = true,
+            SupportsBackdrop = true,
+            ClipsAt = _ => new Dictionary<string, HtmlClipPaintInfo>
+            {
+                ["a"] = new(1),
+                ["b"] = new(2, Style(blend: "multiply")),
+            },
+            DrawParts = (request, _, parts) =>
+            {
+                var bitmap = new Bitmap(request.Width, request.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+                Span<uint> pixels = bitmap.GetPixelSpan<uint>();
+                for (int y = 20; y < Math.Min(50, request.Height); y++)
+                {
+                    for (int x = 20; x < Math.Min(50, request.Width); x++)
+                    {
+                        if (parts is not null && parts.Contains("b"))
+                        {
+                            pixels[(y * request.Width) + x] = 0xFF00FF00;
+                        }
+                        else if (parts is not null && parts.Contains("a"))
+                        {
+                            pixels[(y * request.Width) + x] = 0xFFFF0000;
+                        }
+                    }
+                }
+
+                return bitmap;
+            },
+        };
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            HtmlClip[] clips = AddClips(scene, ("", 1), ("a", 2), ("b", 3));
+            clips[2].Opacity.Value = 50;
+            using Bitmap frame = RenderFrame(renderer, 1);
+
+            Color overlap = Pixel(frame, 25, 25);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(provider.RenderedParts.Select(r => r.Parts?.ToString()), Is.EquivalentTo(new[] { "page+a", "b" }));
+                Assert.That(overlap.G, Is.LessThan(20), $"b multiplies with the red, and does not lie over it: {overlap}");
+                Assert.That(overlap.R, Is.InRange(170, 205), $"half of the red is left: {overlap}");
+            }
+        });
+    }
+
+    [Test]
     public void A_blend_mode_that_was_set_in_beutl_wins_over_the_one_of_the_page()
     {
         FakeHtmlPageProvider provider = CreateProvider(b: Style(blend: "multiply"));

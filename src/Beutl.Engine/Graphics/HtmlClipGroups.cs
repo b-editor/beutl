@@ -114,6 +114,8 @@ internal sealed class HtmlGroupRegistry
                 if (run.Count > 0)
                 {
                     Flush(run, runBelow, ref assignments);
+                    // What the run drew is behind this resource, whether or not anything was behind the run.
+                    below = true;
                 }
 
                 if (below && resource is HtmlClip.Resource alone && clips.Contains(alone))
