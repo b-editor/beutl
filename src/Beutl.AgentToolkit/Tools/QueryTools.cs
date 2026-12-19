@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Extensions;
 using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Schema;
@@ -55,15 +56,17 @@ public sealed record ObjectTransformMatrix(
 public sealed partial class QueryTools(
     AgentSessionManager sessions, SchemaGenerator schemaGenerator, FontManager fonts, DecoderRegistry? decoders = null,
     IOpenProjectFonts? openProject = null, DestructiveGuard? destructiveGuard = null,
-    AgentToolkitServedSkills? servedSkills = null) : ToolBase
+    AgentToolkitServedSkills? servedSkills = null, IExtensionCapabilitySource? extensionCapabilities = null) : ToolBase
 {
     internal const string GetStartedToolName = "get_started";
+    private const string ExtensionsEssential = "Installed extensions can offer tools of their own: the extensions field of this answer lists each one's tool names and what it can make. They suit work that elements cannot do cheaply, such as synthesizing a voice. A tool that makes media writes a standard file (WAV, WebVTT, PNG, WebM) and returns its path, and apply_edit places the file in the scene.";
     private const string RawHttpNote = "Raw HTTP MCP responses are Server-Sent Events. Read the JSON from the data: line, then decode result.content[0].text as the tool JSON payload. When returnImageContent=true, subsequent content blocks may include image/png data for visual review. notifications/initialized may return no body.";
 
     private readonly SchemaGenerator _schemaGenerator = schemaGenerator;
     private readonly CompositionTemplateCatalog _compositionCatalog = new();
     private readonly DestructiveGuard _destructiveGuard = destructiveGuard ?? new DestructiveGuard();
     private readonly IReadOnlySet<string> _optionalSkillGroups = servedSkills?.OptionalGroups ?? AgentToolkitOptionalGroups.None;
+    private readonly IExtensionCapabilitySource? _extensionCapabilities = extensionCapabilities;
 
     // The optional skills (AgentToolkitOptionalGroups), each recommended only while the server serves its group.
     private static readonly (string Group, RecommendedSkill Skill)[] s_optionalSkills =
@@ -92,7 +95,13 @@ public sealed partial class QueryTools(
     [McpServerTool(Name = GetStartedToolName)]
     [Description("Returns the editing API workflow: discover/open, inspect schema and document data, apply edits, render, save, and export. Describes operation semantics only; it does not choose a creative direction or judge whether a video is finished.")]
     public ToolResult<GettingStartedResponse> GetStarted()
-        => Execute(() => new GettingStartedResponse(
+        => Execute(() => CreateGettingStarted());
+
+    private GettingStartedResponse CreateGettingStarted()
+    {
+        // Only the extensions that offer tools are listed, so a host without any answers as small as before.
+        IReadOnlyList<ExtensionCapability> extensions = _extensionCapabilities?.GetCapabilities() ?? [];
+        return new GettingStartedResponse(
             SchemaVersion.Current,
             [
                 "In live MCP, call list_instances and list_scenes, then pass instanceId and sceneId on each scene tool call. The visible editor selection stays unchanged; no attach is required. In stdio MCP, create_project/open_project starts a file session. read_operation_status reports persistence behavior.",
@@ -117,11 +126,14 @@ public sealed partial class QueryTools(
                 "For file-backed sessions, save_project persists edits. In LiveEditor sessions, use the editor's normal save behavior as reported by read_operation_status.",
                 "To add an effect, drawable or tool that Beutl lacks, write it as an extension, build it, and load it into the live editor with reload_extension after each build; that tool's description gives the project setup.",
                 "Call send_feedback on your own judgment when a built-in tool misbehaves or a documented capability is missing; name the tool and error code, leave out project content, paths and prompts, and continue the task if the report cannot be sent.",
-                "export_video writes to the requested path. To meet a delivery spec, pass its encoder settings to export_video (videoCodec, pixelFormat, the color tags, encoderOptions, audioCodec, audioBitrate and containerOptions such as {\"movflags\":\"+faststart\"}) and read the settings used from the result's encoderSettings. Exported pixels follow the file's declared transfer, BT.709 by default, so a tool that decodes without converting reads mid grays darker (#80 as #75); that is correct and needs no grading afterwards. Successful validation, rendering, saving, or exporting confirms that operation only; the agent evaluates the result against the user's request."
+                "export_video writes to the requested path. To meet a delivery spec, pass its encoder settings to export_video (videoCodec, pixelFormat, the color tags, encoderOptions, audioCodec, audioBitrate and containerOptions such as {\"movflags\":\"+faststart\"}) and read the settings used from the result's encoderSettings. Exported pixels follow the file's declared transfer, BT.709 by default, so a tool that decodes without converting reads mid grays darker (#80 as #75); that is correct and needs no grading afterwards. Successful validation, rendering, saving, or exporting confirms that operation only; the agent evaluates the result against the user's request.",
+                .. (extensions.Count == 0 ? Array.Empty<string>() : [ExtensionsEssential])
             ],
             CreateRecommendedSkills(_optionalSkillGroups),
             SchemaGenerator.CreateListedCategoryAliases(),
-            RawHttpNote));
+            RawHttpNote,
+            extensions.Count == 0 ? null : extensions);
+    }
 
     [McpServerTool(Name = "get_schema")]
     [Description("Returns the capability schema for registered editable building blocks. After deciding the intended result, prefer type to check an unfamiliar type; use category when the type is unknown. type also takes a comma-separated list, and includeUsageHints=false returns only names, value types, defaults, ranges and enum values, which is the compact way to survey several types. A full catalog is optional, and the listed types can be composed into expressions with no named recipe. Category aliases such as visualEffect, effect, filter, videoEffect, text, typography, label, fill, stroke, ease, and transition are accepted. Examples are opt-in; set includeExamples=true when snippets are needed. An entry of a type list that matches nothing is named in unmatchedTypes. includeExamples returns small syntax snippets; full-scene starters are listed by list_examples(includeStarters=true).")]
@@ -463,7 +475,9 @@ public sealed record GettingStartedResponse(
     IReadOnlyList<string> Essentials,
     IReadOnlyList<RecommendedSkill> RecommendedSkills,
     IReadOnlyDictionary<string, string> CategoryAliases,
-    string RawHttpNote);
+    string RawHttpNote,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<ExtensionCapability>? Extensions = null);
 
 public sealed record ListCompositionsResponse(
     string SchemaVersion,
