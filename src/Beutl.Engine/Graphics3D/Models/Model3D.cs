@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Numerics;
 using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Graphics3D.Materials;
@@ -52,64 +53,134 @@ public sealed partial class Model3D : Group3D
             return;
 
         Children.Clear();
-        if (Source.Value is { HasUri: true })
+        if (Source.Value is not { HasUri: true } source)
+            return;
+        if (source.RootNode is { } root)
+            AddNodeObjects(source, root);
+        else
             SynchronizeSourceGeometry();
     }
 
     internal void SynchronizeSourceGeometry()
     {
         if (Source.Value is not { } source) return;
-        MeshObject3D[] previous = Children.OfType<MeshObject3D>().ToArray();
-        static int Origin(MeshObject3D child) => child.Mesh.Value is ModelMesh mesh && mesh.SourceChildId == child.Id.Value
-            ? mesh.SourceMeshIndex : -1;
-        bool hasOrigins = previous.Any(child => Origin(child) >= 0);
-        // Legacy scenes have no provenance. Position matching is best-effort;
-        // keep unmarked surplus children rather than deleting possible user edits.
-        for (int i = 0; i < source.MeshCount; i++)
+        var groups = new List<Group3D>();
+        var meshEntries = new List<(MeshObject3D Child, Group3D Owner)>();
+        CollectDescendants(this, groups, meshEntries);
+        (MeshObject3D Child, Group3D Owner)[] imported = [.. meshEntries.Where(entry => Origin(entry.Child) >= 0)];
+        MeshObject3D?[] matches = MatchMeshes(source, [.. imported.Select(entry => entry.Child)]);
+        foreach (var (child, owner) in imported)
         {
-            var data = source.GetMeshData(i);
-            MeshObject3D? child = previous.FirstOrDefault(child => Origin(child) == i);
-            if (child == null && !hasOrigins && i < previous.Length) child = previous[i];
-            bool created = child == null;
-            child ??= new MeshObject3D();
+            if (!matches.Contains(child))
+                owner.Children.Remove(child);
+        }
+
+        for (int i = 0; i < matches.Length; i++)
+        {
+            MeshObject3D child = matches[i] ?? new MeshObject3D();
             if (child.Mesh.Value is not ModelMesh mesh)
             {
                 mesh = new ModelMesh();
                 child.Mesh.Value = mesh;
             }
+            MeshData data = mesh.IsLocal ? source.GetLocalMeshData(i) : source.GetMeshData(i);
             mesh.Vertices.Value = data.Vertices;
             mesh.Indices.Value = data.Indices;
             mesh.SourceChildId = child.Id.Value;
             mesh.SourceMeshIndex = i;
+            mesh.SourceNode = source.GetMeshNode(i);
             // A new child is filled in before it is added, so history records only the addition.
-            if (created)
+            if (matches[i] == null)
             {
-                if (!string.IsNullOrWhiteSpace(data.Name))
-                    child.Name.Value = data.Name;
+                ApplyName(child, MeshName(source, i));
                 if (data.MaterialIndex >= 0 && data.MaterialIndex < source.MaterialCount)
                     child.Material.Value = CreateMaterial(source.GetMaterialData(data.MaterialIndex));
                 Children.Add(child);
             }
         }
-        foreach (var child in previous.Where(child => Origin(child) >= source.MeshCount))
+    }
+
+    // The index of the file's mesh that the child shows, or -1 when it was not imported.
+    private static int Origin(MeshObject3D child)
+        => child.Mesh.Value is ModelMesh mesh && mesh.SourceChildId == child.Id.Value ? mesh.SourceMeshIndex : -1;
+
+    // The child for each mesh of the file, or null where there is none.
+    private MeshObject3D?[] MatchMeshes(ModelSource source, MeshObject3D[] imported)
+    {
+        var matches = new MeshObject3D?[source.MeshCount];
+        if (imported.Length == 0)
         {
-            Children.Remove(child);
+            // Legacy scenes have no provenance. Position matching is best-effort;
+            // keep unmarked surplus children rather than deleting possible user edits.
+            MeshObject3D[] direct = [.. Children.OfType<MeshObject3D>()];
+            for (int i = 0; i < Math.Min(direct.Length, matches.Length); i++)
+                matches[i] = direct[i];
+            return matches;
+        }
+
+        var indices = Enumerable.Range(0, source.MeshCount).ToDictionary(source.GetMeshNode);
+        var unmatched = new List<MeshObject3D>();
+        foreach (MeshObject3D child in imported)
+        {
+            if (SourceNode(child) is { } node && indices.TryGetValue(node, out int index) && matches[index] == null)
+                matches[index] = child;
+            else
+                unmatched.Add(child);
+        }
+
+        // Without a single node in common, only the order is left to go by, as for children saved without their node.
+        bool byOrder = unmatched.Count == imported.Length;
+        foreach (MeshObject3D child in unmatched)
+        {
+            int index = Origin(child);
+            if (!byOrder && SourceNode(child) != null)
+            {
+                // A node with another name is the same one when it kept its shape. Another shape would not fit into
+                // the place of this child.
+                index = Enumerable.Range(0, matches.Length).Prepend(index)
+                    .FirstOrDefault(i => i < matches.Length && matches[i] == null && HasShape(child, source, i), matches.Length);
+            }
+
+            if (index < matches.Length)
+                matches[index] ??= child;
+        }
+
+        return matches;
+
+        static string? SourceNode(MeshObject3D child) => ((ModelMesh)child.Mesh.Value!).SourceNode;
+
+        static bool HasShape(MeshObject3D child, ModelSource source, int index)
+        {
+            var mesh = (ModelMesh)child.Mesh.Value!;
+            MeshData data = source.GetLocalMeshData(index);
+            if (data.Vertices.Length != mesh.Vertices.Value.Length) return false;
+            if (!mesh.IsLocal) data = source.GetMeshData(index);
+            return data.Vertices.Select(vertex => vertex.Position)
+                .SequenceEqual(mesh.Vertices.Value.Select(vertex => vertex.Position));
         }
     }
 
     internal Action CaptureGeometryRollback()
     {
-        var children = Children.ToArray();
-        var meshes = children.OfType<MeshObject3D>().Select(child =>
+        var groups = new List<Group3D>();
+        var meshEntries = new List<(MeshObject3D Child, Group3D Owner)>();
+        CollectDescendants(this, groups, meshEntries);
+        var groupStates = groups.Select(group => (Group: group, Children: group.Children.ToArray())).ToArray();
+        var meshes = meshEntries.Select(entry => entry.Child).Select(child =>
             (Child: child, Mesh: child.Mesh.Value,
                 Vertices: (child.Mesh.Value as ModelMesh)?.Vertices.Value,
                 Indices: (child.Mesh.Value as ModelMesh)?.Indices.Value,
                 Origin: (child.Mesh.Value as ModelMesh)?.SourceChildId,
-                Index: (child.Mesh.Value as ModelMesh)?.SourceMeshIndex)).ToArray();
+                Index: (child.Mesh.Value as ModelMesh)?.SourceMeshIndex,
+                Node: (child.Mesh.Value as ModelMesh)?.SourceNode,
+                Local: (child.Mesh.Value as ModelMesh)?.IsLocal ?? false)).ToArray();
         return () =>
         {
-            Children.Clear();
-            foreach (var child in children) Children.Add(child);
+            foreach (var (group, children) in groupStates)
+            {
+                group.Children.Clear();
+                foreach (var child in children) group.Children.Add(child);
+            }
             foreach (var state in meshes)
             {
                 state.Child.Mesh.Value = state.Mesh;
@@ -119,10 +190,127 @@ public sealed partial class Model3D : Group3D
                     mesh.Indices.Value = state.Indices!.Value;
                     mesh.SourceChildId = state.Origin!.Value;
                     mesh.SourceMeshIndex = state.Index!.Value;
+                    mesh.SourceNode = state.Node;
+                    mesh.IsLocal = state.Local;
                 }
             }
         };
     }
+
+    private static void CollectDescendants(
+        Group3D group, List<Group3D> groups, List<(MeshObject3D Child, Group3D Owner)> meshes)
+    {
+        groups.Add(group);
+        foreach (Object3D child in group.Children)
+        {
+            if (child is MeshObject3D mesh)
+                meshes.Add((mesh, group));
+            else if (child is Group3D childGroup and not Model3D)
+                CollectDescendants(childGroup, groups, meshes);
+        }
+    }
+
+    private void AddNodeObjects(ModelSource source, ModelNode root)
+    {
+        if (CreateNodeObject(source, root) is not { } result)
+            return;
+
+        // The model itself already groups what the file has at its top.
+        Object3D[] top = [result];
+        while (top is [Group3D group] && IsIdentity(group) && string.IsNullOrEmpty(group.Name.Value))
+        {
+            top = [.. group.Children];
+            group.Children.Clear();
+        }
+
+        // Each is complete before it is added, so history records only the additions.
+        foreach (Object3D child in top)
+            Children.Add(child);
+    }
+
+    // The object of a node with everything below it, or null when there is no mesh.
+    private static Object3D? CreateNodeObject(ModelSource source, ModelNode node)
+    {
+        var childObjects = new List<Object3D>();
+        foreach (ModelNode childNode in node.Children)
+        {
+            if (CreateNodeObject(source, childNode) is { } childObject)
+                childObjects.Add(childObject);
+        }
+        if (node.MeshIndices.Length == 0 && childObjects.Count == 0)
+            return null;
+
+        if (node.MeshIndices.Length == 1 && childObjects.Count == 0)
+        {
+            int meshIndex = node.MeshIndices[0];
+            MeshObject3D meshObject = CreateMeshObject(source, meshIndex);
+            ApplyTransform(meshObject, node);
+            ApplyName(meshObject, node.Name ?? MeshName(source, meshIndex));
+            return meshObject;
+        }
+
+        var group = new Group3D();
+        ApplyTransform(group, node);
+        string? groupName = node.Name;
+        if (groupName == null && node.MeshIndices.Length == 1)
+            groupName = MeshName(source, node.MeshIndices[0]);
+        ApplyName(group, groupName);
+        foreach (int meshIndex in node.MeshIndices)
+        {
+            MeshObject3D meshChild = CreateMeshObject(source, meshIndex);
+            ApplyName(meshChild, MeshName(source, meshIndex));
+            group.Children.Add(meshChild);
+        }
+        foreach (Object3D child in childObjects)
+            group.Children.Add(child);
+        if (node.Name == null && IsIdentity(group) && group.Children.Count == 1)
+        {
+            Object3D only = group.Children[0];
+            group.Children.Clear();
+            return only;
+        }
+        return group;
+    }
+
+    private static MeshObject3D CreateMeshObject(ModelSource source, int meshIndex)
+    {
+        MeshData data = source.GetLocalMeshData(meshIndex);
+        var mesh = new ModelMesh
+        {
+            Vertices = { Value = data.Vertices },
+            Indices = { Value = data.Indices },
+            IsLocal = true,
+            SourceMeshIndex = meshIndex,
+            SourceNode = source.GetMeshNode(meshIndex),
+        };
+        var child = new MeshObject3D { Mesh = { Value = mesh } };
+        mesh.SourceChildId = child.Id.Value;
+        if (data.MaterialIndex >= 0 && data.MaterialIndex < source.MaterialCount)
+            child.Material.Value = CreateMaterial(source.GetMaterialData(data.MaterialIndex));
+        return child;
+    }
+
+    private static void ApplyTransform(Object3D obj, ModelNode node)
+    {
+        obj.Position.Value = node.Position;
+        obj.Rotation.Value = node.Rotation;
+        obj.Scale.Value = node.Scale;
+    }
+
+    private static void ApplyName(Object3D obj, string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+            obj.Name.Value = name;
+    }
+
+    private static string? MeshName(ModelSource source, int meshIndex)
+        => ModelSource.CleanMeshName(
+            source.GetLocalMeshData(meshIndex).Name, source.HasUri ? source.Uri.LocalPath : null);
+
+    private static bool IsIdentity(Object3D obj)
+        => obj.Position.Value == Vector3.Zero
+            && obj.Rotation.Value == Vector3.Zero
+            && obj.Scale.Value == Vector3.One;
 
     private static Material3D CreateMaterial(MaterialData materialData)
     {

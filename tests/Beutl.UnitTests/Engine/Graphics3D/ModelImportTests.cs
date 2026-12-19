@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Composition;
+using Beutl.Graphics3D;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Models;
 using Beutl.Graphics3D.Textures;
@@ -265,7 +266,7 @@ public sealed class ModelImportTests
     }
 
     [Test]
-    public void Model3D_SaveAndReopenKeepsBakedPositionsWithoutApplyingTheTransformAgain()
+    public void Model3D_SaveAndReopenKeepsWorldPositionsWithoutApplyingTheTransformAgain()
     {
         var source = new ModelSource();
         source.ReadFrom(new Uri(ModelTestFiles.WriteGltf(_root, nodes: [new { mesh = 0, translation = new[] { 5f, 0f, 0f } }], normals: true)));
@@ -278,9 +279,14 @@ public sealed class ModelImportTests
 
         var child = (MeshObject3D)restored.Children.Single();
         var mesh = (ModelMesh)child.Mesh.Value!;
-        Assert.That(mesh.Vertices.Value.Select(vertex => vertex.Position.X),
-            Is.EquivalentTo(new[] { 5f, 6f, 5f }));
-        Assert.That(child.Position.Value, Is.EqualTo(Vector3.Zero));
+        using var resource = (Object3D.Resource)child.ToResource(CompositionContext.Default);
+        Matrix4x4 world = resource.GetWorldMatrix();
+        Vector3[] positions = mesh.Vertices.Value.Select(vertex => Vector3.Transform(vertex.Position, world)).ToArray();
+        Assert.That(positions, Has.Length.EqualTo(3));
+        Assert.That(Vector3.Distance(positions[0], new Vector3(5, 0, 0)), Is.LessThan(0.0001f));
+        Assert.That(Vector3.Distance(positions[1], new Vector3(6, 0, 0)), Is.LessThan(0.0001f));
+        Assert.That(Vector3.Distance(positions[2], new Vector3(5, -1, -1)), Is.LessThan(0.0001f));
+        Assert.That(child.Position.Value, Is.EqualTo(new Vector3(5, 0, 0)));
         Assert.That(child.Scale.Value, Is.EqualTo(Vector3.One));
     }
 

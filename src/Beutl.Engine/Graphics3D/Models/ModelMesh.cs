@@ -15,6 +15,11 @@ public sealed partial class ModelMesh : Mesh
 {
     internal Guid SourceChildId { get; set; }
     internal int SourceMeshIndex { get; set; } = -1;
+    // The mesh by the names of its nodes, which stay when a file lists its meshes in another order.
+    internal string? SourceNode { get; set; }
+    // The vertices are in the space of the object. Otherwise the transforms of the file are baked into them, as in
+    // projects saved before the nodes were imported.
+    internal bool IsLocal { get; set; }
 
     public override void Serialize(ICoreSerializationContext context)
     {
@@ -23,7 +28,11 @@ public sealed partial class ModelMesh : Mesh
         {
             context.SetValue(nameof(SourceChildId), SourceChildId);
             context.SetValue(nameof(SourceMeshIndex), SourceMeshIndex);
+            if (SourceNode != null)
+                context.SetValue(nameof(SourceNode), SourceNode);
         }
+        if (IsLocal)
+            context.SetValue(nameof(IsLocal), IsLocal);
     }
 
     public override void Deserialize(ICoreSerializationContext context)
@@ -31,6 +40,8 @@ public sealed partial class ModelMesh : Mesh
         base.Deserialize(context);
         SourceChildId = context.GetValue<Guid>(nameof(SourceChildId));
         SourceMeshIndex = context.GetValue<Optional<int>>(nameof(SourceMeshIndex)).GetValueOrDefault(-1);
+        SourceNode = context.GetValue<string?>(nameof(SourceNode));
+        IsLocal = context.GetValue<Optional<bool>>(nameof(IsLocal)).GetValueOrDefault(false);
     }
 
     public ModelMesh()

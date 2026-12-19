@@ -446,7 +446,7 @@ public sealed partial class SchemaGenerator
 
         return new DeclarativeExample(
             "swap-3d-material",
-            "Targeted merge patch for replacing the Material of a direct Object3D inside Element.Objects (such as Cube3D, Sphere3D, or Extrusion3D). Replace <element-id> and <object3d-id> with Ids from read_scene3d. To override a MeshObject3D child inside Model3D.Children (or Group3D.Children), target the parent Model3D/Group3D Id in Element.Objects and nest the child Id under its Children array instead of placing the child Id directly in Element.Objects. Omit Id on the new Material object so apply_edit swaps the material cleanly across PBRMaterial, BasicMaterial, UnlitMaterial, and TransparentMaterial.",
+            "Targeted merge patch for replacing the Material of a direct Object3D inside Element.Objects (such as Cube3D, Sphere3D, or Extrusion3D). Replace <element-id> and <object3d-id> with Ids from read_scene3d. To override a MeshObject3D child inside Model3D.Children (or Group3D.Children), target the parent Model3D/Group3D Id in Element.Objects and nest the child Id under its Children array, through every Group3D that read_scene3d shows between them, instead of placing the child Id directly in Element.Objects. Omit Id on the new Material object so apply_edit swaps the material cleanly across PBRMaterial, BasicMaterial, UnlitMaterial, and TransparentMaterial.",
             new JsonObject
             {
                 ["Elements"] = new JsonArray(new JsonObject
@@ -465,7 +465,7 @@ public sealed partial class SchemaGenerator
     {
         return new DeclarativeExample(
             "swap-3d-model",
-            "Targeted merge patch for swapping a Model3D's Source file (e.g. .glb, .gltf, .obj) and adjusting its Scale. Replace <element-id>, <model3d-id>, and <path-to-model.glb> (absolute or project-relative path). Changing Source regenerates Model3D.Children (MeshObject3D parts); call read_scene3d after applying to discover the generated child MeshObject3D Ids before overriding individual part materials.",
+            "Targeted merge patch for swapping a Model3D's Source file (e.g. .glb, .gltf, .obj) and adjusting its Scale. Replace <element-id>, <model3d-id>, and <path-to-model.glb> (absolute or project-relative path). Changing Source regenerates Model3D.Children (MeshObject3D parts, inside a Group3D where the file groups them); call read_scene3d after applying to discover the generated child MeshObject3D Ids before overriding individual part materials.",
             new JsonObject
             {
                 ["Elements"] = new JsonArray(new JsonObject

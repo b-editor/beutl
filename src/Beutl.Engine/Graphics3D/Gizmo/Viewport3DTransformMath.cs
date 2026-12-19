@@ -171,28 +171,46 @@ public static class Viewport3DTransformMath
         if (q.LengthSquared() < 1e-12f)
             return referenceDegrees;
 
-        Matrix4x4 m = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(q));
-        float sinPitch = Math.Clamp(-m.M32, -1f, 1f);
-        float pitchRad = MathF.Asin(sinPitch);
+        // In single precision, a pitch of 90 degrees comes out up to 0.02 degrees off.
+        double length = Math.Sqrt((double)q.X * q.X + (double)q.Y * q.Y + (double)q.Z * q.Z + (double)q.W * q.W);
+        double x = q.X / length;
+        double y = q.Y / length;
+        double z = q.Z / length;
+        double w = q.W / length;
+        double xx = x * x, yy = y * y, zz = z * z;
+        double xy = x * y, wz = w * z;
+        double xz = x * z, wy = w * y;
+        double yz = y * z, wx = w * x;
+        double m11 = 1 - 2 * (yy + zz);
+        double m12 = 2 * (xy + wz);
+        double m13 = 2 * (xz - wy);
+        double m22 = 1 - 2 * (xx + zz);
+        double m31 = 2 * (xz + wy);
+        double m32 = 2 * (yz - wx);
+        double m33 = 1 - 2 * (xx + yy);
 
-        float yawRad;
-        float rollRad;
-        if (MathF.Abs(m.M32) < 0.99999f)
+        double sinPitch = Math.Clamp(-m32, -1.0, 1.0);
+        double pitchRad = Math.Asin(sinPitch);
+
+        double yawRad;
+        double rollRad;
+        if (Math.Abs(m32) < 1 - 1e-10)
         {
-            yawRad = MathF.Atan2(m.M31, m.M33);
-            rollRad = MathF.Atan2(m.M12, m.M22);
+            yawRad = Math.Atan2(m31, m33);
+            rollRad = Math.Atan2(m12, m22);
         }
         else
         {
             // Gimbal lock: fold roll into yaw cleanly.
-            rollRad = 0f;
-            yawRad = MathF.Atan2(-m.M13, m.M11);
+            rollRad = 0;
+            yawRad = Math.Atan2(-m13, m11);
         }
 
+        const double radiansToDegrees = 180.0 / Math.PI;
         return new Vector3(
-            UnwrapAngleDegrees(MathUtilities.Rad2Deg(pitchRad), referenceDegrees.X),
-            UnwrapAngleDegrees(MathUtilities.Rad2Deg(yawRad), referenceDegrees.Y),
-            UnwrapAngleDegrees(MathUtilities.Rad2Deg(rollRad), referenceDegrees.Z));
+            UnwrapAngleDegrees((float)(pitchRad * radiansToDegrees), referenceDegrees.X),
+            UnwrapAngleDegrees((float)(yawRad * radiansToDegrees), referenceDegrees.Y),
+            UnwrapAngleDegrees((float)(rollRad * radiansToDegrees), referenceDegrees.Z));
     }
 
     public static float UnwrapAngleDegrees(float angleDegrees, float referenceDegrees)

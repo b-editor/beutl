@@ -430,7 +430,7 @@ public sealed partial class SchemaGenerator
         }
         else if (type == typeof(ModelSource))
         {
-            hints.Add("Pass a model file path string (e.g. .glb, .gltf, .obj). Changing Model3D.Source regenerates its MeshObject3D Children; Model3D defaults to Scale '100,100,100' (1 meter = 100 px). Call read_scene3d after swapping Source to inspect generated child MeshObject3D Ids before overriding per-part materials.");
+            hints.Add("Pass a model file path string (e.g. .glb, .gltf, .obj). Changing Model3D.Source regenerates its Children; file nodes become MeshObject3D parts or Group3D groups with nested MeshObject3D children. Model3D defaults to Scale '100,100,100' (1 meter = 100 px). Call read_scene3d after swapping Source to inspect generated parts and their MeshObject3D Ids before overriding per-part materials.");
         }
         else if (type == typeof(Color))
         {
