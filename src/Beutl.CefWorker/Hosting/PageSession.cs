@@ -239,6 +239,10 @@ internal sealed class PageSession : IPageEvents
               set(ac, bad, 'what it is inside: ');
               if (ac.transform !== 'none') bad.push('what it is inside: transform');
               if (ac.overflowX !== 'visible' || ac.overflowY !== 'visible') {
+                // What clips its content with rounded corners cuts an image in a way that a position and a size cannot say.
+                if (['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].some(function (c) { return num(ac['border' + c + 'Radius']) > 0; })) {
+                  bad.push('what it is inside: a rounded clip (overflow with border-radius)');
+                }
                 var ar = a.getBoundingClientRect();
                 var inner = [ar.left + a.clientLeft, ar.top + a.clientTop, a.clientWidth, a.clientHeight];
                 if (a === document.documentElement || a === document.body) inner = [0, 0, window.innerWidth, window.innerHeight];

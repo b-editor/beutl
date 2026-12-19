@@ -6,7 +6,6 @@ using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Html;
 using Beutl.Media.Pixel;
-using Beutl.Models;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Html.Tests;
@@ -92,6 +91,27 @@ public sealed class HtmlMediaLayoutCefTests
             Assert.That(nothing.Found, Is.False);
             Assert.That(early[0].Opacity, Is.EqualTo(0.1).Within(0.001));
             Assert.That(late[0].Opacity, Is.EqualTo(0.9).Within(0.001));
+        }
+    }
+
+    [Test]
+    public void An_image_inside_something_that_clips_with_rounded_corners_is_said_to_be_cut_by_it()
+    {
+        string folder = CefTestEnvironment.CopyPage("media-layout-clip", Path.Combine(_scratch, "clip-page"));
+        WritePicture(Path.Combine(folder, "red.png"), 255, 0, 0);
+        using IHtmlPage page = _provider.Open(new HtmlPageRequest(folder, "index.html", Width, Height), CancellationToken.None);
+
+        IReadOnlyList<HtmlClipMeasure> measured = page.MeasureClips(1, null, ["rounded", "square", "scrolling"], CancellationToken.None)!;
+        HtmlClipMeasure rounded = measured[0], square = measured[1], scrolling = measured[2];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rounded.Found && rounded.Visible, Is.True);
+            Assert.That(rounded.Unsupported, Has.Some.Contain("rounded clip"), "a circle cuts the corners of the picture inside it");
+            Assert.That(scrolling.Unsupported, Has.Some.Contain("rounded clip"), "overflow other than hidden clips as well");
+            // The same holder without a radius clips nothing of an image that fits in it.
+            Assert.That(square.Found && square.Visible, Is.True);
+            Assert.That(square.Unsupported, Is.Empty);
         }
     }
 
