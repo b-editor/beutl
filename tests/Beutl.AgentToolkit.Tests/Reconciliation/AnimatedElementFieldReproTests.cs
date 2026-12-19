@@ -7,7 +7,6 @@ using Beutl.Animation.Easings;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
-using Beutl.Serialization;
 
 namespace Beutl.AgentToolkit.Tests.Reconciliation;
 
@@ -117,7 +116,7 @@ public sealed class AnimatedElementFieldReproTests
 
     private static JsonObject CreateKeyFrameDocument(MediaTime keyTime, float value)
     {
-        JsonObject json = CoreSerializer.SerializeToJsonObject(new KeyFrame<float>
+        JsonObject json = DocumentJson.Serialize(new KeyFrame<float>
         {
             KeyTime = { Value = keyTime },
             Value = { Value = value },

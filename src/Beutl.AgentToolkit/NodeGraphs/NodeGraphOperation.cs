@@ -29,7 +29,7 @@ public sealed record NodeGraphOperation
     [Description("add/update: [x, y] in the node editor. A new node without one goes to the right of the others.")]
     public double[]? Position { get; init; }
 
-    [Description("add/update: values by member name, applied in order, such as {\"Code\": \"#version 450 ...\", \"Padding\": 32, \"In.params.amount\": 0.5}. A member that setting another one creates, as code creates its In.* ports, can follow it in the same object. {\"$kf\": [[seconds, value, easing?], ...]} sets keyframes; a plain value replaces them.")]
+    [Description("add/update: values by member name, applied in order, such as {\"Code\": \"#version 450 ...\", \"Padding\": 32, \"In.params.amount\": 0.5}. A member that setting another one creates, as code creates its In.* ports, can follow it in the same object. {\"$kf\": [[seconds, value, easing?], ...]} sets keyframes; a plain value replaces them. A time member takes seconds as a number such as 2.5, or a TimeSpan string such as \"00:00:02.500\", and shows as a TimeSpan string when read.")]
     public JsonObject? Values { get; init; }
 
     [Description("connect/disconnect: the output end, '<node>.<port>' such as 'blur.Out.color', where <node> is a ref, an Id or '@Type'. Connecting from a node that grows ports (GroupInput, a loop input) with '<node>' alone adds a port matching the input.")]

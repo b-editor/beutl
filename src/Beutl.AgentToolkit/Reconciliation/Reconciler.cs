@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Engine;
+using Beutl.JsonConverters;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -37,6 +38,14 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         nameof(EngineObject.Start),
         "Uri"
     };
+
+    // Set for an edit that an agent wrote: a time it writes as a number is seconds, as in any document an agent wrote. An
+    // edit that the toolkit builds itself, from objects it copies or a template it applies, holds flick counts as files do,
+    // and is not read so.
+    internal bool ReadsNumbersAsSeconds { get; init; }
+
+    private IDisposable? ReadAgentTimes()
+        => ReadsNumbersAsSeconds ? MediaTimeJsonConverter.ReadNumbersAsSeconds() : null;
 
     private ReconcilePlan PlanPrepared(
         IEditingSession session, JsonObject desiredDocument, IReadOnlySet<Guid>? knownNewIds, bool honorLocks = true)
@@ -195,8 +204,15 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         bool readFromFiles = false,
         bool honorLocks = true)
     {
-        JsonObject desiredDocument = PrepareDesired(session, desired, readFromFiles);
-        ReconcilePlan plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks);
+        JsonObject desiredDocument;
+        ReconcilePlan plan;
+        // Planning reads the times of the document, in the sandbox and where it checks them, and so does applying it.
+        using (ReadAgentTimes())
+        {
+            desiredDocument = PrepareDesired(session, desired, readFromFiles);
+            plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks);
+        }
+
         if (validate?.Invoke(plan) is { } error)
         {
             throw new ReconcileException(error);
@@ -206,7 +222,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         session.History.ExecuteInTransaction(
             () =>
             {
-                session.Documents.Write(session.Root, desiredDocument, readFromFiles);
+                using (ReadAgentTimes())
+                {
+                    session.Documents.Write(session.Root, desiredDocument, readFromFiles);
+                }
+
                 if (session.Root is Scene scene)
                 {
                     ProjectOperations.NormalizeSidecarUrisWithinProject(scene);
@@ -272,7 +292,10 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         return session.ReadOnSession(() =>
         {
             (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
-            return PlanPrepared(session, PrepareDesired(session, desired), knownNewIds);
+            using (ReadAgentTimes())
+            {
+                return PlanPrepared(session, PrepareDesired(session, desired), knownNewIds);
+            }
         });
     }
 

@@ -9,6 +9,7 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.Animation;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.JsonConverters;
 using Beutl.ProjectSystem;
 using ModelContextProtocol.Server;
 using MergePatchApplier = Beutl.AgentToolkit.MergePatch.MergePatch;
@@ -87,10 +88,15 @@ public sealed partial class EditTools(AgentSessionManager sessions) : ToolBase
 {
     // Validates font families against the session's project fonts.
     private Reconciler ReconcilerFor(IEditingSession session) => new(session.Fonts);
+
+    // For the edit of an agent, whose times written as numbers are seconds. An edit the toolkit builds, such as a duplicate,
+    // holds flick counts and goes through ReconcilerFor.
+    private Reconciler AgentReconcilerFor(IEditingSession session) => new(session.Fonts) { ReadsNumbersAsSeconds = true };
+
     private readonly CompositionTemplateCatalog _compositionCatalog = new();
 
     [McpServerTool(Name = "apply_edit")]
-    [Description("Atomically applies a declarative desired document or JSON Merge Patch through Beutl history. In live MCP, pass sceneId on each call; the visible editor selection stays unchanged. Supply exactly one of desired, patch, desiredPath, or patchPath; prefer patch (or patchPath for large script-generated patches) for targeted edits. Locks are honored as in the timeline: an Element with IsLocked=true, or whose ZIndex has a Layers entry with IsLocked=true, cannot be changed, moved, deleted, grouped or ungrouped, and no element can be inserted or moved onto a locked layer. Agents may set IsLocked to true on an element or a layer but cannot unlock either; only the user can. For file-backed sessions, call save_project after each major successful apply_edit. The response is compact by default: appliedChangeSet plus createdIds for follow-up edits. createdIds lists only entities you can address later — animations and keyframes are reached through their owning property, never by Id, so they are excluded; pass quiet:true to narrow it further to named entities. createdIdCount always carries the true total. Set includeDocument=true only when you need the full updated document. Keyframes accept a shorthand: Animations.<Property> = {\"$kf\": [[seconds, value, easing?], ...]} or [{\"t\": seconds, \"v\": value, \"easing\": name}, ...]. The animation and keyframe $type discriminators are inferred from the property's value type and the easing takes a bare name such as CubicEaseOut. Sibling members (UseGlobalClock, Id) still apply; the explicit form is also accepted.")]
+    [Description("Atomically applies a declarative desired document or JSON Merge Patch through Beutl history. In live MCP, pass sceneId on each call; the visible editor selection stays unchanged. Supply exactly one of desired, patch, desiredPath, or patchPath; prefer patch (or patchPath for large script-generated patches) for targeted edits. Locks are honored as in the timeline: an Element with IsLocked=true, or whose ZIndex has a Layers entry with IsLocked=true, cannot be changed, moved, deleted, grouped or ungrouped, and no element can be inserted or moved onto a locked layer. Agents may set IsLocked to true on an element or a layer but cannot unlock either; only the user can. For file-backed sessions, call save_project after each major successful apply_edit. The response is compact by default: appliedChangeSet plus createdIds for follow-up edits. createdIds lists only entities you can address later — animations and keyframes are reached through their owning property, never by Id, so they are excluded; pass quiet:true to narrow it further to named entities. createdIdCount always carries the true total. Set includeDocument=true only when you need the full updated document. A time in a document (Element Start and Length, Scene Duration, a keyframe's KeyTime, any other time property) is " + AgentTime.Forms + "; a document shows its times as TimeSpan strings. Keyframes accept a shorthand: Animations.<Property> = {\"$kf\": [[seconds, value, easing?], ...]} or [{\"t\": seconds, \"v\": value, \"easing\": name}, ...]. The animation and keyframe $type discriminators are inferred from the property's value type and the easing takes a bare name such as CubicEaseOut. Sibling members (UseGlobalClock, Id) still apply; the explicit form is also accepted.")]
     public ToolResult<ApplyEditResponse> ApplyEdit(
         [Description("Full desired declarative document. Uses PascalCase properties, $type discriminators, stable Id fields, typed properties for transforms/geometry/pens/brushes/effects, Animations.<Property>.KeyFrames for keyframes, and schemaVersion. Full desired documents are authoritative: omitted child arrays such as Elements or Objects can delete existing content, so use patch for partial edits.")]
         JsonObject? desired = null,
@@ -119,10 +125,10 @@ public sealed partial class EditTools(AgentSessionManager sessions) : ToolBase
                 ? ToolJsonFiles.ReadObject(patchPath, nameof(patchPath))
                 : patch;
             ReconcileResult result = desiredDocument is not null
-                ? ReconcilerFor(session).Apply(session, ResolveDesiredEdit(desiredDocument, schemaVersion), cancellationToken: cancellationToken)
+                ? AgentReconcilerFor(session).Apply(session, ResolveDesiredEdit(desiredDocument, schemaVersion), cancellationToken: cancellationToken)
                 // Resolve the patch inside the reconcile dispatch so the read + merge is atomic with
                 // the mutation on a live session (see Reconciler.ApplyFromCurrent).
-                : ReconcilerFor(session).ApplyFromCurrent(session, current =>
+                : AgentReconcilerFor(session).ApplyFromCurrent(session, current =>
                 {
                     ResolvedEdit resolved = ResolvePatchEdit(current, patchDocument!, schemaVersion);
                     return (resolved.Document, resolved.KnownNewIds);

@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Documents;
 using Beutl.Animation;
 using Beutl.Engine;
+using Beutl.JsonConverters;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -174,17 +175,18 @@ public sealed partial class Reconciler
         };
     }
 
+    // A time of the document: a TimeSpan string, or a text of seconds. A number is seconds in the document of an agent's
+    // edit; where the edit holds flick counts, as a duplicate does, it is not read as a time here.
     private static TimeSpan? ReadTimeSpan(JsonObject obj, string propertyName)
     {
-        if (!obj.TryGetPropertyValue(propertyName, out JsonNode? node) || node is null)
+        if (!obj.TryGetPropertyValue(propertyName, out JsonNode? node)
+            || node is null
+            || (node.GetValueKind() == JsonValueKind.Number && !MediaTimeJsonConverter.ReadsNumbersAsSeconds))
         {
             return null;
         }
 
-        return node.GetValueKind() == JsonValueKind.String
-               && TimeSpan.TryParse(node.GetValue<string>(), out TimeSpan value)
-            ? value
-            : null;
+        return AgentTime.TryRead(node, out TimeSpan value) ? value : null;
     }
 
     // A base field holds only a value and takes no animation.

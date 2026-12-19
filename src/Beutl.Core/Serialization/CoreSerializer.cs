@@ -445,9 +445,11 @@ public static partial class CoreSerializer
         }
 
         var options = new CoreSerializerOptions { BaseUri = uri, Mode = CoreSerializationMode.Read };
-        // The files a project references are read while it is, and record it as their project.
+        // The files a project references are read while it is, and record it as their project. A file holds times as
+        // flicks, also when an agent's document, which holds them as seconds, is read around it and names the file.
         using (RootFileVersions.BeginReading(obj as Project))
         using (ReadOnSceneFrameGrid(obj))
+        using (MediaTimeJsonConverter.ReadNumbersAsFlicks())
         {
             PopulateFromJsonObjectCore(obj, type, json, options, fromStorage: true);
         }

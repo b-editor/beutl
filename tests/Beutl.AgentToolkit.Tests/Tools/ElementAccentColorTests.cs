@@ -118,7 +118,7 @@ public sealed class ElementAccentColorTests
     {
         var element = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
         element.AddObject(content);
-        JsonObject json = CoreSerializer.SerializeToJsonObject(element);
+        JsonObject json = DocumentJson.Serialize(element);
         CollectionReconciler.RemoveIds(json);
         return json;
     }

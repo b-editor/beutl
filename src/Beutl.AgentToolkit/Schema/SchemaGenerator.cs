@@ -20,6 +20,7 @@ using Beutl.Graphics3D.Models;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Graphics3D.Skyboxes;
 using Beutl.Graphics3D.Textures;
+using Beutl.JsonConverters;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -420,6 +421,10 @@ public sealed partial class SchemaGenerator
         {
             hints.Add("Also takes the integer list_fonts reports: 100 Thin, 200 UltraLight, 300 Light, 350 SemiLight, 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 UltraBold, 900 Black, 950 UltraBlack. A variable font lists one typeface but renders any weight along its axis.");
         }
+        else if (type == typeof(MediaTime))
+        {
+            hints.Add($"A time: {AgentTime.Forms}. A document shows it as a TimeSpan string.");
+        }
         else if (type == typeof(Vector3))
         {
             hints.Add(ValidationEvaluator.Vector3ValueHint);
@@ -462,7 +467,7 @@ public sealed partial class SchemaGenerator
                 + animationDiscriminator
                 + "\", \"KeyFrames\": [ { \"$type\": \""
                 + keyFrameDiscriminator
-                + "\", \"KeyTime\": \"00:00:00\", \"Value\": 0, \"Easing\": \"[Beutl.Engine]Beutl.Animation.Easings:CubicEaseOut\" } ] }. Substitute this property's value type for the <...> generic argument. UseGlobalClock=false uses Element-local KeyTime values, and UseGlobalClock=true uses scene timeline KeyTime values.");
+                + "\", \"KeyTime\": \"00:00:00\", \"Value\": 0, \"Easing\": \"[Beutl.Engine]Beutl.Animation.Easings:CubicEaseOut\" } ] }. Substitute this property's value type for the <...> generic argument. UseGlobalClock=false uses Element-local KeyTime values, and UseGlobalClock=true uses scene timeline KeyTime values. KeyTime is a time, so it also takes seconds, as a number such as 0.5.");
         }
 
         return hints.Count == 0 ? null : string.Join(" ", hints);

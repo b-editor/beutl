@@ -10,6 +10,7 @@ using Beutl.AgentToolkit.Workspace;
 using Beutl.Animation;
 using Beutl.Editor;
 using Beutl.Engine;
+using Beutl.JsonConverters;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Utilities;
@@ -210,6 +211,7 @@ public sealed class SessionTools(
         int width,
         int height,
         int frameRate,
+        [Description("The scene's length, which must be positive: " + AgentTime.Forms + ".")]
         string duration,
         [Description("Frame-rate denominator: frameRate 30000 with 1001 makes 29.97 fps.")]
         int frameRateDenominator = 1,
@@ -246,7 +248,9 @@ public sealed class SessionTools(
         string session,
         int width,
         int height,
+        [Description("Where the scene starts on the timeline, which cannot be negative: " + AgentTime.Forms + ".")]
         string start,
+        [Description("The scene's length, which must be positive: " + AgentTime.Forms + ".")]
         string duration,
         string? name = null,
         [Description("Optional frame-rate numerator for the new scene (defaults to 30).")]
@@ -427,16 +431,17 @@ public sealed class SessionTools(
             .ToArray());
     }
 
+    // A bare number is seconds, as in a document; TimeSpan alone would read it as days.
     private static TimeSpan ParseTimeSpan(string value, string field)
     {
-        if (TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out TimeSpan result))
+        if (AgentTime.TryParse(value, out TimeSpan result))
         {
             return result;
         }
 
         throw new ReconcileException(new ToolError(
             ErrorCode.ValidationRejected,
-            $"'{field}' is not a valid time span (expected an invariant TimeSpan string such as '00:00:05').",
+            $"'{field}' is not a time: write {AgentTime.Forms}.",
             field));
     }
 

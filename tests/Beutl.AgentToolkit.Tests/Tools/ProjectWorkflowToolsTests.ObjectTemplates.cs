@@ -2,10 +2,12 @@
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Animation;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
 using Beutl.Graphics.Transitions;
 using Beutl.Language;
 using Beutl.Media;
@@ -77,6 +79,38 @@ public sealed partial class ProjectWorkflowToolsTests
         Assert.That(undo.Applied.Single().Name, Is.EqualTo(CommandNames.ApplyTemplate));
         Assert.That(target.Fill.Value, Is.SameAs(original));
         Assert.That(session.History.UndoCount, Is.Zero);
+    }
+
+    // A template holds the flick counts that files do, which applying it must not read as the seconds an agent writes.
+    [Test]
+    public async Task Object_template_keeps_the_exact_flicks_of_its_keyframes_when_applied()
+    {
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        FileEditingSession session = await CreateProjectAsync(server);
+        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var slide = new TranslateTransform();
+        var animation = new KeyFrameAnimation<float>();
+        // Off every tick and frame, so that only flicks read as flicks give these back.
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = new MediaTime(987_654_321) }, Value = { Value = 10 } }, out _);
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = new MediaTime(1_234_567_891) }, Value = { Value = 20 } }, out _);
+        slide.X.SetKeyFrameAnimation(animation);
+        var source = new RectShape { Transform = { Value = slide } };
+        var target = new RectShape();
+        element.AddObject(source);
+        element.AddObject(target);
+        session.History.Commit("Seed a transform");
+        session.History.Clear();
+        ObjectTemplateSummary saved = Success(await Call<ObjectTemplateSummary>(server.Client, "save_object_template",
+            ("objectId", slide.Id.Value.ToString()), ("name", "Slide")));
+
+        Success(await Call<ApplyObjectTemplateResponse>(server.Client, "apply_object_template",
+            ("templateId", saved.TemplateId), ("objectId", target.Id.Value.ToString()),
+            ("propertyName", nameof(target.Transform))));
+
+        var applied = (TranslateTransform)target.Transform.Value!;
+        Assert.That(
+            applied.X.GetKeyFrameAnimation()!.KeyFrames.Select(keyFrame => keyFrame.KeyTime.Value.Flicks),
+            Is.EqualTo(new long[] { 987_654_321, 1_234_567_891 }));
     }
 
     [Test]

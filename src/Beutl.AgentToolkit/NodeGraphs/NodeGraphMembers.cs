@@ -177,7 +177,7 @@ internal static class NodeGraphMembers
             return;
         }
 
-        object? value = Convert(json, adapter.PropertyType, name, Example(member));
+        object? value = Convert(json, adapter.PropertyType, name, Example(member), frameRate);
         // A plain value is what the member holds from now on, so it replaces keyframes.
         if (adapter is IAnimatablePropertyAdapter { Animation: not null } animated)
         {
@@ -245,6 +245,8 @@ internal static class NodeGraphMembers
 
         try
         {
+            // A time shows as a TimeSpan string, as in a document, where a count of flicks would read back as seconds.
+            using IDisposable strings = MediaTimeJsonConverter.WriteTimeSpanStrings();
             return CoreSerializer.SerializeToJsonNode(value);
         }
         catch (Exception)
@@ -253,7 +255,7 @@ internal static class NodeGraphMembers
         }
     }
 
-    private static object? Convert(JsonNode? json, Type type, string name, string? example)
+    private static object? Convert(JsonNode? json, Type type, string name, string? example, Rational? frameRate)
     {
         string expected = example is null
             ? $"'{name}' takes {FormatType(type)}."
@@ -271,6 +273,10 @@ internal static class NodeGraphMembers
         object? value;
         try
         {
+            // The value is the agent's, so a time in it is seconds, as in apply_edit. It reads on the project's frame grid,
+            // as keyframes do, so that the TimeSpan string read_node_graph shows for a frame comes back to that frame.
+            using IDisposable? grid = frameRate is { } rate ? MediaTimeJsonConverter.ReadOnFrameGrid(rate) : null;
+            using IDisposable seconds = MediaTimeJsonConverter.ReadNumbersAsSeconds();
             value = EnumJsonValueNormalizer.Deserialize(json, type);
         }
         catch (Exception ex)
@@ -347,8 +353,9 @@ internal static class NodeGraphMembers
 
         try
         {
-            // Times read on the project's frame grid, as apply_edit reads them.
+            // Times read on the project's frame grid, as apply_edit reads them, and a time among the values is seconds.
             using IDisposable? grid = frameRate is { } rate ? MediaTimeJsonConverter.ReadOnFrameGrid(rate) : null;
+            using IDisposable seconds = MediaTimeJsonConverter.ReadNumbersAsSeconds();
             var animation = (IKeyFrameAnimation)CoreSerializer.DeserializeFromJsonObject(
                 expanded, typeof(KeyFrameAnimation<>).MakeGenericType(valueType));
             KeyFrameShorthand.SortKeyFramesByKeyTime(animation.KeyFrames);
