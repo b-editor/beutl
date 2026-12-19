@@ -40,6 +40,9 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     private readonly object _gate = new();
     private readonly Dictionary<string, Placement> _placements = new(PathComparer);
     private readonly Dictionary<Element, List<IDisposable>> _watched = new(ReferenceEqualityComparer.Instance);
+    // The file that each element of the scene is tied to, and how many are tied to each file, so that a file that has none left is let go.
+    private readonly Dictionary<Element, string> _tiedPaths = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<string, int> _tieCounts = new(PathComparer);
     private readonly Timer _flushTimer;
     private readonly Timer _reloadTimer;
     private readonly HashSet<string> _reloadPaths = new(PathComparer);
@@ -91,6 +94,27 @@ internal sealed partial class HtmlCompositionSync : IDisposable
             _keptChanges.Clear();
             return taken;
         }
+    }
+
+    /// <summary>
+    /// Makes what is done to the elements while the result is held not a change to write to the files: for what is put back from the
+    /// files of the scene itself, which are older than a composition that an agent has written to since. What was waiting to be written
+    /// is forgotten with it, as the elements it was about are replaced.
+    /// </summary>
+    public IDisposable PauseWriting()
+    {
+        ThrowIfDisposed();
+        lock (_gate)
+        {
+            foreach (Placement placement in _placements.Values)
+            {
+                placement.Dirty.Clear();
+                placement.DirtyVariables.Clear();
+            }
+        }
+
+        Interlocked.Increment(ref _suppressed);
+        return new Unsubscribe(() => Interlocked.Decrement(ref _suppressed));
     }
 
     /// <summary>The files whose compositions have elements in the scene.</summary>
@@ -181,6 +205,8 @@ internal sealed partial class HtmlCompositionSync : IDisposable
             }
 
             _watched.Clear();
+            _tiedPaths.Clear();
+            _tieCounts.Clear();
         }
     }
 

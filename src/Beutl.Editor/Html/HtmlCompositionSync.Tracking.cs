@@ -32,10 +32,16 @@ internal sealed partial class HtmlCompositionSync
 
     private void FollowChildren(NotifyCollectionChangedEventArgs e)
     {
+        var left = new HashSet<string>(PathComparer);
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
             foreach (Element element in _watched.Keys.ToArray())
             {
+                if (_tiedPaths.TryGetValue(element, out string? path))
+                {
+                    left.Add(path);
+                }
+
                 Untrack(element);
             }
 
@@ -44,6 +50,7 @@ internal sealed partial class HtmlCompositionSync
                 Track(element);
             }
 
+            RetireUnused(left);
             return;
         }
 
@@ -51,6 +58,11 @@ internal sealed partial class HtmlCompositionSync
         {
             foreach (Element element in e.OldItems.OfType<Element>())
             {
+                if (_tiedPaths.TryGetValue(element, out string? path))
+                {
+                    left.Add(path);
+                }
+
                 Untrack(element);
             }
         }
@@ -61,6 +73,30 @@ internal sealed partial class HtmlCompositionSync
             {
                 Track(element);
             }
+        }
+
+        RetireUnused(left);
+    }
+
+    // A composition that has no element left in the scene (they were deleted, or adding it was undone) is not followed any longer: its file
+    // is not watched, and a change of it does not add the composition to the scene again.
+    private void RetireUnused(HashSet<string> paths)
+    {
+        foreach (string path in paths)
+        {
+            if (_tieCounts.GetValueOrDefault(path) > 0)
+            {
+                continue;
+            }
+
+            Placement? retired;
+            lock (_gate)
+            {
+                _placements.Remove(path, out retired);
+                _reloadPaths.Remove(path);
+            }
+
+            retired?.Watcher?.Dispose();
         }
     }
 
@@ -93,6 +129,8 @@ internal sealed partial class HtmlCompositionSync
         }
 
         Placement placement = EnsurePlacement(path);
+        _tiedPaths[element] = path;
+        _tieCounts[path] = _tieCounts.GetValueOrDefault(path) + 1;
         void Timing(object? sender, EventArgs e) => Mark(element, DirtyKinds.Timing);
         void Layer(object? sender, EventArgs e) => Mark(element, DirtyKinds.Layer);
         void Media(object? sender, EventArgs e) => Mark(element, DirtyKinds.Media);
@@ -170,6 +208,19 @@ internal sealed partial class HtmlCompositionSync
 
     private void Untrack(Element element)
     {
+        if (_tiedPaths.Remove(element, out string? path))
+        {
+            int count = _tieCounts.GetValueOrDefault(path) - 1;
+            if (count > 0)
+            {
+                _tieCounts[path] = count;
+            }
+            else
+            {
+                _tieCounts.Remove(path);
+            }
+        }
+
         if (_watched.Remove(element, out List<IDisposable>? subscriptions))
         {
             foreach (IDisposable subscription in subscriptions)

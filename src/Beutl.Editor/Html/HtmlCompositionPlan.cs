@@ -27,6 +27,10 @@ internal enum HtmlElementRole
 /// <param name="KeepInPage">
 /// Whether an image that Beutl could draw is drawn by the page instead, because the page does to it what an image of Beutl's cannot.
 /// </param>
+/// <param name="LengthIsGuess">
+/// Whether the length is the default, because the clip says none and the length of its media could not be found out. An element that
+/// has a length of its own keeps it then.
+/// </param>
 internal sealed record HtmlPlannedElement(
     string ClipId,
     HtmlElementRole Role,
@@ -36,7 +40,8 @@ internal sealed record HtmlPlannedElement(
     int Layer,
     string Name,
     HtmlMediaLayout? Layout = null,
-    bool KeepInPage = false);
+    bool KeepInPage = false,
+    bool LengthIsGuess = false);
 
 /// <summary>The elements of a composition, as its file gives them.</summary>
 /// <param name="LayoutNotes">
@@ -93,10 +98,11 @@ internal static class HtmlCompositionPlanner
         var notes = new List<string>(composition.Notes);
         double compositionLength = composition.Length;
 
-        var timed = new List<(HtmlClipInfo Clip, double Start, double Length)>(composition.Clips.Count);
+        var timed = new List<(HtmlClipInfo Clip, double Start, double Length, bool Guessed)>(composition.Clips.Count);
         foreach (HtmlClipInfo clip in composition.Clips)
         {
             double length;
+            bool guessed = false;
             if (clip.Duration is { } duration && duration > 0)
             {
                 length = duration;
@@ -110,6 +116,7 @@ internal static class HtmlCompositionPlanner
             else if (clip.Duration is null)
             {
                 length = DefaultClipSeconds;
+                guessed = true;
                 notes.Add($"The length of '{clip.Id}' is not known; it lasts {DefaultClipSeconds} seconds.");
             }
             else
@@ -127,11 +134,11 @@ internal static class HtmlCompositionPlanner
                 notes.Add($"The data-track-index of '{clip.Id}' is {clip.TrackIndex}; a lane above {HtmlClipLayers.MaxLane} is the lane {HtmlClipLayers.MaxLane}.");
             }
 
-            timed.Add((clip, clip.Start, Math.Max(length, MinimumSeconds)));
+            timed.Add((clip, clip.Start, Math.Max(length, MinimumSeconds), guessed));
         }
 
         var layerInputs = new List<HtmlClipLayerInput>(timed.Count);
-        foreach ((HtmlClipInfo clip, double start, double length) in timed)
+        foreach ((HtmlClipInfo clip, double start, double length, _) in timed)
         {
             layerInputs.Add(new HtmlClipLayerInput(clip.Id, start, start + length, clip.ZIndex, clip.Order, clip.TrackIndex));
             if (clip.Kind == HtmlClipKind.Video && clip.HasAudio)
@@ -155,14 +162,16 @@ internal static class HtmlCompositionPlanner
                 HtmlClipLayers.BaseLayer,
                 System.IO.Path.GetFileNameWithoutExtension(path)),
         };
-        foreach ((HtmlClipInfo clip, double start, double length) in timed)
+        foreach ((HtmlClipInfo clip, double start, double length, bool guessed) in timed)
         {
             elements.Add(new HtmlPlannedElement(
-                clip.Id, HtmlElementRole.Clip, clip, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layers[clip.Id], clip.Id));
+                clip.Id, HtmlElementRole.Clip, clip, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layers[clip.Id], clip.Id,
+                LengthIsGuess: guessed));
             if (clip.Kind == HtmlClipKind.Video && clip.HasAudio)
             {
                 elements.Add(new HtmlPlannedElement(
-                    clip.Id, HtmlElementRole.Audio, clip, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layers[AudioKey(clip.Id)], clip.Id));
+                    clip.Id, HtmlElementRole.Audio, clip, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layers[AudioKey(clip.Id)], clip.Id,
+                    LengthIsGuess: guessed));
             }
         }
 

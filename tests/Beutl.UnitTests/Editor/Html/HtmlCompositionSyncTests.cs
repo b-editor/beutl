@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.Html;
+﻿using Beutl.Audio;
+using Beutl.Editor.Html;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Transformation;
@@ -642,6 +643,200 @@ public sealed class HtmlCompositionSyncTests
         sync.Flush();
 
         Assert.That(Text, Is.EqualTo(Composition));
+    }
+
+    // ---------------------------------------------------------------- media clips, and the sound that comes with a video
+
+    private const string MediaComposition = """
+        <!doctype html>
+        <html>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+          <video id="demo" src="a.mp4" data-start="0" data-duration="4" data-has-audio="true" data-media-start="1" data-volume="0.5" data-track-index="1"></video>
+          <img id="logo" src="a.png" data-start="1" data-duration="3" data-track-index="2">
+        </div>
+        </body>
+        </html>
+        """;
+
+    private string _media = null!;
+
+    private void WriteMediaFiles()
+    {
+        foreach (string name in new[] { "a.mp4", "b.mp4", "a.png", "b.png", "m.mp3" })
+        {
+            File.WriteAllBytes(Path.Combine(_folder, name), []);
+        }
+    }
+
+    private HtmlCompositionSync PlaceMedia()
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, MediaComposition);
+        return Place(file: _media);
+    }
+
+    [Test]
+    public void A_media_clip_whose_src_changes_in_the_file_has_its_element_take_the_new_file()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        File.WriteAllText(_media, MediaComposition.Replace("src=\"a.png\"", "src=\"b.png\"").Replace("src=\"a.mp4\"", "src=\"b.mp4\""));
+
+        HtmlCompositionChanges changes = sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("logo").Objects.OfType<SourceImage>().Single().Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.png")));
+            Assert.That(At("demo").Objects.OfType<SourceVideo>().Single().Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.mp4")));
+            Assert.That(At("demo (audio)").Objects.OfType<SourceSound>().Single().Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.mp4")), "the sound of the video goes with it");
+            Assert.That(changes.Updated, Is.SupersetOf(new[] { "logo", "demo" }));
+        }
+    }
+
+    [Test]
+    public void A_video_that_loses_its_data_volume_goes_back_to_full_gain()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        SourceSound sound = At("demo (audio)").Objects.OfType<SourceSound>().Single();
+        Assert.That(sound.Gain.Value, Is.EqualTo(50f).Within(0.01), "data-volume is 0.5");
+
+        File.WriteAllText(_media, MediaComposition.Replace(" data-volume=\"0.5\"", string.Empty));
+        sync.Reconcile(_media);
+
+        Assert.That(sound.Gain.Value, Is.EqualTo(100f).Within(0.01), "no data-volume is a volume of 1");
+    }
+
+    [Test]
+    public void The_gain_the_offset_and_the_speed_that_a_person_gives_to_the_sound_of_a_video_are_written_and_the_picture_follows()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        SourceSound sound = At("demo (audio)").Objects.OfType<SourceSound>().Single();
+        SourceVideo video = At("demo").Objects.OfType<SourceVideo>().Single();
+
+        sound.Gain.Value = 20;
+        sound.OffsetPosition.Value = MediaTime.FromSeconds(2);
+        sound.Speed.Value = 150;
+        sync.Flush();
+
+        string written = File.ReadAllText(_media);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(written, Does.Contain("data-media-start=\"2\"").And.Contain("data-volume=\"0.2\"").And.Contain("data-playback-rate=\"1.5\""));
+            Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "the picture is where the sound is");
+            Assert.That(video.Speed.Value, Is.EqualTo(150f).Within(0.01));
+            Assert.That(written, Does.Contain("<img id=\"logo\" src=\"a.png\" data-start=\"1\" data-duration=\"3\" data-track-index=\"2\">"), "nothing else of the file changed");
+        }
+    }
+
+    [Test]
+    public void The_offset_and_the_speed_that_a_person_gives_to_the_picture_of_a_video_are_given_to_its_sound_too()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        SourceSound sound = At("demo (audio)").Objects.OfType<SourceSound>().Single();
+        SourceVideo video = At("demo").Objects.OfType<SourceVideo>().Single();
+
+        video.OffsetPosition.Value = MediaTime.FromSeconds(2);
+        video.Speed.Value = 200;
+        sync.Flush();
+
+        string written = File.ReadAllText(_media);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(written, Does.Contain("data-media-start=\"2\"").And.Contain("data-playback-rate=\"2\""));
+            Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "the sound is where the picture is");
+            Assert.That(sound.Speed.Value, Is.EqualTo(200f).Within(0.01));
+            Assert.That(sound.Gain.Value, Is.EqualTo(50f).Within(0.01), "its gain is its own");
+        }
+    }
+
+    // ---------------------------------------------------------------- what is left of a composition when its elements are gone
+
+    [Test]
+    public void A_composition_that_has_no_element_left_in_the_scene_is_not_followed_and_its_file_does_not_add_it_again()
+    {
+        HtmlCompositionSync sync = Place();
+        foreach (Element element in _scene.Children.ToArray())
+        {
+            _scene.RemoveChild(element);
+        }
+
+        Assert.That(sync.Paths, Is.Empty, "nothing of the scene is tied to the file any longer");
+
+        // An agent edits the file afterwards.
+        File.WriteAllText(_file, Composition.Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scene.Children, Is.Empty, "a composition that was taken out of the scene stays out");
+            Assert.That(changes.IsEmpty, Is.True);
+            Assert.That(sync.Paths, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void A_composition_that_was_taken_out_of_the_scene_is_not_read_by_the_watcher_either()
+    {
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri!, autoAdjustDuration: true);
+        _sync = new HtmlCompositionSync(_scene, _host) { Watches = true, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromMilliseconds(100) };
+        _sync.Start();
+        _host.Run(() =>
+        {
+            foreach (Element element in _scene.Children.ToArray())
+            {
+                _scene.RemoveChild(element);
+            }
+        });
+
+        File.WriteAllText(_file, Composition.Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""));
+        // The watcher would have said so within a moment.
+        Thread.Sleep(1500);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Run(() => _scene.Children.Count), Is.Zero);
+            Assert.That(_sync.Paths, Is.Empty);
+        }
+    }
+
+    // ---------------------------------------------------------------- a length that nobody could tell
+
+    [Test]
+    public void The_length_of_a_clip_whose_file_says_none_and_whose_media_cannot_be_measured_is_not_put_back_to_the_default()
+    {
+        WriteMediaFiles();
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1280" data-height="720">
+              <video id="demo" src="a.mp4" data-start="0" data-has-audio="true" data-track-index="1"></video>
+              <audio id="music" src="m.mp3" data-start="2" data-track-index="2"></audio>
+            </div>
+            </body>
+            </html>
+            """;
+        _media = Path.Combine(_folder, "nolength.html");
+        File.WriteAllText(_media, Page);
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_media), _host.GetElementUri!, autoAdjustDuration: true);
+        // What a saved project holds: the lengths the clips were given when the media could be measured, or the person gave them.
+        At("demo").Length.Value = MediaTime.FromSeconds(12);
+        At("demo (audio)").Length.Value = MediaTime.FromSeconds(12);
+        At("music").Length.Value = MediaTime.FromSeconds(9);
+
+        // Opened where there is nothing to measure the media with, as in a session of files.
+        var sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromHours(1) };
+        sync.Start();
+        _sync = sync;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("demo").Length.Value, Is.EqualTo(MediaTime.FromSeconds(12)));
+            Assert.That(At("demo (audio)").Length.Value, Is.EqualTo(MediaTime.FromSeconds(12)));
+            Assert.That(At("music").Length.Value, Is.EqualTo(MediaTime.FromSeconds(9)));
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(Page), "nothing was written either");
+        }
     }
 
     private sealed class FakePages(Func<double, string, HtmlClipMeasure?> measure) : IHtmlPageProvider

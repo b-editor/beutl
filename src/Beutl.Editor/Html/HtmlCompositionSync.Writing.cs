@@ -113,7 +113,7 @@ internal sealed partial class HtmlCompositionSync
             => HtmlCompositionPlanner.ResolveLocalPath(Path.GetDirectoryName(placement.Path)!, src) is { } local ? GetMediaLength(local) : null;
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);
 
-        List<HtmlClipEdit> edits = BuildEdits(plan, tied, dirty);
+        List<HtmlClipEdit> edits = BuildEdits(plan, tied, dirty, out List<MediaFollow> follows);
         HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, mediaLength);
         string result = written.Text;
         var problems = new List<string>(written.Problems);
@@ -152,6 +152,9 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
+        // The picture and the sound of a video are two elements that take the offset and the speed that the file gives the clip.
+        ApplyMediaFollows(follows);
+
         lock (_gate)
         {
             foreach (string id in dirty.Keys)
@@ -179,11 +182,16 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
+    // What an element is to be given because another element of the same clip was changed.
+    private sealed record MediaFollow(Element Element, double MediaStart, double PlaybackRate);
+
     private List<HtmlClipEdit> BuildEdits(
         HtmlCompositionPlan plan,
         List<HtmlCompositionElements.TiedElement> tied,
-        Dictionary<string, DirtyKinds> dirty)
+        Dictionary<string, DirtyKinds> dirty,
+        out List<MediaFollow> follows)
     {
+        follows = [];
         HtmlComposition composition = plan.Composition;
         int? pageLayer = tied.FirstOrDefault(t => t.Content == HtmlElementContent.Page)?.Element.ZIndex.Value;
         Dictionary<string, HtmlCompositionElements.TiedElement> primaries = FindPrimaries(composition, tied);
@@ -219,24 +227,25 @@ internal sealed partial class HtmlCompositionSync
                 edits[id] = edit;
             }
 
-            if (kinds.HasFlag(DirtyKinds.Media) && composition.Clips.FirstOrDefault(c => c.Id == id) is { Kind: HtmlClipKind.Video or HtmlClipKind.Audio })
+            if (kinds.HasFlag(DirtyKinds.Media) && composition.Clips.FirstOrDefault(c => c.Id == id) is { Kind: HtmlClipKind.Video or HtmlClipKind.Audio } clip)
             {
                 HtmlClipEdit edit = Edit(id);
-                foreach (EngineObject obj in element.Objects)
+                if (clip.Kind == HtmlClipKind.Video)
                 {
-                    switch (obj)
+                    // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed.
+                    Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !ReferenceEquals(t.Element, element))?.Element;
+                    edit = EditVideoMedia(edit, clip, element, sound, follows);
+                }
+                else
+                {
+                    foreach (Sound sound in element.Objects.OfType<Sound>())
                     {
-                        case SourceVideo video:
-                            edit = edit with { MediaStart = video.OffsetPosition.Value.ToSeconds(), PlaybackRate = video.Speed.Value / 100d };
-                            break;
-                        case Sound sound:
-                            edit = edit with
-                            {
-                                MediaStart = sound.OffsetPosition.Value.ToSeconds(),
-                                PlaybackRate = sound.Speed.Value / 100d,
-                                Volume = sound.Gain.Value / 100d,
-                            };
-                            break;
+                        edit = edit with
+                        {
+                            MediaStart = sound.OffsetPosition.Value.ToSeconds(),
+                            PlaybackRate = sound.Speed.Value / 100d,
+                            Volume = sound.Gain.Value / 100d,
+                        };
                     }
                 }
 
@@ -246,6 +255,82 @@ internal sealed partial class HtmlCompositionSync
 
         AddLayerEdits(composition, primaries, pageLayer.Value, dirty, edits);
         return [.. edits.Values];
+    }
+
+    // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
+    // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
+    private static HtmlClipEdit EditVideoMedia(HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
+    {
+        SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
+        Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
+        double fileStart = clip.MediaStart ?? 0;
+        double fileRate = clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1;
+
+        double start = ChooseChanged(fileStart, video?.OffsetPosition.Value.ToSeconds(), sound?.OffsetPosition.Value.ToSeconds());
+        double rate = ChooseChanged(fileRate, video is null ? null : video.Speed.Value / 100d, sound is null ? null : sound.Speed.Value / 100d);
+        edit = edit with { MediaStart = start, PlaybackRate = rate };
+        if (sound is not null)
+        {
+            edit = edit with { Volume = sound.Gain.Value / 100d };
+        }
+
+        follows.Add(new MediaFollow(picture, start, rate));
+        if (soundElement is not null)
+        {
+            follows.Add(new MediaFollow(soundElement, start, rate));
+        }
+
+        return edit;
+
+        static double ChooseChanged(double file, double? fromPicture, double? fromSound)
+        {
+            if (fromPicture is { } p && Math.Abs(p - file) > Tolerance)
+            {
+                return p;
+            }
+
+            if (fromSound is { } s && Math.Abs(s - file) > Tolerance)
+            {
+                return s;
+            }
+
+            return file;
+        }
+    }
+
+    private void ApplyMediaFollows(List<MediaFollow> follows)
+    {
+        if (follows.Count == 0)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _suppressed);
+        using IDisposable unrecorded = HistoryReplay.Enter();
+        try
+        {
+            foreach (MediaFollow follow in follows)
+            {
+                foreach (EngineObject obj in follow.Element.Objects)
+                {
+                    switch (obj)
+                    {
+                        case SourceVideo video:
+                            SetIfDifferent(video.OffsetPosition, MediaTime.FromSeconds(follow.MediaStart));
+                            SetIfDifferent(video.Speed, (float)(follow.PlaybackRate * 100));
+                            break;
+                        case Sound sound:
+                            SetIfDifferent(sound.OffsetPosition, MediaTime.FromSeconds(follow.MediaStart));
+                            SetIfDifferent(sound.Speed, (float)(follow.PlaybackRate * 100));
+                            break;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _suppressed);
+        }
     }
 
     // The elements that stand for the clips: the one that draws the clip, or the sound of an audio clip.

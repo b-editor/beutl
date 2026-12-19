@@ -4,6 +4,7 @@ using Beutl.Audio;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media.Html;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
 
@@ -95,7 +96,19 @@ internal sealed partial class HtmlCompositionSync
 
     private HtmlCompositionChanges ReconcileCore(string path, bool force, string? historyName)
     {
-        Placement placement = EnsurePlacement(path);
+        // A composition that has no element in the scene is not followed, and what happens to its file does not bring it back.
+        Placement? existing;
+        lock (_gate)
+        {
+            _placements.TryGetValue(path, out existing);
+        }
+
+        if (existing is null)
+        {
+            return HtmlCompositionChanges.None(path);
+        }
+
+        Placement placement = existing;
         Rewatch(placement);
         if (!TryReadText(placement, out string text))
         {
@@ -398,7 +411,9 @@ internal sealed partial class HtmlCompositionSync
                 changed = true;
             }
 
-            if (!SameTime(element.Length.Value, item.Length))
+            // A length that nobody could tell (the clip says none, and its media cannot be measured here) is the default, and does not
+            // take the place of the length that the element has.
+            if (!item.LengthIsGuess && !SameTime(element.Length.Value, item.Length))
             {
                 element.Length.Value = item.Length;
                 changed = true;
@@ -427,27 +442,52 @@ internal sealed partial class HtmlCompositionSync
     private static bool UpdateMedia(Element element, HtmlPlannedElement item, HtmlClipInfo clip, HtmlCompositionPlan plan)
     {
         bool changed = false;
+        // The file that the clip names now, which an element that Beutl draws it with is given in place of the one it had. A source that
+        // is not a local file is one that only the page could draw, and the element keeps the file it had.
+        string? media = clip.Source is { } src
+            ? HtmlCompositionPlanner.ResolveLocalPath(Path.GetDirectoryName(plan.Path) ?? string.Empty, src)
+            : null;
         foreach (EngineObject obj in element.Objects)
         {
             switch (obj)
             {
+                case SourceImage image:
+                    changed |= SetSource(image.Source, media, file => ImageSource.Open(file));
+                    break;
                 case SourceVideo video when item.Role == HtmlElementRole.Clip:
+                    changed |= SetSource(video.Source, media, file => VideoSource.Open(file));
                     changed |= SetIfDifferent(video.OffsetPosition, MediaTime.FromSeconds(clip.MediaStart ?? 0));
                     changed |= SetIfDifferent(video.Speed, (float)((clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1) * 100));
                     break;
                 case Sound sound:
-                    changed |= SetIfDifferent(sound.OffsetPosition, MediaTime.FromSeconds(clip.MediaStart ?? 0));
-                    changed |= SetIfDifferent(sound.Speed, (float)((clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1) * 100));
-                    if (item.Clip!.Kind == HtmlClipKind.Audio || clip.Volume is not null)
+                    if (sound is SourceSound source)
                     {
-                        changed |= SetIfDifferent(sound.Gain, (float)((clip.Volume ?? 1) * 100));
+                        changed |= SetSource(source.Source, media, file => SoundSource.Open(file));
                     }
 
+                    changed |= SetIfDifferent(sound.OffsetPosition, MediaTime.FromSeconds(clip.MediaStart ?? 0));
+                    changed |= SetIfDifferent(sound.Speed, (float)((clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1) * 100));
+                    // No data-volume is a volume of 1, for the sound of a video as for an audio clip.
+                    changed |= SetIfDifferent(sound.Gain, (float)((clip.Volume ?? 1) * 100));
                     break;
             }
         }
 
         return changed;
+    }
+
+    // Gives the property the file that the clip names, when it is not the file the property has.
+    private static bool SetSource<T>(IProperty<T?> property, string? media, Func<string, T> open)
+        where T : MediaSource
+    {
+        if (media is null
+            || (property.Value is { HasUri: true } current && HtmlCompositionElements.SamePath(current.Uri.LocalPath, media)))
+        {
+            return false;
+        }
+
+        property.Value = open(media);
+        return true;
     }
 
     private static bool SetIfDifferent<T>(IProperty<T> property, T value)

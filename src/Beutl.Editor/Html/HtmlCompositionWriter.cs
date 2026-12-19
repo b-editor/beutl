@@ -227,7 +227,7 @@ internal static class HtmlCompositionWriter
                 valueEnd--;
             }
 
-            patches.Replace(style.ValueStart + valueStart, style.ValueStart + valueEnd, $"{z.ToString(CultureInfo.InvariantCulture)}{suffix}");
+            patches.ReplaceInValue(style, style.ValueStart + valueStart, style.ValueStart + valueEnd, $"{z.ToString(CultureInfo.InvariantCulture)}{suffix}");
             return;
         }
 
@@ -239,7 +239,7 @@ internal static class HtmlCompositionWriter
         }
 
         string addition = last == 0 ? declaration : raw[last - 1] == ';' ? $" {declaration};" : $"; {declaration}";
-        patches.Replace(style.ValueStart + last, style.ValueStart + last, EncodeForAttribute(addition, style.Quote));
+        patches.ReplaceInValue(style, style.ValueStart + last, style.ValueStart + last, addition);
     }
 
     private static Dictionary<string, HtmlElement> FindClipElements(HtmlDocument document, HtmlElement? root)
@@ -287,7 +287,7 @@ internal static class HtmlCompositionWriter
         {
             '"' => encoded.Replace("\"", "&quot;", StringComparison.Ordinal),
             '\'' => encoded.Replace("'", "&#39;", StringComparison.Ordinal),
-            // An unquoted value has no place for a space or a quote, which the values written here do not hold.
+            // A value without quotes is quoted by whoever writes it, when what it holds needs them (see PatchSet.ReplaceInValue).
             _ => encoded,
         };
     }
@@ -333,17 +333,18 @@ internal static class HtmlCompositionWriter
                 string json = JsonSerializer.Serialize(defaults[declaration.Id], s_readable);
                 if (declaration.DefaultStart >= 0)
                 {
-                    patches.Replace(
+                    patches.ReplaceInValue(
+                        attribute,
                         attribute.ValueStart + decoded.RawIndex(declaration.DefaultStart),
                         attribute.ValueStart + decoded.RawIndex(declaration.DefaultEnd),
-                        EncodeForAttribute(json, attribute.Quote));
+                        json);
                 }
                 else
                 {
                     // Before the brace that closes the declaration: a comma if it has members, and the member.
                     string member = (declaration.HasMembers ? ", " : string.Empty) + "\"default\": " + json;
                     int insertAt = attribute.ValueStart + decoded.RawIndex(declaration.ClosingBrace);
-                    patches.Replace(insertAt, insertAt, EncodeForAttribute(member, attribute.Quote));
+                    patches.ReplaceInValue(attribute, insertAt, insertAt, member);
                 }
             }
         }
@@ -529,7 +530,7 @@ internal static class HtmlCompositionWriter
         {
             if (attribute.HasValue)
             {
-                Replace(attribute.ValueStart, attribute.ValueEnd, EncodeForAttribute(value, attribute.Quote));
+                ReplaceInValue(attribute, attribute.ValueStart, attribute.ValueEnd, value);
             }
             else
             {
@@ -537,6 +538,33 @@ internal static class HtmlCompositionWriter
                 Replace(attribute.End, attribute.End, $"=\"{EncodeForAttribute(value, '"')}\"");
             }
         }
+
+        /// <summary>
+        /// Replaces a part of the value of an attribute with <paramref name="replacement"/>, which is text, and is written for the quote that
+        /// the attribute has. A value that has no quotes and is not one any longer (it holds a space, a quote or another character that
+        /// ends it) gets quotes around the whole of it.
+        /// </summary>
+        /// <param name="attribute">The attribute, which has a value.</param>
+        /// <param name="start">Where the part starts, in the text of the file.</param>
+        /// <param name="end">Where the part ends, in the text of the file.</param>
+        /// <param name="replacement">The text that takes its place.</param>
+        public void ReplaceInValue(HtmlAttribute attribute, int start, int end, string replacement)
+        {
+            if (attribute.Quote is '"' or '\'')
+            {
+                Replace(start, end, EncodeForAttribute(replacement, attribute.Quote));
+                return;
+            }
+
+            string raw = text.Substring(attribute.ValueStart, attribute.ValueEnd - attribute.ValueStart);
+            string merged = string.Concat(
+                raw.AsSpan(0, start - attribute.ValueStart), EncodeForAttribute(replacement, '"'), raw.AsSpan(end - attribute.ValueStart));
+            Replace(attribute.ValueStart, attribute.ValueEnd, NeedsQuotes(merged) ? "\"" + merged + "\"" : merged);
+        }
+
+        // What an attribute value may not hold when it has no quotes, and that it may not be empty.
+        private static bool NeedsQuotes(string value)
+            => value.Length == 0 || value.AsSpan().IndexOfAny(" \t\r\n\f\"'=<>`") >= 0;
 
         public string Apply()
         {

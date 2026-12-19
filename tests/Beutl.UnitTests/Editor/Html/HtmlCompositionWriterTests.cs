@@ -67,6 +67,53 @@ public sealed class HtmlCompositionWriterTests
         return result.Text;
     }
 
+    // An attribute written without quotes has no place for a space, which a start that follows a clip and a declaration after another have.
+    private const string Unquoted = """<div id="r" data-composition-id="c" data-start="0" data-duration="20"><div id="a" data-start=0 data-duration=3></div><div id="b" data-start=a data-duration=2 style=color:red></div><div id="c2" data-start=0 data-duration=2 style=z-index:2></div></div>""";
+
+    [Test]
+    public void A_start_that_follows_a_clip_is_quoted_when_the_attribute_had_no_quotes_and_the_value_needs_them()
+    {
+        string after = Apply(Unquoted, new HtmlClipEdit("b") { Start = 5 });
+
+        HtmlClipInfo b = HtmlCompositionReader.Read(after).Clips.Single(c => c.Id == "b");
+        using (Assert.EnterMultipleScope())
+        {
+            AssertOnlyChange(Unquoted, after, "data-start=a data-duration=2", "data-start=\"a + 2\" data-duration=2");
+            Assert.That(b.ReferenceId, Is.EqualTo("a"), "it still follows the clip");
+            Assert.That(b.ReferenceOffset, Is.EqualTo(2).Within(1e-9));
+            Assert.That(b.Start, Is.EqualTo(5).Within(1e-9));
+        }
+    }
+
+    [Test]
+    public void A_number_is_written_as_it_is_where_the_attribute_had_no_quotes()
+    {
+        string after = Apply(Unquoted, new HtmlClipEdit("a") { Start = 1.5, Duration = 4 });
+
+        AssertOnlyChange(Unquoted, after, "id=\"a\" data-start=0 data-duration=3>", "id=\"a\" data-start=1.5 data-duration=4>");
+    }
+
+    [Test]
+    public void A_declaration_that_is_added_to_a_style_without_quotes_goes_in_with_quotes_around_the_whole_value()
+    {
+        string after = Apply(Unquoted, new HtmlClipEdit("b") { ZIndex = 7 });
+
+        HtmlClipInfo b = HtmlCompositionReader.Read(after).Clips.Single(c => c.Id == "b");
+        using (Assert.EnterMultipleScope())
+        {
+            AssertOnlyChange(Unquoted, after, "style=color:red>", "style=\"color:red; z-index: 7\">");
+            Assert.That(b.ZIndex, Is.EqualTo(7));
+        }
+    }
+
+    [Test]
+    public void The_z_index_of_a_style_without_quotes_is_replaced_in_place()
+    {
+        string after = Apply(Unquoted, new HtmlClipEdit("c2") { ZIndex = 6 });
+
+        AssertOnlyChange(Unquoted, after, "style=z-index:2>", "style=z-index:6>");
+    }
+
     [Test]
     public void Moving_a_clip_changes_the_value_of_its_start_and_nothing_else()
     {
