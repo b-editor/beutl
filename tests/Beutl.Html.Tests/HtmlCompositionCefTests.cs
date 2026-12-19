@@ -65,6 +65,10 @@ public sealed class HtmlCompositionCefTests
         using Bitmap background = page.Render(1.5, null, string.Empty, CancellationToken.None);
         using Bitmap unknown = page.Render(1.5, null, "nothing-here", CancellationToken.None);
         using Bitmap againWhole = page.Render(1.5, null, clipId: null, CancellationToken.None);
+        SaveIfRequested(whole, "page-whole");
+        SaveIfRequested(a, "page-clip-a");
+        SaveIfRequested(b, "page-clip-b");
+        SaveIfRequested(background, "page-without-clips");
 
         using (Assert.EnterMultipleScope())
         {
@@ -168,9 +172,14 @@ public sealed class HtmlCompositionCefTests
                 AssertColor(late, 200, 175, 0, 0, 255);
             }
 
+            SaveIfRequested(start, "scene-0.5s");
+            SaveIfRequested(together, "scene-1.5s");
+            SaveIfRequested(late, "scene-2.5s");
+
             // What is in front is what the timeline says: a above b now, and the picture follows.
             Named("a").ZIndex.Value = 6;
             using Bitmap swapped = RenderAt(renderer, 1.5);
+            SaveIfRequested(swapped, "scene-1.5s-a-above-b");
             using (Assert.EnterMultipleScope())
             {
                 AssertColor(swapped, 75, 75, 255, 0, 0);
@@ -202,6 +211,16 @@ public sealed class HtmlCompositionCefTests
         renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(seconds)));
         using Bitmap frame = renderer.Snapshot();
         return frame.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+    }
+
+    // The frames, as pictures, when a folder is named for them.
+    private static void SaveIfRequested(Bitmap bitmap, string name)
+    {
+        if (Environment.GetEnvironmentVariable("BEUTL_CAPTURE_DIR") is { Length: > 0 } directory)
+        {
+            Directory.CreateDirectory(directory);
+            bitmap.Save(Path.Combine(directory, name + ".png"), EncodedImageFormat.Png);
+        }
     }
 
     private static Color Pixel(Bitmap bitmap, int x, int y)
