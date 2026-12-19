@@ -155,10 +155,12 @@ internal static class HtmlCompositionElements
         needsTie = false;
         HtmlClipInfo? clip = item.Clip;
         string? media = clip?.Source is { } src ? HtmlCompositionPlanner.ResolveLocalPath(folder, src) : null;
-        if (clip is { Kind: HtmlClipKind.Image } && media is not null)
+        if (clip is { Kind: HtmlClipKind.Image } && media is not null && !item.KeepInPage)
         {
             needsTie = true;
-            return new SourceImage { Source = { Value = ImageSource.Open(media) } };
+            var image = new SourceImage { Source = { Value = ImageSource.Open(media) } };
+            item.Layout?.ApplyTo(image);
+            return image;
         }
 
         if (clip is { Kind: HtmlClipKind.Video } && media is not null && item.Role == HtmlElementRole.Clip)
@@ -175,6 +177,7 @@ internal static class HtmlCompositionElements
                 video.Speed.Value = (float)(rate * 100);
             }
 
+            item.Layout?.ApplyTo(video);
             return video;
         }
 
@@ -237,9 +240,21 @@ internal static class HtmlCompositionImporter
     /// <param name="path">The HTML file of the composition.</param>
     /// <param name="mediaLength">Gives the length in seconds of a media file by its path; null when it cannot tell.</param>
     public static HtmlCompositionImport Prepare(string path, Func<string, double?>? mediaLength = null)
+        => Prepare(path, new HtmlCompositionServices(mediaLength));
+
+    /// <summary>
+    /// Reads the file and makes the elements it asks for, with the images and the videos laid out as the page lays them out when the
+    /// services can open the page in a browser.
+    /// </summary>
+    /// <param name="path">The HTML file of the composition.</param>
+    /// <param name="services">What the editor can tell about the files and the browser.</param>
+    /// <param name="cancellationToken">Cancels the wait for the browser.</param>
+    public static HtmlCompositionImport Prepare(string path, HtmlCompositionServices services, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(services);
         string full = HtmlCompositionElements.Normalize(path);
-        HtmlCompositionPlan plan = HtmlCompositionPlanner.PlanFile(full, mediaLength);
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.PlanFile(full, services.MediaLength);
+        plan = HtmlMediaLayouts.Apply(plan, services, cancellationToken);
         var elements = new List<Element>(plan.Elements.Count);
         var videos = new Dictionary<string, Element>(StringComparer.Ordinal);
         var groups = new List<ImmutableHashSet<Guid>>();

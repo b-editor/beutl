@@ -443,6 +443,9 @@
   <data name="AddHtmlComposition" xml:space="preserve">
     <value>Ajouter une composition HTML...</value>
   </data>
+  <data name="HtmlCompositionLayoutNotesFormat" xml:space="preserve">
+    <value>Certaines images et vidéos de cette composition ne sont pas dessinées comme la page les dessine : {0}</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Calque d'effet</value>
   </data>

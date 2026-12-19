@@ -392,6 +392,9 @@
   <data name="AddHtmlComposition" xml:space="preserve">
     <value>HTML 컴포지션 추가...</value>
   </data>
+  <data name="HtmlCompositionLayoutNotesFormat" xml:space="preserve">
+    <value>이 컴포지션의 이미지와 동영상 중 일부는 페이지가 그리는 방식과 다르게 그려집니다: {0}</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>조정 레이어</value>
   </data>

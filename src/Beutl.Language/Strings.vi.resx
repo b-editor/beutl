@@ -443,6 +443,9 @@
   <data name="AddHtmlComposition" xml:space="preserve">
     <value>Thêm bố cục HTML...</value>
   </data>
+  <data name="HtmlCompositionLayoutNotesFormat" xml:space="preserve">
+    <value>Một số hình ảnh và video của bố cục này không được vẽ giống như cách trang vẽ chúng: {0}</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Lớp điều chỉnh</value>
   </data>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: 400px; height: 200px; }
+  img { position: absolute; }
+  #pic { left: 60px; top: 30px; width: 100px; opacity: 0.5; }
+  #turned { left: 250px; top: 90px; width: 80px; height: 40px; transform: rotate(20deg) scale(1.25); }
+  #filtered { left: 10px; top: 150px; width: 40px; height: 20px; filter: blur(2px); }
+  #fade { left: 150px; top: 150px; width: 40px; height: 20px; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="400" data-height="200">
+  <img id="pic" src="red.png" data-start="0" data-duration="3" data-track-index="1">
+  <img id="turned" src="blue.png" data-start="0" data-duration="3" data-track-index="2">
+  <img id="filtered" src="red.png" data-start="0" data-duration="3" data-track-index="3">
+  <img id="fade" src="blue.png" data-start="0" data-duration="3" data-track-index="4">
+</div>
+<script>
+  // A page that fades one of its images while it plays, as pages that animate their clips do.
+  window.__hf = {
+    duration: 3,
+    seek: function (t) {
+      document.getElementById('fade').style.opacity = String(Math.min(1, Math.max(0.1, t / 3)));
+    }
+  };
+</script>
+</body>
+</html>

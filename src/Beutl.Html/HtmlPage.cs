@@ -261,6 +261,44 @@ public sealed class HtmlPage : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Asks the browser where it lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without
+    /// drawing the page.
+    /// </summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">The values of the variables, as for <see cref="RenderAsync(double, string?, CancellationToken)"/>.</param>
+    /// <param name="clipIds">The <c>id</c> of each element to measure.</param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public async Task<HtmlMeasureClipsResponse> MeasureClipsAsync(
+        double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        if (!IsUsable)
+        {
+            throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
+        }
+
+        await _renderGate.WaitAsync(ct);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            return await Request<HtmlMeasureClipsRequest, HtmlMeasureClipsResponse>(
+                _process,
+                _connection,
+                MessageType.MeasureHtmlClips,
+                MessageType.MeasureHtmlClipsResult,
+                new HtmlMeasureClipsRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipIds = [.. clipIds] },
+                _frameTimeout + TimeSpan.FromSeconds(10),
+                ct);
+        }
+        finally
+        {
+            _renderGate.Release();
+        }
+    }
+
     private static unsafe void CopyOut(SharedMemoryBuffer buffer, byte[] destination, int length)
     {
         byte* source = buffer.AcquirePointer();

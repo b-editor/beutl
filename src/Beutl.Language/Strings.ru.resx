@@ -443,6 +443,9 @@
   <data name="AddHtmlComposition" xml:space="preserve">
     <value>Добавить HTML-композицию...</value>
   </data>
+  <data name="HtmlCompositionLayoutNotesFormat" xml:space="preserve">
+    <value>Некоторые изображения и видео этой композиции рисуются не так, как их рисует страница: {0}</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Корректирующий слой</value>
   </data>

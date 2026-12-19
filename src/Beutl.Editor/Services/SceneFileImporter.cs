@@ -187,10 +187,17 @@ internal sealed class SceneFileImporter(
         };
     }
 
-    private static bool HasClips(string file)
+    internal static bool HasClips(string file)
     {
         try
         {
+            // A page larger than a composition can be is one element, and reading it whole to find out what it has would cost more
+            // than the page.
+            if (new FileInfo(file).Length > HtmlCompositionPlanner.MaxFileBytes)
+            {
+                return false;
+            }
+
             return HtmlCompositionReader.Read(File.ReadAllText(file)).Clips.Count > 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

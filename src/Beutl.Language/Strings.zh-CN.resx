@@ -392,6 +392,9 @@
   <data name="AddHtmlComposition" xml:space="preserve">
     <value>添加 HTML 合成...</value>
   </data>
+  <data name="HtmlCompositionLayoutNotesFormat" xml:space="preserve">
+    <value>此合成中的部分图像和视频未按页面的绘制方式绘制：{0}</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>调整图层</value>
   </data>
