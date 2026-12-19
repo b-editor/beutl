@@ -104,18 +104,6 @@ internal sealed class HtmlElement
             ? attribute.HasValue ? WebUtility.HtmlDecode(Document.Text.Substring(attribute.ValueStart, attribute.ValueEnd - attribute.ValueStart)) : string.Empty
             : null;
 
-    public IEnumerable<HtmlElement> Descendants()
-    {
-        foreach (HtmlElement child in Children)
-        {
-            yield return child;
-            foreach (HtmlElement descendant in child.Descendants())
-            {
-                yield return descendant;
-            }
-        }
-    }
-
     /// <summary>The text between the start tag and the end tag.</summary>
     public string InnerText
         => EndTagStart >= StartTagEnd ? Document.Text.Substring(StartTagEnd, EndTagStart - StartTagEnd) : string.Empty;
@@ -141,6 +129,9 @@ internal sealed class HtmlDocument
     {
         "script", "style", "textarea", "title", "xmp", "noembed", "noframes", "iframe", "noscript",
     };
+
+    // The deepest nesting that is followed.
+    private const int MaxOpenElements = 1024;
 
     private readonly List<HtmlElement> _elements = [];
 
@@ -366,7 +357,13 @@ internal sealed class HtmlDocument
             return element.End;
         }
 
-        open.Add(element);
+        // Past a depth that no page has, an element is not left open: an end tag looks through what is open for its own, and a file of
+        // a hundred thousand tags that never close would make that a hundred thousand times as long for each of them.
+        if (open.Count < MaxOpenElements)
+        {
+            open.Add(element);
+        }
+
         return p;
     }
 

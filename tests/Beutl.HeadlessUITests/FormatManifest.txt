@@ -911,7 +911,7 @@ Beutl.Utilities
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
 [Beutl.Engine]Beutl.Graphics:HtmlClip
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Height, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin, Variables, Width
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, ClipId, Expressions, FilterEffect, Height, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin, Variables, Width
 [Beutl.Engine]Beutl.Graphics:HtmlColorVariable
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Value

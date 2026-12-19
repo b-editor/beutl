@@ -226,13 +226,142 @@ public sealed class HtmlCompositionImporterTests
         }
     }
 
+    [Test]
+    public void A_link_that_leads_out_of_the_folder_is_not_a_source_of_media()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("Creating a link needs a privilege on Windows.");
+        }
+
+        string outside = Directory.CreateTempSubdirectory("html-import-outside-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(outside, "secret.png"), "x");
+            File.CreateSymbolicLink(Path.Combine(_folder, "file-link.png"), Path.Combine(outside, "secret.png"));
+            Directory.CreateSymbolicLink(Path.Combine(_folder, "folder-link"), outside);
+            File.WriteAllText(Path.Combine(_folder, "inside.png"), "x");
+            File.CreateSymbolicLink(Path.Combine(_folder, "inside-link.png"), Path.Combine(_folder, "inside.png"));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(HtmlCompositionPlanner.ResolveLocalPath(_folder, "file-link.png"), Is.Null);
+                Assert.That(HtmlCompositionPlanner.ResolveLocalPath(_folder, "folder-link/secret.png"), Is.Null);
+                Assert.That(HtmlCompositionPlanner.ResolveLocalPath(_folder, "inside-link.png"), Is.Not.Null, "a link that stays inside is fine");
+            }
+        }
+        finally
+        {
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Test]
+    public void A_clip_whose_media_is_outside_the_folder_stays_in_the_page()
+    {
+        File.WriteAllText(_file, """
+            <div id="r" data-composition-id="c" data-start="0" data-duration="4">
+              <video id="v" src="../elsewhere/a.mp4" data-start="0" data-duration="2"></video>
+              <img id="i" src="//server/share/a.png" data-start="0" data-duration="2">
+            </div>
+            """);
+
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(import.Elements.SelectMany(e => e.Objects).OfType<SourceVideo>(), Is.Empty);
+            Assert.That(import.Elements.SelectMany(e => e.Objects).OfType<SourceImage>(), Is.Empty);
+            var page = (HtmlClip)import.Elements.Single(e => e.Name.Value == "v").Objects.Single();
+            Assert.That(page.ClipId.Value, Is.EqualTo("v"), "the page draws the clip, as it does any clip it has to draw itself");
+            Assert.That(page.IsEnabled.Value, Is.True);
+        }
+    }
+
+    [Test]
+    public void A_file_of_clips_that_follow_each_other_without_end_is_read_without_running_out_of_stack()
+    {
+        var html = new System.Text.StringBuilder("<div id=\"r\" data-composition-id=\"c\" data-start=\"0\">");
+        const int count = HtmlCompositionReader.MaxClips;
+        // Each clip follows the one that comes after it in the file, so the first has to wait for all the others.
+        for (int i = 0; i < count; i++)
+        {
+            html.Append($"<div id=\"c{i}\" data-start=\"{(i == count - 1 ? "0" : $"c{i + 1}")}\" data-duration=\"0.5\"></div>");
+        }
+
+        html.Append("</div>");
+        HtmlComposition composition = HtmlCompositionReader.Read(html.ToString());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(composition.Clips, Has.Count.EqualTo(count));
+            Assert.That(composition.Clips[0].Start, Is.EqualTo((count - 1) * 0.5).Within(1e-6));
+            Assert.That(composition.Clips.All(c => c.IsStartResolved), Is.True);
+        }
+    }
+
+    [Test]
+    public void A_file_with_more_clips_than_a_timeline_can_hold_reads_the_first_ones_and_says_so()
+    {
+        var html = new System.Text.StringBuilder("<div id=\"r\" data-composition-id=\"c\" data-start=\"0\">");
+        for (int i = 0; i < HtmlCompositionReader.MaxClips + 50; i++)
+        {
+            html.Append($"<div id=\"c{i}\" data-start=\"0\" data-duration=\"1\"></div>");
+        }
+
+        HtmlComposition composition = HtmlCompositionReader.Read(html.ToString());
+
+        Assert.That(composition.Clips, Has.Count.EqualTo(HtmlCompositionReader.MaxClips));
+        Assert.That(composition.Notes, Is.Not.Empty);
+    }
+
+    [Test]
+    public void A_selector_of_many_descendants_over_a_deep_page_is_matched_in_a_moment()
+    {
+        // Sixteen parts: the last matches, the ones between can each be satisfied by any of nine hundred ancestors, and the first
+        // never is. Tried every way, that is more than any machine does.
+        var html = new System.Text.StringBuilder("<style>");
+        html.Append("section.never ").Append(string.Join(' ', Enumerable.Repeat("div", 14))).Append(" span { z-index: 9 }</style>");
+        html.Append("<div id=\"r\" data-composition-id=\"c\" data-start=\"0\">");
+        for (int i = 0; i < 900; i++)
+        {
+            html.Append("<div>");
+        }
+
+        html.Append("<span id=\"s\" data-start=\"0\" data-duration=\"1\"></span>");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        HtmlComposition composition = HtmlCompositionReader.Read(html.ToString());
+
+        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
+        Assert.That(composition.Clips.Select(c => c.ZIndex), Is.All.Null);
+    }
+
+    [Test]
+    public void A_file_that_is_far_larger_than_any_composition_is_refused_before_it_is_read()
+    {
+        using (FileStream stream = File.Create(_file))
+        {
+            stream.SetLength(HtmlCompositionPlanner.MaxFileBytes + 1);
+        }
+
+        Assert.That(() => HtmlCompositionPlanner.PlanFile(_file), Throws.TypeOf<IOException>());
+    }
+
     [TestCase("assets/a.png", true)]
     [TestCase("./assets/a.png?v=2#x", true)]
     [TestCase("assets/a%20b.png", true)]
+    [TestCase("assets/../a.png", true)]
     [TestCase("https://example.com/a.png", false)]
     [TestCase("data:image/png;base64,AAAA", false)]
     [TestCase("", false)]
-    public void Only_a_local_file_is_a_source_of_media(string src, bool local)
+    [TestCase("../outside.png", false)]
+    [TestCase("assets/../../outside.png", false)]
+    [TestCase("/etc/hosts", false)]
+    [TestCase("file:///etc/hosts", false)]
+    [TestCase("file://server/share/a.mp4", false)]
+    [TestCase("//server/share/a.mp4", false)]
+    [TestCase("\\\\server\\share\\a.mp4", false)]
+    public void Only_a_local_file_below_the_folder_is_a_source_of_media(string src, bool local)
     {
         string? path = HtmlCompositionPlanner.ResolveLocalPath(_folder, src);
 

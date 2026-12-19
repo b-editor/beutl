@@ -44,6 +44,9 @@ internal static class HtmlCompositionPlanner
     // The shortest an element can be: a clip that is zero seconds long still has a place on the timeline.
     private const double MinimumSeconds = 1d / 30;
 
+    /// <summary>The largest composition file that is read; a page of a video is text of a few kilobytes.</summary>
+    public const long MaxFileBytes = 32L * 1024 * 1024;
+
     /// <summary>Reads the file at <paramref name="path"/> and plans its elements.</summary>
     /// <param name="path">The absolute path of the composition's HTML file.</param>
     /// <param name="mediaLength">
@@ -51,7 +54,15 @@ internal static class HtmlCompositionPlanner
     /// </param>
     /// <exception cref="IOException">The file could not be read.</exception>
     public static HtmlCompositionPlan PlanFile(string path, Func<string, double?>? mediaLength = null)
-        => Plan(path, File.ReadAllText(path), mediaLength);
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        if (new FileInfo(path).Length > MaxFileBytes)
+        {
+            throw new IOException($"The HTML file is larger than {MaxFileBytes / (1024 * 1024)} MiB, which a composition is not.");
+        }
+
+        return Plan(path, File.ReadAllText(path), mediaLength);
+    }
 
     public static HtmlCompositionPlan Plan(string path, string html, Func<string, double?>? mediaLength = null)
     {
@@ -140,7 +151,14 @@ internal static class HtmlCompositionPlanner
     /// <summary>The key that the layering gives the sound of a video.</summary>
     internal static string AudioKey(string clipId) => clipId + "#audio";
 
-    /// <summary>The file that a <c>src</c> of a composition names, or null for one that is not a local file.</summary>
+    /// <summary>
+    /// The file that a <c>src</c> of a composition names, or null for one that is not a local file inside the composition's folder.
+    /// </summary>
+    /// <remarks>
+    /// A composition is a file that anyone can write, and Beutl opens what it names without asking, so a source that leaves the
+    /// folder of the composition (a path above it, an absolute path, a network share or a link that leads out) is not read: the clip
+    /// stays in the page, which reaches only its own folder as well.
+    /// </remarks>
     public static string? ResolveLocalPath(string folder, string src)
     {
         if (string.IsNullOrWhiteSpace(src))
@@ -158,7 +176,8 @@ internal static class HtmlCompositionPlanner
 
         if (Uri.TryCreate(text, UriKind.Absolute, out Uri? uri))
         {
-            if (!uri.IsFile)
+            // A file URI with a host is a share on another machine, which Windows signs in to when it is opened.
+            if (!uri.IsFile || uri.IsUnc || !string.IsNullOrEmpty(uri.Host))
             {
                 return null;
             }
@@ -170,7 +189,54 @@ internal static class HtmlCompositionPlanner
             text = Uri.UnescapeDataString(text);
         }
 
-        string full = System.IO.Path.GetFullPath(System.IO.Path.Combine(folder, text.Replace('/', System.IO.Path.DirectorySeparatorChar)));
-        return full;
+        // Two slashes or backslashes at the start name a network share.
+        if (text.StartsWith("\\\\", StringComparison.Ordinal) || text.StartsWith("//", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        string root = System.IO.Path.GetFullPath(folder);
+        string full = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, text.Replace('/', System.IO.Path.DirectorySeparatorChar)));
+        return IsInside(root, full) && !LeavesThroughLink(root, full) ? full : null;
+    }
+
+    private static bool IsInside(string root, string full)
+    {
+        string prefix = root.EndsWith(System.IO.Path.DirectorySeparatorChar) ? root : root + System.IO.Path.DirectorySeparatorChar;
+        return full.StartsWith(prefix, OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    // Whether the file, or a folder on the way to it, is a link that ends outside the root.
+    private static bool LeavesThroughLink(string root, string full)
+    {
+        try
+        {
+            string realRoot = new DirectoryInfo(root).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? root;
+            FileSystemInfo current = new FileInfo(full);
+            for (int depth = 0; depth < 64 && current is not null; depth++)
+            {
+                if (current.FullName.Length <= root.Length)
+                {
+                    break;
+                }
+
+                if (current.LinkTarget is not null
+                    && current.ResolveLinkTarget(returnFinalTarget: true) is { } target
+                    && !IsInside(realRoot, target.FullName)
+                    && !IsInside(root, target.FullName))
+                {
+                    return true;
+                }
+
+                current = current is FileInfo file ? file.Directory! : ((DirectoryInfo)current).Parent!;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A path that cannot be looked at is not one to open.
+            return true;
+        }
+
+        return false;
     }
 }

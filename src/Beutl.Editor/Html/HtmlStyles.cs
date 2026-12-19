@@ -11,6 +11,9 @@ namespace Beutl.Editor.Html;
 /// </summary>
 internal sealed class HtmlStyles
 {
+    // More rules than this are not read; a page that has them is not drawn by their z-index, so the document order decides.
+    private const int MaxRules = 4096;
+
     private readonly List<Rule> _rules = [];
 
     public HtmlStyles(HtmlDocument document)
@@ -182,17 +185,17 @@ internal sealed class HtmlStyles
         var rules = new List<Rule>();
         string text = StripComments(css);
         int i = 0;
-        while (i < text.Length)
+        while (i < text.Length && rules.Count < MaxRules)
         {
             int open = text.IndexOf('{', i);
-            int semicolon = text.IndexOf(';', i);
             if (open < 0)
             {
                 break;
             }
 
             string prelude = text[i..open].Trim();
-            if (semicolon >= 0 && semicolon < open && prelude.StartsWith('@'))
+            int semicolon = prelude.StartsWith('@') ? text.IndexOf(';', i, open - i) : -1;
+            if (semicolon >= 0)
             {
                 // An at-rule without a block, such as @import.
                 i = semicolon + 1;
@@ -366,6 +369,9 @@ internal sealed class HtmlStyles
     /// <summary>A selector of compounds (type, id, class, attribute) joined by descendant and child combinators.</summary>
     private sealed class Selector
     {
+        // A selector of more parts than this is not one a page is written with.
+        private const int MaxSelectorParts = 16;
+
         private readonly List<(Compound Compound, char Combinator)> _parts;
 
         private Selector(List<(Compound, char)> parts, Specificity specificity)
@@ -403,7 +409,8 @@ internal sealed class HtmlStyles
                     break;
                 }
 
-                if (!Compound.TryParse(text, ref i, out Compound? compound, ref ids, ref classes, ref types) || compound is null)
+                if (parts.Count >= MaxSelectorParts
+                    || !Compound.TryParse(text, ref i, out Compound? compound, ref ids, ref classes, ref types) || compound is null)
                 {
                     return false;
                 }
@@ -421,30 +428,38 @@ internal sealed class HtmlStyles
             return true;
         }
 
-        public bool Matches(HtmlElement element) => MatchFrom(_parts.Count - 1, element);
+        public bool Matches(HtmlElement element) => MatchFrom(_parts.Count - 1, element, []);
 
-        private bool MatchFrom(int index, HtmlElement element)
+        // A part that failed at an element fails there again however it is reached, so each pair is looked at once: a selector of
+        // descendants over a deep tree is the number of parts times the depth, and not the depth to the power of the parts.
+        private bool MatchFrom(int index, HtmlElement element, HashSet<(int, HtmlElement)> failed)
         {
-            (Compound compound, char combinator) = _parts[index];
-            if (!compound.Matches(element))
+            if (failed.Contains((index, element)))
             {
                 return false;
             }
 
-            if (index == 0)
+            (Compound compound, char combinator) = _parts[index];
+            bool matched = compound.Matches(element) && (index == 0 || MatchAncestors(index, combinator, element, failed));
+            if (!matched)
             {
-                return true;
+                failed.Add((index, element));
             }
 
-            // The combinator in front of a part joins it to the part before it.
+            return matched;
+        }
+
+        // The combinator in front of a part joins it to the part before it.
+        private bool MatchAncestors(int index, char combinator, HtmlElement element, HashSet<(int, HtmlElement)> failed)
+        {
             if (combinator == '>')
             {
-                return element.Parent is { } parent && MatchFrom(index - 1, parent);
+                return element.Parent is { } parent && MatchFrom(index - 1, parent, failed);
             }
 
             for (HtmlElement? ancestor = element.Parent; ancestor != null; ancestor = ancestor.Parent)
             {
-                if (MatchFrom(index - 1, ancestor))
+                if (MatchFrom(index - 1, ancestor, failed))
                 {
                     return true;
                 }

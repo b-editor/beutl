@@ -79,6 +79,9 @@ internal sealed record HtmlComposition(
 /// </remarks>
 internal static partial class HtmlCompositionReader
 {
+    /// <summary>The most clips of one composition that are read: a timeline of more is not one a person edits.</summary>
+    public const int MaxClips = 2000;
+
     // What HyperFrames gives a still picture that does not say how long it stays.
     public const double DefaultImageSeconds = 3;
 
@@ -115,6 +118,12 @@ internal static partial class HtmlCompositionReader
             {
                 notes.Add($"The id '{id}' is on more than one timed element; the first is the clip, the others stay in the page.");
                 continue;
+            }
+
+            if (drafts.Count >= MaxClips)
+            {
+                notes.Add($"Only the first {MaxClips} clips are read.");
+                break;
             }
 
             drafts.Add(ReadDraft(element, id, drafts.Count, styles, mediaLength));
@@ -302,56 +311,70 @@ internal static partial class HtmlCompositionReader
         var starts = new Dictionary<string, double?>(StringComparer.Ordinal);
         var visiting = new HashSet<string>(StringComparer.Ordinal);
 
-        double? StartOf(string id)
+        // A clip that follows another is worked out after the one it follows. That is done with a stack of its own and not by
+        // calling back: a file can chain every clip to the one before it, as long as it likes.
+        var stack = new Stack<string>();
+        foreach (Draft root in drafts)
         {
-            if (starts.TryGetValue(id, out double? known))
+            if (starts.ContainsKey(root.Id))
             {
-                return known;
+                continue;
             }
 
-            if (!visiting.Add(id))
+            stack.Push(root.Id);
+            visiting.Add(root.Id);
+            while (stack.Count > 0)
             {
-                notes.Add($"The start of '{id}' follows itself through data-start.");
-                return null;
+                string id = stack.Peek();
+                Draft draft = byId[id];
+                if (!draft.HasStart)
+                {
+                    notes.Add($"The data-start of '{id}' is not a number or a reference to a clip.");
+                    Finish(id, null);
+                }
+                else if (draft.ReferenceId is null)
+                {
+                    Finish(id, Math.Max(0, draft.Value));
+                }
+                else if (!byId.TryGetValue(draft.ReferenceId, out Draft? reference))
+                {
+                    notes.Add($"The data-start of '{id}' follows '{draft.ReferenceId}', which is not a clip of this composition.");
+                    Finish(id, null);
+                }
+                else if (reference.Duration is not { } referenceDuration)
+                {
+                    notes.Add($"The data-start of '{id}' follows '{draft.ReferenceId}', which has no known length.");
+                    Finish(id, null);
+                }
+                else if (starts.TryGetValue(reference.Id, out double? referenceStart))
+                {
+                    Finish(id, referenceStart is { } known ? Math.Max(0, known + referenceDuration + draft.Value) : null);
+                }
+                else if (visiting.Contains(reference.Id))
+                {
+                    notes.Add($"The start of '{id}' follows itself through data-start.");
+                    Finish(id, null);
+                }
+                else
+                {
+                    // The clip it follows first; this one is looked at again after it.
+                    visiting.Add(reference.Id);
+                    stack.Push(reference.Id);
+                }
             }
+        }
 
-            Draft draft = byId[id];
-            double? result;
-            if (!draft.HasStart)
-            {
-                notes.Add($"The data-start of '{id}' is not a number or a reference to a clip.");
-                result = null;
-            }
-            else if (draft.ReferenceId is null)
-            {
-                result = Math.Max(0, draft.Value);
-            }
-            else if (!byId.TryGetValue(draft.ReferenceId, out Draft? reference))
-            {
-                notes.Add($"The data-start of '{id}' follows '{draft.ReferenceId}', which is not a clip of this composition.");
-                result = null;
-            }
-            else if (reference.Duration is not { } referenceDuration)
-            {
-                notes.Add($"The data-start of '{id}' follows '{draft.ReferenceId}', which has no known length.");
-                result = null;
-            }
-            else
-            {
-                result = StartOf(draft.ReferenceId) is { } referenceStart
-                    ? Math.Max(0, referenceStart + referenceDuration + draft.Value)
-                    : null;
-            }
-
+        void Finish(string id, double? start)
+        {
+            starts[id] = start;
             visiting.Remove(id);
-            starts[id] = result;
-            return result;
+            stack.Pop();
         }
 
         var clips = new List<HtmlClipInfo>(drafts.Count);
         foreach (Draft draft in drafts)
         {
-            double? start = StartOf(draft.Id);
+            double? start = starts[draft.Id];
             clips.Add(new HtmlClipInfo(
                 draft.Id, draft.Kind, draft.Order, draft.StartText, draft.ReferenceId, draft.ReferenceId is null ? 0 : draft.Value,
                 start ?? 0, start is not null, draft.Duration, draft.DurationDeclared, draft.TrackIndex, draft.ZIndex, draft.Source,
