@@ -107,7 +107,7 @@ For `split_on_silence`, pass either `elementIds` or `layers` (timeline ZIndex va
 | Edit clip transitions, keyframes, and easing | `get_schema`, `read_document`, `apply_edit` | Covers serialized transition and animation settings. |
 | Edit a shader or node graph | `validate_shader`, `get_node_graph_guide`, `list_node_types`, `read_node_graph`, `edit_node_graph` | Covers shader validation, graph inspection, and graph operations. Add the graph's owning object or effect with `apply_edit`. |
 | Generate a composition from a built-in recipe | `list_compositions`, `get_composition`, `plan_composition`, `render_composition_patch`, `apply_composition` | Covers the MCP composition catalog and preview workflow. |
-| Authoring workflow and conventions | `get_started` | Summarizes the API workflow, links to installed agent skills, and lists the installed extensions that offer tools with what each can make. |
+| Authoring workflow and conventions | `get_started` | Describes what HTML clips, Beutl elements and the tools of installed extensions are each good at, lists the Elements of the open project (in live MCP, pass `sceneId`) with how to edit them in place, summarizes the API workflow, links to installed agent skills, and lists the installed extensions that offer tools with what each can make. An empty project starts with the HTML clip workflow and one that holds Elements starts with how to edit them; nothing is left out of either answer. |
 
 `list_fonts` returns the registered families with their weights and styles. `projectFontsDirectory` is the project's
 `resources/fonts` folder, which need not exist yet. A `.ttf`, `.otf`, or `.ttc` file put there is registered in time for

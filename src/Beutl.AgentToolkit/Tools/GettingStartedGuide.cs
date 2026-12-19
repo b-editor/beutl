@@ -1,0 +1,188 @@
+﻿using System.Globalization;
+using System.Text;
+using System.Text.Json.Serialization;
+using Beutl.AgentToolkit.Sessions;
+using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.Graphics.Shapes;
+using Beutl.ProjectSystem;
+
+namespace Beutl.AgentToolkit.Tools;
+
+/// <summary>What get_started says about the project that is open: the scene, and the Elements it holds, one line each.</summary>
+/// <param name="Scene">The scene's name.</param>
+/// <param name="Size">The frame size, such as 1920x1080.</param>
+/// <param name="Duration">The scene's length as a TimeSpan string.</param>
+/// <param name="ElementCount">How many Elements the scene holds, listed or not.</param>
+/// <param name="Elements">
+/// Up to <see cref="GettingStartedGuide.MaxElements"/> Elements by start time, each as one line: name, the seconds it covers, its
+/// row, what it holds and its Id.
+/// </param>
+/// <param name="OmittedElements">How many Elements the list leaves out.</param>
+/// <param name="SceneInputs">The names of the scene's inputs, the values that its properties can be linked to.</param>
+public sealed record ProjectOverview(
+    string Scene,
+    string Size,
+    string Duration,
+    int ElementCount,
+    IReadOnlyList<string> Elements,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    int OmittedElements = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? SceneInputs = null);
+
+// What get_started says about the ways of making visuals in Beutl, and the summary of the project that is open. The texts
+// describe what each way is good at and how it works; none of them orders the ways or forbids one. QueryTools puts them
+// together in the order that suits the project: for an empty one the HTML clip workflow comes first, and for one that
+// holds Elements the summary of them and how to edit them come first.
+internal static class GettingStartedGuide
+{
+    // The longest list of Elements get_started carries, so that a project of hundreds of Elements still answers in a size
+    // that a client shows. read_document_summary and search_elements list the rest.
+    internal const int MaxElements = 40;
+    private const int MaxSceneInputs = 12;
+    private const int MaxObjectsShown = 3;
+
+    public const string Options =
+        "Everything you place on the timeline is part of the Beutl project, whatever made it. You can write new visuals as HTML clips (HTML, CSS and JavaScript, seeked through the HyperFrames window.__hf.seek(t) contract), build them from Beutl elements, or use what the installed extensions offer, and mix them freely. HTML gives you the whole web platform for bespoke graphics; Beutl and its extensions bring ready-made features such as synthesized voices, lip-synced characters, 3D and audio effects. Elements already in the project can be edited where they are.";
+
+    // How an HTML clip works, for an agent that has never met one.
+    public static IReadOnlyList<string> HtmlClips { get; } =
+    [
+        "An HTML clip draws a page that you write in HTML, CSS and JavaScript. Add it as you add any media: an Element whose object is an HtmlClip with Source set to the page's absolute path, through apply_edit (get_schema(type: \"HtmlClip\") lists its properties, and get_examples(name: \"insert-html-clip\") shows the shape). The Element's Length is the clip's length.",
+        "The page follows the HyperFrames contract: window.__hf = { duration, seek(t) }. For each frame Beutl calls seek(t), with t in seconds from the start of the Element, waits for what the call leaves pending (a returned promise, fonts, images, media that are seeking) and draws what the page then shows. What the page leaves empty is transparent, so an HTML clip composes with the other Elements like any picture. The page runs in Chromium (CEF) without network access and can read only files below its own folder, so keep its scripts, fonts and images beside it.",
+        "To make values editable, declare them in data-composition-variables and read them with window.__hyperframes.getVariables(). Each is an entry of HtmlClip.Variables (HtmlTextVariable, HtmlNumberVariable, HtmlColorVariable or HtmlBooleanVariable, named as the page declares it) that you add with apply_edit, and that people edit in the property panel or link to a scene input.",
+        "A file with several timed clips, written as HyperFrames compositions are (top-level elements with an id, data-start, data-duration and data-track-index), can have one Element per clip. Add one Element whose HtmlClip has the file as Source and an empty ClipId (the page without its clips), call save_project, then call reload_from_disk: every clip gets an Element of its own, at the start and length the file gives, and a clip you add to the file later gets one at the next reload (reload_from_disk also reads the scene's saved files, so save first). HtmlClip.ClipId names the clip an Element draws, at the scene's time. Beutl writes a move, a trim or a layer change of such an Element to the clip's data-start, data-duration and data-track-index, and a variable's value to its default; the editor does all of this when a person adds the file to the timeline.",
+        "render_still, render_storyboard and export_video draw HTML clips with the rest of the scene. A page that fails (a script error, a missing file, no window.__hf) leaves its clip empty, and the reason comes back among the render's warnings. The first render that needs Chromium downloads it, which takes a moment and is said once."
+    ];
+
+    // Editing what a project already holds.
+    public static IReadOnlyList<string> ExistingElements { get; } =
+    [
+        "Elements already in the project can be edited where they are. apply_edit takes an Id-based merge patch: name an Element by its Id and give only the properties to change, such as {\"Elements\": [{\"Id\": \"<element id>\", \"Start\": 3.5}]} to start it at 3.5 seconds; unmentioned siblings stay as they are. The wording, color and timing of a title are properties of its Element and of the objects in it (get_schema(type: ...) names them, and search_elements(text: ...) finds a TextBlock by its words). A value that a scene input drives is changed at the input. An HtmlClip Element's timing is written to its HTML file as you edit it; the page's own text, colors and layout are in the HTML (or in the clip's Variables, where the page declares them), which you can edit like any file."
+    ];
+
+    public const string ExtensionsPresent =
+        "Installed extensions offer ready-made features as tools, such as synthesizing a voice or posing a lip-synced character: the extensions field of this answer lists each one with a line on what it can make and its tool names. A tool that makes media writes a standard file (WAV, WebVTT, PNG, WebM) and returns its path; apply_edit places the file in the scene, and an HTML clip's page can read it from beside the page, such as WebVTT cue timings for captions.";
+
+    public const string NoProject =
+        "This call has no project to summarize. With one open (in live MCP, with sceneId), this answer also lists the Elements it holds under project.";
+
+    // The scene of the session, summarized; null when no scene is open or it cannot be read, which get_started leaves out
+    // rather than fails on.
+    public static ProjectOverview? Describe(IEditingSession? session)
+    {
+        if (session is null)
+            return null;
+
+        try
+        {
+            return session.ReadOnSession(() => session.Root is Scene scene ? Describe(scene) : null);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    private static ProjectOverview Describe(Scene scene)
+    {
+        Element[] ordered = scene.Children
+            .OrderBy(element => element.Start.Value.ToSeconds())
+            .ThenBy(element => element.ZIndex.Value)
+            .ToArray();
+        string[] inputs = scene.Inputs
+            .Select(input => input.Name.Value)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Take(MaxSceneInputs)
+            .Select(name => Clip(name, 40))
+            .ToArray();
+        return new ProjectOverview(
+            Clip(scene.Name.Value, 60),
+            $"{scene.FrameSize.Value.Width}x{scene.FrameSize.Value.Height}",
+            scene.Duration.Value.ToTimeSpan().ToString("c", CultureInfo.InvariantCulture),
+            ordered.Length,
+            ordered.Take(MaxElements).Select(DescribeElement).ToArray(),
+            Math.Max(0, ordered.Length - MaxElements),
+            inputs.Length == 0 ? null : inputs);
+    }
+
+    private static string DescribeElement(Element element)
+    {
+        string name = string.IsNullOrWhiteSpace(element.Name.Value) ? "(no name)" : Clip(element.Name.Value, 40);
+        string span = $"{Seconds(element.Start.Value.ToSeconds())}-{Seconds(element.Range.End.ToSeconds())} s";
+        return $"{name} | {span} | row {element.ZIndex.Value} | {DescribeObjects(element)} | Id {element.Id.Value}";
+    }
+
+    private static string DescribeObjects(Element element)
+    {
+        var parts = new List<string>();
+        foreach (EngineObject obj in element.Objects)
+        {
+            if (parts.Count == MaxObjectsShown)
+            {
+                parts.Add("...");
+                break;
+            }
+
+            parts.Add(DescribeObject(obj));
+        }
+
+        return parts.Count == 0 ? "(empty)" : string.Join(", ", parts);
+    }
+
+    private static string DescribeObject(EngineObject obj)
+    {
+        switch (obj)
+        {
+            case TextBlock block when block.Text.Value is { Length: > 0 } text:
+                return $"TextBlock \"{Clip(text, 30)}\"";
+            case HtmlClip clip:
+                string file = clip.Source.Value is { HasUri: true } source && source.Uri.IsFile
+                    ? Path.GetFileName(source.Uri.LocalPath)
+                    : string.Empty;
+                string clipId = clip.ClipId.Value switch
+                {
+                    null => string.Empty,
+                    { Length: 0 } => " (the page without its clips)",
+                    { } id => "#" + id
+                };
+                return $"HtmlClip {file}{clipId}".TrimEnd();
+            default:
+                return obj.GetType().Name;
+        }
+    }
+
+    private static string Seconds(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    // One line of at most length characters: line breaks and runs of spaces become one space.
+    private static string Clip(string? text, int length)
+    {
+        if (string.IsNullOrEmpty(text))
+            return string.Empty;
+
+        var builder = new StringBuilder(Math.Min(text.Length, length + 3));
+        bool space = false;
+        foreach (char c in text)
+        {
+            if (char.IsWhiteSpace(c) || char.IsControl(c))
+            {
+                space = builder.Length > 0;
+                continue;
+            }
+
+            if (space)
+            {
+                builder.Append(' ');
+                space = false;
+            }
+
+            if (builder.Length >= length)
+                return builder.Append("...").ToString();
+
+            builder.Append(c);
+        }
+
+        return builder.ToString();
+    }
+}
