@@ -1,0 +1,190 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Beutl.Configuration;
+using Beutl.Controls.Styling.Themes;
+using Beutl.Editor.Components.FileBrowserTab.ViewModels;
+using Beutl.Editor.Components.FileBrowserTab.Views;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.MissingMediaTab.ViewModels;
+using Beutl.Editor.Components.MissingMediaTab.Views;
+using Beutl.Extensibility;
+using Beutl.Graphics;
+using Beutl.Language;
+using Beutl.Media.Source;
+using Beutl.Pages.SettingsPages;
+using Beutl.ProjectSystem;
+using Beutl.Serialization;
+using Beutl.Services;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Beutl.ViewModels.SettingsPages;
+using Beutl.Views;
+using FluentAvalonia.UI.Controls;
+using Moq;
+using SkiaSharp;
+using Point = Avalonia.Point;
+
+namespace Beutl.HeadlessUITests;
+
+// Produces PNG captures of the shared media folder UI for manual design review; not a regression test.
+[TestFixture, NonParallelizable]
+[Explicit("Produces PNG captures for manual design review; not a regression test.")]
+public sealed class SharedMediaFolderCaptureTests
+{
+    [AvaloniaTest]
+    public async Task Capture_shared_media_folder_ui()
+    {
+        ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
+        CaptureSettingsSection();
+        await CaptureFileBrowserMenuAsync();
+        await CaptureFolderNoticeAndMissingMediaTabAsync();
+    }
+
+    private static void CaptureSettingsSection()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-capture-settings-").FullName;
+        try
+        {
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            string archive = Path.Combine(work, "archive");
+            var configuration = new GlobalConfiguration();
+            configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+            configuration.EditorConfig.SharedMediaFolders["archive"] = archive;
+            using var viewModel = new EditorSettingsPageViewModel(configuration);
+            var page = new EditorSettingsPage { DataContext = viewModel };
+            var window = new Window { Content = page, Width = 900, Height = 820 };
+            try
+            {
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                ScrollViewer scroll = page.GetVisualDescendants().OfType<ScrollViewer>().First();
+                scroll.ScrollToEnd();
+                HeadlessTestHelpers.Render(5);
+                ThemeCaptureTests.Capture(window, "shared-media-folders-settings.png");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task CaptureFileBrowserMenuAsync()
+    {
+        await TestReset.ResetShellAsync();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-capture-browser-").FullName;
+        var config = new EditorConfig();
+        using var host = new SharedMediaFolderService(config);
+        try
+        {
+            string folder = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            File.WriteAllText(Path.Combine(folder, "clip.txt"), "clip");
+            Mock<IEditorContext> context = TestShell.CreateEditorContextMock();
+            context.Setup(service => service.GetService(typeof(ISharedMediaFolderHost))).Returns(host);
+            using var viewModel = new FileBrowserTabViewModel(context.Object);
+            var view = new FileBrowserTabView { DataContext = viewModel };
+            var window = new Window { Content = view, Width = 520, Height = 420 };
+            try
+            {
+                viewModel.ViewMode.Value = FileBrowserViewMode.List;
+                viewModel.RootPath.Value = work;
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                FileSystemItemViewModel item = viewModel.Items.Single(entry => entry.FullPath == folder);
+                Border border = view.GetVisualDescendants().OfType<Border>()
+                    .Single(entry => entry.Classes.Contains("file-item") && ReferenceEquals(entry.DataContext, item));
+                Point point = border.TranslatePoint(new Point(8, border.Bounds.Height / 2), window)!.Value;
+                window.MouseMove(point);
+                window.MouseDown(point, MouseButton.Right);
+                window.MouseUp(point, MouseButton.Right);
+                HeadlessTestHelpers.Render(5);
+                Assert.That(((FAMenuFlyout)border.ContextFlyout!).IsOpen, Is.True);
+                ThemeCaptureTests.Capture(window, "shared-media-folder-file-browser-menu.png");
+                border.ContextFlyout!.Hide();
+            }
+            finally
+            {
+                window.Close();
+                viewModel.Dispose();
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task CaptureFolderNoticeAndMissingMediaTabAsync()
+    {
+        await TestReset.ResetShellAsync();
+        string workspace = Directory.CreateDirectory(Path.Combine(
+            BeutlHomeIsolation.CurrentHome!, "shared-capture-" + Guid.NewGuid().ToString("N"))).FullName;
+        string footage = Directory.CreateDirectory(Path.Combine(workspace, "footage")).FullName;
+        string media = Path.Combine(footage, "logo.png");
+        using (var image = new SKBitmap(8, 8))
+        {
+            image.Erase(SKColors.Coral);
+            using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using FileStream stream = File.Create(media);
+            data.SaveTo(stream);
+        }
+
+        string moved = Path.Combine(workspace, "moved-footage");
+        GlobalConfiguration configuration = TestShell.Configuration;
+        configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Width = 1280, Height = 760 };
+        Window? missingWindow = null;
+        try
+        {
+            var (_, _, editor) = await TestShell.OpenNewSceneAsync("SharedCapture", reset: false);
+            Assert.That((await TestShell.AddElementAsync(editor,
+                () => new SourceImage { Source = { Value = ImageSource.Open(media) } },
+                MediaTime.Zero, MediaTime.FromSeconds(1))).IsSuccess, Is.True);
+            Assert.That(await editor.SaveAsync(), Is.True);
+            await TestShell.WaitForAutoSavesAsync(editor);
+            await editor.WaitForMediaFingerprintsAsync();
+            Directory.Move(footage, moved);
+            window.Show();
+            window.Content = view;
+            TestShell.Editor.Window = window;
+            HeadlessTestHelpers.Render(5);
+            editor.NotifyMissingMedia();
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return view.NotificationPanel.Children.OfType<FAInfoBar>()
+                    .Any(bar => bar.Title == Strings.SharedMediaFolder && bar.Opacity > 0.99);
+            }, message: "The shared media folder notice did not show.");
+            await Task.Delay(300);
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(window, "shared-media-folder-notice.png");
+
+            using var missing = new MissingMediaViewModel(editor);
+            var missingView = new MissingMediaView { DataContext = missing };
+            missingWindow = new Window { Content = missingView, Width = 360, Height = 560 };
+            missingWindow.Show();
+            HeadlessTestHelpers.Render(5);
+            ThemeCaptureTests.Capture(missingWindow, "shared-media-folder-missing-media-tab.png");
+        }
+        finally
+        {
+            missingWindow?.Close();
+            if (TestShell.Editor.Window == window) TestShell.Editor.Window = null;
+            window.Close();
+            configuration.EditorConfig.SharedMediaFolders.Remove("footage");
+            await TestReset.ResetShellAsync();
+            if (Directory.Exists(workspace)) Directory.Delete(workspace, recursive: true);
+        }
+    }
+}
