@@ -1,0 +1,126 @@
+﻿using SkiaSharp;
+
+namespace Beutl.Media.Html;
+
+/// <summary>The kind of handle that names a texture of the GPU which another process drew a frame into.</summary>
+public enum HtmlSharedTextureKind
+{
+    /// <summary>The id of an <c>IOSurface</c> (macOS), which a process of the same user opens with <c>IOSurfaceLookup</c>.</summary>
+    IOSurface = 1,
+}
+
+/// <summary>
+/// Names a frame that a browser left in a texture of the GPU, for the renderer to sample where it is.
+/// </summary>
+/// <param name="Kind">What <paramref name="Handle"/> is.</param>
+/// <param name="Handle">The handle of the texture, valid in this process.</param>
+/// <param name="Width">The width of the frame in pixels.</param>
+/// <param name="Height">The height of the frame in pixels.</param>
+/// <param name="RowBytes">The distance between two rows of the texture in bytes, where the texture has rows.</param>
+public readonly record struct HtmlSharedTexture(HtmlSharedTextureKind Kind, ulong Handle, int Width, int Height, int RowBytes);
+
+/// <summary>
+/// A frame of an HTML page: pixels in memory, or a texture of the GPU that the browser drew into and shared with this process.
+/// </summary>
+/// <remarks>
+/// Both are premultiplied BGRA in sRGB, with what the page left empty transparent. A frame is shared by the clips that draw it and
+/// never written again; whatever holds it releases it when it is done.
+/// </remarks>
+public sealed class HtmlFrame : IDisposable
+{
+    private readonly HtmlTexture? _texture;
+    private Bitmap? _bitmap;
+    private int _disposed;
+
+    private HtmlFrame(Bitmap? bitmap, HtmlTexture? texture)
+    {
+        _bitmap = bitmap;
+        _texture = texture;
+    }
+
+    /// <summary>The frame of pixels in memory; the frame owns <paramref name="bitmap"/> from now on.</summary>
+    public static HtmlFrame FromBitmap(Bitmap bitmap)
+    {
+        ArgumentNullException.ThrowIfNull(bitmap);
+        return new HtmlFrame(bitmap, null);
+    }
+
+    /// <summary>
+    /// Opens the texture that a browser process shared, for drawing it as it is. The frame keeps its own reference to the texture, so
+    /// the process that made it may let go of it once this has returned.
+    /// </summary>
+    /// <returns>The frame, or null when this process cannot open that texture: the caller asks for pixels instead.</returns>
+    public static HtmlFrame? FromSharedTexture(in HtmlSharedTexture texture)
+    {
+        HtmlTexture? opened = HtmlTexture.TryOpen(texture);
+        return opened is null ? null : new HtmlFrame(null, opened);
+    }
+
+    /// <summary>The pixels of a frame that is in memory, or null for a texture of the GPU.</summary>
+    public Bitmap? Bitmap => _bitmap;
+
+    /// <summary>Whether the frame is a texture of the GPU, which the renderer samples without reading it into memory.</summary>
+    public bool IsTexture => _texture is not null;
+
+    public int PixelWidth => _texture?.Width ?? _bitmap?.Width ?? 0;
+
+    public int PixelHeight => _texture?.Height ?? _bitmap?.Height ?? 0;
+
+    /// <summary>Whether the frame has been released, and with it the pixels or the texture it held.</summary>
+    public bool IsDisposed => Volatile.Read(ref _disposed) != 0;
+
+    /// <summary>The memory the frame takes, which the frame cache counts it by.</summary>
+    public long ByteCount => _texture?.ByteCount ?? _bitmap?.ByteCount ?? 0;
+
+    internal HtmlTexture? Texture => _texture;
+
+    /// <summary>Marks the pixels as final, so that nothing writes a frame that several clips share.</summary>
+    internal void SetImmutable() => _bitmap?.SKBitmap.SetImmutable();
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        _texture?.Dispose();
+        Bitmap? bitmap = Interlocked.Exchange(ref _bitmap, null);
+        bitmap?.Dispose();
+    }
+}
+
+/// <summary>A texture of the GPU that was drawn by another process, and how to draw it on a canvas.</summary>
+internal abstract class HtmlTexture : IDisposable
+{
+    public abstract int Width { get; }
+
+    public abstract int Height { get; }
+
+    public abstract long ByteCount { get; }
+
+    /// <summary>
+    /// Gives an image of the frame that <paramref name="context"/> samples on the GPU, or, for a canvas that draws on the CPU, one over
+    /// the frame's memory. The image is good until <paramref name="cleanup"/> is disposed, which the caller does after the draw call.
+    /// </summary>
+    /// <param name="context">The Skia context of the canvas, or null for a canvas that is not on the GPU.</param>
+    /// <param name="cleanup">Releases what the image stands on.</param>
+    public abstract SKImage? CreateImage(GRRecordingContext? context, out IDisposable? cleanup);
+
+    public abstract void Dispose();
+
+    public static HtmlTexture? TryOpen(in HtmlSharedTexture texture)
+    {
+        if (texture.Width <= 0 || texture.Height <= 0)
+        {
+            return null;
+        }
+
+        return texture.Kind switch
+        {
+            HtmlSharedTextureKind.IOSurface when OperatingSystem.IsMacOS()
+                => global::Beutl.Graphics.Backend.Metal.MetalIOSurfaceTexture.TryOpenSurface(texture),
+            _ => null,
+        };
+    }
+}

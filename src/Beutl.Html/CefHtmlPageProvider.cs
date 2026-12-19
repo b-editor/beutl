@@ -11,6 +11,12 @@ namespace Beutl.Html;
 /// </summary>
 public sealed class CefHtmlPageProvider : IHtmlPageProvider
 {
+    /// <summary>
+    /// The environment variable that turns the textures of the GPU off (<c>0</c>) for a process: every frame is then read into
+    /// memory, as on a system that has no textures to give.
+    /// </summary>
+    public const string SharedTexturesVariable = "BEUTL_HTML_SHARED_TEXTURE";
+
     private readonly HtmlWorkerClient _client;
     private readonly ICefInstallPolicy? _installPolicy;
 
@@ -24,6 +30,12 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
 
     /// <summary>What happens when CEF is not installed, or null when nothing is done about it.</summary>
     public ICefInstallPolicy? InstallPolicy => _installPolicy;
+
+    /// <summary>
+    /// Whether the pages are opened to hand their frames over as textures of the GPU where the system can. A page that cannot, or
+    /// whose texture fails, gives its pixels as it always did. Off with <see cref="SharedTexturesVariable"/> set to <c>0</c>.
+    /// </summary>
+    public bool UseSharedTextures { get; init; } = Environment.GetEnvironmentVariable(SharedTexturesVariable) != "0";
 
     public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
     {
@@ -41,6 +53,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             Height = request.Height,
             DeviceScaleFactor = request.DeviceScaleFactor,
             VariablesJson = request.VariablesJson,
+            SharedTextures = UseSharedTextures,
         };
 
         bool asked = false;
@@ -51,7 +64,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 // The worker is asked from a pool thread, so a context the caller runs in cannot be waited on.
                 HtmlPage page = Task.Run(() => _client.OpenPageAsync(options, cancellationToken), cancellationToken)
                     .GetAwaiter().GetResult();
-                return new CefHtmlPage(page);
+                return new CefHtmlPage(page, texturesWanted: UseSharedTextures);
             }
             catch (HtmlRuntimeMissingException ex)
             {
@@ -87,9 +100,13 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         private readonly HtmlPage _page;
         private readonly HashSet<string> _reported = [];
 
-        public CefHtmlPage(HtmlPage page)
+        // Whether the next frame is asked for as a texture. A texture that this process could not open turns it off for the page.
+        private bool _textures;
+
+        public CefHtmlPage(HtmlPage page, bool texturesWanted)
         {
             _page = page;
+            _textures = texturesWanted && page.SharedTextureKind is not null;
             Report(page.Warnings);
         }
 
@@ -97,34 +114,67 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
 
         public double? Duration => _page.Duration;
 
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
+        {
+            if (_textures)
+            {
+                HtmlPageFrame textured = RenderPage(seconds, variablesJson, requirePixels: false, cancellationToken);
+                using (textured)
+                {
+                    Report(textured.Warnings);
+                    if (textured.SharedTexture is not { } texture)
+                    {
+                        // The worker could not make a texture of this frame, and wrote the pixels.
+                        return HtmlFrame.FromBitmap(ToBitmap(textured));
+                    }
+
+                    if (HtmlFrame.FromSharedTexture(texture) is { } opened)
+                    {
+                        return opened;
+                    }
+                }
+
+                // This process cannot open the texture, so the page is asked for pixels, from now on as well.
+                _textures = false;
+                s_logger.LogWarning("The renderer could not open a texture of an HTML page; the page's frames are read into memory instead");
+            }
+
+            return HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken));
+        }
+
         public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
         {
-            HtmlPageFrame frame;
+            using HtmlPageFrame frame = RenderPage(seconds, variablesJson, requirePixels: true, cancellationToken);
+            Report(frame.Warnings);
+            return ToBitmap(frame);
+        }
+
+        private HtmlPageFrame RenderPage(double seconds, string? variablesJson, bool requirePixels, CancellationToken cancellationToken)
+        {
             try
             {
-                frame = Task.Run(() => _page.RenderAsync(seconds, variablesJson, cancellationToken), cancellationToken)
+                return Task.Run(() => _page.RenderAsync(seconds, variablesJson, requirePixels, cancellationToken), cancellationToken)
                     .GetAwaiter().GetResult();
             }
             catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
             {
                 throw new HtmlPageException(ex.Message, HtmlPageFailure.Failed, ex);
             }
+        }
 
-            using (frame)
+        private static Bitmap ToBitmap(HtmlPageFrame frame)
+        {
+            var bitmap = new Bitmap(
+                frame.PixelWidth, frame.PixelHeight, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            try
             {
-                Report(frame.Warnings);
-                var bitmap = new Bitmap(
-                    frame.PixelWidth, frame.PixelHeight, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
-                try
-                {
-                    CopyPixels(frame, bitmap);
-                    return bitmap;
-                }
-                catch
-                {
-                    bitmap.Dispose();
-                    throw;
-                }
+                CopyPixels(frame, bitmap);
+                return bitmap;
+            }
+            catch
+            {
+                bitmap.Dispose();
+                throw;
             }
         }
 
