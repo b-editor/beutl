@@ -46,6 +46,8 @@ public sealed class ProfileSharedMediaFoldersTests
     [TestCase("[1, 2]")]
     [TestCase("{\"Editor\": 5}")]
     [TestCase("{\"Editor\": {\"SharedMediaFolders\": [\"footage\"]}}")]
+    [TestCase("{\"Editor\": {}, \"Editor\": {}}")]
+    [TestCase("{\"Editor\": {\"SharedMediaFolders\": {\"footage\": \"/a\", \"footage\": \"/b\"}}}")]
     public void A_missing_or_unexpected_settings_file_gives_no_folders(string? contents)
     {
         if (contents is not null) File.WriteAllText(Path.Combine(_profile, "settings.json"), contents);

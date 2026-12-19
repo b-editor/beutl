@@ -18,27 +18,31 @@ internal static class ProfileSharedMediaFolders
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentException.ThrowIfNullOrWhiteSpace(profileDirectory);
         string file = Path.Combine(profileDirectory, SettingsFileName);
-        JsonObject? folders;
+        var found = new List<(string Name, string Path)>();
         try
         {
             if (!File.Exists(file)) return;
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            folders = JsonNode.Parse(stream)?["Editor"]?["SharedMediaFolders"] as JsonObject;
+            if (JsonNode.Parse(stream)?["Editor"]?["SharedMediaFolders"] is not JsonObject folders) return;
+            // The same entries EditorConfig keeps when the editor reads the file.
+            foreach ((string name, JsonNode? value) in folders)
+            {
+                if (value is JsonValue location && location.TryGetValue(out string? path)
+                    && SharedMediaFolders.IsValidName(name) && Path.IsPathFullyQualified(path))
+                {
+                    found.Add((name, path));
+                }
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        // A JsonObject reads its properties on first use, which throws ArgumentException for a repeated key, as
+        // GlobalConfiguration.TryParse expects.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                                       or InvalidOperationException or ArgumentException)
         {
             return;
         }
 
-        if (folders is null) return;
-        // The same entries EditorConfig keeps when the editor reads the file.
-        foreach ((string name, JsonNode? value) in folders)
-        {
-            if (value is JsonValue location && location.TryGetValue(out string? path)
-                && SharedMediaFolders.IsValidName(name) && Path.IsPathFullyQualified(path))
-            {
-                editor.SharedMediaFolders[name] = path;
-            }
-        }
+        foreach ((string name, string path) in found)
+            editor.SharedMediaFolders[name] = path;
     }
 }
