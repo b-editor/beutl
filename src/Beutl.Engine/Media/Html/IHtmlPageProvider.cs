@@ -49,14 +49,94 @@ public interface IHtmlPage : IDisposable
     Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Draws the page as <see cref="Render"/> does, and may hand the frame over as a texture of the GPU that the browser drew into, which
-    /// the renderer samples without reading it into memory. A page that cannot do that gives its pixels.
+    /// Draws the page as <see cref="Render(double, string?, CancellationToken)"/> does, and may hand the frame over as a texture of the GPU
+    /// that the browser drew into, which the renderer samples without reading it into memory. A page that cannot do that gives its pixels.
     /// </summary>
-    /// <returns>The frame, with the same pixels as <see cref="Render"/> gives. The caller owns it.</returns>
+    /// <returns>The frame, with the same pixels as <see cref="Render(double, string?, CancellationToken)"/> gives. The caller owns it.</returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
         => HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken));
+
+    /// <summary>
+    /// Draws one clip of a composition and nothing else of the page: the top-level timed clips of the composition, which are the
+    /// elements with an <c>id</c> and <c>data-start</c> that no other timed element holds, are drawn one at a time, and the page
+    /// itself, what is left without them, is drawn on its own.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="clipId">
+    /// The <c>id</c> of the clip to draw, and of nothing else; empty for the page without any of its clips; null for the whole page.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The frame, as <see cref="Render(double, string?, CancellationToken)"/> gives it.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    /// <remarks>
+    /// A page that cannot draw a part of itself draws the whole of it, which is what the default does. A clip that is drawn on its own
+    /// does not blend with the others, and what it composes with is up to the timeline.
+    /// </remarks>
+    Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+        => Render(seconds, variablesJson, cancellationToken);
+
+    /// <summary>
+    /// Draws one clip of a composition, or the page without its clips, as <see cref="RenderFrame(double, string?, CancellationToken)"/>
+    /// draws the page, and may hand the frame over as a texture of the GPU as it does.
+    /// </summary>
+    /// <param name="clipId">As in <see cref="Render(double, string?, string?, CancellationToken)"/>.</param>
+    /// <returns>
+    /// The frame, with the same pixels as <see cref="Render(double, string?, string?, CancellationToken)"/> gives. The caller owns it.
+    /// </returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+        => clipId is null
+            ? RenderFrame(seconds, variablesJson, cancellationToken)
+            : HtmlFrame.FromBitmap(Render(seconds, variablesJson, clipId, cancellationToken));
+
+    /// <summary>
+    /// Asks the browser where it lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without
+    /// drawing the page.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="clipIds">The <c>id</c> of each element to measure.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>One measure for each id, in the order of the ids; null for a page that cannot measure, which is what the default is.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    IReadOnlyList<HtmlClipMeasure>? MeasureClips(
+        double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+        => null;
 }
+
+/// <summary>Where a page lays out one of its elements, and what it or what it is inside does that a timeline cannot do.</summary>
+/// <param name="ClipId">The <c>id</c> of the element.</param>
+/// <param name="Found">Whether the page has an element with that id.</param>
+/// <param name="Tag">The element's tag, in lower case.</param>
+/// <param name="Visible">Whether the element is shown at that time: displayed, visible, not fully transparent, and not empty.</param>
+/// <param name="Box">The border box as <c>[left, top, width, height]</c> in CSS pixels of the page, before the element's own transform.</param>
+/// <param name="Matrix">
+/// The six numbers <c>[a, b, c, d, e, f]</c> that take a point of the border box, counted from its top left corner, to a point of the
+/// page: where the box is, and the element's own transform about its origin.
+/// </param>
+/// <param name="Content">The content box inside the border box, as <c>[left, top, width, height]</c> from its top left corner.</param>
+/// <param name="ObjectFit">The computed <c>object-fit</c>, which says where the picture is inside the content box.</param>
+/// <param name="ObjectPosition">The computed <c>object-position</c>.</param>
+/// <param name="Opacity">The opacity of the element times that of everything it is inside.</param>
+/// <param name="NaturalWidth">The width of the picture the browser has loaded, or 0 when it has none.</param>
+/// <param name="NaturalHeight">The height of the picture the browser has loaded, or 0 when it has none.</param>
+/// <param name="Unsupported">What the element, or what it is inside, does besides a position, a size, an opacity and a 2D transform.</param>
+public sealed record HtmlClipMeasure(
+    string ClipId,
+    bool Found,
+    string Tag,
+    bool Visible,
+    IReadOnlyList<double> Box,
+    IReadOnlyList<double> Matrix,
+    IReadOnlyList<double> Content,
+    string ObjectFit,
+    string ObjectPosition,
+    double Opacity,
+    double NaturalWidth,
+    double NaturalHeight,
+    IReadOnlyList<string> Unsupported);
 
 /// <summary>Why a page could not be drawn.</summary>
 public enum HtmlPageFailure

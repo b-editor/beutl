@@ -428,6 +428,12 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>Dodaj warstwę dopasowania</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>Dodaj kompozycję HTML...</value>
+  </data>
+  <data name="HtmlCompositionLayoutNotesFormat" xml:space="preserve">
+    <value>Niektóre obrazy i filmy tej kompozycji nie są rysowane tak, jak rysuje je strona: {0}</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Warstwa dopasowania</value>
   </data>

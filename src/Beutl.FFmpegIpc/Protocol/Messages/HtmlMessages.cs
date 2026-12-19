@@ -82,6 +82,12 @@ public sealed class HtmlRenderFrameRequest
     /// </summary>
     public string? VariablesJson { get; set; }
 
+    /// <summary>
+    /// The <c>id</c> of the top-level timed clip of the composition to draw, and nothing else of the page; empty for the page without any
+    /// of its clips; null for the whole page.
+    /// </summary>
+    public string? ClipId { get; set; }
+
     /// <summary>The place in the page's buffer the frame is written to, counted in frames.</summary>
     public int Slot { get; set; }
 
@@ -129,6 +135,76 @@ public sealed class HtmlRenderFrameResponse
     /// on the path that every system has.
     /// </summary>
     public HtmlSharedTextureDescription? SharedTexture { get; set; }
+}
+
+/// <summary>Asks where the browser lays out some clips of a composition at one time, without drawing anything.</summary>
+public sealed class HtmlMeasureClipsRequest
+{
+    public int PageId { get; set; }
+
+    /// <summary>The time passed to <c>window.__hf.seek</c> before the clips are measured.</summary>
+    public double Time { get; set; }
+
+    /// <summary>The variables for this time, as for <see cref="HtmlRenderFrameRequest.VariablesJson"/>.</summary>
+    public string? VariablesJson { get; set; }
+
+    /// <summary>The <c>id</c> of each element to measure.</summary>
+    public string[] ClipIds { get; set; } = [];
+}
+
+public sealed class HtmlMeasureClipsResponse
+{
+    public int PageId { get; set; }
+
+    public HtmlMeasuredClip[] Clips { get; set; } = [];
+
+    public string[] Warnings { get; set; } = [];
+}
+
+/// <summary>Where the browser puts one element, and what it does to it that a timeline cannot do.</summary>
+public sealed class HtmlMeasuredClip
+{
+    public string ClipId { get; set; } = "";
+
+    /// <summary>Whether the page has an element with this id.</summary>
+    public bool Found { get; set; }
+
+    /// <summary>The element's tag in lower case.</summary>
+    public string Tag { get; set; } = "";
+
+    /// <summary>Whether the element is shown at this time: it is displayed, visible, and not fully transparent.</summary>
+    public bool Visible { get; set; }
+
+    /// <summary>
+    /// The element's border box, as <c>[left, top, width, height]</c> in CSS pixels of the page, before the element's own transform.
+    /// </summary>
+    public double[] Box { get; set; } = [];
+
+    /// <summary>
+    /// The element's own transform about its transform origin, with the position of its box, as the six numbers
+    /// <c>[a, b, c, d, e, f]</c> that take a point of the border box (counted from its top left corner) to a point of the page.
+    /// </summary>
+    public double[] Matrix { get; set; } = [1, 0, 0, 1, 0, 0];
+
+    /// <summary>The content box inside the border box, as <c>[left, top, width, height]</c>, from its top left corner.</summary>
+    public double[] Content { get; set; } = [];
+
+    /// <summary>The computed <c>object-fit</c>, which says where the picture is inside the content box.</summary>
+    public string ObjectFit { get; set; } = "";
+
+    /// <summary>The computed <c>object-position</c>.</summary>
+    public string ObjectPosition { get; set; } = "";
+
+    /// <summary>The opacity of the element times the opacity of everything it is inside.</summary>
+    public double Opacity { get; set; } = 1;
+
+    /// <summary>The size of the picture the browser has loaded, or 0 when it has none, as a video that it cannot decode.</summary>
+    public double NaturalWidth { get; set; }
+
+    public double NaturalHeight { get; set; }
+
+    /// <summary>What the element or what it is inside does that cannot be done by a position, a size, an opacity and a 2D transform.</summary>
+    public string[] Unsupported { get; set; } = [];
 }
 
 public sealed class HtmlClosePageRequest

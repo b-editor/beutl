@@ -448,7 +448,7 @@ public sealed class TimelineContextMenuTests
 
         Assert.That(VisibleItemTexts(menu), Is.EqualTo(new string?[]
         {
-            Strings.AddElement, Strings.AddFromTemplate, Strings.AddAdjustmentLayer, null,
+            Strings.AddElement, Strings.AddFromTemplate, Strings.AddHtmlComposition, Strings.AddAdjustmentLayer, null,
             Strings.EditingMode, null,
             Strings.Paste, Strings.SetStartTime, Strings.SetEndTime, Strings.Gaps, Strings.BulkSelection, null,
             SettingsStrings.AutoAdjustSceneDuration, Strings.TimelineSnap, null,

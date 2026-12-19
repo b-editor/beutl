@@ -1,4 +1,5 @@
-﻿using Beutl.Logging;
+﻿using Beutl.FFmpegIpc.Protocol.Messages;
+using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Html;
 using Microsoft.Extensions.Logging;
@@ -118,11 +119,14 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         public double? Duration => _page.Duration;
 
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => RenderFrame(seconds, variablesJson, clipId: null, cancellationToken);
+
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
         {
             // A kind that this thread cannot open now (Windows opens a texture on the render thread only) is a frame of pixels, this time.
             if (_textures && _kind is { } kind && HtmlFrame.CanOpenSharedTextures(kind))
             {
-                HtmlPageFrame textured = RenderPage(seconds, variablesJson, requirePixels: false, cancellationToken);
+                HtmlPageFrame textured = RenderPage(seconds, variablesJson, clipId, requirePixels: false, cancellationToken);
                 using (textured)
                 {
                     Report(textured.Warnings);
@@ -143,21 +147,25 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 s_logger.LogWarning("The renderer could not open a texture of an HTML page; the page's frames are read into memory instead");
             }
 
-            return HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken));
+            return HtmlFrame.FromBitmap(Render(seconds, variablesJson, clipId, cancellationToken));
         }
 
         public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => Render(seconds, variablesJson, clipId: null, cancellationToken);
+
+        public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
         {
-            using HtmlPageFrame frame = RenderPage(seconds, variablesJson, requirePixels: true, cancellationToken);
+            using HtmlPageFrame frame = RenderPage(seconds, variablesJson, clipId, requirePixels: true, cancellationToken);
             Report(frame.Warnings);
             return ToBitmap(frame);
         }
 
-        private HtmlPageFrame RenderPage(double seconds, string? variablesJson, bool requirePixels, CancellationToken cancellationToken)
+        private HtmlPageFrame RenderPage(
+            double seconds, string? variablesJson, string? clipId, bool requirePixels, CancellationToken cancellationToken)
         {
             try
             {
-                return Task.Run(() => _page.RenderAsync(seconds, variablesJson, requirePixels, cancellationToken), cancellationToken)
+                return Task.Run(() => _page.RenderAsync(seconds, variablesJson, clipId, requirePixels, cancellationToken), cancellationToken)
                     .GetAwaiter().GetResult();
             }
             catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
@@ -180,6 +188,40 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 bitmap.Dispose();
                 throw;
             }
+        }
+
+        public IReadOnlyList<HtmlClipMeasure>? MeasureClips(
+            double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+        {
+            HtmlMeasureClipsResponse response;
+            try
+            {
+                response = Task.Run(() => _page.MeasureClipsAsync(seconds, variablesJson, clipIds, cancellationToken), cancellationToken)
+                    .GetAwaiter().GetResult();
+            }
+            catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
+            {
+                throw new HtmlPageException(ex.Message, HtmlPageFailure.Failed, ex);
+            }
+
+            Report(response.Warnings);
+            return
+            [
+                .. response.Clips.Select(clip => new HtmlClipMeasure(
+                    clip.ClipId,
+                    clip.Found,
+                    clip.Tag,
+                    clip.Visible,
+                    clip.Box,
+                    clip.Matrix,
+                    clip.Content,
+                    clip.ObjectFit,
+                    clip.ObjectPosition,
+                    clip.Opacity,
+                    clip.NaturalWidth,
+                    clip.NaturalHeight,
+                    clip.Unsupported)),
+            ];
         }
 
         private static void CopyPixels(HtmlPageFrame frame, Bitmap bitmap)

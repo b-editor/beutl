@@ -1,6 +1,7 @@
 ﻿using System.Collections.Immutable;
 using Beutl.Audio;
 using Beutl.Composition;
+using Beutl.Editor.Html;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -8,6 +9,7 @@ using Beutl.Helpers;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -318,6 +320,13 @@ internal sealed partial class ElementAdderImpl
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            string fileName = ((ElementSource.File)context.Description.Source).FileName;
+            // A composition says where its clips are and how long they are, so no length is asked for.
+            if (HtmlCompositionFiles.IsHtml(fileName))
+            {
+                return await owner.PreflightCompositionAsync(fileName, cancellationToken);
+            }
+
             if (context.Description.Length is null)
             {
                 return ElementSourcePreflightResult.Rejected(
@@ -325,7 +334,6 @@ internal sealed partial class ElementAdderImpl
                         "A file element source requires a requested length."));
             }
 
-            string fileName = ((ElementSource.File)context.Description.Source).FileName;
             FileSourceKind kind = MediaFileMatcher.IsImage(fileName)
                 ? FileSourceKind.Image
                 : MediaFileMatcher.Matches(fileName, owner.Decoders.FileExtensions.RegisteredVideo)
@@ -384,6 +392,20 @@ internal sealed partial class ElementAdderImpl
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (preflight is CompositionPreflight composition)
+            {
+                // Its elements stay where the composition puts them: it is the page of the scene's own time.
+                HtmlCompositionImport import = composition.Import;
+                return ElementSourceMaterializationResult.Materialized(
+                    new ElementMaterialization(
+                        import.Elements[0],
+                        import.Elements.Skip(1),
+                        import.Groups)
+                    {
+                        KeepsArrangement = true
+                    });
+            }
+
             if (preflight is not FilePreflight filePreflight)
             {
                 return ElementSourceMaterializationResult.Rejected(
@@ -490,6 +512,51 @@ internal sealed partial class ElementAdderImpl
         }
     }
 
+    // Reads the composition and makes its elements, which can be done off the UI thread: nothing of them is in a scene yet.
+    private async ValueTask<ElementSourcePreflightResult> PreflightCompositionAsync(
+        string fileName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // The images and the videos are laid out as the page lays them out, which the browser says; the scene is the size of the
+            // page when the composition does not say.
+            var services = new HtmlCompositionServices(
+                path => HtmlCompositionFiles.GetMediaLength(Decoders, path),
+                (path, kind) => HtmlCompositionFiles.GetMediaSize(Decoders, path, kind),
+                Decoders.HtmlPages,
+                (_context.Scene.FrameSize.Value.Width, _context.Scene.FrameSize.Value.Height),
+                HtmlCompositionFiles.IsAnimatedImage);
+            HtmlCompositionImport import = await Task.Run(
+                () => HtmlCompositionImporter.Prepare(fileName, services, cancellationToken),
+                cancellationToken);
+            if (import.Plan.Composition.Clips.Count == 0)
+            {
+                return ElementSourcePreflightResult.Rejected(
+                    new UnsupportedElementSourceFailure(
+                        typeof(ElementSource.File),
+                        $"The HTML file '{fileName}' has no timed clips; add it as an HTML page."));
+            }
+
+            if (import.Plan.LayoutNotes is { Count: > 0 } layoutNotes)
+            {
+                // What of the page's own layout an image or a video does not keep, which the person would otherwise find out by looking.
+                string title = Path.GetFileName(fileName);
+                string message = string.Format(Strings.HtmlCompositionLayoutNotesFormat, string.Join(" ", layoutNotes));
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => _context.GetRequiredService<INotificationService>().ShowInformation(title, message));
+            }
+
+            return ElementSourcePreflightResult.Ready(
+                new CompositionPreflight(import),
+                import.Elements.Select(element => element.ZIndex.Value).Distinct());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ElementSourcePreflightResult.Rejected(
+                new ElementSourcePreflightFailure($"The HTML file '{fileName}' could not be read.", ex));
+        }
+    }
+
     private enum FileSourceKind
     {
         Unsupported,
@@ -511,6 +578,12 @@ internal sealed partial class ElementAdderImpl
     {
         public static StatelessPreflight Instance { get; } = new();
 
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    // The elements of a composition, made when it was read.
+    private sealed record CompositionPreflight(HtmlCompositionImport Import) : IElementSourcePreflight
+    {
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 

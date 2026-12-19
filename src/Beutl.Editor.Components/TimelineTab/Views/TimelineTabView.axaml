@@ -1,4 +1,4 @@
-<UserControl x:Class="Beutl.Editor.Components.TimelineTab.Views.TimelineTabView"
+﻿<UserControl x:Class="Beutl.Editor.Components.TimelineTab.Views.TimelineTabView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Beutl.Controls"
@@ -238,6 +238,9 @@
                     <ui:FAMenuFlyout>
                         <ui:FAMenuFlyoutSubItem x:Name="AddElementSubMenu" Text="{x:Static lang:Strings.AddElement}" />
                         <ui:FAMenuFlyoutSubItem x:Name="AddFromTemplateSubMenu" Text="{x:Static lang:Strings.AddFromTemplate}" />
+                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.AddHtmlComposition"
+                                             Click="AddHtmlCompositionClick"
+                                             Text="{x:Static lang:Strings.AddHtmlComposition}" />
                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.AddAdjustmentLayer"
                                              Click="AddAdjustmentLayerClick"
                                              Text="{x:Static lang:Strings.AddAdjustmentLayer}">

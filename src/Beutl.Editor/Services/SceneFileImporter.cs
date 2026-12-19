@@ -1,10 +1,13 @@
 ﻿using System.Globalization;
+using Beutl.Editor.Html;
 using Beutl.Editor.Services.Captions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Media.Html;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 
@@ -96,6 +99,7 @@ internal sealed class SceneFileImporter(
     {
         var clips = new List<(string File, ObjectTemplateItem? Template)>();
         var sounds = new List<string>();
+        var pages = new List<string>();
         IReadOnlyList<string> video = decoders.FileExtensions.RegisteredVideo;
         IReadOnlyList<string> audio = decoders.FileExtensions.RegisteredAudio;
         bool includeUnmatchedFiles = hasFileSourceOverride();
@@ -108,6 +112,10 @@ internal sealed class SceneFileImporter(
                 && ElementTemplateResolver.CanCreateDescription(template))
             {
                 clips.Add((file, template));
+            }
+            else if (HtmlCompositionFiles.IsHtml(file))
+            {
+                pages.Add(file);
             }
             else if (MediaFileMatcher.IsImage(file))
             {
@@ -143,6 +151,11 @@ internal sealed class SceneFileImporter(
             descriptions.Add(description with { FollowsPrevious = true });
         }
 
+        foreach (string page in pages)
+        {
+            descriptions.Add(CreatePageDescription(page, start, layer));
+        }
+
         foreach (string sound in sounds)
         {
             descriptions.Add(new ElementDescription(start, s_defaultLength, checked(layer + clipLayerCount), new ElementSource.File(sound))
@@ -152,6 +165,71 @@ internal sealed class SceneFileImporter(
             });
         }
         return descriptions;
+    }
+
+    // An HTML file with clips of its own is a composition, which goes onto the timeline as the elements of its clips, at the
+    // times that it gives them and above what the scene holds. Any other page is one element that draws it, from its own start.
+    private static ElementDescription CreatePageDescription(string file, MediaTime start, int layer)
+    {
+        if (HasClips(file))
+        {
+            return new ElementDescription(start, null, layer, new ElementSource.File(file)) { StacksAboveScene = true };
+        }
+
+        return new ElementDescription(
+            start,
+            s_defaultLength,
+            layer,
+            new ElementSource.EngineObject(() => CreatePageClip(file)),
+            Name: Path.GetFileNameWithoutExtension(file))
+        {
+            FollowsPrevious = true,
+        };
+    }
+
+    internal static bool HasClips(string file)
+    {
+        try
+        {
+            // A page larger than a composition can be is one element, and reading it whole to find out what it has would cost more
+            // than the page.
+            if (IsLargerThanAComposition(file))
+            {
+                return false;
+            }
+
+            return HtmlCompositionReader.Read(File.ReadAllText(file)).Clips.Count > 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The element adder reports a file that cannot be read.
+            return false;
+        }
+    }
+
+    internal static HtmlClip CreatePageClip(string file)
+    {
+        var clip = new HtmlClip { Source = { Value = HtmlSource.Open(file) } };
+        // The variables are declared at the start of a page; a page larger than a composition can be is not read whole to find them.
+        if (!IsLargerThanAComposition(file))
+        {
+            clip.SyncVariables(HtmlVariableDeclaration.ReadFile(file), removeUndeclared: true);
+        }
+
+        return clip;
+    }
+
+    // A file that cannot be told the size of is read, and reports why it cannot be.
+    private static bool IsLargerThanAComposition(string file)
+    {
+        try
+        {
+            return new FileInfo(file).Length > HtmlCompositionPlanner.MaxFileBytes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     // Some containers, such as .webm, are registered for both video and audio.

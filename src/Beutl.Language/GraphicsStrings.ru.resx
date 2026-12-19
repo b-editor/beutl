@@ -2897,6 +2897,9 @@
   <data name="HtmlClipVariables" xml:space="preserve">
     <value>Переменные</value>
   </data>
+  <data name="HtmlClip_ClipId" xml:space="preserve">
+    <value>ID клипа</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Обрабатывает изображение собственным шейдером Skia на SkSL (шейдер Skia, пользовательский шейдер / Skia shader, custom shader).</value>
   </data>

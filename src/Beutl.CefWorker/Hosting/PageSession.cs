@@ -26,6 +26,24 @@ internal sealed record PageInfo(
     double LoadMilliseconds,
     string? SharedTextureKind = null);
 
+/// <summary>Where the browser laid out one element of a page, and what it does to it that a timeline cannot do.</summary>
+internal sealed record PageClipMeasure(
+    string ClipId,
+    bool Found,
+    string Tag,
+    bool Visible,
+    double[] Box,
+    double[] Matrix,
+    double[] Content,
+    string ObjectFit,
+    string ObjectPosition,
+    double Opacity,
+    double NaturalWidth,
+    double NaturalHeight,
+    string[] Unsupported);
+
+internal sealed record PageMeasureResult(IReadOnlyList<PageClipMeasure> Clips, IReadOnlyList<string> Warnings);
+
 /// <summary>One rendered frame: the pixels were written to the buffer the caller handed in.</summary>
 internal sealed record PageFrameResult(
     int PixelWidth,
@@ -114,6 +132,150 @@ internal sealed class PageSession : IPageEvents
         })()
         """;
 
+    // Draws one top-level timed clip of a composition and not the rest of the page. The clips are the elements that have an id and
+    // a data-start and that no other timed element or composition holds, in the root (the outermost data-composition-id, or the
+    // body); the editor's reader of compositions says the same. With a clip's id, everything that is not that clip or inside it is
+    // hidden, the root and the body with their backgrounds included, and the clip keeps the visibility that the page gave it, so a
+    // page that hides a clip outside its window still does. With an empty id only the clips are hidden, which leaves the page
+    // itself. With null the style is taken away. A style sheet does it, and not the elements' own style, so what a page sets
+    // while it seeks is left as it is.
+    private const string IsolationStyleScript = """
+        (function (only) {
+          var id = 'hf-clip-isolation';
+          var old = document.getElementById(id);
+          if (old) old.remove();
+          if (only === null) return 0;
+          var root = document.querySelector('[data-composition-id]') || document.body;
+          if (!root) return 0;
+          var quote = function (name) { return '[id="' + name.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
+          var seen = {};
+          var clips = [];
+          var all = root.querySelectorAll('[data-start]');
+          for (var i = 0; i < all.length; i++) {
+            var el = all[i];
+            var name = el.getAttribute('id');
+            if (el === root || !name || seen[name] === true) continue;
+            var nested = false;
+            for (var p = el.parentElement; p && p !== root; p = p.parentElement) {
+              if (p.hasAttribute('data-start') || p.hasAttribute('data-composition-id')) { nested = true; break; }
+            }
+            if (nested) continue;
+            seen[name] = true;
+            clips.push({ id: name, element: el });
+          }
+          var css;
+          if (only === '') {
+            if (clips.length === 0) return 0;
+            css = clips.map(function (c) { return quote(c.id) + ', ' + quote(c.id) + ' *'; }).join(', ') + ' { visibility: hidden !important; }';
+          } else {
+            var target = null;
+            for (var k = 0; k < clips.length; k++) { if (clips[k].id === only) { target = clips[k]; break; } }
+            var q = quote(only);
+            css = 'html, html *:not(' + q + '):not(' + q + ' *) { visibility: hidden !important; } html, body { background: transparent !important; }';
+            // What the page made of the clip before the style, which is read with the style gone.
+            if (target) css += ' ' + q + ' { visibility: ' + getComputedStyle(target.element).visibility + ' !important; }';
+          }
+          var style = document.createElement('style');
+          style.id = id;
+          style.textContent = css;
+          (document.head || document.documentElement).appendChild(style);
+          return clips.length;
+        })(
+        """;
+
+    // Where the browser lays out some elements of the page, as the page is after its seek: each element's border box and content
+    // box, its own transform about its origin, the opacity of it and of what it is inside, and what it or what it is inside does
+    // that a position, a size, an opacity and a 2D transform cannot say. Nothing is drawn, and nothing is left changed: the one
+    // thing set, the transform of an element to read its box without it, is put back.
+    private const string MeasureScript = """
+        (function (ids) {
+          var scrollX = window.scrollX || 0;
+          var scrollY = window.scrollY || 0;
+          var num = function (v) { var n = parseFloat(v); return isFinite(n) ? n : 0; };
+          var none = function (v) { return v === undefined || v === '' || v === 'none' || v === 'normal'; };
+          var transparent = function (v) { return /^(transparent|rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\))$/.test(v); };
+          var set = function (cs, bad, prefix) {
+            if (!none(cs.filter)) bad.push(prefix + 'filter');
+            if (!none(cs.backdropFilter) && !none(cs.webkitBackdropFilter)) bad.push(prefix + 'backdrop-filter');
+            if (!none(cs.clipPath)) bad.push(prefix + 'clip-path');
+            if (!none(cs.maskImage) || !none(cs.webkitMaskImage)) bad.push(prefix + 'mask');
+            if (cs.mixBlendMode !== 'normal') bad.push(prefix + 'mix-blend-mode');
+            if (!none(cs.translate) || !none(cs.rotate) || !none(cs.scale) || !none(cs.perspective)) bad.push(prefix + 'translate, rotate, scale or perspective');
+            if (cs.transformStyle === 'preserve-3d') bad.push(prefix + 'transform-style');
+          };
+          var measure = function (id) {
+            var r = { clipId: id, found: false, tag: '', visible: false, box: [], matrix: [1, 0, 0, 1, 0, 0], content: [], objectFit: '',
+                      objectPosition: '', opacity: 1, naturalWidth: 0, naturalHeight: 0, unsupported: [] };
+            var el = document.getElementById(id);
+            if (!el) return r;
+            r.found = true;
+            r.tag = el.tagName.toLowerCase();
+            var cs = getComputedStyle(el);
+            var bad = [];
+            set(cs, bad, '');
+            if (cs.boxShadow !== 'none') bad.push('box-shadow');
+            if (cs.outlineStyle !== 'none' && num(cs.outlineWidth) > 0) bad.push('outline');
+            if (['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].some(function (c) { return num(cs['border' + c + 'Radius']) > 0; })) bad.push('border-radius');
+            if (['Top', 'Right', 'Bottom', 'Left'].some(function (s) { return cs['border' + s + 'Style'] !== 'none' && num(cs['border' + s + 'Width']) > 0; })) bad.push('border');
+            if (cs.backgroundImage !== 'none' || !transparent(cs.backgroundColor)) bad.push('background');
+            var own = cs.transform === 'none' ? new DOMMatrix() : new DOMMatrix(cs.transform);
+            if (!own.is2D) bad.push('3D transform');
+            var shown = cs.display !== 'none' && cs.visibility === 'visible';
+            var opacity = num(cs.opacity);
+
+            // The box where the layout puts it, which is read with the element's own transform taken away.
+            var inline = el.style.getPropertyValue('transform');
+            var priority = el.style.getPropertyPriority('transform');
+            el.style.setProperty('transform', 'none', 'important');
+            var rect = el.getBoundingClientRect();
+            el.style.removeProperty('transform');
+            if (inline) el.style.setProperty('transform', inline, priority);
+            var left = rect.left + scrollX, top = rect.top + scrollY;
+
+            for (var a = el.parentElement; a; a = a.parentElement) {
+              var ac = getComputedStyle(a);
+              if (ac.display === 'none') shown = false;
+              opacity *= num(ac.opacity);
+              set(ac, bad, 'what it is inside: ');
+              if (ac.transform !== 'none') bad.push('what it is inside: transform');
+              if (ac.overflowX !== 'visible' || ac.overflowY !== 'visible') {
+                // What clips its content with rounded corners cuts an image in a way that a position and a size cannot say.
+                if (['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].some(function (c) { return num(ac['border' + c + 'Radius']) > 0; })) {
+                  bad.push('what it is inside: a rounded clip (overflow with border-radius)');
+                }
+                var ar = a.getBoundingClientRect();
+                var inner = [ar.left + a.clientLeft, ar.top + a.clientTop, a.clientWidth, a.clientHeight];
+                if (a === document.documentElement || a === document.body) inner = [0, 0, window.innerWidth, window.innerHeight];
+                var eps = 0.5;
+                if (rect.left < inner[0] - eps || rect.top < inner[1] - eps || rect.right > inner[0] + inner[2] + eps || rect.bottom > inner[1] + inner[3] + eps) {
+                  bad.push('what it is inside cuts it');
+                }
+              }
+            }
+            if (left < -0.5 || top < -0.5 || left + rect.width > window.innerWidth + 0.5 || top + rect.height > window.innerHeight + 0.5) bad.push('it is partly outside the page');
+
+            var origin = cs.transformOrigin.split(/\s+/);
+            var ox = num(origin[0]), oy = num(origin[1]);
+            var total = new DOMMatrix().translate(ox, oy).multiply(own).translate(-ox, -oy);
+            var b = new DOMMatrix().translate(left, top).multiply(total);
+            var bl = num(cs.borderLeftWidth), bt = num(cs.borderTopWidth), br = num(cs.borderRightWidth), bb = num(cs.borderBottomWidth);
+            var pl = num(cs.paddingLeft), pt = num(cs.paddingTop), pr = num(cs.paddingRight), pb = num(cs.paddingBottom);
+            r.box = [left, top, rect.width, rect.height];
+            r.matrix = [b.a, b.b, b.c, b.d, b.e, b.f];
+            r.content = [bl + pl, bt + pt, rect.width - bl - br - pl - pr, rect.height - bt - bb - pt - pb];
+            r.objectFit = cs.objectFit;
+            r.objectPosition = cs.objectPosition;
+            r.opacity = opacity;
+            r.visible = shown && opacity > 0 && rect.width > 0 && rect.height > 0;
+            r.naturalWidth = el.naturalWidth || el.videoWidth || 0;
+            r.naturalHeight = el.naturalHeight || el.videoHeight || 0;
+            r.unsupported = bad.filter(function (item, index) { return bad.indexOf(item) === index; });
+            return r;
+          };
+          return ids.map(measure);
+        })(
+        """;
+
     // Takes away the peer connection from every document, before its own scripts run: its sockets go to the servers that its
     // own configuration names, past the request filter and the name rule, and nothing that is drawn needs one. It is a script
     // of its own, installed once, that does not depend on anything a page or a caller supplies.
@@ -188,6 +350,7 @@ internal sealed class PageSession : IPageEvents
     private ISharedTextureExporter? _exporter;
     private string? _sharedTextureNote;
     private string? _loadedVariablesJson;
+    private bool _isolationApplied;
     private string? _bootstrapId;
     private string? _fault;
     private bool _closing;
@@ -371,15 +534,16 @@ internal sealed class PageSession : IPageEvents
     /// Draws the page at <paramref name="seconds"/> into <paramref name="destination"/>, whose size is
     /// <see cref="PixelWidth"/> × <see cref="PixelHeight"/> pixels of 4 bytes each.
     /// </summary>
-    public async Task<PageFrameResult> RenderAsync(double seconds, string? variablesJson, nint destination, int capacity, CancellationToken ct)
-        => await RenderAsync(seconds, variablesJson, destination, capacity, requirePixels: false, ct);
+    public Task<PageFrameResult> RenderAsync(double seconds, string? variablesJson, nint destination, int capacity, CancellationToken ct)
+        => RenderAsync(seconds, variablesJson, clipId: null, destination, capacity, requirePixels: false, ct);
 
     /// <summary>
-    /// Draws the page as above. Where the page hands its frames over as textures of the GPU, the result names the texture and
-    /// <paramref name="destination"/> is left alone, unless <paramref name="requirePixels"/> asks for the pixels.
+    /// Draws one clip of the composition, or the page without its clips (<paramref name="clipId"/> empty), as the frame above does the page.
+    /// Where the page hands its frames over as textures of the GPU, the result names the texture and <paramref name="destination"/> is
+    /// left alone, unless <paramref name="requirePixels"/> asks for the pixels.
     /// </summary>
     public async Task<PageFrameResult> RenderAsync(
-        double seconds, string? variablesJson, nint destination, int capacity, bool requirePixels, CancellationToken ct)
+        double seconds, string? variablesJson, string? clipId, nint destination, int capacity, bool requirePixels, CancellationToken ct)
     {
         if (_fault is not null)
         {
@@ -410,6 +574,13 @@ internal sealed class PageSession : IPageEvents
             _warnings.Add("seek threw: " + failure.GetString());
         }
 
+        // After the seek, which can build the clips of the page, and before the paint that shows them.
+        if (clipId is not null || _isolationApplied)
+        {
+            await EvaluateAsync(IsolationStyleScript + (clipId is null ? "null" : JsonSerializer.Serialize(clipId)) + ")", awaitPromise: false, ct);
+            _isolationApplied = clipId is not null;
+        }
+
         double seekMs = watch.Elapsed.TotalMilliseconds;
         watch.Restart();
         _target = destination;
@@ -430,10 +601,86 @@ internal sealed class PageSession : IPageEvents
         return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray(), _exported);
     }
 
+    /// <summary>
+    /// Says where the browser lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without
+    /// drawing the page.
+    /// </summary>
+    public async Task<PageMeasureResult> MeasureClipsAsync(
+        double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken ct)
+    {
+        if (_fault is not null)
+        {
+            throw new InvalidOperationException($"The page is no longer usable: {_fault}");
+        }
+
+        _warnings.Clear();
+        if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
+        {
+            await ReloadAsync(variablesJson, ct);
+        }
+
+        string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        JsonElement seek = await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct);
+        if (seek.ValueKind == JsonValueKind.Object && seek.TryGetProperty("failure", out JsonElement failure) && failure.ValueKind == JsonValueKind.String)
+        {
+            _warnings.Add("seek threw: " + failure.GetString());
+        }
+
+        // A clip that was drawn alone before is measured as the page has it.
+        if (_isolationApplied)
+        {
+            await EvaluateAsync(IsolationStyleScript + "null)", awaitPromise: false, ct);
+            _isolationApplied = false;
+        }
+
+        JsonElement measured = await EvaluateAsync(MeasureScript + JsonSerializer.Serialize(clipIds) + ")", awaitPromise: false, ct);
+        var clips = new List<PageClipMeasure>();
+        if (measured.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in measured.EnumerateArray())
+            {
+                clips.Add(new PageClipMeasure(
+                    Text(item, "clipId"),
+                    Flag(item, "found"),
+                    Text(item, "tag"),
+                    Flag(item, "visible"),
+                    Numbers(item, "box"),
+                    Numbers(item, "matrix"),
+                    Numbers(item, "content"),
+                    Text(item, "objectFit"),
+                    Text(item, "objectPosition"),
+                    item.TryGetProperty("opacity", out JsonElement opacity) && opacity.ValueKind == JsonValueKind.Number ? opacity.GetDouble() : 1,
+                    Number(item, "naturalWidth"),
+                    Number(item, "naturalHeight"),
+                    item.TryGetProperty("unsupported", out JsonElement bad) && bad.ValueKind == JsonValueKind.Array
+                        ? [.. bad.EnumerateArray().Select(x => x.GetString() ?? "")]
+                        : []));
+            }
+        }
+
+        return new PageMeasureResult(clips, _warnings.ToArray());
+
+        static string Text(JsonElement e, string name)
+            => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+        static bool Flag(JsonElement e, string name)
+            => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;
+
+        static double Number(JsonElement e, string name)
+            => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
+
+        static double[] Numbers(JsonElement e, string name)
+            => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Array
+                ? [.. v.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Number ? x.GetDouble() : 0)]
+                : [];
+    }
+
     private async Task ReloadAsync(string? variablesJson, CancellationToken ct)
     {
         await InstallBootstrapAsync(variablesJson, ct);
         await LoadAsync(ct);
+        // A new document has none of the style the old one had.
+        _isolationApplied = false;
     }
 
     // The script that runs in every document before its own scripts do. A set of values is one script; the one before it goes.
