@@ -106,6 +106,11 @@ internal static class HtmlCompositionPlanner
                 notes.Add($"The start of '{clip.Id}' could not be worked out; it starts at 0.");
             }
 
+            if (clip.TrackIndex > HtmlClipLayers.MaxLane)
+            {
+                notes.Add($"The data-track-index of '{clip.Id}' is {clip.TrackIndex}; a lane above {HtmlClipLayers.MaxLane} is the lane {HtmlClipLayers.MaxLane}.");
+            }
+
             timed.Add((clip, clip.Start, Math.Max(length, MinimumSeconds)));
         }
 
