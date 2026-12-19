@@ -2,7 +2,6 @@
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Rendering;
-using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 
@@ -37,7 +36,7 @@ public sealed partial class RenderTools
         return new StoryboardRenderPlan(scene, fonts, renderScale, plannedShots, resolvedContactSheetPath, confirmOverwrite);
     }
 
-    private async Task<RenderStoryboardResponse> RenderStoryboardFramesAsync(
+    private async Task<StoryboardRenderOutcome> RenderStoryboardFramesAsync(
         StoryboardRenderPlan plan,
         RenderJobProgressReporter progress,
         CancellationToken token)
@@ -55,62 +54,74 @@ public sealed partial class RenderTools
         var eyeTraceFrames = new List<StoryboardEyeTraceFrame>(plan.Shots.Count);
         var warnings = new List<string>();
         var seenWarnings = new HashSet<string>(StringComparer.Ordinal);
-        progress.Report(0, plan.Shots.Count, "rendering shots");
-        foreach ((ResolvedStoryboardFrame shot, string resolvedPath) in plan.Shots)
+
+        // Each still is written on the thread pool while the next frame renders, and leaves a scaled-down copy
+        // for the contact sheet, which is then drawn from memory.
+        var stills = new StoryboardStillWriter(plan.Shots.Count, token);
+        try
         {
-            progress.Report(renderedShots.Count, plan.Shots.Count, "rendering shots");
-            using RenderedFrameAnalysis frame = await stillRenderer.RenderFrameAnalysisAsync(
-                plan.Scene,
-                shot.Time,
-                plan.RenderScale,
-                token,
-                plan.Fonts).ConfigureAwait(false);
-            foreach (string warning in frame.Warnings)
+            progress.Report(0, plan.Shots.Count, "rendering shots");
+            foreach ((ResolvedStoryboardFrame shot, string resolvedPath) in plan.Shots)
             {
-                if (seenWarnings.Add(warning))
+                progress.Report(renderedShots.Count, plan.Shots.Count, "rendering shots");
+                RenderedFrameAnalysis? frame = await stillRenderer.RenderFrameAnalysisAsync(
+                    plan.Scene,
+                    shot.Time,
+                    plan.RenderScale,
+                    token,
+                    plan.Fonts).ConfigureAwait(false);
+                try
                 {
-                    warnings.Add(warning);
+                    foreach (string warning in frame.Warnings)
+                    {
+                        if (seenWarnings.Add(warning))
+                        {
+                            warnings.Add(warning);
+                        }
+                    }
+
+                    StillFrameVisibilityAnalysis visibility = StillRenderer.AnalyzeFrameVisibility(frame.Bitmap);
+                    NormalizedFocalPoint? focalPoint = string.Equals(shot.Kind, StoryboardFrameKindShot, StringComparison.Ordinal)
+                        ? StillRenderer.EstimateFocalPoint(plan.Scene, frame, visibility)
+                        : null;
+                    var renderedShot = new RenderStoryboardShot(
+                        shot.Name,
+                        shot.Time.ToSeconds(),
+                        resolvedPath,
+                        visibility,
+                        shot.Kind,
+                        shot.SubdivisionLevel);
+                    renderedShots.Add(renderedShot);
+                    if (focalPoint is not null)
+                    {
+                        eyeTraceFrames.Add(new StoryboardEyeTraceFrame(
+                            shot.Name,
+                            focalPoint));
+                    }
+
+                    // The analysis above reads the frame, so it is handed over only now.
+                    await stills.AddAsync(frame, resolvedPath, StoryboardRenderer.CreateLabel(renderedShot)).ConfigureAwait(false);
+                    frame = null;
+                }
+                finally
+                {
+                    frame?.Dispose();
                 }
             }
 
-            SaveStoryboardStill(frame.Bitmap, resolvedPath);
-            StillFrameVisibilityAnalysis visibility = StillRenderer.AnalyzeFrameVisibility(frame.Bitmap);
-            NormalizedFocalPoint? focalPoint = string.Equals(shot.Kind, StoryboardFrameKindShot, StringComparison.Ordinal)
-                ? StillRenderer.EstimateFocalPoint(plan.Scene, frame, visibility)
-                : null;
-            var renderedShot = new RenderStoryboardShot(
-                shot.Name,
-                shot.Time.ToSeconds(),
-                resolvedPath,
-                visibility,
-                shot.Kind,
-                shot.SubdivisionLevel);
-            renderedShots.Add(renderedShot);
-            if (focalPoint is not null)
-            {
-                eyeTraceFrames.Add(new StoryboardEyeTraceFrame(
-                    shot.Name,
-                    focalPoint));
-            }
+            IReadOnlyList<ContactSheetCell> cells = await stills.CompleteAsync().ConfigureAwait(false);
+            progress.Report(plan.Shots.Count, plan.Shots.Count, "contact sheet");
+            storyboardRenderer.RenderContactSheet(cells, StoryboardRenderer.MaxColumns, plan.ContactSheetPath);
+            CutEyeTrace[] cutEyeTrace = BuildCutEyeTrace(eyeTraceFrames);
+            return new StoryboardRenderOutcome(
+                new RenderStoryboardResponse(plan.ContactSheetPath, renderedShots, cutEyeTrace, warnings),
+                cells,
+                stills);
         }
-
-        progress.Report(plan.Shots.Count, plan.Shots.Count, "contact sheet");
-        storyboardRenderer.RenderContactSheet(renderedShots, plan.ContactSheetPath);
-        CutEyeTrace[] cutEyeTrace = BuildCutEyeTrace(eyeTraceFrames);
-        return new RenderStoryboardResponse(plan.ContactSheetPath, renderedShots, cutEyeTrace, warnings);
-    }
-
-    private static void SaveStoryboardStill(Bitmap bitmap, string outputPath)
-    {
-        string? directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
+        catch
         {
-            Directory.CreateDirectory(directory);
-        }
-
-        if (!bitmap.Save(outputPath, EncodedImageFormat.Png))
-        {
-            throw new IOException($"Failed to write storyboard still image to '{outputPath}'.");
+            await stills.DisposeAsync().ConfigureAwait(false);
+            throw;
         }
     }
 
@@ -486,6 +497,20 @@ public sealed partial class RenderTools
     private sealed record StoryboardEyeTraceFrame(
         string Name,
         NormalizedFocalPoint FocalPoint);
+
+    // What a storyboard render leaves behind: its response, and the scaled-down frames its contact sheet was drawn from,
+    // which a preview of the sheet can be drawn from too. Disposing it frees the frames.
+    private sealed class StoryboardRenderOutcome(
+        RenderStoryboardResponse response,
+        IReadOnlyList<ContactSheetCell> cells,
+        StoryboardStillWriter stills) : IAsyncDisposable
+    {
+        public RenderStoryboardResponse Response { get; } = response;
+
+        public IReadOnlyList<ContactSheetCell> Cells { get; } = cells;
+
+        public ValueTask DisposeAsync() => stills.DisposeAsync();
+    }
 
     private sealed record StoryboardRenderPlan(
         Scene Scene,
