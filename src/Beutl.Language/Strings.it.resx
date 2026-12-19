@@ -5169,6 +5169,9 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Aggiungi luci</value>
   </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Applica animazione</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Colore di accento</value>
   </data>
