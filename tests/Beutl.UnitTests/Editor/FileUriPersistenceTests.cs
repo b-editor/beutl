@@ -64,7 +64,7 @@ public class FileUriPersistenceTests
         Assert.That(restored.MediaFingerprints[mediaUri], Is.EqualTo(new MediaFileFingerprint(1, "AA")));
 
         Assert.That(MediaFingerprintFile.Update(scene.Uri, scene.Id.Value,
-            new Dictionary<string, MediaFileFingerprint> { [mediaUri] = new(2, "BB") }), Is.True);
+            new Dictionary<string, MediaFileFingerprint> { [mediaUri] = new(2, "BB") }, null), Is.True);
         restored = CoreSerializer.RestoreFromUri<Scene>(scene.Uri);
         Assert.That(restored.MediaFingerprints[mediaUri], Is.EqualTo(new MediaFileFingerprint(2, "BB")));
     }

@@ -11,6 +11,25 @@ internal static class UriHelper
     // How a reference to uri is written: relative to baseUri when both share a scheme.
     public static Uri ToSerializedUri(Uri uri, Uri? baseUri)
     {
+        if (uri is { IsAbsoluteUri: true, IsFile: true }
+            && SharedMediaFolders.Effective.TryGetFolder(uri.LocalPath, out _, out _, out bool fromDefaultRoot))
+        {
+            string? projectFolder = SharedMediaFolders.CurrentProjectFolder;
+            bool inProject = projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, uri.LocalPath);
+            // A file in the project keeps its relative path, also when it is in a named folder, unless it is in
+            // a folder under the default root: a project kept in the default root does not capture those folders.
+            if ((!inProject || fromDefaultRoot)
+                && SharedMediaFolders.Effective.TryCreateReference(uri, out Uri? sharedReference))
+            {
+                return sharedReference;
+            }
+        }
+
+        return SerializeRelative(uri, baseUri);
+    }
+
+    private static Uri SerializeRelative(Uri uri, Uri? baseUri)
+    {
         if (baseUri?.Scheme == uri.Scheme)
         {
             Uri relativeUri = baseUri.MakeRelativeUri(uri);
@@ -26,6 +45,16 @@ internal static class UriHelper
 
     public static Uri ResolvePersistedReference(string? value, Uri? baseUri, bool allowRelative = false)
     {
+        if (SharedMediaFolders.IsReference(value))
+        {
+            if (SharedMediaFolders.Effective.TryResolve(value!, out Uri? resolvedReference))
+            {
+                return resolvedReference;
+            }
+
+            throw new System.Text.Json.JsonException($"Invalid shared media reference: {value}");
+        }
+
         // Parse persisted file references and their bases as explicit URIs to decode escapes only once.
         if (IsDriveLetterPath(value))
             value = "file:///" + value;
@@ -114,6 +143,27 @@ internal static class UriHelper
     // Escapes as new Uri(path) does, and '%' too, so that LocalPath is the path even when a name holds "%XX".
     public static Uri CreateFromPath(string path) => CreateFromPath(path, OperatingSystem.IsWindows());
 
+    // Escapes one name or path segment as a file path escapes it, without treating any separator as one.
+    internal static string EscapePathComponent(string value)
+    {
+        var builder = new StringBuilder();
+        Span<byte> utf8 = stackalloc byte[4];
+        foreach (Rune rune in value.AsSpan().EnumerateRunes())
+        {
+            if (rune.IsAscii
+                && (char.IsAsciiLetterOrDigit((char)rune.Value) || UnescapedPathCharacters.Contains((char)rune.Value)))
+            {
+                builder.Append((char)rune.Value);
+            }
+            else
+            {
+                AppendEscapedRune(builder, rune, utf8);
+            }
+        }
+
+        return builder.ToString();
+    }
+
     // windows: the path has a drive, which stays, or a UNC server, which becomes the host. Other forms go to new Uri(path).
     internal static Uri CreateFromPath(string path, bool windows)
     {
@@ -149,14 +199,19 @@ internal static class UriHelper
             }
             else
             {
-                foreach (byte b in utf8[..rune.EncodeToUtf8(utf8)])
-                {
-                    builder.Append(CultureInfo.InvariantCulture, $"%{b:X2}");
-                }
+                AppendEscapedRune(builder, rune, utf8);
             }
         }
 
         return new Uri(builder.ToString(), UriKind.Absolute);
+    }
+
+    private static void AppendEscapedRune(StringBuilder builder, Rune rune, Span<byte> utf8)
+    {
+        foreach (byte b in utf8[..rune.EncodeToUtf8(utf8)])
+        {
+            builder.Append(CultureInfo.InvariantCulture, $"%{b:X2}");
+        }
     }
 
     private static bool IsDriveLetterPath(string? path)

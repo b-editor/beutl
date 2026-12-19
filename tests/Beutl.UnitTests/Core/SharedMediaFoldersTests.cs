@@ -1,0 +1,314 @@
+﻿using Beutl.Serialization;
+
+namespace Beutl.UnitTests.Core;
+
+[TestFixture]
+public class SharedMediaFoldersTests
+{
+    private string _root = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _root = Path.Combine(Path.GetTempPath(), $"beutl_shared_folders_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_root);
+    }
+
+    [TearDown]
+    public void TearDown() => Directory.Delete(_root, recursive: true);
+
+    [TestCase("footage")]
+    [TestCase("My Footage")]
+    [TestCase("a#b")]
+    [TestCase("50%20off")]
+    [TestCase("a%41")]
+    [TestCase("シーン")]
+    [TestCase("シーン #1")]
+    [TestCase(".hidden")]
+    [TestCase("a..b")]
+    public void IsValidName_AcceptsAUsableFolderName(string name)
+    {
+        Assert.That(SharedMediaFolders.IsValidName(name), Is.True);
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase(".")]
+    [TestCase("..")]
+    [TestCase("a/b")]
+    [TestCase("a\\b")]
+    [TestCase("a:b")]
+    [TestCase("a*b")]
+    [TestCase("a?b")]
+    [TestCase("a<b")]
+    [TestCase("a>b")]
+    [TestCase("a|b")]
+    [TestCase("a\"b")]
+    [TestCase("line\nbreak")]
+    [TestCase("control\u001f")]
+    [TestCase("ends with a dot.")]
+    [TestCase("ends with a space ")]
+    public void IsValidName_RejectsANameThatIsNotAFolderNameOnEveryOS(string? name)
+    {
+        Assert.That(SharedMediaFolders.IsValidName(name), Is.False);
+    }
+
+    [Test]
+    public void IsValidName_RejectsMoreThan255Characters()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(SharedMediaFolders.IsValidName(new string('a', 255)), Is.True);
+            Assert.That(SharedMediaFolders.IsValidName(new string('a', 256)), Is.False);
+        });
+    }
+
+    [TestCase("beutl-media:footage/a.png", true)]
+    [TestCase("BEUTL-MEDIA:footage/a.png", true)]
+    [TestCase("file:///tmp/a.png", false)]
+    [TestCase("beutl-media", false)]
+    [TestCase(null, false)]
+    public void IsReference_ChecksTheSchemeIgnoringItsCase(string? value, bool expected)
+    {
+        Assert.That(SharedMediaFolders.IsReference(value), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Default_HasNoNamedLocationsAndADefaultRootUnderTheUsersFolders()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(SharedMediaFolders.Default.Locations, Is.Empty);
+            Assert.That(Path.IsPathFullyQualified(SharedMediaFolders.Default.DefaultRoot), Is.True);
+            Assert.That(Path.GetFileName(SharedMediaFolders.Default.DefaultRoot), Is.EqualTo("Beutl Media"));
+            Assert.That(SharedMediaFolders.Default.GetLocation("footage"),
+                Is.EqualTo(Path.Combine(SharedMediaFolders.Default.DefaultRoot, "footage")));
+        });
+    }
+
+    [Test]
+    public void Constructor_NormalizesPathsAndComparesNamesOrdinally()
+    {
+        string directory = Path.Combine(_root, "Footage", "Nested");
+        Directory.CreateDirectory(directory);
+        var folders = new SharedMediaFolders(
+            [
+                new("Footage", Path.Combine(directory, ".", "..") + Path.DirectorySeparatorChar),
+                new("footage", Path.Combine(_root, "other")),
+            ],
+            Path.Combine(_root, "default") + Path.DirectorySeparatorChar);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(folders.Locations["Footage"], Is.EqualTo(Path.Combine(_root, "Footage")));
+            Assert.That(folders.Locations["footage"], Is.EqualTo(Path.Combine(_root, "other")));
+            Assert.That(folders.DefaultRoot, Is.EqualTo(Path.Combine(_root, "default")));
+            Assert.That(folders.GetLocation("missing"), Is.EqualTo(Path.Combine(_root, "default", "missing")));
+            Assert.Throws<ArgumentException>(() => folders.GetLocation("a/b"));
+        });
+    }
+
+    [Test]
+    public void Constructor_RejectsAnInvalidNameANonAbsolutePathADuplicateNameAndAnInvalidDefaultRoot()
+    {
+        string root = Path.Combine(_root, "default");
+
+        Assert.Multiple(() =>
+        {
+            Assert.Throws<ArgumentException>(() =>
+                new SharedMediaFolders([new("a/b", Path.Combine(_root, "f"))], root));
+            Assert.Throws<ArgumentException>(() =>
+                new SharedMediaFolders([new("footage", "relative/folder")], root));
+            Assert.Throws<ArgumentException>(() =>
+                new SharedMediaFolders([new("footage", _root), new("footage", _root)], root));
+            Assert.Throws<ArgumentException>(() =>
+                new SharedMediaFolders([], "relative/default"));
+        });
+    }
+
+    [Test]
+    public void TryGetFolder_ChoosesTheInnermostFolderAndPrefersANamedLocationOnaTie()
+    {
+        string outer = Path.Combine(_root, "outer");
+        string inner = Path.Combine(outer, "inner");
+        string defaultRoot = Path.Combine(_root, "default");
+        string defaultFootage = Path.Combine(defaultRoot, "footage");
+        Directory.CreateDirectory(inner);
+        Directory.CreateDirectory(defaultFootage);
+        var folders = new SharedMediaFolders(
+            [
+                new("outer", outer),
+                new("inner", inner),
+                new("alias", defaultFootage),
+            ],
+            defaultRoot);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(folders.TryGetFolder(Path.Combine(inner, "a.png"), out string? name, out string? location), Is.True);
+            Assert.That((name, location), Is.EqualTo(("inner", inner)));
+            Assert.That(folders.TryGetFolder(Path.Combine(outer, "b.png"), out name, out location), Is.True);
+            Assert.That((name, location), Is.EqualTo(("outer", outer)));
+            Assert.That(folders.TryGetFolder(Path.Combine(defaultFootage, "c.png"), out name, out location), Is.True);
+            Assert.That((name, location), Is.EqualTo(("alias", defaultFootage)));
+        });
+    }
+
+    [Test]
+    public void TryGetFolder_UsesASubfolderOfTheDefaultRootItsOwnName()
+    {
+        string defaultRoot = Path.Combine(_root, "default");
+        string footage = Path.Combine(defaultRoot, "footage");
+        var folders = new SharedMediaFolders([], defaultRoot);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(folders.TryGetFolder(Path.Combine(footage, "a.png"), out string? name, out string? location), Is.True);
+            Assert.That((name, location), Is.EqualTo(("footage", footage)));
+            Assert.That(folders.TryGetFolder(Path.Combine(footage, "sub", "b.png"), out name, out location), Is.True);
+            Assert.That((name, location), Is.EqualTo(("footage", footage)));
+            Assert.That(folders.TryGetFolder(Path.Combine(defaultRoot, "c.png"), out name, out location), Is.False);
+            Assert.That((name, location), Is.EqualTo(((string?)null, (string?)null)));
+        });
+    }
+
+    [Test]
+    public void TryGetFolder_DoesNotMatchAFolderNameThatOnlySharesAPrefix()
+    {
+        string parent = Path.Combine(_root, "parent");
+        string footage = Path.Combine(parent, "footage");
+        string footage2 = Path.Combine(parent, "footage2");
+        var folders = new SharedMediaFolders([new("footage", footage)], Path.Combine(_root, "default"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(folders.TryGetFolder(Path.Combine(footage2, "a.png"), out string? name, out string? location), Is.False);
+            Assert.That((name, location), Is.EqualTo(((string?)null, (string?)null)));
+            Assert.That(folders.TryGetFolder(Path.Combine(footage, "a.png"), out name, out location), Is.True);
+            Assert.That((name, location), Is.EqualTo(("footage", footage)));
+            Assert.That(folders.TryGetFolder(footage, out name, out location), Is.False);
+        });
+    }
+
+    [Test]
+    public void TryCreateReference_EscapesEveryNameAndSegmentAndKeepsTheAbsoluteFormTheSame()
+    {
+        string name = "シーン #1";
+        string location = Path.Combine(_root, name);
+        string file = Path.Combine(location, "Shared", "50%20off.png");
+        var folders = new SharedMediaFolders([new(name, location)], Path.Combine(_root, "default"));
+
+        bool created = folders.TryCreateReference(UriHelper.CreateFromPath(file), out Uri? reference);
+        string expected = "beutl-media:%E3%82%B7%E3%83%BC%E3%83%B3%20%231/Shared/50%2520off.png";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(created, Is.True);
+            Assert.That(reference!.AbsoluteUri, Is.EqualTo(expected));
+            Assert.That(UriHelper.ToPersistedReference(reference), Is.EqualTo(expected));
+            Assert.That(folders.TryCreateReference(new Uri("https://example.test/a.png"), out _), Is.False);
+            Assert.That(folders.TryCreateReference(new Uri("file:///outside.png"), out _), Is.False);
+            Assert.That(folders.TryCreateReference(new Uri("relative.png", UriKind.Relative), out _), Is.False);
+        });
+    }
+
+    [TestCase("beutl-media:footage/a.png")]
+    [TestCase("BEUTL-MEDIA:footage/a.png")]
+    [TestCase("beutl-media:footage/50%2520off.png")]
+    public void TryResolve_ResolvesAReferenceToTheFolderThisComputerKeepsItIn(string reference)
+    {
+        string defaultRoot = Path.Combine(_root, "default");
+        string footage = Path.Combine(_root, "named");
+        var folders = new SharedMediaFolders([new("footage", footage)], defaultRoot);
+
+        bool resolved = folders.TryResolve(reference, out Uri? fileUri);
+        string expectedSegment = reference.EndsWith("%2520off.png", StringComparison.Ordinal) ? "50%20off.png" : "a.png";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resolved, Is.True);
+            Assert.That(fileUri!.LocalPath, Is.EqualTo(Path.Combine(footage, expectedSegment)));
+            Assert.That(fileUri.IsFile, Is.True);
+        });
+    }
+
+    [TestCase("beutl-media:")]
+    [TestCase("beutl-media:footage")]
+    [TestCase("beutl-media:footage/")]
+    [TestCase("beutl-media:footage/../x.png")]
+    [TestCase("beutl-media:footage/./x.png")]
+    [TestCase("beutl-media:footage//x.png")]
+    [TestCase("beutl-media://footage/x.png")]
+    [TestCase("beutl-media:a*b/x.png")]
+    [TestCase("beutl-media:footage/a%2Fb.png")]
+    [TestCase("beutl-media:footage/a%5Cb.png")]
+    [TestCase("file:///tmp/a.png")]
+    public void TryResolve_RejectsAReferenceThatCannotNameAFile(string reference)
+    {
+        var folders = new SharedMediaFolders([], Path.Combine(_root, "default"));
+
+        Assert.That(folders.TryResolve(reference, out Uri? fileUri), Is.False);
+        Assert.That(fileUri, Is.Null);
+    }
+
+    [Test]
+    public void TryResolve_WithoutALocationUsesTheDefaultRoot()
+    {
+        string defaultRoot = Path.Combine(_root, "default");
+        var folders = new SharedMediaFolders([], defaultRoot);
+
+        bool resolved = folders.TryResolve("beutl-media:footage/Shared/logo.png", out Uri? fileUri);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resolved, Is.True);
+            Assert.That(fileUri!.LocalPath, Is.EqualTo(Path.Combine(defaultRoot, "footage", "Shared", "logo.png")));
+        });
+    }
+
+    [Test]
+    public void Scope_RestoresThePreviousScope_AndDefaultScopeDoesNothing()
+    {
+        var first = new SharedMediaFolders([], Path.Combine(_root, "first"));
+        var second = new SharedMediaFolders([], Path.Combine(_root, "second"));
+
+        using (SharedMediaFolders.Use(first, Path.Combine(_root, "project")))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(SharedMediaFolders.Current, Is.SameAs(first));
+                Assert.That(SharedMediaFolders.Effective, Is.SameAs(first));
+                Assert.That(SharedMediaFolders.CurrentProjectFolder, Is.EqualTo(Path.Combine(_root, "project")));
+            });
+
+            using (SharedMediaFolders.Use(second))
+            {
+                Assert.Multiple(() =>
+                {
+                    Assert.That(SharedMediaFolders.Current, Is.SameAs(second));
+                    Assert.That(SharedMediaFolders.CurrentProjectFolder, Is.Null);
+                    default(SharedMediaFolders.Scope).Dispose();
+                    Assert.That(SharedMediaFolders.Current, Is.SameAs(second));
+                });
+            }
+
+            Assert.That(SharedMediaFolders.Current, Is.SameAs(first));
+        }
+
+        Assert.That(SharedMediaFolders.Current, Is.Null);
+        Assert.That(SharedMediaFolders.Effective, Is.SameAs(SharedMediaFolders.Default));
+    }
+
+    [Test]
+    public void Scope_FlowsToAParallelTask()
+    {
+        var folders = new SharedMediaFolders([], Path.Combine(_root, "default"));
+
+        using (SharedMediaFolders.Use(folders))
+        {
+            SharedMediaFolders? seen = null;
+            Task.Run(() => seen = SharedMediaFolders.Current).Wait();
+            Assert.That(seen, Is.SameAs(folders));
+        }
+    }
+}

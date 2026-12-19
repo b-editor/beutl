@@ -444,9 +444,25 @@ public static partial class CoreSerializer
             coreObj.Uri = uri;
         }
 
+        SharedMediaFolders.Scope sharedMediaFolders;
+        if (obj is Project openedProject)
+        {
+            if (SharedMediaFolders.Current is { } current)
+            {
+                openedProject.SharedMediaFolders = current;
+            }
+
+            sharedMediaFolders = openedProject.UseSharedMediaFolders();
+        }
+        else
+        {
+            sharedMediaFolders = FindProject(obj)?.UseSharedMediaFolders() ?? default;
+        }
+
         var options = new CoreSerializerOptions { BaseUri = uri, Mode = CoreSerializationMode.Read };
         // The files a project references are read while it is, and record it as their project. A file holds times as
         // flicks, also when an agent's document, which holds them as seconds, is read around it and names the file.
+        using (sharedMediaFolders)
         using (RootFileVersions.BeginReading(obj as Project))
         using (ReadOnSceneFrameGrid(obj))
         using (MediaTimeJsonConverter.ReadNumbersAsFlicks())
