@@ -60,6 +60,34 @@ public sealed class CefHtmlPageProviderTests
     }
 
     [Test]
+    public void A_worker_that_did_not_start_in_time_is_a_failed_open_and_not_a_cancellation()
+    {
+        CefHtmlPageProvider provider = CreateProvider(() => null);
+        // The same OperationCanceledException as a start-up deadline throws, from the same place and with the caller's token
+        // still live, which a worker that was shut down while the page waited for it throws at once.
+        _process!.Dispose();
+
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failure!.Failure, Is.EqualTo(HtmlPageFailure.Failed));
+            Assert.That(failure.InnerException, Is.InstanceOf<OperationCanceledException>());
+            Assert.That(failure.Message, Does.Contain("did not start in time"));
+        }
+    }
+
+    [Test]
+    public void A_cancellation_by_the_caller_stays_a_cancellation()
+    {
+        CefHtmlPageProvider provider = CreateProvider(() => null);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.Catch<OperationCanceledException>(() => provider.Open(Request("seek-box"), cancellation.Token));
+    }
+
+    [Test]
     public void Without_a_policy_the_browser_is_reported_as_missing_too()
     {
         CefHtmlPageProvider provider = CreateProvider(() => null);

@@ -66,6 +66,13 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                     throw new HtmlPageException(failure ?? ex.Message, HtmlPageFailure.RendererMissing, ex);
                 }
             }
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Not the caller's: the worker missed its start-up deadline, or was shut down while the page waited for it. A page
+                // that fails to open is reported and not asked for again at once, which a cancellation is not.
+                throw new HtmlPageException(
+                    "The HTML renderer did not start in time, or was shut down while the page waited for it.", HtmlPageFailure.Failed, ex);
+            }
             catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
             {
                 throw new HtmlPageException(ex.Message, HtmlPageFailure.Failed, ex);
