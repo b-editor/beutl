@@ -131,11 +131,12 @@ internal sealed partial class HtmlCompositionSync
         Placement placement = EnsurePlacement(path);
         _tiedPaths[element] = path;
         _tieCounts[path] = _tieCounts.GetValueOrDefault(path) + 1;
-        void Timing(object? sender, EventArgs e) => Mark(element, DirtyKinds.Timing);
+        void Start(object? sender, EventArgs e) => Mark(element, DirtyKinds.Start);
+        void Length(object? sender, EventArgs e) => Mark(element, DirtyKinds.Length);
         void Layer(object? sender, EventArgs e) => Mark(element, DirtyKinds.Layer);
         void Media(object? sender, EventArgs e) => Mark(element, DirtyKinds.Media);
-        Subscribe(subscriptions, element.Start, Timing);
-        Subscribe(subscriptions, element.Length, Timing);
+        Subscribe(subscriptions, element.Start, Start);
+        Subscribe(subscriptions, element.Length, Length);
         Subscribe(subscriptions, element.ZIndex, Layer);
         foreach (EngineObject obj in element.Objects)
         {
@@ -243,9 +244,17 @@ internal sealed partial class HtmlCompositionSync
     private enum DirtyKinds
     {
         None = 0,
-        Timing = 1,
+
+        /// <summary>The start of the element was changed.</summary>
+        Start = 1,
         Layer = 2,
         Media = 4,
+
+        /// <summary>The length of the element was changed.</summary>
+        Length = 8,
+
+        /// <summary>Either of the two: what a person moved or trimmed and the file has not been told yet.</summary>
+        Timing = Start | Length,
     }
 
     private sealed class Placement(string path)

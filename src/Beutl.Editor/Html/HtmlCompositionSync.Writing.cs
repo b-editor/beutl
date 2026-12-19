@@ -208,18 +208,18 @@ internal sealed partial class HtmlCompositionSync
             }
 
             Element element = primary.Element;
-            if (kinds.HasFlag(DirtyKinds.Timing))
+            if ((kinds & DirtyKinds.Timing) != 0)
             {
-                // Only what the file does not say already: a clip that says nothing of its length keeps saying nothing of it when
-                // it is only moved.
+                // Only what was changed, and only where the file does not say it already: a move is a change of the start, and a clip
+                // that says nothing of its length keeps saying nothing of it, whatever length its element has.
                 HtmlPlannedElement? planned = plan.Elements.FirstOrDefault(p => p.ClipId == id && p.Role == HtmlElementRole.Clip);
                 HtmlClipEdit edit = Edit(id);
-                if (planned is null || !SameTime(element.Start.Value, planned.Start))
+                if (kinds.HasFlag(DirtyKinds.Start) && (planned is null || !SameTime(element.Start.Value, planned.Start)))
                 {
                     edit = edit with { Start = element.Start.Value.ToSeconds() };
                 }
 
-                if (planned is null || !SameTime(element.Length.Value, planned.Length))
+                if (kinds.HasFlag(DirtyKinds.Length) && (planned is null || !SameTime(element.Length.Value, planned.Length)))
                 {
                     edit = edit with { Duration = element.Length.Value.ToSeconds() };
                 }

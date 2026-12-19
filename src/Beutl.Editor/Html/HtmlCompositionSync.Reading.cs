@@ -403,7 +403,7 @@ internal sealed partial class HtmlCompositionSync
             return changed;
         }
 
-        if (!dirty.HasFlag(DirtyKinds.Timing))
+        if ((dirty & DirtyKinds.Timing) == 0)
         {
             if (!SameTime(element.Start.Value, item.Start))
             {

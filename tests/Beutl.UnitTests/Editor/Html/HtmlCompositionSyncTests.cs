@@ -800,6 +800,44 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    [Test]
+    public void Moving_a_clip_that_says_nothing_of_its_length_writes_its_start_and_not_the_length_its_element_has()
+    {
+        WriteMediaFiles();
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1280" data-height="720">
+              <video id="demo" src="a.mp4" data-start="0" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """;
+        _media = Path.Combine(_folder, "nolength-move.html");
+        File.WriteAllText(_media, Page);
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_media), _host.GetElementUri!, autoAdjustDuration: true);
+        // What a saved project holds, when the length of the media cannot be measured where the file is read.
+        At("demo").Length.Value = MediaTime.FromSeconds(12);
+        var sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromHours(1) };
+        sync.Start();
+        _sync = sync;
+
+        At("demo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+
+        string moved = File.ReadAllText(_media);
+        At("demo").Length.Value = MediaTime.FromSeconds(9);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(moved, Is.EqualTo(Page.Replace("data-start=\"0\" data-track-index=\"1\"", "data-start=\"2\" data-track-index=\"1\"")), "a move is a change of the start and of nothing else");
+            Assert.That(File.ReadAllText(_media), Does.Contain("data-start=\"2\"").And.Contain("data-duration=\"9\""), "a trim writes the length");
+            Assert.That(At("demo").Length.Value, Is.EqualTo(MediaTime.FromSeconds(9)));
+        }
+    }
+
     // ---------------------------------------------------------------- a length that nobody could tell
 
     [Test]
