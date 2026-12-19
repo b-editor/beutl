@@ -74,6 +74,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             {
                 MessageType.OpenHtmlPage => await mainThread.InvokeAsync(() => OpenPageAsync(message, ct)),
                 MessageType.RenderHtmlFrame => await RenderFrameAsync(message, ct),
+                MessageType.MeasureHtmlClips => await MeasureClipsAsync(message, ct),
                 MessageType.CloseHtmlPage => await mainThread.InvokeAsync(() => ClosePageAsync(message)),
                 MessageType.QueryHtmlWorker => QueryWorker(message),
                 _ => IpcMessage.CreateError(message.Id, $"Unknown message type: {message.Type}"),
@@ -205,6 +206,51 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 PaintMilliseconds = frame.PaintMilliseconds,
                 TotalMilliseconds = watch.Elapsed.TotalMilliseconds,
                 Warnings = [.. frame.Warnings],
+            });
+        }
+        finally
+        {
+            entry.Gate.Release();
+        }
+    }
+
+    private async Task<IpcMessage> MeasureClipsAsync(IpcMessage message, CancellationToken ct)
+    {
+        HtmlMeasureClipsRequest request = message.GetPayload<HtmlMeasureClipsRequest>()
+            ?? throw new InvalidOperationException("Missing payload for MeasureHtmlClips.");
+        PageEntry entry = await mainThread.InvokeAsync(() => Task.FromResult(
+            _pages.TryGetValue(request.PageId, out PageEntry? found)
+                ? found
+                : throw new InvalidOperationException($"There is no page {request.PageId}.")));
+
+        await entry.Gate.WaitAsync(ct);
+        try
+        {
+            PageMeasureResult result = await mainThread.InvokeAsync(
+                () => entry.Session.MeasureClipsAsync(request.Time, request.VariablesJson, request.ClipIds, ct));
+            return IpcMessage.Create(message.Id, MessageType.MeasureHtmlClipsResult, new HtmlMeasureClipsResponse
+            {
+                PageId = request.PageId,
+                Clips =
+                [
+                    .. result.Clips.Select(clip => new HtmlMeasuredClip
+                    {
+                        ClipId = clip.ClipId,
+                        Found = clip.Found,
+                        Tag = clip.Tag,
+                        Visible = clip.Visible,
+                        Box = clip.Box,
+                        Matrix = clip.Matrix,
+                        Content = clip.Content,
+                        ObjectFit = clip.ObjectFit,
+                        ObjectPosition = clip.ObjectPosition,
+                        Opacity = clip.Opacity,
+                        NaturalWidth = clip.NaturalWidth,
+                        NaturalHeight = clip.NaturalHeight,
+                        Unsupported = clip.Unsupported,
+                    }),
+                ],
+                Warnings = [.. result.Warnings],
             });
         }
         finally

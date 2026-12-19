@@ -81,6 +81,9 @@
   <data name="AddHtmlComposition" xml:space="preserve">
     <value>HTMLコンポジションを追加...</value>
   </data>
+  <data name="HtmlCompositionLayoutNotesFormat" xml:space="preserve">
+    <value>このコンポジションの画像・動画のうち、ページと同じ描き方にならないものがあります: {0}</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>調整レイヤー</value>
   </data>

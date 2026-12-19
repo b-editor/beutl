@@ -431,6 +431,9 @@
   <data name="AddHtmlComposition" xml:space="preserve">
     <value>Adicionar composição HTML...</value>
   </data>
+  <data name="HtmlCompositionLayoutNotesFormat" xml:space="preserve">
+    <value>Algumas imagens e vídeos desta composição não são desenhados como a página os desenha: {0}</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Camada de ajuste</value>
   </data>
