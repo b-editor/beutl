@@ -1,5 +1,6 @@
 ﻿using System.Buffers.Binary;
 using System.Text;
+using Beutl.Extensibility;
 using Beutl.FFmpegWorker.Encoding;
 using Beutl.Media;
 using FFmpeg.AutoGen.Abstractions;
@@ -10,6 +11,10 @@ namespace Beutl.FFmpegWorker.Tests;
 [TestFixture]
 public sealed class EncodingContainerOptionsTests
 {
+    // The max_packet_size that FFmpeg's file protocol sets for a file opened for writing (libavformat/file.c). A larger
+    // write fails with EIO.
+    private const int FileProtocolMaxPacketSize = 262144;
+
     private string _workDir = string.Empty;
 
     [OneTimeSetUp]
@@ -74,6 +79,63 @@ public sealed class EncodingContainerOptionsTests
             Assert.That(Array.IndexOf(faststartBoxes, "moov"), Is.LessThan(Array.IndexOf(faststartBoxes, "mdat")));
             Assert.That(plainBoxes, Does.Contain("moov").And.Contain("mdat"));
             Assert.That(Array.IndexOf(plainBoxes, "moov"), Is.GreaterThan(Array.IndexOf(plainBoxes, "mdat")));
+        });
+    }
+
+    // libx264 at crf 1 keeps noise nearly whole, so each picture is a packet over the 256 KiB that FFmpeg's file protocol
+    // takes in one write. An export with container options opens the file by its path, and MediaMuxer.Create(path) opens
+    // it with AVIO_FLAG_DIRECT, which hands every packet to that protocol as it is: the first such packet failed with EIO.
+    [TestCase("movflags", "+faststart", true)]
+    [TestCase("avoid_negative_ts", "auto", false)]
+    public async Task A_packet_over_the_file_protocol_write_limit_is_written_when_container_options_are_set(
+        string option, string value, bool moovFirst)
+    {
+        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
+        string outputPath = Path.Combine(_workDir, "large-packets.mp4");
+        RequireDefaultEncoders(outputPath);
+        const int width = 1280, height = 720, frameCount = 3;
+        var frameRate = new Rational(30, 1);
+        var controller = FFmpegTestHelpers.CreateController(
+            outputPath, new PixelSize(width, height), frameRate, sampleRate: 44100, channels: 2);
+        controller.ContainerOptions = new() { [option] = value };
+        controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "H.264");
+        controller.VideoSettings.Options.Value.Clear();
+        controller.VideoSettings.Options.Value.Add(new AdditionalOption("preset", "ultrafast"));
+        controller.VideoSettings.Options.Value.Add(new AdditionalOption("crf", "1"));
+
+        using var frames = new NoiseFrameProvider(frameCount, frameRate, width, height);
+        using var samples = new SineSampleProvider(4410, 44100);
+        await controller.Encode(frames, samples, CancellationToken.None);
+
+        // Read the packets back, so the test cannot pass on a scene that never produced one over the limit.
+        (int packetCount, int largestPacket) = ReadVideoPacketSizes(outputPath);
+        string[] boxes = ReadTopLevelBoxTypes(outputPath);
+        Assert.Multiple(() =>
+        {
+            Assert.That(packetCount, Is.EqualTo(frameCount));
+            Assert.That(
+                largestPacket, Is.GreaterThan(FileProtocolMaxPacketSize),
+                $"The largest video packet is {largestPacket} bytes.");
+            Assert.That(boxes, Does.Contain("moov").And.Contain("mdat"));
+            Assert.That(Array.IndexOf(boxes, "moov") < Array.IndexOf(boxes, "mdat"), Is.EqualTo(moovFirst));
+            Assert.That(controller.Warnings, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task A_failed_open_with_container_options_reports_the_ffmpeg_error()
+    {
+        string outputPath = Path.Combine(_workDir, "missing-folder", "out.mp4");
+        var controller = CreateMp4Controller(
+            outputPath, rejectUnknownOptions: true, new() { ["movflags"] = "+faststart" });
+
+        FFmpegException? exception = await Assert.ThrowsAsync<FFmpegException>(async () => await EncodeAsync(controller));
+
+        Assert.Multiple(() =>
+        {
+            // AVERROR(ENOENT): the folder the file would go into does not exist.
+            Assert.That(exception!.ErrorCode, Is.EqualTo(-2));
+            Assert.That(File.Exists(outputPath), Is.False);
         });
     }
 
@@ -359,5 +421,54 @@ public sealed class EncodingContainerOptionsTests
         }
 
         return [.. types];
+    }
+
+    private static (int Count, int LargestSize) ReadVideoPacketSizes(string path)
+    {
+        using var demuxer = MediaDemuxer.Open(path);
+        MediaStream video = demuxer.Single(s => s.CodecparRef.codec_type == AVMediaType.AVMEDIA_TYPE_VIDEO);
+        using var packet = new MediaPacket();
+        int count = 0, largest = 0;
+        foreach (MediaPacket read in demuxer.ReadPackets(packet))
+        {
+            if (read.StreamIndex != video.Index) continue;
+            count++;
+            largest = Math.Max(largest, read.Size);
+        }
+
+        return (count, largest);
+    }
+
+    // A new random picture per frame, with opaque alpha so that no premultiplication thins it out.
+    private sealed class NoiseFrameProvider(long frameCount, Rational frameRate, int width, int height) : IFrameProvider
+    {
+        private readonly Random _random = new(5770);
+        private long _nextFrame;
+
+        public long FrameCount => frameCount;
+
+        public Rational FrameRate => frameRate;
+
+        public ValueTask<Bitmap?> ReadNextFrame()
+        {
+            if (_nextFrame >= frameCount)
+                return ValueTask.FromResult<Bitmap?>(null);
+
+            _nextFrame++;
+            var bitmap = new Bitmap(width, height);
+            for (int y = 0; y < height; y++)
+            {
+                Span<byte> row = bitmap.GetRow(y);
+                _random.NextBytes(row);
+                for (int x = 3; x < row.Length; x += 4)
+                    row[x] = 255;
+            }
+
+            return ValueTask.FromResult<Bitmap?>(bitmap);
+        }
+
+        public void Dispose()
+        {
+        }
     }
 }
