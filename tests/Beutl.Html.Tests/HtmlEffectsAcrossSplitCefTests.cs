@@ -213,6 +213,11 @@ public sealed class HtmlEffectsAcrossSplitCefTests
                 AssertNear(Pixel(frame, 10, 10), s_gray, "the rectangle outside the panel", tolerance: 6);
                 AssertNear(Pixel(frame, 300, 150), Pixel(reference, 300, 150), "the stripe outside the panel", tolerance: 6);
                 AssertNear(Pixel(frame, 300, 20), Pixel(reference, 300, 20), "the red stripe outside the panel", tolerance: 6);
+
+                // The page's frame goes back over the pixels the picture was read from, so what Beutl drew keeps its edges where the page
+                // does nothing to it: a row of the rectangle and the first row of the stripe under it, outside the panel, are what they were.
+                AssertNear(Pixel(frame, 20, 99), s_gray, "the last row of the rectangle, outside the panel", tolerance: 1);
+                AssertNear(Pixel(frame, 20, 100), Pixel(reference, 20, 100), "the stripe under it", tolerance: 1);
             }
         });
     }
